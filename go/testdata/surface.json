@@ -170,7 +170,7 @@
       "names": {
         "javascript": "assets.retrieveByExternalId",
         "python": "assets.retrieve_by_external_id",
-        "go": "Assets.RetrieveByExternalId",
+        "go": "Assets.RetrieveByExternalID",
         "rust": "assets().retrieve_by_external_id",
         "java": "assets().retrieveByExternalId",
         "ruby": "assets.retrieve_by_external_id",
