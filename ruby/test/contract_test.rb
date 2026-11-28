@@ -169,6 +169,8 @@ class ContractTest < Minitest::Test
     when 'cdn.serve' then served(call_operation(mock, operation, args))
     when 'cdn.getAssetInfo' then json(mock.cdn.get_asset_info(args['url'], viewer_claims: args['viewerClaims']))
     when 'events.pages' then json(call_operation(mock, 'events.list', args).each_page.to_a)
+    # The event is the helper's only argument, not an option.
+    when 'events.retrieveAsset' then json(mock.events.retrieve_asset(args.fetch('event')))
     when *ITERATORS.keys then json(call_operation(mock, list_operation(operation), args).auto_paging_each.to_a)
     when 'assets.waitForDecision'
       json(call_operation(mock, operation, args.except('timeoutMs').merge('timeout' => args['timeoutMs'] / 1000.0)))

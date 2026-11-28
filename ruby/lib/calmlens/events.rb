@@ -6,6 +6,12 @@ module CalmLens
     # The prefix of this resource's operations in Internal::OPTION_KEYS.
     OPERATIONS = 'events'
 
+    # @api private
+    def initialize(session, assets)
+      super(session)
+      @assets = assets
+    end
+
     # Lists events after a cursor, oldest first. Without `cursor`, returns no events and a
     # `next_cursor` for the current time: save it, then pass each page's `next_cursor` as `cursor`.
     # `types` and `asset_id` narrow the feed to some event types or one asset's events. A cursor
@@ -27,6 +33,24 @@ module CalmLens
 
         page(EventPage, response, options) { list(**_1) }
       end
+    end
+
+    # Retrieves the asset an event is about, as it is now, such as one from {#list} or a parsed
+    # webhook delivery; events carry only the asset's ID. It sends the request {Assets#retrieve}
+    # sends. The asset's `event_sequence` orders it against events: an event with a higher
+    # `asset_sequence` happened after this state, one with an equal or lower one is reflected in it.
+    # @param event [Event, Hash] an event, or an event or delivery body with string keys
+    # @param request_options [Hash, nil]
+    # @return [Asset, nil] nil for an event that isn't about an asset, without sending a request
+    # @raise [APIError] `asset/not-found` once the asset is deleted
+    def retrieve_asset(event, request_options: nil)
+      raise Internal.invalid('event must be an Event or a Hash') unless event.is_a?(Event) || event.is_a?(Hash)
+
+      asset_id = event['assetId']
+      return nil if asset_id.nil?
+      raise Internal.invalid('event assetId must be a String') unless asset_id.is_a?(String)
+
+      @assets.retrieve(asset_id, request_options: request_options)
     end
 
     private

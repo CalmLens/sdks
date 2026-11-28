@@ -83,11 +83,11 @@ module CalmLens
     end
 
     # Converts an event from {Events#list} to the JSON body of its webhook delivery, which has the
-    # same fields: `description`, `assetId`, `assetSequence` and `asset` are nil when absent, and
+    # same fields: `description`, `assetId` and `assetSequence` are nil when absent, and
     # `actor` is left out when the event has none.
     # @param event [Event, Hash] an {Events#list} item, or an event with string keys
     # @return [Hash] `{ 'id', 'projectId', 'actor', 'type', 'severity', 'title', 'description', 'assetId',
-    #   'assetSequence', 'asset', 'facts', 'createdAt' }`
+    #   'assetSequence', 'facts', 'createdAt' }`
     def to_payload(event)
       event = event.to_h if event.is_a?(Model)
       raise Internal.invalid('event must be an Event or a Hash') unless event.is_a?(Hash)
@@ -96,7 +96,7 @@ module CalmLens
       payload['actor'] = event['actor'] if event.key?('actor')
       payload.merge('type' => event['type'], 'severity' => event['severity'], 'title' => event['title'],
                     'description' => event['description'], 'assetId' => event['assetId'],
-                    'assetSequence' => event['assetSequence'], 'asset' => event['asset'], 'facts' => event['facts'],
+                    'assetSequence' => event['assetSequence'], 'facts' => event['facts'],
                     'createdAt' => event['createdAt'])
     end
 
@@ -175,12 +175,10 @@ module CalmLens
     end
 
     # The nested fields, when present: `actor` is `{type, id}` with a String type and a String or null
-    # ID, `asset` has a String `id` and `facts` lists `{key, value, url?}` entries.
+    # ID and `facts` lists `{key, value, url?}` entries.
     def nested?(body)
       actor = body.fetch('actor', { 'type' => '' })
-      asset = body['asset']
       actor.is_a?(Hash) && actor['type'].is_a?(String) && (actor['id'].nil? || actor['id'].is_a?(String)) &&
-        (asset.nil? || (asset.is_a?(Hash) && asset['id'].is_a?(String))) &&
         (!body.key?('facts') || (body['facts'].is_a?(Array) && body['facts'].all? { |fact| fact?(fact) }))
     end
 

@@ -90,7 +90,7 @@ module CalmLens
                    upload_presets: %i[list ensure delete],
                    project_settings: %i[get update],
                    metadata_fields: %i[list ensure delete],
-                   text: %i[classify], events: %i[list],
+                   text: %i[classify], events: %i[list retrieve_asset],
                    cdn: %i[serve sign_asset_url get_asset_info] }.freeze
     private_constant :OPERATIONS
     # The operation names {#fail_next_request} accepts, in their camelCase form.
@@ -318,9 +318,8 @@ module CalmLens
     # Adds an event to the mock's events feed. Fields you omit (`id`, `projectId`, `createdAt`,
     # `severity`, `title`, `facts`, and nil `description` and `assetId`) are filled in, and `actor`
     # is the mock API key (`{ 'type' => 'api-key', 'id' => nil }`) unless you pass one, such as
-    # `actor: { type: 'user', id: nil }`. An event
-    # with the `asset_id` of a stored asset carries that asset's snapshot as it is now, unless you
-    # pass `asset`.
+    # `actor: { type: 'user', id: nil }`. An event with an `asset_id` takes that asset's next
+    # `assetSequence`, which becomes the stored asset's `eventSequence`; it changes nothing else.
     # @param event [Hash] at least `type:`; snake_case keys are converted.
     # @return [Event] the stored event
     def enqueue_event(event)

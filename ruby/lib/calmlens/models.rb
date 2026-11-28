@@ -48,7 +48,6 @@ module CalmLens
   class Classification::PersonDetection < Model; end
   class Classification::Progress < Model; end
   class Event::Actor < Model; end
-  class Event::Asset < Model; end
   class Event::Fact < Model; end
   class MetadataFieldsResource::Field < Model; end
   class Moderation::ManualReview < Model; end
@@ -73,9 +72,6 @@ module CalmLens
   class Classification::LinkDetection::QrCode < Model; end
   class Classification::Ocr::TextRegion < Model; end
   class Classification::PersonDetection::Person < Model; end
-  class Event::Asset::Classification < Model; end
-  class Event::Asset::Content < Model; end
-  class Event::Asset::Upload < Model; end
   class Moderation::ManualReview::DecidedBy < Model; end
   class Moderation::Policy::Preset < Model; end
   class Moderation::Raw::HashMatch < Model; end
@@ -87,7 +83,6 @@ module CalmLens
   class Asset::Content::Hls::Rendition < Model; end
   class Classification::FaceDetection::Face::AgeRange < Model; end
   class Classification::Ocr::TextRegion::Box < Model; end
-  class Event::Asset::Classification::Moderation < Model; end
   class UploadPreset::ProcessingOptions::Features::FaceDetection < Model; end
 
   Asset.declare(
@@ -111,7 +106,8 @@ module CalmLens
     visibility: ["visibility", nil],
     upload: ["upload", [:model, "CalmLens::Asset::Upload"]],
     classification: ["classification", [:model, "CalmLens::Classification"]],
-    content: ["content", [:model, "CalmLens::Asset::Content"]]
+    content: ["content", [:model, "CalmLens::Asset::Content"]],
+    event_sequence: ["eventSequence", nil]
   )
 
   AssetBatch.declare(
@@ -205,7 +201,6 @@ module CalmLens
     description: ["description", nil],
     asset_id: ["assetId", nil],
     asset_sequence: ["assetSequence", nil],
-    asset: ["asset", [:model, "CalmLens::Event::Asset"]],
     facts: ["facts", [:array, [:model, "CalmLens::Event::Fact"]]],
     created_at: ["createdAt", nil]
   )
@@ -478,15 +473,6 @@ module CalmLens
     id: ["id", nil]
   )
 
-  Event::Asset.declare(
-    id: ["id", nil],
-    external_id: ["externalId", nil],
-    upload_preset_id: ["uploadPresetId", nil],
-    upload: ["upload", [:model, "CalmLens::Event::Asset::Upload"]],
-    classification: ["classification", [:model, "CalmLens::Event::Asset::Classification"]],
-    content: ["content", [:model, "CalmLens::Event::Asset::Content"]]
-  )
-
   Event::Fact.declare(
     key: ["key", nil],
     value: ["value", [:array, nil]],
@@ -649,20 +635,6 @@ module CalmLens
     confidence: ["confidence", nil]
   )
 
-  Event::Asset::Classification.declare(
-    status: ["status", nil],
-    test_input: ["testInput", nil],
-    moderation: ["moderation", [:model, "CalmLens::Event::Asset::Classification::Moderation"]]
-  )
-
-  Event::Asset::Content.declare(
-    status: ["status", nil]
-  )
-
-  Event::Asset::Upload.declare(
-    status: ["status", nil]
-  )
-
   Moderation::ManualReview::DecidedBy.declare(
     type: ["type", nil],
     id: ["id", nil]
@@ -728,10 +700,6 @@ module CalmLens
     top: ["top", nil],
     width: ["width", nil],
     height: ["height", nil]
-  )
-
-  Event::Asset::Classification::Moderation.declare(
-    decision: ["decision", nil]
   )
 
   UploadPreset::ProcessingOptions::Features::FaceDetection.declare(

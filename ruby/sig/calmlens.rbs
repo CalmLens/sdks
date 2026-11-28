@@ -345,7 +345,10 @@ module CalmLens
   end
 
   class Events < Resource
+    private def initialize: (untyped session, Assets assets) -> void
     def list: (?cursor: String, ?page_size: Integer, ?types: Array[event_type], ?asset_id: String, ?request_options: request_options) -> EventPage
+    # The asset an event is about, as it is now; nil for an event that isn't about an asset.
+    def retrieve_asset: (Event | Hash[String, untyped] event, ?request_options: request_options?) -> Asset?
   end
 
   class CDN < Resource

@@ -25,6 +25,7 @@ module CalmLens
     def upload: () -> Asset::Upload
     def classification: () -> Classification
     def content: () -> Asset::Content
+    def event_sequence: () -> Integer
   end
   class AssetBatch < Model
     def batch_id: () -> String
@@ -107,7 +108,6 @@ module CalmLens
     def description: () -> String?
     def asset_id: () -> String?
     def asset_sequence: () -> Integer?
-    def asset: () -> Event::Asset?
     def facts: () -> Array[Event::Fact]
     def created_at: () -> Integer
   end
@@ -344,14 +344,6 @@ module CalmLens
     def type: () -> actor_type
     def id: () -> String?
   end
-  class Event::Asset < Model
-    def id: () -> String
-    def external_id: () -> String?
-    def upload_preset_id: () -> String?
-    def upload: () -> Event::Asset::Upload
-    def classification: () -> Event::Asset::Classification
-    def content: () -> Event::Asset::Content
-  end
   class Event::Fact < Model
     def key: () -> event_fact_key
     def value: () -> (Array[classification_category] | String | Integer | bool)?
@@ -490,17 +482,6 @@ module CalmLens
     def box: () -> Classification::Ocr::TextRegion::Box
     def confidence: () -> number
   end
-  class Event::Asset::Classification < Model
-    def status: () -> asset_classification_status
-    def test_input: () -> bool
-    def moderation: () -> Event::Asset::Classification::Moderation
-  end
-  class Event::Asset::Content < Model
-    def status: () -> asset_content_status
-  end
-  class Event::Asset::Upload < Model
-    def status: () -> ("uploading" | "completed")
-  end
   class Moderation::ManualReview::DecidedBy < Model
     def type: () -> ("user" | "api-key")
     def id: () -> String?
@@ -556,9 +537,6 @@ module CalmLens
     def top: () -> number
     def width: () -> number
     def height: () -> number
-  end
-  class Event::Asset::Classification::Moderation < Model
-    def decision: () -> asset_moderation_decision?
   end
   class UploadPreset::ProcessingOptions::Features::FaceDetection < Model
     def enabled: () -> bool

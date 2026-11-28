@@ -161,7 +161,10 @@ client.events.list(cursor: cursor).auto_paging_each do |event|
   when 'asset.blocked', 'asset.purged'
     event.facts.select { |fact| fact.key == 'flagged-categories' }.map(&:value)
   end
+  current = client.events.retrieve_asset(event)
+  current.event_sequence >= (event.asset_sequence || 0) if current
 end
+client.events.retrieve_asset({ 'assetId' => 'asset-1' }, request_options: { max_retries: 0 })&.classification&.moderation&.decision
 custom_call = client.request('GET', '/projects/project/assets', query: { pageSize: 1 }, request_options: { max_retries: 0 })
 
 begin

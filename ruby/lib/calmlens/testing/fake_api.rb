@@ -62,8 +62,6 @@ module CalmLens
         'original' => 'original', 'rendered' => 'rendered', 'preview' => 'preview',
         'hls' => 'hls/index.m3u8', 'embed' => 'embed', 'placeholder' => 'placeholder', 'info' => 'info'
       }.freeze
-      # The moderation status each `asset.<status>` event announces.
-      ANNOUNCED_STATUSES = REVIEW_DECISIONS.to_h { |status| ["asset.#{status}", status] }.freeze
       MAX_DECISION_NOTE_LENGTH = 1499
       # The actor of events the mock's API key causes: mock keys have no ID.
       API_KEY_ACTOR = { 'type' => 'api-key', 'id' => nil }.freeze
@@ -168,7 +166,8 @@ module CalmLens
         @metadata_fields = []
         @settings_revision = 1
         @request_count = 0
-        # Each asset's latest `assetSequence`, which the API keeps on the asset row.
+        # Each asset's latest `assetSequence`, which the API keeps on the asset row and returns as its
+        # `eventSequence`. Kept here as well as on stored assets, which a deleted asset's events outlive.
         @asset_event_sequences = Hash.new(0)
         # The processing options each asset was uploaded with, which the API keeps but doesn't return.
         @processing_options = {}
@@ -180,28 +179,21 @@ module CalmLens
         time = @now.call
         record = { 'id' => @create_id.call('evt'), 'projectId' => @project_id, 'actor' => deep_copy(API_KEY_ACTOR),
                    'severity' => 'low', 'description' => nil,
-                   'assetId' => nil, 'assetSequence' => nil, 'asset' => nil, 'facts' => [],
+                   'assetId' => nil, 'assetSequence' => nil, 'facts' => [],
                    'createdAt' => time }.merge(event)
         record['title'] ||= record['type']
         # Like the API: each event about an asset takes the asset's next number; others have none.
         asset_id = record['assetId']
         record['assetSequence'] = asset_id ? (@asset_event_sequences[asset_id] += 1) : nil
+        # The asset's `eventSequence` follows, so every copy of it returned from now on has it.
+        stored = asset_id && @state.assets[asset_id]
+        stored['eventSequence'] = record['assetSequence'] if stored
         @state.events << record
         record
       end
 
-      # Adds an event like {#add_event}; one about a stored asset carries the asset as it is now,
-      # with the moderation status an `asset.<status>` event announces.
-      def enqueue_event(event)
-        item = own_asset(event['assetId'])
-        if item && !event.key?('asset')
-          asset = snapshot(item)
-          announced = ANNOUNCED_STATUSES[event['type']]
-          asset['classification']['moderation']['decision'] = announced if announced
-          event = event.merge('asset' => asset)
-        end
-        add_event(event)
-      end
+      # Adds an event like {#add_event}, for {MockServerClient#enqueue_event}.
+      def enqueue_event(event) = add_event(event)
 
       # Applies a reviewer's decision, adds the matching events and returns the asset, or nil when
       # there is no such asset. A purge removes the content with reason `requested`.
@@ -279,7 +271,7 @@ module CalmLens
         lifecycle_event('asset.content-removed', item, actor: actor) if decision == 'purged'
         # Like the event catalog: only allowing and limiting are low severity.
         add_event('type' => "asset.#{decision}", 'severity' => %w[allowed limited].include?(decision) ? 'low' : 'high',
-                  'title' => "asset.#{decision}", 'assetId' => item['id'], 'asset' => snapshot(item),
+                  'title' => "asset.#{decision}", 'assetId' => item['id'],
                   'actor' => deep_copy(actor),
                   'facts' => [{ 'key' => 'asset-type', 'value' => item['type'] },
                               { 'key' => 'asset-name', 'value' => item['name'], 'url' => "https://calmlens.com/go/asset/#{item['id']}" },
@@ -308,15 +300,6 @@ module CalmLens
         item
       end
 
-      # The asset summary events carry.
-      def snapshot(item)
-        { 'id' => item['id'], 'externalId' => item['externalId'], 'uploadPresetId' => item['uploadPresetId'],
-          'upload' => { 'status' => item['upload']['status'] },
-          'classification' => { 'status' => item['classification']['status'], 'testInput' => item['classification']['testInput'],
-                                'moderation' => { 'decision' => item['classification']['moderation']['decision'] } },
-          'content' => { 'status' => item['content']['status'] } }
-      end
-
       # The `asset.deleted`, `asset.content-removed` and `asset.retried` events the API records, with
       # the `batch-id` fact of the batch that caused them, if any.
       def lifecycle_event(type, item, batch_id: nil, actor: API_KEY_ACTOR)
@@ -325,11 +308,14 @@ module CalmLens
         name['url'] = "https://calmlens.com/go/asset/#{item['id']}" unless type == 'asset.deleted'
         facts = [name, { 'key' => 'asset-type', 'value' => item['type'] }]
         facts << { 'key' => 'batch-id', 'value' => batch_id } if batch_id
-        add_event('type' => type, 'severity' => 'low', 'assetId' => item['id'], 'asset' => snapshot(item),
-                  'actor' => deep_copy(actor), 'facts' => facts)
+        add_event('type' => type, 'severity' => 'low', 'assetId' => item['id'], 'actor' => deep_copy(actor), 'facts' => facts)
       end
 
       def fail!(code, message = nil, details: nil) = raise(Failure.new(code, message, details: details))
+
+      # `asset/duplicate-external-id`, naming the stored asset that holds the external ID in
+      # `details['assetId']`, like the API.
+      def duplicate_external_id!(holder) = fail!(ErrorCodes::DUPLICATE_EXTERNAL_ID, details: { 'assetId' => holder['id'] })
 
       def route_not_found!(method, parts) = fail!(ErrorCodes::ROUTE_NOT_FOUND, "No route for #{method} /#{parts.join('/')}")
 
@@ -854,8 +840,9 @@ module CalmLens
       def create_asset(options, queue, url: nil, data: nil, open: false)
         check_upload(options)
         check_folder(options['folderId']) if options['folderId']
-        if options['externalId'] && project_assets.any? { |item| item['externalId'] == options['externalId'] }
-          fail!(ErrorCodes::DUPLICATE_EXTERNAL_ID)
+        if options['externalId']
+          holder = project_assets.find { |item| item['externalId'] == options['externalId'] }
+          duplicate_external_id!(holder) if holder
         end
         now = @now.call
         mime = options['contentType'].to_s
@@ -872,6 +859,8 @@ module CalmLens
                   # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
                   'context' => context.empty? ? nil : { 'items' => context }, 'tags' => options['tags'] || [],
                   'visibility' => options.fetch('visibility', 'private'),
+                  # Set as the asset's events are added (add_event).
+                  'eventSequence' => 0,
                   **sections(now: now, open: open, keep: keep, format: mime, size: data&.bytesize) }
         @state.assets[asset['id']] = asset
         @processing_options[asset['id']] = processing
@@ -1067,10 +1056,9 @@ module CalmLens
       # `asset.uploaded` (the asset before moderation) and then the processing events.
       def upload_completed(asset, queue, bytes = :stored)
         decision = decision_for(asset, 'upload', queue, bytes)
-        uploaded = snapshot(asset)
         format = asset['content']['format']
         decided(asset, decision) unless decision.status == 'pending'
-        add_event('type' => 'asset.uploaded', 'severity' => 'low', 'assetId' => asset['id'], 'asset' => uploaded,
+        add_event('type' => 'asset.uploaded', 'severity' => 'low', 'assetId' => asset['id'],
                   'facts' => [{ 'key' => 'asset-type', 'value' => asset['type'] }, asset_name_fact(asset),
                               { 'key' => 'file-format', 'value' => format }])
         record_processing_events(asset, decision)
@@ -1150,7 +1138,7 @@ module CalmLens
         return if decision.status == 'pending'
 
         if decision.status == 'failed'
-          return add_event('type' => 'asset.failed', 'severity' => 'high', 'assetId' => item['id'], 'asset' => snapshot(item),
+          return add_event('type' => 'asset.failed', 'severity' => 'high', 'assetId' => item['id'],
                            'actor' => deep_copy(AUTOMATED_ACTOR),
                            'facts' => [asset_name_fact(item), { 'key' => 'asset-type', 'value' => item['type'] },
                                        { 'key' => 'previous-status', 'value' => 'processing' },
@@ -1159,14 +1147,14 @@ module CalmLens
         end
 
         flagged = decision.report['flaggedCategories']
-        add_event('type' => 'asset.classified', 'severity' => 'low', 'assetId' => item['id'], 'asset' => snapshot(item),
+        add_event('type' => 'asset.classified', 'severity' => 'low', 'assetId' => item['id'],
                   'actor' => deep_copy(AUTOMATED_ACTOR),
                   'facts' => [{ 'key' => 'flagged-categories', 'value' => flagged },
                               { 'key' => 'moderation-status', 'value' => decision.status },
                               { 'key' => 'asset-type', 'value' => item['type'] }, asset_name_fact(item)])
         # Like the event catalog: only allowing and limiting are low severity.
         add_event('type' => "asset.#{decision.status}", 'severity' => %w[allowed limited].include?(decision.status) ? 'low' : 'high',
-                  'assetId' => item['id'], 'asset' => snapshot(item), 'actor' => deep_copy(AUTOMATED_ACTOR),
+                  'assetId' => item['id'], 'actor' => deep_copy(AUTOMATED_ACTOR),
                   'facts' => [{ 'key' => 'flagged-categories', 'value' => flagged },
                               { 'key' => 'asset-type', 'value' => item['type'] }, asset_name_fact(item)])
       end
@@ -1290,10 +1278,11 @@ module CalmLens
 
       # Like the API: an externalId stays unique in the project; null clears a field.
       def update(item, json)
-        if json['externalId'] && project_assets.any? { |other| other['id'] != item['id'] && other['externalId'] == json['externalId'] }
-          fail!(ErrorCodes::DUPLICATE_EXTERNAL_ID)
+        if json['externalId']
+          holder = project_assets.find { |other| other['id'] != item['id'] && other['externalId'] == json['externalId'] }
+          duplicate_external_id!(holder) if holder
         end
-        touch(item.merge!(json.except('id', 'projectId', 'upload', 'classification', 'content')))
+        touch(item.merge!(json.except('id', 'projectId', 'upload', 'classification', 'content', 'eventSequence')))
       end
 
       # Like the API: the record and report stay; stored content, extracted text, metadata, the

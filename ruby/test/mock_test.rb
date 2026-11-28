@@ -232,9 +232,9 @@ class MockTest < Minitest::Test
     cursor = mock.events.list['nextCursor']
     mock.enqueue_event(type: 'api-key.created')
     event = mock.events.list(cursor: cursor)['items'].first
-    assert_equal %w[actor asset assetId assetSequence createdAt description facts id projectId severity title type], event.to_h.keys.sort
+    assert_equal %w[actor assetId assetSequence createdAt description facts id projectId severity title type], event.to_h.keys.sort
     assert_equal({ 'type' => 'api-key', 'id' => nil }, event['actor'].to_h)
-    assert_equal [nil, nil, nil, nil], event.values_at('description', 'assetId', 'assetSequence', 'asset')
+    assert_equal [nil, nil, nil], event.values_at('description', 'assetId', 'assetSequence')
     assert_equal event.to_h, CalmLens.to_webhook_event_payload(event)
   end
 

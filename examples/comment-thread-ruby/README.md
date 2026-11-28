@@ -110,9 +110,9 @@ The app follows reviewer decisions: `asset.allowed`, `asset.limited`, `asset.age
 already acted on the automated result when the reply was posted. Other events, such as
 `asset.classified`, are skipped.
 
-For each decision about a local reply, the app retrieves the asset with
-`client.assets.retrieve` and acts on its **current** `classification.moderation.decision`, not on
-the event's snapshot:
+Events carry only the asset's ID. For each decision about a local reply, the app retrieves the
+asset with `client.events.retrieve_asset(event)` and acts on its **current**
+`classification.moderation.decision`:
 
 - Status `allowed` or `limited`: the app also retrieves the reply's other field. The reply is
   published only when every field is allowed or limited.

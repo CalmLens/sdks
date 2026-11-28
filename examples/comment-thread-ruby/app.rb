@@ -346,8 +346,8 @@ module Calmthread
       # A removed reply has no content left to act on, and can never come back.
       return :ignored unless reply && reply[:state] != :removed
 
-      # Act on the asset's current status, never on the event's snapshot.
-      status = Calmthread.current_status(client.assets.retrieve(asset_id), asset_id, reply)
+      # Events carry only the asset's ID: act on its current status.
+      status = Calmthread.current_status(client.events.retrieve_asset(event), asset_id, reply)
       review = { decision: status, note: note(event), at: Time.now }
       outcome = if HELD_STATUSES.include?(status) && !%w[asset.allowed asset.limited].include?(event['type'])
                   remove(reply, client, review)

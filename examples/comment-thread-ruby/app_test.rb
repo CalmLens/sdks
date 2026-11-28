@@ -44,14 +44,8 @@ module TestHelpers
 
   # Events default to a reviewer's decision in the portal; pass actor: 'automated' for an
   # automated outcome or 'api-key' for a decision through the API.
-  def event(id, type, asset_id, facts = [], snapshot: nil, actor: 'user')
-    { 'id' => id, 'type' => type, 'assetId' => asset_id, 'createdAt' => 1, 'actor' => { 'type' => actor, 'id' => nil }, 'facts' => facts,
-      'asset' => snapshot && event_asset(asset_id, snapshot) }.compact
-  end
-
-  def event_asset(asset_id, moderation)
-    { 'id' => asset_id, 'upload' => { 'status' => 'completed' }, 'classification' => { 'status' => 'completed', 'moderation' => { 'decision' => moderation } },
-      'content' => { 'status' => 'stored' } }
+  def event(id, type, asset_id, facts = [], actor: 'user')
+    { 'id' => id, 'type' => type, 'assetId' => asset_id, 'createdAt' => 1, 'actor' => { 'type' => actor, 'id' => nil }, 'facts' => facts }
   end
 
   def page_of(*events, cursor: 'c1', more: false) = { 'items' => events, 'nextCursor' => cursor, 'hasMore' => more }
@@ -276,8 +270,8 @@ class ReviewTest < Minitest::Test
 
   def test_reviewer_allowing_releases_the_reply_once_every_field_is_allowed
     app, mock = held_app
-    # The event snapshot is stale on purpose; the retrieved assets decide.
-    mock.enqueue(body: page_of(event('e1', 'asset.allowed', 'text-1', [{ 'key' => 'note', 'value' => 'Fine in context' }], snapshot: 'blocked')))
+    # The retrieved assets decide.
+    mock.enqueue(body: page_of(event('e1', 'asset.allowed', 'text-1', [{ 'key' => 'note', 'value' => 'Fine in context' }])))
         .enqueue(body: asset('text-1', 'allowed')).enqueue(body: asset('name-1', 'allowed'))
     _, headers, = sync(app)
     assert_equal '/?notice=applied&count=1', headers['location']
@@ -292,7 +286,7 @@ class ReviewTest < Minitest::Test
 
   def test_reviewer_limiting_through_the_api_releases_the_reply_like_allowing
     app, mock = held_app
-    mock.enqueue(body: page_of(event('e1', 'asset.limited', 'text-1', snapshot: 'blocked', actor: 'api-key')))
+    mock.enqueue(body: page_of(event('e1', 'asset.limited', 'text-1', actor: 'api-key')))
         .enqueue(body: asset('text-1', 'limited')).enqueue(body: asset('name-1', 'allowed'))
     sync(app)
     assert_equal [:published], app.discussion.replies.map { |reply| reply[:state] }
@@ -303,7 +297,7 @@ class ReviewTest < Minitest::Test
   def test_allowed_event_releases_nothing_unless_the_retrieved_assets_are_allowed
     app, mock = held_app
     reply_id = app.discussion.replies.first[:id]
-    mock.enqueue(body: page_of(event('e1', 'asset.allowed', 'text-1', snapshot: 'allowed')))
+    mock.enqueue(body: page_of(event('e1', 'asset.allowed', 'text-1')))
         .enqueue(body: asset('text-1', 'blocked')) # blocked again since the event
         .enqueue(body: page_of(event('e2', 'asset.allowed', 'text-1'), cursor: 'c2'))
         .enqueue(body: asset('text-1', 'allowed')).enqueue(body: asset('name-1', 'pending')) # another field is not allowed
@@ -345,8 +339,8 @@ class ReviewTest < Minitest::Test
 
   def test_automated_decisions_neither_delete_nor_release_a_held_reply
     app, mock = held_app
-    mock.enqueue(body: page_of(event('a1', 'asset.blocked', 'text-1', snapshot: 'blocked', actor: 'automated'),
-                               event('a2', 'asset.allowed', 'name-1', snapshot: 'allowed', actor: 'automated')))
+    mock.enqueue(body: page_of(event('a1', 'asset.blocked', 'text-1', actor: 'automated'),
+                               event('a2', 'asset.allowed', 'name-1', actor: 'automated')))
     before = mock.requests.size
     sync(app)
     assert_equal before + 1, mock.requests.size, 'only the events page was requested'
@@ -356,7 +350,7 @@ class ReviewTest < Minitest::Test
 
   def test_blocked_event_deletes_nothing_when_the_asset_is_allowed_again
     app, mock = held_app
-    mock.enqueue(body: page_of(event('e1', 'asset.blocked', 'text-1', snapshot: 'blocked')))
+    mock.enqueue(body: page_of(event('e1', 'asset.blocked', 'text-1')))
         .enqueue(body: asset('text-1', 'allowed')).enqueue(body: asset('name-1', 'allowed'))
     sync(app)
     refute(calls(mock).any? { |method, _| method == 'DELETE' })
@@ -456,7 +450,7 @@ class WebhookTest < Minitest::Test
   def delivery(id, type, asset_id, facts = [], actor: 'user')
     JSON.generate('id' => id, 'projectId' => 'project-1', 'actor' => { 'type' => actor, 'id' => nil }, 'type' => type,
                   'severity' => 'low', 'title' => 'Asset event', 'description' => nil, 'assetId' => asset_id,
-                  'asset' => event_asset(asset_id, 'allowed'), 'facts' => facts,
+                  'facts' => facts,
                   'createdAt' => 1)
   end
 
