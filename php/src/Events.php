@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace CalmLens;
 
+use CalmLens\Internal\Session;
 use CalmLens\Internal\Values;
+use CalmLens\Model\Asset;
 use CalmLens\Model\Event;
 use CalmLens\Model\EventCollection;
 
@@ -15,6 +17,12 @@ use CalmLens\Model\EventCollection;
 final class Events extends Resource
 {
     protected const OPERATIONS = 'events';
+
+    /** @internal */
+    public function __construct(Session $session, private readonly Assets $assets)
+    {
+        parent::__construct($session);
+    }
 
     /**
      * One page of events after `cursor` (a previous page's `nextCursor`), oldest first, with
@@ -60,5 +68,24 @@ final class Events extends Resource
     public function each(array $params = [], array $requestOptions = []): \Generator
     {
         yield from $this->list($params, $requestOptions)->autoPagingIterator();
+    }
+
+    /**
+     * The asset `event` is about, as it is now, such as for an event from `list()` or a parsed
+     * webhook delivery: events carry only the asset's `assetId`. Returns null, sending nothing, for
+     * an event that isn't about an asset; throws `asset/not-found` once the asset is deleted. The
+     * asset's `eventSequence` orders it against events: an event with a higher `assetSequence`
+     * happened after this state, one with an equal or lower one is reflected in it.
+     *
+     * @param Event|array<string, mixed> $event
+     * @param RequestOptions $requestOptions
+     */
+    public function retrieveAsset(Event|array $event, array $requestOptions = []): ?Asset
+    {
+        $assetId = $event['assetId'] ?? null;
+        if ($assetId !== null && !is_string($assetId)) {
+            Values::invalid('The event\'s assetId must be a string or null');
+        }
+        return $assetId === null || $assetId === '' ? null : $this->assets->retrieve(['assetId' => $assetId], $requestOptions);
     }
 }

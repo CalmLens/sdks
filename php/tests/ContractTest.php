@@ -1138,6 +1138,10 @@ final class ContractTest extends TestCase
                 return self::plain($client->cdn->getAssetInfo($args['url'], array_diff_key($args, ['url' => true])));
             case 'events.pages':
                 return self::collect($client->events->list($args)->autoPagingPages());
+            // The event is the helper's only argument, not an options array.
+            case 'events.retrieveAsset':
+                self::$lastResult = $client->events->retrieveAsset($args['event']);
+                return self::plain(self::$lastResult);
         }
         return self::iterator($client, $operation, $args) ?? self::invoke($client, $operation, self::phpArgs($operation, $args));
     }

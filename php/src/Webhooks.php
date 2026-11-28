@@ -57,7 +57,7 @@ final class Webhooks
             ...(array_key_exists('actor', $event) ? ['actor' => $event['actor']] : []), 'type' => $event['type'],
             'severity' => $event['severity'], 'title' => $event['title'], 'description' => $event['description'] ?? null,
             'assetId' => $event['assetId'] ?? null, 'assetSequence' => $event['assetSequence'] ?? null,
-            'asset' => $event['asset'] ?? null, 'facts' => $event['facts'],
+            'facts' => $event['facts'],
             'createdAt' => $event['createdAt'],
         ];
     }
@@ -181,10 +181,6 @@ final class Webhooks
             || !$nullableString('description') || !$nullableString('assetId')
             || (array_key_exists('assetSequence', $fields) && $fields['assetSequence'] !== null
                 && !is_int($fields['assetSequence']) && !is_float($fields['assetSequence']))) {
-            return false;
-        }
-        if (array_key_exists('asset', $fields) && $fields['asset'] !== null
-            && (!$fields['asset'] instanceof \stdClass || !is_string($fields['asset']->id ?? null))) {
             return false;
         }
         if (array_key_exists('facts', $fields)) {

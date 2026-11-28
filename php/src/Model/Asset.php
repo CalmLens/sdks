@@ -30,6 +30,8 @@ use CalmLens\CalmLensObject;
  * @property-read AssetUpload $upload
  * @property-read AssetClassification $classification
  * @property-read AssetContent $content
+ * @property-read int $eventSequence the `assetSequence` of the asset's latest event when it was
+ *   read, or 0 before its first: an event with a higher `assetSequence` happened after this state
  */
 final class Asset extends CalmLensObject
 {

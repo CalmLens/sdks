@@ -654,4 +654,113 @@ final class MockServerClientTest extends TestCase
         $client->metadataFields->delete(['fieldId' => 'userId', 'revision' => 5]);
         self::assertSame([6, 6], [$client->metadataFields->list()['revision'], $client->projectSettings->get()['revision']]);
     }
+
+    /** Every asset leaving the mock carries the `assetSequence` of its latest event, or 0 before its first. */
+    public function testAssetsCarryTheSequenceOfTheirLatestEventWhereverTheyLeaveTheMock(): void
+    {
+        $seen = [];
+        $mock = new MockServerClient(moderate: function (MockModerationInput $input) use (&$seen): string {
+            $seen[] = $input->asset['eventSequence'];
+            return 'allowed';
+        });
+        $client = $mock->client();
+        $asset = self::image($mock);
+        // Moderation saw the asset before its first event; the upload then added asset.uploaded,
+        // asset.classified and asset.allowed.
+        self::assertSame([0], $seen);
+        self::assertSame(3, $asset['eventSequence']);
+        self::assertSame(3, end($mock->events)['assetSequence']);
+        self::assertSame(4, $mock->decide($asset['id'], 'blocked')['eventSequence']);
+        self::assertSame(4, $client->assets->retrieve(['assetId' => $asset['id']])['eventSequence']);
+        self::assertSame([4], array_column($client->assets->list()['items'], 'eventSequence'));
+        self::assertSame([4], array_map(fn ($match) => $match['asset']['eventSequence'], $client->assets->search(['query' => 'photo'])['items']));
+        self::assertArrayNotHasKey('eventSequence', $mock->assets[$asset['id']]);
+        $mock->enqueueEvent(['type' => 'asset.allowed', 'assetId' => $asset['id']]);
+        self::assertSame(5, $client->assets->retrieve(['assetId' => $asset['id']])['eventSequence']);
+
+        $quiet = $mock->assets[$asset['id']];
+        $quiet['id'] = 'asset_quietquietquietquiet';
+        $quiet['externalId'] = null;
+        $mock->assets[$quiet['id']] = $quiet;
+        self::assertSame(0, $client->assets->retrieve(['assetId' => $quiet['id']])['eventSequence']);
+
+        $queued = new MockServerClient();
+        $pending = $queued->client()->assets->create(['name' => 'later.png', 'content' => ['data' => 'png', 'type' => 'image/png']]);
+        self::assertSame([1, 3], [$pending['eventSequence'], $queued->completeProcessing($pending['id'])['eventSequence']]);
+    }
+
+    /** Events name their asset and carry no copy of it, in the feed, from enqueueEvent and in a delivery. */
+    public function testEventsCarryNoAssetSnapshot(): void
+    {
+        $mock = new MockServerClient();
+        $start = $mock->client()->events->list();
+        $asset = self::image($mock);
+        $event = $mock->enqueueEvent(['type' => 'asset.blocked', 'assetId' => $asset['id']]);
+        self::assertArrayNotHasKey('asset', $event->toArray());
+        self::assertSame([$asset['id'], 2], [$event['assetId'], $event['assetSequence']]);
+        $listed = $mock->client()->events->list(['cursor' => $start['nextCursor']])['items'];
+        self::assertSame([[$asset['id'], 1, false], [$asset['id'], 2, false]],
+            array_map(fn (Event $item) => [$item['assetId'], $item['assetSequence'], array_key_exists('asset', $item->toArray())], $listed));
+        $delivery = json_decode((string) $mock->webhookRequest($event, 'https://example.com/hook', 'secret')->getBody(), true);
+        self::assertArrayNotHasKey('asset', $delivery);
+        self::assertSame($asset['id'], $delivery['assetId']);
+    }
+
+    /** retrieveAsset reads the event's asset as it is now, and sends nothing for an event without one. */
+    public function testRetrieveAssetReadsTheEventsAssetAsItIsNow(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $asset = self::image($mock);
+        $event = $mock->enqueueEvent(['type' => 'asset.allowed', 'assetId' => $asset['id']]);
+        $mock->decide($asset['id'], 'blocked');
+        $mock->clearRequests();
+        $now = $client->events->retrieveAsset($event);
+        self::assertInstanceOf(Asset::class, $now);
+        self::assertSame([$asset['id'], 'blocked', 3], [$now['id'], $now['classification']['moderation']['decision'], $now['eventSequence']]);
+        self::assertGreaterThan($event['assetSequence'], $now['eventSequence']);
+        self::assertSame(200, $now->getLastResponse()?->status);
+        self::assertSame([['GET', '/assets/' . $asset['id']]], array_map(fn ($request) => [$request->method, $request->path], $mock->requests()));
+        self::assertSame($asset['id'], $client->events->retrieveAsset(['assetId' => $asset['id']])?->id);
+
+        $mock->clearRequests();
+        self::assertNull($client->events->retrieveAsset($mock->enqueueEvent(['type' => 'api-key.created'])));
+        self::assertNull($client->events->retrieveAsset(['type' => 'api-key.created', 'assetId' => null]));
+        self::assertSame([], $mock->requests());
+
+        $mock->failNextRequest(ErrorCodes::ASSET_NOT_FOUND, 'events.retrieveAsset');
+        try {
+            $client->events->retrieveAsset($event);
+            self::fail('Expected the failure for events.retrieveAsset');
+        } catch (Exception\NotFoundException $error) {
+            self::assertSame(ErrorCodes::ASSET_NOT_FOUND, $error->errorCode);
+        }
+        try {
+            $client->events->retrieveAsset(['assetId' => 7]);
+            self::fail('Expected an invalid argument');
+        } catch (Exception\InvalidArgumentException $error) {
+            self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, $error->errorCode);
+        }
+    }
+
+    /** Like the API, the duplicate external ID error names the asset that already holds it. */
+    public function testADuplicateExternalIdNamesTheAssetHoldingIt(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $holder = self::image($mock);
+        $other = $client->assets->create(['name' => 'other.png', 'content' => ['data' => 'png', 'type' => 'image/png']]);
+        $attempts = [
+            'upload' => fn () => self::image($mock),
+            'update' => fn () => $client->assets->update(['assetId' => $other['id'], 'externalId' => 'post-1']),
+        ];
+        foreach ($attempts as $label => $attempt) {
+            try {
+                $attempt();
+                self::fail("Expected $label to refuse the duplicate external ID");
+            } catch (Exception\ConflictException $error) {
+                self::assertSame([ErrorCodes::DUPLICATE_EXTERNAL_ID, ['assetId' => $holder['id']]], [$error->errorCode, $error->details], $label);
+            }
+        }
+    }
 }

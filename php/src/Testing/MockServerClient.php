@@ -83,9 +83,6 @@ final class MockServerClient
 {
     /** What `decide` accepts: a reviewer's decision. */
     public const DECISIONS = ['allowed', 'limited', 'age-restricted', 'blocked', 'purged'];
-    /** The moderation status each `asset.<status>` event announces. */
-    private const ANNOUNCED_STATUSES = ['asset.allowed' => 'allowed', 'asset.limited' => 'limited',
-        'asset.age-restricted' => 'age-restricted', 'asset.blocked' => 'blocked', 'asset.purged' => 'purged'];
     /** The ThumbHash the mock gives every processed asset's preview, standing in for one computed from its pixels. */
     public const THUMBHASH = '1QcSHQRnh493V4dIh4eXh1h4kJUI';
     /** Audio and video formats browsers play as uploaded, so the API serves them as stored. */
@@ -121,7 +118,7 @@ final class MockServerClient
     public const OPERATIONS = ['assets.list', 'assets.each', 'assets.search', 'assets.retrieve', 'assets.waitForDecision', 'assets.update',
         'assets.listChildren', 'assets.eachChild', 'assets.listTimeline', 'assets.eachTimelineSegment', 'assets.create', 'assets.classify',
         'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.decide', 'assets.removeContent', 'assets.delete',
-        'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'cdn.signAssetUrl', 'events.list', 'folders.list', 'folders.each',
+        'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'cdn.signAssetUrl', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
@@ -144,7 +141,11 @@ final class MockServerClient
     public array $hashListEntries = [];
     /** @var list<array> The events feed, oldest first. */
     public array $events = [];
-    /** @var array<string, int> Each asset's latest `assetSequence`, which the API keeps on the asset row. */
+    /**
+     * @var array<string, int> Each asset's latest `assetSequence`, which the API keeps on the asset
+     *   row. It is the only place the mock keeps it: every asset leaving the mock gets it as its
+     *   `eventSequence` (see `published`), so stored assets never need it.
+     */
     private array $assetEventSequences = [];
     /** @var array<string, array> Lenses by identifier. */
     public array $lenses = [];
@@ -335,23 +336,17 @@ final class MockServerClient
 
     /**
      * Adds an event to the feed returned by `events.list`. Omitted `id`, `projectId`, `severity`,
-     * `title`, `description`, `assetId`, `asset`, `actor` (the mock API key,
-     * `['type' => 'api-key', 'id' => null]`), `facts` and `createdAt` are filled in; when `assetId` names a stored
-     * asset, the event carries a snapshot of its status, as the API's events do, with the moderation
-     * status an `asset.<status>` event announces. `assetSequence` is assigned like the API's (any
-     * given one is ignored): the asset's next number, from 1, or null without an `assetId`. Pass the
-     * result to `webhookRequest` to simulate a delivery.
+     * `title`, `description`, `assetId`, `actor` (the mock API key,
+     * `['type' => 'api-key', 'id' => null]`), `facts` and `createdAt` are filled in. Like the API's
+     * events, it carries no copy of its asset: read that with `events->retrieveAsset`.
+     * `assetSequence` is assigned like the API's (any given one is ignored): the asset's next
+     * number, from 1, or null without an `assetId`, and the asset's `eventSequence` becomes that
+     * number. Pass the result to `webhookRequest` to simulate a delivery.
      */
     public function enqueueEvent(array $event): Event
     {
         $now = ($this->now)();
         $assetId = $event['assetId'] ?? null;
-        $snapshot = is_string($assetId) && isset($this->assets[$assetId]) ? $this->snapshot($this->assets[$assetId]) : null;
-        // An `asset.<status>` event carries the moderation status it announces.
-        $announced = self::ANNOUNCED_STATUSES[$event['type'] ?? ''] ?? null;
-        if ($snapshot !== null && $announced !== null) {
-            $snapshot['classification']['moderation']['decision'] = $announced;
-        }
         // Like the API: each event about an asset takes the asset's next number; others have none.
         $sequence = null;
         if (is_string($assetId) && $assetId !== '') {
@@ -360,7 +355,7 @@ final class MockServerClient
         unset($event['assetSequence']);
         $event += ['id' => ($this->createId)('evt'), 'projectId' => $this->projectId, 'severity' => 'low',
             'title' => $event['type'] ?? '', 'description' => null, 'assetId' => null, 'assetSequence' => $sequence,
-            'asset' => $snapshot, 'actor' => self::API_KEY_ACTOR, 'facts' => [], 'createdAt' => $now];
+            'actor' => self::API_KEY_ACTOR, 'facts' => [], 'createdAt' => $now];
         $this->events[] = $event;
         return Event::constructFrom($event);
     }
@@ -403,10 +398,10 @@ final class MockServerClient
             $this->lifecycleEvent('asset.content-removed', $asset, actor: self::REVIEWER_ACTOR);
         }
         $this->enqueueEvent(['type' => 'asset.' . $outcome, 'severity' => in_array($outcome, ['allowed', 'limited'], true) ? 'low' : 'high',
-            'title' => 'asset.' . $outcome, 'assetId' => $assetId, 'asset' => $this->snapshot($asset), 'actor' => self::REVIEWER_ACTOR,
+            'title' => 'asset.' . $outcome, 'assetId' => $assetId, 'actor' => self::REVIEWER_ACTOR,
             'facts' => [['key' => 'asset-type', 'value' => $asset['type']],
                 ['key' => 'asset-name', 'value' => $asset['name'], 'url' => 'https://calmlens.com/go/asset/' . $assetId], ['key' => 'note', 'value' => null]]]);
-        return Asset::constructFrom($asset);
+        return Asset::constructFrom($this->published($asset));
     }
 
     /**
@@ -424,7 +419,7 @@ final class MockServerClient
             throw self::invalidArgument("asset $assetId isn't processing");
         }
         $decision = $decision === null ? null : MockDecision::from($decision);
-        return Asset::constructFrom($this->moderateStored($asset, MockModerationInput::COMPLETE, $decision));
+        return Asset::constructFrom($this->published($this->moderateStored($asset, MockModerationInput::COMPLETE, $decision)));
     }
 
     /**
@@ -463,15 +458,33 @@ final class MockServerClient
         if ($batchId !== null) {
             $facts[] = ['key' => 'batch-id', 'value' => $batchId];
         }
-        $this->enqueueEvent(['type' => $type, 'severity' => 'low', 'assetId' => $asset['id'], 'asset' => $this->snapshot($asset),
+        $this->enqueueEvent(['type' => $type, 'severity' => 'low', 'assetId' => $asset['id'],
             'actor' => $actor, 'facts' => $facts]);
     }
 
-    private function snapshot(array $asset): array
+    /**
+     * `$data` as the API returns it: every asset in it, at any depth (such as a page's items or a
+     * search result's `asset`), gets its `eventSequence`, the `assetSequence` of its latest event,
+     * or 0 before its first. Applied as a response leaves the mock, it reflects the events the
+     * same request recorded.
+     */
+    private function published(mixed $data): mixed
     {
-        return ['id' => $asset['id'], 'externalId' => $asset['externalId'] ?? null, 'uploadPresetId' => $asset['uploadPresetId'] ?? null,
-            'upload' => ['status' => $asset['upload']['status']], 'classification' => ['status' => $asset['classification']['status'],
-                'testInput' => $asset['classification']['testInput'], 'moderation' => ['decision' => $asset['classification']['moderation']['decision']]], 'content' => ['status' => $asset['content']['status']]];
+        if (!is_array($data)) {
+            return $data;
+        }
+        $data = array_map($this->published(...), $data);
+        if (self::isAsset($data)) {
+            $data['eventSequence'] = $this->assetEventSequences[$data['id']] ?? 0;
+        }
+        return $data;
+    }
+
+    /** Whether a value in a response is an asset: it has an ID and an asset's states. */
+    private static function isAsset(array $value): bool
+    {
+        return is_string($value['id'] ?? null) && is_array($value['upload'] ?? null)
+            && is_array($value['classification'] ?? null) && is_array($value['content'] ?? null);
     }
 
     private static function grantsOf(#[\SensitiveParameter] string $apiKey): array
@@ -559,7 +572,7 @@ final class MockServerClient
             return [];
         }
         return match (true) {
-            $name === 'retrieve' && $resource === 'assets' => ['assets.retrieve', 'assets.waitForDecision'],
+            $name === 'retrieve' && $resource === 'assets' => ['assets.retrieve', 'assets.waitForDecision', 'events.retrieveAsset'],
             $name === 'listChildren' => ['assets.listChildren', 'assets.eachChild'],
             default => ["$resource.$name"],
         };
@@ -639,7 +652,7 @@ final class MockServerClient
             $this->status = 200;
             $data = $this->api($request, $parts, $query, is_array($json) ? $json : [], $body);
             // Like the API, deletes answer 200 with an empty object.
-            $response = $this->json($this->status, $data ?? new \stdClass());
+            $response = $this->json($this->status, $data === null ? new \stdClass() : $this->published($data));
         } catch (CalmLensException $failure) {
             // A test's own mistake, such as `moderate` returning an unknown status, is thrown as is.
             if ($failure->status === null) {
@@ -823,7 +836,7 @@ final class MockServerClient
                 if (is_string($fields['externalId'] ?? null) && $fields['externalId'] !== '') {
                     foreach ($this->assets as $other) {
                         if ($other['id'] !== $id && ($other['externalId'] ?? null) === $fields['externalId']) {
-                            self::fail(ErrorCodes::DUPLICATE_EXTERNAL_ID);
+                            self::fail(ErrorCodes::DUPLICATE_EXTERNAL_ID, details: ['assetId' => $other['id']]);
                         }
                     }
                 }
@@ -1026,7 +1039,7 @@ final class MockServerClient
         if (isset($options['externalId']) && $options['externalId'] !== '') {
             foreach ($this->assets as $existing) {
                 if (($existing['externalId'] ?? null) === $options['externalId']) {
-                    self::fail(ErrorCodes::DUPLICATE_EXTERNAL_ID);
+                    self::fail(ErrorCodes::DUPLICATE_EXTERNAL_ID, details: ['assetId' => $existing['id']]);
                 }
             }
         }
@@ -1160,7 +1173,7 @@ final class MockServerClient
     {
         $bytes = $asset['content']['status'] === 'removed' ? null : ($this->content[$asset['id']]['bytes'] ?? null);
         $text = $bytes !== null && $asset['type'] === 'plaintext-document' ? mb_scrub($bytes, 'UTF-8') : null;
-        return MockDecision::from(($this->moderate)(new MockModerationInput(Asset::constructFrom($asset), new MockModerationContent($bytes, $text), $trigger, $queued)));
+        return MockDecision::from(($this->moderate)(new MockModerationInput(Asset::constructFrom($this->published($asset)), new MockModerationContent($bytes, $text), $trigger, $queued)));
     }
 
     /**
@@ -1218,7 +1231,7 @@ final class MockServerClient
     /** `asset.uploaded`, as the API records it when an upload completes. */
     private function recordUploaded(array $asset): void
     {
-        $this->enqueueEvent(['type' => 'asset.uploaded', 'severity' => 'low', 'assetId' => $asset['id'], 'asset' => $this->snapshot($asset),
+        $this->enqueueEvent(['type' => 'asset.uploaded', 'severity' => 'low', 'assetId' => $asset['id'],
             'facts' => [['key' => 'asset-type', 'value' => $asset['type']], self::nameFact($asset),
                 ['key' => 'file-format', 'value' => $asset['content']['format'] ?? null]]]);
     }
@@ -1233,7 +1246,7 @@ final class MockServerClient
         if ($status === 'pending') {
             return;
         }
-        $event = ['assetId' => $asset['id'], 'asset' => $this->snapshot($asset), 'actor' => self::AUTOMATED_ACTOR];
+        $event = ['assetId' => $asset['id'], 'actor' => self::AUTOMATED_ACTOR];
         if ($status === 'failed') {
             $this->enqueueEvent($event + ['type' => 'asset.failed', 'severity' => 'high', 'facts' => [self::nameFact($asset),
                 ['key' => 'asset-type', 'value' => $asset['type']], ['key' => 'previous-status', 'value' => 'processing'],
@@ -1373,7 +1386,7 @@ final class MockServerClient
             $asset = $this->requestedRemoval($asset);
         }
         $this->enqueueEvent(['type' => 'asset.' . $decision, 'severity' => in_array($decision, ['allowed', 'limited'], true) ? 'low' : 'high',
-            'title' => 'asset.' . $decision, 'assetId' => $asset['id'], 'asset' => $this->snapshot($asset),
+            'title' => 'asset.' . $decision, 'assetId' => $asset['id'],
             'facts' => [['key' => 'asset-type', 'value' => $asset['type']],
                 ['key' => 'asset-name', 'value' => $asset['name'], 'url' => 'https://calmlens.com/go/asset/' . $asset['id']], ['key' => 'note', 'value' => $note]]]);
         return $asset;

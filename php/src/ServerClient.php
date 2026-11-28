@@ -117,7 +117,7 @@ final class ServerClient
         $this->uploadPresets = new UploadPresets($this->session);
         $this->projectSettings = new ProjectSettings($this->session);
         $this->metadataFields = new MetadataFields($this->session);
-        $this->events = new Events($this->session);
+        $this->events = new Events($this->session, $this->assets);
         $this->text = new Text($this->assets);
         $this->cdn = new Cdn($this->session);
         $this->uploadTokens = new UploadTokens($apiKey);
