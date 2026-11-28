@@ -1160,7 +1160,7 @@ func (a *app) webhook(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Unlock()
 	if item != nil {
-		// Retrieve the current state rather than trusting the event snapshot.
+		// Events carry only the asset's ID, so retrieve its current state.
 		if err := a.refresh(r.Context(), item); err != nil {
 			http.Error(w, "Could not refresh asset", 502)
 			return

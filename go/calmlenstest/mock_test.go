@@ -972,3 +972,119 @@ func TestMockReplaysAnUploadFormByItsOptionsNotItsBoundary(t *testing.T) {
 		t.Fatalf("captured %v %v", requests[0].Body, requests[0].File)
 	}
 }
+
+func TestMockAssetsCarryTheirLatestEventSequence(t *testing.T) {
+	var moderated []int64
+	c, err := NewServerClient(Options{Moderate: func(input ModerationInput) *Decision {
+		moderated = append(moderated, input.Asset.EventSequence)
+		if input.Trigger == TriggerComplete {
+			return NewDecision(OutcomeAllowed)
+		}
+		return NewDecision(OutcomePending)
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	start, err := c.Events.List(ctx, calmlens.ListEventsOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	latest := func() calmlens.Event {
+		t.Helper()
+		page, err := c.Events.List(ctx, calmlens.ListEventsOptions{Cursor: start.NextCursor, PageSize: 100})
+		if err != nil || len(page.Items) == 0 {
+			t.Fatal(page, err)
+		}
+		return page.Items[len(page.Items)-1]
+	}
+
+	// asset.uploaded only: processing hasn't settled.
+	uploaded, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "note.txt", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("hello")}})
+	if err != nil || uploaded.EventSequence != 1 {
+		t.Fatal(uploaded, err)
+	}
+	// asset.classified and asset.allowed follow; Moderate saw the asset after asset.uploaded.
+	processed, err := c.CompleteProcessing(uploaded.ID, nil)
+	if err != nil || processed.EventSequence != 3 || *latest().AssetSequence != 3 {
+		t.Fatal(processed, err)
+	}
+	if !reflect.DeepEqual(moderated, []int64{0, 1}) {
+		t.Fatalf("Moderate saw sequences %v", moderated)
+	}
+	decided, err := c.Decide(uploaded.ID, OutcomeBlocked)
+	if decision := latest(); err != nil || decided.EventSequence != 4 || decision.Type != calmlens.EventAssetBlocked || *decision.AssetSequence != 4 {
+		t.Fatal(decided, decision, err)
+	}
+	retrieved, err := c.Assets.Retrieve(ctx, calmlens.AssetIDOptions{AssetID: uploaded.ID})
+	if err != nil || retrieved.EventSequence != 4 {
+		t.Fatal(retrieved, err)
+	}
+	page, err := c.Assets.List(ctx, calmlens.ListAssetsOptions{})
+	if err != nil || len(page.Items) != 1 || page.Items[0].EventSequence != 4 {
+		t.Fatal(page, err)
+	}
+	found, err := c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "note"})
+	if err != nil || len(found.Items) != 1 || found.Items[0].Asset.EventSequence != 4 {
+		t.Fatal(found, err)
+	}
+	// The mock keeps the sequence itself, not in storage.
+	if _, stored := c.DatabaseStorage.Assets[uploaded.ID]["eventSequence"]; stored {
+		t.Fatal("eventSequence written to storage")
+	}
+
+	// An enqueued event changes no stored state but still takes the asset's next number, and
+	// Events.RetrieveAsset retrieves the asset as it is now.
+	queued := c.EnqueueEvent(calmlens.Event{Type: calmlens.EventAssetReviewRequested, AssetID: &uploaded.ID})[0]
+	c.ClearRequests()
+	asset, err := c.Events.RetrieveAsset(ctx, &queued)
+	if err != nil || *queued.AssetSequence != 5 || asset.ID != uploaded.ID || asset.EventSequence != 5 {
+		t.Fatal(queued, asset, err)
+	}
+	requests := c.Requests()
+	if len(requests) != 1 || requests[0].Method != http.MethodGet || requests[0].Path != "/assets/"+uploaded.ID {
+		t.Fatalf("requests %+v", requests)
+	}
+}
+
+func TestMockRetrieveAssetOfAnEventWithoutAnAssetSendsNothing(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := c.EnqueueEvent(calmlens.Event{Type: calmlens.EventAPIKeyCreated})[0]
+	asset, err := c.Events.RetrieveAsset(context.Background(), &event)
+	if err != nil || asset != nil || len(c.Requests()) != 0 {
+		t.Fatal(asset, err, c.Requests())
+	}
+}
+
+func TestMockDuplicateExternalIDNamesTheAssetThatHasIt(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	text := func(name string, externalID *string) (*calmlens.Asset, error) {
+		return c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: name, ExternalID: externalID, Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr(name)}})
+	}
+	holder, err := text("a", calmlens.Ptr("post-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := func(err error) {
+		t.Helper()
+		var apiErr *calmlens.Error
+		if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeDuplicateExternalID || apiErr.Status != http.StatusConflict || !reflect.DeepEqual(apiErr.Details, calmlens.JSON{"assetId": holder.ID}) {
+			t.Fatalf("got %v, want %s naming %s", err, calmlens.CodeDuplicateExternalID, holder.ID)
+		}
+	}
+	_, err = text("b", calmlens.Ptr("post-1"))
+	refused(err)
+	other, err := text("c", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Assets.Update(ctx, calmlens.UpdateAssetOptions{AssetID: other.ID, ExternalID: calmlens.Set("post-1")})
+	refused(err)
+}

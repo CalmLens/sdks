@@ -116,48 +116,6 @@ const (
 	FactTest                     EventFactKey = "test"
 )
 
-// EventAsset is a snapshot of an asset's processing, moderation and content status when the
-// event was created.
-type EventAsset struct {
-	responseJSON
-	ID             string                   `json:"id"`
-	ExternalID     *string                  `json:"externalId,omitempty"`
-	UploadPresetID *string                  `json:"uploadPresetId,omitempty"`
-	Upload         EventAssetUpload         `json:"upload"`
-	Classification EventAssetClassification `json:"classification"`
-	Content        EventAssetContent        `json:"content"`
-}
-
-// EventAssetClassification is the asset's classification status when the event was created.
-type EventAssetUpload struct {
-	responseJSON
-	Status UploadStatus `json:"status"`
-}
-
-type EventAssetClassification struct {
-	responseJSON
-	// Status is one of the ClassificationStatus constants.
-	Status ClassificationStatus `json:"status"`
-	// TestInput is whether the results came from one of the project's test inputs rather than
-	// analysing the content. Never use test results, such as age ranges, for real decisions.
-	TestInput  bool                 `json:"testInput"`
-	Moderation EventAssetModeration `json:"moderation"`
-}
-
-// EventAssetModeration is the asset's moderation status when the event was created.
-type EventAssetModeration struct {
-	responseJSON
-	// Decision is nil until a moderation decision is in force.
-	Decision *ModerationDecision `json:"decision"`
-}
-
-// EventAssetContent is whether CalmLens held the asset's content when the event was created.
-type EventAssetContent struct {
-	responseJSON
-	// Status is one of the ContentStatus constants.
-	Status ContentStatus `json:"status"`
-}
-
 // EventFact is one registered fact of an event. URL, when present, is a stable link that opens
 // the fact's item in the CalmLens portal.
 //

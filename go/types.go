@@ -24,10 +24,10 @@ type JSON = map[string]any
 // ClassificationStatus is where an asset is in the processing pipeline.
 type ClassificationStatus string
 
-// Processing status values of AssetClassification.Status and EventAssetClassification.Status: where
-// the asset is in the pipeline. ClassificationStatusQueued assets wait for their content (a
-// multipart upload still receiving parts) or their turn; an asset is settled once it is
-// ClassificationStatusCompleted or ClassificationStatusFailed.
+// Processing status values of AssetClassification.Status: where the asset is in the pipeline.
+// ClassificationStatusQueued assets wait for their content (a multipart upload still receiving
+// parts) or their turn; an asset is settled once it is ClassificationStatusCompleted or
+// ClassificationStatusFailed.
 const (
 	ClassificationStatusQueued     ClassificationStatus = "queued"
 	ClassificationStatusProcessing ClassificationStatus = "processing"
@@ -38,8 +38,8 @@ const (
 // ModerationStatus is an asset's moderation status, pending until it is decided.
 type ModerationStatus string
 
-// Moderation status values of AssetModeration.Decision and EventAssetModeration.Decision: the
-// decision in force, which also decides delivery.
+// Moderation status values of AssetModeration.Decision: the decision in force, which also
+// decides delivery.
 const (
 	ModerationStatusPending ModerationStatus = "pending"
 	// ModerationStatusAllowed assets are delivered normally.
@@ -72,9 +72,9 @@ const (
 // ContentStatus is whether an asset's content is stored.
 type ContentStatus string
 
-// Content status values of AssetContent.Status and EventAssetContent.Status: whether CalmLens holds
-// the asset's content (source, preview and extracted text). ContentStatusTemporary content is kept
-// only until processing finishes.
+// Content status values of AssetContent.Status: whether CalmLens holds the asset's content
+// (source, preview and extracted text). ContentStatusTemporary content is kept only until
+// processing finishes.
 const (
 	ContentStatusTemporary ContentStatus = "temporary"
 	ContentStatusStored    ContentStatus = "stored"
@@ -206,6 +206,10 @@ type Asset struct {
 	Classification AssetClassification `json:"classification"`
 	// Content describes the asset's content and whether CalmLens still holds it.
 	Content AssetContent `json:"content"`
+	// EventSequence is the AssetSequence of the latest event about the asset when it was read, or
+	// 0 before its first. An event with a higher AssetSequence happened after this state, so it may
+	// describe a later one; one with an equal or lower AssetSequence is already reflected here.
+	EventSequence int64 `json:"eventSequence"`
 	APIResource
 }
 
@@ -1724,10 +1728,9 @@ type Event struct {
 	AssetID     *string  `json:"assetId"`
 	// AssetSequence increases with each event about the asset; nil for events not about an
 	// asset. Deliveries can arrive out of order: see IsNewerAssetEvent.
-	AssetSequence *int64      `json:"assetSequence"`
-	Asset         *EventAsset `json:"asset"`
-	Facts         EventFacts  `json:"facts"`
-	CreatedAt     int64       `json:"createdAt"`
+	AssetSequence *int64     `json:"assetSequence"`
+	Facts         EventFacts `json:"facts"`
+	CreatedAt     int64      `json:"createdAt"`
 }
 
 // ListEventsOptions reads events after Cursor, a previous page's NextCursor. Without Cursor,

@@ -878,7 +878,7 @@ func sign(body string) string {
 	return calmlens.SignWebhookPayload([]byte(body), webhookTimestamp, "secret")
 }
 func event(id, kind, assetID, facts string) string {
-	return fmt.Sprintf(`{ "id": %q, "projectId": "project", "actor": {"type": "automated", "id": null}, "type": %q, "severity": "low", "title": "Asset event", "description": null, "assetId": %q, "asset": {"id": %q, "upload": {"status":"completed"}, "classification": {"status":"completed", "moderation": {"decision":"allowed"}}, "content": {"status": "stored"}}, "facts": %s, "createdAt": 1700000000000 }`, id, kind, assetID, assetID, facts)
+	return fmt.Sprintf(`{ "id": %q, "projectId": "project", "actor": {"type": "automated", "id": null}, "type": %q, "severity": "low", "title": "Asset event", "description": null, "assetId": %q, "assetSequence": 2, "facts": %s, "createdAt": 1700000000000 }`, id, kind, assetID, facts)
 }
 func retrieves(mock *calmlenstest.MockServerClient) int {
 	n := 0
@@ -912,7 +912,7 @@ func TestWebhookTamperReplayAndRetry(t *testing.T) {
 		t.Fatal(rec.Code, rec.Body.String())
 	}
 	if item.Status != string(calmlens.ModerationDecisionBlocked) {
-		t.Fatal("trusted the event snapshot instead of retrieving the asset")
+		t.Fatal("applied the event without retrieving the asset")
 	}
 	before := retrieves(mock)
 	if webhook(a, body, sign(body)).Code != 204 || retrieves(mock) != before {

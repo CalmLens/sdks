@@ -177,7 +177,7 @@ calmlens listen --forward-to http://127.0.0.1:6402/webhooks/calmlens
 
 The handler verifies the **exact raw body** before parsing JSON. For `asset.allowed`,
 `asset.limited`, `asset.age-restricted`, `asset.blocked` and `asset.purged` (sent for automated moderation
-outcomes and reviewer decisions alike) and `asset.failed`, it retrieves the clip's current state instead of trusting the event snapshot. If that
+outcomes and reviewer decisions alike) and `asset.failed`, it retrieves the clip's current state, since events carry only the asset's ID. If that
 retrieval fails it returns 502, so delivery is retried. A delivery that was already
 applied has no further effect, and a test send (fact `{ key: "test", value: true }`) is
 listed in the Activity panel and changes nothing.

@@ -27,12 +27,12 @@ const (
 
 // webhookEventFields are the fields of the public event shape that events.list returns and
 // webhook connectors deliver.
-var webhookEventFields = []string{"id", "projectId", "actor", "type", "severity", "title", "description", "assetId", "assetSequence", "asset", "facts", "createdAt"}
+var webhookEventFields = []string{"id", "projectId", "actor", "type", "severity", "title", "description", "assetId", "assetSequence", "facts", "createdAt"}
 
 // ToWebhookEventPayload returns the body a webhook connector delivers for an event, such as one
 // from Events.List: the event in the same shape. Its RawJSON holds that body, built from the
 // event's RawJSON (or, for an event built in code, from its typed fields), with Description,
-// AssetID, AssetSequence and Asset null when absent; fields that are not part of the shape are
+// AssetID and AssetSequence null when absent; fields that are not part of the shape are
 // left out.
 func ToWebhookEventPayload(event Event) Event {
 	data := event.RawJSON()
@@ -45,7 +45,7 @@ func ToWebhookEventPayload(event Event) Event {
 	for _, key := range webhookEventFields {
 		if value, ok := source[key]; ok {
 			raw[key] = value
-		} else if key == "description" || key == "assetId" || key == "assetSequence" || key == "asset" {
+		} else if key == "description" || key == "assetId" || key == "assetSequence" {
 			raw[key] = nil
 		}
 	}
@@ -227,12 +227,6 @@ func isWebhookEvent(value map[string]any) bool {
 	}
 	if sequence, present := value["assetSequence"]; present && sequence != nil {
 		if _, ok := sequence.(json.Number); !ok {
-			return false
-		}
-	}
-	if asset, present := value["asset"]; present && asset != nil {
-		object, ok := asset.(map[string]any)
-		if !ok || !isString(object["id"]) {
 			return false
 		}
 	}

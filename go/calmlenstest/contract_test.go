@@ -829,6 +829,13 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = collect(ctx, m.HashLists.ListEntriesAll(decode[calmlens.ListHashListEntriesOptions](t, args)))
 	case "events.list":
 		result, err = m.Events.List(ctx, decode[calmlens.ListEventsOptions](t, args))
+	case "events.retrieveAsset":
+		// The event is the helper's only argument, not an options object.
+		event := decode[calmlens.Event](t, args["event"].(map[string]any))
+		var asset *calmlens.Asset
+		if asset, err = m.Events.RetrieveAsset(ctx, &event); asset != nil {
+			result = asset
+		}
 	case "events.pages":
 		it := m.Events.ListAll(decode[calmlens.ListEventsOptions](t, args))
 		pages := []calmlens.EventsPage{}

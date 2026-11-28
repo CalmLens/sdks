@@ -248,21 +248,7 @@ func TestEventFactsDecode(t *testing.T) {
       "id": "e",
       "type": "asset.classified",
       "severity": "high",
-      "asset": {
-        "id": "a",
-        "content": {
-          "status": "stored"
-        },
-        "upload": {
-          "status": "completed"
-        },
-        "classification": {
-          "status": "completed",
-          "moderation": {
-            "decision": "blocked"
-          }
-        }
-      },
+      "assetId": "a",
       "facts": [
         {
           "key": "asset-name",
@@ -324,8 +310,7 @@ func TestEventFactsDecode(t *testing.T) {
 	if list, ok := categories.Strings(); !ok || !reflect.DeepEqual(list, []string{"sexual", "hate"}) {
 		t.Fatalf("%+v", categories)
 	}
-	if asset := flagged.Asset; asset.ID != "a" || asset.Classification.Status != ClassificationStatusCompleted || (asset.Classification.Moderation.Decision == nil || *asset.Classification.Moderation.Decision != ModerationDecisionBlocked) ||
-		asset.Content.Status != ContentStatusStored || flagged.Facts.IsTest() {
+	if *flagged.AssetID != "a" || flagged.Facts.IsTest() {
 		t.Fatalf("%+v", flagged)
 	}
 	var usage UsageFreeUploadsExhaustedFacts

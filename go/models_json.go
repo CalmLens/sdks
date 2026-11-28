@@ -192,31 +192,6 @@ func (m *Event) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *EventAsset) UnmarshalJSON(data []byte) error {
-	type plain EventAsset
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *EventAssetClassification) UnmarshalJSON(data []byte) error {
-	type plain EventAssetClassification
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *EventAssetContent) UnmarshalJSON(data []byte) error {
-	type plain EventAssetContent
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *EventAssetModeration) UnmarshalJSON(data []byte) error {
-	type plain EventAssetModeration
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *EventAssetUpload) UnmarshalJSON(data []byte) error {
-	type plain EventAssetUpload
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
 func (m *EventFact) UnmarshalJSON(data []byte) error {
 	type plain EventFact
 	return decodeModel(data, (*plain)(m), &m.responseJSON)

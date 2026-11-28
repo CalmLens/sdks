@@ -331,10 +331,10 @@ func (m *MockServerClient) WithStorage(fn func(db *InMemoryDatabaseStorage, imag
 // project IDs, actors (the mock's API key, which has no ID: string(calmlens.ActorAPIKey) with a nil ID),
 // severities (low), titles (the type), facts and creation times are filled in, each
 // event about an asset takes that asset's next AssetSequence like the API's (any given one is
-// ignored; events without an AssetID have none), and
-// an event with the AssetID of a stored asset and no Asset carries that asset's snapshot, like
-// the API's events, with the moderation status an asset.<status> event announces. Events.List returns them to cursors taken before they were enqueued, in
-// order.
+// ignored; events without an AssetID have none). Like the API's events, they carry no copy of
+// the asset: the asset's EventSequence becomes the new AssetSequence, so Events.RetrieveAsset
+// returns it as it is now. Events.List returns them to cursors taken before they were enqueued,
+// in order.
 func (m *MockServerClient) EnqueueEvent(events ...calmlens.Event) []calmlens.Event {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -369,17 +369,6 @@ func (m *MockServerClient) EnqueueEvent(events ...calmlens.Event) []calmlens.Eve
 		data, _ := json.Marshal(event)
 		var raw calmlens.JSON
 		_ = json.Unmarshal(data, &raw)
-		if event.Asset == nil && event.AssetID != nil {
-			if a, err := m.asset(*event.AssetID); err == nil {
-				asset := snapshot(a)
-				// An asset.<status> event carries the moderation status it announces.
-				if status, ok := announcedStatus[string(event.Type)]; ok {
-					section(asset, "classification")["moderation"] = calmlens.JSON{"decision": status}
-				}
-				raw["asset"] = asset
-				data, _ = json.Marshal(raw)
-			}
-		}
 		m.events = append(m.events, raw)
 		var copied calmlens.Event
 		_ = json.Unmarshal(data, &copied)
@@ -410,7 +399,7 @@ func (m *MockServerClient) Decide(assetID, decision string) (*calmlens.Asset, er
 	}
 	m.recordReview(a, decision, nil)
 	section(section(a, "classification"), "moderation")["pendingReview"] = nil
-	return toAsset(a)
+	return m.toAsset(a)
 }
 
 // CompleteProcessing finishes processing a processing asset as the pipeline would, with
@@ -436,12 +425,12 @@ func (m *MockServerClient) CompleteProcessing(assetID string, decision *Decision
 		return nil, err
 	}
 	m.settle(a, decision)
-	return toAsset(a)
+	return m.toAsset(a)
 }
 
-// toAsset is a stored asset as the client returns it.
-func toAsset(a calmlens.JSON) (*calmlens.Asset, error) {
-	data, _ := json.Marshal(a)
+// toAsset is a stored asset as the client returns it, with its EventSequence as it is now.
+func (m *MockServerClient) toAsset(a calmlens.JSON) (*calmlens.Asset, error) {
+	data, _ := json.Marshal(m.published(a))
 	var asset calmlens.Asset
 	if err := json.Unmarshal(data, &asset); err != nil {
 		return nil, err
@@ -570,7 +559,7 @@ func (m *MockServerClient) addEvent(eventType, severity string, a calmlens.JSON,
 	m.events = append(m.events, calmlens.JSON{
 		"id": m.options.CreateID("evt"), "projectId": m.options.ProjectID, "actor": calmlens.JSON{"type": actor.Type, "id": actor.ID},
 		"type": eventType, "severity": severity, "title": eventType,
-		"description": nil, "assetId": a["id"], "assetSequence": m.nextAssetSequence(text(a["id"])), "asset": snapshot(a),
+		"description": nil, "assetId": a["id"], "assetSequence": m.nextAssetSequence(text(a["id"])),
 		"facts": facts, "createdAt": now,
 	})
 }
@@ -590,24 +579,49 @@ func (m *MockServerClient) recordLifecycleEvent(eventType string, a calmlens.JSO
 	m.addEvent(eventType, string(calmlens.SeverityLow), a, actor, facts)
 }
 
-// snapshot is the asset summary events carry.
-// announcedStatus is the moderation status each asset.<status> event announces.
-var announcedStatus = map[string]string{
-	"asset.allowed": "allowed", "asset.limited": "limited", "asset.age-restricted": "age-restricted",
-	"asset.blocked": "blocked", "asset.purged": "purged",
+// isAsset is whether a JSON object in a response is an asset: it has an ID and the asset's
+// upload, classification and content states.
+func isAsset(value calmlens.JSON) bool {
+	_, hasID := value["id"].(string)
+	_, hasUpload := value["upload"].(map[string]any)
+	_, hasClassification := value["classification"].(map[string]any)
+	_, hasContent := value["content"].(map[string]any)
+	return hasID && hasUpload && hasClassification && hasContent
 }
 
-func snapshot(a calmlens.JSON) calmlens.JSON {
-	return calmlens.JSON{
-		"id": a["id"], "externalId": a["externalId"], "uploadPresetId": a["uploadPresetId"],
-		"upload":  calmlens.JSON{"status": section(a, "upload")["status"]},
-		"content": calmlens.JSON{"status": section(a, "content")["status"]},
-		"classification": calmlens.JSON{
-			"status":     section(a, "classification")["status"],
-			"testInput":  section(a, "classification")["testInput"],
-			"moderation": calmlens.JSON{"decision": section(section(a, "classification"), "moderation")["decision"]},
-		},
+// published is a response value as the API returns it: a copy in which every asset, at any depth
+// (such as a page's items or a search result's asset), has its EventSequence as it is now, the
+// AssetSequence of its latest event or 0 before its first. The mock keeps the sequences itself
+// rather than in DatabaseStorage, so seeded and edited assets get them too.
+func (m *MockServerClient) published(value any) any {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return value
 	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	var copied any
+	if decoder.Decode(&copied) != nil {
+		return value
+	}
+	var walk func(any)
+	walk = func(value any) {
+		switch value := value.(type) {
+		case map[string]any:
+			if isAsset(value) {
+				value["eventSequence"] = m.assetSequences[value["id"].(string)]
+			}
+			for _, child := range value {
+				walk(child)
+			}
+		case []any:
+			for _, child := range value {
+				walk(child)
+			}
+		}
+	}
+	walk(copied)
+	return copied
 }
 
 // DefaultProjectID is the project ID of a mock built without one.
@@ -856,7 +870,7 @@ func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response
 				var original calmlens.JSON
 				if json.Unmarshal(saved.data, &original) == nil {
 					if asset, err := m.asset(text(original["id"])); err == nil {
-						data, _ := json.Marshal(asset)
+						data, _ := json.Marshal(m.published(asset))
 						return response(req, saved.status, header, "application/json", data), nil
 					}
 				}
@@ -884,7 +898,7 @@ func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response
 	}
 	// A failed request frees its key, like the API.
 	if key != "" && err == nil {
-		data, _ := json.Marshal(result)
+		data, _ := json.Marshal(m.published(result))
 		m.replays[key] = replay{fingerprint: fingerprint, status: res.StatusCode, data: data}
 	}
 	return res, nil
@@ -1030,7 +1044,7 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 	}
 	switch {
 	case suffix == "" && method == "GET":
-		return []string{"assets.retrieve", "assets.waitForDecision"}
+		return []string{"assets.retrieve", "assets.waitForDecision", "events.retrieveAsset"}
 	case suffix == "" && method == "PATCH":
 		return []string{"assets.update"}
 	case suffix == "" && method == "DELETE":
@@ -1056,7 +1070,7 @@ var mockOperations = []string{
 	"assets.iterateTimeline", "assets.create", "assets.classify", "assets.uploadPart", "assets.move",
 	"assets.retry", "assets.decide", "assets.removeContent", "assets.delete",
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "cdn.signAssetUrl",
-	"events.list", "events.pages", "folders.list", "folders.iterate", "folders.retrieve",
+	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "hashLists.list",
 	"hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update",
 	"hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
@@ -1086,7 +1100,7 @@ func (m *MockServerClient) jsonResponse(req *http.Request, header http.Header, r
 		}
 		result = calmlens.JSON{"code": failure.code, "message": err.Error(), "requestId": header.Get("X-Request-Id"), "details": details}
 	}
-	data, _ := json.Marshal(result)
+	data, _ := json.Marshal(m.published(result))
 	return response(req, status, header, "application/json", data)
 }
 
@@ -1122,6 +1136,14 @@ func response(req *http.Request, status int, header http.Header, contentType str
 		Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1, Header: header,
 		Body: io.NopCloser(bytes.NewReader(body)), ContentLength: int64(len(data)), Request: req,
 	}
+}
+
+// duplicateExternalID is asset/duplicate-external-id naming holder, the stored asset that has the
+// external ID, in details["assetId"], like the API.
+func duplicateExternalID(holder calmlens.JSON) error {
+	failure := fail(calmlens.CodeDuplicateExternalID).(*apiError)
+	failure.details = calmlens.JSON{"assetId": holder["id"]}
+	return failure
 }
 
 func (m *MockServerClient) asset(id string) (calmlens.JSON, error) {
@@ -1669,7 +1691,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	if external := text(options["externalId"]); external != "" {
 		for _, other := range m.DatabaseStorage.Assets {
 			if other["projectId"] == m.options.ProjectID && other["externalId"] == external {
-				return nil, fail(calmlens.CodeDuplicateExternalID)
+				return nil, duplicateExternalID(other)
 			}
 		}
 	}
@@ -1765,10 +1787,9 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	if err != nil {
 		return nil, err
 	}
-	uploaded := snapshot(a)
 	m.decide(a, decision)
 	m.DatabaseStorage.Assets[id] = a
-	m.recordUploaded(a, uploaded)
+	m.recordUploaded(a)
 	m.recordProcessingEvents(a, decision)
 	return a, nil
 }
@@ -1842,7 +1863,7 @@ func (m *MockServerClient) decisionFor(a calmlens.JSON, trigger string, queued b
 			}
 		}
 	}
-	asset, err := toAsset(a)
+	asset, err := m.toAsset(a)
 	if err != nil {
 		return nil, err
 	}
@@ -1926,15 +1947,13 @@ func (m *MockServerClient) moderateStored(a calmlens.JSON, trigger string) error
 	return nil
 }
 
-// recordUploaded records asset.uploaded as the API does when an upload completes, with uploaded,
-// the asset's snapshot from before moderation.
-func (m *MockServerClient) recordUploaded(a, uploaded calmlens.JSON) {
+// recordUploaded records asset.uploaded as the API does when an upload completes.
+func (m *MockServerClient) recordUploaded(a calmlens.JSON) {
 	m.addEvent(string(calmlens.EventAssetUploaded), string(calmlens.SeverityLow), a, mockAPIKeyActor, []any{
 		calmlens.JSON{"key": string(calmlens.FactAssetType), "value": a["type"]},
 		assetNameFact(a),
 		calmlens.JSON{"key": string(calmlens.FactFileFormat), "value": section(a, "content")["format"]},
 	})
-	m.events[len(m.events)-1]["asset"] = uploaded
 }
 
 // recordProcessingEvents records the events the pipeline records when it settles an asset:
@@ -2300,7 +2319,7 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 		if external := text(body["externalId"]); external != "" {
 			for otherID, other := range m.DatabaseStorage.Assets {
 				if otherID != id && other["projectId"] == m.options.ProjectID && other["externalId"] == external {
-					return nil, fail(calmlens.CodeDuplicateExternalID)
+					return nil, duplicateExternalID(other)
 				}
 			}
 		}
@@ -2398,9 +2417,8 @@ func (m *MockServerClient) uploadPart(a calmlens.JSON, id string, q url.Values, 
 	if err != nil {
 		return err
 	}
-	uploaded := snapshot(a)
 	m.decide(a, decision)
-	m.recordUploaded(a, uploaded)
+	m.recordUploaded(a)
 	m.recordProcessingEvents(a, decision)
 	return nil
 }
