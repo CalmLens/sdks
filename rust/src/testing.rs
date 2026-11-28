@@ -12,7 +12,7 @@
 //!
 //! ```toml
 //! [dev-dependencies]
-//! calmlens = { version = "0.26", features = ["testing"] }
+//! calmlens = { version = "0.28", features = ["testing"] }
 //! ```
 // Generated (packages/sdk-contract/mockAssetFilters.ts).
 mod asset_filters;

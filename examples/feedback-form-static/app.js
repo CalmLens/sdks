@@ -192,7 +192,7 @@ async function createDemoClient() {
   const client = new MockCalmLensAppClient({
     uploadPresetId: "demo-preset",
     mockOptions: {
-      preset: { allowedContentTypes: ["image/*"], maxFileSizeInBytes: MAX_FILE_SIZE },
+      preset: { allowedContentTypes: ["image/*"], maxSizeInBytes: MAX_FILE_SIZE },
       moderate: ({ asset }) => (/blocked/i.test(asset.name) ? "blocked" : "allowed"),
     },
   });

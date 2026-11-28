@@ -19,6 +19,7 @@ import type {
   ProjectSettingsResource,
   UploadedAsset,
   UploadPreset,
+  UploadPresetDefinition,
   UploadPresetPage,
 } from "../client/CalmLensTypes";
 import {
@@ -203,21 +204,26 @@ export type MockEventInput = Partial<Omit<TypedEvent, "type" | "assetSequence">>
   type: TypedEvent["type"];
 };
 
-/** The upload preset settings a `MockCalmLensAppClient` applies, as the API would. */
-export interface MockUploadPreset {
-  /** Refuse uploads without a token, like **Users your server approves**. Defaults to `false`. */
-  requireToken?: boolean;
-  /** Accepted content types, such as `["image/*"]`. Defaults to any type. */
-  allowedContentTypes?: string[];
-  maxFileSizeInBytes?: number;
-  /** Return `classification.moderation.decision` to the uploader. Defaults to `true`. */
-  showDecisions?: boolean;
-  /** Defaults to `public`. */
-  visibility?: "public" | "private";
-  /** Defaults to `true`, so the CDN can serve the upload. */
-  retainContent?: boolean;
-  folderId?: string | null;
-}
+/**
+ * The upload preset settings a `MockCalmLensAppClient` applies, as the API would, with the same
+ * names as an `uploadPresets.ensure` definition. `access` defaults to `anyone` (`token` refuses
+ * uploads without a token, like **Users your server approves**), `allowedContentTypes` to any
+ * type, `revealDecision` to `true`, `visibility` to `public` and
+ * `processingOptions.retainContent` to `true`, so the CDN can serve the upload.
+ * `processingOptions.features` turns on features such as face detection for the preset's uploads.
+ */
+export type MockUploadPreset = Partial<
+  Pick<
+    UploadPresetDefinition,
+    | "access"
+    | "allowedContentTypes"
+    | "maxSizeInBytes"
+    | "revealDecision"
+    | "visibility"
+    | "folderId"
+    | "processingOptions"
+  >
+>;
 
 export interface MockCalmLensApiOptions {
   projectId: string;
@@ -2835,7 +2841,7 @@ export class MockCalmLensApi {
       classification: {
         status: asset.classification.status,
         failureReason: asset.classification.failureReason,
-        ...(preset.showDecisions !== false && {
+        ...(preset.revealDecision !== false && {
           moderation: { decision: asset.classification.moderation.decision },
         }),
       },
@@ -2854,7 +2860,8 @@ export class MockCalmLensApi {
     if (request.method !== "POST") throw new ApiFailure(404, "not-found", "No such route");
     const fields = this.uploadFields(request);
     const token = request.headers.get("authorization");
-    if (preset.requireToken && !token) throw fail(API_ERROR_CODES.UPLOAD_PRESET_TOKEN_REQUIRED);
+    if (preset.access === "token" && !token)
+      throw fail(API_ERROR_CODES.UPLOAD_PRESET_TOKEN_REQUIRED);
     // Like the API, a browser upload's external ID is the one its token was signed for.
     const tokenExternalId = token
       ? decodeUploadToken(token.replace(/^Bearer /, ""))?.claims.x
@@ -2886,13 +2893,9 @@ export class MockCalmLensApi {
       });
     }
     const size = fields.part?.totalSizeInBytes ?? fields.bytes?.byteLength;
-    if (
-      preset.maxFileSizeInBytes !== undefined &&
-      size !== undefined &&
-      size > preset.maxFileSizeInBytes
-    ) {
+    if (preset.maxSizeInBytes != null && size !== undefined && size > preset.maxSizeInBytes) {
       throw fail(API_ERROR_CODES.UPLOAD_TOO_LARGE, {
-        details: { limitBytes: preset.maxFileSizeInBytes, source: "preset" },
+        details: { limitBytes: preset.maxSizeInBytes, source: "preset" },
       });
     }
     const asset = await this.storeAsset(
@@ -2903,7 +2906,10 @@ export class MockCalmLensApi {
         visibility: preset.visibility ?? "public",
         folderId: preset.folderId ?? undefined,
         processingOptions: {
-          retainContent: preset.retainContent ?? true,
+          ...(preset.processingOptions?.features && {
+            features: preset.processingOptions.features,
+          }),
+          retainContent: preset.processingOptions?.retainContent ?? true,
         },
       },
       request.query.get("wait") === "false",

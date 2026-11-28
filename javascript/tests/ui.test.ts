@@ -667,7 +667,7 @@ describe("UploadController", () => {
       createClient: (options) => {
         const client = new MockCalmLensAppClient({
           ...options,
-          mockOptions: { moderate: () => "allowed", preset: { maxFileSizeInBytes: 3 } },
+          mockOptions: { moderate: () => "allowed", preset: { maxSizeInBytes: 3 } },
         });
         created.push(client);
         return client;

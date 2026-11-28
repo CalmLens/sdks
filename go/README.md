@@ -46,12 +46,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	switch asset.Classification.Moderation.Status {
-	case calmlens.ModerationStatusAllowed:
+	var decision calmlens.ModerationDecision
+	if asset.Classification.Moderation.Decision != nil {
+		decision = *asset.Classification.Moderation.Decision
+	}
+	switch decision {
+	case calmlens.ModerationDecisionAllowed:
 		fmt.Println("publish")
-	case calmlens.ModerationStatusLimited:
+	case calmlens.ModerationDecisionLimited:
 		fmt.Println("publish with reduced reach")
-	case calmlens.ModerationStatusAgeRestricted:
+	case calmlens.ModerationDecisionAgeRestricted:
 		fmt.Println("publish behind your age check")
 	default:
 		fmt.Println("don't show it") // pending, blocked, purged or a status added later

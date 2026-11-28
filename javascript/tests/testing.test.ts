@@ -13,6 +13,7 @@ import {
   MockCalmLensServerClient,
   type MockDatabaseStorage,
   type MockImageStorage,
+  mockDecision,
 } from "../src/testing";
 
 const projectId = "proj_8fK2mQx7Lp4NvB3tRz9Y";
@@ -1161,7 +1162,7 @@ describe("MockCalmLensAppClient", () => {
     const app = new MockCalmLensAppClient({
       uploadPresetId: PRESET,
       mockOptions: {
-        preset: { requireToken: true, allowedContentTypes: ["image/*"], maxFileSizeInBytes: 2 },
+        preset: { access: "token", allowedContentTypes: ["image/*"], maxSizeInBytes: 2 },
       },
     });
     expect(await codeOf(() => app.assets.create({ name: "a.png", content: photo }))).toBe(
@@ -1172,7 +1173,7 @@ describe("MockCalmLensAppClient", () => {
       token: "clut_test",
       mockOptions: {
         server: app.server,
-        preset: { allowedContentTypes: ["image/*"], maxFileSizeInBytes: 2 },
+        preset: { allowedContentTypes: ["image/*"], maxSizeInBytes: 2 },
       },
     });
     expect(await codeOf(() => withToken.assets.create({ name: "a.png", content: photo }))).toBe(
@@ -1211,10 +1212,24 @@ describe("MockCalmLensAppClient", () => {
     expect((await server.assets.retrieve({ assetId: unnamed.id })).externalId).toBeNull();
   });
 
+  it("runs the features the preset's processing options turn on", async () => {
+    const face = { box: { left: 0.2, top: 0.2, width: 0.3, height: 0.3 }, confidence: 0.9 };
+    const app = new MockCalmLensAppClient({
+      uploadPresetId: PRESET,
+      mockOptions: {
+        moderate: () => mockDecision("allowed").withFaceDetection([face]),
+        preset: { processingOptions: { features: { faceDetection: { enabled: true } } } },
+      },
+    });
+    const upload = await app.assets.create({ name: "a.png", content: photo });
+    const asset = await app.server.assets.retrieve({ assetId: upload.id });
+    expect(asset.classification.faceDetection).toEqual({ status: "evaluated", faces: [face] });
+  });
+
   it("hides decisions when the preset doesn't show them, and checks only its own uploads", async () => {
     const app = new MockCalmLensAppClient({
       uploadPresetId: PRESET,
-      mockOptions: { moderate: () => "allowed", preset: { showDecisions: false } },
+      mockOptions: { moderate: () => "allowed", preset: { revealDecision: false } },
     });
     const upload = await app.assets.create({ name: "a.png", content: photo });
     // Its processing state shows, without the moderation decision.

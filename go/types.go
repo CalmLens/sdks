@@ -307,9 +307,9 @@ type AssetModeration struct {
 	responseJSON
 	ManualReviews []AssetReview       `json:"manualReviews"`
 	Decision      *ModerationDecision `json:"decision"`
-	// AutomatedStatus is the status automated moderation decided (ModerationStatusAllowed,
-	// ModerationStatusLimited, ModerationStatusAgeRestricted, ModerationStatusBlocked or
-	// ModerationStatusPurged); a later applied review takes precedence in Status. It, Source,
+	// AutomatedStatus is the status automated moderation decided (ModerationDecisionAllowed,
+	// ModerationDecisionLimited, ModerationDecisionAgeRestricted, ModerationDecisionBlocked or
+	// ModerationDecisionPurged); a later applied review takes precedence in Decision. It, Source,
 	// Rule, ExplanationComplete, Categories and Raw are nil until moderation decides.
 	AutomatedStatus *ModerationDecision `json:"automatedStatus"`
 	// Policy is the policy that made the automated decision, as it was then; nil until

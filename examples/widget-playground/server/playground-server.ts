@@ -55,9 +55,9 @@ const mockServer = new MockCalmLensServerClient({
   },
 });
 const MOCK_PRESET = {
-  requireToken: true,
+  access: "token" as const,
   allowedContentTypes: ["image/*", "video/*", "audio/*"],
-  maxFileSizeInBytes: 25 * 1024 * 1024,
+  maxSizeInBytes: 25 * 1024 * 1024,
 };
 /** One mock app client per upload token, so each token can check only its own upload. */
 const mockAppClients = new Map<string, MockCalmLensAppClient>();
