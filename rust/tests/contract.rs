@@ -466,13 +466,6 @@ async fn webhook_payload_contracts() {
             let parsed =
                 calmlens::parse_webhook_event(serde_json::to_vec(expected).unwrap()).unwrap();
             assert_eq!(parsed.id, expected["id"].as_str().unwrap());
-            assert_eq!(
-                parsed
-                    .asset
-                    .as_ref()
-                    .and_then(|asset| asset.upload_preset_id()),
-                expected["asset"]["uploadPresetId"].as_str()
-            );
             assert_eq!(serde_json::to_value(&parsed).unwrap(), *expected);
             // The same conversion CalmLens applies to a stored event before delivering it.
             // An event built in code may leave out what the API always sets, such as its actor.
@@ -1380,6 +1373,11 @@ async fn run_step(
             Ok(serde_json::to_value(mock.assets().wait_for_decision(request).await?).unwrap())
         }
         "ensureLens" => Ok(serde_json::to_value(mock.ensure_lens(input(args)?).await?).unwrap()),
+        // The event is the helper's only argument, not an options object.
+        "events.retrieveAsset" => {
+            let event: Event = typed(args["event"].clone());
+            Ok(serde_json::to_value(mock.events().retrieve_asset(&event).await?).unwrap())
+        }
         _ => match iterator(mock, operation, args.clone()) {
             // Iterators yield every item (or, for events, every page) in order.
             Some(stream) => collect(stream?).await,
@@ -1710,6 +1708,7 @@ fn references() -> BTreeSet<&'static str> {
         "request" => ServerClient::request;
         "events().list" => ServerClient::events, EventsClient::list;
         "events().iterate" => ServerClient::events, EventsClient::iterate;
+        "events().retrieve_asset" => ServerClient::events, |events: &EventsClient<'_>, event: &Event| drop(events.retrieve_asset(event));
         "text().classify" => ServerClient::text, TextClient::classify;
         "upload_tokens().sign" => ServerClient::upload_tokens, UploadTokensClient::sign;
         "cdn().get_asset_url" => ServerClient::cdn, CdnClient::get_asset_url;

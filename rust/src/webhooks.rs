@@ -181,11 +181,6 @@ fn check_payload(value: &Value) -> std::result::Result<(), &'static str> {
     ) {
         return Err("assetSequence");
     }
-    match payload.get("asset") {
-        None | Some(Value::Null) => {}
-        Some(Value::Object(asset)) if string(asset, "id") => {}
-        Some(_) => return Err("asset"),
-    }
     match payload.get("actor") {
         None => {}
         Some(Value::Object(actor))
@@ -225,6 +220,23 @@ impl EventFacts for Event {
 impl EventFacts for WebhookEventPayload {
     fn event_facts(&self) -> &[EventFact] {
         &self.facts
+    }
+}
+
+/// An event that may be about an asset: an [`Event`] from the events feed or a
+/// [`WebhookEventPayload`] delivery, for [`EventsClient::retrieve_asset`](crate::EventsClient::retrieve_asset).
+pub trait AssetEvent {
+    /// The ID of the asset the event is about, or `None` for an event that isn't about one.
+    fn event_asset_id(&self) -> Option<&str>;
+}
+impl AssetEvent for Event {
+    fn event_asset_id(&self) -> Option<&str> {
+        self.asset_id.as_deref()
+    }
+}
+impl AssetEvent for WebhookEventPayload {
+    fn event_asset_id(&self) -> Option<&str> {
+        self.asset_id.as_deref()
     }
 }
 

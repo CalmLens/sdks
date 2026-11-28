@@ -123,7 +123,7 @@ pub(super) struct QueuedFailure {
 
 /// The operation names [`MockServerClient::fail_next_request`](super::MockServerClient::fail_next_request)
 /// takes: the JavaScript SDK's method paths.
-pub(super) const OPERATIONS: [&str; 70] = [
+pub(super) const OPERATIONS: [&str; 71] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -189,6 +189,7 @@ pub(super) const OPERATIONS: [&str; 70] = [
     "metadataFields.delete",
     "events.list",
     "events.pages",
+    "events.retrieveAsset",
     "ensureLens",
     "ensureLenses",
     "cdn.serve",
@@ -1006,34 +1007,6 @@ fn apply_outcome(
     upload.insert("updatedAt".into(), now.into());
     asset["updatedAt"] = now.into();
 }
-/// The asset snapshot events carry.
-/// The moderation status an `asset.<status>` event type announces.
-pub(super) fn announced_status(event_type: &Value) -> Option<&'static str> {
-    match event_type.as_str()? {
-        "asset.allowed" => Some("allowed"),
-        "asset.limited" => Some("limited"),
-        "asset.age-restricted" => Some("age-restricted"),
-        "asset.blocked" => Some("blocked"),
-        "asset.purged" => Some("purged"),
-        _ => None,
-    }
-}
-
-pub(super) fn snapshot(asset: &Value) -> Value {
-    json!({
-        "id": asset["id"],
-        "externalId": asset["externalId"],
-        "uploadPresetId": asset["uploadPresetId"],
-        "upload": {"status": asset["upload"]["status"]},
-        "classification": {
-            "status": asset["classification"]["status"],
-            "testInput": asset["classification"]["testInput"],
-            "moderation": {"decision": asset["classification"]["moderation"]["decision"]},
-        },
-        "content": {"status": asset["content"]["status"]},
-    })
-}
-
 /// An asset's portal link, as event facts carry it.
 fn asset_name_fact(asset: &Value) -> Value {
     json!({
@@ -1065,6 +1038,35 @@ impl Backend {
         *sequence += 1;
         *sequence
     }
+    /// Gives every asset in `value`, at any depth (such as a page's items or a search result's
+    /// `asset`), the `assetSequence` of its latest event as `eventSequence`, or 0 before its
+    /// first. The sequence lives in `asset_sequences`, not on stored assets, so every asset
+    /// leaving the mock passes through here.
+    pub(super) fn publish(&self, mut value: Value) -> Value {
+        self.publish_in(&mut value);
+        value
+    }
+    fn publish_in(&self, value: &mut Value) {
+        match value {
+            Value::Object(object) => {
+                let is_asset = object.get("id").is_some_and(Value::is_string)
+                    && ["upload", "classification", "content"]
+                        .iter()
+                        .all(|key| object.get(*key).is_some_and(Value::is_object));
+                if is_asset {
+                    let sequence = self
+                        .asset_sequences
+                        .get(text(&object["id"]))
+                        .copied()
+                        .unwrap_or(0);
+                    object.insert("eventSequence".into(), sequence.into());
+                }
+                object.values_mut().for_each(|value| self.publish_in(value));
+            }
+            Value::Array(items) => items.iter_mut().for_each(|value| self.publish_in(value)),
+            _ => {}
+        }
+    }
     pub(super) fn create_id(&self, prefix: &str) -> String {
         (self.options.create_id)(prefix)
     }
@@ -1079,7 +1081,8 @@ impl Backend {
     /// (after an `asset.content-removed` event for a purge).
     pub(super) fn decide(&mut self, asset_id: &str, decision: &str) -> Option<Value> {
         self.owned(&self.storage.assets, asset_id)?;
-        Some(self.record_review(asset_id, decision, Value::Null))
+        let asset = self.record_review(asset_id, decision, Value::Null);
+        Some(self.publish(asset))
     }
 
     /// Applies a reviewer's decision to stored asset `asset_id`, like the API: the moderation
@@ -1215,7 +1218,7 @@ impl Backend {
         let event = json!({
             "id": self.create_id("evt"), "projectId": self.options.project_id, "type": event_type,
             "severity": severity, "title": event_type, "description": null,
-            "assetId": asset["id"], "assetSequence": sequence, "asset": snapshot(asset),
+            "assetId": asset["id"], "assetSequence": sequence,
             "actor": actor, "facts": facts, "createdAt": now,
         });
         self.storage.events.push(event);
@@ -1450,7 +1453,7 @@ impl Backend {
         };
         match outcome {
             Ok(value) => {
-                let response = MockResponse::json(status, value);
+                let response = MockResponse::json(status, self.publish(value));
                 if !key.is_empty() {
                     self.replays
                         .insert(key.to_owned(), (fingerprint, response.clone()));
@@ -1617,7 +1620,7 @@ impl Backend {
             .as_ref()
             .filter(|_| asset["type"] == "plaintext-document")
             .map(|bytes| String::from_utf8_lossy(bytes).into_owned());
-        let typed = serde_json::from_value(asset.clone()).map_err(|cause| {
+        let typed = serde_json::from_value(self.publish(asset.clone())).map_err(|cause| {
             raised(crate::Error::new(
                 ErrorCode::InvalidResponse,
                 format!("The stored asset {id} is not a valid asset: {cause}"),
@@ -1758,6 +1761,7 @@ impl Backend {
         }
         let now = self.now();
         self.moderate_stored(asset, MockModerationTrigger::Complete, decision, now)
+            .map(|asset| self.publish(asset))
             .map_err(Failure::into_error)
     }
 
@@ -2404,12 +2408,7 @@ impl Backend {
             self.folder(folder)?;
         }
         if let Some(external) = options.get("externalId").and_then(Value::as_str) {
-            if self.external_id_taken(external, None) {
-                return Err(fail(
-                    ErrorCode::DuplicateExternalId,
-                    "An asset with this externalId already exists",
-                ));
-            }
+            self.check_external_id(external, None)?;
         }
         // `wait=false` queues the work; without `wait`, the upload waits for its decision.
         let queue = q.get("wait").is_some_and(|value| value == "false");
@@ -2439,6 +2438,8 @@ impl Backend {
             "name": null, "description": null, "externalId": null, "externalUrl": null,
             "type": kind, "metadata": [], "authorId": null, "context": null, "tags": [],
             "visibility": "private",
+            // Set as the asset leaves the mock (`publish`).
+            "eventSequence": 0,
             "content": {
                 "status": if keep { "stored" } else { "temporary" }, "removalReason": null,
                 "updatedAt": now, "safetyHold": null, "format": null, "extension": null,
@@ -2530,12 +2531,25 @@ impl Backend {
         Ok(asset)
     }
 
-    fn external_id_taken(&self, external_id: &str, except: Option<&str>) -> bool {
-        self.storage.assets.values().any(|other| {
+    /// Like the API: `asset/duplicate-external-id` when another asset of the project than
+    /// `except` already has `external_id`, naming that asset in `details.assetId`.
+    fn check_external_id(&self, external_id: &str, except: Option<&str>) -> Outcome<()> {
+        let holder = self.storage.assets.values().find(|other| {
             other["projectId"] == self.options.project_id.as_str()
                 && other["externalId"] == external_id
                 && except.is_none_or(|id| other["id"] != id)
-        })
+        });
+        match holder {
+            Some(holder) => {
+                let mut failure = fail(
+                    ErrorCode::DuplicateExternalId,
+                    "An asset with this externalId already exists",
+                );
+                failure.details = json!({ "assetId": holder["id"] });
+                Err(failure)
+            }
+            None => Ok(()),
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2605,12 +2619,7 @@ impl Backend {
             ("PATCH", "") => {
                 // An externalId stays unique in the project; `null` clears a field.
                 if let Some(external) = body.get("externalId").and_then(Value::as_str) {
-                    if self.external_id_taken(external, Some(id)) {
-                        return Err(fail(
-                            ErrorCode::DuplicateExternalId,
-                            "An asset with this externalId already exists",
-                        ));
-                    }
+                    self.check_external_id(external, Some(id))?;
                 }
                 for (key, value) in body {
                     asset[key] = value;
@@ -3276,8 +3285,10 @@ fn covers(target: &str, operation: &str) -> bool {
     target == operation
         || matches!(
             (target, operation),
-            ("assets.waitForDecision", "assets.retrieve")
-                | ("assets.iterate", "assets.list")
+            (
+                "assets.waitForDecision" | "events.retrieveAsset",
+                "assets.retrieve"
+            ) | ("assets.iterate", "assets.list")
                 | ("assets.iterateChildren", "assets.listChildren")
                 | ("assets.iterateTimeline", "assets.listTimeline")
                 | ("folders.iterate", "folders.list")

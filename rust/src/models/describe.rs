@@ -149,9 +149,3 @@ impl Described for super::ImageTransformOptions {
         Shape::Native("ImageTransformOptions")
     }
 }
-// Kept as the JSON it was delivered with (see its docs).
-impl Described for super::EventAsset {
-    fn shape() -> Shape {
-        Shape::Native("EventAsset")
-    }
-}

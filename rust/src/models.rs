@@ -3065,6 +3065,10 @@ pub struct Asset {
     pub classification: AssetClassification,
     /// Whether CalmLens holds the content, and its details.
     pub content: AssetContent,
+    /// The [`asset_sequence`](Event::asset_sequence) of the asset's latest event when it was
+    /// read, or 0 before its first. An event about the asset with a higher `asset_sequence`
+    /// happened after this state; one with an equal or lower one is reflected in it.
+    pub event_sequence: u64,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<Asset, _>")]
     pub extra: HashMap<String, Value>,
@@ -4745,10 +4749,6 @@ pub struct Event {
     /// Deliveries can arrive out of order: see [`crate::is_newer_asset_event`].
     #[serde(default)]
     pub asset_sequence: Option<u64>,
-    /// Snapshot of the asset's state when the event was created. Retrieve the
-    /// asset for its current state.
-    #[serde(default)]
-    pub asset: Option<EventAsset>,
     /// The event's facts.
     #[serde(default)]
     pub facts: Vec<EventFact>,
@@ -4808,10 +4808,6 @@ pub struct WebhookEventPayload {
     /// Deliveries can arrive out of order: see [`crate::is_newer_asset_event`].
     #[serde(default)]
     pub asset_sequence: Option<u64>,
-    /// Snapshot of the asset's state when the event was created, or `None`. Retrieve the asset
-    /// for its current state.
-    #[serde(default)]
-    pub asset: Option<EventAsset>,
     /// The event's facts.
     #[serde(default)]
     pub facts: Vec<EventFact>,
@@ -4835,7 +4831,6 @@ impl WebhookEventPayload {
             description: event.description.clone(),
             asset_id: event.asset_id.clone(),
             asset_sequence: event.asset_sequence,
-            asset: event.asset.clone(),
             facts: event.facts.clone(),
             received: None,
         }
@@ -4857,97 +4852,6 @@ impl WebhookEventPayload {
     pub(crate) fn received(mut self, body: Value) -> Self {
         self.received = Some(body);
         self
-    }
-}
-
-/// Snapshot of an asset's state when an event was created, holding the fields CalmLens sent
-/// (fields this SDK version does not know included). Read them with the accessors, or
-/// [`get`](Self::get) for any other field; retrieve the asset for its current state.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct EventAsset(serde_json::Map<String, Value>);
-impl EventAsset {
-    /// A snapshot of asset `id` with classification status `processing`, moderation status
-    /// `moderation`, content status `content`, a completed upload and results that did not come
-    /// from a test input, e.g. for a mock event.
-    pub fn new(
-        id: impl Into<String>,
-        processing: AssetClassificationStatus,
-        moderation: Option<AssetModerationDecision>,
-        content: AssetContentStatus,
-    ) -> Self {
-        let value = serde_json::json!({
-            "id": id.into(),
-            "upload": {"status": "completed"},
-            "classification": {
-                "status": processing,
-                "testInput": false,
-                "moderation": {"decision": moderation},
-            },
-            "content": {"status": content},
-        });
-        match value {
-            Value::Object(map) => Self(map),
-            _ => Self::default(),
-        }
-    }
-    /// The snapshot's fields.
-    pub fn from_json(fields: serde_json::Map<String, Value>) -> Self {
-        Self(fields)
-    }
-    /// The asset ID.
-    pub fn id(&self) -> &str {
-        self.text(&["id"]).unwrap_or_default()
-    }
-    /// Your ID for the asset, if you set one.
-    pub fn external_id(&self) -> Option<&str> {
-        self.text(&["externalId"])
-    }
-    /// The upload preset used to create the asset, if any.
-    pub fn upload_preset_id(&self) -> Option<&str> {
-        self.text(&["uploadPresetId"])
-    }
-    /// The upload status, such as `completed`.
-    pub fn upload_status(&self) -> Option<&str> {
-        self.text(&["upload", "status"])
-    }
-    /// The classification status when the event was created.
-    pub fn classification_status(&self) -> Option<AssetClassificationStatus> {
-        self.text(&["classification", "status"]).map(Into::into)
-    }
-    /// Whether the asset's results came from one of the project's test inputs rather than
-    /// analysing the content. Never use test results, such as age ranges, for real decisions.
-    pub fn test_input(&self) -> Option<bool> {
-        self.0
-            .get("classification")?
-            .as_object()?
-            .get("testInput")?
-            .as_bool()
-    }
-    /// The moderation status when the event was created, which also decides delivery.
-    pub fn moderation_decision(&self) -> Option<AssetModerationDecision> {
-        self.text(&["classification", "moderation", "decision"])
-            .map(Into::into)
-    }
-    /// Whether CalmLens held the content when the event was created.
-    pub fn content_status(&self) -> Option<AssetContentStatus> {
-        self.text(&["content", "status"]).map(Into::into)
-    }
-    /// A top-level field of the snapshot.
-    pub fn get(&self, field: &str) -> Option<&Value> {
-        self.0.get(field)
-    }
-    /// The snapshot's fields.
-    pub fn as_json(&self) -> &serde_json::Map<String, Value> {
-        &self.0
-    }
-    fn text(&self, path: &[&str]) -> Option<&str> {
-        let (last, parents) = path.split_last()?;
-        let mut object = &self.0;
-        for parent in parents {
-            object = object.get(*parent)?.as_object()?;
-        }
-        object.get(*last)?.as_str()
     }
 }
 

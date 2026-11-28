@@ -353,7 +353,7 @@ fn unknown_enum_values_and_keys_still_decode_and_round_trip() {
 }
 
 #[test]
-fn events_decode_typed_type_severity_and_asset_snapshot() {
+fn events_decode_typed_type_and_severity() {
     let mut wire = json!({
       "items": [
         {
@@ -363,23 +363,8 @@ fn events_decode_typed_type_severity_and_asset_snapshot() {
           "type": "asset.blocked",
           "severity": "high",
           "title": "t",
-          "asset": {
-            "id": "a1",
-            "externalId": "x1",
-            "content": {
-              "status": "removed"
-            },
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "completed",
-              "testInput": true,
-              "moderation": {
-                "decision": "blocked"
-              }
-            }
-          },
+          "assetId": "a1",
+          "assetSequence": 4,
           "facts": [
             {
               "key": "flagged-categories",
@@ -409,24 +394,9 @@ fn events_decode_typed_type_severity_and_asset_snapshot() {
     let blocked = &page.items[0];
     assert_eq!(blocked.event_type, EventType::AssetBlocked);
     assert_eq!(blocked.severity, EventSeverity::High);
-    let asset = blocked.asset.as_ref().unwrap();
     assert_eq!(
-        (
-            asset.id(),
-            asset.external_id(),
-            asset.classification_status(),
-            asset.test_input(),
-            asset.moderation_decision(),
-            asset.content_status()
-        ),
-        (
-            "a1",
-            Some("x1"),
-            Some(AssetClassificationStatus::Completed),
-            Some(true),
-            Some(AssetModerationDecision::Blocked),
-            Some(AssetContentStatus::Removed)
-        )
+        (blocked.asset_id.as_deref(), blocked.asset_sequence),
+        (Some("a1"), Some(4))
     );
     let future = &page.items[1];
     assert_eq!(future.event_type, EventType::from("billing.charged"));
@@ -434,7 +404,10 @@ fn events_decode_typed_type_severity_and_asset_snapshot() {
 
     let payload = WebhookEventPayload::from_event(blocked);
     assert_eq!(payload.event_type, EventType::AssetBlocked);
-    assert_eq!(payload.asset.as_ref(), Some(asset));
+    assert_eq!(
+        (payload.asset_id.as_deref(), payload.asset_sequence),
+        (Some("a1"), Some(4))
+    );
 }
 
 #[test]

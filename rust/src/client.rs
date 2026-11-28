@@ -5,7 +5,7 @@ use crate::transport::{
     decode, execute, read_file_range, stream_error, upload_body, uuid, CallOptions, Deadline,
     Exchange, Prepared, RequestBody, Transport, DEFAULT_MAX_RESPONSE_BYTES,
 };
-use crate::{Error, Result};
+use crate::{AssetEvent, Error, Result};
 use bytes::Bytes;
 use futures_util::{stream::BoxStream, StreamExt, TryStreamExt};
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
@@ -2623,6 +2623,24 @@ impl EventsClient<'_> {
                 }
             },
         )
+    }
+    /// Retrieves the asset `event` is about, as it is now, such as an event from
+    /// [`list`](Self::list) or a parsed webhook delivery; events carry only the asset's ID.
+    /// Returns `None`, sending no request, for an event that isn't about an asset, and fails with
+    /// `asset/not-found` once the asset is deleted. The asset's
+    /// [`event_sequence`](Asset::event_sequence) orders it against events: an event with a higher
+    /// `asset_sequence` happened after this state, one with an equal or lower one is reflected in
+    /// it.
+    pub async fn retrieve_asset(&self, event: &impl AssetEvent) -> Result<Option<Asset>> {
+        match event.event_asset_id().filter(|id| !id.is_empty()) {
+            Some(asset_id) => self
+                .0
+                .assets()
+                .retrieve(AssetId::new(asset_id))
+                .await
+                .map(Some),
+            None => Ok(None),
+        }
     }
 }
 

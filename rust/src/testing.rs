@@ -536,7 +536,8 @@ impl MockServerClient {
     /// takes the next queued failure or reaches the API; queue several to fail several requests.
     /// The operation is the JavaScript SDK's method path, such as `assets.create`,
     /// `assets.uploadPart` or `cdn.serve`; a convenience fails with the request it sends
-    /// (`assets.waitForDecision` with `assets.retrieve`, `ensureLens` with `ensureLenses`,
+    /// (`assets.waitForDecision` and `events.retrieveAsset` with `assets.retrieve`, `ensureLens`
+    /// with `ensureLenses`,
     /// iterators with their list). A text upload is `text.classify`'s request alone, and a file
     /// or URL upload `assets.classify`'s. Fails
     /// with `sdk/invalid-argument`, queueing nothing, for an unknown operation or for `details`
@@ -575,9 +576,7 @@ impl MockServerClient {
     /// or a zero creation time, is filled in, and an event without an actor is the mock API
     /// key's (`api-key` with no ID); an event about an asset takes that asset's next
     /// `asset_sequence` like the API's (any given one is ignored; events without an `asset_id`
-    /// have none); when `asset_id` names a stored asset and `asset`
-    /// is `None`, the event carries its snapshot, with the moderation status an
-    /// `asset.<status>` event announces. `events().list` returns it to cursors taken
+    /// have none). `events().list` returns it to cursors taken
     /// before it was added.
     ///
     /// # Panics
@@ -602,21 +601,7 @@ impl MockServerClient {
                 .asset_id
                 .as_deref()
                 .map(|id| backend.next_asset_sequence(id));
-            let mut stored = serde_json::to_value(&event).expect("serializable event");
-            if event.asset.is_none() {
-                if let Some(asset) = event
-                    .asset_id
-                    .as_ref()
-                    .and_then(|id| backend.storage.assets.get(id))
-                {
-                    stored["asset"] = memory::snapshot(asset);
-                    // An `asset.<status>` event carries the moderation status it announces.
-                    if let Some(status) = memory::announced_status(&stored["type"]) {
-                        stored["asset"]["classification"]["moderation"]["decision"] = status.into();
-                    }
-                    event.asset = serde_json::from_value(stored["asset"].clone()).ok();
-                }
-            }
+            let stored = serde_json::to_value(&event).expect("serializable event");
             backend.storage.events.push(stored);
             event
         })

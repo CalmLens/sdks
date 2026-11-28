@@ -500,7 +500,7 @@ async fn queued_responses_come_before_the_in_memory_state() {
 }
 
 #[tokio::test]
-async fn enqueued_events_carry_the_asset_snapshot() {
+async fn enqueued_events_fill_in_their_fields_and_join_the_feed() {
     let mock = MockServerClient::in_memory(options()).unwrap();
     let asset = mock.assets().create(named("x")).await.unwrap();
     let start = mock.events().list(ListEvents::default()).await.unwrap();
@@ -510,10 +510,8 @@ async fn enqueued_events_carry_the_asset_snapshot() {
     assert_eq!(event.project_id, "project-1");
     // An event built without an actor is the mock API key's, which has no ID.
     assert_eq!(event.actor, Actor::new(ActorType::ApiKey, None));
-    assert_eq!(
-        event.asset.as_ref().unwrap().classification_status(),
-        Some(AssetClassificationStatus::Processing)
-    );
+    // After the asset's asset.uploaded: its text is still processing.
+    assert_eq!(event.asset_sequence, Some(2));
     let page = mock
         .events()
         .list(ListEvents::new().cursor(start.next_cursor))
@@ -917,4 +915,139 @@ async fn ensuring_metadata_fields_replaces_by_id_and_keeps_the_others_in_order()
         .unwrap_err();
     assert_eq!(error.code(), &ErrorCode::ProjectSettingsRevisionConflict);
     assert_eq!(fields.list().await.unwrap().fields.len(), 3);
+}
+
+/// Every asset the mock returns, from a request or a helper, carries the `assetSequence` of its
+/// latest event as `event_sequence`, though the stored asset never holds it.
+#[tokio::test]
+async fn assets_carry_the_sequence_of_their_latest_event() {
+    let seen = Arc::new(AtomicU64::new(u64::MAX));
+    let mock = MockServerClient::in_memory(options().moderate({
+        let seen = seen.clone();
+        move |input: &MockModerationInput| {
+            seen.store(input.asset.event_sequence, Ordering::SeqCst);
+            match input.trigger {
+                MockModerationTrigger::Upload => MockOutcome::Pending.into(),
+                _ => input.default_decision(),
+            }
+        }
+    }))
+    .unwrap();
+    // asset.uploaded only: processing hasn't settled.
+    let uploaded = mock
+        .assets()
+        .create(kept("photo.png", b"png"))
+        .await
+        .unwrap();
+    assert_eq!(uploaded.event_sequence, 1);
+    // asset.classified and asset.allowed follow; moderation saw the asset before them.
+    let processed = mock.complete_processing(&uploaded.id, None).unwrap();
+    assert_eq!(seen.load(Ordering::SeqCst), 1);
+    assert_eq!(processed.event_sequence, 3);
+    let decided = mock
+        .decide(&uploaded.id, AssetModerationDecision::Blocked)
+        .unwrap();
+    assert_eq!(decided.event_sequence, 4);
+    let retrieved = mock
+        .assets()
+        .retrieve(AssetId::new(&uploaded.id))
+        .await
+        .unwrap();
+    assert_eq!(retrieved.event_sequence, 4);
+    let listed = mock.assets().list(ListAssets::default()).await.unwrap();
+    assert_eq!(
+        listed
+            .items
+            .iter()
+            .map(|asset| asset.event_sequence)
+            .collect::<Vec<_>>(),
+        vec![4]
+    );
+    let found = mock
+        .assets()
+        .search(SearchAssets::new("photo.png"))
+        .await
+        .unwrap();
+    assert_eq!(found.items[0].asset.event_sequence, 4);
+    // The sequence is the mock's own, not the stored asset's.
+    assert_eq!(
+        mock.with_storage(|storage| storage.assets[&uploaded.id]["eventSequence"].clone()),
+        json!(0)
+    );
+
+    // An enqueued event changes no stored state but still takes the asset's next number.
+    let mut queued = Event::new("", EventType::AssetReviewRequested);
+    queued.asset_id = Some(uploaded.id.clone());
+    let queued = mock.enqueue_event(queued);
+    assert_eq!(queued.asset_sequence, Some(5));
+    mock.clear_requests();
+    let current = mock
+        .events()
+        .retrieve_asset(&queued)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (current.id.as_str(), current.event_sequence),
+        (uploaded.id.as_str(), 5)
+    );
+    let requests = mock.requests();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].path, format!("/assets/{}", uploaded.id));
+}
+
+/// `events().retrieve_asset` returns `None` for an event that isn't about an asset, sending
+/// nothing, and reads a webhook delivery's asset like a feed event's.
+#[tokio::test]
+async fn retrieve_asset_returns_none_for_an_event_without_an_asset() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let event = mock.enqueue_event(Event::new("", EventType::ApiKeyCreated));
+    mock.clear_requests();
+    assert_eq!(mock.events().retrieve_asset(&event).await.unwrap(), None);
+    assert!(mock.requests().is_empty());
+
+    let asset = mock.assets().create(named("note")).await.unwrap();
+    let mut about = Event::new("", EventType::AssetReviewRequested);
+    about.asset_id = Some(asset.id.clone());
+    let delivery = WebhookEventPayload::from_event(&mock.enqueue_event(about));
+    let current = mock
+        .events()
+        .retrieve_asset(&delivery)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(current.id, asset.id);
+    assert_eq!(Some(current.event_sequence), delivery.asset_sequence);
+
+    mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
+    let error = mock.events().retrieve_asset(&delivery).await.unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::AssetNotFound);
+}
+
+/// Like the API, `asset/duplicate-external-id` names the asset that already has the external ID,
+/// on upload and on update.
+#[tokio::test]
+async fn duplicate_external_ids_name_the_asset_holding_them() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let holder = mock
+        .assets()
+        .create(named("first").external_id("post-1"))
+        .await
+        .unwrap();
+    let error = mock
+        .assets()
+        .create(named("second").external_id("post-1"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::DuplicateExternalId);
+    assert_eq!(error.details()["assetId"], json!(holder.id));
+
+    let other = mock.assets().create(named("third")).await.unwrap();
+    let error = mock
+        .assets()
+        .update(UpdateAsset::new(&other.id).external_id("post-1"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::DuplicateExternalId);
+    assert_eq!(error.details()["assetId"], json!(holder.id));
 }

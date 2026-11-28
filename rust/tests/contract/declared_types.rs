@@ -77,14 +77,6 @@ const SWITCHED_VALUES: &[(&str, &str, &str)] = &[
     ("ModerationSource", "link-safety", "ENABLE_LINK_SAFETY"),
 ];
 
-/// SDK types the walk does not compare with the schema, as `(type, reason)`.
-const NATIVE_TYPES: &[(&str, &str)] = &[(
-    "EventAsset",
-    "An event's asset snapshot is kept as the JSON it was delivered with, read through typed \
-         accessors, because `webhooks.json` requires a delivery to round-trip exactly, including \
-         the fields a snapshot leaves out and values this SDK version does not know.",
-)];
-
 /// Operations whose Rust method returns a model although `types.json` has no result for it, as
 /// `(operation, reason)`.
 const SDK_RESULTS: &[(&str, &str)] = &[(
@@ -656,7 +648,6 @@ impl Walk<'_> {
         let kind = schema.get("type").and_then(Value::as_str);
         match (kind, shape) {
             (_, Shape::Json) => {}
-            (_, Shape::Native(name)) if NATIVE_TYPES.iter().any(|(listed, _)| listed == name) => {}
             // A record of open values accepts any declared object.
             (Some("object"), Shape::Struct { .. } | Shape::Native(_))
                 if schema.get("additionalProperties") == Some(&serde_json::json!({}))
