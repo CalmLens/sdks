@@ -2,7 +2,11 @@ import CalmLensAppClient from "../client/CalmLensAppClient";
 import type { CalmLensAppClientOptions } from "../client/CalmLensTypes";
 import { validateAppClientOptions } from "../client/CalmLensUtils";
 import { createMockApiKey } from "./MockApiKey";
-import type { MockEndpoints, MockUploadPreset } from "./MockCalmLensApi";
+import {
+  checkMockUploadPreset,
+  type MockEndpoints,
+  type MockUploadPreset,
+} from "./MockCalmLensApi";
 import {
   getMockApi,
   MockCalmLensServerClient,
@@ -41,6 +45,8 @@ export class MockCalmLensAppClient extends CalmLensAppClient {
   constructor(options: MockCalmLensAppClientOptions) {
     validateAppClientOptions(options);
     const { mockOptions = {}, ...clientOptions } = options;
+    // Plain JavaScript can pass renamed or misspelt preset keys, which would test nothing.
+    if (mockOptions.preset) checkMockUploadPreset(mockOptions.preset);
     const server =
       mockOptions.server ??
       new MockCalmLensServerClient({

@@ -45,11 +45,17 @@ describe("MockCalmLensServerClient errors", () => {
       code: "folder/duplicate-name",
       status: 409,
     });
-    await client.assets.create(text("a", { externalId: "post-1" }));
+    // The error names the asset that holds the external ID, on upload and on update.
+    const holder = await client.assets.create(text("a", { externalId: "post-1" }));
     expect(await caught(client.assets.create(text("b", { externalId: "post-1" })))).toMatchObject({
       code: "asset/duplicate-external-id",
       status: 409,
+      details: { assetId: holder.id },
     });
+    const other = await client.assets.create(text("c"));
+    expect(
+      await caught(client.assets.update({ assetId: other.id, externalId: "post-1" })),
+    ).toMatchObject({ code: "asset/duplicate-external-id", details: { assetId: holder.id } });
   });
 });
 

@@ -214,17 +214,35 @@ export type MockEventInput = Partial<Omit<TypedEvent, "type" | "assetSequence">>
  * `processingOptions.features` turns on features such as face detection for the preset's uploads.
  */
 export type MockUploadPreset = Partial<
-  Pick<
-    UploadPresetDefinition,
-    | "access"
-    | "allowedContentTypes"
-    | "maxSizeInBytes"
-    | "revealDecision"
-    | "visibility"
-    | "folderId"
-    | "processingOptions"
-  >
+  Pick<UploadPresetDefinition, (typeof MOCK_UPLOAD_PRESET_KEYS)[number]>
 >;
+
+/** The keys a `MockUploadPreset` takes; `checkMockUploadPreset` refuses any other. */
+const MOCK_UPLOAD_PRESET_KEYS = [
+  "access",
+  "allowedContentTypes",
+  "maxSizeInBytes",
+  "revealDecision",
+  "visibility",
+  "folderId",
+  "processingOptions",
+] as const satisfies readonly (keyof UploadPresetDefinition)[];
+
+/**
+ * Throws `sdk/invalid-argument` naming each key a mock upload preset doesn't take, such as a
+ * misspelt or renamed one, instead of silently ignoring it.
+ */
+export const checkMockUploadPreset = (preset: MockUploadPreset): void => {
+  const unknown = Object.keys(preset).filter(
+    (key) => !(MOCK_UPLOAD_PRESET_KEYS as readonly string[]).includes(key),
+  );
+  if (unknown.length) {
+    throw invalidArgument(
+      `Unknown mockOptions.preset key${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}`,
+      { options: unknown },
+    );
+  }
+};
 
 export interface MockCalmLensApiOptions {
   projectId: string;
@@ -470,6 +488,13 @@ class ApiFailure {
     readonly details?: Record<string, unknown>,
   ) {}
 }
+
+/**
+ * `asset/duplicate-external-id`, naming the stored asset that holds the external ID in
+ * `details.assetId`, like the API.
+ */
+const duplicateExternalId = (holder: Asset) =>
+  fail(API_ERROR_CODES.DUPLICATE_EXTERNAL_ID, { details: { assetId: holder.id } });
 
 const fail = (
   code: ApiErrorCode,
@@ -1970,9 +1995,10 @@ export class MockCalmLensApi {
     // Like the API: an externalId stays unique in the project; `null` clears a field.
     if (body.externalId) {
       const assets = await this.databaseStorage.listAssets(this.projectId);
-      if (assets.some((other) => other.id !== asset.id && other.externalId === body.externalId)) {
-        throw fail(API_ERROR_CODES.DUPLICATE_EXTERNAL_ID);
-      }
+      const holder = assets.find(
+        (other) => other.id !== asset.id && other.externalId === body.externalId,
+      );
+      if (holder) throw duplicateExternalId(holder);
     }
     return this.databaseStorage.updateAsset({ ...asset, ...body, updatedAt: this.now() });
   }
@@ -2358,9 +2384,8 @@ export class MockCalmLensApi {
     if (fields.folderId) await this.findOwnFolder(fields.folderId);
     if (fields.externalId) {
       const assets = await this.databaseStorage.listAssets(this.projectId);
-      if (assets.some((asset) => asset.externalId === fields.externalId)) {
-        throw fail(API_ERROR_CODES.DUPLICATE_EXTERNAL_ID);
-      }
+      const holder = assets.find((asset) => asset.externalId === fields.externalId);
+      if (holder) throw duplicateExternalId(holder);
     }
 
     const id = this.createId("asset");

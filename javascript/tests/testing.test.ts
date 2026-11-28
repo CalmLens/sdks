@@ -1216,6 +1216,25 @@ describe("MockCalmLensAppClient", () => {
     });
   });
 
+  it("refuses preset keys an upload preset definition doesn't take, naming them", () => {
+    const create = (preset: Record<string, unknown>) => () =>
+      new MockCalmLensAppClient({ uploadPresetId: PRESET, mockOptions: { preset } });
+    // 0.28.1's names, which the mock would otherwise ignore.
+    expect(create({ requireToken: true, access: "token", showDecisions: false })).toThrow(
+      expect.objectContaining({
+        code: "sdk/invalid-argument",
+        details: { options: ["requireToken", "showDecisions"] },
+      }),
+    );
+    expect(create({ retainContent: false })).toThrow(
+      expect.objectContaining({
+        code: "sdk/invalid-argument",
+        details: { options: ["retainContent"] },
+      }),
+    );
+    expect(create({ access: "token", processingOptions: { retainContent: false } })).not.toThrow();
+  });
+
   it("applies the preset's token, type and size rules with the API's error codes", async () => {
     const app = new MockCalmLensAppClient({
       uploadPresetId: PRESET,
