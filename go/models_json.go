@@ -87,6 +87,11 @@ func (m *AssetSearchMatch) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *AssetReviewRequest) UnmarshalJSON(data []byte) error {
+	type plain AssetReviewRequest
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *AssetSearchResponse) UnmarshalJSON(data []byte) error {
 	type plain AssetSearchResponse
 	return decodeModel(data, (*plain)(m), &m.responseJSON)

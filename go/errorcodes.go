@@ -137,6 +137,8 @@ const (
 	CodeAssetContentUnavailable ErrorCode = "asset/content-unavailable"
 	// CodeAssetContentPurged is returned with HTTP 409.
 	CodeAssetContentPurged ErrorCode = "asset/content-purged"
+	// CodeAssetNotReviewable is returned with HTTP 409.
+	CodeAssetNotReviewable ErrorCode = "asset/not-reviewable"
 	// CodeSupportTicketNotFound is returned with HTTP 404.
 	CodeSupportTicketNotFound ErrorCode = "support-ticket/not-found"
 	// CodeDuplicateExternalID is returned with HTTP 409.
@@ -312,6 +314,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeAssetNotRetryable:                 409,
 	CodeAssetContentUnavailable:           409,
 	CodeAssetContentPurged:                409,
+	CodeAssetNotReviewable:                409,
 	CodeSupportTicketNotFound:             404,
 	CodeDuplicateExternalID:               409,
 	CodeFolderNotFound:                    404,

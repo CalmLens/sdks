@@ -1144,6 +1144,53 @@ type AssetIDOptions struct {
 	Params  `json:"-"`
 }
 
+// RetrieveAssetByExternalIDOptions selects the asset AssetsService.RetrieveByExternalID returns.
+type RetrieveAssetByExternalIDOptions struct {
+	// ExternalID is the externalId the asset was uploaded or updated with.
+	ExternalID string
+	Params     `json:"-"`
+}
+
+// RequestAssetReviewOptions sends an asset to the human review queue with
+// AssetsService.RequestReview. Note, when not empty, is shown to reviewers: 1 to 1499 characters
+// after trimming.
+type RequestAssetReviewOptions struct {
+	AssetID string `json:"-"`
+	Note    string `json:"note,omitempty"`
+	Params  `json:"-"`
+}
+
+// AssetReviewRequest is an asset's review in the human review queue, as
+// AssetsService.RequestReview returns it.
+type AssetReviewRequest struct {
+	responseJSON
+	// ID is the review's ID, such as "rev_…".
+	ID string `json:"id"`
+	// AssetID is the reviewed asset.
+	AssetID string `json:"assetId"`
+	// Reason is why the asset waits for the review: PendingReviewReasonReported for a request,
+	// or the reason of the sampled or uncertain review already waiting.
+	Reason PendingReviewReason `json:"reason"`
+	// Status is ReviewRequestStatusPending until a reviewer decides, then
+	// ReviewRequestStatusCompleted.
+	Status ReviewRequestStatus `json:"status"`
+	// Note is the request's note, or nil without one.
+	Note *string `json:"note"`
+	// CreatedAt is when the review was requested, in Unix milliseconds.
+	CreatedAt int64 `json:"createdAt"`
+	APIResource
+}
+
+// ReviewRequestStatus is whether a review in the human review queue has been decided.
+type ReviewRequestStatus string
+
+const (
+	// ReviewRequestStatusPending is a review waiting for a reviewer.
+	ReviewRequestStatusPending ReviewRequestStatus = "pending"
+	// ReviewRequestStatusCompleted is a review a reviewer has decided.
+	ReviewRequestStatusCompleted ReviewRequestStatus = "completed"
+)
+
 // DecideAssetOptions records a reviewer's decision with AssetsService.Decide. Decision is
 // ModerationStatusAllowed, ...Limited, ...AgeRestricted, ...Blocked or ...Purged; Note (1 to
 // 1499 characters after trimming) says why and joins the asset's review history. Purging
@@ -1925,6 +1972,9 @@ const (
 	PendingReviewReasonSampled PendingReviewReason = "sampled"
 	// PendingReviewReasonUncertain is a decision close to a policy threshold or missing evidence.
 	PendingReviewReasonUncertain PendingReviewReason = "uncertain"
+	// PendingReviewReasonReported is a review requested with AssetsService.RequestReview, such as
+	// for an asset one of your app's users reported.
+	PendingReviewReasonReported PendingReviewReason = "reported"
 )
 
 // CategoryPolicySourceKind is what set a category's policy action.

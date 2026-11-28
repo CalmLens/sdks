@@ -79,12 +79,13 @@ Treat a status you don't recognise as not allowed. `Assets.Create` queues proces
 - [Stream large uploads](https://calmlens.com/docs/sdk/go/reference#content-sources) from an `io.Reader`, send content over 8 MiB in resumable [multipart uploads](https://calmlens.com/docs/sdk/go/reference#multipart-uploads) automatically and apply [upload presets](https://calmlens.com/docs/sdk/go/reference#upload-tokens).
 - [Read typed classification results](https://calmlens.com/docs/sdk/go/reference#classification-results), including categories, qualifiers and fields added after your SDK version.
 - [Moderate replies in their conversation](https://calmlens.com/docs/sdk/go/reference#conversation-context).
+- Find an asset by its external ID with `Assets.RetrieveByExternalID`, and send one your users report to the [human review queue](https://calmlens.com/docs/sdk/go/reference#send-an-asset-for-human-review) with `Assets.RequestReview`.
 - Manage assets, [folders](https://calmlens.com/docs/sdk/go/reference#folders), [hash lists](https://calmlens.com/docs/sdk/go/reference#hash-lists) and [lenses](https://calmlens.com/docs/sdk/go/reference#lenses), with [pagination iterators](https://calmlens.com/docs/sdk/go/reference#pagination).
 - Declare configuration as data, so deploys can send it every time: `UploadPresets` (`List`, `ListAll`, `Ensure`, `Delete`) creates or replaces upload presets by key, `ProjectSettings` (`Get`, `Update`) reads and replaces the project's settings, and `MetadataFields` (`List`, `Ensure`, `Delete`) manages its metadata fields. Send the `Revision` you read to refuse a change made since; unchanged configuration keeps its revision.
 - [Poll the project event feed](https://calmlens.com/docs/sdk/go/reference#events-feed) and decode each event's typed facts.
 - [Verify webhook deliveries](https://calmlens.com/docs/sdk/go/reference#webhooks) with `net/http`, chi or gin.
 - [Deliver content from the CDN](https://calmlens.com/docs/sdk/go/reference#cdn) with signed URLs, lenses, image transforms and [viewer claims](https://calmlens.com/docs/sdk/go/reference#viewer-claims).
-- Rely on [safe automatic retries and idempotency keys](https://calmlens.com/docs/sdk/go/reference#retries-and-idempotency), [configurable timeouts](https://calmlens.com/docs/sdk/go/reference#client-options) and [structured errors](https://calmlens.com/docs/sdk/go/reference#errors).
+- Rely on [safe automatic retries and idempotency keys](https://calmlens.com/docs/sdk/go/reference#retries-and-idempotency), [configurable timeouts](https://calmlens.com/docs/sdk/go/reference#client-options) and [per-call deadlines](https://calmlens.com/docs/sdk/go/reference#per-call-options) and [structured errors](https://calmlens.com/docs/sdk/go/reference#errors).
 - Forward webhooks during local development with the [CalmLens CLI](https://calmlens.com/docs/guides/local-development).
 
 ## Testing

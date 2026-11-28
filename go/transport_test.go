@@ -208,3 +208,49 @@ func TestTimeoutDoesNotCutOffUploadsOrDownloads(t *testing.T) {
 type doerFunc func(*http.Request) (*http.Response, error)
 
 func (f doerFunc) Do(r *http.Request) (*http.Response, error) { return f(r) }
+
+// A deadline on ctx bounds a call as Params.Deadline does: a retry whose Retry-After would end
+// after it isn't made, so the answer itself is returned rather than a timeout.
+func TestContextDeadlineSkipsARetryThatWouldOutlastIt(t *testing.T) {
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Retry-After", "5")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write([]byte(`{"code":"upload/rate-limit-reached","message":"Slow down","details":{}}`))
+	}))
+	defer server.Close()
+	client, err := NewServerClient(Options{APIKey: "key", ProjectID: "project", BaseURL: server.URL, MaxRetries: Ptr(2)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, err = client.Assets.Retrieve(ctx, AssetIDOptions{AssetID: "asset-1"})
+	var apiErr *Error
+	if !errors.As(err, &apiErr) || apiErr.Code != "upload/rate-limit-reached" || apiErr.Status != http.StatusTooManyRequests || requests != 1 {
+		t.Fatalf("got %v after %d requests", err, requests)
+	}
+}
+
+// WaitForDecision stops before a check that would start after ctx's deadline, with its own
+// sdk/timeout and the statuses it saw.
+func TestWaitForDecisionStopsAtTheContextDeadline(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"asset-1","upload":{"status":"completed"},"classification":{"status":"processing","moderation":{"decision":null}}}`))
+	}))
+	defer server.Close()
+	client, err := NewServerClient(Options{APIKey: "key", ProjectID: "project", BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	_, err = client.Assets.WaitForDecision(ctx, WaitForDecisionOptions{AssetID: "asset-1"})
+	var timeout *Error
+	if !errors.As(err, &timeout) || timeout.Code != CodeSDKTimeout || timeout.Details["assetId"] != "asset-1" || timeout.Details["classificationStatus"] != "processing" {
+		t.Fatalf("got %#v", err)
+	}
+}

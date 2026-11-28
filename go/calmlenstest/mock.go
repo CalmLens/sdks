@@ -9,7 +9,9 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -174,9 +176,17 @@ type MockServerClient struct {
 	assetSequences map[string]int64
 	replays        map[string]replay
 	requests       []CapturedRequest
-	failures       []RequestFailure
-	grants         []Grant
-	requestCount   int
+	// failures are the queued failures, oldest first, each with how many more requests it fails
+	// (-1 for every one, from FailRequests).
+	failures []queuedFailure
+	// servedURLs is each URL ServeURL registered, by its parsed form.
+	servedURLs map[string]servedURL
+	// pendingReviews is the review the queue holds for each asset waiting for one.
+	pendingReviews map[string]calmlens.JSON
+	// entryOrder numbers hash list entries in the order they were added, for matches.
+	entryOrder   map[string]int
+	grants       []Grant
+	requestCount int
 	// lastStatus is the HTTP status of the last response, 0 when the last request failed
 	// without one; the contract tests check it.
 	lastStatus int
@@ -221,6 +231,41 @@ func urlAssetType(rawURL string) string {
 	return string(calmlens.AssetTypeWebsite)
 }
 
+// contentAssetType is the type of an asset whose content has contentType, as the API types
+// uploads: a web page (text/html or application/xhtml+xml) is a website.
+func contentAssetType(contentType string) string {
+	lower, _, _ := strings.Cut(strings.ToLower(contentType), ";")
+	lower = strings.TrimSpace(lower)
+	kind := string(calmlens.AssetTypeFile)
+	switch {
+	case lower == "text/html" || lower == "application/xhtml+xml":
+		return string(calmlens.AssetTypeWebsite)
+	case strings.HasPrefix(lower, "image/"):
+		kind = string(calmlens.AssetTypeImage)
+	case strings.HasPrefix(lower, "video/"):
+		kind = string(calmlens.AssetTypeVideo)
+	case strings.HasPrefix(lower, "audio/"):
+		kind = string(calmlens.AssetTypeAudio)
+	case strings.HasPrefix(lower, "text/"):
+		kind = string(calmlens.AssetTypePlaintextDocument)
+	}
+	if strings.Contains(lower, "pdf") || strings.Contains(lower, "document") {
+		kind = string(calmlens.AssetTypeMultimediaDocument)
+	}
+	return kind
+}
+
+// servedContent is the content a URL upload of rawURL fetches, when ServeURL registered it.
+func (m *MockServerClient) servedContent(rawURL string) (servedURL, bool) {
+	key, ok := servedURLKey(rawURL)
+	if !ok {
+		return servedURL{}, false
+	}
+	served, ok := m.servedURLs[key]
+	served.content = bytes.Clone(served.content)
+	return served, ok
+}
+
 // detections copies the people or faces a decision supplies: none when it supplies none.
 func detections(found []any) []any {
 	if len(found) == 0 {
@@ -245,24 +290,108 @@ type RequestFailure struct {
 	Details calmlens.JSON
 	// RetryAfter, a whole number of seconds, is sent as the API error's Retry-After header.
 	RetryAfter *time.Duration
+	// Times is how many requests FailNextRequest fails with it; zero fails one, as 1 does.
+	// FailRequests refuses it, as it fails every request.
+	Times int
 }
 
-// FailNextRequest queues failures. Each one fails exactly one later request (the next one, or
-// the next of its Operation) without running it: the request is captured, then answered with
-// the API error or failed with the transport error. A client retry takes the next queued
-// failure or reaches the in-memory backend. It returns an sdk/invalid-argument error, queueing
-// nothing, for a failure without exactly one of Code and Err, an unknown code or operation,
-// Details or RetryAfter without an API error code, or a negative or fractional RetryAfter.
+type queuedFailure struct {
+	RequestFailure
+	remaining int
+}
+
+// FailNextRequest queues failures. Each one fails the next Times requests (one when Times is
+// zero), or the next of its Operation, without running them: each request is captured, then
+// answered with the API error or failed with the transport error. A request takes the oldest
+// queued failure that matches it, so a client retry takes the same failure again until it is used
+// up, then the next queued failure or the in-memory backend. It returns an sdk/invalid-argument
+// error, queueing nothing, for a failure without exactly one of Code and Err, an unknown code or
+// operation, Details or RetryAfter without an API error code, a negative or fractional
+// RetryAfter, or a negative Times.
 func (m *MockServerClient) FailNextRequest(failures ...RequestFailure) error {
+	queued := make([]queuedFailure, 0, len(failures))
 	for _, failure := range failures {
 		if err := checkFailure(failure); err != nil {
 			return err
 		}
+		if failure.Times < 0 {
+			return &calmlens.Error{Code: calmlens.CodeSDKInvalidArgument, Message: "Times must be a positive whole number"}
+		}
+		queued = append(queued, queuedFailure{RequestFailure: failure, remaining: max(failure.Times, 1)})
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.failures = append(m.failures, failures...)
+	m.failures = append(m.failures, queued...)
 	return nil
+}
+
+// FailRequests fails every later request (or every one of its Operation) as FailNextRequest
+// would, until ClearFailures. Queued after other failures, it takes the requests they don't. It
+// returns the errors FailNextRequest does, and sdk/invalid-argument for a failure with Times.
+func (m *MockServerClient) FailRequests(failures ...RequestFailure) error {
+	queued := make([]queuedFailure, 0, len(failures))
+	for _, failure := range failures {
+		if err := checkFailure(failure); err != nil {
+			return err
+		}
+		if failure.Times != 0 {
+			return &calmlens.Error{Code: calmlens.CodeSDKInvalidArgument, Message: "FailRequests fails every request, so it takes no Times"}
+		}
+		queued = append(queued, queuedFailure{RequestFailure: failure, remaining: -1})
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.failures = append(m.failures, queued...)
+	return nil
+}
+
+// ClearFailures drops every failure FailNextRequest and FailRequests queued, so requests reach
+// the in-memory backend again.
+func (m *MockServerClient) ClearFailures() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.failures = nil
+}
+
+// servedURL is a URL's content, for ServeURL.
+type servedURL struct {
+	content     []byte
+	contentType string
+}
+
+// ServeURL makes rawURL, an absolute URL, answer with content and contentType (such as
+// "image/png") when a URL upload fetches it, as a site would: the upload stores those bytes
+// (Content.Format is contentType, Content.SizeInBytes their length, the CDN's original serves them
+// and Options.Moderate receives them) and is typed by contentType as an upload of the bytes would
+// be. A text/html or application/xhtml+xml page is a website, which stores nothing, as any URL
+// ServeURL didn't register is. URLs are compared once parsed. Registering a URL again replaces its
+// content. It returns sdk/invalid-argument for a URL that isn't absolute or an empty contentType.
+func (m *MockServerClient) ServeURL(rawURL string, content []byte, contentType string) error {
+	key, ok := servedURLKey(rawURL)
+	if !ok {
+		return &calmlens.Error{Code: calmlens.CodeSDKInvalidArgument, Message: "The URL must be absolute"}
+	}
+	contentType = strings.TrimSpace(contentType)
+	if contentType == "" {
+		return &calmlens.Error{Code: calmlens.CodeSDKInvalidArgument, Message: "The content type is required, such as image/png"}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.servedURLs[key] = servedURL{content: bytes.Clone(content), contentType: contentType}
+	return nil
+}
+
+// servedURLKey is how ServeURL compares URLs: absolute and parsed, as JavaScript's new URL(url).href.
+func servedURLKey(rawURL string) (string, bool) {
+	parsed, err := url.Parse(rawURL)
+	if err != nil || !parsed.IsAbs() || parsed.Host == "" {
+		return "", false
+	}
+	if parsed.Path == "" {
+		parsed.Path = "/"
+	}
+	parsed.Scheme, parsed.Host = strings.ToLower(parsed.Scheme), strings.ToLower(parsed.Host)
+	return parsed.String(), true
 }
 
 func checkFailure(failure RequestFailure) error {
@@ -328,7 +457,7 @@ func (m *MockServerClient) WithStorage(fn func(db *InMemoryDatabaseStorage, imag
 }
 
 // EnqueueEvent appends events to the mock event feed and returns them as stored. Missing IDs,
-// project IDs, actors (the mock's API key, which has no ID: string(calmlens.ActorAPIKey) with a nil ID),
+// project IDs, actors (the mock's API key: string(calmlens.ActorAPIKey) with ID MockAPIKeyID),
 // severities (low), titles (the type), facts and creation times are filled in, each
 // event about an asset takes that asset's next AssetSequence like the API's (any given one is
 // ignored; events without an AssetID have none). Like the API's events, they carry no copy of
@@ -353,7 +482,7 @@ func (m *MockServerClient) EnqueueEvent(events ...calmlens.Event) []calmlens.Eve
 			event.ProjectID = m.options.ProjectID
 		}
 		if event.Actor.Type == "" {
-			event.Actor = mockAPIKeyActor
+			event.Actor = mockAPIKeyActor()
 		}
 		if event.CreatedAt == 0 {
 			event.CreatedAt = m.options.Now()
@@ -398,7 +527,9 @@ func (m *MockServerClient) Decide(assetID, decision string) (*calmlens.Asset, er
 		return nil, &calmlens.Error{Code: calmlens.CodeAssetNotFound, Message: "Asset not found", Status: http.StatusNotFound}
 	}
 	m.recordReview(a, decision, nil)
+	// The queue's decision settles the review, so the asset can be reported again.
 	section(section(a, "classification"), "moderation")["pendingReview"] = nil
+	delete(m.pendingReviews, assetID)
 	return m.toAsset(a)
 }
 
@@ -451,10 +582,10 @@ func (m *MockServerClient) recordReview(a calmlens.JSON, decision string, note a
 	reviews, _ := moderation["manualReviews"].([]any)
 	moderation["manualReviews"] = append(reviews, calmlens.JSON{
 		"id": m.options.CreateID("rev"), "decision": decision, "note": note,
-		// The review is the mock API key's, and mock API keys have no ID.
-		"decidedBy": calmlens.JSON{"type": string(calmlens.ReviewActorAPIKey), "id": nil}, "reviewedAt": now, "applied": true,
+		// The review is the mock API key's.
+		"decidedBy": calmlens.JSON{"type": string(calmlens.ReviewActorAPIKey), "id": MockAPIKeyID}, "reviewedAt": now, "applied": true,
 	})
-	actor := mockAPIKeyActor
+	actor := mockAPIKeyActor()
 	if note == nil {
 		actor = mockReviewerActor
 	}
@@ -522,6 +653,109 @@ func (m *MockServerClient) decideAsset(id string, body calmlens.JSON) (any, erro
 	return a, nil
 }
 
+// findByExternalID answers GET /projects/:projectId/assets/by-external-id/:externalId like the
+// API: the project's asset with exactly that external ID, or asset/not-found.
+func (m *MockServerClient) findByExternalID(externalID string) (any, error) {
+	for _, a := range m.DatabaseStorage.Assets {
+		if a["projectId"] == m.options.ProjectID && a["externalId"] == externalID {
+			return a, nil
+		}
+	}
+	return nil, fail(calmlens.CodeAssetNotFound)
+}
+
+// pendingReviewOf is the review the queue holds for an asset, or nil when none is waiting. A
+// review a decision left waiting (its pendingReview) gets its ID the first time it is read.
+func (m *MockServerClient) pendingReviewOf(a calmlens.JSON) calmlens.JSON {
+	id := text(a["id"])
+	pending, waiting := section(section(a, "classification"), "moderation")["pendingReview"].(map[string]any)
+	if !waiting {
+		delete(m.pendingReviews, id)
+		return nil
+	}
+	review := m.pendingReviews[id]
+	if review == nil {
+		review = calmlens.JSON{
+			"id": m.options.CreateID("rev"), "assetId": id, "reason": pending["reason"],
+			"status": string(calmlens.ReviewRequestStatusPending), "note": nil, "createdAt": pending["requestedAt"],
+		}
+		m.pendingReviews[id] = review
+	}
+	return review
+}
+
+// requestReview answers POST /assets/:id/review-requests like the API: the note is validated
+// first (a trimmed string of 1 to 1499 characters, when given), then the asset must exist. A held
+// asset is asset/held; a child asset, an asset not yet decided, and a purged one or one whose
+// content is gone are asset/not-reviewable with that reason. A review already waiting is
+// answered unchanged with 200; otherwise a reported review joins the queue with 201, the asset's
+// pendingReview is set and asset.review-requested is recorded with the API key as its actor.
+func (m *MockServerClient) requestReview(id string, body calmlens.JSON) (any, error) {
+	var note any
+	if raw, given := body["note"]; given {
+		value, isText := raw.(string)
+		value = strings.TrimSpace(value)
+		switch {
+		case !isText:
+			return nil, validation("validation/invalid-type", "note")
+		case value == "":
+			return nil, validation("validation/too-small", "note")
+		case len(utf16.Encode([]rune(value))) > maxDecisionNote:
+			return nil, validation("validation/too-big", "note")
+		}
+		note = value
+	}
+	a, err := m.asset(id)
+	if err != nil {
+		return nil, err
+	}
+	content := section(a, "content")
+	if content["safetyHold"] != nil {
+		return nil, &apiError{code: calmlens.CodeAssetHeld, status: http.StatusLocked, details: calmlens.JSON{"hold": "safety"}}
+	}
+	moderation := section(section(a, "classification"), "moderation")
+	decision := moderation["decision"]
+	reason := ""
+	switch {
+	case a["parentId"] != nil:
+		reason = "child-asset"
+	case section(a, "upload")["status"] == "uploading" || text(section(a, "classification")["status"]) != string(calmlens.ClassificationStatusCompleted) || decision == nil:
+		reason = "not-moderated"
+	case decision == OutcomePurged || content["status"] == string(calmlens.ContentStatusRemoved):
+		reason = "content-unavailable"
+	}
+	if reason != "" {
+		failure := fail(calmlens.CodeAssetNotReviewable).(*apiError)
+		failure.details = calmlens.JSON{"reason": reason}
+		return nil, failure
+	}
+	if waiting := m.pendingReviewOf(a); waiting != nil {
+		m.status = http.StatusOK
+		return waiting, nil
+	}
+	now := m.options.Now()
+	review := calmlens.JSON{
+		"id": m.options.CreateID("rev"), "assetId": id, "reason": string(calmlens.PendingReviewReasonReported),
+		"status": string(calmlens.ReviewRequestStatusPending), "note": note, "createdAt": now,
+	}
+	m.pendingReviews[id] = review
+	moderation["pendingReview"] = calmlens.JSON{"requestedAt": now, "reason": string(calmlens.PendingReviewReasonReported), "uncertainCategories": []any{}}
+	facts := []any{
+		calmlens.JSON{"key": string(calmlens.FactAssetName), "value": a["name"], "url": "https://calmlens.com/go/asset/" + text(a["id"])},
+		calmlens.JSON{"key": string(calmlens.FactAssetType), "value": a["type"]},
+		calmlens.JSON{"key": string(calmlens.FactReviewID), "value": review["id"]},
+		calmlens.JSON{"key": string(calmlens.FactAutomatedStatus), "value": decision},
+		calmlens.JSON{"key": string(calmlens.FactReviewReason), "value": string(calmlens.PendingReviewReasonReported)},
+		calmlens.JSON{"key": string(calmlens.FactUncertainCategories), "value": []any{}},
+	}
+	if note != nil {
+		facts = append(facts, calmlens.JSON{"key": string(calmlens.FactNote), "value": note})
+	}
+	m.addEvent(string(calmlens.EventAssetReviewRequested), string(calmlens.SeverityLow), a, mockAPIKeyActor(), facts)
+	m.status = http.StatusCreated
+	return review, nil
+}
+
 // contentPurged is whether an asset's content was purged, like the API: it was purged by a
 // reviewer, or removed by policy.
 func contentPurged(a calmlens.JSON) bool {
@@ -545,10 +779,18 @@ func (m *MockServerClient) nextAssetSequence(assetID string) int64 {
 	return m.assetSequences[assetID]
 }
 
-// The actors of the mock's events: its API key (mock keys have no ID), a reviewer deciding through
-// the Decide test hook (whose user ID the mock doesn't know) and automated moderation.
+// MockAPIKeyID is the ID of every mock API key: the ID of the Actor of the events its requests
+// record, and of the DecidedBy of its Assets.Decide reviews.
+const MockAPIKeyID = "key_mock0000000000000000"
+
+// mockAPIKeyActor is the actor of the events the mock's API key causes.
+func mockAPIKeyActor() calmlens.Actor {
+	return calmlens.Actor{Type: calmlens.ActorAPIKey, ID: calmlens.Ptr(MockAPIKeyID)}
+}
+
+// The actors of the mock's other events: a reviewer deciding through the Decide test hook (whose
+// user ID the mock doesn't know) and automated moderation.
 var (
-	mockAPIKeyActor   = calmlens.Actor{Type: calmlens.ActorAPIKey}
 	mockReviewerActor = calmlens.Actor{Type: calmlens.ActorUser}
 	automatedActor    = calmlens.Actor{Type: calmlens.ActorAutomated}
 )
@@ -683,7 +925,7 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	if images.Content == nil {
 		images.Content = map[string]*StoredContent{}
 	}
-	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, assetSequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
+	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, pendingReviews: map[string]calmlens.JSON{}, entryOrder: map[string]int{}, assetSequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
 	client, err := calmlens.NewServerClient(calmlens.Options{IgnoreEnvironment: true, AppInfo: options.AppInfo, Logger: options.Logger, OnAttempt: options.OnAttempt, APIKey: options.APIKey, ProjectID: options.ProjectID, BaseURL: options.BaseURL, CDNBaseURL: options.CDNBaseURL, Timeout: options.Timeout, UploadTimeout: options.UploadTimeout, MaxRetries: options.MaxRetries, MaxResponseBytes: options.MaxResponseBytes, PartSizeBytes: options.PartSizeBytes, HTTPClient: &http.Client{Transport: transport{mock}}})
 	if err != nil {
 		return nil, err
@@ -823,11 +1065,16 @@ func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response
 	m.requestCount++
 	header := http.Header{"X-Request-Id": {fmt.Sprintf("req_mock_%d", m.requestCount)}}
 	operations := operationsOf(req.Method, parts, req.URL.Query(), captured.Body, cdn)
-	for index, queued := range m.failures {
+	for index := range m.failures {
+		queued := m.failures[index].RequestFailure
 		if queued.Operation != "" && !contains(operations, queued.Operation) {
 			continue
 		}
-		m.failures = append(m.failures[:index:index], m.failures[index+1:]...)
+		if m.failures[index].remaining > 0 {
+			if m.failures[index].remaining--; m.failures[index].remaining == 0 {
+				m.failures = append(m.failures[:index:index], m.failures[index+1:]...)
+			}
+		}
 		if _, ok := calmlens.PublicErrorStatus(queued.Code); !ok {
 			return nil, transportFailure(queued)
 		}
@@ -845,8 +1092,13 @@ func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response
 	if req.Header.Get("X-Api-Key") != m.options.APIKey {
 		return m.jsonResponse(req, header, nil, fail(calmlens.CodeInvalidAPIKey)), nil
 	}
-	// HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
-	key := strings.Trim(req.Header.Get("Idempotency-Key"), " \t\r\n")
+	// HTTP stacks trim header values, so the API sees the key without surrounding whitespace. Only
+	// the API's idempotent endpoints read it; the others ignore it.
+	idempotent := slices.ContainsFunc(operations, func(operation string) bool { return slices.Contains(idempotentOperations, operation) })
+	key := ""
+	if idempotent {
+		key = strings.Trim(req.Header.Get("Idempotency-Key"), " \t\r\n")
+	}
 	// Like the API, raw uploads are compared by query, Content-Type and length, not bytes, and an
 	// upload form by its options and file length, not its boundary.
 	compared, contentType, length := "", req.Header.Get("Content-Type"), len(raw)
@@ -857,7 +1109,7 @@ func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response
 		compared, contentType, length = formText, "multipart/form-data", 0
 	}
 	fingerprint := strings.Join([]string{req.Method, req.URL.EscapedPath(), req.URL.RawQuery, contentType, req.Header.Get("X-Calmlens-Upload"), strconv.Itoa(length), compared}, "\n")
-	if len(req.Header.Values("Idempotency-Key")) > 0 {
+	if idempotent && len(req.Header.Values("Idempotency-Key")) > 0 {
 		if !validIdempotencyKey(key) {
 			return m.jsonResponse(req, header, nil, fail(calmlens.CodeInvalidIdempotencyKey)), nil
 		}
@@ -902,6 +1154,13 @@ func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response
 		m.replays[key] = replay{fingerprint: fingerprint, status: res.StatusCode, data: data}
 	}
 	return res, nil
+}
+
+// idempotentOperations are the methods whose requests the API runs under their Idempotency-Key
+// (idempotent in its request definitions): a repeat with the same key replays the first response.
+var idempotentOperations = []string{
+	"assets.create", "assets.classify", "text.classify", "assets.uploadPart", "assets.decide",
+	"assets.requestReview", "hashLists.addEntry",
 }
 
 // validIdempotencyKey is the API's rule for a trimmed key: 1 to 255 printable ASCII characters,
@@ -974,6 +1233,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"cdn.signAssetUrl"}
 		case len(parts) == 5 && parts[2] == "assets" && parts[4] == "timeline":
 			return []string{"assets.listTimeline", "assets.iterateTimeline"}
+		case len(parts) == 5 && parts[2] == "assets" && parts[3] == "by-external-id":
+			return []string{"assets.retrieveByExternalId"}
 		case route == "assets" && q.Get("wait") == "false":
 			return []string{"assets.create"}
 		case route == "assets":
@@ -1057,6 +1318,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"assets.uploadPart"}
 	case suffix == "decision":
 		return []string{"assets.decide"}
+	case suffix == "review-requests":
+		return []string{"assets.requestReview"}
 	case suffix == "retry", suffix == "move":
 		return []string{"assets." + suffix}
 	}
@@ -1065,10 +1328,10 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 
 // mockOperations are the operation names operationsOf gives, for RequestFailure.Operation.
 var mockOperations = []string{
-	"assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.waitForDecision",
+	"assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.retrieveByExternalId", "assets.waitForDecision",
 	"assets.update", "assets.listChildren", "assets.iterateChildren", "assets.listTimeline",
 	"assets.iterateTimeline", "assets.create", "assets.classify", "assets.uploadPart", "assets.move",
-	"assets.retry", "assets.decide", "assets.removeContent", "assets.delete",
+	"assets.retry", "assets.decide", "assets.requestReview", "assets.removeContent", "assets.delete",
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "cdn.signAssetUrl",
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "hashLists.list",
@@ -1322,6 +1585,8 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.signAssetURL(body, now)
 		case len(parts) == 5 && parts[2] == "assets" && parts[4] == "timeline" && method == "GET":
 			return m.listTimeline(parts[3], q)
+		case len(parts) == 5 && parts[2] == "assets" && parts[3] == "by-external-id" && method == "GET":
+			return m.findByExternalID(parts[4])
 		case route == "assets" && method == "POST":
 			return m.createAsset(headers, body, q, raw, now)
 		}
@@ -1333,6 +1598,9 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 	case "assets":
 		if method == "POST" && suffix == "decision" {
 			return m.decideAsset(id, body)
+		}
+		if method == "POST" && suffix == "review-requests" {
+			return m.requestReview(id, body)
 		}
 		return m.assetRoute(method, id, suffix, body, q, raw, now)
 	case "folders":
@@ -1628,26 +1896,26 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	if text(options["name"]) == "" {
 		return nil, fail(calmlens.CodeInvalidUploadPayload)
 	}
+	// A URL upload fetches the URL: a served URL's content is stored and typed by its content
+	// type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
+	served, isServed := servedURL{}, false
+	if options["url"] != nil {
+		served, isServed = m.servedContent(text(options["url"]))
+	}
+	fetched := isServed && contentAssetType(served.contentType) != string(calmlens.AssetTypeWebsite)
+	if fetched {
+		raw, mime, hasContent = served.content, served.contentType, true
+	}
 	// Like the API: content and a multipart upload's first part need a type CalmLens can moderate.
 	if hasContent && !contract.AcceptedUploadMimeType(mime) {
 		return nil, &apiError{code: calmlens.CodeUnsupportedUploadType, status: http.StatusUnsupportedMediaType, details: calmlens.JSON{"mimeType": mime, "source": "calmlens"}}
 	}
-	lower := strings.ToLower(mime)
-	kind := string(calmlens.AssetTypeFile)
-	if options["url"] != nil {
+	kind := contentAssetType(mime)
+	switch {
+	case isServed:
+		kind = contentAssetType(served.contentType)
+	case options["url"] != nil:
 		kind = urlAssetType(text(options["url"]))
-	} else {
-		for _, prefix := range []string{"image", "video", "audio"} {
-			if strings.HasPrefix(lower, prefix+"/") {
-				kind = prefix
-			}
-		}
-		if strings.HasPrefix(lower, "text/") {
-			kind = string(calmlens.AssetTypePlaintextDocument)
-		}
-		if strings.Contains(lower, "pdf") || strings.Contains(lower, "document") {
-			kind = string(calmlens.AssetTypeMultimediaDocument)
-		}
 	}
 	// wait=false queues the asset; a multipart upload saves the choice for its final part.
 	queue := q.Get("wait") == "false"
@@ -1766,7 +2034,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		classification["status"] = string(calmlens.ClassificationStatusQueued)
 	}
 	a["content"], a["upload"], a["classification"] = content, uploadState, classification
-	if options["url"] == nil {
+	if options["url"] == nil || fetched {
 		if mime != "" {
 			content["format"] = mime
 		}
@@ -1779,7 +2047,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		return a, nil
 	}
 	var stored []byte
-	if options["url"] == nil {
+	if options["url"] == nil || fetched {
 		stored = raw
 		setRendering(a, false)
 	}
@@ -1892,10 +2160,18 @@ func (m *MockServerClient) decide(a calmlens.JSON, decision *Decision) {
 	if decision.status == OutcomePending {
 		return
 	}
+	// Read before the outcome removes content kept only for processing.
+	image, hasImage := []byte(nil), false
+	if text(a["type"]) == string(calmlens.AssetTypeImage) {
+		image, hasImage = m.storedBytes(a)
+	}
 	m.applyOutcome(a, decision.status, string(calmlens.ContentRemovalReasonPolicy), decision.report(m.options.Now()))
 	classification := section(a, "classification")
 	if text(a["type"]) != string(calmlens.AssetTypeImage) || text(classification["status"]) != string(calmlens.ClassificationStatusCompleted) {
 		return
+	}
+	if hasImage {
+		m.matchHashLists(a, image)
 	}
 	features := asJSON(m.processingOptions[a["id"].(string)]["features"])
 	if enabled, _ := asJSON(features["ocr"])["enabled"].(bool); enabled {
@@ -1931,6 +2207,83 @@ func (m *MockServerClient) decide(a calmlens.JSON, decision *Decision) {
 	}
 }
 
+// storedBytes is an asset's stored content, its parts in order, or false once it is removed.
+func (m *MockServerClient) storedBytes(a calmlens.JSON) ([]byte, bool) {
+	stored := m.ImageStorage.Content[text(a["id"])]
+	if stored == nil || text(section(a, "content")["status"]) == string(calmlens.ContentStatusRemoved) {
+		return nil, false
+	}
+	numbers := slices.Sorted(maps.Keys(stored.Parts))
+	var data []byte
+	for _, number := range numbers {
+		data = append(data, stored.Parts[number]...)
+	}
+	return data, true
+}
+
+// Hash list matching, as the API's (HashList.ts).
+const (
+	// hashMatchMinQuality is the lowest entry quality that matches.
+	hashMatchMinQuality = 50
+	// maxRecordedHashMatches is the most matches an asset records.
+	maxRecordedHashMatches = 10
+)
+
+// matchHashLists gives a decided image its hash and the project's hash list matches, as the API
+// records them. The mock computes no PDQ hash: Content.PerceptualHash is the lowercase hex
+// SHA-256 of the image's bytes, with quality 100, so an entry matches an image whose bytes equal
+// those it was taken from, at distance 0. Entries below quality 50 never match. Each match takes
+// its list's action, blocking matches first, then in the order the entries were added; a block
+// raises an allowed, limited or age-restricted decision to blocked, with source hash-list, and a
+// flag only records the match.
+func (m *MockServerClient) matchHashLists(a calmlens.JSON, image []byte) {
+	digest := sha256.Sum256(image)
+	hash := hex.EncodeToString(digest[:])
+	content := section(a, "content")
+	content["perceptualHash"], content["perceptualHashQuality"] = hash, 100
+	entries := []calmlens.JSON{}
+	for _, entry := range m.DatabaseStorage.HashListEntries {
+		list := m.DatabaseStorage.HashLists[text(entry["hashListId"])]
+		quality, rated := entry["quality"].(float64)
+		if entry["projectId"] == m.options.ProjectID && entry["hash"] == hash && list != nil && (!rated || quality >= hashMatchMinQuality) {
+			entries = append(entries, entry)
+		}
+	}
+	slices.SortStableFunc(entries, func(x, y calmlens.JSON) int {
+		return cmp.Or(cmp.Compare(number(x["createdAt"]), number(y["createdAt"])), cmp.Compare(m.entryOrder[text(x["id"])], m.entryOrder[text(y["id"])]))
+	})
+	matches := []any{}
+	blocked := false
+	for _, block := range []bool{true, false} {
+		for _, entry := range entries {
+			action := text(m.DatabaseStorage.HashLists[text(entry["hashListId"])]["action"])
+			if (action == "block") == block {
+				blocked = blocked || block
+				matches = append(matches, calmlens.JSON{"source": "hash-list", "hashListId": entry["hashListId"], "hashListEntryId": entry["id"], "distance": 0, "action": action})
+			}
+		}
+	}
+	if len(matches) > maxRecordedHashMatches {
+		matches = matches[:maxRecordedHashMatches]
+	}
+	if len(matches) == 0 {
+		return
+	}
+	moderation := section(section(a, "classification"), "moderation")
+	raw := calmlens.JSON{}
+	for key, value := range asJSON(moderation["raw"]) {
+		raw[key] = value
+	}
+	raw["hashMatches"] = matches
+	moderation["raw"] = raw
+	switch moderation["decision"] {
+	case OutcomeAllowed, OutcomeLimited, OutcomeAgeRestricted:
+		if blocked {
+			moderation["decision"], moderation["automatedStatus"], moderation["source"] = OutcomeBlocked, OutcomeBlocked, "hash-list"
+		}
+	}
+}
+
 // settle decides a processing asset and records the pipeline's events.
 func (m *MockServerClient) settle(a calmlens.JSON, decision *Decision) {
 	m.decide(a, decision)
@@ -1949,7 +2302,7 @@ func (m *MockServerClient) moderateStored(a calmlens.JSON, trigger string) error
 
 // recordUploaded records asset.uploaded as the API does when an upload completes.
 func (m *MockServerClient) recordUploaded(a calmlens.JSON) {
-	m.addEvent(string(calmlens.EventAssetUploaded), string(calmlens.SeverityLow), a, mockAPIKeyActor, []any{
+	m.addEvent(string(calmlens.EventAssetUploaded), string(calmlens.SeverityLow), a, mockAPIKeyActor(), []any{
 		calmlens.JSON{"key": string(calmlens.FactAssetType), "value": a["type"]},
 		assetNameFact(a),
 		calmlens.JSON{"key": string(calmlens.FactFileFormat), "value": section(a, "content")["format"]},
@@ -1976,19 +2329,40 @@ func (m *MockServerClient) recordProcessingEvents(a calmlens.JSON, decision *Dec
 		return
 	}
 	flagged := decision.flaggedCategories()
+	// A hash list match can block what the decision allowed.
+	moderation := section(section(a, "classification"), "moderation")
+	status := decision.status
+	if decided, ok := moderation["decision"].(string); ok {
+		status = decided
+	}
 	m.addEvent(string(calmlens.EventAssetClassified), string(calmlens.SeverityLow), a, automatedActor, []any{
 		calmlens.JSON{"key": string(calmlens.FactFlaggedCategories), "value": flagged},
-		calmlens.JSON{"key": string(calmlens.FactModerationStatus), "value": decision.status},
+		calmlens.JSON{"key": string(calmlens.FactModerationStatus), "value": status},
 		calmlens.JSON{"key": string(calmlens.FactAssetType), "value": a["type"]},
 		assetNameFact(a),
 	})
 	// Like the event catalog: only allowing and limiting are low severity.
 	severity := string(calmlens.SeverityHigh)
-	if decision.status == OutcomeAllowed || decision.status == OutcomeLimited {
+	if status == OutcomeAllowed || status == OutcomeLimited {
 		severity = string(calmlens.SeverityLow)
 	}
-	m.addEvent("asset."+decision.status, severity, a, automatedActor, []any{
+	m.addEvent("asset."+status, severity, a, automatedActor, []any{
 		calmlens.JSON{"key": string(calmlens.FactFlaggedCategories), "value": flagged},
+		calmlens.JSON{"key": string(calmlens.FactAssetType), "value": a["type"]},
+		assetNameFact(a),
+	})
+	// Like the API, the closest match is recorded after the decision.
+	matches, _ := asJSON(moderation["raw"])["hashMatches"].([]any)
+	if len(matches) == 0 {
+		return
+	}
+	match := asJSON(matches[0])
+	listID := text(match["hashListId"])
+	m.addEvent(string(calmlens.EventAssetHashMatched), string(calmlens.SeverityHigh), a, automatedActor, []any{
+		calmlens.JSON{"key": string(calmlens.FactHashListID), "value": listID},
+		calmlens.JSON{"key": string(calmlens.FactHashListName), "value": text(m.DatabaseStorage.HashLists[listID]["name"]), "url": "https://calmlens.com/go/hash-list/" + url.PathEscape(listID)},
+		calmlens.JSON{"key": string(calmlens.FactDistance), "value": match["distance"]},
+		calmlens.JSON{"key": string(calmlens.FactMatchAction), "value": match["action"]},
 		calmlens.JSON{"key": string(calmlens.FactAssetType), "value": a["type"]},
 		assetNameFact(a),
 	})
@@ -2187,7 +2561,7 @@ func (m *MockServerClient) requestContentRemoval(a calmlens.JSON, now int64, bat
 		m.removeContent(a, string(calmlens.ContentRemovalReasonRequested), now)
 		a["updatedAt"] = now
 	}
-	m.recordLifecycleEvent(string(calmlens.EventAssetContentRemoved), a, mockAPIKeyActor, batchID)
+	m.recordLifecycleEvent(string(calmlens.EventAssetContentRemoved), a, mockAPIKeyActor(), batchID)
 }
 
 // assetIDPattern is the asset ID form the API's schema accepts.
@@ -2263,7 +2637,7 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 	batchID := m.options.CreateID("batch")
 	for _, a := range assets {
 		if operation == calmlens.AssetBatchOperationDelete {
-			m.recordLifecycleEvent(string(calmlens.EventAssetDeleted), a, mockAPIKeyActor, batchID)
+			m.recordLifecycleEvent(string(calmlens.EventAssetDeleted), a, mockAPIKeyActor(), batchID)
 			m.deleteAssetTree(text(a["id"]))
 		} else {
 			m.requestContentRemoval(a, now, batchID)
@@ -2309,7 +2683,7 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 	switch {
 	case method == "GET" && suffix == "":
 	case method == "DELETE" && suffix == "":
-		m.recordLifecycleEvent(string(calmlens.EventAssetDeleted), a, mockAPIKeyActor, "")
+		m.recordLifecycleEvent(string(calmlens.EventAssetDeleted), a, mockAPIKeyActor(), "")
 		delete(m.ImageStorage.Content, id)
 		delete(m.DatabaseStorage.Assets, id)
 		delete(m.uploads, id)
@@ -2341,7 +2715,7 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 		}
 		// Like the API: back to processing, to be moderated again, with an asset.retried event.
 		m.applyOutcome(a, OutcomePending, string(calmlens.ContentRemovalReasonPolicy), nil)
-		m.recordLifecycleEvent(string(calmlens.EventAssetRetried), a, mockAPIKeyActor, "")
+		m.recordLifecycleEvent(string(calmlens.EventAssetRetried), a, mockAPIKeyActor(), "")
 		if err := m.moderateStored(a, TriggerRetry); err != nil {
 			return nil, err
 		}
@@ -2958,10 +3332,8 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 		if text(asset["visibility"]) != string(calmlens.VisibilityPublic) && !canDownload() {
 			return errorBody(http.StatusNotFound, calmlens.CodeAssetNotFound, "Asset not found")
 		}
-		if moderation == string(calmlens.ModerationStatusBlocked) && !canDownload() {
-			return notAvailable()
-		}
-		// A preview requires access for private or blocked assets and disappears with its content.
+		// Like the CDN, a public asset's placeholder stands in for it whatever its decision, a block
+		// included; a private one needs access. It disappears with the content.
 		thumbhash := text(preview["thumbhash"])
 		if thumbhash == "" || moderation == string(calmlens.ModerationStatusPurged) {
 			return notAvailable()
@@ -2971,7 +3343,7 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 			return notAvailable()
 		}
 		header.Set("Cache-Control", "public, no-cache")
-		if text(asset["visibility"]) != string(calmlens.VisibilityPublic) || moderation == string(calmlens.ModerationStatusBlocked) {
+		if text(asset["visibility"]) != string(calmlens.VisibilityPublic) {
 			header.Set("Cache-Control", "private, no-store")
 		}
 		header.Set("Cache-Tag", tag)
@@ -3329,6 +3701,7 @@ func (m *MockServerClient) addHashListEntry(id string, body calmlens.JSON, now i
 	}
 	entry := calmlens.JSON{"id": m.options.CreateID("hle"), "projectId": m.options.ProjectID, "hashListId": id, "hash": hash, "quality": quality, "label": label, "assetId": source, "createdAt": now}
 	m.DatabaseStorage.HashListEntries[text(entry["id"])] = entry
+	m.entryOrder[text(entry["id"])] = len(m.entryOrder) + 1
 	m.status = http.StatusCreated
 	return entry, nil
 }

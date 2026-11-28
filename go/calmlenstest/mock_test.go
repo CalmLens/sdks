@@ -315,6 +315,38 @@ func TestMockRefusesFailuresItCannotInject(t *testing.T) {
 	}
 }
 
+func TestMockRefusesStandingFailuresWithACount(t *testing.T) {
+	c, _ := NewServerClient(Options{})
+	// FailRequests fails every request, so a count is refused, and nothing is queued.
+	if err := c.FailRequests(RequestFailure{Code: FailureTimeout}, RequestFailure{Code: FailureTimeout, Times: 2}); calmlens.CodeOf(err) != calmlens.CodeSDKInvalidArgument {
+		t.Fatalf("got %v, want sdk/invalid-argument", err)
+	}
+	if _, err := c.Folders.List(context.Background(), calmlens.ListFoldersOptions{}); err != nil {
+		t.Fatalf("a refused failure was queued: %v", err)
+	}
+}
+
+func TestMockServesOnlyAbsoluteURLsWithAContentType(t *testing.T) {
+	c, _ := NewServerClient(Options{})
+	for name, served := range map[string][2]string{
+		"relative URL": {"/photo.png", "image/png"},
+		"no host":      {"https:photo.png", "image/png"},
+		"blank type":   {"https://example.test/photo", "  "},
+	} {
+		if err := c.ServeURL(served[0], []byte("hello"), served[1]); calmlens.CodeOf(err) != calmlens.CodeSDKInvalidArgument {
+			t.Errorf("%s: got %v, want sdk/invalid-argument", name, err)
+		}
+	}
+	// URLs are compared once parsed, so the host's case doesn't matter.
+	if err := c.ServeURL("https://EXAMPLE.test/photo", []byte("hello"), "image/png"); err != nil {
+		t.Fatal(err)
+	}
+	asset, err := c.Assets.Classify(context.Background(), calmlens.SubmitAssetOptions{Name: "photo", URL: "https://example.test/photo"})
+	if err != nil || asset.Type != calmlens.AssetTypeImage || asset.Content.SizeInBytes == nil || *asset.Content.SizeInBytes != 5 {
+		t.Fatalf("got %+v, %v", asset, err)
+	}
+}
+
 func TestMockReturnsAnInvalidModerateDecisionFromTheRequest(t *testing.T) {
 	c, _ := NewServerClient(Options{Moderate: func(ModerationInput) *Decision {
 		return NewDecision(OutcomeBlocked).Flag("violence", 2, nil)
@@ -635,8 +667,8 @@ func TestMockEventsFeedRefusesMalformedFiltersAndEnqueuedEventsHaveActors(t *tes
 	if err != nil || len(page.Items) != 2 {
 		t.Fatal(page, err)
 	}
-	// An event enqueued without an actor is the mock API key's, which has no ID; a given one is kept.
-	if stored[0].Actor.Type != calmlens.ActorAPIKey || stored[0].Actor.ID != nil || page.Items[0].Actor.Type != calmlens.ActorAPIKey || page.Items[0].Actor.ID != nil ||
+	// An event enqueued without an actor is the mock API key's; a given one is kept.
+	if stored[0].Actor.Type != calmlens.ActorAPIKey || stored[0].Actor.ID == nil || *stored[0].Actor.ID != MockAPIKeyID || page.Items[0].Actor.Type != calmlens.ActorAPIKey || page.Items[0].Actor.ID == nil || *page.Items[0].Actor.ID != MockAPIKeyID ||
 		page.Items[1].Actor.Type != calmlens.ActorUser || *page.Items[1].Actor.ID != keyID {
 		t.Fatalf("actors %+v %+v", stored, page.Items)
 	}
@@ -795,10 +827,10 @@ func TestMockDecideValidatesLikeTheAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The review names the API key that decided (mock keys have no ID), never a person.
+	// The review names the API key that decided, never a person.
 	reviews := purged.Classification.Moderation.ManualReviews
 	if len(reviews) != 1 || reviews[0].Note == nil || *reviews[0].Note != "Illegal" || !reviews[0].Applied ||
-		reviews[0].DecidedBy.Type != calmlens.ReviewActorAPIKey || reviews[0].DecidedBy.ID != nil {
+		reviews[0].DecidedBy.Type != calmlens.ReviewActorAPIKey || reviews[0].DecidedBy.ID == nil || *reviews[0].DecidedBy.ID != MockAPIKeyID {
 		t.Fatalf("reviews %+v", reviews)
 	}
 	refused(calmlens.DecideAssetOptions{Decision: calmlens.ModerationDecisionAllowed, Note: "x"}, calmlens.CodeAssetContentPurged, "")

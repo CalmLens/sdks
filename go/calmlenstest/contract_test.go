@@ -87,6 +87,7 @@ var surfaceConstants = map[string]string{
 	"ResourceHLS":                    string(calmlens.ResourceHLS),
 	"ResourceEmbed":                  string(calmlens.ResourceEmbed),
 	"ResourceInfo":                   string(calmlens.ResourceInfo),
+	"calmlenstest.MockAPIKeyID":      MockAPIKeyID,
 }
 
 var surfaceTypes = map[string]reflect.Type{
@@ -474,9 +475,11 @@ type mockScenario struct {
 	Steps []struct {
 		Operation string
 		Args      json.RawMessage
-		Save      string
-		Repeat    int
-		Expect    struct {
+		// RequestOptions are the call's request options, with the JavaScript names.
+		RequestOptions map[string]any `json:"requestOptions"`
+		Save           string
+		Repeat         int
+		Expect         struct {
 			Result     map[string]any
 			SameAs     string
 			HTTPStatus *int `json:"httpStatus"`
@@ -648,7 +651,58 @@ func decode[T any](t *testing.T, args map[string]any) T {
 	if err := json.Unmarshal(data, &v); err != nil {
 		t.Fatalf("decode %s into %T: %v", data, v, err)
 	}
+	// A step's requestOptions are the call's Params.
+	if stepParams != nil {
+		if field := reflect.ValueOf(&v).Elem().FieldByName("Params"); field.IsValid() && field.Type() == reflect.TypeFor[calmlens.Params]() {
+			field.Set(reflect.ValueOf(*stepParams))
+			stepParamsUsed = true
+		}
+	}
 	return v
+}
+
+// stepParams are the Params of the step being run, which decode gives the options it decodes;
+// stepParamsUsed records that a call took them.
+var (
+	stepParams     *calmlens.Params
+	stepParamsUsed bool
+)
+
+// scenarioParams turns a step's requestOptions (JavaScript names) into Params.
+func scenarioParams(t *testing.T, options map[string]any) *calmlens.Params {
+	t.Helper()
+	if options == nil {
+		return nil
+	}
+	params := &calmlens.Params{}
+	for key, value := range options {
+		switch key {
+		case "idempotencyKey":
+			params.IdempotencyKey = value.(string)
+		default:
+			t.Fatalf("unknown request option %s", key)
+		}
+	}
+	return params
+}
+
+// failure is the RequestFailure of a mock.failNext or mock.failRequests step.
+func failure(args map[string]any) RequestFailure {
+	failure := RequestFailure{Code: calmlens.ErrorCode(args["failure"].(string))}
+	failure.Operation, _ = args["operation"].(string)
+	failure.Details, _ = args["details"].(map[string]any)
+	if seconds, ok := args["retryAfter"].(float64); ok {
+		failure.RetryAfter = calmlens.Ptr(time.Duration(seconds) * time.Second)
+	}
+	if times, ok := args["times"].(float64); ok {
+		failure.Times = int(times)
+		// Times is an int whose zero fails one request, so the scenarios' refused counts (0 and
+		// 1.5) are sent as a count Go can hold and the mock refuses.
+		if times != float64(int(times)) || times < 1 {
+			failure.Times = -1
+		}
+	}
+	return failure
 }
 
 // content decodes a scenario's content or part object.
@@ -750,13 +804,19 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		m.SetAPIKeyGrants(grants)
 		return nil, nil
 	case "mock.failNext":
-		failure := RequestFailure{Code: calmlens.ErrorCode(args["failure"].(string))}
-		failure.Operation, _ = args["operation"].(string)
-		failure.Details, _ = args["details"].(map[string]any)
-		if seconds, ok := args["retryAfter"].(float64); ok {
-			failure.RetryAfter = calmlens.Ptr(time.Duration(seconds) * time.Second)
+		return nil, m.FailNextRequest(failure(args))
+	case "mock.failRequests":
+		return nil, m.FailRequests(failure(args))
+	case "mock.clearFailures":
+		m.ClearFailures()
+		return nil, nil
+	case "mock.serveUrl":
+		served := args["content"].(map[string]any)
+		data, decodeErr := base64.StdEncoding.DecodeString(served["base64"].(string))
+		if decodeErr != nil {
+			t.Fatal(decodeErr)
 		}
-		return nil, m.FailNextRequest(failure)
+		return nil, m.ServeURL(args["url"].(string), data, served["type"].(string))
 	case "assets.create":
 		result, err = m.Assets.Create(ctx, submit(t, args))
 	case "assets.classify":
@@ -765,6 +825,8 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Text.Classify(ctx, decode[calmlens.ClassifyTextOptions](t, args))
 	case "assets.retrieve":
 		result, err = m.Assets.Retrieve(ctx, decode[calmlens.AssetIDOptions](t, args))
+	case "assets.retrieveByExternalId":
+		result, err = m.Assets.RetrieveByExternalID(ctx, decode[calmlens.RetrieveAssetByExternalIDOptions](t, args))
 	case "assets.update":
 		result, err = m.Assets.Update(ctx, decode[calmlens.UpdateAssetOptions](t, args))
 	case "assets.move":
@@ -799,6 +861,10 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		options := decode[calmlens.DecideAssetOptions](t, args)
 		options.AssetID, _ = args["assetId"].(string)
 		result, err = m.Assets.Decide(ctx, options)
+	case "assets.requestReview":
+		options := decode[calmlens.RequestAssetReviewOptions](t, args)
+		options.AssetID, _ = args["assetId"].(string)
+		result, err = m.Assets.RequestReview(ctx, options)
 	case "assets.removeContent":
 		result, err = m.Assets.RemoveContent(ctx, decode[calmlens.AssetIDOptions](t, args))
 	case "assets.delete":
@@ -1084,7 +1150,15 @@ func TestSharedMockScenarios(t *testing.T) {
 							servedResponse = served{status: response.StatusCode, header: response.Header, body: body}
 						}
 					} else {
+						stepParams, stepParamsUsed = nil, false
+						if step.RequestOptions != nil {
+							stepParams = scenarioParams(t, resolve(step.RequestOptions, saved).(map[string]any))
+						}
 						result, err = runStep(t, ctx, m, step.Operation, args, moderateCalls)
+						if stepParams != nil && !stepParamsUsed {
+							t.Fatalf("%s: %s took no request options", label, step.Operation)
+						}
+						stepParams = nil
 					}
 					if want := step.Expect.Error; want != nil {
 						var apiErr *calmlens.Error

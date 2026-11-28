@@ -532,9 +532,13 @@ func (c *ServerClient) send(ctx context.Context, spec call, out any) error {
 		case spec.raw != nil:
 			reader, size = spec.raw, spec.size
 		}
+		remaining, bounded := c.remaining(ctx)
+		if bounded && remaining <= 0 {
+			return deadlinePassed()
+		}
 		record := Attempt{Operation: operationOf(ctx), Method: spec.method, Path: requestPath, Attempt: attempt + 1}
 		started := time.Now()
-		err := c.attempt(ctx, spec.method, endpoint, headers, reader, size, timeout, out, &record)
+		err := c.attempt(ctx, spec.method, endpoint, headers, reader, size, attemptTimeout(timeout, remaining, bounded), out, &record)
 		record.Duration, record.Err = time.Since(started), err
 		if err == nil {
 			c.observe(ctx, record, true)
@@ -548,6 +552,7 @@ func (c *ServerClient) send(ctx context.Context, spec call, out any) error {
 		if ok && retryable && attempt < maxRetries && sdkErr.Retryable() && ctx.Err() == nil && rewind != nil && rewind() == nil {
 			// A stream that cannot be rewound cannot be sent again.
 			delay, wait = c.retryDelay(sdkErr, attempt)
+			wait = wait && c.inTime(ctx, delay)
 		}
 		if !wait {
 			c.observe(ctx, record, true)

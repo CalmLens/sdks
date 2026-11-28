@@ -72,6 +72,24 @@ func (s *AssetsService) Retrieve(ctx context.Context, options AssetIDOptions) (*
 	return &result, nil
 }
 
+// RetrieveByExternalID returns the project's asset that has options.ExternalID, such as the one an
+// asset/duplicate-external-id error names. It returns asset/not-found when no asset has it.
+func (s *AssetsService) RetrieveByExternalID(ctx context.Context, options RetrieveAssetByExternalIDOptions) (*Asset, error) {
+	ctx, paramsErr := withCall(ctx, "assets.retrieveByExternalId", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	externalID, err := segment(options.ExternalID)
+	if err != nil {
+		return nil, err
+	}
+	var result Asset
+	if err = s.c.request(ctx, "GET", s.c.project("assets/by-external-id/"+externalID), nil, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // Update patches an asset; see UpdateAssetOptions.
 func (s *AssetsService) Update(ctx context.Context, options UpdateAssetOptions) (*Asset, error) {
 	ctx, paramsErr := withCall(ctx, "assets.update", options.Params)
@@ -105,6 +123,29 @@ func (s *AssetsService) Decide(ctx context.Context, options DecideAssetOptions) 
 	return s.assetRequest(ctx, "POST", options.AssetID, "/decision", options)
 }
 
+// RequestReview sends an asset to the project's human review queue, such as when one of your
+// app's users reports it, with an optional Note reviewers see. It doesn't change how the asset is
+// delivered: a reviewer's decision does. It returns the review: a new one (LastResponse.StatusCode
+// 201, Reason PendingReviewReasonReported, sending asset.review-requested), or the one already
+// waiting for the asset (200), unchanged. It returns asset/not-reviewable (Details["reason"]
+// "child-asset", "not-moderated" or "content-unavailable") and asset/held. It is retried only
+// with Params.IdempotencyKey, which makes repeating it safe.
+func (s *AssetsService) RequestReview(ctx context.Context, options RequestAssetReviewOptions) (*AssetReviewRequest, error) {
+	ctx, paramsErr := withCall(ctx, "assets.requestReview", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	path, err := resourcePath("assets", options.AssetID, "/review-requests")
+	if err != nil {
+		return nil, err
+	}
+	var result AssetReviewRequest
+	if err = s.c.request(ctx, "POST", path, nil, options, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // DefaultDecisionTimeout is how long WaitForDecision waits when no Timeout is given.
 const DefaultDecisionTimeout = 60 * time.Second
 
@@ -122,8 +163,9 @@ const (
 // second check and 1.5 times longer each time after that, up to 2s. A zero Timeout checks once.
 // When Timeout (default DefaultDecisionTimeout) passes before it is settled it returns a *Error with code
 // sdk/timeout and Details {"assetId", "classificationStatus", "moderationDecision"} holding the last
-// statuses seen. Cancelling ctx
-// stops waiting with sdk/cancelled. Webhooks report decisions without polling.
+// statuses seen. It returns that error at once, too, when the next check would start at or after
+// the call's Params.Deadline or ctx's deadline. Cancelling ctx stops waiting with sdk/cancelled.
+// Webhooks report decisions without polling.
 func (s *AssetsService) WaitForDecision(ctx context.Context, options WaitForDecisionOptions) (*Asset, error) {
 	ctx, paramsErr := withCall(ctx, "assets.waitForDecision", options.Params)
 	if paramsErr != nil {
@@ -137,6 +179,8 @@ func (s *AssetsService) WaitForDecision(ctx context.Context, options WaitForDeci
 		return nil, invalid(CodeSDKInvalidArgument, "Timeout cannot be negative")
 	}
 	deadline := s.c.now().Add(timeout)
+	// The call's own deadline starts now, too.
+	s.c.remaining(ctx)
 	pollCtx := ctx
 	if timeout > 0 {
 		var cancel context.CancelFunc
@@ -178,10 +222,12 @@ func (s *AssetsService) WaitForDecision(ctx context.Context, options WaitForDeci
 			return asset, nil
 		}
 		remaining := deadline.Sub(s.c.now())
-		if remaining <= 0 {
+		wait := min(delay, remaining)
+		// The next check must start before the call's deadline (Params.Deadline or ctx's), too.
+		if remaining <= 0 || !s.c.inTime(ctx, wait) {
 			return timedOut()
 		}
-		if err = s.c.sleep(pollCtx, min(delay, remaining)); err != nil {
+		if err = s.c.sleep(pollCtx, wait); err != nil {
 			if ctx.Err() == nil && pollCtx.Err() != nil {
 				return timedOut()
 			}

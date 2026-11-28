@@ -412,7 +412,11 @@ func (s *CDNService) GetAssetInfo(ctx context.Context, assetURL string, options 
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, s.c.timeout(ctx))
+	remaining, bounded := s.c.remaining(ctx)
+	if bounded && remaining <= 0 {
+		return nil, deadlinePassed()
+	}
+	ctx, cancel := context.WithTimeout(ctx, attemptTimeout(s.c.timeout(ctx), remaining, bounded))
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, assetURLOf(base)+"/info"+query, nil)
 	if err != nil {
@@ -474,13 +478,17 @@ func (s *CDNService) Serve(ctx context.Context, options CDNServeOptions) (*CDNRe
 	}
 	for attempt := 0; ; attempt++ {
 		canRetry := retryable && attempt < maxRetries
+		if remaining, bounded := s.c.remaining(ctx); bounded && remaining <= 0 {
+			return nil, deadlinePassed()
+		}
 		response, err := s.attempt(ctx, method, endpoint, nil)
 		if err != nil {
 			sdkErr, ok := err.(*Error)
-			if !ok || !canRetry || !sdkErr.Retryable() || ctx.Err() != nil {
+			delay := s.c.backoff(attempt)
+			if !ok || !canRetry || !sdkErr.Retryable() || ctx.Err() != nil || !s.c.inTime(ctx, delay) {
 				return nil, err
 			}
-			if waitErr := s.c.sleep(ctx, s.c.backoff(attempt)); waitErr != nil {
+			if waitErr := s.c.sleep(ctx, delay); waitErr != nil {
 				return nil, transportError(waitErr)
 			}
 			continue
@@ -494,7 +502,7 @@ func (s *CDNService) Serve(ctx context.Context, options CDNServeOptions) (*CDNRe
 		}
 		failure := &Error{Status: response.StatusCode, RetryAfter: parseRetryAfter(response.Header.Get("Retry-After"), s.c.now())}
 		delay, wait := s.c.retryDelay(failure, attempt)
-		if !failure.Retryable() || !wait {
+		if !failure.Retryable() || !wait || !s.c.inTime(ctx, delay) {
 			return &CDNResponse{Response: response}, nil
 		}
 		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
@@ -509,7 +517,8 @@ func (s *CDNService) Serve(ctx context.Context, options CDNServeOptions) (*CDNRe
 func (s *CDNService) attempt(ctx context.Context, method, endpoint string, headers http.Header) (*http.Response, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	var timedOut atomic.Bool
-	timer := time.AfterFunc(s.c.timeout(ctx), func() {
+	remaining, bounded := s.c.remaining(ctx)
+	timer := time.AfterFunc(attemptTimeout(s.c.timeout(ctx), remaining, bounded), func() {
 		timedOut.Store(true)
 		cancel()
 	})

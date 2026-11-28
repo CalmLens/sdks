@@ -191,6 +191,9 @@ func requestParams(t *testing.T, raw json.RawMessage) *Params {
 		case "timeoutMs":
 			ms, _ := value.(json.Number).Int64()
 			params.Timeout = time.Duration(ms) * time.Millisecond
+		case "deadlineMs":
+			ms, _ := value.(json.Number).Float64()
+			params.Deadline = time.Duration(ms * float64(time.Millisecond))
 		case "maxRetries":
 			n, _ := value.(json.Number).Int64()
 			params.MaxRetries = Ptr(int(n))
@@ -382,6 +385,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Text.Classify(ctx, options))
 	case "assets.retrieve":
 		return one(c.Assets.Retrieve(ctx, into[AssetIDOptions](t, args)))
+	case "assets.retrieveByExternalId":
+		return one(c.Assets.RetrieveByExternalID(ctx, into[RetrieveAssetByExternalIDOptions](t, args)))
 	case "assets.update":
 		return one(c.Assets.Update(ctx, into[UpdateAssetOptions](t, args)))
 	case "assets.move":
@@ -423,6 +428,10 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		options := into[DecideAssetOptions](t, args)
 		options.AssetID, _ = args["assetId"].(string)
 		return one(c.Assets.Decide(ctx, options))
+	case "assets.requestReview":
+		options := into[RequestAssetReviewOptions](t, args)
+		options.AssetID, _ = args["assetId"].(string)
+		return one(c.Assets.RequestReview(ctx, options))
 	case "assets.removeContent":
 		return one(c.Assets.RemoveContent(ctx, into[AssetIDOptions](t, args)))
 	case "assets.delete":
@@ -430,7 +439,7 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 	case "assets.batch":
 		return one(c.Assets.Batch(ctx, into[BatchAssetsOptions](t, args)))
 	case "assets.waitForDecision":
-		options := WaitForDecisionOptions{}
+		options := into[WaitForDecisionOptions](t, fixtureArgs{})
 		options.AssetID, _ = args["assetId"].(string)
 		if ms, ok := args["timeoutMs"].(float64); ok {
 			options.Timeout = Ptr(time.Duration(ms * float64(time.Millisecond)))
@@ -693,7 +702,8 @@ func TestRequestFixtures(t *testing.T) {
 			if len(fixture.InputContract) > 0 {
 				parts := strings.Split(fixture.Operation, ".")
 				target := reflect.ValueOf(c)
-				name := strings.ToUpper(parts[len(parts)-1][:1]) + parts[len(parts)-1][1:]
+				// Go spells initialisms in capitals: retrieveByExternalId is RetrieveByExternalID.
+				name := goInitialisms.ReplaceAllString(strings.ToUpper(parts[len(parts)-1][:1])+parts[len(parts)-1][1:], "ID$1")
 				if len(parts) > 1 {
 					resource := strings.ToUpper(parts[0][:1]) + parts[0][1:]
 					if parts[0] == "cdn" {
@@ -1015,6 +1025,8 @@ var inexpressibleClientCases = map[string]string{
 	"a fractional maxRetries is refused before any request":  "Options.MaxRetries is an *int, which cannot hold 1.5",
 	"a timeoutMs of 0 is refused before any request":         "Options.Timeout zero means DefaultTimeout",
 	"a maxResponseBytes of 0 is refused before any request":  "Options.MaxResponseBytes zero means DefaultMaxResponseBytes",
+	"a 0 deadlineMs is refused before any request":           "Params.Deadline zero means no deadline",
+	"a fractional deadlineMs is refused before any request":  "Params.Deadline is a time.Duration, which holds 1.5ms exactly",
 	"create from a URL sends JSON with every optional field": "SubmitAssetOptions.FolderID nil is the same as no folder, so the body leaves out folderId: null",
 	"JSON request bodies are sent as application/json":       "CreateFolderOptions.ParentID nil is the same as the root, so the body leaves out parentId: null",
 }
@@ -1024,6 +1036,8 @@ var nullFields = map[string]string{
 	"create from a URL sends JSON with every optional field": "folderId",
 	"JSON request bodies are sent as application/json":       "parentId",
 }
+
+var goInitialisms = regexp.MustCompile(`Id($|[A-Z])`)
 
 var uuidV4 = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
@@ -1091,8 +1105,12 @@ func TestClientCases(t *testing.T) {
 			client, constructionErr := NewServerClient(options)
 			var slept []time.Duration
 			if client != nil {
+				// Waits pass no real time, so the client's clock moves on by each of them.
+				var waited time.Duration
+				client.now = func() time.Time { return time.Now().Add(waited) }
 				client.sleep = func(ctx context.Context, d time.Duration) error {
 					slept = append(slept, d)
+					waited += d
 					return ctx.Err()
 				}
 			}
@@ -1169,6 +1187,16 @@ func TestClientCases(t *testing.T) {
 	}
 }
 
+// mustOption is a request option of a step, as JSON.
+func mustOption(t *testing.T, raw json.RawMessage, key string) json.RawMessage {
+	t.Helper()
+	var options map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &options); err != nil || options[key] == nil {
+		t.Fatalf("the step has no %s: %s", key, raw)
+	}
+	return options[key]
+}
+
 // checkInexpressible checks that a case's client options really cannot be expressed in Go.
 func checkInexpressible(t *testing.T, clientCase clientCase, options Options, optionsErr error) {
 	t.Helper()
@@ -1180,6 +1208,11 @@ func checkInexpressible(t *testing.T, clientCase clientCase, options Options, op
 	case strings.Contains(clientCase.Name, "timeoutMs"):
 		if options.Timeout != 0 {
 			t.Fatal("timeoutMs 0 became", options.Timeout)
+		}
+	case strings.Contains(clientCase.Name, "deadlineMs"):
+		ms, _ := strconv.ParseFloat(string(mustOption(t, clientCase.Steps[0].RequestOptions, "deadlineMs")), 64)
+		if deadline := requestParams(t, clientCase.Steps[0].RequestOptions).Deadline; ms != 0 && ms == float64(int64(ms)) || deadline != time.Duration(ms*float64(time.Millisecond)) {
+			t.Fatalf("deadlineMs %v is expressible as Params.Deadline %v", ms, deadline)
 		}
 	case strings.Contains(clientCase.Name, "maxResponseBytes"):
 		if options.MaxResponseBytes != 0 {

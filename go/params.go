@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -29,6 +30,13 @@ type Params struct {
 	// Timeout replaces Options.Timeout, or Options.UploadTimeout for binary uploads, for each
 	// attempt of the call. Negative values are rejected.
 	Timeout time.Duration
+	// Deadline bounds the whole call from when it starts: every attempt, the waits between
+	// retries (Retry-After included) and WaitForDecision's checks. Once it passes the call returns
+	// sdk/timeout and makes no further attempt; a retry whose wait would reach it isn't made, and
+	// the last attempt's error is returned. Each page of a list is a call of its own. A deadline
+	// on ctx bounds the call the same way, and the earlier of the two applies. Negative values
+	// are rejected.
+	Deadline time.Duration
 	// MaxRetries replaces Options.MaxRetries for the call. Use Ptr(0) to disable retries;
 	// negative values are rejected.
 	MaxRetries *int
@@ -42,10 +50,66 @@ type paramsKey struct{}
 
 // withParams carries a call's Params to the requests it sends.
 func withParams(ctx context.Context, params Params) (context.Context, error) {
-	if params.Timeout < 0 || params.MaxRetries != nil && *params.MaxRetries < 0 {
-		return ctx, invalid(CodeSDKInvalidArgument, "Params.Timeout and Params.MaxRetries cannot be negative")
+	if params.Timeout < 0 || params.Deadline < 0 || params.MaxRetries != nil && *params.MaxRetries < 0 {
+		return ctx, invalid(CodeSDKInvalidArgument, "Params.Timeout, Params.Deadline and Params.MaxRetries cannot be negative")
+	}
+	if params.Deadline > 0 {
+		// A call made within another keeps the earlier deadline.
+		ctx = context.WithValue(ctx, deadlineKey{}, &callDeadline{after: params.Deadline, outer: deadlineOf(ctx)})
 	}
 	return context.WithValue(ctx, paramsKey{}, &params), nil
+}
+
+type deadlineKey struct{}
+
+// callDeadline is a call's Params.Deadline. It starts when the call first reads it, on the
+// client's clock, which calmlenstest's mock moves only by its waits.
+type callDeadline struct {
+	after time.Duration
+	once  sync.Once
+	at    time.Time
+	outer *callDeadline
+}
+
+func deadlineOf(ctx context.Context) *callDeadline {
+	deadline, _ := ctx.Value(deadlineKey{}).(*callDeadline)
+	return deadline
+}
+
+// remaining is how long the call ctx belongs to has before its Params.Deadline or ctx's own
+// deadline, whichever comes first; bounded is false when it has neither.
+func (c *ServerClient) remaining(ctx context.Context) (remaining time.Duration, bounded bool) {
+	for deadline := deadlineOf(ctx); deadline != nil; deadline = deadline.outer {
+		deadline.once.Do(func() { deadline.at = c.now().Add(deadline.after) })
+		if left := deadline.at.Sub(c.now()); !bounded || left < remaining {
+			remaining, bounded = left, true
+		}
+	}
+	if at, ok := ctx.Deadline(); ok {
+		if left := time.Until(at); !bounded || left < remaining {
+			remaining, bounded = left, true
+		}
+	}
+	return remaining, bounded
+}
+
+// deadlinePassed is the error a call returns when its deadline passes before an attempt.
+func deadlinePassed() error {
+	return &Error{Code: CodeSDKTimeout, Message: "The call's deadline passed", Cause: context.DeadlineExceeded}
+}
+
+// attemptTimeout is timeout (zero for none) cut to the call's remaining time.
+func attemptTimeout(timeout, remaining time.Duration, bounded bool) time.Duration {
+	if bounded && (timeout <= 0 || remaining < timeout) {
+		return remaining
+	}
+	return timeout
+}
+
+// inTime reports whether a retry after delay would start before the call's deadline.
+func (c *ServerClient) inTime(ctx context.Context, delay time.Duration) bool {
+	remaining, bounded := c.remaining(ctx)
+	return !bounded || delay < remaining
 }
 
 // paramsOf returns the Params of the call ctx belongs to.
