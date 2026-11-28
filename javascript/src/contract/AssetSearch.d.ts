@@ -155,6 +155,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
         pendingReview: zod.ZodNullable<zod.ZodObject<{
           requestedAt: zod.ZodNumber;
           reason: zod.ZodEnum<{
+            reported: "reported";
             sampled: "sampled";
             uncertain: "uncertain";
           }>;

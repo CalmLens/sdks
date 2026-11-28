@@ -84,6 +84,10 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.assets.listChildren({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","sort":"createdAt","cursor":"example"});
   void client.assets.listChildren({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","sort":"createdAt","pageSize":1});
   void client.assets.listChildren({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","sort":"createdAt"});
+  void client.assets.retrieveByExternalId({"externalId":"example"});
+  // @ts-expect-error assets.retrieveByExternalId requires externalId
+  void client.assets.retrieveByExternalId({});
+  void client.assets.retrieveByExternalId({"externalId":"example"});
   void client.folders.delete({"folderId":"fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"});
   // @ts-expect-error folders.delete requires folderId
   void client.folders.delete({});
@@ -121,6 +125,11 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.assets.decide({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","decision":"purged","note":"Spam","confirmPurge":true});
   void client.assets.decide({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","decision":"blocked","note":"example"});
   void client.assets.decide({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","decision":"purged","note":"Spam","confirmPurge":true});
+  void client.assets.requestReview({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
+  // @ts-expect-error assets.requestReview requires assetId
+  void client.assets.requestReview({});
+  void client.assets.requestReview({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","note":"Reported by a member"});
+  void client.assets.requestReview({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","note":"example"});
   void client.assets.removeContent({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
   // @ts-expect-error assets.removeContent requires assetId
   void client.assets.removeContent({});

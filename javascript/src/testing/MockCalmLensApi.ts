@@ -7,6 +7,7 @@ import {
 } from "../client/CalmLensErrorCodes";
 import type {
   Asset,
+  AssetReviewRequest,
   AssetType,
   HashList,
   HashListEntry,
@@ -47,6 +48,7 @@ import {
 } from "../contract/SharedConstants.js";
 import { decodeUploadToken } from "../contract/UploadToken.js";
 import { isFileAccepted } from "../ui/UploadController";
+import { MOCK_API_KEY_ID } from "./MockApiKey";
 import {
   type MockAssetOutcome,
   MockDecision,
@@ -90,6 +92,7 @@ const MOCK_OPERATIONS = [
   "assets.list",
   "assets.search",
   "assets.retrieve",
+  "assets.retrieveByExternalId",
   "assets.waitForDecision",
   "assets.update",
   "assets.listChildren",
@@ -100,6 +103,7 @@ const MOCK_OPERATIONS = [
   "assets.move",
   "assets.retry",
   "assets.decide",
+  "assets.requestReview",
   "assets.removeContent",
   "assets.delete",
   "assets.batch",
@@ -190,13 +194,25 @@ export interface MockCalmLensCall {
  */
 export type MockRequestFailure = "transport-error" | "timeout" | ApiErrorCode | Error;
 
-/** Options for a simulated API error: its `details` and the `Retry-After` it answers with. */
+/**
+ * Options for a simulated failure: the method whose requests it fails, how many of them, and, for
+ * an API error, its `details` and the `Retry-After` it answers with.
+ */
 export interface MockFailureOptions {
   operation?: MockCalmLensOperation;
+  /** How many requests it fails, a positive whole number; 1 unless given. */
+  times?: number;
   /** The error's `details`, for an API error code. */
   details?: Record<string, unknown>;
   /** Seconds for the `Retry-After` header, for an API error code. */
   retryAfter?: number;
+}
+
+/** A URL's content for `serveUrl`: bytes, or text sent as UTF-8. */
+export interface MockServedUrl {
+  content: Uint8Array | ArrayBuffer | string;
+  /** The `Content-Type` the URL answers with, such as `image/png`. */
+  type: string;
 }
 
 /** An event to add to the mock feed; omitted fields get defaults. */
@@ -275,11 +291,15 @@ export interface MockEndpoints {
 }
 
 const MAX_PAGE_SIZE = 100;
+/** Entries with a lower PDQ quality never match (HashList.ts, HASH_MATCH_MIN_QUALITY). */
+const HASH_MATCH_MIN_QUALITY = 50;
+/** The most hash matches an asset records (HashList.ts). */
+const MAX_RECORDED_HASH_MATCHES = 10;
 const MAX_DECISION_NOTE_LENGTH = 1499;
 /** How the API names a reviewer acting through an unnamed API key. */
 const API_KEY_REVIEWER_NAME = "An API key";
-/** The actor of events the mock's API key causes: mock keys have no ID. */
-const MOCK_API_KEY_ACTOR = { type: "api-key", id: null } as const;
+/** The actor of events and reviews the mock's API key causes. */
+const MOCK_API_KEY_ACTOR = { type: "api-key", id: MOCK_API_KEY_ID } as const;
 /** The actor of a reviewer's decision through the `decide` test hook. */
 const MOCK_REVIEWER_ACTOR = { type: "user", id: null } as const;
 const AUTOMATED_ACTOR = { type: "automated", id: null } as const;
@@ -470,7 +490,8 @@ const urlAssetType = (url: string): AssetType => {
 
 /** An asset's type from its content type. */
 const inferAssetType = (contentType: string): AssetType => {
-  const type = contentType.toLowerCase();
+  const type = contentType.toLowerCase().split(";", 1)[0]!.trim();
+  if (type === "text/html" || type === "application/xhtml+xml") return "website";
   if (type.startsWith("image/")) return "image";
   if (type.startsWith("video/")) return "video";
   if (type.startsWith("audio/")) return "audio";
@@ -774,6 +795,9 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         // assets.classify's, so a failure queued for one never fails the other.
         return isTextUpload(request) ? ["text.classify"] : ["assets.classify"];
     }
+    if (segments[2] === "assets" && segments[3] === "by-external-id" && segments.length === 5) {
+      return ["assets.retrieveByExternalId"];
+    }
     if (segments[2] === "assets" && segments[4] === "timeline" && segments.length === 5) {
       return ["assets.listTimeline"];
     }
@@ -849,9 +873,25 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       return ["assets.retry"];
     case "decision":
       return ["assets.decide"];
+    case "review-requests":
+      return ["assets.requestReview"];
   }
   return [];
 };
+
+/**
+ * The methods whose requests the API runs under an `Idempotency-Key` (`idempotent` in its request
+ * definitions): a retry with the same key replays the first response. Others ignore the header.
+ */
+const IDEMPOTENT_OPERATIONS: readonly MockCalmLensOperation[] = [
+  "assets.create",
+  "assets.classify",
+  "text.classify",
+  "assets.uploadPart",
+  "assets.decide",
+  "assets.requestReview",
+  "hashLists.addEntry",
+];
 
 /** A plain-text upload: the SDKs send text as a JSON body with `content.plainText`. */
 const isTextUpload = (request: MockRequest) => {
@@ -939,8 +979,14 @@ export class MockCalmLensApi {
     string,
     { fingerprint: string; status: number; body: string }
   >();
-  private readonly pendingFailures: Array<{ failure: MockRequestFailure } & MockFailureOptions> =
-    [];
+  /** Queued failures, oldest first; `remaining` is how many more requests each fails. */
+  private readonly pendingFailures: Array<
+    { failure: MockRequestFailure; remaining: number } & Omit<MockFailureOptions, "times">
+  > = [];
+  /** Each served URL's content, by its normalized URL (see `serveUrl`). */
+  private readonly servedUrls = new Map<string, { bytes: Uint8Array<ArrayBuffer>; type: string }>();
+  /** The review the queue holds for each asset waiting for one, by asset ID. */
+  private readonly pendingReviews = new Map<string, AssetReviewRequest>();
   private requestCount = 0;
   /** Time the clients have spent waiting: mock waits advance it instead of sleeping. */
   useTimers = false;
@@ -957,8 +1003,15 @@ export class MockCalmLensApi {
     this.now = options.now;
   }
 
-  /** Queues a failure for the next request, or the next one `operation` sends. */
+  /**
+   * Queues a failure for the next request, or the next one `operation` sends, or for that many
+   * with `times`; `failRequests` passes `Infinity`, which fails every one until `clearFailures`.
+   */
   failNextRequest(failure: MockRequestFailure, options: MockFailureOptions = {}): void {
+    const { times = 1, ...rest } = options;
+    if (times !== Number.POSITIVE_INFINITY && !(Number.isSafeInteger(times) && times >= 1)) {
+      throw invalidArgument("times must be a positive whole number");
+    }
     if (
       options.operation !== undefined &&
       !(MOCK_OPERATIONS as readonly string[]).includes(options.operation)
@@ -975,7 +1028,38 @@ export class MockCalmLensApi {
     ) {
       throw invalidArgument("retryAfter must be a whole number of seconds");
     }
-    this.pendingFailures.push({ failure, ...options });
+    this.pendingFailures.push({ failure, remaining: times, ...rest });
+  }
+
+  /** Drops every queued failure, so requests reach the API again. */
+  clearFailures(): void {
+    this.pendingFailures.length = 0;
+  }
+
+  /**
+   * Makes a URL answer with `content` and its `type` when a URL upload fetches it, as a site
+   * would. Registering a URL again replaces its content.
+   */
+  serveUrl(url: string, { content, type }: MockServedUrl): void {
+    let key: string;
+    try {
+      key = new URL(url).href;
+    } catch {
+      throw invalidArgument("url must be an absolute URL");
+    }
+    if (typeof type !== "string" || !type.trim()) {
+      throw invalidArgument("type must be a content type, such as image/png");
+    }
+    const bytes =
+      typeof content === "string"
+        ? new TextEncoder().encode(content)
+        : content instanceof ArrayBuffer
+          ? new Uint8Array(content.slice(0))
+          : content instanceof Uint8Array
+            ? new Uint8Array(content)
+            : undefined;
+    if (!bytes) throw invalidArgument("content must be bytes or a string");
+    this.servedUrls.set(key, { bytes: bytes as Uint8Array<ArrayBuffer>, type: type.trim() });
   }
 
   /** A `fetch` that answers a client's requests from memory; app clients pass their session. */
@@ -1004,7 +1088,7 @@ export class MockCalmLensApi {
       title: input.type,
       description: null,
       assetId: null,
-      // The mock's API key, which has no ID, unless the event names someone else.
+      // The mock's API key, unless the event names someone else.
       actor: MOCK_API_KEY_ACTOR,
       facts: [],
       createdAt: now,
@@ -1079,8 +1163,8 @@ export class MockCalmLensApi {
   /**
    * `POST /assets/:assetId/decision`, like the API: an asset still uploading or processing can't
    * be decided, one pending moderation can only be blocked or purged, a decision must change the
-   * status and purged content can only be blocked. The review is the API key's, and mock API keys
-   * have no ID or name, so its ID is `null` and the event names the reviewer "An API key".
+   * status and purged content can only be blocked. The review is the API key's (`MOCK_API_KEY_ID`),
+   * and mock API keys have no name, so the event names the reviewer "An API key".
    */
   private async decideAsset(assetId: string, body: Record<string, unknown>): Promise<Asset> {
     const { decision, note: rawNote } = body;
@@ -1130,8 +1214,7 @@ export class MockCalmLensApi {
         id: this.createId("rev"),
         decision,
         note: review?.note ?? null,
-        // Mock API keys have no ID.
-        decidedBy: { type: "api-key", id: null },
+        decidedBy: MOCK_API_KEY_ACTOR,
         reviewedAt: now,
         applied: true,
       },
@@ -1227,9 +1310,9 @@ export class MockCalmLensApi {
       (pending) => pending.operation === undefined || operations.includes(pending.operation),
     );
     if (index !== -1) {
-      const [{ failure, details, retryAfter }] = this.pendingFailures.splice(index, 1) as [
-        { failure: MockRequestFailure } & MockFailureOptions,
-      ];
+      const pending = this.pendingFailures[index]!;
+      const { failure, details, retryAfter } = pending;
+      if (--pending.remaining <= 0) this.pendingFailures.splice(index, 1);
       if (typeof failure === "string" && failure in API_ERROR_DEFINITIONS) {
         return this.answered(
           call,
@@ -1350,7 +1433,11 @@ export class MockCalmLensApi {
       return this.failureResponse(fail(API_ERROR_CODES.INVALID_API_KEY), url);
     }
     // HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
-    const key = headers.get("idempotency-key")?.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "");
+    // Only the API's idempotent endpoints read it.
+    const key =
+      operation && IDEMPOTENT_OPERATIONS.includes(operation)
+        ? headers.get("idempotency-key")?.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "")
+        : undefined;
     // Like the API, raw uploads are told apart by their query, type and length, not their bytes,
     // and an upload form by its options too, but not its boundary.
     const upload = headers.get("x-calmlens-upload");
@@ -1456,6 +1543,15 @@ export class MockCalmLensApi {
           return [200, this.ensureMetadataFields(this.json(request))];
       }
       const [, , collection, itemId, itemAction, ...more] = segments;
+      if (
+        collection === "assets" &&
+        itemId === "by-external-id" &&
+        itemAction !== undefined &&
+        more.length === 0 &&
+        method === "GET"
+      ) {
+        return [200, await this.findByExternalId(itemAction)];
+      }
       if (collection === "metadata-fields" && itemId !== undefined && itemAction === undefined) {
         if (method === "DELETE") return [200, this.deleteMetadataField(itemId, request.query)];
       }
@@ -1524,6 +1620,8 @@ export class MockCalmLensApi {
           return [200, await this.retryAsset(id)];
         case "POST decision":
           return [200, await this.decideAsset(id, this.json(request))];
+        case "POST review-requests":
+          return this.requestReview(id, this.json(request));
         case "DELETE content":
           return [200, await this.removeContent(await this.findOwnAsset(id))];
       }
@@ -1922,6 +2020,111 @@ export class MockCalmLensApi {
       throw fail(API_ERROR_CODES.ASSET_NOT_FOUND);
     }
     return asset;
+  }
+
+  /** `GET /projects/:projectId/assets/by-external-id/:externalId`: the asset with that external ID. */
+  private async findByExternalId(externalId: string): Promise<Asset> {
+    const assets = await this.databaseStorage.listAssets(this.projectId);
+    const asset = assets.find((candidate) => candidate.externalId === externalId);
+    if (!asset) throw fail(API_ERROR_CODES.ASSET_NOT_FOUND);
+    return asset;
+  }
+
+  /**
+   * The review the queue holds for an asset, or undefined when none is waiting. A review a
+   * decision left waiting (`pendingReview`) gets its ID the first time it is read.
+   */
+  private pendingReviewOf(asset: Asset): AssetReviewRequest | undefined {
+    const pending = asset.classification.moderation.pendingReview;
+    if (!pending) {
+      this.pendingReviews.delete(asset.id);
+      return undefined;
+    }
+    let review = this.pendingReviews.get(asset.id);
+    if (!review) {
+      review = {
+        id: this.createId("rev"),
+        assetId: asset.id,
+        reason: pending.reason,
+        status: "pending",
+        note: null,
+        createdAt: pending.requestedAt,
+      };
+      this.pendingReviews.set(asset.id, review);
+    }
+    return review;
+  }
+
+  /**
+   * `POST /assets/:assetId/review-requests`, like the API (publicPostAssetReviewRequest.ts and
+   * getReportRefusal): a held asset is `asset/held`; a child asset, an asset not yet decided, and
+   * a purged one or one whose content is gone are `asset/not-reviewable` with that `reason`. A
+   * review already waiting is returned unchanged with 200; otherwise a `reported` review joins
+   * the queue with 201, the asset's `pendingReview` is set and `asset.review-requested` is
+   * recorded with the API key as its actor.
+   */
+  private async requestReview(assetId: string, body: Record<string, unknown>): Promise<Answer> {
+    const { note: rawNote } = body;
+    if (rawNote !== undefined && typeof rawNote !== "string") {
+      throw invalidField("validation/invalid-type", "note");
+    }
+    const note = rawNote?.trim();
+    if (note !== undefined && !note) throw invalidField("validation/too-small", "note");
+    if (note && note.length > MAX_DECISION_NOTE_LENGTH) {
+      throw invalidField("validation/too-big", "note");
+    }
+    const asset = await this.findOwnAsset(assetId);
+    if (asset.content.safetyHold) {
+      throw fail(API_ERROR_CODES.ASSET_HELD, { details: { hold: "safety" } });
+    }
+    const decision = asset.classification.moderation.decision;
+    const reason = asset.parentId
+      ? "child-asset"
+      : asset.upload.status === "uploading" ||
+          asset.classification.status !== "completed" ||
+          decision === null
+        ? "not-moderated"
+        : decision === "purged" || asset.content.status === "removed"
+          ? "content-unavailable"
+          : undefined;
+    if (reason) throw fail(API_ERROR_CODES.ASSET_NOT_REVIEWABLE, { details: { reason } });
+    const waiting = this.pendingReviewOf(asset);
+    if (waiting) return [200, waiting];
+    const now = this.now();
+    const review: AssetReviewRequest = {
+      id: this.createId("rev"),
+      assetId: asset.id,
+      reason: "reported",
+      status: "pending",
+      note: note ?? null,
+      createdAt: now,
+    };
+    this.pendingReviews.set(asset.id, review);
+    const stored = await this.databaseStorage.updateAsset({
+      ...asset,
+      classification: {
+        ...asset.classification,
+        moderation: {
+          ...asset.classification.moderation,
+          pendingReview: { requestedAt: now, reason: "reported", uncertainCategories: [] },
+        },
+      },
+    });
+    this.pushEvent({
+      type: "asset.review-requested",
+      severity: "low",
+      assetId: stored.id,
+      facts: [
+        assetNameFact(stored),
+        { key: "asset-type", value: stored.type },
+        { key: "review-id", value: review.id },
+        { key: "automated-status", value: decision },
+        { key: "review-reason", value: "reported" },
+        { key: "uncertain-categories", value: [] },
+        ...(review.note ? [{ key: "note", value: review.note }] : []),
+      ],
+    } as MockEventInput);
+    return [201, review];
   }
 
   private async listAssets(query: URLSearchParams) {
@@ -2345,16 +2548,24 @@ export class MockCalmLensApi {
   private async storeAsset(fields: UploadFields, queue: boolean): Promise<Asset> {
     if (!fields.name)
       throw fail(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, { message: "Asset name is required" });
-    const { contentType, part } = fields;
-    const bytes = fields.bytes ?? new Uint8Array(0);
+    // A URL upload fetches the URL: a served URL's content is stored and typed by its content
+    // type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
+    const served = fields.url === undefined ? undefined : this.servedContent(fields.url);
+    const fetched = served && inferAssetType(served.type) !== "website" ? served : undefined;
+    const { part } = fields;
+    const contentType = fetched ? fetched.type : fields.contentType;
+    const bytes = fetched?.bytes ?? fields.bytes ?? new Uint8Array(0);
     if (contentType !== undefined && !isAcceptedUploadMimeType(contentType)) {
       throw fail(API_ERROR_CODES.UNSUPPORTED_UPLOAD_TYPE, {
         message: getRejectedUploadMimeTypeError(contentType),
         details: { mimeType: contentType, source: "calmlens" },
       });
     }
-    const type =
-      fields.url === undefined ? inferAssetType(contentType ?? "") : urlAssetType(fields.url);
+    const type = served
+      ? inferAssetType(served.type)
+      : fields.url === undefined
+        ? inferAssetType(contentType ?? "")
+        : urlAssetType(fields.url);
     if (part) {
       if (part.partNumber > 1) throw fail(API_ERROR_CODES.USE_UPLOAD_PART);
       // Like the API, a declared total is checked before anything is stored, then a single final
@@ -2398,7 +2609,7 @@ export class MockCalmLensApi {
     };
     const keepContent = processingOptions.retainContent === true;
     this.processingOptions.set(id, processingOptions);
-    const hasContent = fields.url === undefined;
+    const hasContent = fields.url === undefined || fetched !== undefined;
     const contextItems = selectModerationContextItems(fields.context?.items ?? []);
     // Fields the API returns as `null` when they are not set.
     const asset: Asset = {
@@ -2588,6 +2799,84 @@ export class MockCalmLensApi {
   }
 
   /**
+   * The content a URL upload fetches from a URL `serveUrl` registered, or undefined: then the
+   * mock fetches nothing, and the URL's path's extension types it.
+   */
+  private servedContent(url: string): { bytes: Uint8Array<ArrayBuffer>; type: string } | undefined {
+    let key: string;
+    try {
+      key = new URL(url).href;
+    } catch {
+      return undefined;
+    }
+    const served = this.servedUrls.get(key);
+    return served && { bytes: served.bytes.slice(), type: served.type };
+  }
+
+  /** An asset's stored content, its parts in order, or `null` once it is removed. */
+  private async storedBytes(asset: Asset): Promise<Uint8Array | null> {
+    if (asset.content.status === "removed") return null;
+    const stored = await this.imageStorage.getContent(asset.id);
+    if (!stored) return null;
+    const parts = [...stored.parts].sort(([a], [b]) => a - b).map(([, part]) => part);
+    return new Uint8Array(await new Blob(parts as BlobPart[]).arrayBuffer());
+  }
+
+  /**
+   * A decided image with its hash and the project's hash list matches, as the API records them
+   * (AssetClassification.ts, Project.ts and HashList.ts). The mock computes no PDQ hash: an
+   * image's `content.perceptualHash` is the SHA-256 of its bytes in lowercase hex, with quality
+   * 100, so an entry matches an image whose bytes equal those it was taken from, at distance 0.
+   * Entries below quality 50 never match. Each match takes its list's action, blocking matches
+   * first; a block raises an allowed, limited or age-restricted decision to `blocked`, with
+   * `source: "hash-list"`, and a flag only records the match.
+   */
+  private async withHashMatches(asset: Asset, bytes: Uint8Array): Promise<Asset> {
+    const digest = new Uint8Array(
+      await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>),
+    );
+    const hash = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    const matches = [...this.hashListEntries.values()]
+      .filter(
+        (entry) =>
+          entry.hash === hash &&
+          (entry.quality === null || entry.quality >= HASH_MATCH_MIN_QUALITY) &&
+          this.hashLists.has(entry.hashListId),
+      )
+      .map((entry) => ({
+        source: "hash-list" as const,
+        hashListId: entry.hashListId,
+        hashListEntryId: entry.id,
+        distance: 0,
+        action: this.hashLists.get(entry.hashListId)!.action,
+      }))
+      .sort((a, b) => Number(b.action === "block") - Number(a.action === "block"))
+      .slice(0, MAX_RECORDED_HASH_MATCHES);
+    const hashed = {
+      ...asset,
+      content: { ...asset.content, perceptualHash: hash, perceptualHashQuality: 100 },
+    };
+    if (!matches.length) return hashed;
+    const { moderation } = asset.classification;
+    const raised =
+      matches.some((match) => match.action === "block") &&
+      (moderation.decision === "allowed" ||
+        moderation.decision === "limited" ||
+        moderation.decision === "age-restricted");
+    return {
+      ...hashed,
+      classification: {
+        ...asset.classification,
+        moderation: {
+          ...moderation,
+          ...(raised && { decision: "blocked", automatedStatus: "blocked", source: "hash-list" }),
+          raw: { ...moderation.raw!, hashMatches: matches },
+        },
+      },
+    } as Asset;
+  }
+
+  /**
    * Asks `moderate` how to decide `asset`, with its content: `bytes` when the caller has them,
    * otherwise the stored parts in order (none once the content is removed).
    */
@@ -2597,17 +2886,7 @@ export class MockCalmLensApi {
     queued: boolean,
     bytes?: Uint8Array | null,
   ): Promise<MockDecision> {
-    let data = bytes;
-    if (data === undefined) {
-      const stored =
-        asset.content.status === "removed"
-          ? undefined
-          : await this.imageStorage.getContent(asset.id);
-      const parts = stored
-        ? [...stored.parts].sort(([a], [b]) => a - b).map(([, part]) => part)
-        : [];
-      data = stored ? new Uint8Array(await new Blob(parts as BlobPart[]).arrayBuffer()) : null;
-    }
+    const data = bytes === undefined ? await this.storedBytes(asset) : bytes;
     const content = {
       bytes: data,
       text: data && asset.type === "plaintext-document" ? new TextDecoder().decode(data) : null,
@@ -2622,14 +2901,17 @@ export class MockCalmLensApi {
    * it, a decided image reports the person and face detection its upload turned on.
    */
   private async decided(asset: Asset, decision: MockDecision): Promise<Asset> {
-    const next = await this.applyOutcome(
+    // Read before the outcome removes content kept only for processing.
+    const image = asset.type === "image" ? await this.storedBytes(asset) : null;
+    const outcome = await this.applyOutcome(
       asset,
       decision.status,
       "policy",
       decision.report(this.now()),
     );
     const features = this.processingOptions.get(asset.id)?.features;
-    if (next.classification.status !== "completed" || asset.type !== "image") return next;
+    if (outcome.classification.status !== "completed" || asset.type !== "image") return outcome;
+    const next = image ? await this.withHashMatches(outcome, image) : outcome;
     // The mock reads nothing in an image: features find only what the decision supplies
     // (`withOcr`, `withLinkDetection`, `withPersonDetection`, `withFaceDetection`). Like the API,
     // a face has its age range only when the upload asked for age estimation.
@@ -2727,28 +3009,50 @@ export class MockCalmLensApi {
       return;
     }
     const flaggedCategories = decision.report()?.flaggedCategories ?? [];
+    // A hash list match can block what the decision allowed.
+    const status = asset.classification.moderation.decision ?? decision.status;
     this.pushEvent({
       ...event,
       type: "asset.classified",
       severity: "low",
       facts: [
         { key: "flagged-categories", value: flaggedCategories },
-        { key: "moderation-status", value: decision.status },
+        { key: "moderation-status", value: status },
         { key: "asset-type", value: asset.type },
         assetNameFact(asset),
       ],
     } as MockEventInput);
     this.pushEvent({
       ...event,
-      type: `asset.${decision.status}`,
+      type: `asset.${status}`,
       // Like the event catalog: only allowing and limiting are low severity.
-      severity: decision.status === "allowed" || decision.status === "limited" ? "low" : "high",
+      severity: status === "allowed" || status === "limited" ? "low" : "high",
       facts: [
         { key: "flagged-categories", value: flaggedCategories },
         { key: "asset-type", value: asset.type },
         assetNameFact(asset),
       ],
     } as MockEventInput);
+    // Like AssetDecisionEvents.ts: the closest match, after the decision.
+    const match = asset.classification.moderation.raw?.hashMatches?.[0];
+    if (match)
+      this.pushEvent({
+        ...event,
+        type: "asset.hash-matched",
+        severity: "high",
+        facts: [
+          { key: "hash-list-id", value: match.hashListId },
+          {
+            key: "hash-list-name",
+            value: this.hashLists.get(match.hashListId)?.name ?? "",
+            url: `https://calmlens.com/go/hash-list/${encodeURIComponent(match.hashListId)}`,
+          },
+          { key: "distance", value: match.distance },
+          { key: "match-action", value: match.action },
+          { key: "asset-type", value: asset.type },
+          assetNameFact(asset),
+        ],
+      } as MockEventInput);
   }
 
   /**
@@ -3504,16 +3808,14 @@ export class MockCalmLensApi {
     if (asset.content.safetyHold) return notAvailable();
 
     if (resource === "placeholder") {
+      // Like the CDN (uzeServeAssetPlaceholder), a public asset's placeholder stands in for it
+      // whatever its decision, a block included; a private one needs a grant or download access.
       if (asset.visibility !== "public" && !grant && !canDownload()) return notFound();
-      if (status === "blocked" && !grant && !canDownload()) return notAvailable();
       const thumbhash = preview?.thumbhash;
       if (!thumbhash || status === "purged") return notAvailable();
       return this.cdnResponse(isHead, mockPlaceholderPng(thumbhash), url, {
         "Content-Type": "image/png",
-        "Cache-Control":
-          asset.visibility !== "public" || status === "blocked"
-            ? "private, no-store"
-            : "public, no-cache",
+        "Cache-Control": asset.visibility !== "public" ? "private, no-store" : "public, no-cache",
         "Cache-Tag": `asset-${asset.id}`,
         ETag: `"${thumbhash}"`,
       });

@@ -78,6 +78,7 @@ final class ErrorCodes
     public const ASSET_NOT_RETRYABLE = 'asset/not-retryable';
     public const ASSET_CONTENT_UNAVAILABLE = 'asset/content-unavailable';
     public const ASSET_CONTENT_PURGED = 'asset/content-purged';
+    public const ASSET_NOT_REVIEWABLE = 'asset/not-reviewable';
     public const SUPPORT_TICKET_NOT_FOUND = 'support-ticket/not-found';
     public const DUPLICATE_EXTERNAL_ID = 'asset/duplicate-external-id';
     public const FOLDER_NOT_FOUND = 'folder/not-found';
@@ -200,6 +201,7 @@ final class ErrorCodes
         'asset/not-retryable' => 409,
         'asset/content-unavailable' => 409,
         'asset/content-purged' => 409,
+        'asset/not-reviewable' => 409,
         'support-ticket/not-found' => 404,
         'asset/duplicate-external-id' => 409,
         'folder/not-found' => 404,

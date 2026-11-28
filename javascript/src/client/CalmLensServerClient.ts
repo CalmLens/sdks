@@ -36,6 +36,7 @@ import type {
   Asset,
   AssetChildrenPage,
   AssetPage,
+  AssetReviewRequest,
   AssetSearchQuery,
   AssetSearchResponse,
   AssetTimelinePage,
@@ -88,8 +89,10 @@ import type {
   PolicyPage,
   ProjectSettingsResource,
   RemoveAssetContentOptions,
+  RequestAssetReviewOptions,
   RequestOptions,
   ResetPolicyOptions,
+  RetrieveAssetByExternalIdOptions,
   RetrieveAssetOptions,
   RetryAssetOptions,
   SetPolicyAutomaticUpdatesOptions,
@@ -397,11 +400,11 @@ export default class CalmLensServerClient {
     });
     const uploadsPath = `${this.#projectPath}/assets`;
     if ("content" in body && splitsIntoParts(body.content, connection.partSizeBytes)) {
-      const { idempotencyKey: _key, extraBody: _body, ...readOptions } = requestOptions ?? {};
       return expectAsset(
         await connection.submitInParts(uploadsPath, body, wait, {
           partPath: (assetId) => `/assets/${encodeURIComponent(assetId)}/part`,
-          retrieve: (assetId) => this.#buildAssets().retrieve({ assetId }, readOptions),
+          retrieve: (assetId, read) =>
+            read.json("GET", `/assets/${requireId(assetId, "Asset ID")}`),
         }),
       );
     }
@@ -604,6 +607,24 @@ export default class CalmLensServerClient {
         );
       },
 
+      /**
+       * Retrieves the project's asset that has this `externalId`, such as the one an
+       * `asset/duplicate-external-id` error names. Rejects with `asset/not-found` when no asset
+       * has it.
+       */
+      retrieveByExternalId: async (
+        options: RetrieveAssetByExternalIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Asset>> => {
+        const { externalId } = checked("assets.retrieveByExternalId", options);
+        return this.#send(
+          "assets.retrieveByExternalId",
+          requestOptions,
+          "GET",
+          `${this.#projectPath}/assets/by-external-id/${requireId(externalId, "External ID")}`,
+        );
+      },
+
       /** Updates an asset's editable fields. */
       update: async (
         options: UpdateAssetOptions,
@@ -759,6 +780,29 @@ export default class CalmLensServerClient {
       },
 
       /**
+       * Sends an asset to the project's human review queue, such as when one of your app's users
+       * reports it, with an optional `note` reviewers see. It doesn't change how the asset is
+       * delivered: a reviewer's decision does. Resolves with the review: a new one (HTTP 201,
+       * reason `reported`, sending `asset.review-requested`), or the one already waiting for the
+       * asset (HTTP 200), unchanged. Rejects with `asset/not-reviewable` (`details.reason`:
+       * `child-asset`, `not-moderated` or `content-unavailable`) and `asset/held`. Retried safely
+       * with an `idempotencyKey` request option.
+       */
+      requestReview: async (
+        options: RequestAssetReviewOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<AssetReviewRequest>> => {
+        const { assetId, ...body } = checked("assets.requestReview", options);
+        return this.#send(
+          "assets.requestReview",
+          requestOptions,
+          "POST",
+          `/assets/${requireId(assetId, "Asset ID")}/review-requests`,
+          { body },
+        );
+      },
+
+      /**
        * Waits until an asset is settled, its `classification.status` `completed` (with its
        * decision in `classification.moderation.decision`) or `failed`, and returns that asset,
        * checking every few seconds. A `queued` or `processing` asset is still waiting, even when a
@@ -776,19 +820,16 @@ export default class CalmLensServerClient {
           (signal): signal is AbortSignal => signal !== undefined,
         );
         const signal = signals.length > 1 ? anySignal(signals) : signals[0];
-        // Each check is an assets.retrieve with these request options.
-        const checkOptions = { ...requestOptions, ...(signal && { signal }) };
+        // Each check is an assets.retrieve with these request options, all within one deadline.
+        const connection = this.#connection.forCall("assets.waitForDecision", {
+          ...requestOptions,
+          ...(signal && { signal }),
+        });
         return pollForDecision<CalmLensResponse<Asset>>(
-          () =>
-            this.#send(
-              "assets.waitForDecision",
-              checkOptions,
-              "GET",
-              `/assets/${requireId(assetId, "Asset ID")}`,
-            ),
-          options,
-          this.#connection.sleep,
-          this.#connection.hooks?.now,
+          () => connection.json("GET", `/assets/${requireId(assetId, "Asset ID")}`),
+          { ...options, deadlineAt: connection.call.deadlineAt },
+          connection.sleep,
+          connection.now,
         );
       },
 

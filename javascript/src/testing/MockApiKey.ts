@@ -19,3 +19,9 @@ export const getMockApiKeyGrants = (apiKey: string): PermissionGrant[] => {
     return [];
   }
 };
+
+/**
+ * The ID of every mock API key, as the `id` of the `actor` and `decidedBy` its requests record,
+ * where CalmLens gives your key's own ID.
+ */
+export const MOCK_API_KEY_ID = "key_mock0000000000000000";

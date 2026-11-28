@@ -1403,6 +1403,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      reviewId: EventFieldDefinition<zod.ZodString>;
       automatedStatus: EventFieldDefinition<zod.ZodEnum<{
         "age-restricted": "age-restricted";
         allowed: "allowed";
@@ -1410,6 +1411,7 @@ declare const EVENT_TYPE_INFO: {
         limited: "limited";
       }>>;
       reviewReason: EventFieldDefinition<zod.ZodEnum<{
+        reported: "reported";
         sampled: "sampled";
         uncertain: "uncertain";
       }>>;
@@ -1423,15 +1425,18 @@ declare const EVENT_TYPE_INFO: {
         sexual: "sexual";
         violence: "violence";
       }>>>;
+      note: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      reviewId: string;
       automatedStatus: "age-restricted" | "allowed" | "blocked" | "limited";
-      reviewReason: "sampled" | "uncertain";
+      reviewReason: "reported" | "sampled" | "uncertain";
       uncertainCategories: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "violence")[];
+      note?: string | undefined;
     }>;
     factInfo: {
       label: string;
@@ -1466,6 +1471,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      reviewId: zod.ZodString;
       automatedStatus: zod.ZodEnum<{
         "age-restricted": "age-restricted";
         allowed: "allowed";
@@ -1473,6 +1479,7 @@ declare const EVENT_TYPE_INFO: {
         limited: "limited";
       }>;
       reviewReason: zod.ZodEnum<{
+        reported: "reported";
         sampled: "sampled";
         uncertain: "uncertain";
       }>;
@@ -1486,6 +1493,7 @@ declare const EVENT_TYPE_INFO: {
         sexual: "sexual";
         violence: "violence";
       }>>;
+      note: zod.ZodOptional<zod.ZodString>;
     }, zod.core.$strip>;
   };
   readonly "asset.review-completed": {

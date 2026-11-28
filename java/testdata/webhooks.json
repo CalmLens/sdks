@@ -1841,10 +1841,10 @@
     },
     {
       "name": "every event type: asset.review-requested",
-      "body": "{\"id\":\"evt_assetreviewrequested\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.review-requested\",\"severity\":\"low\",\"title\":\"beach.jpg is waiting for review\",\"description\":\"Its decision was uncertain for harassment, so it was added to the human review queue.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"automated-status\",\"value\":\"allowed\"},{\"key\":\"review-reason\",\"value\":\"uncertain\"},{\"key\":\"uncertain-categories\",\"value\":[\"harassment\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetreviewrequested\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.review-requested\",\"severity\":\"low\",\"title\":\"beach.jpg is waiting for review\",\"description\":\"It was reported and added to the human review queue: Reported by a member as harassment\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"review-id\",\"value\":\"rev_8Xm3Rk2Lq7Vt9Wb4Np6C\"},{\"key\":\"automated-status\",\"value\":\"allowed\"},{\"key\":\"review-reason\",\"value\":\"reported\"},{\"key\":\"uncertain-categories\",\"value\":[]},{\"key\":\"note\",\"value\":\"Reported by a member as harassment\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=3cd68e01846f8abfb07441f9d742d624f8fe1cc25620e80dc8b2b0825bd2664b",
+      "signature": "v1=090c94f8987db644d3c29f6f141c968033a98bf3d6be5165fccc373ef4e84ce9",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetreviewrequested",
@@ -1856,7 +1856,7 @@
         "type": "asset.review-requested",
         "severity": "low",
         "title": "beach.jpg is waiting for review",
-        "description": "Its decision was uncertain for harassment, so it was added to the human review queue.",
+        "description": "It was reported and added to the human review queue: Reported by a member as harassment",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
         "facts": [
@@ -1869,18 +1869,24 @@
             "value": "image"
           },
           {
+            "key": "review-id",
+            "value": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C"
+          },
+          {
             "key": "automated-status",
             "value": "allowed"
           },
           {
             "key": "review-reason",
-            "value": "uncertain"
+            "value": "reported"
           },
           {
             "key": "uncertain-categories",
-            "value": [
-              "harassment"
-            ]
+            "value": []
+          },
+          {
+            "key": "note",
+            "value": "Reported by a member as harassment"
           },
           {
             "key": "test",

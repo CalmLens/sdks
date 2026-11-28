@@ -263,6 +263,7 @@ declare const ASSET_MODERATION_SCHEMA: zod.ZodObject<{
   pendingReview: zod.ZodNullable<zod.ZodObject<{
     requestedAt: zod.ZodNumber;
     reason: zod.ZodEnum<{
+      reported: "reported";
       sampled: "sampled";
       uncertain: "uncertain";
     }>;
@@ -5088,6 +5089,7 @@ declare const ASSET_CLASSIFICATION_SCHEMA: zod.ZodObject<{
     pendingReview: zod.ZodNullable<zod.ZodObject<{
       requestedAt: zod.ZodNumber;
       reason: zod.ZodEnum<{
+        reported: "reported";
         sampled: "sampled";
         uncertain: "uncertain";
       }>;
@@ -10211,6 +10213,7 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
       pendingReview: zod.ZodNullable<zod.ZodObject<{
         requestedAt: zod.ZodNumber;
         reason: zod.ZodEnum<{
+          reported: "reported";
           sampled: "sampled";
           uncertain: "uncertain";
         }>;

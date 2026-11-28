@@ -1,5 +1,5 @@
 import { MOCK_HOOKS, type MockHooks } from "../client/CalmLensConnection";
-import { invalidConfig } from "../client/CalmLensError";
+import { invalidArgument, invalidConfig } from "../client/CalmLensError";
 import CalmLensServerClient from "../client/CalmLensServerClient";
 import { sleep } from "../client/CalmLensTransport";
 import type { Asset, CalmLensServerClientOptions } from "../client/CalmLensTypes";
@@ -20,6 +20,7 @@ import {
   type MockFailureOptions,
   type MockRequestFailure,
   type MockReviewDecision,
+  type MockServedUrl,
 } from "./MockCalmLensApi";
 import {
   defaultModerate,
@@ -41,6 +42,7 @@ export type {
   MockFailureOptions,
   MockRequestFailure,
   MockReviewDecision,
+  MockServedUrl,
 } from "./MockCalmLensApi";
 
 export interface MockCalmLensServerClientOptions
@@ -208,15 +210,46 @@ export class MockCalmLensServerClient extends CalmLensServerClient {
 
   /**
    * Makes the next request (or the next one `operation` sends) fail instead of reaching the
-   * in-memory API. Each queued failure fails one request, so a retry takes the next queued
-   * failure or reaches the API. An API error code answers with that error and its HTTP status,
-   * with `details` and a `Retry-After` of `retryAfter` seconds when given.
+   * in-memory API, or the next `times` of them. Each queued failure fails that many requests, so
+   * a retry takes it again until it is used up, then the next queued failure or the API. A
+   * request takes the oldest queued failure that matches it. An API error code answers with that
+   * error and its HTTP status, with `details` and a `Retry-After` of `retryAfter` seconds when
+   * given.
    */
   failNextRequest(
     failure: MockRequestFailure = "transport-error",
     options: MockFailureOptions = {},
   ): void {
     this.#api.failNextRequest(failure, options);
+  }
+
+  /**
+   * Makes every request (or every one `operation` sends) fail as `failNextRequest` would, until
+   * `clearFailures`. Queued after other failures, it fails the requests they don't.
+   */
+  failRequests(
+    failure: MockRequestFailure = "transport-error",
+    options: Omit<MockFailureOptions, "times"> = {},
+  ): void {
+    if (options && "times" in options) {
+      throw invalidArgument("failRequests fails every request: use failNextRequest for times");
+    }
+    this.#api.failNextRequest(failure, { ...options, times: Number.POSITIVE_INFINITY });
+  }
+
+  /** Drops every failure `failNextRequest` and `failRequests` queued. */
+  clearFailures(): void {
+    this.#api.clearFailures();
+  }
+
+  /**
+   * Makes `url` answer with `content` (bytes, or text as UTF-8) and `type` when a URL upload
+   * fetches it. The upload then stores that content and is typed by `type`, as an upload of the
+   * bytes would be: `image/png` is an image, and `text/html` a website. A URL not served this way
+   * is typed by its path's extension, and has no content.
+   */
+  serveUrl(url: string, content: MockServedUrl): void {
+    this.#api.serveUrl(url, content);
   }
 
   /**

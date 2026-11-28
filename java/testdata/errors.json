@@ -2179,6 +2179,39 @@
     }
   },
   {
+    "code": "asset/not-reviewable",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-asset-not-reviewable"
+      },
+      "body": {
+        "code": "asset/not-reviewable",
+        "message": "The human review queue can't take this asset. details.reason is `child-asset` for content extracted from another asset (report the uploaded asset instead), `not-moderated` while it has no moderation decision yet, or `content-unavailable` when its content is no longer stored.",
+        "requestId": "req-asset-not-reviewable",
+        "details": {
+          "reason": "asset_not_reviewable"
+        }
+      }
+    },
+    "expected": {
+      "code": "asset/not-reviewable",
+      "status": 409,
+      "requestId": "req-asset-not-reviewable",
+      "retryAfter": null,
+      "details": {
+        "reason": "asset_not_reviewable"
+      }
+    }
+  },
+  {
     "code": "support-ticket/not-found",
     "status": 404,
     "kind": "not-found",

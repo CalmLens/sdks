@@ -300,11 +300,16 @@ new Set(MODERATION_QUALIFIERS);
 */
 const HUMAN_REVIEW_SAMPLED_OUTCOME_SCHEMA = /* @__PURE__ */ lazySchema(() => ASSET_MODERATION_DECISION_SCHEMA.exclude(["purged"]));
 /**
-* Why an asset joined the queue: drawn by the random sample, or routed because its decision was
-* uncertain. An asset drawn by the sample is `sampled` even when it is also uncertain, so the
-* random sample stays representative.
+* Why an asset joined the queue: drawn by the random sample, routed because its decision was
+* uncertain, or reported by the project's app (`POST /assets/:assetId/review-requests`). An asset
+* drawn by the sample is `sampled` even when it is also uncertain, so the random sample stays
+* representative.
 */
-const HUMAN_REVIEW_REASON_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(["sampled", "uncertain"]));
+const HUMAN_REVIEW_REASON_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
+	"sampled",
+	"uncertain",
+	"reported"
+]));
 const HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.array(zod.enum(CLASSIFICATION_CATEGORIES)));
 // packages/shared/src/Asset.ts
 /**
@@ -930,19 +935,25 @@ const ASSET_REVIEW_REQUESTED = defineEventType({
 		assetName: assetNameField,
 		assetType: assetTypeField,
 		parentAsset: parentAssetField,
+		reviewId: field(() => idField("rev"), {
+			label: msg("Review"),
+			description: "The review's ID, which the `asset.review-completed` event for its decision carries too.",
+			display: "code"
+		}),
 		automatedStatus: field(() => HUMAN_REVIEW_SAMPLED_OUTCOME_SCHEMA, {
 			label: msg("Automated status"),
-			description: "The asset's status from automated moderation: `allowed`, `limited`, `age-restricted` or `blocked`.",
+			description: "The asset's status when it was queued: `allowed`, `limited`, `age-restricted` or `blocked`. For a reported asset this is its current status, which may be a reviewer's or an API key's decision.",
 			display: "enum",
 			valueLabels: MODERATION_STATUS_LABELS
 		}),
 		reviewReason: field(() => HUMAN_REVIEW_REASON_SCHEMA, {
 			label: msg("Reason"),
-			description: "Why the asset was queued: `sampled` by the project's random sample, or `uncertain` because a category's policy score was close to the threshold or evidence could not be assessed. An asset the sample draws is `sampled` even when it is also uncertain.",
+			description: "Why the asset was queued: `sampled` by the project's random sample, `uncertain` because a category's policy score was close to the threshold or evidence could not be assessed, or `reported` by the project's app. An asset the sample draws is `sampled` even when it is also uncertain.",
 			display: "enum",
 			valueLabels: {
 				sampled: msg("Sampled"),
-				uncertain: msg("Uncertain")
+				uncertain: msg("Uncertain"),
+				reported: msg("Reported")
 			}
 		}),
 		uncertainCategories: field(() => HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA, {
@@ -950,14 +961,21 @@ const ASSET_REVIEW_REQUESTED = defineEventType({
 			description: "The parent policy categories whose decision was uncertain under the project's review settings, or none.",
 			display: "list",
 			valueLabels: CATEGORY_LABELS
+		}),
+		note: field(() => zod.string().optional(), {
+			label: msg("Note"),
+			description: "The report's note: the app's reason or the reporter's words. Absent unless the asset was reported with a note.",
+			display: "text"
 		})
 	},
 	example: {
 		assetName: "beach.jpg",
 		assetType: "image",
+		reviewId: EXAMPLE_IDS.rev,
 		automatedStatus: "allowed",
-		reviewReason: "uncertain",
-		uncertainCategories: ["harassment"]
+		reviewReason: "reported",
+		uncertainCategories: [],
+		note: "Reported by a member as harassment"
 	}
 });
 const ASSET_REVIEW_COMPLETED = defineEventType({

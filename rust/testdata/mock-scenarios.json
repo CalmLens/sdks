@@ -15,10 +15,10 @@
           },
           "save": "retained",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "stored"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -42,11 +42,11 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "removed",
               "content.removalReason": "retention"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -87,10 +87,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "stored"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -109,10 +109,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "removed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -123,10 +123,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "stored"
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -157,13 +157,13 @@
           },
           "save": "queued",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "upload.status": "completed",
               "classification.status": "processing",
               "classification.moderation.decision": null,
               "content.status": "temporary"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -176,13 +176,13 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "allowed",
               "content.status": "removed",
               "content.removalReason": "retention"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -193,13 +193,13 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "queued.id"
               },
               "classification.moderation.decision": null
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -238,6 +238,7 @@
           },
           "save": "people",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "allowed",
               "classification.testInput": false,
@@ -249,8 +250,7 @@
                 "status": "evaluated",
                 "faces": []
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -270,14 +270,14 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.testInput": false,
               "classification.faceDetection": {
                 "status": "evaluated",
                 "faces": []
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -290,11 +290,11 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.status": "processing",
               "classification.testInput": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -305,13 +305,13 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.0.type": "asset.uploaded",
               "items.0.assetId": {
                 "$ref": "people.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -335,6 +335,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "blocked",
@@ -486,8 +487,7 @@
               "classification.moderation.regions": [],
               "classification.moderation.source": "policy",
               "classification.moderation.explanationComplete": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -496,6 +496,7 @@
             "text": "hello"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "blocked",
@@ -647,8 +648,7 @@
               "classification.moderation.regions": [],
               "classification.moderation.source": "policy",
               "classification.moderation.explanationComplete": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -661,6 +661,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "allowed",
@@ -812,8 +813,7 @@
               "classification.moderation.regions": [],
               "classification.moderation.source": "policy",
               "classification.moderation.explanationComplete": true
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -866,6 +866,7 @@
           },
           "save": "threat",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "blocked",
@@ -1013,8 +1014,7 @@
               "classification.moderation.regions": [],
               "classification.moderation.source": "policy",
               "classification.moderation.explanationComplete": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1027,6 +1027,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "limited",
@@ -1180,8 +1181,7 @@
               "classification.moderation.regions": [],
               "classification.moderation.source": "policy",
               "classification.moderation.explanationComplete": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1195,11 +1195,11 @@
           },
           "save": "photo",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.status": "processing",
               "classification.moderation.decision": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1417,10 +1417,10 @@
           },
           "save": "reported",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "allowed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1441,6 +1441,7 @@
             "note": "Spam"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "reported.id"
@@ -1450,8 +1451,7 @@
               "classification.moderation.manualReviews.0.decision": "blocked",
               "classification.moderation.manualReviews.0.note": "Spam",
               "content.status": "stored"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1479,6 +1479,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.type": "asset.blocked",
@@ -1486,8 +1487,7 @@
                 "$ref": "reported.id"
               },
               "items.0.actor.type": "api-key"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1560,11 +1560,11 @@
           },
           "save": "failed",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.status": "failed",
               "classification.moderation.decision": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1595,12 +1595,12 @@
             "confirmPurge": true
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "purged",
               "content.status": "removed",
               "content.removalReason": "requested"
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -1633,13 +1633,13 @@
           },
           "save": "blocked",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               },
               "classification.moderation.decision": "allowed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1664,11 +1664,11 @@
           "args": {},
           "save": "feed",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0,
               "hasMore": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1707,13 +1707,13 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "blocked",
               "classification.moderation.manualReviews": {
                 "$ref": "decision.classification.moderation.manualReviews"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1722,13 +1722,13 @@
             "filter": "classification.moderation.decision==blocked"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
                 "$ref": "blocked.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1737,23 +1737,23 @@
             "filter": "classification.moderation.decision==allowed"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
                 "$ref": "other.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
           "operation": "assets.list",
           "args": {},
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1810,6 +1810,7 @@
           },
           "save": "decisions",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
@@ -1822,8 +1823,7 @@
               },
               "items.0.actor.type": "user",
               "hasMore": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1834,6 +1834,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "blocked.id"
@@ -1842,8 +1843,7 @@
               "eventSequence": {
                 "$ref": "decisions.items.0.assetSequence"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1854,14 +1854,14 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0,
               "hasMore": false,
               "nextCursor": {
                 "$ref": "decisions.nextCursor"
               }
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -1897,12 +1897,12 @@
           },
           "save": "purged",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "purged",
               "content.status": "removed",
               "content.removalReason": "policy"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1949,10 +1949,10 @@
           },
           "save": "decided",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "stored"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -1994,10 +1994,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "removed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2056,11 +2056,11 @@
           },
           "save": "kept",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "stored",
               "content.removalReason": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2089,11 +2089,11 @@
           },
           "save": "temporary",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "removed",
               "content.removalReason": "retention"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2119,12 +2119,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "removed",
               "content.removalReason": "requested",
               "classification.moderation.decision": "allowed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2162,10 +2162,10 @@
           },
           "save": "private",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "visibility": "private"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2366,10 +2366,10 @@
           },
           "save": "public",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "age-restricted"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2469,10 +2469,10 @@
           },
           "save": "public",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "limited"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2500,13 +2500,13 @@
             "filter": "classification.moderation.decision==limited"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
                 "$ref": "public.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2577,6 +2577,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.1.type": "asset.limited",
@@ -2585,8 +2586,7 @@
                 "$ref": "public.id"
               },
               "items.1.actor.type": "user"
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -2621,8 +2621,8 @@
             "idempotencyKey": "upload-1"
           },
           "expect": {
-            "sameAs": "first",
-            "httpStatus": 200
+            "httpStatus": 200,
+            "sameAs": "first"
           }
         },
         {
@@ -2647,10 +2647,10 @@
           "operation": "assets.list",
           "args": {},
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -2670,10 +2670,10 @@
             "externalId": "order-17"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "externalId": "order-17"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2698,10 +2698,10 @@
           "operation": "assets.list",
           "args": {},
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -2768,14 +2768,14 @@
           },
           "save": "kept",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "authorId": "user-9",
               "context.items.length": 5,
               "context.items.0.text": "Post 3",
               "context.items.0.authorId": "user-3",
               "context.items.4.text": "Post 7"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2796,12 +2796,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "authorId": "user-9",
               "context": null,
               "content.status": "removed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2812,11 +2812,11 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "authorId": "user-9",
               "context": null
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -2873,13 +2873,13 @@
             "timeoutMs": 60000
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "queued.id"
               },
               "classification.moderation.decision": "allowed"
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -2896,14 +2896,14 @@
           },
           "save": "list",
           "expect": {
+            "httpStatus": 201,
             "result": {
               "id": {
                 "$id": "hl"
               },
               "name": "Removed images",
               "action": "block"
-            },
-            "httpStatus": 201
+            }
           }
         },
         {
@@ -2917,6 +2917,7 @@
           },
           "save": "entry",
           "expect": {
+            "httpStatus": 201,
             "result": {
               "id": {
                 "$id": "hle"
@@ -2926,8 +2927,7 @@
               },
               "hash": "0000000000000000000000000000000000000000000000000000000000000000",
               "quality": 100
-            },
-            "httpStatus": 201
+            }
           }
         },
         {
@@ -2938,11 +2938,11 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "hasMore": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2954,21 +2954,21 @@
             "action": "flag"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "action": "flag"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
           "operation": "hashLists.list",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "hasMore": false,
               "nextCursor": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -2990,10 +2990,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3041,6 +3041,7 @@
           },
           "save": "created",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "uploadPresets.length": 1,
               "uploadPresets.0.id": {
@@ -3053,8 +3054,7 @@
               "uploadPresets.0.visibility": "private",
               "uploadPresets.0.revealDecision": false,
               "uploadPresets.0.allowedContentTypes": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3068,13 +3068,13 @@
             ]
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "uploadPresets.0.id": {
                 "$ref": "created.uploadPresets.0.id"
               },
               "uploadPresets.0.revision": 1
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3132,25 +3132,25 @@
             ]
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "uploadPresets.0.id": {
                 "$ref": "created.uploadPresets.0.id"
               },
               "uploadPresets.0.revision": 2,
               "uploadPresets.0.name": "Profile pictures"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
           "operation": "uploadPresets.list",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.key": "avatars",
               "items.0.enabled": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3183,13 +3183,13 @@
           "operation": "projectSettings.get",
           "save": "settings",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "revision": 1,
               "settings.optOutJurisdictions": [],
               "settings.blockUnmoderatedAssets": true,
               "settings.remoteUrlRule": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3201,12 +3201,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "revision": 2,
               "settings.blockUnmoderatedAssets": false,
               "settings.storeSensitiveMetadata": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3245,11 +3245,11 @@
             ]
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "revision": 3,
               "fields.length": 2
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3265,12 +3265,12 @@
         {
           "operation": "metadataFields.list",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "revision": 4,
               "fields.length": 1,
               "fields.0.id": "orderId"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3289,11 +3289,11 @@
         {
           "operation": "projectSettings.get",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "revision": 4,
               "settings.blockUnmoderatedAssets": false
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -3306,6 +3306,7 @@
           "operation": "policies.list",
           "save": "initial",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.name": "General",
@@ -3316,21 +3317,20 @@
               ],
               "hasMore": false,
               "nextCursor": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
           "operation": "policies.retrieveAssigned",
           "save": "general",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "initial.items.0.id"
               },
               "preset.mode": "live"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3368,6 +3368,7 @@
           },
           "save": "kids",
           "expect": {
+            "httpStatus": 201,
             "result": {
               "id": {
                 "$id": "pol"
@@ -3423,8 +3424,7 @@
                   }
                 }
               }
-            },
-            "httpStatus": 201
+            }
           }
         },
         {
@@ -3541,12 +3541,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "name": "Kids section",
               "revision": 2,
               "settings.categorySettings.profanity.action": "block"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3593,6 +3593,7 @@
             "presetVersion": 1
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "revision": 3,
               "settings": {
@@ -3639,8 +3640,7 @@
                   }
                 }
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3669,6 +3669,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "kids.id"
@@ -3676,8 +3677,7 @@
               "projectIds": [
                 "project-1"
               ]
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3702,12 +3702,12 @@
           },
           "save": "first",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.name": "General",
               "hasMore": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3719,14 +3719,14 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.0.id": {
                 "$ref": "kids.id"
               },
               "hasMore": false,
               "nextCursor": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3735,24 +3735,24 @@
             "sort": "-createdAt"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.0.id": {
                 "$ref": "kids.id"
               },
               "items.length": 2
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
           "operation": "policies.retrieveAssigned",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "kids.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3816,11 +3816,11 @@
             "presetVersion": 1
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "preset.mode": "pinned",
               "revision": 2
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3833,12 +3833,12 @@
             "name": "Our rules"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "name": "Our rules",
               "preset.mode": "pinned",
               "revision": 3
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -3852,12 +3852,12 @@
             "presetVersion": 1
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "name": "General",
               "preset.mode": "live",
               "revision": 4
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -3873,12 +3873,12 @@
           },
           "save": "folder",
           "expect": {
+            "httpStatus": 201,
             "result": {
               "id": {
                 "$id": "fldr"
               }
-            },
-            "httpStatus": 201
+            }
           }
         },
         {
@@ -3895,12 +3895,12 @@
           },
           "save": "filed",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "folderId": {
                 "$ref": "folder.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4031,6 +4031,7 @@
             "query": "ORDER-17"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.asset.id": {
@@ -4040,8 +4041,7 @@
               "items.0.matchedFields": [
                 "externalId"
               ]
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4050,6 +4050,7 @@
             "query": "order"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.asset.id": {
@@ -4066,8 +4067,7 @@
               "items.1.matchedFields": [
                 "name"
               ]
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4076,6 +4076,7 @@
             "query": "invoice.png"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.asset.id": {
@@ -4085,8 +4086,7 @@
               "items.0.matchedFields": [
                 "name"
               ]
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4095,6 +4095,7 @@
             "query": "BEACH"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.asset.id": {
@@ -4104,8 +4105,7 @@
               "items.0.matchedFields": [
                 "name"
               ]
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4116,6 +4116,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.asset.id": {
@@ -4125,8 +4126,7 @@
               "items.0.matchedFields": [
                 "id"
               ]
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4135,6 +4135,7 @@
             "query": "  golden PIER  "
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "query": "golden PIER",
               "items.length": 1,
@@ -4145,8 +4146,7 @@
               "items.0.matchedFields": [
                 "description"
               ]
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4155,6 +4155,7 @@
             "query": "sunset pier"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.asset.id": {
@@ -4165,8 +4166,7 @@
                 "name",
                 "description"
               ]
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4175,10 +4175,10 @@
             "query": "sunset invoice"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4187,10 +4187,10 @@
             "query": "nothing-matches"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4199,6 +4199,7 @@
             "query": "Pending"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.asset.id": {
@@ -4211,8 +4212,7 @@
               "items.1.asset.id": {
                 "$ref": "beach.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4221,6 +4221,7 @@
             "query": "image"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 3,
               "items.0.asset.id": {
@@ -4229,8 +4230,7 @@
               "items.0.matchedFields": {
                 "$contains": "type"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4241,13 +4241,13 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 3,
               "items.0.matchedFields": {
                 "$contains": "content.format"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4257,6 +4257,7 @@
             "pageSize": 2
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.asset.id": {
@@ -4265,8 +4266,7 @@
               "items.1.asset.id": {
                 "$ref": "invoice.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -4327,13 +4327,13 @@
             "filter": "(name==a.png,name==c.png);classification.moderation.decision==blocked"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
                 "$ref": "c.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4342,6 +4342,7 @@
             "filter": "name==a.png,name==c.png;classification.moderation.decision==blocked"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.id": {
@@ -4350,8 +4351,7 @@
               "items.1.id": {
                 "$ref": "a.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4360,6 +4360,7 @@
             "filter": "((name==a.png);(classification.moderation.decision==allowed)),name==b.png"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.id": {
@@ -4368,8 +4369,7 @@
               "items.1.id": {
                 "$ref": "a.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -4426,13 +4426,13 @@
             "filter": "name==*summer*"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
                 "$ref": "summer.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4441,6 +4441,7 @@
             "filter": "name!=\"*PHOTO*\""
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.id": {
@@ -4449,8 +4450,7 @@
               "items.1.id": {
                 "$ref": "percent.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4459,10 +4459,10 @@
             "filter": "name==\"summer photo.png\""
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4471,13 +4471,13 @@
             "filter": "name==\"*%*\""
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
                 "$ref": "percent.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4486,10 +4486,10 @@
             "filter": "name==\"100_*\""
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4498,6 +4498,7 @@
             "filter": "createdAt>0;description==null;name=in=(\"100%_off.png\",\"Summer Photo.png\")"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.id": {
@@ -4506,8 +4507,7 @@
               "items.1.id": {
                 "$ref": "summer.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4516,10 +4516,10 @@
             "filter": "description!=anything"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4743,6 +4743,7 @@
             "filter": "tags=in=(sale,archive)"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.id": {
@@ -4751,8 +4752,7 @@
               "items.1.id": {
                 "$ref": "home.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4761,6 +4761,7 @@
             "filter": "tags=out=(homepage)"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 3,
               "items.0.id": {
@@ -4772,8 +4773,7 @@
               "items.2.id": {
                 "$ref": "archive.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4782,13 +4782,13 @@
             "filter": "tags=out=(homepage,archive);name!=emptied.png"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
                 "$ref": "untagged.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4797,10 +4797,10 @@
             "filter": "tags=out=(home)"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 4
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4924,6 +4924,7 @@
           },
           "save": "first",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.id": {
@@ -4933,8 +4934,7 @@
                 "$ref": "b.id"
               },
               "hasMore": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4961,6 +4961,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
@@ -4968,8 +4969,7 @@
               },
               "hasMore": false,
               "nextCursor": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -4980,6 +4980,7 @@
           },
           "save": "again",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.0.id": {
                 "$ref": "d.id"
@@ -4987,8 +4988,7 @@
               "items.1.id": {
                 "$ref": "c.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5012,6 +5012,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.id": {
@@ -5021,8 +5022,7 @@
                 "$ref": "a.id"
               },
               "hasMore": false
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -5050,11 +5050,11 @@
           "args": {},
           "save": "feed",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0,
               "excludedTypes.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5097,6 +5097,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.type": "asset.review-requested",
@@ -5110,8 +5111,7 @@
                 }
               },
               "excludedTypes.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5144,10 +5144,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": null
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -5169,13 +5169,13 @@
           },
           "save": "a",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "description": "first",
               "tags": [],
               "metadata": [],
               "folderId": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5189,11 +5189,11 @@
           },
           "save": "b",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "externalId": null,
               "description": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5209,6 +5209,7 @@
             ]
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "name": "renamed.png",
               "description": "first",
@@ -5217,8 +5218,7 @@
                 "beach",
                 "sunset"
               ]
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5227,6 +5227,7 @@
             "query": "sunset"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.asset.id": {
@@ -5236,8 +5237,7 @@
               "items.0.matchedFields": [
                 "tags"
               ]
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5250,12 +5250,12 @@
             "tags": []
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "name": "renamed.png",
               "description": null,
               "tags": []
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5283,10 +5283,10 @@
             "externalId": null
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "externalId": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5299,11 +5299,11 @@
             "visibility": "public"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "externalId": "order-1",
               "visibility": "public"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5314,13 +5314,13 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "name": "renamed.png",
               "description": null,
               "tags": [],
               "externalId": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5392,6 +5392,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "a.id"
@@ -5399,8 +5400,7 @@
               "folderId": {
                 "$ref": "folder.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5416,13 +5416,13 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
                 "$ref": "a.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5434,10 +5434,10 @@
             "folderId": null
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "folderId": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5453,10 +5453,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5483,10 +5483,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "folderId": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5575,12 +5575,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0,
               "hasMore": false,
               "nextCursor": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5591,10 +5591,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5638,12 +5638,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0,
               "hasMore": false,
               "nextCursor": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5715,13 +5715,13 @@
           },
           "save": "failed",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.status": "failed",
               "classification.failureReason": "processing-error",
               "classification.moderation.decision": null,
               "content.status": "temporary"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5733,13 +5733,13 @@
             "timeoutMs": 60000
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "failed.id"
               },
               "classification.status": "failed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5750,13 +5750,13 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.status": "processing",
               "classification.failureReason": null,
               "classification.completedAt": null,
               "classification.moderation.decision": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5864,6 +5864,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 9,
               "items.0.type": "asset.uploaded",
@@ -5903,8 +5904,7 @@
                 "$ref": "emptied.id"
               },
               "items.8.assetSequence": 3
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -5947,12 +5947,12 @@
           },
           "save": "removed",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "removed",
               "content.removalReason": "requested",
               "classification.moderation.decision": "allowed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -5963,14 +5963,14 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "removed",
               "content.removalReason": "requested",
               "content.updatedAt": {
                 "$ref": "removed.content.updatedAt"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6018,10 +6018,10 @@
           "operation": "assets.list",
           "args": {},
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6032,6 +6032,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 3,
               "items.0.type": "asset.content-removed",
@@ -6061,8 +6062,7 @@
                   "value": "kept.png"
                 }
               }
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -6184,10 +6184,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "stored"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6198,10 +6198,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6216,14 +6216,14 @@
           },
           "save": "removal",
           "expect": {
+            "httpStatus": 202,
             "result": {
               "batchId": {
                 "$id": "batch"
               },
               "status": "queued",
               "assetCount": 1
-            },
-            "httpStatus": 202
+            }
           }
         },
         {
@@ -6234,12 +6234,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "removed",
               "content.removalReason": "requested",
               "classification.moderation.decision": "allowed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6260,14 +6260,14 @@
           },
           "save": "deletion",
           "expect": {
+            "httpStatus": 202,
             "result": {
               "batchId": {
                 "$id": "batch"
               },
               "status": "queued",
               "assetCount": 2
-            },
-            "httpStatus": 202
+            }
           }
         },
         {
@@ -6304,13 +6304,13 @@
           "operation": "assets.list",
           "args": {},
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
                 "$ref": "c.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6321,6 +6321,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 3,
               "items.0.type": "asset.content-removed",
@@ -6362,8 +6363,7 @@
                   "value": "b.png"
                 }
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6374,6 +6374,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.0.facts": {
                 "$contains": {
@@ -6400,8 +6401,7 @@
                 }
               },
               "items.2.actor.type": "api-key"
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -6487,6 +6487,7 @@
             ]
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.type": "asset.uploaded",
@@ -6498,8 +6499,7 @@
                 "$ref": "second.id"
               },
               "hasMore": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6524,14 +6524,14 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.type": "asset.content-removed",
               "items.0.assetId": {
                 "$ref": "first.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6615,6 +6615,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.type": "asset.content-removed",
@@ -6624,8 +6625,7 @@
               "items.1.type": "asset.purged",
               "items.1.severity": "high",
               "items.1.actor.type": "user"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6725,6 +6725,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 8,
               "items.0.type": "asset.uploaded",
@@ -6750,8 +6751,7 @@
                 "$ref": "a.id"
               },
               "items.7.assetSequence": 4
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -6765,10 +6765,10 @@
           "args": {},
           "save": "feed",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6794,11 +6794,11 @@
           },
           "save": "first",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "hasMore": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6811,11 +6811,11 @@
           },
           "save": "second",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "hasMore": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6827,14 +6827,14 @@
             "pageSize": 2
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0,
               "hasMore": false,
               "nextCursor": {
                 "$ref": "second.nextCursor"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6846,6 +6846,7 @@
             "pageSize": 2
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "length": 2,
               "0.items.length": 2,
@@ -6855,8 +6856,7 @@
               "1.nextCursor": {
                 "$ref": "second.nextCursor"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6881,11 +6881,11 @@
           },
           "save": "defaultPage",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 50,
               "hasMore": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6897,11 +6897,11 @@
             "pageSize": 100
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 100,
               "hasMore": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -6913,11 +6913,11 @@
             "pageSize": 100
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 51,
               "hasMore": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7006,11 +7006,11 @@
           "args": {},
           "save": "first",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 50,
               "hasMore": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7021,12 +7021,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "hasMore": false,
               "nextCursor": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7035,13 +7035,13 @@
             "pageSize": 20
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "length": 51,
               "0.id": {
                 "$ref": "first.items.0.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7051,10 +7051,10 @@
             "filter": "name==none.png"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7108,11 +7108,11 @@
             "pageSize": 100
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 51,
               "hasMore": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7197,13 +7197,13 @@
             "query": "j- k- q- v- w- x- y- z- nomatch"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.asset.id": {
                 "$ref": "letters.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7212,10 +7212,10 @@
             "query": "nomatch j- k- q- v- w- x- y-"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7224,10 +7224,10 @@
             "query": "j- j- k- k- q- q- v- v- w- w- x- x- y- y- z- z- nomatch"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7236,10 +7236,10 @@
             "query": "photo"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 10
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7249,10 +7249,10 @@
             "pageSize": 20
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 11
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7443,14 +7443,14 @@
           },
           "save": "queued",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "upload.status": "uploading",
               "upload.partsReceived": 1,
               "classification.status": "queued",
               "classification.moderation.decision": null,
               "content.sizeInBytes": 5242880
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7510,14 +7510,14 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "upload.status": "completed",
               "upload.partsReceived": null,
               "classification.status": "completed",
               "classification.moderation.decision": "blocked",
               "content.sizeInBytes": 5242885
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7574,10 +7574,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "allowed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7615,10 +7615,10 @@
             "wait": true
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "allowed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7677,12 +7677,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "type": "image",
               "upload.status": "completed",
               "content.sizeInBytes": 5
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7703,11 +7703,11 @@
           },
           "save": "short",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "type": "image",
               "upload.status": "uploading"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7723,11 +7723,11 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "upload.status": "completed",
               "content.sizeInBytes": 5242885
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7780,12 +7780,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "upload.status": "uploading",
               "upload.partsReceived": 1,
               "content.sizeInBytes": 5242880
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -7801,11 +7801,11 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "upload.status": "completed",
               "content.sizeInBytes": 5242881
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -7859,8 +7859,8 @@
             "idempotencyKey": "retry-1"
           },
           "expect": {
-            "sameAs": "first",
-            "httpStatus": 200
+            "httpStatus": 200,
+            "sameAs": "first"
           }
         },
         {
@@ -7921,8 +7921,8 @@
             "idempotencyKey": "order-17 "
           },
           "expect": {
-            "sameAs": "padded",
-            "httpStatus": 200
+            "httpStatus": 200,
+            "sameAs": "padded"
           }
         },
         {
@@ -8017,10 +8017,10 @@
           "operation": "assets.list",
           "args": {},
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 5
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -8057,10 +8057,10 @@
           "operation": "assets.list",
           "args": {},
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8084,10 +8084,10 @@
           "operation": "assets.list",
           "args": {},
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8139,8 +8139,8 @@
             }
           },
           "expect": {
-            "sameAs": "accepted",
-            "httpStatus": 200
+            "httpStatus": 200,
+            "sameAs": "accepted"
           }
         },
         {
@@ -8211,6 +8211,7 @@
           },
           "save": "first",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "length": 2,
               "0.id": {
@@ -8218,8 +8219,7 @@
               },
               "0.identifier": "thumb",
               "1.identifier": "card"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8254,13 +8254,13 @@
             "transform": null
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "first.0.id"
               },
               "name": "Small thumbnail"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8270,11 +8270,11 @@
           },
           "save": "page",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "hasMore": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8283,10 +8283,10 @@
             "sort": "createdAt"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "length": 2
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8319,14 +8319,14 @@
           },
           "save": "hero",
           "expect": {
+            "httpStatus": 201,
             "result": {
               "id": {
                 "$id": "lens"
               },
               "identifier": "hero",
               "name": "Hero"
-            },
-            "httpStatus": 201
+            }
           }
         },
         {
@@ -8340,14 +8340,14 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "hero.id"
               },
               "transform.width": 1200,
               "name": "Hero"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8358,11 +8358,11 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "identifier": "hero",
               "transform.width": 1200
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8414,11 +8414,11 @@
           },
           "save": "lower",
           "expect": {
+            "httpStatus": 201,
             "result": {
               "name": "photos",
               "parentId": null
-            },
-            "httpStatus": 201
+            }
           }
         },
         {
@@ -8444,12 +8444,12 @@
           },
           "save": "trips",
           "expect": {
+            "httpStatus": 201,
             "result": {
               "parentId": {
                 "$ref": "photos.id"
               }
-            },
-            "httpStatus": 201
+            }
           }
         },
         {
@@ -8515,20 +8515,21 @@
           },
           "save": "archive",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "lower.id"
               },
               "name": "archive",
               "parentId": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
           "operation": "folders.list",
           "args": {},
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 3,
               "items.0.id": {
@@ -8542,8 +8543,7 @@
               },
               "ancestors.length": 0,
               "hasMore": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8554,6 +8554,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
@@ -8565,8 +8566,7 @@
                   "$ref": "photos"
                 }
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8577,12 +8577,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 0,
               "ancestors.length": 3,
               "hasMore": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8591,13 +8591,13 @@
             "search": "TRIP"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
                 "$ref": "rootTrips.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8609,13 +8609,13 @@
             "search": "trip"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
                 "$ref": "trips.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8625,11 +8625,11 @@
           },
           "save": "firstFolders",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "hasMore": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8641,6 +8641,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 1,
               "items.0.id": {
@@ -8648,8 +8649,7 @@
               },
               "hasMore": false,
               "nextCursor": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8658,6 +8658,7 @@
             "sort": "-createdAt"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.0.id": {
                 "$ref": "rootTrips.id"
@@ -8665,8 +8666,7 @@
               "items.2.id": {
                 "$ref": "photos.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8698,8 +8698,8 @@
             }
           },
           "expect": {
-            "sameAs": "archive",
-            "httpStatus": 200
+            "httpStatus": 200,
+            "sameAs": "archive"
           }
         },
         {
@@ -8828,13 +8828,13 @@
             "parentId": null
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$ref": "c.id"
               },
               "parentId": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -8848,12 +8848,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "parentId": {
                 "$ref": "a.id"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -9276,7 +9276,7 @@
       ]
     },
     {
-      "name": "placeholders enforce private and blocked access, revalidate public previews and refuse removed content",
+      "name": "placeholders are public for public assets whatever their decision, enforce private access, revalidate and refuse removed content",
       "mock": {},
       "steps": [
         {
@@ -9357,8 +9357,23 @@
           },
           "expect": {
             "cdn": {
-              "status": 403,
-              "code": "asset/not-available"
+              "status": 200,
+              "bodyPrefixBase64": "iVBORw0KGgo=",
+              "headers": {
+                "Content-Type": "image/png",
+                "Cache-Control": "public, no-cache",
+                "Cache-Tag": {
+                  "$concat": [
+                    "asset-",
+                    {
+                      "$ref": "public.id"
+                    }
+                  ]
+                }
+              },
+              "headersPresent": [
+                "ETag"
+              ]
             }
           }
         },
@@ -9390,7 +9405,7 @@
               "bodyPrefixBase64": "iVBORw0KGgo=",
               "headers": {
                 "Content-Type": "image/png",
-                "Cache-Control": "private, no-store",
+                "Cache-Control": "public, no-cache",
                 "Cache-Tag": {
                   "$concat": [
                     "asset-",
@@ -9696,12 +9711,12 @@
           },
           "save": "unkept",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "removed",
               "content.removalReason": "retention",
               "content.preview": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -9795,11 +9810,11 @@
           },
           "save": "image",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.rendered.kind": "image",
               "content.rendered.format": "image/png"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -9847,12 +9862,12 @@
           },
           "save": "video",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.rendered.kind": "video",
               "content.rendered.format": "video/mp4",
               "classification.moderation.timeline": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -9903,11 +9918,11 @@
             "visibility": "public"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.rendered.kind": "audio",
               "content.rendered.format": "audio/mpeg"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -9925,11 +9940,11 @@
           },
           "save": "pdf",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.rendered.kind": "pdf",
               "content.rendered.format": "application/pdf"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -9963,11 +9978,11 @@
           },
           "save": "note",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.rendered": null,
               "content.preview": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -10041,11 +10056,11 @@
           },
           "save": "video",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.rendered.kind": "video",
               "content.hls": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -10151,11 +10166,11 @@
           },
           "save": "image",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.rendered.kind": "image",
               "content.hls": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -10328,6 +10343,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 3,
               "items.0.type": "asset.uploaded",
@@ -10417,8 +10433,7 @@
                   }
                 }
               ]
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -10450,12 +10465,12 @@
           },
           "save": "broken",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.status": "failed",
               "classification.failureReason": "processing-error",
               "classification.moderation.decision": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -10466,6 +10481,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.type": "asset.uploaded",
@@ -10497,8 +10513,7 @@
                   "value": "processing-error"
                 }
               ]
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -10733,10 +10748,10 @@
             "timeoutMs": 1000
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "age-restricted"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -10747,6 +10762,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "items.length": 2,
               "items.0.type": "asset.classified",
@@ -10767,8 +10783,7 @@
                   "sexual"
                 ]
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -11486,6 +11501,7 @@
           },
           "save": "note",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "metadata": [
                 {
@@ -11495,8 +11511,7 @@
                   }
                 }
               ]
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -11533,6 +11548,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "metadata": [
                 {
@@ -11542,8 +11558,7 @@
                   }
                 }
               ]
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -11594,11 +11609,11 @@
             "description": null
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "name": "a.png",
               "description": null
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -11634,6 +11649,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "url": {
                 "$queryJson": {
@@ -11643,8 +11659,7 @@
                   }
                 }
               }
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -11953,10 +11968,10 @@
           },
           "save": "removed",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "content.status": "removed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -12163,6 +12178,7 @@
           },
           "save": "uploaded",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "visibility": "public",
               "folderId": {
@@ -12172,8 +12188,7 @@
                 "$ref": "presets.uploadPresets.0.id"
               },
               "content.status": "stored"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -12211,11 +12226,11 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "visibility": "public",
               "content.status": "removed"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -12235,10 +12250,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "visibility": "public"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -12427,10 +12442,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.pendingReview": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -12447,12 +12462,12 @@
           },
           "save": "sampled",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "allowed",
               "classification.moderation.pendingReview.reason": "sampled",
               "classification.moderation.pendingReview.uncertainCategories": []
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -12463,12 +12478,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.pendingReview.requestedAt": {
                 "$ref": "sampled.classification.moderation.pendingReview.requestedAt"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -12485,14 +12500,14 @@
           },
           "save": "uncertain",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "limited",
               "classification.moderation.pendingReview.reason": "uncertain",
               "classification.moderation.pendingReview.uncertainCategories": [
                 "violence"
               ]
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -12512,10 +12527,10 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.pendingReview": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -12545,10 +12560,10 @@
             "note": "Reviewed"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.pendingReview.reason": "uncertain"
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -12579,6 +12594,22 @@
             "status": "allowed",
             "pendingReview": {
               "reason": "other"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "sdk/invalid-argument",
+              "status": null,
+              "kind": "invalid-argument"
+            }
+          }
+        },
+        {
+          "operation": "mock.buildDecision",
+          "args": {
+            "status": "allowed",
+            "pendingReview": {
+              "reason": "reported"
             }
           },
           "expect": {
@@ -12714,6 +12745,13 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
+            "operation": "assets.retrieveByExternalId"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
             "operation": "assets.listChildren"
           }
         },
@@ -12764,6 +12802,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "assets.decide"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "assets.requestReview"
           }
         },
         {
@@ -13079,10 +13124,10 @@
             "note": "Spam"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "blocked"
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -13104,10 +13149,10 @@
           },
           "save": "ensured",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "0.active": true
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13143,10 +13188,10 @@
             ]
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "0.active": false
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13158,11 +13203,11 @@
             "name": "Renamed"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "name": "Renamed",
               "active": false
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -13194,10 +13239,10 @@
             ]
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "uploadPresets.0.revision": 1
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13223,10 +13268,10 @@
             ]
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "uploadPresets.0.revision": 1
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -13751,12 +13796,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13769,12 +13814,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13787,12 +13832,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13805,12 +13850,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13823,12 +13868,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13841,12 +13886,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13859,12 +13904,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13877,12 +13922,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13895,12 +13940,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13913,12 +13958,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13931,12 +13976,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13949,12 +13994,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13967,12 +14012,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -13985,12 +14030,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14003,12 +14048,12 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "id": {
                 "$id": "asset"
               }
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -14246,6 +14291,7 @@
           },
           "save": "kept",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "allowed",
               "classification.ocr": {
@@ -14290,8 +14336,7 @@
                 "type": "string",
                 "content": "Community offer example.com/offer"
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14313,6 +14358,7 @@
           },
           "save": "unkept",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.ocr": {
                 "status": "evaluated",
@@ -14329,8 +14375,7 @@
                 ]
               },
               "content.extractedText": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14352,13 +14397,13 @@
           },
           "save": "off",
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "allowed",
               "classification.ocr": null,
               "classification.linkDetection": null,
               "content.extractedText": null
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -14427,6 +14472,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "allowed",
               "classification.personDetection": {
@@ -14461,8 +14507,7 @@
                   }
                 ]
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14482,6 +14527,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.personDetection": null,
               "classification.faceDetection": {
@@ -14498,8 +14544,7 @@
                   }
                 ]
               }
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14512,11 +14557,11 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.personDetection": null,
               "classification.faceDetection": null
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14539,6 +14584,7 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "classification.personDetection": {
                 "status": "evaluated",
@@ -14548,8 +14594,7 @@
                 "status": "evaluated",
                 "faces": []
               }
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -14565,11 +14610,11 @@
             "url": "https://example.com/photos/Cat.JPG?size=large#top"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "type": "image",
               "externalUrl": "https://example.com/photos/Cat.JPG?size=large#top"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14579,11 +14624,11 @@
             "url": "https://example.com/files/report.pdf"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "type": "multimedia-document",
               "externalUrl": "https://example.com/files/report.pdf"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14593,11 +14638,11 @@
             "url": "https://example.com/clips/intro.mp4"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "type": "video",
               "externalUrl": "https://example.com/clips/intro.mp4"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14607,11 +14652,11 @@
             "url": "https://example.com/sounds/theme.flac"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "type": "audio",
               "externalUrl": "https://example.com/sounds/theme.flac"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14621,11 +14666,11 @@
             "url": "https://example.com/notes/readme.md"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "type": "plaintext-document",
               "externalUrl": "https://example.com/notes/readme.md"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14635,11 +14680,11 @@
             "url": "https://example.com/posts/9"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "type": "website",
               "externalUrl": "https://example.com/posts/9"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14649,11 +14694,11 @@
             "url": "https://example.com/index.html"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "type": "website",
               "externalUrl": "https://example.com/index.html"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14663,11 +14708,11 @@
             "url": "https://example.com/archive.zip"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "type": "website",
               "externalUrl": "https://example.com/archive.zip"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14677,11 +14722,11 @@
             "url": "https://example.com/page?file=photo.png"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "type": "website",
               "externalUrl": "https://example.com/page?file=photo.png"
-            },
-            "httpStatus": 200
+            }
           }
         },
         {
@@ -14691,11 +14736,11 @@
             "url": "https://example.com/images.png/"
           },
           "expect": {
+            "httpStatus": 200,
             "result": {
               "type": "website",
               "externalUrl": "https://example.com/images.png/"
-            },
-            "httpStatus": 200
+            }
           }
         }
       ]
@@ -14787,6 +14832,1364 @@
           },
           "expect": {
             "httpStatus": 200
+          }
+        }
+      ]
+    },
+    {
+      "name": "assets.retrieveByExternalId returns the asset with that external ID, whatever characters it holds",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "post.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "externalId": "post/1 ✓?#"
+          },
+          "save": "post",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.retrieveByExternalId",
+          "args": {
+            "externalId": "post/1 ✓?#"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "post.id"
+              },
+              "externalId": "post/1 ✓?#"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "again.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "externalId": "post/1 ✓?#"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/duplicate-external-id",
+              "status": 409,
+              "details": {
+                "assetId": {
+                  "$ref": "post.id"
+                }
+              },
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieveByExternalId",
+          "args": {
+            "externalId": "post/1"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "assets.requestReview queues a reported review once and records asset.review-requested",
+      "mock": {
+        "moderate": {
+          "byName": {
+            "sampled.png": {
+              "status": "allowed",
+              "pendingReview": {
+                "reason": "sampled"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "post.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "post",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {},
+          "save": "start",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "post.id"
+            },
+            "note": "  Reported as spam  "
+          },
+          "save": "review",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "id": {
+                "$id": "rev"
+              },
+              "assetId": {
+                "$ref": "post.id"
+              },
+              "reason": "reported",
+              "status": "pending",
+              "note": "Reported as spam"
+            }
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "post.id"
+            },
+            "note": "Another report"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "sameAs": "review"
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "post.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.moderation.pendingReview": {
+                "requestedAt": {
+                  "$ref": "review.createdAt"
+                },
+                "reason": "reported",
+                "uncertainCategories": []
+              }
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "start.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.type": "asset.review-requested",
+              "items.0.severity": "low",
+              "items.0.assetId": {
+                "$ref": "post.id"
+              },
+              "items.0.actor": {
+                "type": "api-key",
+                "id": "key_mock0000000000000000"
+              },
+              "items.0.facts": [
+                {
+                  "key": "asset-name",
+                  "value": "post.png",
+                  "url": {
+                    "$concat": [
+                      "https://calmlens.com/go/asset/",
+                      {
+                        "$ref": "post.id"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "key": "asset-type",
+                  "value": "image"
+                },
+                {
+                  "key": "review-id",
+                  "value": {
+                    "$ref": "review.id"
+                  }
+                },
+                {
+                  "key": "automated-status",
+                  "value": "allowed"
+                },
+                {
+                  "key": "review-reason",
+                  "value": "reported"
+                },
+                {
+                  "key": "uncertain-categories",
+                  "value": []
+                },
+                {
+                  "key": "note",
+                  "value": "Reported as spam"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "operation": "mock.decide",
+          "args": {
+            "assetId": {
+              "$ref": "post.id"
+            },
+            "outcome": "blocked"
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "post.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "id": {
+                "$id": "rev"
+              },
+              "reason": "reported",
+              "note": null
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "start.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 3,
+              "items.1.type": "asset.blocked",
+              "items.2.type": "asset.review-requested",
+              "items.2.facts.3": {
+                "key": "automated-status",
+                "value": "blocked"
+              },
+              "items.2.facts.length": 6
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "sampled.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "sampled",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "sampled.id"
+            },
+            "note": "Reported"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$id": "rev"
+              },
+              "assetId": {
+                "$ref": "sampled.id"
+              },
+              "reason": "sampled",
+              "status": "pending",
+              "note": null,
+              "createdAt": {
+                "$ref": "sampled.classification.moderation.pendingReview.requestedAt"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "post.id"
+            },
+            "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "details": {
+                "issues": [
+                  {
+                    "path": "note",
+                    "code": "validation/too-big"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "post.id"
+            },
+            "note": "   "
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "details": {
+                "issues": [
+                  {
+                    "path": "note",
+                    "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "assets.requestReview refuses assets the review queue can't take",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "queued.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "queued",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "queued.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-reviewable",
+              "status": 409,
+              "details": {
+                "reason": "not-moderated"
+              },
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "unkept.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": false
+            }
+          },
+          "save": "unkept",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "unkept.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-reviewable",
+              "status": 409,
+              "details": {
+                "reason": "content-unavailable"
+              },
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "purged.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "purged",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "mock.decide",
+          "args": {
+            "assetId": {
+              "$ref": "purged.id"
+            },
+            "outcome": "purged"
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "purged.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-reviewable",
+              "status": 409,
+              "details": {
+                "reason": "content-unavailable"
+              },
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": "asset_00000000000000000000"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "decisions, hash list entries and review requests replay their Idempotency-Key, as uploads do",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "a.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "a",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.decide",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "decision": "blocked",
+            "note": "Spam"
+          },
+          "requestOptions": {
+            "idempotencyKey": "decide-1"
+          },
+          "save": "decided",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "blocked",
+              "classification.moderation.manualReviews.0.decidedBy": {
+                "type": "api-key",
+                "id": "key_mock0000000000000000"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.decide",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "decision": "blocked",
+            "note": "Spam"
+          },
+          "requestOptions": {
+            "idempotencyKey": "decide-1"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "sameAs": "decided"
+          }
+        },
+        {
+          "operation": "assets.decide",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "decision": "blocked",
+            "note": "Spam"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/decision-unchanged",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.decide",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "decision": "allowed",
+            "note": "Fine"
+          },
+          "requestOptions": {
+            "idempotencyKey": "decide-1"
+          },
+          "expect": {
+            "error": {
+              "code": "idempotency/key-reused",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "hashLists.create",
+          "args": {
+            "name": "Removed images",
+            "action": "block"
+          },
+          "save": "list",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "hashLists.addEntry",
+          "args": {
+            "hashListId": {
+              "$ref": "list.id"
+            },
+            "hash": "abababababababababababababababababababababababababababababababab"
+          },
+          "requestOptions": {
+            "idempotencyKey": "entry-1"
+          },
+          "save": "entry",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "hashLists.addEntry",
+          "args": {
+            "hashListId": {
+              "$ref": "list.id"
+            },
+            "hash": "abababababababababababababababababababababababababababababababab"
+          },
+          "requestOptions": {
+            "idempotencyKey": "entry-1"
+          },
+          "expect": {
+            "httpStatus": 201,
+            "sameAs": "entry"
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "note": "Reported"
+          },
+          "requestOptions": {
+            "idempotencyKey": "report-1"
+          },
+          "save": "report",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "note": "Reported"
+          },
+          "requestOptions": {
+            "idempotencyKey": "report-1"
+          },
+          "expect": {
+            "httpStatus": 201,
+            "sameAs": "report"
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "note": "Reported"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "sameAs": "report"
+          }
+        },
+        {
+          "operation": "folders.create",
+          "args": {
+            "name": "Inbox"
+          },
+          "requestOptions": {
+            "idempotencyKey": "folder-1"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "folders.create",
+          "args": {
+            "name": "Inbox"
+          },
+          "requestOptions": {
+            "idempotencyKey": "folder-1"
+          },
+          "expect": {
+            "error": {
+              "code": "folder/duplicate-name",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "injected failures repeat for times requests, or for every request until cleared",
+      "mock": {
+        "maxRetries": 2
+      },
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "a.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "a",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "mock.clearRequests"
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "assets.retrieve",
+            "times": 3
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "sdk/transport-error",
+              "status": null,
+              "kind": "connection"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "server/internal-error",
+            "times": 2
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "mock.requests",
+          "expect": {
+            "result": {
+              "length": 7,
+              "0.status": null,
+              "2.status": null,
+              "3.status": 200,
+              "4.status": 500,
+              "5.status": 500,
+              "6.status": 200
+            }
+          }
+        },
+        {
+          "operation": "mock.failRequests",
+          "args": {
+            "failure": "timeout",
+            "operation": "assets.list"
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {},
+          "repeat": 2,
+          "expect": {
+            "error": {
+              "code": "sdk/timeout",
+              "status": null,
+              "kind": "timeout"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "mock.clearFailures"
+        },
+        {
+          "operation": "assets.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1
+            }
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "times": 0
+          },
+          "expect": {
+            "error": {
+              "code": "sdk/invalid-argument",
+              "status": null,
+              "kind": "invalid-argument"
+            }
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "times": 1.5
+          },
+          "expect": {
+            "error": {
+              "code": "sdk/invalid-argument",
+              "status": null,
+              "kind": "invalid-argument"
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a URL upload reads a served URL's content and is typed by its content type",
+      "mock": {
+        "moderate": {}
+      },
+      "steps": [
+        {
+          "operation": "mock.serveUrl",
+          "args": {
+            "url": "https://example.test/photo",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "photo",
+            "url": "https://example.test/photo",
+            "processingOptions": {
+              "retainContent": true
+            },
+            "visibility": "public"
+          },
+          "save": "photo",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "type": "image",
+              "externalUrl": "https://example.test/photo",
+              "content.status": "stored",
+              "content.format": "image/png",
+              "content.sizeInBytes": 5,
+              "classification.moderation.decision": "allowed"
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "photo.id"
+            },
+            "resource": "original"
+          },
+          "expect": {
+            "cdn": {
+              "status": 200,
+              "body": "hello"
+            }
+          }
+        },
+        {
+          "operation": "mock.moderateCalls",
+          "expect": {
+            "result": {
+              "0.name": "photo",
+              "0.bytesBase64": "aGVsbG8="
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "listed",
+            "url": "https://example.test/listed.png"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "type": "image",
+              "content.format": null,
+              "content.sizeInBytes": null
+            }
+          }
+        },
+        {
+          "operation": "mock.serveUrl",
+          "args": {
+            "url": "https://example.test/page.png",
+            "content": {
+              "base64": "PHA+aGk8L3A+",
+              "type": "text/html; charset=utf-8"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "page",
+            "url": "https://example.test/page.png"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "type": "website",
+              "content.format": null,
+              "content.sizeInBytes": null
+            }
+          }
+        },
+        {
+          "operation": "mock.moderateCalls",
+          "expect": {
+            "result": {
+              "length": 3,
+              "1.bytesBase64": null,
+              "2.name": "page",
+              "2.bytesBase64": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an image with the bytes of a hash-listed image takes its list's action, with source hash-list",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "original.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "original",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "content.perceptualHash": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+              "content.perceptualHashQuality": 100
+            }
+          }
+        },
+        {
+          "operation": "hashLists.create",
+          "args": {
+            "name": "Removed images",
+            "action": "block"
+          },
+          "save": "blockList",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "hashLists.addEntry",
+          "args": {
+            "hashListId": {
+              "$ref": "blockList.id"
+            },
+            "assetId": {
+              "$ref": "original.id"
+            }
+          },
+          "save": "entry",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "hash": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+              "quality": 100,
+              "assetId": {
+                "$ref": "original.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {},
+          "save": "start",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "copy.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "copy",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "blocked",
+              "classification.moderation.automatedStatus": "blocked",
+              "classification.moderation.source": "hash-list",
+              "classification.moderation.flaggedCategories": [],
+              "classification.moderation.raw.hashMatches": [
+                {
+                  "source": "hash-list",
+                  "hashListId": {
+                    "$ref": "blockList.id"
+                  },
+                  "hashListEntryId": {
+                    "$ref": "entry.id"
+                  },
+                  "distance": 0,
+                  "action": "block"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "start.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 4,
+              "items.0.type": "asset.uploaded",
+              "items.1.type": "asset.classified",
+              "items.1.facts.1": {
+                "key": "moderation-status",
+                "value": "blocked"
+              },
+              "items.2.type": "asset.blocked",
+              "items.3.type": "asset.hash-matched",
+              "items.3.severity": "high",
+              "items.3.actor": {
+                "type": "automated",
+                "id": null
+              },
+              "items.3.facts": [
+                {
+                  "key": "hash-list-id",
+                  "value": {
+                    "$ref": "blockList.id"
+                  }
+                },
+                {
+                  "key": "hash-list-name",
+                  "value": "Removed images",
+                  "url": {
+                    "$concat": [
+                      "https://calmlens.com/go/hash-list/",
+                      {
+                        "$ref": "blockList.id"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "key": "distance",
+                  "value": 0
+                },
+                {
+                  "key": "match-action",
+                  "value": "block"
+                },
+                {
+                  "key": "asset-type",
+                  "value": "image"
+                },
+                {
+                  "key": "asset-name",
+                  "value": "copy.png",
+                  "url": {
+                    "$concat": [
+                      "https://calmlens.com/go/asset/",
+                      {
+                        "$ref": "copy.id"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "other.png",
+            "content": {
+              "base64": "b3RoZXI=",
+              "type": "image/png"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.moderation.source": "policy",
+              "classification.moderation.raw.hashMatches": []
+            }
+          }
+        },
+        {
+          "operation": "hashLists.create",
+          "args": {
+            "name": "Watched images",
+            "action": "flag"
+          },
+          "save": "flagList",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "hashLists.addEntry",
+          "args": {
+            "hashListId": {
+              "$ref": "flagList.id"
+            },
+            "hash": "80adc17f4177175afa07b61686a3362867ba3bdea792c2dc7cd840615787de95"
+          },
+          "save": "flagEntry",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "hashLists.addEntry",
+          "args": {
+            "hashListId": {
+              "$ref": "blockList.id"
+            },
+            "hash": "4acfccfbec10ea281d05f277395d47f77e1f7bf653b0bbfde40893ec2db60068",
+            "quality": 40
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "watched.png",
+            "content": {
+              "base64": "d2F0Y2hlZA==",
+              "type": "image/png"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.moderation.source": "policy",
+              "classification.moderation.raw.hashMatches": [
+                {
+                  "source": "hash-list",
+                  "hashListId": {
+                    "$ref": "flagList.id"
+                  },
+                  "hashListEntryId": {
+                    "$ref": "flagEntry.id"
+                  },
+                  "distance": 0,
+                  "action": "flag"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "faint.png",
+            "content": {
+              "base64": "ZmFpbnQ=",
+              "type": "image/png"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.moderation.raw.hashMatches": []
+            }
+          }
+        },
+        {
+          "operation": "hashLists.addEntry",
+          "args": {
+            "hashListId": {
+              "$ref": "flagList.id"
+            },
+            "hash": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+          },
+          "save": "flagCopy",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "copy2.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "blocked",
+              "classification.moderation.raw.hashMatches.length": 2,
+              "classification.moderation.raw.hashMatches.0.action": "block",
+              "classification.moderation.raw.hashMatches.1.hashListEntryId": {
+                "$ref": "flagCopy.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "hello"
+          },
+          "save": "note",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "content.perceptualHash": null
+            }
+          }
+        },
+        {
+          "operation": "hashLists.addEntry",
+          "args": {
+            "hashListId": {
+              "$ref": "blockList.id"
+            },
+            "assetId": {
+              "$ref": "note.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "hash-list/asset-not-hashed",
+              "status": 409,
+              "kind": "conflict"
+            }
           }
         }
       ]

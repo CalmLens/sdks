@@ -27,7 +27,9 @@ final class OptionKeys
         'assets.listTimeline' => ['assetId', 'cursor', 'pageSize'],
         'assets.move' => ['assetId', 'folderId'],
         'assets.removeContent' => ['assetId'],
+        'assets.requestReview' => ['assetId', 'note'],
         'assets.retrieve' => ['assetId'],
+        'assets.retrieveByExternalId' => ['externalId'],
         'assets.retry' => ['assetId'],
         'assets.search' => ['mode', 'pageSize', 'query'],
         'assets.update' => ['assetId', 'description', 'externalId', 'externalUrl', 'metadata', 'name', 'tags', 'visibility'],
@@ -104,4 +106,7 @@ final class OptionKeys
         'lenses.update' => ['description', 'transform'],
         'text.classify' => ['authorId', 'context', 'description', 'externalId', 'folderId', 'metadata', 'processingOptions', 'tags', 'uploadPresetId', 'visibility'],
     ];
+
+    /** The camelCase request options every method takes in `requestOptions`. */
+    public const REQUEST_OPTIONS = ['deadlineMs', 'extraBody', 'extraQuery', 'headers', 'idempotencyKey', 'maxRetries', 'signal', 'timeoutMs'];
 }

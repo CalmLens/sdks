@@ -1521,6 +1521,160 @@
     }
   },
   {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "rendered": null,
+        "hls": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "manualReviews": [],
+          "automatedStatus": null,
+          "source": null,
+          "policy": null,
+          "pendingReview": null,
+          "rule": null,
+          "explanationComplete": null,
+          "categories": null,
+          "raw": null,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": [],
+      "tags": [],
+      "visibility": "public",
+      "eventSequence": 0
+    }
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "a/b?c#d %e ✓"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/a%2Fb%3Fc%23d%20%25e%20%E2%9C%93",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "rendered": null,
+        "hls": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "manualReviews": [],
+          "automatedStatus": null,
+          "source": null,
+          "policy": null,
+          "pendingReview": null,
+          "rule": null,
+          "explanationComplete": null,
+          "categories": null,
+          "raw": null,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": [],
+      "tags": [],
+      "visibility": "public",
+      "eventSequence": 0
+    }
+  },
+  {
     "operation": "assets.listChildren",
     "options": {
       "assetId": "x/children",
@@ -2332,6 +2486,49 @@
       "tags": [],
       "visibility": "public",
       "eventSequence": 0
+    }
+  },
+  {
+    "operation": "assets.requestReview",
+    "options": {
+      "assetId": "asset-1",
+      "note": "Reported by a member"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/assets/asset-1/review-requests",
+      "query": {},
+      "body": {
+        "note": "Reported by a member"
+      }
+    },
+    "response": {
+      "id": "rev_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "assetId": "asset-1",
+      "reason": "reported",
+      "status": "pending",
+      "note": "Reported by a member",
+      "createdAt": 1760000000000
+    }
+  },
+  {
+    "operation": "assets.requestReview",
+    "options": {
+      "assetId": "asset-1"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/assets/asset-1/review-requests",
+      "query": {},
+      "body": {}
+    },
+    "response": {
+      "id": "rev_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "assetId": "asset-1",
+      "reason": "reported",
+      "status": "pending",
+      "note": "Reported by a member",
+      "createdAt": 1760000000000
     }
   },
   {
@@ -6585,7 +6782,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -6992,7 +7189,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "harassment"
             ]
@@ -7399,7 +7596,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "hate"
             ]
@@ -7806,7 +8003,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -9027,7 +9224,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "sexual"
             ]
@@ -9434,7 +9631,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "violence"
             ]
@@ -9841,7 +10038,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -10248,7 +10445,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "harassment"
             ]
@@ -11965,7 +12162,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -12392,7 +12589,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "harassment"
             ]
@@ -12819,7 +13016,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "hate"
             ]
@@ -13246,7 +13443,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -14527,7 +14724,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "sexual"
             ]
@@ -14954,7 +15151,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "violence"
             ]
@@ -15381,7 +15578,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -15808,7 +16005,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "harassment"
             ]
@@ -17573,7 +17770,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -18019,7 +18216,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "harassment"
             ]
@@ -18465,7 +18662,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "hate"
             ]
@@ -18911,7 +19108,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -20249,7 +20446,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "sexual"
             ]
@@ -20695,7 +20892,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "violence"
             ]
@@ -21141,7 +21338,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -21587,7 +21784,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "harassment"
             ]
@@ -23431,7 +23628,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -23897,7 +24094,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "harassment"
             ]
@@ -24363,7 +24560,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "hate"
             ]
@@ -24829,7 +25026,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -26227,7 +26424,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "sexual"
             ]
@@ -26693,7 +26890,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "violence"
             ]
@@ -27159,7 +27356,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -27625,7 +27822,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "harassment"
             ]
@@ -29358,7 +29555,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "sampled",
+                  "reason": "reported",
                   "uncertainCategories": [
                     "self-harm"
                   ]
@@ -29783,7 +29980,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "uncertain",
+                  "reason": "sampled",
                   "uncertainCategories": [
                     "harassment"
                   ]
@@ -30208,7 +30405,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "sampled",
+                  "reason": "uncertain",
                   "uncertainCategories": [
                     "hate"
                   ]
@@ -30633,7 +30830,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "uncertain",
+                  "reason": "reported",
                   "uncertainCategories": [
                     "criminal-activity"
                   ]
@@ -31908,7 +32105,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "sampled",
+                  "reason": "reported",
                   "uncertainCategories": [
                     "sexual"
                   ]
@@ -32333,7 +32530,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "uncertain",
+                  "reason": "sampled",
                   "uncertainCategories": [
                     "violence"
                   ]
@@ -32758,7 +32955,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "sampled",
+                  "reason": "uncertain",
                   "uncertainCategories": [
                     "self-harm"
                   ]
@@ -33183,7 +33380,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "uncertain",
+                  "reason": "reported",
                   "uncertainCategories": [
                     "harassment"
                   ]
@@ -34863,7 +35060,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "reported",
                 "uncertainCategories": [
                   "self-harm"
                 ]
@@ -35280,7 +35477,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "sampled",
                 "uncertainCategories": [
                   "harassment"
                 ]
@@ -35697,7 +35894,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "uncertain",
                 "uncertainCategories": [
                   "hate"
                 ]
@@ -36114,7 +36311,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "reported",
                 "uncertainCategories": [
                   "criminal-activity"
                 ]
@@ -37365,7 +37562,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "reported",
                 "uncertainCategories": [
                   "sexual"
                 ]
@@ -37782,7 +37979,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "sampled",
                 "uncertainCategories": [
                   "violence"
                 ]
@@ -38199,7 +38396,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "uncertain",
                 "uncertainCategories": [
                   "self-harm"
                 ]
@@ -38616,7 +38813,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "reported",
                 "uncertainCategories": [
                   "harassment"
                 ]
@@ -40281,7 +40478,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "reported",
                 "uncertainCategories": [
                   "self-harm"
                 ]
@@ -40697,7 +40894,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "sampled",
                 "uncertainCategories": [
                   "harassment"
                 ]
@@ -41113,7 +41310,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "uncertain",
                 "uncertainCategories": [
                   "hate"
                 ]
@@ -41529,7 +41726,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "reported",
                 "uncertainCategories": [
                   "criminal-activity"
                 ]
@@ -42777,7 +42974,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "reported",
                 "uncertainCategories": [
                   "sexual"
                 ]
@@ -43193,7 +43390,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "sampled",
                 "uncertainCategories": [
                   "violence"
                 ]
@@ -43609,7 +43806,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "uncertain",
                 "uncertainCategories": [
                   "self-harm"
                 ]
@@ -44025,7 +44222,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "reported",
                 "uncertainCategories": [
                   "harassment"
                 ]
@@ -44759,6 +44956,5297 @@
       ],
       "nextCursor": "example",
       "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "image",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "public",
+      "upload": {
+        "status": "uploading",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "queued",
+        "failureReason": "file-too-large",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "allowed",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "allowed",
+              "note": "example",
+              "decidedBy": {
+                "type": "user",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "allowed",
+          "source": "policy",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "general-community",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "sampled",
+            "uncertainCategories": [
+              "sexual"
+            ]
+          },
+          "explanationComplete": true,
+          "categories": {
+            "sexual": {
+              "score": 0.5,
+              "action": "allow",
+              "settings": {
+                "action": "allow",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "allow"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "allow"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "sexual"
+          ],
+          "regions": [
+            {
+              "region": "DE",
+              "status": "limited",
+              "rule": "example",
+              "category": "sexual"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "flag"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          },
+          "rule": null
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "qr-code"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "temporary",
+        "removalReason": "policy",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "image",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "preparing",
+          "reason": "allowance-used",
+          "renditions": [
+            {
+              "kind": "video",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "video",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "private",
+      "upload": {
+        "status": "completed",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "processing",
+        "failureReason": "duration-limit",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "limited",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "limited",
+              "note": "example",
+              "decidedBy": {
+                "type": "api-key",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "limited",
+          "source": "children",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "children-platform",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "uncertain",
+            "uncertainCategories": [
+              "violence"
+            ]
+          },
+          "explanationComplete": true,
+          "categories": {
+            "violence": {
+              "score": 0.5,
+              "action": "limit",
+              "settings": {
+                "action": "limit",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "limit"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "limit"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "violence"
+          ],
+          "regions": [
+            {
+              "region": "AT",
+              "status": "age-restricted",
+              "rule": "example",
+              "category": "violence"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "block"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          },
+          "rule": null
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "text"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "stored",
+        "removalReason": "retention",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "pdf",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "ready",
+          "reason": "billing-required",
+          "renditions": [
+            {
+              "kind": "audio",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "audio",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "public",
+      "upload": {
+        "status": "uploading",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "completed",
+        "failureReason": "resolution-limit",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "age-restricted",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "age-restricted",
+              "note": "example",
+              "decidedBy": {
+                "type": "user",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "age-restricted",
+          "source": "hash-list",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "education-support",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "reported",
+            "uncertainCategories": [
+              "self-harm"
+            ]
+          },
+          "explanationComplete": true,
+          "categories": {
+            "self-harm": {
+              "score": 0.5,
+              "action": "age-restrict",
+              "settings": {
+                "action": "age-restrict",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "age-restrict"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "age-restrict"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "self-harm"
+          ],
+          "regions": [
+            {
+              "region": "FR",
+              "status": "blocked",
+              "rule": "example",
+              "category": "self-harm"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "flag"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          },
+          "rule": null
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "qr-code"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "removed",
+        "removalReason": "requested",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "video",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "unavailable",
+          "reason": "spend-limit",
+          "renditions": [
+            {
+              "kind": "video",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "plaintext-document",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "private",
+      "upload": {
+        "status": "completed",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "failed",
+        "failureReason": "unsupported-format",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "blocked",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "blocked",
+              "note": "example",
+              "decidedBy": {
+                "type": "api-key",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "blocked",
+          "source": "mandatory-rule",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "wholesome-community",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "sampled",
+            "uncertainCategories": [
+              "harassment"
+            ]
+          },
+          "rule": "example",
+          "explanationComplete": true,
+          "categories": {
+            "harassment": {
+              "score": 0.5,
+              "action": "block",
+              "settings": {
+                "action": "block",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "block"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "block"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "harassment"
+          ],
+          "regions": [
+            {
+              "region": "GB",
+              "status": "purged",
+              "rule": "example",
+              "category": "harassment"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "block"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          }
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "text"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "temporary",
+        "removalReason": "parent-removed",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "audio",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "preparing",
+          "reason": "processing-failed",
+          "renditions": [
+            {
+              "kind": "audio",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "multimedia-document",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "public",
+      "upload": {
+        "status": "uploading",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "queued",
+        "failureReason": "undecodable-content",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "purged",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "purged",
+              "note": "example",
+              "decidedBy": {
+                "type": "user",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "purged",
+          "source": "policy",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "general-community",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "uncertain",
+            "uncertainCategories": [
+              "hate"
+            ]
+          },
+          "explanationComplete": true,
+          "categories": {
+            "hate": {
+              "score": 0.5,
+              "action": "purge",
+              "settings": {
+                "action": "purge",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "purge"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "purge"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "hate"
+          ],
+          "regions": [
+            {
+              "region": "EU",
+              "status": "limited",
+              "rule": "example",
+              "category": "hate"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "flag"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          },
+          "rule": null
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "qr-code"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "stored",
+        "removalReason": "disposed",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "image",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "ready",
+          "reason": "content-not-kept",
+          "renditions": [
+            {
+              "kind": "video",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "website",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "private",
+      "upload": {
+        "status": "completed",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "processing",
+        "failureReason": "multiple-tracks",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "allowed",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "allowed",
+              "note": "example",
+              "decidedBy": {
+                "type": "api-key",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "allowed",
+          "source": "children",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "children-platform",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "reported",
+            "uncertainCategories": [
+              "criminal-activity"
+            ]
+          },
+          "explanationComplete": true,
+          "categories": {
+            "criminal-activity": {
+              "score": 0.5,
+              "action": "allow",
+              "settings": {
+                "action": "allow",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "allow"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "allow"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "criminal-activity"
+          ],
+          "regions": [
+            {
+              "region": "AU",
+              "status": "age-restricted",
+              "rule": "example",
+              "category": "criminal-activity"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "block"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          },
+          "rule": null
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "text"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "removed",
+        "removalReason": "policy",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "pdf",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "unavailable",
+          "reason": "allowance-used",
+          "renditions": [
+            {
+              "kind": "audio",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "file",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "public",
+      "upload": {
+        "status": "uploading",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "completed",
+        "failureReason": "type-mismatch",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "limited",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "limited",
+              "note": "example",
+              "decidedBy": {
+                "type": "user",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "limited",
+          "source": "hash-list",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "education-support",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "sampled",
+            "uncertainCategories": [
+              "personal-information"
+            ]
+          },
+          "explanationComplete": true,
+          "categories": {
+            "personal-information": {
+              "score": 0.5,
+              "action": "limit",
+              "settings": {
+                "action": "limit",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "limit"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "limit"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "personal-information"
+          ],
+          "regions": [
+            {
+              "region": "BR",
+              "status": "blocked",
+              "rule": "example",
+              "category": "personal-information"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "flag"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          },
+          "rule": null
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "qr-code"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "temporary",
+        "removalReason": "retention",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "video",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "preparing",
+          "reason": "billing-required",
+          "renditions": [
+            {
+              "kind": "video",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "image",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "private",
+      "upload": {
+        "status": "completed",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "failed",
+        "failureReason": "free-uploads-exhausted",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "age-restricted",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "age-restricted",
+              "note": "example",
+              "decidedBy": {
+                "type": "api-key",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "age-restricted",
+          "source": "mandatory-rule",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "wholesome-community",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "uncertain",
+            "uncertainCategories": [
+              "profanity"
+            ]
+          },
+          "rule": "example",
+          "explanationComplete": true,
+          "categories": {
+            "profanity": {
+              "score": 0.5,
+              "action": "age-restrict",
+              "settings": {
+                "action": "age-restrict",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "age-restrict"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "age-restrict"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "profanity"
+          ],
+          "regions": [
+            {
+              "region": "DE",
+              "status": "purged",
+              "rule": "example",
+              "category": "profanity"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "block"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          }
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "text"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "stored",
+        "removalReason": "requested",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "audio",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "ready",
+          "reason": "spend-limit",
+          "renditions": [
+            {
+              "kind": "audio",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "video",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "public",
+      "upload": {
+        "status": "uploading",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "queued",
+        "failureReason": "media-limit",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "blocked",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "blocked",
+              "note": "example",
+              "decidedBy": {
+                "type": "user",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "blocked",
+          "source": "policy",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "general-community",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "reported",
+            "uncertainCategories": [
+              "sexual"
+            ]
+          },
+          "explanationComplete": true,
+          "categories": {
+            "sexual": {
+              "score": 0.5,
+              "action": "block",
+              "settings": {
+                "action": "block",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "block"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "block"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "sexual"
+          ],
+          "regions": [
+            {
+              "region": "AT",
+              "status": "limited",
+              "rule": "example",
+              "category": "sexual"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "likely"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "flag"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          },
+          "rule": null
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "qr-code"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "removed",
+        "removalReason": "parent-removed",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "image",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "unavailable",
+          "reason": "processing-failed",
+          "renditions": [
+            {
+              "kind": "video",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "audio",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "private",
+      "upload": {
+        "status": "completed",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "processing",
+        "failureReason": "uploads-paused",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "purged",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "purged",
+              "note": "example",
+              "decidedBy": {
+                "type": "api-key",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "purged",
+          "source": "children",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "children-platform",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "sampled",
+            "uncertainCategories": [
+              "violence"
+            ]
+          },
+          "explanationComplete": true,
+          "categories": {
+            "violence": {
+              "score": 0.5,
+              "action": "purge",
+              "settings": {
+                "action": "purge",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "purge"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "purge"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "violence"
+          ],
+          "regions": [
+            {
+              "region": "FR",
+              "status": "age-restricted",
+              "rule": "example",
+              "category": "violence"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "very-likely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-likely"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "block"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          },
+          "rule": null
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "text"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "temporary",
+        "removalReason": "disposed",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "pdf",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "preparing",
+          "reason": "content-not-kept",
+          "renditions": [
+            {
+              "kind": "audio",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "plaintext-document",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "public",
+      "upload": {
+        "status": "uploading",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "completed",
+        "failureReason": "too-many-items",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "allowed",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "allowed",
+              "note": "example",
+              "decidedBy": {
+                "type": "user",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "allowed",
+          "source": "hash-list",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "education-support",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "uncertain",
+            "uncertainCategories": [
+              "self-harm"
+            ]
+          },
+          "explanationComplete": true,
+          "categories": {
+            "self-harm": {
+              "score": 0.5,
+              "action": "allow",
+              "settings": {
+                "action": "allow",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "allow"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "allow"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "self-harm"
+          ],
+          "regions": [
+            {
+              "region": "GB",
+              "status": "blocked",
+              "rule": "example",
+              "category": "self-harm"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "very-unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "very-unlikely"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "flag"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          },
+          "rule": null
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "qr-code"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "stored",
+        "removalReason": "policy",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "video",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "ready",
+          "reason": "allowance-used",
+          "renditions": [
+            {
+              "kind": "video",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "multimedia-document",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "private",
+      "upload": {
+        "status": "completed",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "failed",
+        "failureReason": "website-unavailable",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "limited",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "limited",
+              "note": "example",
+              "decidedBy": {
+                "type": "api-key",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "limited",
+          "source": "mandatory-rule",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "wholesome-community",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "reported",
+            "uncertainCategories": [
+              "harassment"
+            ]
+          },
+          "rule": "example",
+          "explanationComplete": true,
+          "categories": {
+            "harassment": {
+              "score": 0.5,
+              "action": "limit",
+              "settings": {
+                "action": "limit",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "limit"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "limit"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "harassment"
+          ],
+          "regions": [
+            {
+              "region": "EU",
+              "status": "purged",
+              "rule": "example",
+              "category": "harassment"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "unlikely",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "unlikely"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "block"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          }
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "text"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "audio",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "unavailable",
+          "reason": "billing-required",
+          "renditions": [
+            {
+              "kind": "audio",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "post-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/post-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "type": "website",
+      "name": "example",
+      "description": "example",
+      "externalId": "example",
+      "externalUrl": "https://example.com/resource",
+      "authorId": "example",
+      "context": {
+        "items": [
+          {
+            "text": "example",
+            "authorId": "example"
+          }
+        ]
+      },
+      "parentPages": [
+        1
+      ],
+      "metadata": [
+        {
+          "id": "example",
+          "value": {
+            "example": "example"
+          }
+        }
+      ],
+      "tags": [
+        "example"
+      ],
+      "visibility": "public",
+      "upload": {
+        "status": "uploading",
+        "updatedAt": 1,
+        "partsReceived": 1
+      },
+      "classification": {
+        "status": "queued",
+        "failureReason": "processing-error",
+        "updatedAt": 1,
+        "completedAt": 1,
+        "progress": {
+          "completedSections": 1,
+          "totalSections": 1
+        },
+        "testInput": true,
+        "moderation": {
+          "decision": "age-restricted",
+          "manualReviews": [
+            {
+              "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+              "decision": "age-restricted",
+              "note": "example",
+              "decidedBy": {
+                "type": "user",
+                "id": "example"
+              },
+              "reviewedAt": 1,
+              "applied": true
+            }
+          ],
+          "automatedStatus": "age-restricted",
+          "source": "policy",
+          "policy": {
+            "id": "pol_2Wk7Rm4Xq9Lt3Vb8Np6C",
+            "revision": 1,
+            "preset": {
+              "id": "general-community",
+              "version": 1
+            }
+          },
+          "pendingReview": {
+            "requestedAt": 1,
+            "reason": "sampled",
+            "uncertainCategories": [
+              "hate"
+            ]
+          },
+          "explanationComplete": true,
+          "categories": {
+            "hate": {
+              "score": 0.5,
+              "action": "age-restrict",
+              "settings": {
+                "action": "age-restrict",
+                "allowances": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "age-restrict"
+                  }
+                ],
+                "restrictions": [
+                  {
+                    "name": "example",
+                    "when": [
+                      "sexual-pornographic-media"
+                    ],
+                    "action": "age-restrict"
+                  }
+                ]
+              },
+              "source": {
+                "kind": "allowance",
+                "indexes": [
+                  1
+                ],
+                "conditionScore": 0.5
+              }
+            }
+          },
+          "flaggedCategories": [
+            "hate"
+          ],
+          "regions": [
+            {
+              "region": "AU",
+              "status": "limited",
+              "rule": "example",
+              "category": "hate"
+            }
+          ],
+          "raw": {
+            "categories": {
+              "sexual": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "violence": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "self-harm": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "harassment": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "hate": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "criminal-activity": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "personal-information": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              },
+              "profanity": {
+                "status": "evaluated",
+                "likelihood": "possible",
+                "score": 0.5,
+                "qualifiers": {
+                  "sexual-pornographic-media": {
+                    "status": "evaluated",
+                    "someScore": 0.5,
+                    "allScore": 0.5,
+                    "likelihood": "possible"
+                  }
+                }
+              }
+            },
+            "hashMatches": [
+              {
+                "source": "hash-list",
+                "hashListId": "hl_5Xk3Rm9Lq2Vt8Wb4Np7C",
+                "hashListEntryId": "hle_8Qm4Xk2Rt9Lv3Wb7Np5C",
+                "distance": 1,
+                "action": "flag"
+              }
+            ]
+          },
+          "timeline": {
+            "segmentCount": 1
+          },
+          "rule": null
+        },
+        "ocr": {
+          "status": "evaluated",
+          "textRegions": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "personalInformation": true
+            }
+          ]
+        },
+        "personDetection": {
+          "status": "evaluated",
+          "people": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5
+            }
+          ]
+        },
+        "faceDetection": {
+          "status": "evaluated",
+          "faces": [
+            {
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              },
+              "confidence": 0.5,
+              "ageRange": {
+                "low": 1,
+                "high": 1
+              }
+            }
+          ]
+        },
+        "linkDetection": {
+          "status": "evaluated",
+          "qrCodes": [
+            {
+              "value": "example",
+              "box": {
+                "left": 1.5,
+                "top": 1.5,
+                "width": 1.5,
+                "height": 1.5
+              }
+            }
+          ],
+          "links": [
+            {
+              "url": "example",
+              "source": "qr-code"
+            }
+          ]
+        }
+      },
+      "content": {
+        "status": "temporary",
+        "removalReason": "requested",
+        "updatedAt": 1,
+        "safetyHold": {
+          "placedAt": 1,
+          "reason": "suspected-illegal-content",
+          "disposedAt": 1
+        },
+        "format": "example",
+        "extension": "example",
+        "sizeInBytes": 1,
+        "checksums": {
+          "md5": "example",
+          "sha1": "example",
+          "sha256": "example",
+          "sha384": "example",
+          "sha512": "example"
+        },
+        "width": 1,
+        "height": 1,
+        "durationSeconds": 1.5,
+        "pageCount": 1,
+        "perceptualHash": "example",
+        "perceptualHashQuality": 1,
+        "metadata": {
+          "capturedAt": "example",
+          "cameraMake": "example",
+          "cameraModel": "example",
+          "lensModel": "example",
+          "software": "example",
+          "creator": "example",
+          "copyright": "example",
+          "digitalSourceType": "example",
+          "containsLocation": true,
+          "location": {
+            "latitude": 1.5,
+            "longitude": 1.5
+          }
+        },
+        "extractedText": {
+          "type": "string",
+          "content": "example"
+        },
+        "rendered": {
+          "kind": "image",
+          "format": "example",
+          "width": 1,
+          "height": 1,
+          "peaks": [
+            0.5
+          ]
+        },
+        "hls": {
+          "status": "preparing",
+          "reason": "spend-limit",
+          "renditions": [
+            {
+              "kind": "video",
+              "width": 1,
+              "height": 1,
+              "bandwidth": 1,
+              "codecs": "example"
+            }
+          ]
+        },
+        "preview": {
+          "width": 1,
+          "height": 1,
+          "thumbhash": "example",
+          "averageColor": "example"
+        }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -45681,7 +51169,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -46093,7 +51581,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "harassment"
             ]
@@ -46505,7 +51993,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "hate"
             ]
@@ -46917,7 +52405,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -48153,7 +53641,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "sexual"
             ]
@@ -48565,7 +54053,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "violence"
             ]
@@ -48977,7 +54465,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -49389,7 +54877,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "harassment"
             ]
@@ -51672,7 +57160,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -52079,7 +57567,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "harassment"
             ]
@@ -52486,7 +57974,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "hate"
             ]
@@ -52893,7 +58381,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -54114,7 +59602,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "sexual"
             ]
@@ -54521,7 +60009,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "violence"
             ]
@@ -54928,7 +60416,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -55335,7 +60823,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "harassment"
             ]
@@ -56978,7 +62466,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -57390,7 +62878,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "harassment"
             ]
@@ -57802,7 +63290,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "hate"
             ]
@@ -58214,7 +63702,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -59450,7 +64938,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "sexual"
             ]
@@ -59862,7 +65350,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "violence"
             ]
@@ -60274,7 +65762,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -60686,7 +66174,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "harassment"
             ]
@@ -61412,6 +66900,78 @@
         }
       },
       "eventSequence": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.requestReview",
+    "options": {
+      "assetId": "asset-1",
+      "note": "Reported by a member"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/assets/asset-1/review-requests",
+      "query": {},
+      "body": {
+        "note": "Reported by a member"
+      }
+    },
+    "response": {
+      "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "reason": "sampled",
+      "status": "pending",
+      "note": "example",
+      "createdAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.requestReview",
+    "options": {
+      "assetId": "asset-1",
+      "note": "Reported by a member"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/assets/asset-1/review-requests",
+      "query": {},
+      "body": {
+        "note": "Reported by a member"
+      }
+    },
+    "response": {
+      "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "reason": "uncertain",
+      "status": "completed",
+      "note": "example",
+      "createdAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "assets.requestReview",
+    "options": {
+      "assetId": "asset-1",
+      "note": "Reported by a member"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/assets/asset-1/review-requests",
+      "query": {},
+      "body": {
+        "note": "Reported by a member"
+      }
+    },
+    "response": {
+      "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "reason": "reported",
+      "status": "pending",
+      "note": "example",
+      "createdAt": 1
     },
     "fullModel": true
   },
@@ -62319,7 +67879,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -62726,7 +68286,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "harassment"
             ]
@@ -63133,7 +68693,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "hate"
             ]
@@ -63540,7 +69100,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -64761,7 +70321,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "sexual"
             ]
@@ -65168,7 +70728,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "violence"
             ]
@@ -65575,7 +71135,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -65982,7 +71542,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "harassment"
             ]
@@ -67619,7 +73179,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -68029,7 +73589,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "harassment"
             ]
@@ -68439,7 +73999,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "hate"
             ]
@@ -68849,7 +74409,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -70079,7 +75639,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "sexual"
             ]
@@ -70489,7 +76049,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "violence"
             ]
@@ -70899,7 +76459,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -71309,7 +76869,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "harassment"
             ]
@@ -72995,7 +78555,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -73411,7 +78971,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "harassment"
             ]
@@ -73827,7 +79387,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "hate"
             ]
@@ -74243,7 +79803,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -75491,7 +81051,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "sexual"
             ]
@@ -75907,7 +81467,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "violence"
             ]
@@ -76323,7 +81883,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -76739,7 +82299,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "harassment"
             ]
@@ -98873,6 +104433,170 @@
     }
   },
   {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/example",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "rendered": null,
+        "hls": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "manualReviews": [],
+          "automatedStatus": null,
+          "source": null,
+          "policy": null,
+          "pendingReview": null,
+          "rule": null,
+          "explanationComplete": null,
+          "categories": null,
+          "raw": null,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": [],
+      "tags": [],
+      "visibility": "public",
+      "eventSequence": 0
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "externalId"
+      ]
+    }
+  },
+  {
+    "operation": "assets.retrieveByExternalId",
+    "options": {
+      "externalId": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/assets/by-external-id/example",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "rendered": null,
+        "hls": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "manualReviews": [],
+          "automatedStatus": null,
+          "source": null,
+          "policy": null,
+          "pendingReview": null,
+          "rule": null,
+          "explanationComplete": null,
+          "categories": null,
+          "raw": null,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": [],
+      "tags": [],
+      "visibility": "public",
+      "eventSequence": 0
+    },
+    "inputContract": {
+      "field": "externalId",
+      "location": "params"
+    }
+  },
+  {
     "operation": "folders.delete",
     "options": {
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
@@ -100686,6 +106410,86 @@
     },
     "inputContract": {
       "field": "confirmPurge",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "assets.requestReview",
+    "options": {
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/review-requests",
+      "query": {},
+      "body": {}
+    },
+    "response": {
+      "id": "rev_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "assetId": "asset-1",
+      "reason": "reported",
+      "status": "pending",
+      "note": "Reported by a member",
+      "createdAt": 1760000000000
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "assetId"
+      ]
+    }
+  },
+  {
+    "operation": "assets.requestReview",
+    "options": {
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "note": "Reported by a member"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/review-requests",
+      "query": {},
+      "body": {
+        "note": "Reported by a member"
+      }
+    },
+    "response": {
+      "id": "rev_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "assetId": "asset-1",
+      "reason": "reported",
+      "status": "pending",
+      "note": "Reported by a member",
+      "createdAt": 1760000000000
+    },
+    "inputContract": {
+      "field": "assetId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "assets.requestReview",
+    "options": {
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "note": "example"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4/review-requests",
+      "query": {},
+      "body": {
+        "note": "example"
+      }
+    },
+    "response": {
+      "id": "rev_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+      "assetId": "asset-1",
+      "reason": "reported",
+      "status": "pending",
+      "note": "Reported by a member",
+      "createdAt": 1760000000000
+    },
+    "inputContract": {
+      "field": "note",
       "location": "body"
     }
   },

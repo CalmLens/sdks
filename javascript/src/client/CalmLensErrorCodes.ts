@@ -68,6 +68,7 @@ export const API_ERROR_CODES = {
   ASSET_NOT_RETRYABLE: "asset/not-retryable",
   ASSET_CONTENT_UNAVAILABLE: "asset/content-unavailable",
   ASSET_CONTENT_PURGED: "asset/content-purged",
+  ASSET_NOT_REVIEWABLE: "asset/not-reviewable",
   SUPPORT_TICKET_NOT_FOUND: "support-ticket/not-found",
   DUPLICATE_EXTERNAL_ID: "asset/duplicate-external-id",
   FOLDER_NOT_FOUND: "folder/not-found",
@@ -395,6 +396,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "asset/content-purged": {
     status: 409,
     message: "This asset's content was purged, so it can only be blocked. Upload it again to have it moderated afresh.",
+  },
+  "asset/not-reviewable": {
+    status: 409,
+    message: "The human review queue can't take this asset. details.reason is `child-asset` for content extracted from another asset (report the uploaded asset instead), `not-moderated` while it has no moderation decision yet, or `content-unavailable` when its content is no longer stored.",
   },
   "support-ticket/not-found": {
     status: 404,

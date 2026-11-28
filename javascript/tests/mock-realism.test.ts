@@ -1,7 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { MIN_MULTIPART_UPLOAD_PART_BYTES } from "../src/contract/SharedConstants.js";
 import type { CalmLensError } from "../src/server";
-import { createMockApiKey, MockCalmLensServerClient, toWebhookEventPayload } from "../src/testing";
+import {
+  createMockApiKey,
+  MOCK_API_KEY_ID,
+  MockCalmLensServerClient,
+  toWebhookEventPayload,
+} from "../src/testing";
 
 const projectId = "proj_8fK2mQx7Lp4NvB3tRz9Y";
 
@@ -164,13 +169,13 @@ describe("MockCalmLensServerClient assets.decide", () => {
         id: expect.stringMatching(/^rev_/),
         decision: "blocked",
         note: "Spam",
-        decidedBy: { type: "api-key", id: null },
+        decidedBy: { type: "api-key", id: MOCK_API_KEY_ID },
         reviewedAt: expect.any(Number),
         applied: true,
       },
     ]);
     const [event] = (await client.events.list({ cursor: nextCursor })).items;
-    expect(event?.actor).toEqual({ type: "api-key", id: null });
+    expect(event?.actor).toEqual({ type: "api-key", id: MOCK_API_KEY_ID });
     expect(event?.facts).toEqual(
       expect.arrayContaining([
         { key: "reviewer-name", value: "An API key" },

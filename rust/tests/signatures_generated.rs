@@ -74,6 +74,7 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.assets().list_children(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","sort":"createdAt","cursor":"example"}"###, |options| { let _ = &options.cursor; });
     check(|options| async move { client.assets().list_children(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","sort":"createdAt","pageSize":1}"###, |options| { let _ = &options.page_size; });
     check(|options| async move { client.assets().list_children(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","sort":"createdAt"}"###, |options| { let _ = &options.sort; });
+    check(|options| async move { client.assets().retrieve_by_external_id(options).await }, r###"{"externalId":"example"}"###, |options| { let _ = &options.external_id; });
     check(|options| async move { client.folders().delete(options).await }, r###"{"folderId":"fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"}"###, |options| { let _ = &options.folder_id; });
     check(|options| async move { client.assets().update(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","description":null,"tags":[]}"###, |options| { let _ = &options.asset_id; });
     check(|options| async move { client.assets().update(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","description":null,"tags":[],"name":"example"}"###, |options| { let _ = &options.name; });
@@ -92,6 +93,8 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.assets().decide(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","decision":"purged","note":"Spam","confirmPurge":true}"###, |options| { let _ = &options.decision; });
     check(|options| async move { client.assets().decide(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","decision":"blocked","note":"example"}"###, |options| { let _ = &options.note; });
     check(|options| async move { client.assets().decide(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","decision":"purged","note":"Spam","confirmPurge":true}"###, |options| { let _ = &options.confirm_purge; });
+    check(|options| async move { client.assets().request_review(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","note":"Reported by a member"}"###, |options| { let _ = &options.asset_id; });
+    check(|options| async move { client.assets().request_review(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","note":"example"}"###, |options| { let _ = &options.note; });
     check(|options| async move { client.assets().remove_content(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}"###, |options| { let _ = &options.asset_id; });
     check(|options| async move { client.assets().delete(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}"###, |options| { let _ = &options.asset_id; });
     check(|options| async move { client.assets().move_asset(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","folderId":null}"###, |options| { let _ = &options.asset_id; });

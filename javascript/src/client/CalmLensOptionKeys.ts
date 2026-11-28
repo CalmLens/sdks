@@ -13,7 +13,9 @@ export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "assets.listTimeline": ["assetId", "cursor", "pageSize"],
   "assets.move": ["assetId", "folderId"],
   "assets.removeContent": ["assetId"],
+  "assets.requestReview": ["assetId", "note"],
   "assets.retrieve": ["assetId"],
+  "assets.retrieveByExternalId": ["externalId"],
   "assets.retry": ["assetId"],
   "assets.search": ["mode", "pageSize", "query"],
   "assets.update": ["assetId", "description", "externalId", "externalUrl", "metadata", "name", "tags", "visibility"],
@@ -89,3 +91,6 @@ export const NULLABLE_OPTION_KEYS: Readonly<Record<string, readonly string[]>> =
   "lenses.update": ["description", "transform"],
   "text.classify": ["authorId", "context", "description", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"],
 };
+
+/** The request options every method takes as its last argument (`RequestOptions`). */
+export const REQUEST_OPTION_KEYS = ["deadlineMs", "extraBody", "extraQuery", "headers", "idempotencyKey", "maxRetries", "signal", "timeoutMs"] as const;

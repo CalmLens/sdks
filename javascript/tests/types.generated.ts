@@ -67,6 +67,13 @@ type T_assets_retrieve___schema0 =
   | null
   | T_assets_retrieve___schema0[]
   | { [key: string]: T_assets_retrieve___schema0 };
+type T_assets_retrieveByExternalId___schema0 =
+  | string
+  | number
+  | boolean
+  | null
+  | T_assets_retrieveByExternalId___schema0[]
+  | { [key: string]: T_assets_retrieveByExternalId___schema0 };
 type T_assets_listChildren___schema0 =
   | string
   | number
@@ -145,7 +152,7 @@ type T_shared_8 = {
 type T_shared_7 = { id: string; revision: number; preset: T_shared_8 | null };
 type T_shared_9 = {
   requestedAt: number;
-  reason: "sampled" | "uncertain";
+  reason: "sampled" | "uncertain" | "reported";
   uncertainCategories: (
     | "sexual"
     | "violence"
@@ -1325,6 +1332,50 @@ export function checkTypes(): void {
   >();
   noMismatches<
     InputDifferences<
+      Options<CalmLensServerClient["assets"]["retrieveByExternalId"]>,
+      { externalId: string },
+      "assets.retrieveByExternalId options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["assets"]["retrieveByExternalId"]>,
+      {
+        id: string;
+        projectId: string;
+        parentId?: string | null;
+        folderId?: string | null;
+        uploadPresetId?: string | null;
+        createdAt: number;
+        updatedAt?: number;
+        type:
+          | "image"
+          | "video"
+          | "audio"
+          | "plaintext-document"
+          | "multimedia-document"
+          | "website"
+          | "file";
+        name: string;
+        description?: string | null;
+        externalId?: string | null;
+        externalUrl?: string | null;
+        authorId?: string | null;
+        context?: T_shared_2 | null;
+        parentPages: number[];
+        metadata: { id: string; value: T_assets_retrieveByExternalId___schema0 }[];
+        tags: string[];
+        visibility: "public" | "private";
+        upload: T_shared_3;
+        classification: T_shared_4;
+        content: T_shared_36;
+        eventSequence: number;
+      },
+      "assets.retrieveByExternalId result $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
       Options<CalmLensServerClient["assets"]["listChildren"]>,
       { assetId: string; cursor?: string; pageSize?: number; sort?: string },
       "assets.listChildren options $"
@@ -1633,6 +1684,27 @@ export function checkTypes(): void {
         eventSequence: number;
       },
       "assets.decide result $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
+      Options<CalmLensServerClient["assets"]["requestReview"]>,
+      { assetId: string; note?: string },
+      "assets.requestReview options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["assets"]["requestReview"]>,
+      {
+        id: string;
+        assetId: string;
+        reason: "sampled" | "uncertain" | "reported";
+        status: "pending" | "completed";
+        note: string | null;
+        createdAt: number;
+      },
+      "assets.requestReview result $"
     >
   >();
   noMismatches<
@@ -2150,12 +2222,17 @@ export function checkTypes(): void {
                 | { key: "asset-name"; value: string | null; url?: string }
                 | T_shared_45
                 | { key: "parent-asset"; value: string; url?: string }
+                | { key: "review-id"; value: string; url?: string }
                 | {
                     key: "automated-status";
                     value: "allowed" | "limited" | "age-restricted" | "blocked";
                     url?: string;
                   }
-                | { key: "review-reason"; value: "sampled" | "uncertain"; url?: string }
+                | {
+                    key: "review-reason";
+                    value: "sampled" | "uncertain" | "reported";
+                    url?: string;
+                  }
                 | {
                     key: "uncertain-categories";
                     value: (
@@ -2170,6 +2247,7 @@ export function checkTypes(): void {
                     )[];
                     url?: string;
                   }
+                | { key: "note"; value: string; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;

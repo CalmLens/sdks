@@ -99,6 +99,7 @@ describe("upload MIME types", () => {
 type ScenarioStep = {
   operation: string;
   args?: Record<string, unknown>;
+  requestOptions?: Record<string, unknown>;
   save?: string;
   repeat?: number;
   expect?: {
@@ -224,7 +225,15 @@ const runScenarioStep = async (
   operation: string,
   args: Record<string, unknown>,
   moderateCalls: unknown[],
+  requestOptions?: Record<string, unknown>,
 ): Promise<unknown> => {
+  /** The failure options `mock.failNext` and `mock.failRequests` pass on. */
+  const failureOptions = () => ({
+    ...(args.operation !== undefined && { operation: args.operation as never }),
+    ...(args.times !== undefined && { times: args.times as number }),
+    ...(args.details !== undefined && { details: args.details as Record<string, unknown> }),
+    ...(args.retryAfter !== undefined && { retryAfter: args.retryAfter as number }),
+  });
   switch (operation) {
     case "mock.completeProcessing":
       return JSON.parse(
@@ -258,12 +267,22 @@ const runScenarioStep = async (
       client.setApiKeyGrants(args.grants as never);
       return null;
     case "mock.failNext":
-      client.failNextRequest(args.failure as never, {
-        ...(args.operation !== undefined && { operation: args.operation as never }),
-        ...(args.details !== undefined && { details: args.details as Record<string, unknown> }),
-        ...(args.retryAfter !== undefined && { retryAfter: args.retryAfter as number }),
+      client.failNextRequest(args.failure as never, failureOptions());
+      return null;
+    case "mock.failRequests":
+      client.failRequests(args.failure as never, failureOptions());
+      return null;
+    case "mock.clearFailures":
+      client.clearFailures();
+      return null;
+    case "mock.serveUrl": {
+      const { base64, type } = args.content as { base64: string; type: string };
+      client.serveUrl(args.url as string, {
+        content: new Uint8Array(Buffer.from(base64, "base64")),
+        type,
       });
       return null;
+    }
     case "cdn.getAssetInfo": {
       const { url, ...options } = args as { url: string };
       return JSON.parse(JSON.stringify(await client.cdn.getAssetInfo(url, options)));
@@ -303,12 +322,14 @@ const runScenarioStep = async (
     .reduce<any>((target, key) => target[key], client as unknown as Record<string, unknown>);
   // Iterating a list (`assets.iterate` iterates `assets.list`) yields its items in order.
   const name = path.at(-1)!.replace(/^iterate/, "list");
-  const method = owner[name] as (options: unknown) => unknown;
+  const method = owner[name] as (options: unknown, requestOptions?: unknown) => unknown;
   if (path.at(-1)!.startsWith("iterate"))
     return JSON.parse(
-      JSON.stringify(await collect(method.call(owner, args) as AsyncIterable<unknown>)),
+      JSON.stringify(
+        await collect(method.call(owner, args, requestOptions) as AsyncIterable<unknown>),
+      ),
     );
-  return JSON.parse(JSON.stringify((await method.call(owner, args)) ?? null));
+  return JSON.parse(JSON.stringify((await method.call(owner, args, requestOptions)) ?? null));
 };
 
 const checkCdnExpectation = (
@@ -391,7 +412,16 @@ describe("shared mock scenarios", () => {
           let result: unknown;
           let error: unknown;
           try {
-            result = await runScenarioStep(client, step.operation, args, moderateCalls);
+            const requestOptions =
+              step.requestOptions &&
+              (resolveRefs(step.requestOptions, saved) as Record<string, unknown>);
+            result = await runScenarioStep(
+              client,
+              step.operation,
+              args,
+              moderateCalls,
+              requestOptions,
+            );
           } catch (caught) {
             error = caught;
           }

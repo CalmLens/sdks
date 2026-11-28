@@ -164,6 +164,20 @@
       }
     },
     {
+      "id": "assets.retrieveByExternalId",
+      "kind": "method",
+      "description": "Get the project's asset that has this `externalId`, such as the one an `asset/duplicate-external-id` error refers to",
+      "names": {
+        "javascript": "assets.retrieveByExternalId",
+        "python": "assets.retrieve_by_external_id",
+        "go": "Assets.RetrieveByExternalId",
+        "rust": "assets().retrieve_by_external_id",
+        "java": "assets().retrieveByExternalId",
+        "ruby": "assets.retrieve_by_external_id",
+        "php": "assets->retrieveByExternalId"
+      }
+    },
+    {
       "id": "assets.listChildren",
       "kind": "method",
       "description": "Get child assets of a parent asset",
@@ -273,6 +287,20 @@
         "java": "assets().decide",
         "ruby": "assets.decide",
         "php": "assets->decide"
+      }
+    },
+    {
+      "id": "assets.requestReview",
+      "kind": "method",
+      "description": "Send an asset to the project's human review queue, such as when one of your app's users reports it. A report doesn't change how the asset is delivered: a reviewer's decision does, as for a sampled review, and is sent as `asset.review-completed` and, when it changes the asset's status, the matching `asset.<status>` event. A new review answers 201 and sends `asset.review-requested` with the `review-reason` `reported`, the note and the request's `actor` (the API key, or the person an assistant's key acts for). While the asset is already waiting for a review, the request answers 200 with that review and changes nothing.",
+      "names": {
+        "javascript": "assets.requestReview",
+        "python": "assets.request_review",
+        "go": "Assets.RequestReview",
+        "rust": "assets().request_review",
+        "java": "assets().requestReview",
+        "ruby": "assets.request_review",
+        "php": "assets->requestReview"
       }
     },
     {
@@ -1529,7 +1557,7 @@
     {
       "id": "mock.failNextRequest",
       "kind": "mock-method",
-      "description": "Fails the next request (or the next one an operation sends) with a transport error, a timeout or an API error with optional details and Retry-After.",
+      "description": "Fails the next request (or the next one an operation sends), or the next `times` of them, with a transport error, a timeout or an API error with optional details and Retry-After.",
       "names": {
         "javascript": "failNextRequest",
         "python": "fail_next_request",
@@ -1538,6 +1566,48 @@
         "java": "failNextRequest",
         "ruby": "fail_next_request",
         "php": "failNextRequest"
+      }
+    },
+    {
+      "id": "mock.failRequests",
+      "kind": "mock-method",
+      "description": "Fails every request (or every one an operation sends) as failNextRequest would, until the failures are cleared.",
+      "names": {
+        "javascript": "failRequests",
+        "python": "fail_requests",
+        "go": "FailRequests",
+        "rust": "fail_requests",
+        "java": "failRequests",
+        "ruby": "fail_requests",
+        "php": "failRequests"
+      }
+    },
+    {
+      "id": "mock.clearFailures",
+      "kind": "mock-method",
+      "description": "Drops every queued and standing request failure.",
+      "names": {
+        "javascript": "clearFailures",
+        "python": "clear_failures",
+        "go": "ClearFailures",
+        "rust": "clear_failures",
+        "java": "clearFailures",
+        "ruby": "clear_failures",
+        "php": "clearFailures"
+      }
+    },
+    {
+      "id": "mock.serveUrl",
+      "kind": "mock-method",
+      "description": "Makes a URL answer with given bytes and content type when a URL upload fetches it, so the upload stores that content and is typed by the content type.",
+      "names": {
+        "javascript": "serveUrl",
+        "python": "serve_url",
+        "go": "ServeURL",
+        "rust": "serve_url",
+        "java": "serveUrl",
+        "ruby": "serve_url",
+        "php": "serveUrl"
       }
     },
     {
@@ -1566,6 +1636,21 @@
         "java": "enqueueEvent",
         "ruby": "enqueue_event",
         "php": "enqueueEvent"
+      }
+    },
+    {
+      "id": "mock.apiKeyId",
+      "kind": "constant",
+      "description": "The ID of every mock API key: the id of the actor and decidedBy its requests record.",
+      "value": "key_mock0000000000000000",
+      "names": {
+        "javascript": "testing.MOCK_API_KEY_ID",
+        "python": "testing.MOCK_API_KEY_ID",
+        "go": "calmlenstest.MockAPIKeyID",
+        "rust": "testing::MOCK_API_KEY_ID",
+        "java": "MockCalmLensServerClient.MOCK_API_KEY_ID",
+        "ruby": "CalmLens::MockServerClient::API_KEY_ID",
+        "php": "Testing\\MockServerClient::API_KEY_ID"
       }
     },
     {
@@ -2362,6 +2447,13 @@
     },
     {
       "code": "asset/content-purged",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "asset/not-reviewable",
       "status": 409,
       "retryable": false,
       "local": false,

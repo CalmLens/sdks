@@ -53,6 +53,27 @@
       "error": "sdk/invalid-argument"
     },
     {
+      "operation": "assets.requestReview",
+      "options": {
+        "assetId": ".."
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "operation": "assets.retrieveByExternalId",
+      "options": {
+        "externalId": ".."
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "operation": "assets.retrieveByExternalId",
+      "options": {
+        "externalId": "."
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
       "operation": "assets.move",
       "options": {
         "assetId": "..",

@@ -51,6 +51,11 @@ export interface TransportRequest {
   signal?: AbortSignal;
   /** Overrides the client's `maxRetries` for this request. */
   maxRetries?: number;
+  /**
+   * When the call's deadline passes, on the transport's clock: no attempt starts after it, an
+   * attempt's own deadline never runs past it, and no retry waits up to it.
+   */
+  deadlineAt?: number;
 }
 
 const timeoutReason = () => {
@@ -339,9 +344,25 @@ export class CalmLensTransport {
     const headers = this.headersFor(request);
     const now = this.settings.now ?? Date.now;
     const path = pathOf(request.url);
+    const { deadlineAt } = request;
+    // Whether a retry after `delayMs` would still start before the call's deadline.
+    const startsInTime = (delayMs: number) =>
+      deadlineAt === undefined || now() + delayMs < deadlineAt;
     for (let attemptNumber = 0; ; attemptNumber++) {
       const canRetryAgain = retryable && attemptNumber < this.maxRetriesFor(request);
-      const attempt = createAttemptSignal(this.signalsFor(request), request.timeoutMs);
+      // The attempt's deadline ends at the call's, if that comes first.
+      const remainingMs = deadlineAt === undefined ? undefined : deadlineAt - now();
+      if (remainingMs !== undefined && remainingMs <= 0) {
+        throw new CalmLensError(SDK_ERROR_CODES.TIMEOUT, {
+          message: "The call's deadline passed",
+        });
+      }
+      const attempt = createAttemptSignal(
+        this.signalsFor(request),
+        remainingMs === undefined
+          ? request.timeoutMs
+          : Math.min(request.timeoutMs ?? remainingMs, remainingMs),
+      );
       const started = now();
       const report = (
         outcome: { response?: Response; error?: CalmLensError },
@@ -387,8 +408,8 @@ export class CalmLensTransport {
         attempt.release();
         const failure = toFailure(cause, attempt);
         // Transport failures and timeouts; a cancellation is never retried.
-        if (canRetryAgain && failure.isRetryable()) {
-          const delayMs = getRetryDelayMs(attemptNumber);
+        const delayMs = getRetryDelayMs(attemptNumber);
+        if (canRetryAgain && failure.isRetryable() && startsInTime(delayMs)) {
           report({ error: failure }, delayMs);
           await this.backoff(delayMs, request);
           continue;
@@ -408,7 +429,8 @@ export class CalmLensTransport {
         if (
           !canRetryAgain ||
           !RETRYABLE_STATUSES.has(response.status) ||
-          delayMs > RETRY_AFTER_MAX_MS
+          delayMs > RETRY_AFTER_MAX_MS ||
+          !startsInTime(delayMs)
         ) {
           report({ response }, null);
           return { response, attempt };
@@ -431,7 +453,10 @@ export class CalmLensTransport {
       const retryDelayMs =
         error.retryAfter !== undefined ? error.retryAfter * 1000 : getRetryDelayMs(attemptNumber);
       const shouldRetry =
-        canRetryAgain && retryDelayMs <= RETRY_AFTER_MAX_MS && error.isRetryable();
+        canRetryAgain &&
+        retryDelayMs <= RETRY_AFTER_MAX_MS &&
+        error.isRetryable() &&
+        startsInTime(retryDelayMs);
       if (shouldRetry) {
         report({ error }, retryDelayMs);
         await this.backoff(retryDelayMs, request);

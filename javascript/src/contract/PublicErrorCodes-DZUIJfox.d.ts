@@ -73,6 +73,7 @@ declare const PUBLIC_ERROR_CODES: {
   readonly ASSET_NOT_RETRYABLE: RequestErrorCode;
   readonly ASSET_CONTENT_UNAVAILABLE: RequestErrorCode;
   readonly ASSET_CONTENT_PURGED: RequestErrorCode;
+  readonly ASSET_NOT_REVIEWABLE: RequestErrorCode;
   readonly SUPPORT_TICKET_NOT_FOUND: RequestErrorCode;
   readonly DUPLICATE_EXTERNAL_ID: RequestErrorCode;
   readonly FOLDER_NOT_FOUND: RequestErrorCode;

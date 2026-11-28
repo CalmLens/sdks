@@ -1,6 +1,6 @@
 export { signUploadTokenWithApiKey as signUploadToken } from "./client/CalmLensUploadTokens";
 export { generateMediaTestCode, MEDIA_TEST_SIGNALS } from "./contract/MediaTestTriggers.js";
-export { createMockApiKey, MOCK_API_KEY_PREFIX } from "./testing/MockApiKey";
+export { createMockApiKey, MOCK_API_KEY_ID, MOCK_API_KEY_PREFIX } from "./testing/MockApiKey";
 export type {
   MockCalmLensAppClientOptions,
   MockUploadPreset,
@@ -14,6 +14,7 @@ export type {
   MockFailureOptions,
   MockRequestFailure,
   MockReviewDecision,
+  MockServedUrl,
 } from "./testing/MockCalmLensServerClient";
 export { MockCalmLensServerClient } from "./testing/MockCalmLensServerClient";
 export type {

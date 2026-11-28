@@ -38,13 +38,6 @@ const checked = <T>(operation: string, options: T): T => {
  * key. It can upload (`assets.create`, `assets.classify`, `assets.uploadPart`) and check its own
  * uploads (`assets.retrieve`). Every method throws `CalmLensError` on failure.
  */
-/** An upload's request options for reading it back: no key or body of the upload's own. */
-const readOptions = (requestOptions: RequestOptions | undefined): RequestOptions | undefined => {
-  if (!requestOptions) return undefined;
-  const { idempotencyKey: _key, extraBody: _body, ...read } = requestOptions;
-  return read;
-};
-
 export default class CalmLensAppClient {
   readonly #uploadPresetId: string;
   readonly #token: CalmLensAppClientOptions["token"];
@@ -120,7 +113,14 @@ export default class CalmLensAppClient {
         onStarted: (assetId) => {
           if (token) this.#uploadTokens.set(assetId, token);
         },
-        retrieve: (assetId) => this.assets.retrieve({ assetId }, readOptions(requestOptions)),
+        retrieve: async (assetId, read) =>
+          expectUploadedAsset(
+            await read.json<unknown>(
+              "GET",
+              `${this.uploadsPath}/${encodePathSegment(assetId, "Asset ID")}`,
+              { headers: this.authHeaders(assetId) },
+            ),
+          ),
       });
       return expectUploadedAsset(data);
     }

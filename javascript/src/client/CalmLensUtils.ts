@@ -529,22 +529,24 @@ export const DEFAULT_DECISION_TIMEOUT_MS = 60_000;
 
 /**
  * Retrieves an asset until it is settled (see `isAssetDecided`), waiting 0.5s between checks and
- * 1.5 times longer
- * each time, up to 2s. Rejects with `sdk/timeout` once `timeoutMs` passes without one.
+ * 1.5 times longer each time, up to 2s. Rejects with `sdk/timeout` once `timeoutMs` passes
+ * without one, or the call's `deadlineAt`, whichever comes first.
  */
 export const pollForDecision = async <A extends Asset = Asset>(
   retrieve: () => Promise<A>,
   {
     timeoutMs = DEFAULT_DECISION_TIMEOUT_MS,
     signal,
-  }: Pick<WaitForAssetDecisionOptions, "timeoutMs" | "signal">,
+    deadlineAt,
+  }: Pick<WaitForAssetDecisionOptions, "timeoutMs" | "signal"> & { deadlineAt?: number },
   sleep: (ms: number, signal: AbortSignal | undefined) => Promise<void>,
   now: () => number = Date.now,
 ): Promise<A> => {
   if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
     throw invalidArgument("timeoutMs must be a non-negative number");
   }
-  const deadline = now() + timeoutMs;
+  const started = now();
+  const deadline = started + timeoutMs;
   let delay = DECISION_POLL_FIRST_DELAY_MS;
   for (;;) {
     if (signal?.aborted) {
@@ -553,9 +555,11 @@ export const pollForDecision = async <A extends Asset = Asset>(
     const asset = await retrieve();
     if (isAssetDecided(asset)) return asset;
     const remaining = deadline - now();
-    if (remaining <= 0) {
+    const wait = Math.min(delay, remaining);
+    // The next check must start before the call's deadline, too.
+    if (remaining <= 0 || (deadlineAt !== undefined && now() + wait >= deadlineAt)) {
       throw new CalmLensError(SDK_ERROR_CODES.TIMEOUT, {
-        message: `Asset ${asset.id} had no moderation decision after ${timeoutMs}ms (classification status: ${asset.classification.status}, moderation decision: ${asset.classification.moderation.decision})`,
+        message: `Asset ${asset.id} had no moderation decision after ${now() - started}ms (classification status: ${asset.classification.status}, moderation decision: ${asset.classification.moderation.decision})`,
         details: {
           assetId: asset.id,
           classificationStatus: asset.classification.status,
@@ -563,7 +567,7 @@ export const pollForDecision = async <A extends Asset = Asset>(
         },
       });
     }
-    await sleep(Math.min(delay, remaining), signal);
+    await sleep(wait, signal);
     delay = Math.min(DECISION_POLL_MAX_DELAY_MS, delay * DECISION_POLL_DELAY_FACTOR);
   }
 };

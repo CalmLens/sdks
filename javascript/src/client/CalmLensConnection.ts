@@ -16,6 +16,7 @@ import {
 import { CalmLensError, invalidArgument, SDK_ERROR_CODES } from "./CalmLensError";
 import { API_ERROR_CODES } from "./CalmLensErrorCodes";
 import { type LogLevel, resolveLogLevel } from "./CalmLensLogging";
+import { REQUEST_OPTION_KEYS } from "./CalmLensOptionKeys";
 import type { CalmLensResponse } from "./CalmLensPagination";
 import { CalmLensTransport, sleep, type TransportRequest } from "./CalmLensTransport";
 import type {
@@ -452,6 +453,8 @@ export type ResolvedConnectionOptions = Omit<ConnectionOptions, "baseUrl"> & { b
 export interface CallContext extends RequestOptions {
   /** The client method, such as `assets.retrieve`, for the attempt hook and logs. */
   operation?: string;
+  /** When the call's `deadlineMs` passes, on the transport's clock. */
+  deadlineAt?: number;
 }
 
 /** Checks one call's request options. */
@@ -460,24 +463,20 @@ export const validateCallOptions = (options: RequestOptions | undefined) => {
   if (!options || typeof options !== "object" || Array.isArray(options)) {
     throw invalidArgument("Request options must be an object");
   }
-  const known = [
-    "signal",
-    "timeoutMs",
-    "maxRetries",
-    "idempotencyKey",
-    "headers",
-    "extraQuery",
-    "extraBody",
-  ];
-  const unknown = Object.keys(options).filter((key) => !known.includes(key));
+  const unknown = Object.keys(options).filter(
+    (key) => !(REQUEST_OPTION_KEYS as readonly string[]).includes(key),
+  );
   if (unknown.length) {
     throw invalidArgument(`Unknown request options: ${unknown.join(", ")}`, {
       options: unknown,
     });
   }
-  const { timeoutMs, maxRetries, idempotencyKey, headers, extraQuery, extraBody } = options;
-  if (timeoutMs !== undefined && (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1)) {
-    throw invalidArgument("timeoutMs must be a positive integer");
+  const { timeoutMs, deadlineMs, maxRetries, idempotencyKey, headers, extraQuery, extraBody } =
+    options;
+  for (const [name, value] of Object.entries({ timeoutMs, deadlineMs })) {
+    if (value !== undefined && (!Number.isSafeInteger(value) || value < 1)) {
+      throw invalidArgument(`${name} must be a positive integer`);
+    }
   }
   if (maxRetries !== undefined && (!Number.isSafeInteger(maxRetries) || maxRetries < 0)) {
     throw invalidArgument("maxRetries must be a non-negative integer");
@@ -566,19 +565,34 @@ export class CalmLensConnection {
    */
   forCall(operation: string | undefined, requestOptions?: RequestOptions): CalmLensConnection {
     validateCallOptions(requestOptions);
-    return new CalmLensConnection(this.options, undefined, {
-      shared: {
-        transport: this.transport,
-        hooks: this.hooks,
-        call: { ...this.call, ...requestOptions, operation },
-      },
+    // The deadline starts with the call; a call made within another keeps the earlier one.
+    const deadlines = [
+      this.call.deadlineAt,
+      requestOptions?.deadlineMs === undefined ? undefined : this.now() + requestOptions.deadlineMs,
+    ].filter((deadline): deadline is number => deadline !== undefined);
+    return this.withCall({
+      ...requestOptions,
+      operation,
+      deadlineAt: deadlines.length ? Math.min(...deadlines) : undefined,
     });
   }
 
+  /** This connection with `call` over its call's settings, sharing its transport. */
+  withCall(call: Partial<CallContext>): CalmLensConnection {
+    return new CalmLensConnection(this.options, undefined, {
+      shared: { transport: this.transport, hooks: this.hooks, call: { ...this.call, ...call } },
+    });
+  }
+
+  /** The clock retries, deadlines and `waitForDecision` read; mock clients pass their own. */
+  get now(): () => number {
+    return this.hooks?.now ?? Date.now;
+  }
+
   /** The call's transport settings, for a request built here or by the client. */
-  callRequest(): Pick<TransportRequest, "operation" | "signal" | "maxRetries"> {
-    const { operation, signal, maxRetries } = this.call;
-    return { operation, signal, maxRetries };
+  callRequest(): Pick<TransportRequest, "operation" | "signal" | "maxRetries" | "deadlineAt"> {
+    const { operation, signal, maxRetries, deadlineAt } = this.call;
+    return { operation, signal, maxRetries, deadlineAt };
   }
 
   /** The call's extra headers under the SDK's own, which win. */
@@ -776,7 +790,8 @@ export class CalmLensConnection {
       authHeaders?: Record<string, string>;
       partPath: (assetId: string) => string;
       onStarted?: (assetId: string) => void;
-      retrieve: (assetId: string) => Promise<unknown>;
+      /** Reads the asset back with `read`, this call's connection for a plain read. */
+      retrieve: (assetId: string, read: CalmLensConnection) => Promise<unknown>;
     },
   ): Promise<unknown> {
     const { content, idempotencyKey, ...fields } = options;
@@ -800,13 +815,7 @@ export class CalmLensConnection {
     const assetId = expectUploadedAsset(first).id;
     onStarted?.(assetId);
     // The call's extraBody went with the first part's fields; later parts' bodies are their bytes.
-    const laterParts = new CalmLensConnection(this.options, undefined, {
-      shared: {
-        transport: this.transport,
-        hooks: this.hooks,
-        call: { ...this.call, extraBody: undefined },
-      },
-    });
+    const laterParts = this.withCall({ extraBody: undefined });
     let result: unknown = first;
     for (let partNumber = 2; partNumber <= count; ) {
       const isFinal = partNumber === count;
@@ -834,7 +843,15 @@ export class CalmLensConnection {
           continue;
         }
         // The final part already arrived and completed the upload.
-        if (isFinal && error.code === API_ERROR_CODES.UPLOAD_NOT_OPEN) return retrieve(assetId);
+        if (isFinal && error.code === API_ERROR_CODES.UPLOAD_NOT_OPEN) {
+          // A read within the upload's call and deadline, without the upload's key or body.
+          const read = this.withCall({
+            operation: "assets.retrieve",
+            idempotencyKey: undefined,
+            extraBody: undefined,
+          });
+          return retrieve(assetId, read);
+        }
         throw error;
       }
     }

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { CalmLensAppClient } from "../src/app";
+import type { REQUEST_OPTION_KEYS } from "../src/client/CalmLensOptionKeys";
+import type { RequestOptions } from "../src/client/CalmLensTypes";
 import { CalmLensServerClient } from "../src/server";
 
 const asset = {
@@ -109,5 +111,41 @@ describe("unknown option keys", () => {
     expect(requests).toHaveLength(0);
     await client.assets.create({ name: "a.txt", content, idempotencyKey: "key-1" });
     expect(requests[0]!.headers.get("idempotency-key")).toBe("key-1");
+  });
+});
+
+// RequestOptions and the contract's request option keys (CalmLensOptionKeys.ts) name the same
+// options: this fails to compile when either gains one the other lacks.
+type ContractRequestOption = (typeof REQUEST_OPTION_KEYS)[number];
+const requestOptionsMatch: [
+  Exclude<keyof RequestOptions, ContractRequestOption>,
+  Exclude<ContractRequestOption, keyof RequestOptions>,
+] extends [never, never]
+  ? true
+  : false = true;
+
+describe("request options", () => {
+  test("every contract request option is accepted, and other keys are refused", async () => {
+    expect(requestOptionsMatch).toBe(true);
+    const { fetchImpl, requests } = recordingFetch();
+    const client = new CalmLensServerClient({ apiKey: "key", projectId: "p", fetch: fetchImpl });
+    const options: Required<RequestOptions> = {
+      signal: new AbortController().signal,
+      timeoutMs: 1000,
+      deadlineMs: 5000,
+      maxRetries: 0,
+      idempotencyKey: "key-1",
+      headers: { "X-Trace": "1" },
+      extraQuery: { future: "1" },
+      extraBody: { futureField: true },
+    };
+    await client.assets.update({ assetId: "a", name: "b" }, options);
+    expect(requests).toHaveLength(1);
+    const error = await failure(() =>
+      client.assets.update({ assetId: "a", name: "b" }, { deadline: 5000 } as never),
+    );
+    expect(error.code).toBe("sdk/invalid-argument");
+    expect(error.details).toEqual({ options: ["deadline"] });
+    expect(requests).toHaveLength(1);
   });
 });

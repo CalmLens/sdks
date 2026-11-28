@@ -1207,9 +1207,10 @@ describe("MockCalmLensAppClient", () => {
     const served = await app.server.cdn.serve({ assetId: good.id });
     expect(new Uint8Array(await served.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
     expect((await app.server.cdn.serve({ assetId: bad.id })).status).toBe(403);
-    expect((await app.server.cdn.serve({ assetId: bad.id, resource: "placeholder" })).status).toBe(
-      403,
-    );
+    // A public asset's placeholder stands in for it, blocked or not.
+    const placeholder = await app.server.cdn.serve({ assetId: bad.id, resource: "placeholder" });
+    expect(placeholder.status).toBe(200);
+    expect(placeholder.headers.get("content-type")).toBe("image/png");
     const blockedUrl = app.server.cdn.getAssetUrl({ assetId: bad.id });
     await expect(app.server.cdn.getAssetInfo(blockedUrl)).rejects.toMatchObject({
       code: "asset/not-available",
@@ -1318,5 +1319,38 @@ describe("MockCalmLensAppClient", () => {
     expect(await codeOf(() => other.assets.retrieve({ assetId: upload.id }))).toBe(
       "asset/not-found",
     );
+  });
+});
+
+describe("MockCalmLensServerClient review requests and deadlines", () => {
+  const png = { base64: pngBase64, type: "image/png" } as const;
+
+  it("refuses a review request for an asset under a safety hold with asset/held", async () => {
+    const client = createClient();
+    const asset = await client.assets.classify({
+      name: "held.png",
+      content: png,
+      processingOptions: { retainContent: true },
+    });
+    const stored = (await client.databaseStorage.getAsset(asset.id))!;
+    await client.databaseStorage.updateAsset({
+      ...stored,
+      content: { ...stored.content, safetyHold: { placedAt: 1, reason: "csam-suspected" } },
+    } as never);
+    const error = await client.assets.requestReview({ assetId: asset.id }).catch((e) => e);
+    expect(error).toMatchObject({ code: "asset/held", status: 423, details: { hold: "safety" } });
+    const after = (await client.databaseStorage.getAsset(asset.id))!;
+    expect(after.classification.moderation.pendingReview).toBeNull();
+  });
+
+  it("stops waitForDecision at the call's deadlineMs on the mock's clock", async () => {
+    const client = createClient();
+    const asset = await client.assets.create({ name: "queued.png", content: png });
+    const error = await client.assets
+      .waitForDecision({ assetId: asset.id, timeoutMs: 60_000 }, { deadlineMs: 2_000 })
+      .catch((e) => e);
+    expect(error).toMatchObject({ code: "sdk/timeout", details: { assetId: asset.id } });
+    // Checks at 0, 500 and 1250 ms; the next would start at 2375 ms, after the deadline.
+    expect(client.callsTo("assets.waitForDecision")).toHaveLength(3);
   });
 });

@@ -47,6 +47,7 @@ import type {
 } from "../contract/ProjectConfiguration.js";
 import type {
   AssetBatchOperation,
+  AssetReviewRequest,
   AssetTimelineSegment,
   GetAssetChildrenQuery,
   GetAssetsPageQuery,
@@ -67,6 +68,7 @@ import type {
   PatchLensBody,
   PostAssetBatchOperationResponse,
   PostAssetDecisionBody,
+  PostAssetReviewRequestBody,
   PostFolderBody,
   PostHashListBody,
   PostHashListEntryBody,
@@ -325,6 +327,13 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Deadline in milliseconds for each attempt of this call's requests. */
   timeoutMs?: number;
+  /**
+   * Deadline in milliseconds for the whole call: every attempt, the waits between retries
+   * (`Retry-After` included) and `assets.waitForDecision`'s polling. When it passes, the call
+   * rejects with `sdk/timeout` and makes no further attempt; a retry whose wait would reach it
+   * isn't made, and the last attempt's error is thrown. A list call's deadline covers each page.
+   */
+  deadlineMs?: number;
   /** How many times to retry this call's requests; 0 turns retries off. */
   maxRetries?: number;
   /**
@@ -631,6 +640,16 @@ export type ListEventsOptions = GetEventsQuery;
 export interface RetrieveAssetOptions {
   assetId: string;
 }
+
+export interface RetrieveAssetByExternalIdOptions {
+  /** The `externalId` the asset was uploaded or updated with. */
+  externalId: string;
+}
+
+/** Options for `assets.requestReview`: the asset, and an optional note reviewers see. */
+export type RequestAssetReviewOptions = { assetId: string } & PostAssetReviewRequestBody;
+
+export type { AssetReviewRequest };
 
 export interface RetryAssetOptions {
   assetId: string;

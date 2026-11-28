@@ -25,7 +25,9 @@ module CalmLens
       'assets.listTimeline' => %w[assetId cursor pageSize].freeze,
       'assets.move' => %w[assetId folderId].freeze,
       'assets.removeContent' => %w[assetId].freeze,
+      'assets.requestReview' => %w[assetId note].freeze,
       'assets.retrieve' => %w[assetId].freeze,
+      'assets.retrieveByExternalId' => %w[externalId].freeze,
       'assets.retry' => %w[assetId].freeze,
       'assets.search' => %w[mode pageSize query].freeze,
       'assets.update' => %w[assetId description externalId externalUrl metadata name tags visibility].freeze,
@@ -114,5 +116,8 @@ module CalmLens
         visibility
       ].freeze
     }.freeze
+
+    # The camelCase request options every method takes in `request_options`.
+    REQUEST_OPTION_KEYS = %w[deadlineMs extraBody extraQuery headers idempotencyKey maxRetries signal timeoutMs].freeze
   end
 end
