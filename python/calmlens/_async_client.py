@@ -129,6 +129,10 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.retrieve`, awaitable."""
         return await _run(lambda: self._sync.retrieve(asset_id=asset_id, options=options))
 
+    async def retrieve_by_external_id(self, *, external_id: str, options: RequestOptions | None = None) -> Asset:
+        """Like :meth:`calmlens.client.Assets.retrieve_by_external_id`, awaitable."""
+        return await _run(lambda: self._sync.retrieve_by_external_id(external_id=external_id, options=options))
+
     async def wait_for_decision(self, *, asset_id: str = _UNSET, timeout: float = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.wait_for_decision`, awaitable."""
         return await _run(lambda: self._sync.wait_for_decision(asset_id=asset_id, timeout=timeout, options=options))
@@ -176,6 +180,10 @@ class AsyncAssets:
     async def decide(self, *, asset_id: str, decision: Literal["allowed", "limited", "age-restricted", "blocked", "purged"], note: str, confirm_purge: Literal[True] = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.decide`, awaitable."""
         return await _run(lambda: self._sync.decide(asset_id=asset_id, decision=decision, note=note, confirm_purge=confirm_purge, options=options))
+
+    async def request_review(self, *, asset_id: str, note: str = _UNSET, options: RequestOptions | None = None) -> AssetReviewRequest:
+        """Like :meth:`calmlens.client.Assets.request_review`, awaitable."""
+        return await _run(lambda: self._sync.request_review(asset_id=asset_id, note=note, options=options))
 
     async def remove_content(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.remove_content`, awaitable."""

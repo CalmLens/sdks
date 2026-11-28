@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 from calmlens.client import TransportRequest
 
 from calmlens import CalmLensAPIError, CalmLensError, CalmLensTimeoutError, CalmLensConnectionError, error_codes
-from calmlens.testing import MockCalmLensServerClient, create_mock_api_key, default_moderate, mock_decision
+from calmlens.testing import MOCK_API_KEY_ID, MockCalmLensServerClient, create_mock_api_key, default_moderate, mock_decision
 from wire import to_json
 
 DOWNLOAD = create_mock_api_key([{"actions": ["assets:download"], "folder_id": None, "include_subfolders": True}])
@@ -35,6 +35,37 @@ class MockTests(unittest.TestCase):
         decided = c.complete_processing(asset["id"], mock_decision("allowed").pending_review("sampled"))
         self.assertEqual(to_json(decided["classification"]["moderation"]["pendingReview"]),
                          {"requestedAt": 2000, "reason": "sampled", "uncertainCategories": []})
+
+    def test_a_flag_takes_its_qualifiers_as_a_list_of_names_each_scored_one(self):
+        decision = mock_decision("blocked").flag("violence", 0.9, ["violence-threat", "violence-attack"])
+        qualifiers = decision.report()["raw"]["categories"]["violence"]["qualifiers"]
+        self.assertEqual({name: value["someScore"] for name, value in qualifiers.items()},
+                         {"violence-threat": 1.0, "violence-attack": 1.0})
+
+    def test_a_flag_refuses_qualifiers_that_are_neither_scores_by_name_nor_a_list_of_names(self):
+        for qualifiers in ("violence-threat", 1, {"violence-threat"}, ["violence-threat", 2], ["sexual-nudity"]):
+            with self.subTest(qualifiers=qualifiers), self.assertRaises(CalmLensError) as raised:
+                mock_decision("blocked").flag("violence", 0.9, qualifiers)
+            self.assertEqual(raised.exception.code, error_codes.SDK_INVALID_ARGUMENT)
+
+    def test_each_page_of_an_iterator_gets_the_calls_deadline(self):
+        c = MockCalmLensServerClient()
+        for name in ("a.txt", "b.txt"):
+            c.assets.create(name=name, content={"plainText": name, "type": "text/plain"})
+        pages = c.assets.list(page_size=1, options={"deadline_ms": 1000}).auto_paging_iter()
+        first = next(pages)
+        # More time than the deadline passes before the next page, which has a deadline of its own.
+        c._advance(5)
+        self.assertEqual([first["name"], next(pages)["name"]], ["b.txt", "a.txt"])
+
+    def test_a_calls_deadline_stops_its_retries(self):
+        c = MockCalmLensServerClient(max_retries=10)
+        c.fail_requests("timeout", operation="assets.list")
+        with self.assertRaises(CalmLensTimeoutError):
+            c.assets.list(options={"deadline_ms": 2000})
+        # Retries wait 0.25-0.5, 0.5-1 and 1-2 seconds, so the 2-second deadline allows 2 to 4 of the
+        # 11 attempts.
+        self.assertIn(len(c.requests), (2, 3, 4))
 
     def test_a_first_part_declaring_more_than_its_preset_allows_is_refused(self):
         preset = self.client.upload_presets.ensure(
@@ -78,7 +109,7 @@ class MockTests(unittest.TestCase):
         blocked = c.assets.decide(asset_id=asset["id"], decision="blocked", note="  Spam  ")
         [review] = to_json(blocked.classification.moderation.manual_reviews)
         self.assertTrue(review.pop("id").startswith("rev_"))
-        self.assertEqual(review, {"decision": "blocked", "note": "Spam", "decidedBy": {"type": "api-key", "id": None},
+        self.assertEqual(review, {"decision": "blocked", "note": "Spam", "decidedBy": {"type": "api-key", "id": MOCK_API_KEY_ID},
                                   "reviewedAt": 123, "applied": True})
         # The automated decision stays as moderation made it.
         self.assertEqual(blocked["classification"]["moderation"]["automatedStatus"], "allowed")
@@ -104,7 +135,7 @@ class MockTests(unittest.TestCase):
             return response
         c.transport = recording
         hashed = c.assets.classify(name="a.png", content={"data": b"png", "type": "image/png"})
-        unhashed = c.assets.classify(name="b.png", content={"data": b"png", "type": "image/png"})
+        unhashed = c.assets.classify(name="b.txt", content={"data": b"text", "type": "text/plain"})
         c.database_storage.assets[hashed["id"]]["content"].update(perceptualHash="ab" * 32,
                                                                    perceptualHashQuality=87)
         hash_list = c.hash_lists.create(name="Removed", action="block")
@@ -266,12 +297,12 @@ class MockTests(unittest.TestCase):
         c.enqueue_event("project.member-joined", actor={"type": "user", "id": "user-1"})
         actors = [(event["type"], event["actor"]) for event in c.events.iter(cursor=cursor)]
         self.assertEqual(to_json(actors), [
-            ("asset.uploaded", {"type": "api-key", "id": None}),
+            ("asset.uploaded", {"type": "api-key", "id": MOCK_API_KEY_ID}),
             ("asset.classified", {"type": "automated", "id": None}),
             ("asset.allowed", {"type": "automated", "id": None}),
             ("asset.blocked", {"type": "user", "id": None}),
-            ("asset.allowed", {"type": "api-key", "id": None}),
-            ("api-key.created", {"type": "api-key", "id": None}),
+            ("asset.allowed", {"type": "api-key", "id": MOCK_API_KEY_ID}),
+            ("api-key.created", {"type": "api-key", "id": MOCK_API_KEY_ID}),
             ("project.member-joined", {"type": "user", "id": "user-1"})])
 
     def test_every_asset_it_returns_has_the_asset_sequence_of_its_latest_event(self):

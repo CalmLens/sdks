@@ -57,7 +57,7 @@ from .types import IMAGE_TRANSFORM_COLOUR_KEYS, Asset, Event, EventSeverity, Eve
 
 __all__ = ["MockCalmLensServerClient", "MOCK_PROJECT_ID", "MockRequest", "MockOptions", "MockAssetOutcome",
            "MockDecision", "MockPendingReviewReason", "MockModerationContent", "MockModerationInput", "MockModerationTrigger", "MockModerate",
-           "MockApiKeyGrant", "MockFailure", "StoredContent",
+           "MockApiKeyGrant", "MockFailure", "StoredContent", "MOCK_API_KEY_ID",
            "InMemoryMockDatabaseStorage", "InMemoryMockImageStorage", "create_mock_api_key", "default_moderate",
            "mock_decision", "sign_upload_token",
            "ClassificationTestSignal", "SignedTestInput", "SignedTestInstance", "SignedTestAction",
@@ -124,20 +124,32 @@ class MockDecision:
         self._people: list[dict[str, Any]] | None = None
         self._faces: list[dict[str, Any]] | None = None
 
-    def flag(self, category: str, score: float, qualifiers: Mapping[str, float] | None = None) -> MockDecision:
-        """Record findings in ``category`` with its ``score`` (0 to 1) and, optionally, scores for
-        its qualifiers, such as ``{"violence-threat": 0.9}``. The policy acts on a category at 0.5
-        and above, so ``flaggedCategories`` lists it there unless the status is ``allowed``."""
+    def flag(self, category: str, score: float,
+             qualifiers: Mapping[str, float] | Sequence[str] | None = None) -> MockDecision:
+        """Record findings in ``category`` with its ``score`` (0 to 1) and, optionally, its
+        qualifiers: scores by name, such as ``{"violence-threat": 0.9}``, or a list of names, such
+        as ``["violence-threat"]``, each scored 1. The policy acts on a category at 0.5 and above,
+        so ``flaggedCategories`` lists it there unless the status is ``allowed``."""
         self._check_finding(category)
         if not _is_score(score):
             raise _invalid(f"{category}'s score must be from 0 to 1")
+        if qualifiers is None:
+            scored: list[tuple[str, float]] = []
+        elif isinstance(qualifiers, Mapping):
+            scored = list(qualifiers.items())
+        elif isinstance(qualifiers, Sequence) and not isinstance(qualifiers, (str, bytes)):
+            scored = [(qualifier, 1.0) for qualifier in qualifiers]
+        else:
+            raise _invalid("qualifiers must be a dict of scores by name or a list of names")
         known = QUALIFIERS[category]
-        for qualifier, qualifier_score in (qualifiers or {}).items():
-            if qualifier not in known:
-                raise _invalid(f"{qualifier} is not a qualifier of {category}")
+        for qualifier, qualifier_score in scored:
+            if not isinstance(qualifier, str) or qualifier not in known:
+                raise _invalid(f"{qualifier!r} is not a qualifier of {category}")
             if not _is_score(qualifier_score):
                 raise _invalid(f"{qualifier}'s score must be from 0 to 1")
-        self._flags[category] = (score, list((qualifiers or {}).items()))
+        if len({qualifier for qualifier, _ in scored}) != len(scored):
+            raise _invalid("each qualifier can be given once")
+        self._flags[category] = (score, scored)
         return self
 
     def not_evaluated(self, category: str) -> MockDecision:
@@ -419,13 +431,15 @@ class MockRequest:
         return next((value for key, value in self.headers.items() if key.lower() == name.lower()), None)
 
 
-@dataclass(frozen=True)
+@dataclass
 class _PendingFailure:
-    """A failure queued with ``fail_next_request``."""
+    """A failure queued with ``fail_next_request`` or ``fail_requests``, failing ``remaining`` more
+    requests (``math.inf`` for ``fail_requests``)."""
     failure: MockFailure
     operation: str | None
     details: dict[str, Any]
     retry_after: int | None
+    remaining: float
 
 
 def _decode_query(pairs: Iterable[tuple[str, str]]) -> dict[str, Any]:
@@ -716,8 +730,14 @@ _MAX_SEARCH_LIMIT = 20
 _MAX_SEARCH_QUERY_LENGTH = 200
 _REVIEW_DECISIONS = ("allowed", "limited", "age-restricted", "blocked", "purged")
 _MAX_DECISION_NOTE_LENGTH = 1499
-#: The actor of events the mock's API key causes: mock keys have no ID.
-_MOCK_API_KEY_ACTOR: dict[str, Any] = {"type": "api-key", "id": None}
+#: The ID of every mock API key, as the ``id`` of the ``actor`` and ``decidedBy`` its requests
+#: record, where CalmLens gives your key's own ID.
+MOCK_API_KEY_ID = "key_mock0000000000000000"
+#: The actor of events and reviews the mock's API key causes.
+_MOCK_API_KEY_ACTOR: dict[str, Any] = {"type": "api-key", "id": MOCK_API_KEY_ID}
+#: Entries with a lower PDQ quality never match, and an asset records at most this many matches.
+_HASH_MATCH_MIN_QUALITY = 50
+_MAX_RECORDED_HASH_MATCHES = 10
 #: The actor of a reviewer's decision through the ``decide`` test hook.
 _MOCK_REVIEWER_ACTOR: dict[str, Any] = {"type": "user", "id": None}
 #: The actor of the events the pipeline's automated decisions cause.
@@ -745,10 +765,11 @@ MockFailure = Union[str, BaseException]
 
 #: The client methods ``fail_next_request`` can target, as JavaScript-style method paths.
 _OPERATIONS = frozenset({
-    "assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.waitForDecision", "assets.update",
+    "assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.retrieveByExternalId",
+    "assets.waitForDecision", "assets.update",
     "assets.listChildren", "assets.iterateChildren", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
     "assets.classify", "assets.uploadPart",
-    "assets.move", "assets.retry", "assets.decide",
+    "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
     "assets.removeContent", "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "cdn.signAssetUrl", "events.list",
     "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
     "folders.delete", "folders.move", "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
@@ -759,6 +780,11 @@ _OPERATIONS = frozenset({
     "lenses.retrieve", "lenses.update", "lenses.delete", "ensureLens", "ensureLenses", "uploadPresets.list",
     "uploadPresets.iterate", "uploadPresets.ensure", "uploadPresets.delete", "projectSettings.get",
     "projectSettings.update", "metadataFields.list", "metadataFields.ensure", "metadataFields.delete"})
+
+#: The methods whose requests the API runs under an ``Idempotency-Key``: a retry with the same key
+#: replays the first response. Every other endpoint ignores the header.
+_IDEMPOTENT_OPERATIONS = frozenset({"assets.create", "assets.classify", "text.classify", "assets.uploadPart",
+                                    "assets.decide", "assets.requestReview", "hashLists.addEntry"})
 
 #: The built-in presets the mock knows, by display name.
 _MOCK_PRESET_NAMES = {"general-community": "General", "children-platform": "Kids",
@@ -974,6 +1000,44 @@ def _invalid_field(code: str, path: str) -> _Failure:
                     {"issues": [{"path": path, "message": f"Invalid {path}", "code": code}]})
 
 
+def _served_url_key(url: object) -> str | None:
+    """``url`` parsed and normalised as a browser's ``URL.href`` would be (lower-case scheme and host,
+    no default port, ``/`` for an empty path), or ``None`` when it isn't an absolute URL."""
+    if not isinstance(url, str):
+        return None
+    try:
+        parts = urlsplit(url.strip())
+        port = parts.port
+    except ValueError:
+        return None
+    if not parts.scheme or not parts.hostname:
+        return None
+    scheme = parts.scheme.lower()
+    host = parts.hostname.lower()
+    if ":" in host:
+        host = f"[{host}]"
+    if port is not None and port != {"http": 80, "https": 443}.get(scheme):
+        host += f":{port}"
+    credentials = parts.netloc.rpartition("@")[0]
+    netloc = f"{credentials}@{host}" if credentials else host
+    return (f"{scheme}://{netloc}{parts.path or '/'}" + (f"?{parts.query}" if parts.query else "")
+            + (f"#{parts.fragment}" if parts.fragment else ""))
+
+
+def _infer_asset_type(content_type: str) -> str:
+    """An asset's type from its content type, as the API types an upload: an HTML page is a
+    website, then by the type's family."""
+    kind = content_type.lower().split(";", 1)[0].strip()
+    if kind in ("text/html", "application/xhtml+xml"):
+        return "website"
+    for family in ("image", "video", "audio"):
+        if kind.startswith(family + "/"):
+            return family
+    if kind.startswith("text/"):
+        return "plaintext-document"
+    return "multimedia-document" if "pdf" in kind or "document" in kind else "file"
+
+
 def _url_asset_type(url: Any) -> str:
     """A URL upload's type: the type of its path's file extension (``MOCK_URL_EXTENSION_TYPES``),
     compared lower-case without the query or fragment, or ``website`` for any other extension or
@@ -1169,6 +1233,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._requests: list[MockRequest] = []
         self._errors: list[BaseException] = []
         self._pending_failures: list[_PendingFailure] = []
+        # Each served URL's content and type, by its parsed URL (see ``serve_url``).
+        self._served_urls: dict[str, tuple[bytes, str]] = {}
+        # The review the queue holds for each asset waiting for one, by asset ID.
+        self._pending_reviews: dict[str, dict[str, Any]] = {}
         self._grants = _grants_of(self.api_key)
         self._idempotent: dict[str, tuple[str, int, bytes]] = {}
         self._uploads: dict[str, dict[str, Any]] = {}
@@ -1245,21 +1313,42 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return self
 
     def fail_next_request(self, failure: MockFailure = "transport-error", *, operation: str | None = None,
-                          details: Mapping[str, Any] | None = None,
+                          times: int = 1, details: Mapping[str, Any] | None = None,
                           retry_after: int | None = None) -> MockCalmLensServerClient:
         """Make the next request (or the next one to ``operation``, a JavaScript-style method path
-        such as ``assets.create`` or ``cdn.serve``) fail without running, as if it never
-        completed. ``failure`` is ``transport-error`` (``sdk/transport-error``), ``timeout``
-        (``sdk/timeout``), an API error code (that error with its HTTP status, ``details`` as its
-        details and ``retry_after`` whole seconds as its ``Retry-After`` header) or an exception
-        to raise. Each queued failure fails one request, so a client retry takes the next queued
-        failure or reaches the API.
+        such as ``assets.create`` or ``cdn.serve``), or the next ``times`` of them, fail without
+        running, as if it never completed. ``failure`` is ``transport-error``
+        (``sdk/transport-error``), ``timeout`` (``sdk/timeout``), an API error code (that error
+        with its HTTP status, ``details`` as its details and ``retry_after`` whole seconds as its
+        ``Retry-After`` header) or an exception to raise. A request takes the oldest queued
+        failure that matches it, using up one of its ``times``, so a client retry takes it again
+        until it is used up, then the next queued failure or the API.
 
         A request counts for every method that sends it: ``ensureLens`` as ``ensureLenses``, ``assets.waitForDecision`` polls
         and ``events.retrieveAsset`` as ``assets.retrieve``, and ``assets.iterate`` pages as ``assets.list``. A text upload is
         ``text.classify``'s request alone, and a file or URL upload ``assets.classify``'s. An unknown
-        operation, or ``details`` or ``retry_after`` with a transport error, timeout or exception,
-        raises ``sdk/invalid-argument``."""
+        operation, ``times`` that isn't a positive whole number, or ``details`` or ``retry_after``
+        with a transport error, timeout or exception, raises ``sdk/invalid-argument``."""
+        if isinstance(times, bool) or not isinstance(times, int) or times < 1:
+            raise _invalid("times must be a positive whole number")
+        return self._queue_failure(failure, operation, details, retry_after, times)
+
+    def fail_requests(self, failure: MockFailure = "transport-error", *, operation: str | None = None,
+                      details: Mapping[str, Any] | None = None,
+                      retry_after: int | None = None) -> MockCalmLensServerClient:
+        """Make every request (or every one to ``operation``) fail as :meth:`fail_next_request`
+        would, until :meth:`clear_failures`. Queued after other failures, it fails the requests
+        they don't."""
+        return self._queue_failure(failure, operation, details, retry_after, math.inf)
+
+    def clear_failures(self) -> None:
+        """Drop every failure :meth:`fail_next_request` and :meth:`fail_requests` queued, so
+        requests reach the mock API again."""
+        with self._state_lock:
+            self._pending_failures.clear()
+
+    def _queue_failure(self, failure: MockFailure, operation: str | None, details: Mapping[str, Any] | None,
+                       retry_after: int | None, times: float) -> MockCalmLensServerClient:
         if isinstance(failure, str) and failure not in ("transport-error", "timeout") \
                 and failure not in error_codes.STATUS_BY_CODE:
             raise _invalid(f"Unknown failure {failure!r}: use transport-error, timeout or an API error code")
@@ -1272,8 +1361,29 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                         or retry_after < 0):
             raise _invalid("retry_after must be a whole number of seconds")
         with self._state_lock:
-            self._pending_failures.append(_PendingFailure(failure, operation, dict(details or {}), retry_after))
+            self._pending_failures.append(_PendingFailure(failure, operation, dict(details or {}), retry_after, times))
         return self
+
+    def serve_url(self, url: str, *, content: bytes | str, type: str) -> None:
+        """Make ``url`` answer with ``content`` (bytes, or text sent as UTF-8) and the content type
+        ``type`` when a URL upload fetches it. The upload then stores that content and is typed by
+        ``type``, as an upload of the bytes would be: ``image/png`` is an image, and ``text/html``
+        a website, which stores nothing. A URL not served this way is typed by its path's
+        extension, and has no content. Registering a URL again replaces its content; URLs are
+        compared once parsed, so ``https://Example.com`` is ``https://example.com/``."""
+        key = _served_url_key(url)
+        if key is None:
+            raise _invalid("url must be an absolute URL")
+        if not isinstance(type, str) or not type.strip():
+            raise _invalid("type must be a content type, such as image/png")
+        if isinstance(content, str):
+            data = content.encode("utf-8")
+        elif isinstance(content, (bytes, bytearray, memoryview)):
+            data = bytes(content)
+        else:
+            raise _invalid("content must be bytes or a string")
+        with self._state_lock:
+            self._served_urls[key] = (data, type.strip())
 
     def complete_processing(self, asset_id: str, decision: MockAssetOutcome | MockDecision | None = None) -> Asset:
         """Finish processing an asset as the pipeline would: with ``decision`` (a status or a
@@ -1304,7 +1414,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                       asset_id: str | None = None, actor: Mapping[str, Any] | None = None) -> Event:
         """Add an event to the feed returned by ``events.list`` (and ``events.iter``).
         ``facts`` are ``{"key", "value", "url"?}`` entries registered for ``type``. ``actor`` is who
-        caused it, by default the mock's API key, which has no ID (``{"type": "api-key", "id": None}``). When
+        caused it, by default the mock's API key (``{"type": "api-key", "id": MOCK_API_KEY_ID}``). When
         ``asset_id`` is given, the event takes that asset's next ``assetSequence``, which
         the asset's ``event_sequence`` then reports; it changes nothing else about the asset."""
         with self._state_lock:
@@ -1361,7 +1471,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _record_decision(self, record: dict[str, Any], decision: str, note: str | None, by_api_key: bool) -> None:
         """Apply a reviewer's decision like ``decideAssetManually`` in the API: the status, the
         review, then (for ``purged``) the content removal and its event, then ``asset.<decision>``.
-        Either way the review is the mock API key's, which has no ID; the event's actor is the API
+        Either way the review is the mock API key's (``MOCK_API_KEY_ID``); the event's actor is the API
         key for a decision through the API and a reviewer for the test hook's."""
         self._apply_outcome(record, decision, "requested")
         now = self.now()
@@ -1370,7 +1480,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if not by_api_key:
             record["classification"]["moderation"]["pendingReview"] = None
         review: dict[str, Any] = {"id": self.create_id("rev"), "decision": decision, "note": note,
-                                  "decidedBy": {"type": "api-key", "id": None}, "reviewedAt": now,
+                                  "decidedBy": copy.deepcopy(_MOCK_API_KEY_ACTOR), "reviewedAt": now,
                                   "applied": True}
         # A decision through the API is the API key's; the test hook's is a reviewer's.
         actor = _MOCK_API_KEY_ACTOR if by_api_key else _MOCK_REVIEWER_ACTOR
@@ -1413,6 +1523,77 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.ASSET_CONTENT_PURGED)
         self._record_decision(asset, decision, note, True)
         return asset
+
+    def _find_by_external_id(self, external_id: str) -> dict[str, Any]:
+        """``GET /projects/:projectId/assets/by-external-id/:externalId``: the asset with exactly
+        that external ID."""
+        asset = next((a for a in self._project_assets() if a.get("externalId") == external_id), None)
+        if asset is None:
+            raise _Failure(error_codes.ASSET_NOT_FOUND)
+        return asset
+
+    @staticmethod
+    def _review_note(body: Mapping[str, Any]) -> str | None:
+        """A review request's ``note`` as the API's schema reads it: trimmed, 1 to 1499 characters."""
+        if "note" not in body:
+            return None
+        note = body["note"]
+        if not isinstance(note, str):
+            raise _invalid_field("validation/invalid-type", "note")
+        note = note.strip()
+        if not note:
+            raise _invalid_field("validation/too-small", "note")
+        if len(note) > _MAX_DECISION_NOTE_LENGTH:
+            raise _invalid_field("validation/too-big", "note")
+        return note
+
+    def _pending_review_of(self, asset: Mapping[str, Any]) -> dict[str, Any] | None:
+        """The review the queue holds for an asset, or ``None`` when none is waiting. A review a
+        decision left waiting (``pendingReview``) gets its ID the first time it is read."""
+        pending = asset["classification"]["moderation"].get("pendingReview")
+        if not pending:
+            self._pending_reviews.pop(asset["id"], None)
+            return None
+        review = self._pending_reviews.get(asset["id"])
+        if review is None:
+            review = {"id": self.create_id("rev"), "assetId": asset["id"], "reason": pending["reason"],
+                      "status": "pending", "note": None, "createdAt": pending["requestedAt"]}
+            self._pending_reviews[asset["id"]] = review
+        return review
+
+    def _request_review(self, asset: dict[str, Any], note: str | None, now: int) -> _Answer:
+        """``POST /assets/:assetId/review-requests``, like the API: a held asset is ``asset/held``; a
+        child asset, an asset not yet decided, and a purged one or one whose content is gone are
+        ``asset/not-reviewable`` with that ``reason``. A review already waiting is returned
+        unchanged with 200; otherwise a ``reported`` review joins the queue with 201, the asset's
+        ``pendingReview`` is set and ``asset.review-requested`` is recorded with the API key as its
+        actor."""
+        if asset["content"].get("safetyHold"):
+            raise _Failure(error_codes.ASSET_HELD, details={"hold": "safety"})
+        decision = asset["classification"]["moderation"].get("decision")
+        reason = ("child-asset" if asset.get("parentId")
+                  else "not-moderated" if asset["upload"]["status"] == "uploading"
+                  or asset["classification"]["status"] != "completed" or decision is None
+                  else "content-unavailable" if decision == "purged" or asset["content"]["status"] == "removed"
+                  else None)
+        if reason is not None:
+            raise _Failure(error_codes.ASSET_NOT_REVIEWABLE, details={"reason": reason})
+        waiting = self._pending_review_of(asset)
+        if waiting is not None:
+            return _Answer(200, waiting)
+        review = {"id": self.create_id("rev"), "assetId": asset["id"], "reason": "reported", "status": "pending",
+                  "note": note, "createdAt": now}
+        self._pending_reviews[asset["id"]] = review
+        asset["classification"]["moderation"]["pendingReview"] = {
+            "requestedAt": now, "reason": "reported", "uncertainCategories": []}
+        facts: list[dict[str, Any]] = [
+            _asset_name_fact(asset), {"key": "asset-type", "value": asset["type"]},
+            {"key": "review-id", "value": review["id"]}, {"key": "automated-status", "value": decision},
+            {"key": "review-reason", "value": "reported"}, {"key": "uncertain-categories", "value": []}]
+        if note is not None:
+            facts.append({"key": "note", "value": note})
+        self.enqueue_event("asset.review-requested", asset_id=asset["id"], facts=facts)
+        return _Answer(201, review)
 
     def _lifecycle_event(self, type: str, asset: Mapping[str, Any], *, batch_id: str | None = None,
                          actor: Mapping[str, Any] = _MOCK_API_KEY_ACTOR) -> None:
@@ -1484,6 +1665,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return ["cdn.signAssetUrl"]
             if route in ("assets/search", "assets/batch"):
                 return ["assets." + parts[3]]
+            if len(parts) == 5 and parts[2] == "assets" and parts[3] == "by-external-id":
+                return ["assets.retrieveByExternalId"]
             if len(parts) == 5 and parts[2] == "assets" and parts[4] == "timeline":
                 return ["assets.listTimeline", "assets.iterateTimeline"]
             if route == "assets":
@@ -1527,7 +1710,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return {"content": ["assets.removeContent"], "children": ["assets.listChildren", "assets.iterateChildren"],
                 "part": ["assets.uploadPart"], "move": ["assets.move"],
                 "retry": ["assets.retry"],
-                "decision": ["assets.decide"]}.get(suffix, [])
+                "decision": ["assets.decide"], "review-requests": ["assets.requestReview"]}.get(suffix, [])
 
     def _serve(self, request: TransportRequest, timeout: float) -> _Response:
         data: Any = request.body
@@ -1558,10 +1741,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
             error = self._errors.pop(0) if self._errors else None
             pending: _PendingFailure | None = None
             if error is None:
+                # The oldest queued failure that matches fails the request, using up one of its times.
                 index = next((i for i, queued in enumerate(self._pending_failures)
                               if queued.operation is None or queued.operation in operations), None)
                 if index is not None:
-                    pending = self._pending_failures.pop(index)
+                    pending = self._pending_failures[index]
+                    pending.remaining -= 1
+                    if pending.remaining <= 0:
+                        del self._pending_failures[index]
         if isinstance(error, CalmLensError):
             response = self._failure_response(error, error.retry_after)
         elif error is not None:
@@ -1593,7 +1780,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         """Answer an API request: idempotency, then the route."""
         content_type = next((v for k, v in headers.items() if k.lower() == "content-type"), "")
         upload = next((v for k, v in headers.items() if k.lower() == "x-calmlens-upload"), "")
-        key = next((v for k, v in headers.items() if k.lower() == "idempotency-key"), None)
+        # Only the API's idempotent endpoints read the key.
+        key = next((v for k, v in headers.items() if k.lower() == "idempotency-key"), None) \
+            if operation in _IDEMPOTENT_OPERATIONS else None
         if key is not None:
             # HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
             key = key.strip(" \t\r\n")
@@ -1749,6 +1938,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._page(lists, query, ["hash-lists", self.project_id])
             return self._create_hash_list(body, now)
         suffix = parts[1] if len(parts) > 1 else ""
+        if len(parts) == 3 and suffix == "by-external-id" and method == "GET":
+            return self._find_by_external_id(parts[2])
         if len(parts) == 3 and parts[2] == "timeline" and method == "GET":
             return self._timeline(self._asset(parts[1]), query)
         if suffix == "batch":
@@ -1868,16 +2059,20 @@ class MockCalmLensServerClient(CalmLensServerClient):
                       raw: bytes | None, now: int) -> dict[str, Any]:
         options, content, multipart, final, total = self._upload_fields(upload, content_type, query, body, raw)
         options = self._apply_upload_preset(options, total if total is not None or content is None else len(content))
+        # A URL upload fetches the URL: a served URL's content is stored and typed by its content
+        # type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
+        served = self._served_urls.get(_served_url_key(options["url"]) or "") if "url" in options else None
+        if served is not None and _infer_asset_type(served[1]) != "website":
+            content = served[0]
+            options = {**options, "contentType": served[1]}
         _check_metadata(options.get("metadata"))
         mime = options.get("contentType", "")
         if content is not None and not (isinstance(mime, str) and _is_accepted_upload_mime_type(mime)):
             # Like the API: an upload of a type CalmLens can't moderate is refused before it is stored.
             refused = _invalid_upload_mime_type(mime)
             raise _Failure(refused.code, refused.message, details=refused.details)
-        kind = _url_asset_type(options["url"]) if "url" in options else next(
-            (k for k in ("image", "video", "audio") if mime.startswith(k + "/")),
-            "plaintext-document" if mime.startswith("text/") else
-            "multimedia-document" if "pdf" in mime or "document" in mime else "file")
+        kind = (_infer_asset_type(served[1]) if served is not None
+                else _url_asset_type(options["url"]) if "url" in options else _infer_asset_type(mime))
         size = None if content is None else len(content)
         if multipart:
             # Like the API, a declared total is checked before anything is stored, then a single
@@ -1944,7 +2139,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self.database_storage.assets[asset["id"]] = asset
             self.image_storage.content[asset["id"]] = {"type": mime, "parts": {1: content or b""}}
             return asset
-        if "url" not in options:
+        if content is not None:
             asset["content"].update(_mock_rendering(asset, False))
         # Like the API: moderated as uploaded, then stored and recorded as uploaded and decided.
         decision = self._decision_for(asset, "upload", queue, content)
@@ -2027,11 +2222,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
         turned off: the findings from :meth:`MockDecision.with_ocr`,
         :meth:`MockDecision.with_link_detection`, :meth:`MockDecision.with_person_detection` and
         :meth:`MockDecision.with_face_detection`, and no people or faces without them. Like the API,
-        a face has its ``ageRange`` only when the upload asked for age estimation."""
+        a face has its ``ageRange`` only when the upload asked for age estimation. A decided image is
+        matched against the project's hash lists (see :meth:`_match_hash_lists`)."""
+        # Read before the outcome removes content kept only for processing.
+        image = self._stored_bytes(asset) if asset["type"] == "image" else None
         self._apply_outcome(asset, decision.status, "policy", decision.report(self.now()))
         classification = asset["classification"]
         if classification["status"] != "completed" or asset["type"] != "image":
             return
+        if image is not None:
+            self._match_hash_lists(asset, image)
         features = self._processing_options.get(asset["id"], {}).get("features") or {}
         # The mock reads nothing in an image: features find only what the decision supplies.
         if (features.get("ocr") or {}).get("enabled") is True:
@@ -2051,6 +2251,38 @@ class MockCalmLensServerClient(CalmLensServerClient):
             classification["faceDetection"] = {"status": "evaluated", "faces": [
                 {key: value for key, value in face.items() if ages or key != "ageRange"}
                 for face in copy.deepcopy(decision._faces or [])]}
+
+    def _stored_bytes(self, asset: Mapping[str, Any]) -> bytes | None:
+        """An asset's stored content, its parts in order, or ``None`` once it is removed."""
+        stored = None if asset["content"]["status"] == "removed" else self.image_storage.content.get(asset["id"])
+        return b"".join(part for _, part in sorted(stored["parts"].items())) if stored else None
+
+    def _match_hash_lists(self, asset: dict[str, Any], image: bytes) -> None:
+        """Give a decided image its hash and the project's hash list matches, as the API records
+        them. The mock computes no PDQ hash: an image's ``content.perceptualHash`` is the SHA-256 of
+        its bytes in lowercase hex, with quality 100, so an entry matches an image whose bytes equal
+        those it was taken from, at distance 0. Entries below quality 50 never match. Each match takes
+        its list's action, blocking matches first; a block raises an allowed, limited or
+        age-restricted decision to ``blocked``, with ``source: "hash-list"``, and a flag only records
+        the match."""
+        digest = hashlib.sha256(image).hexdigest()
+        asset["content"].update(perceptualHash=digest, perceptualHashQuality=100)
+        lists = self.database_storage.hash_lists
+        matches = [{"source": "hash-list", "hashListId": entry["hashListId"], "hashListEntryId": entry["id"],
+                    "distance": 0, "action": lists[entry["hashListId"]]["action"]}
+                   for entry in self.database_storage.hash_list_entries.values()
+                   if entry["projectId"] == self.project_id and entry["hash"] == digest
+                   and (entry.get("quality") is None or entry["quality"] >= _HASH_MATCH_MIN_QUALITY)
+                   and entry["hashListId"] in lists]
+        # A stable sort: blocking matches first, then in the order the entries were added.
+        matches = sorted(matches, key=lambda match: match["action"] != "block")[:_MAX_RECORDED_HASH_MATCHES]
+        if not matches:
+            return
+        moderation = asset["classification"]["moderation"]
+        moderation["raw"] = {**(moderation.get("raw") or {}), "hashMatches": matches}
+        if any(match["action"] == "block" for match in matches) \
+                and moderation["decision"] in ("allowed", "limited", "age-restricted"):
+            moderation.update(decision="blocked", automatedStatus="blocked", source="hash-list")
 
     def _moderate_stored(self, asset: dict[str, Any], trigger: MockModerationTrigger,
                          decision: MockDecision | None = None) -> None:
@@ -2082,6 +2314,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return
         report = decision.report() or {}
         flagged = list(report["flaggedCategories"]) if report else []
+        # A hash list match can block what the decision allowed.
+        status = asset["classification"]["moderation"].get("decision") or status
         self.enqueue_event("asset.classified", asset_id=asset["id"], actor=_AUTOMATED_ACTOR, facts=([
             {"key": "flagged-categories", "value": flagged}, {"key": "moderation-status", "value": status},
             {"key": "asset-type", "value": asset["type"]}, _asset_name_fact(asset)]))
@@ -2091,6 +2325,18 @@ class MockCalmLensServerClient(CalmLensServerClient):
                            facts=([
                                {"key": "flagged-categories", "value": list(flagged)},
                                {"key": "asset-type", "value": asset["type"]}, _asset_name_fact(asset)]))
+        # Like the API: the closest hash list match, after the decision.
+        match = next(iter(((asset["classification"]["moderation"].get("raw") or {}).get("hashMatches") or [])), None)
+        if match is not None:
+            hash_list = self.database_storage.hash_lists.get(match["hashListId"])
+            self.enqueue_event("asset.hash-matched", asset_id=asset["id"], actor=_AUTOMATED_ACTOR, severity="high",
+                               facts=[
+                                   {"key": "hash-list-id", "value": match["hashListId"]},
+                                   {"key": "hash-list-name", "value": hash_list["name"] if hash_list else "",
+                                    "url": f"https://calmlens.com/go/hash-list/{quote(match['hashListId'], safe=_COMPONENT_SAFE)}"},
+                                   {"key": "distance", "value": match["distance"]},
+                                   {"key": "match-action", "value": match["action"]},
+                                   {"key": "asset-type", "value": asset["type"]}, _asset_name_fact(asset)])
 
     def _apply_outcome(self, asset: dict[str, Any], outcome: str, purge_reason: str = "policy",
                        report: Mapping[str, Any] | None = None) -> None:
@@ -2167,6 +2413,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             _check_metadata(body.get("metadata"))
             if "name" in body and body["name"] is None:
                 raise _invalid_field("validation/invalid-type", "name")
+        note = self._review_note(body) if suffix == "review-requests" else None
         asset = self._asset(identifier)
         if method == "DELETE":
             if suffix == "content":
@@ -2195,6 +2442,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return asset
         if suffix == "decision":
             return self._decide_request(asset, body)
+        if suffix == "review-requests":
+            return self._request_review(asset, note, now)
         if suffix == "move":
             if body["folderId"]:
                 self._folder(body["folderId"])
@@ -2849,17 +3098,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if asset["content"].get("safetyHold"):
                 return self._failure_response(not_available)
             if resource == "placeholder":
+                # Like the CDN, a public asset's placeholder stands in for it whatever its decision, a
+                # block included; a private one needs a grant or download access. It disappears with
+                # its content.
                 if asset["visibility"] != "public" and not authorised:
                     return self._failure_response(_Failure("asset/not-found", "Asset not found", 404))
-                if status == "blocked" and not authorised:
-                    return self._failure_response(not_available)
-                # A preview requires access for private or blocked assets and disappears with its content.
                 thumbhash = (preview or {}).get("thumbhash")
                 if not thumbhash or status == "purged":
                     return self._failure_response(not_available)
                 return self._cdn_response(method, _thumbhash_png(thumbhash), {
                     "Content-Type": "image/png", "Cache-Control": "private, no-store"
-                    if asset["visibility"] != "public" or status == "blocked" else "public, no-cache",
+                    if asset["visibility"] != "public" else "public, no-cache",
                     "Cache-Tag": f"asset-{asset['id']}", "ETag": f'"{thumbhash}"'})
             # Like the CDN, delivery checks come first and refuse everyone: content still uploading,
             # blocked or purged, failed processing, and an original with no bytes.

@@ -43,7 +43,7 @@ from .errors import (CalmLensAPIError, CalmLensCancelledError, CalmLensConfigura
                      _parse_retry_after, api_error_class, MAX_ERROR_BODY_CHARACTERS)
 from ._object import CalmLensObject, CalmLensResponse, ListObject
 from .moderation_context import _select as _select_context_items
-from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, AssetPage, AssetTimelinePage,
+from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, AssetPage, AssetReviewRequest, AssetTimelinePage,
                     AssetSearchResponse, AssetInfo, CdnResource, CdnTransform, Content, Event, EventType, WebhookEventPayload,
                     EventsPage, Folder, FolderPage, Lens, ImageTransformOptions, LensDefinition, LensType,
                     BatchAssetsResponse, KnownEventType, KnownPolicyPresetId, MetadataItem, ModerationContext,
@@ -105,6 +105,12 @@ class RequestOptions(TypedDict, total=False):
     and the later pages of an iterator."""
     #: Seconds the connection may stay silent, instead of the client's ``timeout``.
     timeout: float
+    #: Milliseconds the whole call may take, a positive whole number: every attempt, the waits
+    #: between retries (``Retry-After`` included) and ``wait_for_decision``'s polling. Once it
+    #: passes, the call raises ``sdk/timeout`` and makes no further attempt; a retry whose wait would
+    #: reach it isn't made, so the last attempt's error is raised. A list call's deadline covers
+    #: each page.
+    deadline_ms: int
     #: Retries instead of the client's ``max_retries``.
     max_retries: int
     #: Makes a write safe to retry: the API answers a repeat with the first result. Uploads
@@ -163,6 +169,21 @@ _CANCELLED: contextvars.ContextVar[threading.Event | None] = contextvars.Context
 _REQUEST_OPTION_KEYS = frozenset(RequestOptions.__annotations__)
 
 
+@dataclass(frozen=True)
+class _Deadline:
+    """When the current call's ``deadline_ms`` passes, on its client's clock."""
+    clock: Callable[[], float]
+    at: float
+
+    def remaining(self) -> float:
+        return self.at - self.clock()
+
+
+#: The current call's deadline, set when a call with ``deadline_ms`` starts. A call made inside
+#: another keeps the earlier of the two.
+_DEADLINE: contextvars.ContextVar[_Deadline | None] = contextvars.ContextVar("calmlens_deadline", default=None)
+
+
 def _check_cancelled() -> None:
     """Stop a cancelled call before it sends another request or retries."""
     cancelled = _CANCELLED.get()
@@ -182,6 +203,10 @@ def _request_options(value: object) -> RequestOptions:
     options = cast(RequestOptions, dict(value))
     if "timeout" in options:
         _positive_number("options.timeout", options["timeout"])
+    if "deadline_ms" in options:
+        deadline_ms = options["deadline_ms"]
+        if type(deadline_ms) is not int or deadline_ms < 1:
+            raise _invalid("options.deadline_ms must be a positive whole number of milliseconds")
     if "max_retries" in options:
         _max_retries(options["max_retries"])
     for key in ("headers", "extra_query", "extra_body"):
@@ -192,6 +217,26 @@ def _request_options(value: object) -> RequestOptions:
 
 def _call_options() -> RequestOptions:
     return _CALL.get()[1]
+
+
+def _earlier(first: _Deadline | None, second: _Deadline) -> _Deadline:
+    return second if first is None or second.at < first.at else first
+
+
+def _for_page(fetch: Callable[[], Any]) -> Any:
+    """Fetch a list page with a deadline of its own: a list call's ``deadline_ms`` covers each page."""
+    deadline, deadline_ms = _DEADLINE.get(), _call_options().get("deadline_ms")
+    if deadline is None or deadline_ms is None:
+        return fetch()
+    token = _DEADLINE.set(_Deadline(deadline.clock, deadline.clock() + deadline_ms / 1000))
+    try:
+        return fetch()
+    finally:
+        _DEADLINE.reset(token)
+
+
+def _call_deadline_passed() -> CalmLensTimeoutError:
+    return CalmLensTimeoutError(error_codes.SDK_TIMEOUT, "The call's deadline passed")
 
 
 def _in_context(context: contextvars.Context, iterator: Iterator[_Item]) -> Iterator[_Item]:
@@ -215,12 +260,21 @@ def _operation(operation: str | None) -> Callable[[_Function], _Function]:
             given = keywords.get("options")
             options = _request_options(given) if given is not None else outer_options
             token = _CALL.set((outer_operation or operation, options))
+            deadline_token = None
+            if given is not None and "deadline_ms" in options:
+                # The deadline starts with the call; one made within another keeps the earlier one.
+                owner = args[0]
+                clock = (owner if isinstance(owner, CalmLensServerClient) else owner._c)._clock
+                deadline_token = _DEADLINE.set(_earlier(_DEADLINE.get(), _Deadline(
+                    clock, clock() + options["deadline_ms"] / 1000)))
             try:
                 result = method(*args, **keywords)
                 if inspect.isgenerator(result):
                     return _in_context(contextvars.copy_context(), result)
                 return result
             finally:
+                if deadline_token is not None:
+                    _DEADLINE.reset(deadline_token)
                 _CALL.reset(token)
         return cast(_Function, call)
     return decorate
@@ -1219,7 +1273,7 @@ def _load(model: type[_Model], data: Any) -> _Model:
 
 def _page(model: type[_Page], fetch: Callable[[str | None], Any], cursor: str | None) -> _Page:
     """The list page at ``cursor``, able to fetch the pages after it (``auto_paging_iter``)."""
-    data = fetch(cursor)
+    data = _for_page(lambda: fetch(cursor))
     if not isinstance(data, dict) or not isinstance(data.get("items"), list):
         raise _error(error_codes.SDK_INVALID_RESPONSE, f"Expected a list page for {model.__name__}",
                             status=200)
@@ -1478,6 +1532,7 @@ class CalmLensServerClient:
         limit = self.max_response_bytes
         timeout = call.get("timeout", timeout)
         max_retries = call.get("max_retries", self.max_retries)
+        call_deadline = _DEADLINE.get()
 
         def remaining() -> float:
             if deadline is None:
@@ -1487,13 +1542,21 @@ class CalmLensServerClient:
                 raise CalmLensTimeoutError(error_codes.SDK_TIMEOUT, "Decision deadline expired")
             return left
 
+        def starts_in_time(delay: float) -> bool:
+            """Whether a retry after ``delay`` seconds would still start before the call's deadline."""
+            return call_deadline is None or delay < call_deadline.remaining()
+
         def pause(delay: float) -> None:
             self._sleep(min(delay, remaining()))
 
         attempt = 0
         while True:
             _check_cancelled()
-            budget = remaining()
+            # No attempt starts once the call's deadline has passed, and none runs past it.
+            call_left = math.inf if call_deadline is None else call_deadline.remaining()
+            if call_left <= 0:
+                raise _call_deadline_passed()
+            budget = min(remaining(), call_left)
             attempt_timeout = min(self.timeout if timeout is None else timeout, budget)
             can_retry = retryable and attempt < max_retries
             request = TransportRequest(method, url, dict(request_headers), raw.open() if raw is not None else None)
@@ -1502,7 +1565,7 @@ class CalmLensServerClient:
             started = time.monotonic()
             try:
                 exchange = (self.transport(request, attempt_timeout, decision_budget=budget)
-                            if deadline is not None and isinstance(self.transport, _Transport)
+                            if math.isfinite(budget) and isinstance(self.transport, _Transport)
                             else self.transport(request, attempt_timeout))
                 with exchange as response:
                     status, response_headers = response.status, _response_headers(response)
@@ -1513,6 +1576,8 @@ class CalmLensServerClient:
             except _TRANSPORT_ERRORS as cause:
                 failure = _transport_error(cause)
                 delay = _retry_delay(attempt) if can_retry else None
+                if delay is not None and not starts_in_time(delay):
+                    delay = None
                 self._attempted(operation, method, url, attempt + 1, delay, None, None, started, failure.code)
                 _check_cancelled()
                 remaining()
@@ -1539,7 +1604,7 @@ class CalmLensServerClient:
                 else:
                     error = self._api_error(status, response_headers, content)
             wait = error.retry_after if error.retry_after is not None else _retry_delay(attempt)
-            retry = can_retry and error.is_retryable and wait <= _MAX_RETRY_AFTER_SECONDS
+            retry = can_retry and error.is_retryable and wait <= _MAX_RETRY_AFTER_SECONDS and starts_in_time(wait)
             self._attempted(operation, method, url, attempt + 1, wait if retry else None, status, request_id, started,
                             error.code)
             _check_cancelled()
@@ -1816,6 +1881,14 @@ class Assets:
         merged = _merge("assets.retrieve", asset_id=asset_id)
         return _load(Asset, self._c._request("GET", "/assets/" + _id(merged.get("assetId"), "assetId")))
 
+    def retrieve_by_external_id(self, *, external_id: str, options: RequestOptions | None = None) -> Asset:
+        """Fetch the project's asset that has this ``external_id``, such as the one an
+        ``asset/duplicate-external-id`` error names in ``details["assetId"]``. Raises
+        ``asset/not-found`` when no asset has it."""
+        merged = _merge("assets.retrieveByExternalId", external_id=external_id)
+        return _load(Asset, self._c._request(
+            "GET", self._c._project("assets/by-external-id/" + _id(merged.get("externalId"), "externalId"))))
+
     def wait_for_decision(self, *, asset_id: str = _UNSET,
                           timeout: float = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Retrieve an asset until it is settled, its ``classification.status`` ``completed`` (with
@@ -1826,8 +1899,9 @@ class Assets:
         Checks again after 0.5 seconds, then waits 1.5 times longer each time, up to 2
         seconds between checks. Raises :class:`CalmLensError` with ``sdk/timeout`` and
         ``details`` ``{"assetId", "classificationStatus", "moderationDecision"}`` (the last statuses
-        seen) when it is not settled within ``timeout`` seconds (default 60). Webhooks
-        report decisions without polling.
+        seen) when it is not settled within ``timeout`` seconds (default 60), or before a check
+        that would start after the call's ``deadline_ms``. Webhooks report decisions without
+        polling.
         """
         merged = _merge("assets.waitForDecision", asset_id=asset_id, timeout=timeout)
         requested_id = merged.get("assetId")
@@ -1835,7 +1909,9 @@ class Assets:
         limit = merged.get("timeout", DEFAULT_DECISION_TIMEOUT)
         if isinstance(limit, bool) or not isinstance(limit, (int, float)) or not math.isfinite(limit) or limit < 0:
             raise _invalid("timeout must be a non-negative number of seconds")
-        deadline = self._c._clock() + limit
+        started = self._c._clock()
+        deadline = started + limit
+        call_deadline = _DEADLINE.get()
         delay = DECISION_POLL_FIRST_DELAY
         classification_status = moderation_status = None
         while True:
@@ -1850,13 +1926,15 @@ class Assets:
             if classification_status in ("completed", "failed"):
                 return _load(Asset, asset)
             remaining = deadline - self._c._clock()
-            if remaining <= 0:
+            wait = min(delay, remaining)
+            # The next check must start before the call's deadline, too.
+            if remaining <= 0 or (call_deadline is not None and wait >= call_deadline.remaining()):
                 break
-            self._c._sleep(min(delay, remaining))
+            self._c._sleep(wait)
             delay = min(DECISION_POLL_MAX_DELAY, delay * DECISION_POLL_DELAY_FACTOR)
         raise CalmLensTimeoutError(
             error_codes.SDK_TIMEOUT,
-            f"Asset {requested_id} had no moderation decision after {limit:g}s "
+            f"Asset {requested_id} had no moderation decision after {self._c._clock() - started:g}s "
             f"(classification status: {classification_status}, moderation decision: {moderation_status})",
             {"assetId": requested_id, "classificationStatus": classification_status,
              "moderationDecision": moderation_status})
@@ -2145,6 +2223,23 @@ class Assets:
         if not isinstance(review_note, str) or not review_note.strip():
             raise _invalid("note must contain text")
         return _load(Asset, self._c._request("POST", path, body={k: v for k, v in merged.items() if k != "assetId"}))
+
+    def request_review(self, *, asset_id: str, note: str = _UNSET,
+                       options: RequestOptions | None = None) -> AssetReviewRequest:
+        """Send an asset to the project's human review queue, such as when one of your app's users
+        reports it, with an optional ``note`` reviewers see. It doesn't change how the asset is
+        delivered: a reviewer's decision does.
+
+        Returns the review: a new one (HTTP 201, reason ``reported``, sending
+        ``asset.review-requested``), or the one already waiting for the asset (HTTP 200),
+        unchanged; ``last_response.status`` tells them apart. Raises ``asset/not-reviewable``
+        (``details["reason"]``: ``child-asset``, ``not-moderated`` or ``content-unavailable``) and
+        ``asset/held``. Retried safely with ``options={"idempotency_key": ...}``; not retried
+        without one."""
+        merged = _merge("assets.requestReview", asset_id=asset_id, note=note)
+        path = "/assets/" + _id(merged.get("assetId"), "assetId") + "/review-requests"
+        return _load(AssetReviewRequest, self._c._request(
+            "POST", path, body={k: v for k, v in merged.items() if k != "assetId"}))
 
     def remove_content(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
         """Remove stored content (source, preview and retained extracted text) but keep the
@@ -2784,16 +2879,23 @@ class CDN:
         extra = {k: _header_value(k, v) for k, v in (settings.get("headers") or {}).items() if k.lower() != "x-api-key"}
         url = self._asset_url({"resource": "rendered", **{k: v for k, v in merged.items() if k != "init"}})
         headers = self._c._headers(extra, api=False)
+        deadline = _DEADLINE.get()
         attempt = 0
         while True:
             can_retry = attempt < self._c.max_retries
+            # Like the API's requests: nothing starts after the call's deadline or runs past it, and
+            # a retry that would wait until it isn't made.
+            left = math.inf if deadline is None else deadline.remaining()
+            if left <= 0:
+                raise _call_deadline_passed()
             try:
                 response = CDNResponse(self._c.transport(TransportRequest(method, url, dict(headers)),
-                                                         self._c.timeout), method=method)
+                                                         min(self._c.timeout, left)), method=method)
             except _TRANSPORT_ERRORS as error:
-                if not can_retry:
+                delay = _retry_delay(attempt) if can_retry else None
+                if delay is None or (deadline is not None and delay >= deadline.remaining()):
                     raise _transport_error(error) from error
-                self._c._sleep(_retry_delay(attempt))
+                self._c._sleep(delay)
                 attempt += 1
                 continue
             if _is_redirect(response.status, response.headers):
@@ -2803,7 +2905,7 @@ class CDN:
                 return response
             retry_after = _parse_retry_after(response.headers.get("retry-after"))
             delay = retry_after if retry_after is not None else _retry_delay(attempt)
-            if delay > _MAX_RETRY_AFTER_SECONDS:
+            if delay > _MAX_RETRY_AFTER_SECONDS or (deadline is not None and delay >= deadline.remaining()):
                 return response
             response.close()
             self._c._sleep(delay)

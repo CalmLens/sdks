@@ -213,7 +213,7 @@ def _client_options(options: dict[str, Any]) -> dict[str, Any]:
 def _request_options(options: dict[str, Any]) -> dict[str, Any]:
     """A step's JavaScript request options as Python's ``options`` (milliseconds become seconds)."""
     names = {"maxRetries": "max_retries", "idempotencyKey": "idempotency_key", "headers": "headers",
-             "extraQuery": "extra_query", "extraBody": "extra_body"}
+             "extraQuery": "extra_query", "extraBody": "extra_body", "deadlineMs": "deadline_ms"}
     return {("timeout" if key == "timeoutMs" else names[key]): (value / 1000 if key == "timeoutMs" else value)
             for key, value in options.items()}
 
@@ -642,6 +642,8 @@ class _Scripted:
     def __init__(self, case: dict[str, Any]):
         self.case = case
         self.received: list[dict[str, Any]] = []
+        #: The case's clock in seconds: only the client's waits and attempts that hang move it.
+        self.now = 0.0
         #: Set once the call is cancelled, ending a request whose response hangs.
         self.released = threading.Event()
 
@@ -657,6 +659,8 @@ class _Scripted:
             # A cancellation, or else the attempt's deadline, ends a request that never answers.
             if "cancelAfterRequests" in self.case:
                 self.released.wait(10)
+            else:
+                self.now += timeout
             raise TimeoutError("timed out")
         if scripted.get("transportError"):
             raise ConnectionResetError("connection reset")
@@ -723,7 +727,10 @@ class ClientCaseTests(unittest.TestCase):
                                           clear="env" in case):
                 client = CalmLensServerClient(**_client_options(options), transport=transport, logger=logger,
                                               on_attempt=attempts.append)
-            client._sleep = sleeps.append
+            def sleep(seconds: float) -> None:
+                sleeps.append(seconds)
+                transport.now += seconds
+            client._sleep, client._clock = sleep, lambda: transport.now
         except CalmLensError as error:
             construction_error = error
         for index, step in enumerate(case["steps"], 1):
@@ -1253,7 +1260,7 @@ def _build_decision(spec: Any) -> testing.MockDecision:
 
 
 def _run(client: MockCalmLensServerClient, operation: str, args: dict[str, Any],
-         moderate_calls: list[dict[str, Any]]) -> Any:
+         moderate_calls: list[dict[str, Any]], request_options: dict[str, Any] | None = None) -> Any:
     if operation == "mock.completeProcessing":
         decision = None if args.get("decision") is None else _build_decision(args["decision"])
         return _json(client.complete_processing(args["assetId"], decision))
@@ -1279,8 +1286,20 @@ def _run(client: MockCalmLensServerClient, operation: str, args: dict[str, Any],
         client.set_api_key_grants(_python_options(args["grants"]))
         return None
     if operation == "mock.failNext":
+        times = {"times": args["times"]} if "times" in args else {}
         client.fail_next_request(args["failure"], operation=args.get("operation"), details=args.get("details"),
-                                 retry_after=args.get("retryAfter"))
+                                 retry_after=args.get("retryAfter"), **times)
+        return None
+    if operation == "mock.failRequests":
+        client.fail_requests(args["failure"], operation=args.get("operation"), details=args.get("details"),
+                             retry_after=args.get("retryAfter"))
+        return None
+    if operation == "mock.clearFailures":
+        client.clear_failures()
+        return None
+    if operation == "mock.serveUrl":
+        content = args["content"]
+        client.serve_url(args["url"], content=base64.b64decode(content["base64"]), type=content["type"])
         return None
     if operation in ("cdn.serve", "mock.fetchCdn"):
         served = (client.fetch_cdn(args["url"]) if operation == "mock.fetchCdn"
@@ -1297,7 +1316,7 @@ def _run(client: MockCalmLensServerClient, operation: str, args: dict[str, Any],
         return _json(client.cdn.get_asset_info(args['url'], viewer_claims=_python_options(args.get('viewerClaims', client_module._UNSET))))
     try:
         # Scenarios call the mock as users do, with keyword arguments.
-        return _json(_invoke(client, operation, args, as_keywords=True))
+        return _json(_invoke(client, operation, args, as_keywords=True, request_options=request_options))
     except _Partial as failure:
         raise failure.error from None
 
@@ -1352,7 +1371,7 @@ class MockScenarioTests(unittest.TestCase):
                 expect = step.get("expect", {})
                 if "error" in expect:
                     with self.assertRaises(CalmLensError, msg=label) as raised:
-                        _run(client, step["operation"], args, moderate_calls)
+                        _run(client, step["operation"], args, moderate_calls, step.get("requestOptions"))
                     error = raised.exception
                     want = dict(expect["error"])
                     wanted_details = want.pop("details", {})
@@ -1370,7 +1389,7 @@ class MockScenarioTests(unittest.TestCase):
                                          f"{label}: details.{key}")
                     continue
                 statuses.clear()
-                result = _run(client, step["operation"], args, moderate_calls)
+                result = _run(client, step["operation"], args, moderate_calls, step.get("requestOptions"))
                 if "httpStatus" in expect:
                     self.assertEqual(statuses[-1:], [expect["httpStatus"]], f"{label}: final response status")
                 if "cdn" in expect:

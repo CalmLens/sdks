@@ -35,7 +35,7 @@ __all__ = [
     "PolicyRuleSnapshot", "CategoryPolicySettingsSnapshot", "CategoryPolicySource", "CategoryPolicyDefaultSource", "CategoryPolicyRuleSource", "RegionalDecision",
     "ViewerClaims", "CategoryPolicyScore", "AgeRange", "Asset", "AssetClassificationFailureReason", "AssetContent",
     "AssetContentRemovalReason", "AssetContentStatus", "Actor", "ActorType", "ReviewActor", "AssetReview",
-    "AssetModeration", "AssetPendingReview", "DecisionPolicy", "DecisionPolicyPreset", "ModerationRaw", "AssetModerationDecision",
+    "AssetModeration", "AssetPendingReview", "AssetReviewRequest", "HumanReviewReason", "DecisionPolicy", "DecisionPolicyPreset", "ModerationRaw", "AssetModerationDecision",
     "AssetModerationStatus", "AssetPage", "AssetTimelinePage", "AssetTimelineSegment", "AssetClassification", "ClassificationProgress",
     "AssetUpload", "AssetClassificationStatus", "AssetSearchMatch", "AssetSearchMatchField", "AssetSearchResponse", "AssetType",
     "BinaryData", "BoundingBox", "CategoryResult", "CdnResource", "CdnTransform", "Checksums",
@@ -898,14 +898,34 @@ class DecisionPolicy(CalmLensObject):
     preset: Optional[DecisionPolicyPreset]
 
 
+#: Why an asset joined the human review queue: ``sampled`` (a share of decisions picked for
+#: review), ``uncertain`` (a decision the policy wasn't sure of) or ``reported``
+#: (:meth:`~calmlens.client.Assets.request_review`).
+HumanReviewReason = Literal["sampled", "uncertain", "reported"]
+
+
 class AssetPendingReview(CalmLensObject):
     """A review the human review queue is waiting for."""
     #: When the asset joined the queue, in Unix milliseconds.
     requested_at: int
-    #: ``sampled`` or ``uncertain``.
-    reason: Literal["sampled", "uncertain"]
+    reason: HumanReviewReason
     #: The categories that made the decision uncertain; empty for a sampled decision.
     uncertain_categories: List[ClassificationCategory]
+
+
+class AssetReviewRequest(CalmLensObject):
+    """A review in the human review queue, as :meth:`~calmlens.client.Assets.request_review`
+    returns it: the new one, or the one already waiting for the asset."""
+    #: The review's ID (``rev_…``), as the ``review-id`` fact of its events.
+    id: str
+    asset_id: str
+    reason: HumanReviewReason
+    #: ``pending`` until a reviewer decides, then ``completed``.
+    status: Literal["pending", "completed"]
+    #: The note sent with the request, trimmed; ``None`` without one.
+    note: Optional[str]
+    #: When the review joined the queue, in Unix milliseconds.
+    created_at: int
 
 
 class AssetModeration(CalmLensObject):
