@@ -118,6 +118,72 @@ class StatefulMockTest {
     assertEquals(new String(joined, java.nio.charset.StandardCharsets.UTF_8), input.content().text());
   }
 
+  /** The events after {@code cursor}, oldest first. */
+  private static List<Event> eventsAfter(MockCalmLensServerClient mock, String cursor) {
+    return mock.client().events().list(EventListParams.builder().setCursor(cursor).setPageSize(100).build()).getItems();
+  }
+
+  @Test void everyAssetTheMockReturnsHasTheAssetSequenceOfItsLatestEvent() {
+    List<Long> moderated = new java.util.ArrayList<>();
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic().moderate(input -> {
+      moderated.add(input.asset().getEventSequence());
+      return MockDecision.of("pending");
+    }));
+    String start = mock.client().events().list().getNextCursor();
+    // asset.uploaded only: processing hasn't settled.
+    Asset uploaded = mock.client().assets().create(kept("photo.png").build());
+    assertEquals(1, uploaded.getEventSequence());
+    // moderate sees the asset before its asset.uploaded event.
+    assertEquals(List.of(0L), moderated);
+    // asset.classified and asset.allowed follow.
+    Asset processed = mock.completeProcessing(uploaded.getId(), MockDecision.of("allowed"));
+    assertEquals(3L, eventsAfter(mock, start).get(2).getAssetSequence().orElseThrow());
+    assertEquals(3, processed.getEventSequence());
+    Asset decided = mock.decide(uploaded.getId(), Outcome.BLOCKED);
+    Event decision = eventsAfter(mock, start).get(3);
+    assertSame(EventType.ASSET_BLOCKED, decision.getType());
+    assertEquals(4L, decision.getAssetSequence().orElseThrow());
+    assertEquals(4, decided.getEventSequence());
+    assertEquals(4, mock.client().assets().retrieve(uploaded.getId()).getEventSequence());
+    assertEquals(List.of(4L), mock.client().assets().list().getItems().stream().map(Asset::getEventSequence).toList());
+    // The mock keeps the sequence itself: stored assets never hold it.
+    mock.withStorage(storage -> assertFalse(storage.assets.get(uploaded.getId()).has("eventSequence")));
+
+    // An enqueued event carries no asset state, but takes the asset's next number.
+    Event queued = mock.enqueueEvent("asset.review-requested", uploaded.getId());
+    assertEquals(5L, queued.getAssetSequence().orElseThrow());
+    assertFalse(queued.getRawJsonObject().has("asset"));
+    mock.clearRequests();
+    Asset retrieved = mock.client().events().retrieveAsset(queued).orElseThrow();
+    assertEquals(uploaded.getId(), retrieved.getId());
+    assertEquals(5, retrieved.getEventSequence());
+    assertEquals(List.of("/assets/" + uploaded.getId()), mock.requests().stream().map(MockCalmLensServerClient.Request::path).toList());
+    // A webhook delivery of the same event reaches the same asset.
+    assertEquals(uploaded.getId(), mock.client().events().retrieveAsset(CalmLensServerClient.toWebhookEventPayload(queued)).orElseThrow().getId());
+  }
+
+  @Test void retrieveAssetIsEmptyForAnEventNotAboutAnAssetAndSendsNothing() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Event event = mock.enqueueEvent("api-key.created", null);
+    mock.clearRequests();
+    assertEquals(Optional.empty(), mock.client().events().retrieveAsset(event));
+    assertEquals(Optional.empty(), mock.client().events().retrieveAsset(CalmLensServerClient.toWebhookEventPayload(event)));
+    assertEquals(List.of(), mock.requests());
+  }
+
+  @Test void aDuplicateExternalIdNamesTheAssetHoldingIt() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Asset holder = mock.client().assets().create(kept("a.png").setExternalId("post-1").build());
+    ConflictException created = assertThrows(ConflictException.class, () -> mock.client().assets().create(kept("b.png").setExternalId("post-1").build()));
+    assertEquals(ErrorCodes.DUPLICATE_EXTERNAL_ID, created.getCode());
+    assertEquals(java.util.Map.of("assetId", holder.getId()), created.getDetails());
+    Asset other = mock.client().assets().create(kept("c.png").build());
+    ConflictException updated = assertThrows(ConflictException.class,
+        () -> mock.client().assets().update(other.getId(), AssetUpdateParams.builder().setExternalId("post-1").build()));
+    assertEquals(ErrorCodes.DUPLICATE_EXTERNAL_ID, updated.getCode());
+    assertEquals(java.util.Map.of("assetId", holder.getId()), updated.getDetails());
+  }
+
   @Test void textClassifyStoresAPlaintextDocument() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     assertSame(AssetType.PLAINTEXT_DOCUMENT, mock.client().text().classify("hello").getType());

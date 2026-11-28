@@ -5,6 +5,7 @@ import com.calmlens.params.*;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
@@ -1034,6 +1035,34 @@ public final class CalmLensServerClientAsync {
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<EventsPage> list(@Nullable EventListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.events().list(params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.EventService#retrieveAsset(Event)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Optional<Asset>> retrieveAsset(Event event) { return run(() -> sync.events().retrieveAsset(event)); }
+
+    /**
+     * {@link CalmLensServerClient.EventService#retrieveAsset(Event, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Optional<Asset>> retrieveAsset(Event event, @Nullable RequestOptions requestOptions) { return run(() -> sync.events().retrieveAsset(event, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.EventService#retrieveAsset(WebhookEventPayload)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Optional<Asset>> retrieveAsset(WebhookEventPayload event) { return run(() -> sync.events().retrieveAsset(event)); }
+
+    /**
+     * {@link CalmLensServerClient.EventService#retrieveAsset(WebhookEventPayload, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Optional<Asset>> retrieveAsset(WebhookEventPayload event, @Nullable RequestOptions requestOptions) { return run(() -> sync.events().retrieveAsset(event, requestOptions)); }
   }
 
   /** {@link CalmLensServerClient.CdnService}, asynchronous. */

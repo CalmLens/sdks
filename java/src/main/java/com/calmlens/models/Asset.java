@@ -32,6 +32,7 @@ public final class Asset extends CalmLensObject {
   @Required private AssetUpload upload;
   @Required private AssetClassification classification;
   @Required private AssetContent content;
+  @Required private Long eventSequence;
 
   private Asset() {}
 
@@ -97,4 +98,11 @@ public final class Asset extends CalmLensObject {
 
   /** @return whether CalmLens holds the content, and its details */
   public AssetContent getContent() { return required(content, "content"); }
+
+  /**
+   * @return the {@code assetSequence} of the asset's latest event when it was read, or 0 before
+   *     its first. An event with a higher {@code assetSequence} happened after this state; one with
+   *     an equal or lower one is reflected in it.
+   */
+  public long getEventSequence() { return required(eventSequence, "eventSequence"); }
 }

@@ -24,14 +24,15 @@ class ModelsTest {
     return "{\"id\":\"asset-1\",\"name\":\"photo.png\",\"projectId\":\"project-1\",\"type\":\"image\",\"metadata\":[],\"parentPages\":[],"
         + "\"createdAt\":1700000000000,\"tags\":[\"a\"],\"visibility\":\"private\",\"upload\":{\"status\":\"completed\"},"
         + "\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\",\"manualReviews\":[],\"flaggedCategories\":[],\"regions\":[]}},"
-        + "\"content\":{\"status\":\"stored\"}" + extra + "}";
+        + "\"content\":{\"status\":\"stored\"},\"eventSequence\":0" + extra + "}";
   }
 
   @Test void assetNestedObjectsDecodeIntoTypedModels() {
     Asset asset = Json.GSON.fromJson("""
-        {"id":"asset-1","name":"photo.png","projectId":"project-1","type":"image","metadata":[],"parentPages":[],"createdAt":1700000000000,"tags":[],"visibility":"private","uploadPresetId":"preset-1","content":{"status":"removed","removalReason":"retention","updatedAt":1700000000400,"safetyHold":null,"format":"image/png","extension":"png","sizeInBytes":9007199254740993,"checksums":{"sha256":"abc","md5":null},"width":4,"height":3,"durationSeconds":12.5,"pageCount":2,"perceptualHash":"p","perceptualHashQuality":90,"metadata":{"capturedAt":"2026-05-01T12:30:00","cameraMake":"Canon","containsLocation":true,"location":{"latitude":51.5,"longitude":-0.1}},"extractedText":null,"rendered":{"kind":"audio","format":"audio/mp4","width":null,"height":null,"peaks":[0.25,1]},"hls":{"status":"ready","reason":null,"renditions":[{"kind":"audio","width":null,"height":null,"bandwidth":128000,"codecs":"mp4a.40.2"}]},"preview":{"width":1200,"height":300,"thumbhash":"t","averageColor":"#fff"}},"upload":{"status":"completed","updatedAt":1700000000100,"partsReceived":3},"classification":{"status":"completed","testInput":false,"updatedAt":1700000000100,"moderation":{"manualReviews":[{"id":"review-1","decision":"age-restricted","note":"fine","decidedBy":{"type":"user","id":"user-1"},"reviewedAt":1700000000200,"applied":true}],"decision":"age-restricted","flaggedCategories":[],"regions":[],"timeline":{"segmentCount":7},"raw":{"categories":{"harassment":{"status":"evaluated","score":0.7}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":12,"action":"block"}]}},"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-generated","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4},"personalInformation":true}]},"completedAt":1700000000300}}
+        {"id":"asset-1","name":"photo.png","projectId":"project-1","type":"image","metadata":[],"parentPages":[],"createdAt":1700000000000,"tags":[],"visibility":"private","uploadPresetId":"preset-1","eventSequence":4,"content":{"status":"removed","removalReason":"retention","updatedAt":1700000000400,"safetyHold":null,"format":"image/png","extension":"png","sizeInBytes":9007199254740993,"checksums":{"sha256":"abc","md5":null},"width":4,"height":3,"durationSeconds":12.5,"pageCount":2,"perceptualHash":"p","perceptualHashQuality":90,"metadata":{"capturedAt":"2026-05-01T12:30:00","cameraMake":"Canon","containsLocation":true,"location":{"latitude":51.5,"longitude":-0.1}},"extractedText":null,"rendered":{"kind":"audio","format":"audio/mp4","width":null,"height":null,"peaks":[0.25,1]},"hls":{"status":"ready","reason":null,"renditions":[{"kind":"audio","width":null,"height":null,"bandwidth":128000,"codecs":"mp4a.40.2"}]},"preview":{"width":1200,"height":300,"thumbhash":"t","averageColor":"#fff"}},"upload":{"status":"completed","updatedAt":1700000000100,"partsReceived":3},"classification":{"status":"completed","testInput":false,"updatedAt":1700000000100,"moderation":{"manualReviews":[{"id":"review-1","decision":"age-restricted","note":"fine","decidedBy":{"type":"user","id":"user-1"},"reviewedAt":1700000000200,"applied":true}],"decision":"age-restricted","flaggedCategories":[],"regions":[],"timeline":{"segmentCount":7},"raw":{"categories":{"harassment":{"status":"evaluated","score":0.7}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":12,"action":"block"}]}},"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-generated","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4},"personalInformation":true}]},"completedAt":1700000000300}}
         """, Asset.class);
     assertEquals("preset-1", asset.getUploadPresetId().orElseThrow());
+    assertEquals(4, asset.getEventSequence());
     assertSame(AssetType.IMAGE, asset.getType());
     assertEquals(Instant.ofEpochMilli(1700000000000L), asset.getCreatedAt());
     AssetClassification classification = asset.getClassification();
@@ -114,50 +115,6 @@ class ModelsTest {
     assertTrue(ocr.getTextRegions().orElseThrow().get(0).getPersonalInformation());
     assertEquals(qr.getBox(), ocr.getTextRegions().orElseThrow().get(0).getBox());
     assertTrue(content.getExtractedText().isEmpty());
-  }
-
-  @Test void eventAssetSnapshotsDecodeTheirNestedStatuses() {
-    Event event = Json.GSON.fromJson("""
-        {
-  "id": "event-1",
-  "projectId": "project-1",
-  "actor": {"type": "automated"},
-  "type": "asset.purged",
-  "severity": "high",
-  "title": "Asset purged",
-  "facts": [],
-  "createdAt": 1700000000000,
-  "asset": {
-    "id": "asset-1",
-    "externalId": "ext-1",
-    "uploadPresetId": "preset-1",
-    "content": {
-      "status": "removed"
-    },
-    "upload": {
-      "status": "completed"
-    },
-    "classification": {
-      "status": "completed",
-      "testInput": true,
-      "moderation": {
-        "decision": "purged"
-      }
-    }
-  }
-}
-        """, Event.class);
-    assertSame(EventType.ASSET_PURGED, event.getType());
-    assertSame(ActorType.AUTOMATED, event.getActor().getType());
-    EventAsset asset = event.getAsset().orElseThrow();
-    assertEquals("asset-1", asset.getId());
-    assertEquals("ext-1", asset.getExternalId().orElseThrow());
-    assertEquals("preset-1", asset.getUploadPresetId().orElseThrow());
-    assertSame(UploadStatus.COMPLETED, asset.getUpload().getStatus());
-    assertSame(AssetClassificationStatus.COMPLETED, asset.getClassification().getStatus());
-    assertTrue(asset.getClassification().getTestInput());
-    assertSame(AssetModerationDecision.PURGED, asset.getClassification().getModeration().getDecision().orElseThrow());
-    assertSame(AssetContentStatus.REMOVED, asset.getContent().getStatus());
   }
 
   @Test void lensTransformDecodesTypedImageOptions() {

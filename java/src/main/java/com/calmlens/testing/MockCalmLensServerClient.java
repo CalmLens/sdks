@@ -642,7 +642,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
   /**
    * Gives an asset a reviewer's decision ({@code allowed}, {@code limited}, {@code
    * age-restricted}, {@code blocked} or {@code purged}): it records a manual review and adds the
-   * matching {@code asset.<status>} event with the asset's snapshot, the event catalog's severity
+   * matching {@code asset.<status>} event with the event catalog's severity
    * ({@code low} for {@code allowed} and {@code limited}, {@code high} otherwise) and a {@code
    * user} actor. {@code purged} removes the content with reason {@code requested}, adding an
    * {@code asset.content-removed} event by the same actor first, as the API does. The review queue's
@@ -682,7 +682,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     api.recordEvent("asset." + outcome.value(), outcome == Outcome.ALLOWED || outcome == Outcome.LIMITED ? "low" : "high", MockApi.USER_ACTOR, asset, java.util.Arrays.asList(
         EventFact.of("asset-type", type, null),
         EventFact.of("asset-name", name, "https://calmlens.com/go/asset/" + assetId), EventFact.of("note", null, null)));
-    return Json.GSON.fromJson(asset, Asset.class);
+    return Json.GSON.fromJson(api.publish(asset), Asset.class);
   }
 
   /**
@@ -712,20 +712,15 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     if (!"processing".equals(MockApi.str(asset.getAsJsonObject("classification"), "status")))
       throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "Asset " + assetId + " isn't processing");
     api.moderateStored(asset, Trigger.COMPLETE, decision);
-    return Json.GSON.fromJson(asset, Asset.class);
+    return Json.GSON.fromJson(api.publish(asset), Asset.class);
   }
-
-  /** The moderation status each {@code asset.<status>} event announces. */
-  private static final Map<String, String> ANNOUNCED_STATUSES = Map.of(
-      "asset.allowed", "allowed", "asset.limited", "limited", "asset.age-restricted", "age-restricted",
-      "asset.blocked", "blocked", "asset.purged", "purged");
 
   /**
    * Adds an event to the feed that {@code events.list} and {@code events.pages} return after
-   * cursors taken earlier. When {@code assetId} names a stored asset, the event carries a snapshot
-   * of its status, as the API's events do, with the moderation status an {@code asset.<status>}
-   * event announces. An event about an asset takes that asset's next {@code assetSequence}, like
-   * the API's; one without an asset has none. Its actor is the mock's API key, which has no ID.
+   * cursors taken earlier. Like the API's events, it carries only the asset's ID, not its state:
+   * an event about an asset takes that asset's next {@code assetSequence}, which assets the mock
+   * returns afterwards have as their {@code eventSequence}; one without an asset has none. Its
+   * actor is the mock's API key, which has no ID.
    *
    * @param type a registered event type, such as {@code asset.blocked}
    * @param assetId the asset the event is about, or null
@@ -761,13 +756,6 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     event.add("description", null);
     event.addProperty("assetId", assetId);
     event.addProperty("assetSequence", assetId == null ? null : api.nextAssetSequence(assetId));
-    JsonObject asset = assetId == null ? null : api.storage.assets.get(assetId);
-    JsonObject snapshot = asset == null ? null : MockApi.snapshot(asset);
-    // An asset.<status> event carries the moderation status it announces.
-    String announced = ANNOUNCED_STATUSES.get(type);
-    if (snapshot != null && announced != null)
-      snapshot.getAsJsonObject("classification").getAsJsonObject("moderation").addProperty("decision", announced);
-    event.add("asset", snapshot);
     event.add("facts", MockApi.facts(java.util.Arrays.asList(facts)));
     event.addProperty("createdAt", now);
     api.storage.events.add(event);

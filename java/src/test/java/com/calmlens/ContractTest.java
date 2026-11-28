@@ -248,8 +248,8 @@ class ContractTest {
       assertEquals(expected.get("title").getAsString(), parsed.getTitle());
       assertEquals(string(expected, "description"), parsed.getDescription().orElse(null));
       assertEquals(string(expected, "assetId"), parsed.getAssetId().orElse(null));
-      if (expected.get("asset").isJsonNull()) assertTrue(parsed.getAsset().isEmpty());
-      else assertEventAsset(expected.getAsJsonObject("asset"), parsed.getAsset().orElseThrow());
+      JsonElement sequence = expected.get("assetSequence");
+      assertEquals(sequence == null || sequence.isJsonNull() ? null : sequence.getAsLong(), parsed.getAssetSequence().orElse(null));
       assertEquals(expected.get("facts"), Json.GSON.toJsonTree(parsed.getFacts()));
       assertEquals(Instant.ofEpochMilli(expected.get("createdAt").getAsLong()), parsed.getCreatedAt());
     });
@@ -258,15 +258,6 @@ class ContractTest {
   private static String string(JsonObject object, String name) {
     JsonElement value = object.get(name);
     return value == null || value.isJsonNull() ? null : value.getAsString();
-  }
-
-  private static void assertEventAsset(JsonObject expected, EventAsset asset) {
-    assertEquals(string(expected, "id"), asset.getId());
-    assertEquals(string(expected, "externalId"), asset.getExternalId().orElse(null));
-    assertEquals(string(expected.getAsJsonObject("classification"), "status"), asset.getClassification().getStatus().getValue());
-    assertEquals(string(expected.getAsJsonObject("classification").getAsJsonObject("moderation"), "decision"),
-        asset.getClassification().getModeration().getDecision().map(AssetModerationDecision::getValue).orElse(null));
-    assertEquals(string(expected.getAsJsonObject("content"), "status"), asset.getContent().getStatus().getValue());
   }
 
   /** The header containers a Java receiver gets: values as given (strings or lists), and every value as a list. */
@@ -824,6 +815,9 @@ class ContractTest {
         return tree(mock.client().assets().waitForDecision(args.get("assetId").getAsString(), Duration.ofMillis(args.get("timeoutMs").getAsLong())));
       case "events.pages":
         return collect(mock.client().events().pages(Fixtures.decode(args, EventListParams.class)));
+      // The event is the helper's only argument, not a params object.
+      case "events.retrieveAsset":
+        return tree(mock.client().events().retrieveAsset(Json.GSON.fromJson(args.get("event"), Event.class)).orElse(null));
       default:
         if (args.has("idempotencyKey")) {
           RequestOptions request = RequestOptions.builder().setIdempotencyKey(args.remove("idempotencyKey").getAsString()).build();

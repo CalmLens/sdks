@@ -908,8 +908,8 @@ public final class Calmmarket {
   }
 
   /**
-   * Applies one event from the feed or a webhook. It retrieves the current decision instead of
-   * trusting the event's snapshot: an event about a photo refreshes its combined decision and text. A retrieved asset whose externalId
+   * Applies one event from the feed or a webhook. Events carry only the asset's ID, so it retrieves
+   * the current decision: an event about a photo refreshes its combined decision and text. A retrieved asset whose externalId
    * does not point back to the listing changes nothing.
    */
   private boolean apply(String eventId, EventType type, String assetId, List<EventFact> facts) {

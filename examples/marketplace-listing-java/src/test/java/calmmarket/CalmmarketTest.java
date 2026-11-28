@@ -116,7 +116,7 @@ class CalmmarketTest {
 
   static String event(String id, String type, String assetId, String facts) {
     return "{\"id\":\"" + id + "\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user-9\"},\"type\":\"" + type + "\",\"severity\":\"high\",\"title\":\"t\","
-        + "\"description\":null,\"assetId\":\"" + assetId + "\",\"asset\":{\"id\":\"" + assetId + "\",\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\"}},\"content\":{\"status\":\"stored\"}},\"facts\":" + facts + ",\"createdAt\":1760000000000}";
+        + "\"description\":null,\"assetId\":\"" + assetId + "\",\"assetSequence\":2,\"facts\":" + facts + ",\"createdAt\":1760000000000}";
   }
 
   /** An event in the feed as the API sends it, by a reviewer. */
@@ -199,6 +199,7 @@ class CalmmarketTest {
     if (report != null) moderation.putAll(report);
     classification.put("moderation", moderation);
     asset.put("content", Map.of("status", "stored"));
+    asset.put("eventSequence", 2);
     return asset;
   }
 
@@ -899,7 +900,7 @@ class CalmmarketTest {
     Calmmarket app = live(mock, SECRET);
     live(app, 1);
     Calmmarket.Listing listing = app.listings().get(0);
-    // The event snapshot says allowed, but the API says blocked: the API wins.
+    // The event carries only the asset's ID: the app retrieves the photo for its decision.
     String body = event("event-1", "asset.blocked", "photo-1", "[{\"key\":\"flagged-categories\",\"value\":[\"violence\"]}]");
     mock.enqueueTimeout();
     assertEquals(502, signedWebhook(app, body).status(), "a failed refresh asks CalmLens to retry");

@@ -359,7 +359,7 @@ final class MockApi {
     }
     // Like the API: deletes answer 200 with an empty object, a new folder, hash list, hash list
     // entry or policy is 201 Created and a queued batch 202 Accepted.
-    byte[] bytes = Json.write(result == null ? new JsonObject() : result).getBytes(StandardCharsets.UTF_8);
+    byte[] bytes = Json.write(result == null ? new JsonObject() : publish(result)).getBytes(StandardCharsets.UTF_8);
     Set<String> operations = operations(request);
     int status = operations.contains("folders.create") || created ? 201 : operations.contains("assets.batch") ? 202 : 200;
     if (key != null) idempotent.put(key, new Saved(fingerprint, status, bytes));
@@ -683,8 +683,10 @@ final class MockApi {
     }
     if (str(o, "folderId") != null) folder(str(o, "folderId"));
     String externalId = str(o, "externalId");
-    if (externalId != null && projectAssets().stream().anyMatch(a -> externalId.equals(str(a, "externalId"))))
-      throw new Failure(ErrorCodes.DUPLICATE_EXTERNAL_ID);
+    if (externalId != null) {
+      JsonObject holder = projectAssets().stream().filter(a -> externalId.equals(str(a, "externalId"))).findFirst().orElse(null);
+      if (holder != null) throw duplicateExternalId(holder);
+    }
     JsonElement processing = o.get("processingOptions");
     if (processing == null || !processing.isJsonObject()) {
       processing = new JsonObject();
@@ -868,7 +870,7 @@ final class MockApi {
     MockCalmLensServerClient.StoredContent stored = "removed".equals(str(asset.getAsJsonObject("content"), "status")) ? null : storage.content.get(str(asset, "id"));
     byte[] bytes = stored == null ? null : stored.bytes();
     String text = bytes != null && "plaintext-document".equals(str(asset, "type")) ? new String(bytes, StandardCharsets.UTF_8) : null;
-    Asset copy = Json.GSON.fromJson(asset, Asset.class);
+    Asset copy = Json.GSON.fromJson(publish(asset), Asset.class);
     return options.decide(new MockCalmLensServerClient.ModerationInput(copy, new MockCalmLensServerClient.Content(bytes, text), trigger, queued));
   }
 
@@ -1193,7 +1195,41 @@ final class MockApi {
     return assetSequences.merge(assetId, 1L, Long::sum);
   }
 
-  /** Adds an event that {@code actor} caused to the feed, with a snapshot of {@code asset} when there is one. */
+  /** {@code asset/duplicate-external-id}, naming the stored asset that holds the external ID in {@code details.assetId}, like the API. */
+  private static Failure duplicateExternalId(JsonObject holder) {
+    return Failure.of(ErrorCodes.DUPLICATE_EXTERNAL_ID, Map.of("assetId", str(holder, "id")));
+  }
+
+  /** The {@code assetSequence} of an asset's latest event, or 0 before its first. */
+  long eventSequenceOf(String assetId) { return assetSequences.getOrDefault(assetId, 0L); }
+
+  /**
+   * A copy of {@code value} as the API returns it: every asset in it, at any depth (such as a
+   * page's items or a search match's {@code asset}), has its {@code eventSequence} as it is now.
+   * The mock keeps each asset's sequence itself, not in {@link MockCalmLensServerClient.Storage},
+   * so every asset leaving the mock passes through here.
+   */
+  JsonElement publish(JsonElement value) {
+    JsonElement copy = value.deepCopy();
+    setEventSequences(copy);
+    return copy;
+  }
+
+  private void setEventSequences(JsonElement value) {
+    if (value instanceof JsonArray list) list.forEach(this::setEventSequences);
+    else if (value instanceof JsonObject object) {
+      object.entrySet().forEach(entry -> setEventSequences(entry.getValue()));
+      if (isAsset(object)) object.addProperty("eventSequence", eventSequenceOf(object.get("id").getAsString()));
+    }
+  }
+
+  /** Whether a JSON object in a response is an asset: an ID and its upload, classification and content states. */
+  private static boolean isAsset(JsonObject object) {
+    return object.get("id") instanceof JsonPrimitive id && id.isString()
+        && object.get("upload") instanceof JsonObject && object.get("classification") instanceof JsonObject && object.get("content") instanceof JsonObject;
+  }
+
+  /** Adds an event that {@code actor} caused to the feed, about {@code asset} when there is one. */
   JsonObject recordEvent(String type, String severity, JsonObject actor, JsonObject asset, List<EventFact> facts) {
     long now = now();
     JsonObject event = new JsonObject();
@@ -1206,7 +1242,6 @@ final class MockApi {
     event.add("description", JsonNull.INSTANCE);
     event.add("assetId", asset == null ? JsonNull.INSTANCE : asset.get("id"));
     event.add("assetSequence", asset == null ? JsonNull.INSTANCE : new JsonPrimitive(nextAssetSequence(asset.get("id").getAsString())));
-    event.add("asset", asset == null ? JsonNull.INSTANCE : snapshot(asset));
     event.add("facts", facts(facts));
     event.addProperty("createdAt", now);
     storage.events.add(event);
@@ -1479,9 +1514,10 @@ final class MockApi {
           if (Set.of("id", "projectId", "upload", "classification", "content", "createdAt", "updatedAt").contains(key)) continue;
           String value = entry.getValue().isJsonPrimitive() ? entry.getValue().getAsString() : null;
           if (key.equals("folderId") && value != null) folder(value);
-          if (key.equals("externalId") && value != null
-              && projectAssets().stream().anyMatch(other -> other != asset && value.equals(str(other, "externalId"))))
-            throw new Failure(ErrorCodes.DUPLICATE_EXTERNAL_ID);
+          if (key.equals("externalId") && value != null) {
+            JsonObject holder = projectAssets().stream().filter(other -> other != asset && value.equals(str(other, "externalId"))).findFirst().orElse(null);
+            if (holder != null) throw duplicateExternalId(holder);
+          }
         }
         for (var entry : body.entrySet())
           if (!Set.of("id", "projectId", "upload", "classification", "content", "createdAt", "updatedAt").contains(entry.getKey()))
@@ -2624,25 +2660,6 @@ final class MockApi {
     // The mock's key holds every permission, so no event type is excluded.
     page.add("excludedTypes", new JsonArray());
     return page;
-  }
-
-  /** The asset's state as events snapshot it. */
-  static JsonObject snapshot(JsonObject asset) {
-    JsonObject snapshot = new JsonObject();
-    snapshot.add("id", asset.get("id"));
-    snapshot.add("externalId", Objects.requireNonNullElse(asset.get("externalId"), JsonNull.INSTANCE));
-    snapshot.add("uploadPresetId", Objects.requireNonNullElse(asset.get("uploadPresetId"), JsonNull.INSTANCE));
-    JsonObject upload = new JsonObject(), classification = new JsonObject(), moderation = new JsonObject(), content = new JsonObject();
-    upload.add("status", path(asset, "upload.status"));
-    moderation.add("decision", path(asset, "classification.moderation.decision"));
-    classification.add("status", path(asset, "classification.status"));
-    classification.add("testInput", path(asset, "classification.testInput"));
-    classification.add("moderation", moderation);
-    content.add("status", path(asset, "content.status"));
-    snapshot.add("upload", upload);
-    snapshot.add("classification", classification);
-    snapshot.add("content", content);
-    return snapshot;
   }
 
   // ------------------------------------------------------------------ CDN

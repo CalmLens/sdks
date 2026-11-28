@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
@@ -3182,6 +3183,51 @@ public final class CalmLensServerClient implements AutoCloseable {
         return new AutoPager.Chunk<>(List.of(page), next, page.getHasMore());
       }, str(o, "cursor", null), true);
     }
+
+    /**
+     * Retrieves the asset an event from {@code events.list} is about, as it is now; events carry
+     * only the asset's ID. The asset's {@link Asset#getEventSequence()} orders it against events: an
+     * event with a higher {@code assetSequence} happened after this state, one with an equal or
+     * lower one is reflected in it.
+     *
+     * @param event the event
+     * @return the asset, or empty, without a request, for an event that isn't about an asset
+     * @throws com.calmlens.exception.ApiException {@link ErrorCodes#ASSET_NOT_FOUND} once the asset is deleted
+     */
+    public Optional<Asset> retrieveAsset(Event event) { return retrieveAsset(event, null); }
+
+    /**
+     * @param event the event
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the asset, or empty for an event that isn't about an asset
+     */
+    public Optional<Asset> retrieveAsset(Event event, @Nullable RequestOptions requestOptions) {
+      return retrieveAsset(Objects.requireNonNull(event, "event").getAssetId(), requestOptions);
+    }
+
+    /**
+     * Retrieves the asset a webhook delivery is about, as it is now, like {@link
+     * #retrieveAsset(Event)}.
+     *
+     * @param event a parsed delivery
+     * @return the asset, or empty, without a request, for an event that isn't about an asset
+     */
+    public Optional<Asset> retrieveAsset(WebhookEventPayload event) { return retrieveAsset(event, null); }
+
+    /**
+     * @param event a parsed delivery
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the asset, or empty for an event that isn't about an asset
+     */
+    public Optional<Asset> retrieveAsset(WebhookEventPayload event, @Nullable RequestOptions requestOptions) {
+      return retrieveAsset(Objects.requireNonNull(event, "event").getAssetId(), requestOptions);
+    }
+
+    private Optional<Asset> retrieveAsset(Optional<String> assetId, @Nullable RequestOptions requestOptions) {
+      if (assetId.isEmpty() || assetId.get().isEmpty()) return Optional.empty();
+      CalmLensServerClient c = with(requestOptions, "events.retrieveAsset");
+      return Optional.of(c.decode(c.json("GET", "/assets/" + id(assetId.get()), null, null), Asset.class));
+    }
   }
 
   /**
@@ -3691,10 +3737,10 @@ public final class CalmLensServerClient implements AutoCloseable {
    * @return its delivery payload
    */
   public static WebhookEventPayload toWebhookEventPayload(Event event) {
-    // From the event as received, so asset and fact fields this SDK version does not model are kept.
+    // From the event as received, so fact fields this SDK version does not model are kept.
     JsonObject json = event.getRawJsonObject();
     JsonObject payload = new JsonObject();
-    for (String key : List.of("id", "projectId", "actor", "type", "severity", "title", "description", "assetId", "assetSequence", "asset"))
+    for (String key : List.of("id", "projectId", "actor", "type", "severity", "title", "description", "assetId", "assetSequence"))
       // A delivery's actor is optional: one the event lacks stays out.
       if (!key.equals("actor") || json.has(key)) payload.add(key, json.has(key) ? json.get(key) : JsonNull.INSTANCE);
     payload.add("facts", json.has("facts") ? json.get("facts") : new JsonArray());
@@ -4051,8 +4097,6 @@ public final class CalmLensServerClient implements AutoCloseable {
         || !optionalString(event, "description", true) || !optionalString(event, "assetId", true)) return false;
     JsonElement sequence = event.get("assetSequence");
     if (sequence != null && !sequence.isJsonNull() && !(sequence instanceof JsonPrimitive number && number.isNumber())) return false;
-    JsonElement asset = event.get("asset");
-    if (asset != null && !asset.isJsonNull() && !(asset instanceof JsonObject snapshot && isString(snapshot.get("id")))) return false;
     JsonElement facts = event.get("facts");
     if (facts == null) return true;
     if (!(facts instanceof JsonArray list)) return false;
