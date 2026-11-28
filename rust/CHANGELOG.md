@@ -1,5 +1,11 @@
 # @calmlens/sdk-rust
 
+## 0.28.2
+
+### Patch Changes
+
+- 1a72eca: `MockCalmLensAppClient`'s `mockOptions.preset` takes the same names as an `uploadPresets.ensure` definition. `requireToken: true` is now `access: "token"`, `maxFileSizeInBytes` is `maxSizeInBytes`, `showDecisions` is `revealDecision`, and `retainContent` moves into `processingOptions`. `processingOptions.features` turns on features such as face and person detection for the preset's uploads. The Go README's quick start reads `Moderation.Decision`, and the Rust `testing` docs show the current version.
+
 ## 0.28.1
 
 ### Patch Changes
