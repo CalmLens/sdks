@@ -181,6 +181,8 @@ module CalmLens
       raise Internal.invalid('query must be a Hash') unless query.is_a?(Hash)
 
       _, options = Internal.options({ request_options: request_options })
+      deadline = options.delete(:deadline_ms)
+      options[:deadline_at] = @session.monotonic + (deadline / 1000.0) if deadline
       outer = Thread.current[:calmlens_operation]
       # A raw request has no operation name.
       Thread.current[:calmlens_operation] = nil

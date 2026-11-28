@@ -299,6 +299,57 @@ class ServerClientTest < Minitest::Test
     assert_empty sent
   end
 
+  def test_every_request_option_applies_to_the_call_and_a_misspelt_one_is_refused
+    client, sent = scripted([200, OK])
+    options = { deadline_ms: 5000, timeout: 1, open_timeout: 1, max_retries: 0, max_response_bytes: 10_000, idempotency_key: 'key-1',
+                headers: { 'X-Trace' => '1' }, extra_query: { future: '1' }, extra_body: { futureField: true } }
+    client.assets.update('a', name: 'b', request_options: options)
+    request = sent.fetch(0)
+    assert_equal ['key-1', '1', { 'future' => '1' }, { 'name' => 'b', 'futureField' => true }, 1],
+                 [request.headers['Idempotency-Key'], request.headers['X-Trace'], URI.decode_www_form(URI(request.url).query).to_h,
+                  JSON.parse(request.body), request.timeout]
+    error = assert_raises(CalmLens::InvalidArgumentError) { client.assets.update('a', name: 'b', request_options: { deadline: 5 }) }
+    assert_equal 'sdk/invalid-argument', error.code
+    assert_equal 1, sent.size
+  end
+
+  def test_a_deadline_shortens_each_attempts_timeouts_to_what_remains
+    client, sent = scripted([200, OK])
+    clock = 0.0
+    client.instance_variable_get(:@session).use_clock(monotonic: -> { clock }, pause: ->(seconds) { clock += seconds })
+    client.assets.retrieve('a', request_options: { deadline_ms: 2500, timeout: 30 })
+    assert_equal [2.5, 2.5], [sent.fetch(0).timeout, sent.fetch(0).open_timeout]
+  end
+
+  def test_a_deadline_covers_every_part_of_an_upload_sent_in_parts
+    started = [200, JSON.generate('id' => 'asset_1', 'upload' => { 'status' => 'uploading' },
+                                  'classification' => { 'status' => 'queued', 'moderation' => { 'decision' => nil } })]
+    clock = 0.0
+    client, sent = scripted(started, part_size_bytes: 5 * 1024 * 1024)
+    client.instance_variable_get(:@session).use_clock(monotonic: -> { clock }, pause: ->(seconds) { clock += seconds })
+    sent.define_singleton_method(:<<) do |request|
+      clock += 2
+      super(request)
+    end
+    error = assert_raises(CalmLens::TimeoutError) do
+      client.assets.create(name: 'big.bin', content: { data: 'x' * (6 * 1024 * 1024), type: 'application/pdf' },
+                           request_options: { deadline_ms: 1000 })
+    end
+    assert_equal ['sdk/timeout', 1], [error.code, sent.size]
+  end
+
+  def test_a_list_deadline_covers_each_page_on_its_own
+    first = [200, JSON.generate('items' => [{ 'id' => 'a' }], 'hasMore' => true, 'nextCursor' => 'next-token')]
+    last = [200, JSON.generate('items' => [{ 'id' => 'b' }], 'hasMore' => false, 'nextCursor' => nil)]
+    client, sent = scripted(first, last)
+    clock = 0.0
+    client.instance_variable_get(:@session).use_clock(monotonic: -> { clock }, pause: ->(seconds) { clock += seconds })
+    page = client.assets.list(request_options: { deadline_ms: 1000 })
+    clock += 5
+    assert_equal %w[b], page.next_page.items.map(&:id)
+    assert_equal 2, sent.size
+  end
+
   def test_unknown_response_values_are_returned_unchanged
     client, = scripted([200,
                         '{"id": "a", "visibility": "team", "newField": {"x": 1}, ' \

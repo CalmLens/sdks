@@ -16,6 +16,9 @@ module CalmLens
   type request_options = {
     ?idempotency_key: String,
     ?timeout: number,
+    # Milliseconds for the whole call: every attempt, the waits between retries and
+    # wait_for_decision's checks.
+    ?deadline_ms: Integer,
     ?open_timeout: number,
     ?upload_timeout: number,
     ?max_retries: Integer,

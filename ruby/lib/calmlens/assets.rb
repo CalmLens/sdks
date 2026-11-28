@@ -7,7 +7,8 @@ module CalmLens
   #
   # Methods take an asset's ID as their first argument and options as snake_case keywords; keys
   # inside `metadata` are sent unchanged. Any method also accepts
-  # `request_options: { idempotency_key:, timeout:, open_timeout:, max_retries: }`.
+  # `request_options: { idempotency_key:, timeout:, deadline_ms:, open_timeout:, max_retries: }`; `deadline_ms:`
+  # bounds the whole call: every attempt, the waits between retries and {#wait_for_decision}'s checks.
   # Results are {Asset} models. Enum values added to the API later appear as they are, so compare
   # `classification.moderation.decision` and similar values with known strings and treat anything
   # else as not ready.
@@ -105,6 +106,18 @@ module CalmLens
       call(with_ids(options, asset_id: asset_id), __method__) { |api, request| get_asset(api['assetId'], request) }
     end
 
+    # Retrieves the project's asset that has this `external_id`, such as the one an
+    # `asset/duplicate-external-id` error names in `details['assetId']`.
+    # @param external_id [String] the `external_id` the asset was uploaded or updated with
+    # @return [Asset]
+    # @raise [NotFoundError] `asset/not-found` when no asset in the project has it.
+    def retrieve_by_external_id(external_id, **options)
+      call(with_ids(options, external_id: external_id), __method__) do |api, request|
+        path = project("assets/by-external-id/#{Internal.segment(api['externalId'])}")
+        build(Asset, request('GET', path, request_options: request))
+      end
+    end
+
     # Waits until an asset is settled, its `classification.status` `completed` (with its decision in
     # `classification.moderation.decision`) or `failed`, and returns the asset. A `queued` or `processing`
     # asset is still waiting, even when a reviewer has already decided it. It retrieves the asset,
@@ -162,6 +175,25 @@ module CalmLens
     def decide(asset_id, **options)
       call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
         build(Asset, request('POST', "#{asset_path(api)}/decision", body: without(api, 'assetId'), request_options: request))
+      end
+    end
+
+    # Sends an asset to the project's human review queue, such as when one of your app's users
+    # reports it, with an optional note reviewers see. It doesn't change how the asset is delivered:
+    # a reviewer's decision does. Returns the review: a new one with the reason `reported` (HTTP
+    # 201, sending `asset.review-requested`), or the one already waiting for the asset (HTTP 200),
+    # unchanged; `last_response.status` tells them apart. Retried only with
+    # `request_options: {idempotency_key:}`, which makes a repeat safe.
+    # @param asset_id [String]
+    # @option options [String] :note what the reporter said, 1 to 1499 characters
+    # @return [AssetReviewRequest] `id`, `asset_id`, `reason`, `status`, `note` and `created_at`
+    # @raise [ConflictError] `asset/not-reviewable`, whose `details['reason']` is `child-asset`,
+    #   `not-moderated` or `content-unavailable`
+    # @raise [APIError] `asset/held` while the asset is under a safety hold
+    def request_review(asset_id, **options)
+      call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
+        build(AssetReviewRequest, request('POST', "#{asset_path(api)}/review-requests", body: without(api, 'assetId'),
+                                                                                        request_options: request))
       end
     end
 
@@ -315,7 +347,8 @@ module CalmLens
     end
 
     def poll_for_decision(asset_id, request_options, timeout)
-      deadline = @session.monotonic + timeout
+      started = @session.monotonic
+      deadline = started + timeout
       delay = DECISION_POLL_FIRST_DELAY
       processing = moderation = nil
       loop do
@@ -334,12 +367,16 @@ module CalmLens
         return asset if SETTLED_STATUSES.include?(processing)
         break unless remaining.positive?
 
-        sleep([delay, remaining].min)
+        wait = [delay, remaining].min
+        # The next check must start before the call's deadline, too.
+        break if request_options[:deadline_at] && @session.monotonic + wait >= request_options[:deadline_at]
+
+        sleep(wait)
         delay = [delay * DECISION_POLL_FACTOR, DECISION_POLL_MAX_DELAY].min
       end
       raise ::Timeout::Error
     rescue ::Timeout::Error
-      raise TimeoutError.new(SdkErrorCodes::TIMEOUT, "Asset #{asset_id} was not settled after #{timeout}s",
+      raise TimeoutError.new(SdkErrorCodes::TIMEOUT, "Asset #{asset_id} was not settled after #{(@session.monotonic - started).round(3)}s",
                              details: { 'assetId' => asset_id, 'classificationStatus' => processing,
                                         'moderationDecision' => moderation })
     end

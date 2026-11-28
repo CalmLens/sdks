@@ -67,6 +67,12 @@ client.assets.move(updated.id, folder_id: nil)
 client.assets.retry(updated.id)
 client.assets.decide(updated.id, decision: 'blocked', note: 'Spam')
 client.assets.decide(updated.id, decision: 'purged', note: 'Illegal', confirm_purge: true)
+by_external_id = client.assets.retrieve_by_external_id('post-1', request_options: { deadline_ms: 10_000 })
+review_request = client.assets.request_review(by_external_id.id, note: 'Reported by a user',
+                                                                 request_options: { idempotency_key: 'report-1' })
+queued_review = [review_request.id, review_request.asset_id, review_request.reason, review_request.status, review_request.note,
+                 review_request.created_at]
+client.assets.request_review(by_external_id.id)
 client.assets.wait_for_decision(uploaded.id, timeout: 30).classification.moderation.decision
 client.assets.remove_content(updated.id).content.updated_at
 signed = client.cdn.sign_asset_url(asset_id: updated.id, expires_in: 600, resource: 'rendered',
@@ -164,7 +170,8 @@ client.events.list(cursor: cursor).auto_paging_each do |event|
   current = client.events.retrieve_asset(event)
   current.event_sequence >= (event.asset_sequence || 0) if current
 end
-client.events.retrieve_asset({ 'assetId' => 'asset-1' }, request_options: { max_retries: 0 })&.classification&.moderation&.decision
+retrieved = client.events.retrieve_asset({ 'assetId' => 'asset-1' }, request_options: { max_retries: 0 })
+retrieved.classification.moderation.decision if retrieved
 custom_call = client.request('GET', '/projects/project/assets', query: { pageSize: 1 }, request_options: { max_retries: 0 })
 
 begin
@@ -194,6 +201,10 @@ mock = CalmLens::MockServerClient.new(moderate: moderate)
 completed = mock.complete_processing('asset-1', CalmLens::MockDecision.of('age-restricted').not_evaluated('profanity'))
 mock.complete_processing('asset-2')
 mock.fail_next_request('upload/rate-limit-reached', operation: 'assets.create', details: { 'reason' => 'busy' }, retry_after: 30)
+mock.fail_next_request('transport-error', operation: 'assets.retrieve', times: 3)
+mock.fail_requests('timeout', operation: 'assets.list').clear_failures
+mock.serve_url('https://example.com/photo', content: 'bytes', type: 'image/png')
+mock_key_id = CalmLens::MockServerClient::API_KEY_ID
 mock.enqueue_event(type: 'asset.allowed', asset_id: 'asset-1',
                    actor: { type: 'automated', id: nil }, facts: [{ key: 'asset-name', value: 'beach.jpg' }],
                    asset: { id: 'asset-1', upload: { status: 'completed' },
@@ -215,4 +226,5 @@ painted = CalmLens::TestInputs.paint_image('violence', test_input_key).png
 [decision, request_id, processing, failure, reviews, removal, format, camera, score, ages, matched_decision, raw, names, more,
  children, matched, expires, available, lens_width, url, renditions, embed, hls, bytes, webhook_status, webhook_test, earlier,
  author, used, limits, completed, answered, fetched, signed_code, scored, phrase, painted, automated, regional, batched,
- webhook_actor, segments, lens_names, mode, token, flagged, webhook_facts, sampled_percent, custom_call, from_env]
+ webhook_actor, segments, lens_names, mode, token, flagged, webhook_facts, sampled_percent, custom_call, from_env, queued_review,
+ mock_key_id]

@@ -164,7 +164,8 @@ class MockTest < Minitest::Test
     asset = mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' })
     blocked = mock.assets.decide(asset['id'], decision: 'blocked', note: '  Spam  ')
     reviews = blocked.dig('classification', 'moderation', 'manualReviews')
-    assert_equal([{ 'decision' => 'blocked', 'note' => 'Spam', 'decidedBy' => { 'type' => 'api-key', 'id' => nil }, 'applied' => true }],
+    key = { 'type' => 'api-key', 'id' => CalmLens::MockServerClient::API_KEY_ID }
+    assert_equal([{ 'decision' => 'blocked', 'note' => 'Spam', 'decidedBy' => key, 'applied' => true }],
                  reviews.map { |review| review.to_h.except('id', 'reviewedAt') })
     assert_match(/\Arev/, reviews.first['id'])
     assert_kind_of Integer, reviews.first['reviewedAt']
@@ -233,7 +234,7 @@ class MockTest < Minitest::Test
     mock.enqueue_event(type: 'api-key.created')
     event = mock.events.list(cursor: cursor)['items'].first
     assert_equal %w[actor assetId assetSequence createdAt description facts id projectId severity title type], event.to_h.keys.sort
-    assert_equal({ 'type' => 'api-key', 'id' => nil }, event['actor'].to_h)
+    assert_equal({ 'type' => 'api-key', 'id' => CalmLens::MockServerClient::API_KEY_ID }, event['actor'].to_h)
     assert_equal [nil, nil, nil], event.values_at('description', 'assetId', 'assetSequence')
     assert_equal event.to_h, CalmLens.to_webhook_event_payload(event)
   end
@@ -249,7 +250,8 @@ class MockTest < Minitest::Test
     assert_equal([%w[asset.uploaded api-key], %w[asset.classified automated], %w[asset.allowed automated],
                   %w[asset.blocked api-key], %w[asset.allowed user], %w[api-key.created user]],
                  events.map { |event| [event['type'], event['actor']['type']] })
-    assert_equal([nil, nil, nil, nil, nil, 'user_8fK2mQx7Lp4NvB3tRz9Y'], events.map { |event| event['actor']['id'] })
+    key = CalmLens::MockServerClient::API_KEY_ID
+    assert_equal([key, nil, nil, key, nil, 'user_8fK2mQx7Lp4NvB3tRz9Y'], events.map { |event| event['actor']['id'] })
     keys = events.flat_map { |event| event['facts'].map { |fact| fact['key'] } }
     refute_includes keys, 'decided-by'
     refute_includes keys, 'reviewer-user-id'

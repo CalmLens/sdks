@@ -77,11 +77,14 @@ module CalmLens
 
     # The prefix of mock API keys made by {.create_api_key}.
     API_KEY_PREFIX = 'sk_test_'
+    # The ID of every mock API key: the `id` of the `actor` of the events its requests record and of
+    # the `decided_by` of its {Assets#decide} reviews, where CalmLens gives your key's own ID.
+    API_KEY_ID = Testing::FakeAPI::API_KEY_ID
     # Simulated failures for {#fail_next_request}, besides API error codes and exceptions.
     REQUEST_FAILURES = %w[transport-error timeout].freeze
     # The methods {#fail_next_request} can target, by resource. Iterators are their list calls.
-    OPERATIONS = { assets: %i[search list retrieve list_children list_timeline update create classify upload_part move
-                              retry decide wait_for_decision remove_content delete batch],
+    OPERATIONS = { assets: %i[search list retrieve retrieve_by_external_id list_children list_timeline update create classify
+                              upload_part move retry decide request_review wait_for_decision remove_content delete batch],
                    folders: %i[list retrieve create update delete move],
                    hash_lists: %i[list retrieve create update delete list_entries add_entry remove_entry],
                    policies: %i[list retrieve retrieve_assigned create update reset upgrade set_automatic_updates delete
@@ -201,7 +204,7 @@ module CalmLens
 
     # Applies a reviewer's decision to a stored asset, as the portal or API would: the moderation
     # status changes (`purged` also removes the content), the review joins `manualReviews` with
-    # `decidedBy` the mock API key (`{ 'type' => 'api-key', 'id' => nil }`) and `applied: true`, an
+    # `decidedBy` the mock API key (`{ 'type' => 'api-key', 'id' => API_KEY_ID }`) and `applied: true`, an
     # `asset.<decision>` event whose `actor` is a `user` joins the events feed, and a waiting
     # `pendingReview` is settled ({Assets#decide} leaves it waiting, as with the API).
     # @param asset_id [String]
@@ -236,36 +239,52 @@ module CalmLens
     end
 
     # Makes the next request (or the next one `operation` sends) fail instead of running, as if it
-    # never completed. Each queued failure fails one request, so a client retry takes the next
-    # queued failure or reaches the API. Queue several to fail several requests in a row.
+    # never completed, or the next `times` of them. A request takes the oldest queued failure that
+    # matches it, using up one of its `times`, so a client retry takes the same failure again until
+    # it is used up, then the next queued failure or the API.
     # @param failure [String, Exception] `transport-error` (`sdk/transport-error`), `timeout`
     #   (`sdk/timeout`), an API error code such as `upload/limit-exceeded` (answered with its HTTP
     #   status), or an exception for the transport to raise.
     # @param operation [String, nil] a method such as `assets.create`, `assets.upload_part`,
     #   `cdn.serve` or `ensure_lens` (JavaScript names such as `assets.uploadPart` work too).
+    # @param times [Integer] how many requests it fails, 1 unless given.
     # @param details [Hash, nil] the API error's `details`, for an API error code.
     # @param retry_after [Integer, nil] whole seconds for the API error's `Retry-After` header.
     # @return [self]
-    # @raise [InvalidArgumentError] for an unknown failure or operation, or a `retry_after` that isn't
-    #   a whole number of seconds
-    def fail_next_request(failure = 'transport-error', operation: nil, details: nil, retry_after: nil)
-      unless failure.is_a?(Exception) || REQUEST_FAILURES.include?(failure) || ErrorCodes::STATUSES.key?(failure)
-        raise Internal.invalid("Unknown failure #{failure.inspect}: use #{REQUEST_FAILURES.join(', ')}, an API error code or an exception")
-      end
-      unless retry_after.nil? || (retry_after.is_a?(Integer) && retry_after >= 0)
-        raise Internal.invalid('retry_after must be a whole number of seconds')
-      end
-      raise Internal.invalid('details must be a Hash') unless details.nil? || details.is_a?(Hash)
-      if !(failure.is_a?(String) && ErrorCodes::STATUSES.key?(failure)) && !(details.nil? && retry_after.nil?)
-        raise Internal.invalid('details and retry_after apply only to an API error code')
-      end
+    # @raise [InvalidArgumentError] for an unknown failure or operation, a `times` that isn't a
+    #   positive Integer, or a `retry_after` that isn't a whole number of seconds
+    def fail_next_request(failure = 'transport-error', operation: nil, times: 1, details: nil, retry_after: nil)
+      raise Internal.invalid('times must be a positive whole number') unless times.is_a?(Integer) && times.positive?
 
-      name = operation && operation.to_s.split('.').map { |part| Internal.camelize(part) }.join('.')
-      if name && !OPERATION_NAMES.include?(name)
-        raise Internal.invalid("Unknown operation #{operation.inspect}: use one of #{OPERATION_NAMES.join(', ')}")
-      end
+      queue_failure(failure, operation: operation, times: times, details: details, retry_after: retry_after)
+    end
 
-      @mock_lock.synchronize { @failures << { failure: failure, operation: name, details: details, retry_after: retry_after } }
+    # Makes every request (or every one `operation` sends) fail as {#fail_next_request} would, until
+    # {#clear_failures}. Queued after other failures, it fails the requests they don't.
+    # @return [self]
+    def fail_requests(failure = 'transport-error', operation: nil, details: nil, retry_after: nil)
+      queue_failure(failure, operation: operation, times: Float::INFINITY, details: details, retry_after: retry_after)
+    end
+
+    # Drops every failure {#fail_next_request} and {#fail_requests} queued, so requests reach the
+    # in-memory API again.
+    # @return [self]
+    def clear_failures
+      @mock_lock.synchronize { @failures.clear }
+      self
+    end
+
+    # Makes `url` answer with `content` and its content `type` when a URL upload fetches it, as a
+    # site would. The upload then stores that content and is typed by `type`, as an upload of the
+    # bytes would be: `image/png` is an image, and `text/html` a website, which stores nothing. A URL
+    # not served this way is typed by its path's extension and has no content. Serving a URL again
+    # replaces its content.
+    # @param url [String] an absolute URL, compared once normalized
+    # @param content [String] the bytes, or text sent as UTF-8
+    # @param type [String] the `Content-Type` it answers with, such as `image/png`
+    # @return [self]
+    def serve_url(url, content:, type:)
+      @mock_lock.synchronize { @fake.serve_url(url, content, type) }
       self
     end
 
@@ -317,7 +336,7 @@ module CalmLens
 
     # Adds an event to the mock's events feed. Fields you omit (`id`, `projectId`, `createdAt`,
     # `severity`, `title`, `facts`, and nil `description` and `assetId`) are filled in, and `actor`
-    # is the mock API key (`{ 'type' => 'api-key', 'id' => nil }`) unless you pass one, such as
+    # is the mock API key (`{ 'type' => 'api-key', 'id' => API_KEY_ID }`) unless you pass one, such as
     # `actor: { type: 'user', id: nil }`. An event with an `asset_id` takes that asset's next
     # `assetSequence`, which becomes the stored asset's `eventSequence`; it changes nothing else.
     # @param event [Hash] at least `type:`; snake_case keys are converted.
@@ -374,10 +393,39 @@ module CalmLens
       end
     end
 
-    # The next queued failure for this request, which it uses up.
+    # Queues a failure for `times` matching requests, after checking it as {#fail_next_request} says.
+    def queue_failure(failure, operation:, times:, details:, retry_after:)
+      unless failure.is_a?(Exception) || REQUEST_FAILURES.include?(failure) || ErrorCodes::STATUSES.key?(failure)
+        raise Internal.invalid("Unknown failure #{failure.inspect}: use #{REQUEST_FAILURES.join(', ')}, an API error code or an exception")
+      end
+      unless retry_after.nil? || (retry_after.is_a?(Integer) && retry_after >= 0)
+        raise Internal.invalid('retry_after must be a whole number of seconds')
+      end
+      raise Internal.invalid('details must be a Hash') unless details.nil? || details.is_a?(Hash)
+      if !(failure.is_a?(String) && ErrorCodes::STATUSES.key?(failure)) && !(details.nil? && retry_after.nil?)
+        raise Internal.invalid('details and retry_after apply only to an API error code')
+      end
+
+      name = operation && operation.to_s.split('.').map { |part| Internal.camelize(part) }.join('.')
+      if name && !OPERATION_NAMES.include?(name)
+        raise Internal.invalid("Unknown operation #{operation.inspect}: use one of #{OPERATION_NAMES.join(', ')}")
+      end
+
+      @mock_lock.synchronize do
+        @failures << { failure: failure, operation: name, remaining: times, details: details, retry_after: retry_after }
+      end
+      self
+    end
+
+    # The oldest queued failure that matches this request, using up one of its `times`.
     def failure_for(call)
-      index = @failures.index { |pending| pending[:operation].nil? || pending[:operation] == call&.dig(:operation) }
-      index && @failures.delete_at(index)
+      index = @failures.index { |queued| queued[:operation].nil? || queued[:operation] == call&.dig(:operation) }
+      return unless index
+
+      pending = @failures[index]
+      pending[:remaining] -= 1
+      @failures.delete_at(index) unless pending[:remaining].positive?
+      pending
     end
 
     # Returns the response rather than yielding it: the client accepts either from a transport.

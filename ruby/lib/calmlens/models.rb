@@ -5,6 +5,7 @@ module CalmLens
   class Asset < Model; end
   class AssetBatch < Model; end
   class AssetPage < Page; end
+  class AssetReviewRequest < Model; end
   class AssetSearchResult < Model; end
   class AssetTimelinePage < Page; end
   class CategoryPolicyScore < Model; end
@@ -120,6 +121,15 @@ module CalmLens
     items: ["items", [:array, [:model, "CalmLens::Asset"]]],
     next_cursor: ["nextCursor", nil],
     has_more: ["hasMore", nil]
+  )
+
+  AssetReviewRequest.declare(
+    id: ["id", nil],
+    asset_id: ["assetId", nil],
+    reason: ["reason", nil],
+    status: ["status", nil],
+    note: ["note", nil],
+    created_at: ["createdAt", nil]
   )
 
   AssetSearchResult.declare(

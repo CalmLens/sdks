@@ -5,6 +5,7 @@ require 'calmlens'
 require 'calmlens/testing'
 require_relative 'contract_fixtures'
 require_relative 'operation_call'
+require_relative 'mock_request_steps'
 require 'pp'
 require 'rbs'
 require 'stringio'
@@ -18,6 +19,7 @@ require 'stringio'
 class ContractTest < Minitest::Test
   extend ContractFixtures
   include OperationCall
+  include MockRequestSteps
 
   # Defines one test per fixture case, named after the case and its position.
   def self.each_case(prefix, cases)
@@ -156,8 +158,7 @@ class ContractTest < Minitest::Test
     when 'mock.enqueueEvent' then json(mock.enqueue_event(args))
     when 'mock.grant' then mock.api_key_grants = args['grants']
     when 'mock.fetchCdn' then served(mock.fetch_cdn(args['url']))
-    when 'mock.failNext'
-      mock.fail_next_request(args['failure'], operation: args['operation'], details: args['details'], retry_after: args['retryAfter'])
+    when *REQUEST_STEPS then run_request_step(mock, operation, args)
     else flunk "Unknown mock step #{operation}"
     end
   end
@@ -237,6 +238,8 @@ class ContractTest < Minitest::Test
 
   def check_step(mock, step, saved, label, moderate_calls)
     args = resolve(step.fetch('args', {}), saved)
+    # The call's request options, with the JavaScript names, which the client converts.
+    args = args.merge('requestOptions' => step['requestOptions']) if step.key?('requestOptions')
     expect = step.fetch('expect', {})
     if (wanted = expect['error'])
       error = assert_raises(CalmLens::Error, label) { run_step(mock, step['operation'], args, moderate_calls) }

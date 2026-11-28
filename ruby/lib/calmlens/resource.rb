@@ -39,17 +39,32 @@ module CalmLens
       nullable = Internal::NULLABLE_OPTION_KEYS.fetch(operation, [])
       api = api.reject { |key, value| value.nil? && !nullable.include?(key) } unless keep_nil
       outer = Thread.current[:calmlens_operation]
+      outer_deadline = Thread.current[deadline_key]
+      deadline_at = call_deadline(outer_deadline, request.delete(:deadline_ms))
+      request[:deadline_at] = deadline_at if deadline_at
       Thread.current[:calmlens_operation] ||= operation
+      Thread.current[deadline_key] = deadline_at
       begin
         yield api, request
       ensure
         Thread.current[:calmlens_operation] = outer
+        Thread.current[deadline_key] = outer_deadline
       end
     rescue Error
       raise
     rescue KeyError, TypeError, ArgumentError, JSON::GeneratorError, EncodingError, URI::Error, FloatDomainError => e
       raise InvalidArgumentError.new(SdkErrorCodes::INVALID_ARGUMENT, e.message), cause: e
     end
+
+    # When the call's `deadline_ms` passes, in seconds on the session's clock: it starts with the
+    # call, and a call made within another keeps the earlier deadline.
+    def call_deadline(outer, milliseconds)
+      own = milliseconds && (@session.monotonic + (milliseconds / 1000.0))
+      [outer, own].compact.min
+    end
+
+    # The thread's running call deadline for this client's session.
+    def deadline_key = :"calmlens_deadline_#{@session.object_id}"
 
     # Options are the snake_case keywords a method declares, plus `request_options:`. Ruby passes
     # them as Symbols; camelCase or String names are refused like misspelt ones.

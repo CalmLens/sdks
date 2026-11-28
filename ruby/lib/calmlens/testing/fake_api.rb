@@ -63,8 +63,10 @@ module CalmLens
         'hls' => 'hls/index.m3u8', 'embed' => 'embed', 'placeholder' => 'placeholder', 'info' => 'info'
       }.freeze
       MAX_DECISION_NOTE_LENGTH = 1499
-      # The actor of events the mock's API key causes: mock keys have no ID.
-      API_KEY_ACTOR = { 'type' => 'api-key', 'id' => nil }.freeze
+      # The ID of every mock API key ({MockServerClient::API_KEY_ID}).
+      API_KEY_ID = 'key_mock0000000000000000'
+      # The actor of the events and reviews the mock's API key causes.
+      API_KEY_ACTOR = { 'type' => 'api-key', 'id' => API_KEY_ID }.freeze
       # The actor of a reviewer's decision through {MockServerClient#decide}.
       REVIEWER_ACTOR = { 'type' => 'user', 'id' => nil }.freeze
       # The actor of the pipeline's processing events.
@@ -108,6 +110,12 @@ module CalmLens
                        'education-support' => 'Learning and support', 'wholesome-community' => 'Teen-safe' }.freeze
       # Like the API: 1 to 255 printable ASCII characters, without a space at either end.
       IDEMPOTENCY_KEY = /\A[\x21-\x7e](?:[\x20-\x7e]{0,253}[\x21-\x7e])?\z/
+      # Entries with a lower PDQ quality never match (HashList.ts, HASH_MATCH_MIN_QUALITY).
+      HASH_MATCH_MIN_QUALITY = 50
+      # The most hash matches an asset records (HashList.ts).
+      MAX_RECORDED_HASH_MATCHES = 10
+      # Content types a URL upload stores nothing for: the URL is a web page, a `website` asset.
+      WEBSITE_TYPES = %w[text/html application/xhtml+xml].freeze
       # Content a browser could run as a document, which the CDN serves as a download.
       ACTIVE_TYPES = %w[image/svg+xml application/xhtml+xml text/html application/xml text/xml].freeze
 
@@ -171,6 +179,28 @@ module CalmLens
         @asset_event_sequences = Hash.new(0)
         # The processing options each asset was uploaded with, which the API keeps but doesn't return.
         @processing_options = {}
+        # Each served URL's content, by its normalized URL (see {#serve_url}).
+        @served_urls = {}
+        # The review the queue holds for each asset waiting for one, by asset ID.
+        @pending_reviews = {}
+      end
+
+      # Makes `url` answer a URL upload's fetch with `bytes` of content type `type`.
+      def serve_url(url, bytes, type)
+        key = FakeAPI.url_key(url)
+        raise Internal.invalid('url must be an absolute URL') unless key
+        raise Internal.invalid('type must be a content type, such as image/png') unless type.is_a?(String) && !type.strip.empty?
+        raise Internal.invalid('content must be a String of bytes') unless bytes.is_a?(String)
+
+        @served_urls[key] = { bytes: bytes.b, type: type.strip }
+      end
+
+      # A URL as {#serve_url} compares it, parsed and normalized; nil for one that isn't absolute.
+      def self.url_key(url)
+        uri = URI.parse(url.to_s)
+        uri.absolute? && uri.host ? uri.normalize.to_s : nil
+      rescue URI::InvalidURIError
+        nil
       end
 
       # Adds an event to the feed, filling the fields the API always sets. Its `actor` is the mock's
@@ -257,7 +287,7 @@ module CalmLens
 
       # Applies a reviewer's decision like `decideAssetManually` in the API: the status and the review,
       # then (for `purged`) the content removal and its event, then `asset.<decision>`. Either way the
-      # review is the mock API key's, which has no ID. A decision through the API (`by_api_key`) has
+      # review is the mock API key's ({API_KEY_ID}). A decision through the API (`by_api_key`) has
       # the API key as its events' actor; the test hook's is a reviewer's (a `user`).
       def record_decision(item, decision, note, by_api_key)
         apply_outcome(item, decision, 'requested')
@@ -265,7 +295,7 @@ module CalmLens
         # leaves it waiting.
         item['classification']['moderation']['pendingReview'] = nil unless by_api_key
         review = { 'id' => @create_id.call('rev'), 'decision' => decision, 'note' => note,
-                   'decidedBy' => { 'type' => 'api-key', 'id' => nil }, 'reviewedAt' => @now.call, 'applied' => true }
+                   'decidedBy' => deep_copy(API_KEY_ACTOR), 'reviewedAt' => @now.call, 'applied' => true }
         actor = by_api_key ? API_KEY_ACTOR : REVIEWER_ACTOR
         item['classification']['moderation']['manualReviews'] << review
         lifecycle_event('asset.content-removed', item, actor: actor) if decision == 'purged'
@@ -298,6 +328,52 @@ module CalmLens
 
         record_decision(item, decision, note, true)
         item
+      end
+
+      # The review the queue holds for an asset, or nil when none is waiting. A review a decision left
+      # waiting (`pendingReview`) gets its ID the first time it is read.
+      def pending_review_of(item)
+        pending = item['classification']['moderation']['pendingReview']
+        unless pending
+          @pending_reviews.delete(item['id'])
+          return
+        end
+
+        @pending_reviews[item['id']] ||= { 'id' => @create_id.call('rev'), 'assetId' => item['id'], 'reason' => pending['reason'],
+                                           'status' => 'pending', 'note' => nil, 'createdAt' => pending['requestedAt'] }
+      end
+
+      # `POST /assets/:assetId/review-requests`, like the API (publicPostAssetReviewRequest.ts and
+      # getReportRefusal): a held asset is `asset/held`; a child asset, an asset not yet decided, and
+      # a purged one or one whose content is gone are `asset/not-reviewable` with that `reason`. A
+      # review already waiting is returned unchanged with 200; otherwise a `reported` review joins
+      # the queue with 201, the asset's `pendingReview` is set and `asset.review-requested` is
+      # recorded with the API key as its actor.
+      def request_review(item, json)
+        fail!(ErrorCodes::ASSET_HELD, details: { 'hold' => 'safety' }) if item['content']['safetyHold']
+        decision = item['classification']['moderation']['decision']
+        reason = if item['parentId'] then 'child-asset'
+                 elsif item['upload']['status'] == 'uploading' || item['classification']['status'] != 'completed' || decision.nil?
+                   'not-moderated'
+                 elsif decision == 'purged' || item['content']['status'] == 'removed' then 'content-unavailable'
+                 end
+        fail!(ErrorCodes::ASSET_NOT_REVIEWABLE, details: { 'reason' => reason }) if reason
+        waiting = pending_review_of(item)
+        return respond(200, deep_copy(waiting)) if waiting
+
+        now = @now.call
+        note = json['note']&.strip
+        review = { 'id' => @create_id.call('rev'), 'assetId' => item['id'], 'reason' => 'reported', 'status' => 'pending',
+                   'note' => note, 'createdAt' => now }
+        @pending_reviews[item['id']] = review
+        item['classification']['moderation']['pendingReview'] = { 'requestedAt' => now, 'reason' => 'reported',
+                                                                  'uncertainCategories' => [] }
+        facts = [asset_name_fact(item), { 'key' => 'asset-type', 'value' => item['type'] },
+                 { 'key' => 'review-id', 'value' => review['id'] }, { 'key' => 'automated-status', 'value' => decision },
+                 { 'key' => 'review-reason', 'value' => 'reported' }, { 'key' => 'uncertain-categories', 'value' => [] }]
+        facts << { 'key' => 'note', 'value' => note } if note
+        add_event('type' => 'asset.review-requested', 'severity' => 'low', 'assetId' => item['id'], 'facts' => facts)
+        respond(201, deep_copy(review))
       end
 
       # The `asset.deleted`, `asset.content-removed` and `asset.retried` events the API records, with
@@ -340,12 +416,23 @@ module CalmLens
         end
       end
 
-      # Like the API's schema, checked before the asset is looked up: asset updates take no null name.
+      # Like the API's schema, checked before the asset is looked up: asset updates take no null
+      # name, and a review request's note is 1 to 1499 characters once trimmed.
       def check_asset_body(method, action, json)
+        return check_review_note(json) if method == 'POST' && action == 'review-requests'
         return unless method == 'PATCH' && action.nil?
 
         check_metadata(json['metadata'])
         invalid!('validation/invalid-type', 'name') if json.key?('name') && json['name'].nil?
+      end
+
+      def check_review_note(json)
+        return unless json.key?('note')
+
+        note = json['note']
+        invalid!('validation/invalid-type', 'note') unless note.is_a?(String)
+        invalid!('validation/too-small', 'note') if note.strip.empty?
+        invalid!('validation/too-big', 'note') if note.strip.length > MAX_DECISION_NOTE_LENGTH
       end
 
       # Like the API: an upload's metadata is checked, then its MIME type, which must be one the
@@ -378,7 +465,8 @@ module CalmLens
         # HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
         key = header(headers, 'Idempotency-Key')&.to_s&.gsub(/\A[ \t\r\n]+|[ \t\r\n]+\z/, '')
         request = { query: query, json: json, body: body, upload: upload, content_type: content_type }
-        return dispatch(method, parts, request) unless key && method == 'POST'
+        # Only the API's idempotent endpoints read the header.
+        return dispatch(method, parts, request) unless key && method == 'POST' && idempotent_route?(parts)
 
         fail!(ErrorCodes::INVALID_IDEMPOTENCY_KEY) unless key.match?(IDEMPOTENCY_KEY)
         # Like the API: a successful response is saved and replayed for the same key and request;
@@ -404,6 +492,17 @@ module CalmLens
       end
 
       def header(headers, name) = headers.find { |key, _| key.to_s.casecmp?(name) }&.last
+
+      # The POST routes the API runs under an `Idempotency-Key` (`idempotent` in its request
+      # definitions): uploads and their parts, decisions, review requests and hash list entries.
+      # Others ignore the header, so a repeat runs again.
+      def idempotent_route?(parts)
+        case parts
+        in ['projects', String, 'assets'] | ['assets', String, 'part' | 'decision' | 'review-requests'] |
+           ['hash-lists', String, 'entries'] then true
+        else false
+        end
+      end
 
       def query_value(key, value)
         return value unless JSON_QUERY.include?(key)
@@ -447,12 +546,18 @@ module CalmLens
         in ['PUT', ['policy']] then show_policy(assign_policy(json))
         in ['GET', ['assets']] then list(query)
         in ['GET', ['assets', 'search']] then search(query)
+        in ['GET', ['assets', 'by-external-id', String => external_id]] then by_external_id(external_id)
         in ['GET', ['assets', String => asset_id, 'timeline']] then timeline(asset_id, query)
         in ['POST', ['assets', 'batch']] then batch(json)
         in ['POST', ['signed-asset-urls']] then sign_asset_url(json)
         in ['POST', ['assets']] then create_upload(request)
         else configuration(method, parts, query, json)
         end
+      end
+
+      # `GET /projects/:projectId/assets/by-external-id/:externalId`: the asset with that external ID.
+      def by_external_id(external_id)
+        project_assets.find { |item| item['externalId'] == external_id } || fail!(ErrorCodes::ASSET_NOT_FOUND)
       end
 
       # A project's upload presets, settings and metadata fields.
@@ -816,6 +921,9 @@ module CalmLens
 
       def kind(mime, url)
         return url_asset_type(url) if url
+
+        mime = mime_type(mime)
+        return 'website' if WEBSITE_TYPES.include?(mime)
         return mime.split('/').first if mime.start_with?('image/', 'video/', 'audio/')
         return 'plaintext-document' if mime.start_with?('text/')
         return 'multimedia-document' if mime.include?('pdf') || mime.include?('document')
@@ -825,7 +933,8 @@ module CalmLens
 
       # A URL upload's type: the type of its path's file extension ({MOCK_URL_EXTENSION_TYPES}),
       # compared lower-case without the query or fragment, or `website` for any other extension or
-      # none. The mock fetches nothing, so the extension stands in for the fetched content's type.
+      # none. The mock fetches only URLs {#serve_url} registered, so for any other URL the extension
+      # stands in for the fetched content's type.
       def url_asset_type(url)
         path = begin
           URI.parse(url.to_s).path.to_s
@@ -837,7 +946,7 @@ module CalmLens
         dot ? MOCK_URL_EXTENSION_TYPES.fetch(segment[(dot + 1)..].downcase, 'website') : 'website'
       end
 
-      def create_asset(options, queue, url: nil, data: nil, open: false)
+      def create_asset(options, queue, url: nil, data: nil, open: false, type: nil)
         check_upload(options)
         check_folder(options['folderId']) if options['folderId']
         if options['externalId']
@@ -855,7 +964,7 @@ module CalmLens
                   'folderId' => options['folderId'], 'uploadPresetId' => options['uploadPresetId'],
                   'createdAt' => now, 'updatedAt' => now, 'name' => options['name'], 'description' => options['description'],
                   'externalId' => options['externalId'], 'externalUrl' => url || options['externalUrl'],
-                  'type' => kind(mime, url), 'metadata' => options['metadata'] || [], 'authorId' => options['authorId'],
+                  'type' => type || kind(mime, url), 'metadata' => options['metadata'] || [], 'authorId' => options['authorId'],
                   # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
                   'context' => context.empty? ? nil : { 'items' => context }, 'tags' => options['tags'] || [],
                   'visibility' => options.fetch('visibility', 'private'),
@@ -995,7 +1104,7 @@ module CalmLens
       # A JSON create: text as `content` or a first `part` (`{ plainText, type }`), or a URL.
       def create_from_json(json, queue)
         key = %w[content part].find { |name| json.key?(name) }
-        return create_asset(apply_upload_preset(json), queue, url: json['url']) unless key
+        return create_from_url(apply_upload_preset(json), queue) unless key
 
         text = json[key]
         invalid!('validation/invalid-type', key) unless text.is_a?(Hash) && text['plainText'].is_a?(String) && text['type'].is_a?(String)
@@ -1005,6 +1114,20 @@ module CalmLens
 
         part = fields.merge('isFinal' => text['isFinal'] == true, 'totalSizeInBytes' => json['totalSizeInBytes'])
         start_multipart(apply_upload_preset(part, data), data, queue)
+      end
+
+      # A URL upload: the mock fetches a URL {#serve_url} registered, storing its content and typing
+      # it by its content type as an upload of those bytes would be, except that a web page is a
+      # `website` and stores nothing. Any other URL is typed by its path's extension, without content.
+      def create_from_url(fields, queue)
+        url = fields['url']
+        served = (key = FakeAPI.url_key(url)) && @served_urls[key]
+        return create_asset(fields, queue, url: url) unless served
+
+        type = kind(served[:type], nil)
+        return create_asset(fields, queue, url: url, type: type) if type == 'website'
+
+        create_asset(fields.merge('contentType' => served[:type]), queue, url: url, data: served[:bytes].dup, type: type)
       end
 
       # The asset fields in an upload form's options part, and the file's bytes. Like the API, a raw
@@ -1091,9 +1214,13 @@ module CalmLens
       # turned off. Like the API, a face has its `ageRange` only when the upload asked for age
       # estimation.
       def decided(asset, decision)
+        # Read before the outcome removes content kept only for processing.
+        image = asset['type'] == 'image' ? stored_bytes(asset) : nil
         apply_outcome(asset, decision.status, 'policy', decision.report(@now.call))
         classification = asset['classification']
         return asset unless classification['status'] == 'completed' && asset['type'] == 'image'
+
+        match_hash_lists(asset, image) if image
 
         processing = @processing_options[asset['id']]
         features = processing.is_a?(Hash) && processing['features'].is_a?(Hash) ? processing['features'] : {}
@@ -1117,6 +1244,42 @@ module CalmLens
           classification['faceDetection'] = { 'status' => 'evaluated', 'faces' => faces }
         end
         asset
+      end
+
+      # An asset's stored content, its parts in order, or nil once it is removed.
+      def stored_bytes(asset)
+        stored = asset['content']['status'] == 'removed' ? nil : @state.content[asset['id']]
+        stored && stored['parts'].sort.map { |_, part| part.to_s.b }.join.b
+      end
+
+      # Gives a decided image its hash and the project's hash list matches, as the API records them
+      # (AssetClassification.ts, Project.ts and HashList.ts). The mock computes no PDQ hash: an
+      # image's `content.perceptualHash` is the SHA-256 of its bytes in lowercase hex, with quality
+      # 100, so an entry matches an image whose bytes equal those it was taken from, at distance 0.
+      # Entries below quality 50 never match. Each match takes its list's action, blocking matches
+      # first; a block raises an allowed, limited or age-restricted decision to `blocked`, with
+      # `source: "hash-list"`, and a flag only records the match.
+      def match_hash_lists(asset, bytes)
+        hash = Digest::SHA256.hexdigest(bytes)
+        asset['content'].merge!('perceptualHash' => hash, 'perceptualHashQuality' => 100)
+        matches = @state.hash_list_entries.values.select do |entry|
+          entry['hash'] == hash && (entry['quality'].nil? || entry['quality'] >= HASH_MATCH_MIN_QUALITY) &&
+            @state.hash_lists.key?(entry['hashListId'])
+        end
+        matches = matches.map do |entry|
+          { 'source' => 'hash-list', 'hashListId' => entry['hashListId'], 'hashListEntryId' => entry['id'], 'distance' => 0,
+            'action' => @state.hash_lists[entry['hashListId']]['action'] }
+        end
+        # A stable sort: blocking matches first, each kind in the order its entries were added.
+        matches = matches.each_with_index.sort_by { |match, index| [match['action'] == 'block' ? 0 : 1, index] }.map(&:first)
+                         .first(MAX_RECORDED_HASH_MATCHES)
+        return if matches.empty?
+
+        moderation = asset['classification']['moderation']
+        if matches.any? { |match| match['action'] == 'block' } && %w[allowed limited age-restricted].include?(moderation['decision'])
+          moderation.merge!('decision' => 'blocked', 'automatedStatus' => 'blocked', 'source' => 'hash-list')
+        end
+        moderation['raw'] = (moderation['raw'] || {}).merge('hashMatches' => matches)
       end
 
       # Asks `moderate` (unless `decision` is given) and settles a processing asset: a decision and
@@ -1147,15 +1310,34 @@ module CalmLens
         end
 
         flagged = decision.report['flaggedCategories']
+        # A hash list match can block what the decision allowed.
+        status = item['classification']['moderation']['decision'] || decision.status
         add_event('type' => 'asset.classified', 'severity' => 'low', 'assetId' => item['id'],
                   'actor' => deep_copy(AUTOMATED_ACTOR),
                   'facts' => [{ 'key' => 'flagged-categories', 'value' => flagged },
-                              { 'key' => 'moderation-status', 'value' => decision.status },
+                              { 'key' => 'moderation-status', 'value' => status },
                               { 'key' => 'asset-type', 'value' => item['type'] }, asset_name_fact(item)])
         # Like the event catalog: only allowing and limiting are low severity.
-        add_event('type' => "asset.#{decision.status}", 'severity' => %w[allowed limited].include?(decision.status) ? 'low' : 'high',
+        add_event('type' => "asset.#{status}", 'severity' => %w[allowed limited].include?(status) ? 'low' : 'high',
                   'assetId' => item['id'], 'actor' => deep_copy(AUTOMATED_ACTOR),
                   'facts' => [{ 'key' => 'flagged-categories', 'value' => flagged },
+                              { 'key' => 'asset-type', 'value' => item['type'] }, asset_name_fact(item)])
+        record_hash_match(item)
+      end
+
+      # Like AssetDecisionEvents.ts: `asset.hash-matched` for the closest match, after the decision.
+      def record_hash_match(item)
+        match = item.dig('classification', 'moderation', 'raw', 'hashMatches')&.first
+        return unless match
+
+        list_id = match['hashListId']
+        add_event('type' => 'asset.hash-matched', 'severity' => 'high', 'assetId' => item['id'],
+                  'actor' => deep_copy(AUTOMATED_ACTOR),
+                  'facts' => [{ 'key' => 'hash-list-id', 'value' => list_id },
+                              { 'key' => 'hash-list-name', 'value' => @state.hash_lists.dig(list_id, 'name') || '',
+                                'url' => "https://calmlens.com/go/hash-list/#{Internal.component(list_id)}" },
+                              { 'key' => 'distance', 'value' => match['distance'] },
+                              { 'key' => 'match-action', 'value' => match['action'] },
                               { 'key' => 'asset-type', 'value' => item['type'] }, asset_name_fact(item)])
       end
 
@@ -1263,6 +1445,7 @@ module CalmLens
         in ['GET', 'children'] then page(project_assets.select { |child| child['parentId'] == id }, query, id)
         in ['POST', 'retry'] then retry_asset(item)
         in ['POST', 'decision'] then decide_request(item, json)
+        in ['POST', 'review-requests'] then request_review(item, json)
         in ['POST', 'move']
           check_folder(json['folderId']) if json['folderId']
           touch(item.merge!('folderId' => json['folderId']))
@@ -1976,18 +2159,18 @@ module CalmLens
 
       def not_available = error('asset/not-available', 'Asset is not available', status: 403)
 
-      # A preview requires access for private or blocked assets and disappears with its content.
+      # Like the CDN (uzeServeAssetPlaceholder), a public asset's placeholder stands in for it whatever
+      # its decision, a block included; a private one needs a grant or download access. It
+      # disappears with the content.
       def placeholder(method, item, authorised)
         private_asset = item['visibility'] != 'public'
-        blocked = item['classification']['moderation']['decision'] == 'blocked'
         return asset_not_found if private_asset && !authorised
-        return not_available if blocked && !authorised
 
         thumbhash = item.dig('content', 'preview', 'thumbhash')
         return not_available if thumbhash.nil? || item['classification']['moderation']['decision'] == 'purged'
 
         cdn_response(method, Placeholder.png(thumbhash),
-                     'content-type' => 'image/png', 'cache-control' => private_asset || blocked ? 'private, no-store' : 'public, no-cache',
+                     'content-type' => 'image/png', 'cache-control' => private_asset ? 'private, no-store' : 'public, no-cache',
                      'cache-tag' => "asset-#{item['id']}", 'etag' => "\"#{thumbhash}\"")
       end
 

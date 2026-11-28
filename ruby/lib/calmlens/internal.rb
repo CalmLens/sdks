@@ -7,9 +7,6 @@ module CalmLens
   # Option conversion, identifier encoding and argument checks shared by the resources.
   # @api private
   module Internal
-    # Per-call settings accepted under the `request_options:` option of any method.
-    REQUEST_OPTIONS = %i[idempotency_key timeout open_timeout upload_timeout max_retries max_response_bytes headers extra_query
-                         extra_body].freeze
     # A key the API can receive as a header value; the API checks the rest (1 to 255 printable
     # ASCII characters without a space at either end) and answers `idempotency/invalid-key`.
     IDEMPOTENCY_KEY = /\A[^\r\n\0]+\z/
@@ -63,29 +60,6 @@ module CalmLens
       check_request_options(request)
       api = value.reject { |key, _| %w[request_options requestOptions].include?(key.to_s) }
       [normalize(api), request]
-    end
-
-    def check_request_options(request)
-      key = request[:idempotency_key]
-      if !key.nil? && !(key.is_a?(String) && key.match?(IDEMPOTENCY_KEY))
-        raise invalid('idempotency_key must be a non-empty String without line breaks')
-      end
-
-      %i[timeout open_timeout upload_timeout].each do |name|
-        next if request[name].nil? || positive?(request[name])
-
-        raise invalid("#{name} must be a positive number of seconds")
-      end
-      retries = request[:max_retries]
-      raise invalid('max_retries must be a non-negative Integer') unless retries.nil? || (retries.is_a?(Integer) && retries >= 0)
-
-      limit = request[:max_response_bytes]
-      raise invalid('max_response_bytes must be a positive Integer') unless limit.nil? || (limit.is_a?(Integer) && limit.positive?)
-
-      headers(request[:headers]) if request.key?(:headers)
-      %i[extra_query extra_body].each do |name|
-        raise invalid("#{name} must be a Hash") unless request[name].nil? || request[name].is_a?(Hash)
-      end
     end
 
     def positive?(value)

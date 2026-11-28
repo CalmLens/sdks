@@ -232,10 +232,12 @@ module CalmLens
                                        open_timeout: request_options.fetch(:open_timeout, @open_timeout),
                                        timeout: request_options.fetch(:timeout, @timeout))
       limit = request_options.fetch(:max_response_bytes, @max_response_bytes)
+      deadline_at = request_options[:deadline_at]
       attempt = 0
       loop do
         body&.rewind if attempt.positive?
-        context = { again: retryable && attempt < retries, attempt: attempt, limit: limit, deadline: deadline,
+        context = { again: retryable && attempt < retries, attempt: attempt, limit: limit, deadline_at: deadline_at,
+                    deadline: attempt_deadline(request, request_options, deadline, deadline_at),
                     allow_http_errors: allow_http_errors, started: Process.clock_gettime(Process::CLOCK_MONOTONIC),
                     authenticate: authenticate }
         outcome, value = observed_attempt(request, context, &handler)
@@ -245,6 +247,23 @@ module CalmLens
         attempt += 1
       end
     end
+
+    # The whole-attempt limit in seconds, none without an upload timeout or a call deadline. The
+    # call's deadline also shortens the attempt's connect and read timeouts, and once it has passed
+    # no attempt starts.
+    def attempt_deadline(request, request_options, upload_deadline, deadline_at)
+      return upload_deadline unless deadline_at
+
+      remaining = deadline_at - monotonic
+      raise TimeoutError.new(SdkErrorCodes::TIMEOUT, "The call's deadline passed") unless remaining.positive?
+
+      request.open_timeout = [request_options.fetch(:open_timeout, @open_timeout), remaining].min
+      request.timeout = [request_options.fetch(:timeout, @timeout), remaining].min
+      [upload_deadline, remaining].compact.min
+    end
+
+    # Whether a retry after `delay` seconds would start before the call's deadline.
+    def in_time?(context, delay) = context[:deadline_at].nil? || monotonic + delay < context[:deadline_at]
 
     # One attempt, reported to the hook and logger: `[:ok, result]` or `[:retry, seconds]`; an error
     # that won't be retried is raised.
@@ -261,7 +280,7 @@ module CalmLens
       end
       if outcome == :error
         delay = http_delay(value.retry_after, context[:attempt])
-        unless context[:again] && delay <= ServerClient::RETRY_AFTER_MAX && value.retryable?
+        unless context[:again] && delay <= ServerClient::RETRY_AFTER_MAX && value.retryable? && in_time?(context, delay)
           observe(request, context, nil, value)
           raise value
         end
@@ -323,7 +342,7 @@ module CalmLens
           if context[:allow_http_errors] && !response.success?
             delay = http_delay(Error.parse_retry_after(response.headers['retry-after']), context[:attempt])
             retry_status = RETRYABLE_STATUSES.include?(response.status) && delay <= ServerClient::RETRY_AFTER_MAX
-            next [:retry, delay] if context[:again] && retry_status
+            next [:retry, delay] if context[:again] && retry_status && in_time?(context, delay)
           end
           next [:error, http_error(response, context[:limit], request)] unless response.success? || context[:allow_http_errors]
 
@@ -332,13 +351,14 @@ module CalmLens
         end
       end
     rescue Error => e
-      raise unless context[:again] && !delivered && e.retryable?
+      delay = backoff(context[:attempt])
+      raise unless context[:again] && !delivered && e.retryable? && in_time?(context, delay)
 
       context[:error] = e
-      [:retry, backoff(context[:attempt])]
+      [:retry, delay]
     end
 
-    # Runs one attempt within an upload deadline, when there is one.
+    # Runs one attempt within its deadline, when it has one.
     def within(deadline, &)
       deadline ? ::Timeout.timeout(deadline, &) : yield
     rescue ::Timeout::Error => e

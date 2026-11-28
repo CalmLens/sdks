@@ -249,10 +249,12 @@ module CalmLens
     def list_children: (String asset_id, ?cursor: String, ?page_size: Integer, ?sort: sort, ?request_options: request_options) -> AssetPage
     def list_timeline: (String asset_id, ?cursor: String, ?page_size: Integer, ?request_options: request_options) -> AssetTimelinePage
     def retrieve: (String asset_id, ?request_options: request_options) -> Asset
+    def retrieve_by_external_id: (String external_id, ?request_options: request_options) -> Asset
     def wait_for_decision: (String asset_id, ?timeout: number, ?request_options: request_options) -> Asset
     def update: (String asset_id, ?name: String, ?description: String?, ?external_id: String?, ?external_url: String?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?visibility: asset_visibility?, ?request_options: request_options) -> Asset
     def retry: (String asset_id, ?request_options: request_options) -> Asset
     def decide: (String asset_id, decision: "allowed" | "limited" | "age-restricted" | "blocked" | "purged", note: String, ?confirm_purge: true, ?request_options: request_options) -> Asset
+    def request_review: (String asset_id, ?note: String, ?request_options: request_options) -> AssetReviewRequest
     def remove_content: (String asset_id, ?request_options: request_options) -> Asset
     def delete: (String asset_id, ?request_options: request_options) -> nil
     def batch: (asset_ids: Array[String], operation: asset_batch_operation, ?request_options: request_options) -> AssetBatch
@@ -497,6 +499,8 @@ module CalmLens
     end
 
     API_KEY_PREFIX: String
+    # The ID of every mock API key: the `id` of its events' `actor` and its reviews' `decided_by`.
+    API_KEY_ID: String
 
     # A mock API key carrying permission grants, such as `assets:download` for CDN reads.
     def self.create_api_key: (?Array[Hash[Symbol | String, untyped]] grants) -> String
@@ -512,11 +516,17 @@ module CalmLens
                      ?log_level: ("info" | "debug")?, ?on_request: (^(request_event event) -> void)?) -> void
     # Replaces the mock API key's grants for later requests; the key stays the same.
     def api_key_grants=: (Array[Hash[Symbol | String, untyped]] grants) -> Array[Hash[Symbol | String, untyped]]
-    # Fails the next request (or the next one `operation` sends) with `transport-error`, `timeout`, an
-    # API error code (with optional `details` and `Retry-After` seconds, which only an API error takes) or
-    # an exception.
-    def fail_next_request: (?(String | Exception) failure, ?operation: String?, ?details: Hash[String | Symbol, untyped]?,
+    # Fails the next request (or the next one `operation` sends), or the next `times` of them, with
+    # `transport-error`, `timeout`, an API error code (with optional `details` and `Retry-After` seconds,
+    # which only an API error takes) or an exception.
+    def fail_next_request: (?(String | Exception) failure, ?operation: String?, ?times: Integer, ?details: Hash[String | Symbol, untyped]?,
                             ?retry_after: Integer?) -> self
+    # Fails every matching request as fail_next_request would, until clear_failures.
+    def fail_requests: (?(String | Exception) failure, ?operation: String?, ?details: Hash[String | Symbol, untyped]?,
+                        ?retry_after: Integer?) -> self
+    def clear_failures: () -> self
+    # Makes a URL upload of `url` store `content` (bytes, or UTF-8 text) typed by its content `type`.
+    def serve_url: (String url, content: String, type: String) -> self
     def state: () -> Testing::State
     # `body` is any JSON value, encoded as the response body.
     def enqueue: (body: json_input, ?status: Integer, ?headers: Hash[String, String]) -> self
