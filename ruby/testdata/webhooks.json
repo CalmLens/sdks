@@ -20,8 +20,8 @@
     {
       "secret": "whsec_test",
       "timestamp": "1760000000",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"assetId\":\"asset-1\",\"assetSequence\":null,\"asset\":{\"id\":\"asset-1\",\"externalId\":\"post-1\",\"uploadPresetId\":\"preset-1\",\"content\":{\"status\":\"stored\"},\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"moderation\":{\"decision\":\"blocked\"},\"testInput\":false}},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1760000000000}",
-      "signature": "v1=15935959610ea6e2de6e81a60e3fda894c7d53b16e510297ca0df251b7a5fd8b"
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"assetId\":\"asset-1\",\"assetSequence\":null,\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1760000000000}",
+      "signature": "v1=479de9328a553b395cb847d4126d64f67e7573c00daec2eed6158d6c6da3558b"
     }
   ],
   "verification": [
@@ -38,8 +38,8 @@
       "name": "payload",
       "secret": "whsec_test",
       "timestamp": "1760000000",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"assetId\":\"asset-1\",\"assetSequence\":null,\"asset\":{\"id\":\"asset-1\",\"externalId\":\"post-1\",\"uploadPresetId\":\"preset-1\",\"content\":{\"status\":\"stored\"},\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"moderation\":{\"decision\":\"blocked\"},\"testInput\":false}},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1760000000000}",
-      "signature": "v1=15935959610ea6e2de6e81a60e3fda894c7d53b16e510297ca0df251b7a5fd8b",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"assetId\":\"asset-1\",\"assetSequence\":null,\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1760000000000}",
+      "signature": "v1=479de9328a553b395cb847d4126d64f67e7573c00daec2eed6158d6c6da3558b",
       "now": 1760000000,
       "valid": true
     },
@@ -321,24 +321,6 @@
         "title": "Asset blocked",
         "description": "héllo 🌍",
         "assetId": "asset-1",
-        "asset": {
-          "id": "asset-1",
-          "externalId": "post-1",
-          "uploadPresetId": "preset-1",
-          "content": {
-            "status": "stored"
-          },
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "moderation": {
-              "decision": "blocked"
-            },
-            "testInput": false
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -366,24 +348,6 @@
         "description": "héllo 🌍",
         "assetId": "asset-1",
         "assetSequence": null,
-        "asset": {
-          "id": "asset-1",
-          "externalId": "post-1",
-          "uploadPresetId": "preset-1",
-          "content": {
-            "status": "stored"
-          },
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "moderation": {
-              "decision": "blocked"
-            },
-            "testInput": false
-          }
-        },
         "facts": [
           {
             "key": "flagged-categories",
@@ -404,7 +368,6 @@
         "title": "Asset uploaded",
         "description": null,
         "assetId": null,
-        "asset": null,
         "facts": [],
         "createdAt": 1760000000000
       },
@@ -417,7 +380,6 @@
         "description": null,
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [],
         "createdAt": 1760000000000
       }
@@ -435,24 +397,6 @@
         "title": "clip.mp4 has browser-ready media",
         "description": "An audio or video asset's browser-safe file and preview are ready.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "allowed"
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -487,24 +431,6 @@
         "description": "An audio or video asset's browser-safe file and preview are ready.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "allowed"
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -531,7 +457,6 @@
         "title": "Asset uploaded",
         "description": null,
         "assetId": null,
-        "asset": null,
         "facts": [
           {
             "key": "appeal-id",
@@ -557,7 +482,6 @@
         "description": null,
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "appeal-id",
@@ -584,7 +508,6 @@
         "title": "Asset uploaded",
         "description": null,
         "assetId": null,
-        "asset": null,
         "facts": [
           {
             "key": "appeal-id",
@@ -622,7 +545,6 @@
         "description": null,
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "appeal-id",
@@ -834,19 +756,19 @@
   "parseErrors": [
     {
       "name": "signature by another secret",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=ca1fb249f57dcee541772374e557af66f14b1dfe61baf0b05ff311614e618183",
+      "signature": "v1=ba2975d4393728bb3b54eaa3babe3ab7a9a146e2fe83e090723c37a80ff6c636",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-signature"
     },
     {
       "name": "stale delivery",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=36993f10c7500f5d0f595fb8b3cb4b9065bd67ff8d0afcf229d4a5834bb093a6",
+      "signature": "v1=fe4efe217fad4ecabfd9e2064b4106cb7d5dad4fd07ee4432f2c62d426b9e50f",
       "now": 1700000301,
       "error": "sdk/invalid-webhook-signature"
     },
@@ -906,172 +828,154 @@
     },
     {
       "name": "missing id",
-      "body": "{\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=e49c3ce3289a6b558be974cc994ad11e21c21348104a599191bdaaa7cf54538f",
+      "signature": "v1=89b3f5cd3ecca5d52d37f646419e93c2f7a77e225c0f123c0c6505bc0b9fc737",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "numeric id",
-      "body": "{\"id\":1,\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":1,\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=8fdbd2d6c02526512c2ffe037703a2a498ee2942ca92d84144e3710d69adbdae",
+      "signature": "v1=7d76c6c39473e089260f56cb8d2810d9b6941c6a86fd47b10cc05ffa66cf4774",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "missing type",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=f631e5326566b66a66fafdb95950da262ecd3b4383d207a322f863fc031c01bf",
+      "signature": "v1=e1cbbac824285a065a0474edbee69bcc8002eb4af1c57b262ad4f17cf9972997",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "missing projectId",
-      "body": "{\"id\":\"event-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=c37ebd3a6a7f4140209e70479901b68e38c8ce147deb38ecfdcbe3b32bf66f6e",
+      "signature": "v1=5992241f71435abc3d2d3fc6f7e886d89154a90e27f07f5395f7a45dbe69da8c",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "missing createdAt",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}]}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}]}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=6a662a409206d4ae6c31b274af4390516479c72cd61d0d7143eea20ab36bcb0d",
+      "signature": "v1=89c7de19460cd3ed2eaad5359ab829e62cb101d50f2e2d93bb3d9c45c3cb0a2f",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "createdAt as a string",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":\"1700000000000\"}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":\"1700000000000\"}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=b723a96e7c45fb2a073369ab8c2c0291b65ecafc5b9c97723b50a2fa095df225",
+      "signature": "v1=ab5d0e9b3d694a203c16d4f14aff6823d4ee6f309fdd7b5c0ecc472c621fb2b6",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "severity is null",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":null,\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":null,\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=bfefe3f5ae24c56ec3dff0a5183d5b2ea01a47288bfb80b8de6e9080da76d658",
+      "signature": "v1=635fa8044253556f619cd11411f1c006d5a9dcb5f9f2008d32e482e21ca6462d",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "title is a number",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":1,\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":1,\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=de79960803a03de1fef8fe0c3b99b037a33710f2e9bc11648606e632f0d4d7d5",
+      "signature": "v1=990501026b5f36baead25b56ddf86f27fb714d569f0278dc8459f31248c1aab0",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "description is a number",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":1,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":1,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=6a45ac63b293b2c096e81a8767937103103982e48a1f337bf4b88029bb35c30e",
+      "signature": "v1=91f008b3c92f97e5bb33ecaae32ea23112f158d6eded91be950cf28010f2861b",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "assetId is a number",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":1,\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":1,\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=f86df6a02431b0ec5e2f7274952abf9fc2179fa5fa232a7aced5833e8f2403f6",
+      "signature": "v1=3c5df6e42125116b4ed3b57b933b0c91ab82b91689b624c299a3f353a683b325",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "assetSequence is a string",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":\"3\",\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":\"3\",\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=37c4b3e48ab42346fb69de2793b8335dc36d7ae26f5f0f63f2d62d89444d6fb5",
-      "now": 1700000000,
-      "error": "sdk/invalid-webhook-payload"
-    },
-    {
-      "name": "asset without an id",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"status\":\"stored\"},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
-      "secret": "key",
-      "timestamp": "1700000000",
-      "signature": "v1=70c715a5aac0fc3dc9919c5bc5de878b39f37d8b4173bf389ddc235087d59c7c",
-      "now": 1700000000,
-      "error": "sdk/invalid-webhook-payload"
-    },
-    {
-      "name": "asset is an array",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":[],\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
-      "secret": "key",
-      "timestamp": "1700000000",
-      "signature": "v1=792489d1b47a8a8f24d5ff81da762bfa0e239f0096e4f9d0e957bf8f3648774b",
+      "signature": "v1=947882e81af76054bc31de8ee5ea10a287a3627b34da13839838c5198cc3775f",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "facts is an object",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":{\"key\":\"test\",\"value\":true},\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":{\"key\":\"test\",\"value\":true},\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=93ab1fca6e40ea88407788fe999d064b94fe5863137df7f8aabdfaa314f49ac2",
+      "signature": "v1=5d7b458bbca3fe448e907886c0de79e905bdbd70a3048116a0a8fe0656bccc28",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "facts is null",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":null,\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":null,\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=b3d33261cbf5c0a276cd764f8a475d1ce6cbb4b42b166c0e0aede8229146157c",
+      "signature": "v1=b62a10f1e5c6a6f8a6e57cff58a276ea6fff7090dcb6ee52a8af6fb68d8e7e08",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "fact without a key",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=50f2cae88a0756e04271b74808b0efbe08b368cc86aea5ebb52c80a08f81b574",
+      "signature": "v1=fc5b1312f9de2a033b883e5d20d804ba94ea5a70e3f195c51e92577738dde6ff",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "fact without a value",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"k\"}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"k\"}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=d0346ccb883edba63314469f06b524f2a547a138f73c6eb39dda330bdd7e44ca",
+      "signature": "v1=becdaf728eff718d24cb1276d288e1adfbae3447e6cd20e7a7e8222079b2d13c",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "fact is a string",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[\"test\"],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[\"test\"],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=94c3feb88501d6c8745a405f6d1d227d9884a6962fabdb088c93b531be20be94",
+      "signature": "v1=e7179492fb716f8ff47b9578583d4b2c81368c5cdfcb784ce037627416e6a2f6",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "fact with a numeric url",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"k\",\"value\":1,\"url\":1}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"k\",\"value\":1,\"url\":1}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=64c63f47b04cf787c6373d740e9f6f5ccf55ba1641a566784e03256103bc54a1",
+      "signature": "v1=e047553c57ef351d17b784fb20aa4a7f4ba429491125b8998a3dbcaa045de122",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     }
@@ -1119,10 +1023,10 @@
     },
     {
       "name": "a full event",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=36993f10c7500f5d0f595fb8b3cb4b9065bd67ff8d0afcf229d4a5834bb093a6",
+      "signature": "v1=fe4efe217fad4ecabfd9e2064b4106cb7d5dad4fd07ee4432f2c62d426b9e50f",
       "now": 1700000000,
       "expected": {
         "id": "event-1",
@@ -1133,22 +1037,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -1182,10 +1070,10 @@
     },
     {
       "name": "nullable fields set to null",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":null,\"assetSequence\":null,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=3d2c46e2e0ab0843431326b107a19711e47c6e1c5f0cb336e7e9cfae90135b6d",
+      "signature": "v1=71d4870ce16ef832ed9e5bed0ea74e90cde51281eab3b3bb777b56f1398d0db8",
       "now": 1700000000,
       "expected": {
         "id": "event-1",
@@ -1196,7 +1084,6 @@
         "description": null,
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "actor": {
           "type": "automated",
           "id": null
@@ -1215,10 +1102,10 @@
     },
     {
       "name": "unknown fields are kept",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000,\"version\":2,\"delivery\":{\"attempt\":3},\"region\":\"eu\",\"nested\":{\"list\":[1,null,\"x\"]}}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000,\"version\":2,\"delivery\":{\"attempt\":3},\"region\":\"eu\",\"nested\":{\"list\":[1,null,\"x\"]}}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=d6c47e30624bf19a4fec4aacf3de1be07f9ed5e6f2ab117367f165794f03a070",
+      "signature": "v1=aea6e0daed423a2ec118cea14e1d0254972f9ed338d4546122729f15e333eac7",
       "now": 1700000000,
       "expected": {
         "id": "event-1",
@@ -1229,22 +1116,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -1274,11 +1145,11 @@
       "isTest": false
     },
     {
-      "name": "unknown asset and fact fields and fact URLs are kept",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"status\":\"stored\",\"future\":{\"flag\":true}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"asset-name\",\"value\":\"photo.jpg\",\"url\":\"/projects/project-1/assets/asset-1\"},{\"key\":\"future-fact\",\"value\":{\"nested\":[1,2]},\"futureField\":\"kept\"},{\"key\":\"cleared\",\"value\":null}],\"createdAt\":1700000000000}",
+      "name": "unknown fact fields and fact URLs are kept",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"asset-name\",\"value\":\"photo.jpg\",\"url\":\"/projects/project-1/assets/asset-1\"},{\"key\":\"future-fact\",\"value\":{\"nested\":[1,2]},\"futureField\":\"kept\"},{\"key\":\"cleared\",\"value\":null}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=6d6815cd3f6c887772564032b9b0fed6ffc92907086a1e4333ec2a1b44316d2e",
+      "signature": "v1=cd99ed88a37702622cd9a62297010fc5f9e620a3183931b32b4d77449bbb540a",
       "now": 1700000000,
       "expected": {
         "id": "event-1",
@@ -1289,13 +1160,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "status": "stored",
-          "future": {
-            "flag": true
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -1327,10 +1191,10 @@
     },
     {
       "name": "non-ASCII and escaped characters",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"héllo 🌍   \\\"quoted\\\" \\\\ /\",\"description\":\"<b>&</b>\",\"assetId\":\"asset-1\",\"assetSequence\":3,\"asset\":{\"id\":\"asset-1\",\"upload\":{\"status\":\"uploading\"},\"classification\":{\"status\":\"queued\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"temporary\"}},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"héllo 🌍   \\\"quoted\\\" \\\\ /\",\"description\":\"<b>&</b>\",\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=0ce3b3c9ced7588a92ee7b9d661457e2524745fd0129a20ca472c8dee8234058",
+      "signature": "v1=411a4704b6b28a618d295dee7a149430a4f4167725b5370b179f2c08fb1b4680",
       "now": 1700000000,
       "expected": {
         "id": "event-1",
@@ -1341,22 +1205,6 @@
         "description": "<b>&</b>",
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -1391,10 +1239,10 @@
     },
     {
       "name": "every event type: asset.uploaded",
-      "body": "{\"id\":\"evt_assetuploadedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.uploaded\",\"severity\":\"low\",\"title\":\"beach.jpg uploaded\",\"description\":\"Added to the project as an image asset.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"processing\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"file-format\",\"value\":\"jpg\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetuploadedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.uploaded\",\"severity\":\"low\",\"title\":\"beach.jpg uploaded\",\"description\":\"Added to the project as an image asset.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"file-format\",\"value\":\"jpg\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=e76d2348a8228a9f576dd4c1e1cf88a228d4b0643f9226ed3b26c76f60df9754",
+      "signature": "v1=dfbc8d7cb31f2a60cff4cc6ea3efae57c2156ffa25ee513bfda259fe2b032442",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetuploadedxxxxxxx",
@@ -1409,24 +1257,6 @@
         "description": "Added to the project as an image asset.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "processing",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -1451,10 +1281,10 @@
     },
     {
       "name": "every event type: asset.classified",
-      "body": "{\"id\":\"evt_assetclassifiedxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.classified\",\"severity\":\"low\",\"title\":\"beach.jpg classified\",\"description\":\"Classification finished. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"limited\"}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"moderation-status\",\"value\":\"age-restricted\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetclassifiedxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.classified\",\"severity\":\"low\",\"title\":\"beach.jpg classified\",\"description\":\"Classification finished. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"moderation-status\",\"value\":\"age-restricted\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=6486a74e37c90a31675b6b9ada61c366395775e553e0f3eea5e28eeda18bda6a",
+      "signature": "v1=ec5513782d23faa4aa17354433e6720575d706fb74ac8a36fd3799a248c81e22",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetclassifiedxxxxx",
@@ -1469,24 +1299,6 @@
         "description": "Classification finished. Possible violations: sexual.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "limited"
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -1517,10 +1329,10 @@
     },
     {
       "name": "every event type: asset.region-restricted",
-      "body": "{\"id\":\"evt_assetregionrestricte\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.region-restricted\",\"severity\":\"low\",\"title\":\"photo.jpg region restricted\",\"description\":\"Regional status: age-restricted in GB (gb-adult-content).\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"photo.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"region\",\"value\":\"GB\"},{\"key\":\"rule\",\"value\":\"gb-adult-content\"},{\"key\":\"status\",\"value\":\"age-restricted\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetregionrestricte\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.region-restricted\",\"severity\":\"low\",\"title\":\"photo.jpg region restricted\",\"description\":\"Regional status: age-restricted in GB (gb-adult-content).\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"photo.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"region\",\"value\":\"GB\"},{\"key\":\"rule\",\"value\":\"gb-adult-content\"},{\"key\":\"status\",\"value\":\"age-restricted\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=5a7a86c6c2a5d16968144fd6ac303f3c7930782fea24e872757846d23a643cfe",
+      "signature": "v1=fb563a1f8f3ed9703fa218fb71c163baec7c47a29cbfa2a8e2e65d618e89b49b",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetregionrestricte",
@@ -1533,9 +1345,8 @@
         "severity": "low",
         "title": "photo.jpg region restricted",
         "description": "Regional status: age-restricted in GB (gb-adult-content).",
-        "assetId": null,
-        "assetSequence": null,
-        "asset": null,
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "assetSequence": 1,
         "facts": [
           {
             "key": "asset-name",
@@ -1568,10 +1379,10 @@
     },
     {
       "name": "every event type: asset.allowed",
-      "body": "{\"id\":\"evt_assetallowedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.allowed\",\"severity\":\"low\",\"title\":\"beach.jpg allowed\",\"description\":\"Delivered normally.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\"}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetallowedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.allowed\",\"severity\":\"low\",\"title\":\"beach.jpg allowed\",\"description\":\"Delivered normally.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=a49a25cff978190478050c36efb205f17575c31e0e464a47dea3ed23ec079897",
+      "signature": "v1=eabf70d00d4a176c75f9bd5bf3a887b5bab45c8be8c8067e3c5985161b1eb605",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetallowedxxxxxxxx",
@@ -1586,24 +1397,6 @@
         "description": "Delivered normally.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "allowed"
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -1628,10 +1421,10 @@
     },
     {
       "name": "every event type: asset.limited",
-      "body": "{\"id\":\"evt_assetlimitedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.limited\",\"severity\":\"low\",\"title\":\"beach.jpg limited\",\"description\":\"Delivered normally, marked for reduced reach. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"limited\"}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetlimitedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.limited\",\"severity\":\"low\",\"title\":\"beach.jpg limited\",\"description\":\"Delivered normally, marked for reduced reach. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=70a4ef43f915b64c2caf75329f24108ba56d7ac16b97023699cc47f8578f651f",
+      "signature": "v1=39f1d3d8676f5b7a6488647d037efdf4e614062a129f068ccb36da771a6471cc",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetlimitedxxxxxxxx",
@@ -1646,24 +1439,6 @@
         "description": "Delivered normally, marked for reduced reach. Possible violations: sexual.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "limited"
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -1690,10 +1465,10 @@
     },
     {
       "name": "every event type: asset.age-restricted",
-      "body": "{\"id\":\"evt_assetagerestrictedxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.age-restricted\",\"severity\":\"high\",\"title\":\"beach.jpg age-restricted\",\"description\":\"Delivery requires `viewerClaims.ageConfirmed=true`, including requests using signed URLs or API keys. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"age-restricted\"}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetagerestrictedxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.age-restricted\",\"severity\":\"high\",\"title\":\"beach.jpg age-restricted\",\"description\":\"Delivery requires `viewerClaims.ageConfirmed=true`, including requests using signed URLs or API keys. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=fe1dd1e96082f26fee5eebde085b814b277a21b2fc2f59fb52892d477a3cffb1",
+      "signature": "v1=e5ecee9b40890132fc67aab14a3274e4ac880a5bfdb0e3fecb5d5bbeabc594dc",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetagerestrictedxx",
@@ -1708,24 +1483,6 @@
         "description": "Delivery requires `viewerClaims.ageConfirmed=true`, including requests using signed URLs or API keys. Possible violations: sexual.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "age-restricted"
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -1752,10 +1509,10 @@
     },
     {
       "name": "every event type: asset.blocked",
-      "body": "{\"id\":\"evt_assetblockedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"beach.jpg blocked\",\"description\":\"No longer delivered. Its content is kept. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"blocked\"}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetblockedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"beach.jpg blocked\",\"description\":\"No longer delivered. Its content is kept. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=1edd49961384a0cdec55e80b37d89be741f9ab2d520fd8c4793f1d13df8b5f66",
+      "signature": "v1=2f987f28382d33e01623275fee5dd461ee1e568d1ea0baef43271d380a520e4b",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetblockedxxxxxxxx",
@@ -1770,24 +1527,6 @@
         "description": "No longer delivered. Its content is kept. Possible violations: sexual.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "blocked"
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -1814,10 +1553,10 @@
     },
     {
       "name": "every event type: asset.purged",
-      "body": "{\"id\":\"evt_assetpurgedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.purged\",\"severity\":\"high\",\"title\":\"beach.jpg purged\",\"description\":\"No longer delivered. Its content was deleted. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"purged\"}},\"content\":{\"status\":\"removed\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetpurgedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.purged\",\"severity\":\"high\",\"title\":\"beach.jpg purged\",\"description\":\"No longer delivered. Its content was deleted. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=0c87b9271d1ad385960f84d611004ded3c49d1cf2c3806d53fdf517c1c3f3ff1",
+      "signature": "v1=b047b8a480df89d25eff781e317143a60e74f81c9d8254bf444e52b70d5003a3",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetpurgedxxxxxxxxx",
@@ -1832,24 +1571,6 @@
         "description": "No longer delivered. Its content was deleted. Possible violations: sexual.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "purged"
-            }
-          },
-          "content": {
-            "status": "removed"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -1876,10 +1597,10 @@
     },
     {
       "name": "every event type: asset.failed",
-      "body": "{\"id\":\"evt_assetfailedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.failed\",\"severity\":\"high\",\"title\":\"clip.mp4 failed to process\",\"description\":\"Processing stopped with an error. Retry the asset, or contact support if it keeps failing.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"failed\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"clip.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"previous-status\",\"value\":\"processing\"},{\"key\":\"failure-reason\",\"value\":\"duration-limit\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetfailedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.failed\",\"severity\":\"high\",\"title\":\"clip.mp4 failed to process\",\"description\":\"Processing stopped with an error. Retry the asset, or contact support if it keeps failing.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"clip.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"previous-status\",\"value\":\"processing\"},{\"key\":\"failure-reason\",\"value\":\"duration-limit\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=4ee3e9863eed82839a017f389ee2e21928edfb2e0e952dbcb7e03aa32c828792",
+      "signature": "v1=b3b774f53f78cc049b4b25701f9d15c1504335f3bd63f1090d948c296f8d0bc0",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetfailedxxxxxxxxx",
@@ -1894,24 +1615,6 @@
         "description": "Processing stopped with an error. Retry the asset, or contact support if it keeps failing.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "failed",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -1940,10 +1643,10 @@
     },
     {
       "name": "every event type: asset.progress-updated",
-      "body": "{\"id\":\"evt_assetprogressupdated\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.progress-updated\",\"severity\":\"low\",\"title\":\"lecture.mp4 is 20% analysed\",\"description\":\"13 of 63 sections are done. Its decision follows once all are.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"processing\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"lecture.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"completed-sections\",\"value\":13},{\"key\":\"total-sections\",\"value\":63},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetprogressupdated\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.progress-updated\",\"severity\":\"low\",\"title\":\"lecture.mp4 is 20% analysed\",\"description\":\"13 of 63 sections are done. Its decision follows once all are.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"lecture.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"completed-sections\",\"value\":13},{\"key\":\"total-sections\",\"value\":63},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=114f484a1e114483b23205db6d0c30e75e73828994d8d3b3a5d8e772f9ffff14",
+      "signature": "v1=8be9782b3fafc0b8f0cdf1bf73f5f114c99b213f4b84d1a8871a297fa74b3252",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetprogressupdated",
@@ -1958,24 +1661,6 @@
         "description": "13 of 63 sections are done. Its decision follows once all are.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "processing",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -2004,10 +1689,10 @@
     },
     {
       "name": "every event type: asset.media-ready",
-      "body": "{\"id\":\"evt_assetmediareadyxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.media-ready\",\"severity\":\"low\",\"title\":\"clip.mp4 has browser-ready media\",\"description\":\"An audio or video asset's browser-safe file and preview are ready.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\"}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"clip.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetmediareadyxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.media-ready\",\"severity\":\"low\",\"title\":\"clip.mp4 has browser-ready media\",\"description\":\"An audio or video asset's browser-safe file and preview are ready.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"clip.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=95859017e0a817c3d0116dbb064a1d727499b66a063e2a3f55e894f1b7c51739",
+      "signature": "v1=e7223b55b74f8da796d9b51a15695b8b01d8620644411944d42ab4d66ae58f90",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetmediareadyxxxxx",
@@ -2022,24 +1707,6 @@
         "description": "An audio or video asset's browser-safe file and preview are ready.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "allowed"
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -2060,10 +1727,10 @@
     },
     {
       "name": "every event type: asset.deleted",
-      "body": "{\"id\":\"evt_assetdeletedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.deleted\",\"severity\":\"low\",\"title\":\"beach.jpg deleted\",\"description\":\"The asset and its stored content were deleted.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\"}},\"content\":{\"status\":\"removed\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetdeletedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.deleted\",\"severity\":\"low\",\"title\":\"beach.jpg deleted\",\"description\":\"The asset and its stored content were deleted.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=d6401405c4e29823cfe3112489c90198fd316971f10ab56bb1a3eb3bf5602033",
+      "signature": "v1=4de25b980523d0976e9f17c7589fa5d58b029cfb47ee05893800cb2d15c0ae3f",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetdeletedxxxxxxxx",
@@ -2078,24 +1745,6 @@
         "description": "The asset and its stored content were deleted.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "allowed"
-            }
-          },
-          "content": {
-            "status": "removed"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -2116,10 +1765,10 @@
     },
     {
       "name": "every event type: asset.content-removed",
-      "body": "{\"id\":\"evt_assetcontentremovedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.content-removed\",\"severity\":\"low\",\"title\":\"beach.jpg content removed\",\"description\":\"The stored content was removed. The asset and its classification results remain.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\"}},\"content\":{\"status\":\"removed\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetcontentremovedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.content-removed\",\"severity\":\"low\",\"title\":\"beach.jpg content removed\",\"description\":\"The stored content was removed. The asset and its classification results remain.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=204f64ab1893051892391ede171fdb16c2f400fad522f8fa75c8209c94e46533",
+      "signature": "v1=89d76446dddb173e96c53f9284c706703a56591724fb4e0fdb86b119a582c645",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetcontentremovedx",
@@ -2134,24 +1783,6 @@
         "description": "The stored content was removed. The asset and its classification results remain.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "allowed"
-            }
-          },
-          "content": {
-            "status": "removed"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -2172,10 +1803,10 @@
     },
     {
       "name": "every event type: asset.retried",
-      "body": "{\"id\":\"evt_assetretriedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.retried\",\"severity\":\"low\",\"title\":\"beach.jpg retried\",\"description\":\"The asset was queued for processing again.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"processing\",\"testInput\":false,\"moderation\":{\"decision\":null}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetretriedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.retried\",\"severity\":\"low\",\"title\":\"beach.jpg retried\",\"description\":\"The asset was queued for processing again.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=dfc9c42770a598b169ac99ffea8235eb8a824e91bb76c0c2d83f4abd46d13b46",
+      "signature": "v1=d1196890001b31718325dd758b559be3dcd3284e09cc945fe038dea2c66cbb0e",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetretriedxxxxxxxx",
@@ -2190,24 +1821,6 @@
         "description": "The asset was queued for processing again.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "processing",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -2228,10 +1841,10 @@
     },
     {
       "name": "every event type: asset.review-requested",
-      "body": "{\"id\":\"evt_assetreviewrequested\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.review-requested\",\"severity\":\"low\",\"title\":\"beach.jpg is waiting for review\",\"description\":\"Its decision was uncertain for harassment, so it was added to the human review queue.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\"}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"automated-status\",\"value\":\"allowed\"},{\"key\":\"review-reason\",\"value\":\"uncertain\"},{\"key\":\"uncertain-categories\",\"value\":[\"harassment\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetreviewrequested\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.review-requested\",\"severity\":\"low\",\"title\":\"beach.jpg is waiting for review\",\"description\":\"Its decision was uncertain for harassment, so it was added to the human review queue.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"automated-status\",\"value\":\"allowed\"},{\"key\":\"review-reason\",\"value\":\"uncertain\"},{\"key\":\"uncertain-categories\",\"value\":[\"harassment\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=275633eb1980fa4364932341154c1b465f2e297b81d660f04cc0bf5c9e1ec84b",
+      "signature": "v1=3cd68e01846f8abfb07441f9d742d624f8fe1cc25620e80dc8b2b0825bd2664b",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetreviewrequested",
@@ -2246,24 +1859,6 @@
         "description": "Its decision was uncertain for harassment, so it was added to the human review queue.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "allowed"
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -2298,10 +1893,10 @@
     },
     {
       "name": "every event type: asset.review-completed",
-      "body": "{\"id\":\"evt_assetreviewcompleted\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.review-completed\",\"severity\":\"low\",\"title\":\"Review completed\",\"description\":\"A reviewer completed a queued review, whether confirming or changing the asset's decision.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\"}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"review-id\",\"value\":\"rev_8Xm3Rk2Lq7Vt9Wb4Np6C\"},{\"key\":\"decision\",\"value\":\"allowed\"},{\"key\":\"applied-to-asset\",\"value\":false},{\"key\":\"note\",\"value\":null},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetreviewcompleted\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.review-completed\",\"severity\":\"low\",\"title\":\"Review completed\",\"description\":\"A reviewer completed a queued review, whether confirming or changing the asset's decision.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"review-id\",\"value\":\"rev_8Xm3Rk2Lq7Vt9Wb4Np6C\"},{\"key\":\"decision\",\"value\":\"allowed\"},{\"key\":\"applied-to-asset\",\"value\":false},{\"key\":\"note\",\"value\":null},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=2229d9ab9c3528c3904de67ad5975f1d57b296a2df9c29a6410f4f21b4d4edea",
+      "signature": "v1=a3b7f3cf6104aa019057746e065f0fd04af572fa7c4a1dde8d2a8c5a00e2a96e",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetreviewcompleted",
@@ -2316,24 +1911,6 @@
         "description": "A reviewer completed a queued review, whether confirming or changing the asset's decision.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "allowed"
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -2370,10 +1947,10 @@
     },
     {
       "name": "every event type: asset.hash-matched",
-      "body": "{\"id\":\"evt_assethashmatchedxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.hash-matched\",\"severity\":\"high\",\"title\":\"beach.jpg matched Banned images\",\"description\":\"Its hash is 4 bits from a listed image, so it was blocked.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"hash-list-id\",\"value\":\"hl_5Xk3Rm9Lq2Vt8Wb4Np7C\"},{\"key\":\"hash-list-name\",\"value\":\"Banned images\"},{\"key\":\"distance\",\"value\":4},{\"key\":\"match-action\",\"value\":\"block\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assethashmatchedxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.hash-matched\",\"severity\":\"high\",\"title\":\"beach.jpg matched Banned images\",\"description\":\"Its hash is 4 bits from a listed image, so it was blocked.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"hash-list-id\",\"value\":\"hl_5Xk3Rm9Lq2Vt8Wb4Np7C\"},{\"key\":\"hash-list-name\",\"value\":\"Banned images\"},{\"key\":\"distance\",\"value\":4},{\"key\":\"match-action\",\"value\":\"block\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=3bfb2bd1b08d87f26a961f8e640513775a5f75ebf777196516b2d9bda72181b0",
+      "signature": "v1=d612bff7968274fbc2dd541038409a571603f41aeb01613dc2c2baece829ab1a",
       "now": 1700000000,
       "expected": {
         "id": "evt_assethashmatchedxxxx",
@@ -2386,9 +1963,8 @@
         "severity": "high",
         "title": "beach.jpg matched Banned images",
         "description": "Its hash is 4 bits from a listed image, so it was blocked.",
-        "assetId": null,
-        "assetSequence": null,
-        "asset": null,
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "assetSequence": 1,
         "facts": [
           {
             "key": "asset-name",
@@ -2425,10 +2001,10 @@
     },
     {
       "name": "every event type: usage.free-uploads-exhausted",
-      "body": "{\"id\":\"evt_usagefreeuploadsexha\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"usage.free-uploads-exhausted\",\"severity\":\"high\",\"title\":\"Free uploads used\",\"description\":\"The organisation has used all 100 free uploads. New uploads are blocked until billing is set up.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"limit\",\"value\":100},{\"key\":\"used\",\"value\":100},{\"key\":\"organisation-id\",\"value\":\"org_3hQ7tLk2Vb9XpR4mWc8N\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_usagefreeuploadsexha\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"usage.free-uploads-exhausted\",\"severity\":\"high\",\"title\":\"Free uploads used\",\"description\":\"The organisation has used all 100 free uploads. New uploads are blocked until billing is set up.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"limit\",\"value\":100},{\"key\":\"used\",\"value\":100},{\"key\":\"organisation-id\",\"value\":\"org_3hQ7tLk2Vb9XpR4mWc8N\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=8b587a6b831b202633b9f2bfa1410bfad9d2b46d78977f02f54370d6a9121354",
+      "signature": "v1=dfba3ba77c201b87930c526a225301b7b151a5e4a05e60c6e9f9379ea304d4af",
       "now": 1700000000,
       "expected": {
         "id": "evt_usagefreeuploadsexha",
@@ -2443,7 +2019,6 @@
         "description": "The organisation has used all 100 free uploads. New uploads are blocked until billing is set up.",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "limit",
@@ -2468,10 +2043,10 @@
     },
     {
       "name": "every event type: usage.uploads-paused",
-      "body": "{\"id\":\"evt_usageuploadspausedxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"usage.uploads-paused\",\"severity\":\"high\",\"title\":\"Uploads paused\",\"description\":\"A usage limit of the project's organisation was reached. New uploads are paused until 2026-11-01.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"reason\",\"value\":\"usage-cap\"},{\"key\":\"resumes-at\",\"value\":1793491200000},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_usageuploadspausedxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"usage.uploads-paused\",\"severity\":\"high\",\"title\":\"Uploads paused\",\"description\":\"A usage limit of the project's organisation was reached. New uploads are paused until 2026-11-01.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"reason\",\"value\":\"usage-cap\"},{\"key\":\"resumes-at\",\"value\":1793491200000},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=c3ff89ea9458ef843c47728dd721733d134fe85bdb60958fe3fcca4df557c602",
+      "signature": "v1=a9e989a3120a1f7d9676824377961d33089bdd32b3ec9c989530aad5e3dad7c8",
       "now": 1700000000,
       "expected": {
         "id": "evt_usageuploadspausedxx",
@@ -2486,7 +2061,6 @@
         "description": "A usage limit of the project's organisation was reached. New uploads are paused until 2026-11-01.",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "reason",
@@ -2507,10 +2081,10 @@
     },
     {
       "name": "every event type: upload-preset.daily-limit-reached",
-      "body": "{\"id\":\"evt_uploadpresetdailylim\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"upload-preset.daily-limit-reached\",\"severity\":\"low\",\"title\":\"A client reached Profile photos’s daily limit\",\"description\":\"A client used all 500 uploads it can make each day. Its uploads resume when the day resets; other clients can still upload.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"preset-id\",\"value\":\"preset_4Lk8Qw2Xm9Rt5Vb3Nc7P\"},{\"key\":\"preset-name\",\"value\":\"Profile photos\"},{\"key\":\"daily-limit\",\"value\":500},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_uploadpresetdailylim\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"upload-preset.daily-limit-reached\",\"severity\":\"low\",\"title\":\"A client reached Profile photos’s daily limit\",\"description\":\"A client used all 500 uploads it can make each day. Its uploads resume when the day resets; other clients can still upload.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"preset-id\",\"value\":\"preset_4Lk8Qw2Xm9Rt5Vb3Nc7P\"},{\"key\":\"preset-name\",\"value\":\"Profile photos\"},{\"key\":\"daily-limit\",\"value\":500},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=51b43b8305b0e9933d05fb76865b85f2154e2ffd6b8ef5fccc8c65a6020446b5",
+      "signature": "v1=9d004ebd5387df49fa64aec29c1eab424ce01f4622a7a31941a0b21ca767c50b",
       "now": 1700000000,
       "expected": {
         "id": "evt_uploadpresetdailylim",
@@ -2525,7 +2099,6 @@
         "description": "A client used all 500 uploads it can make each day. Its uploads resume when the day resets; other clients can still upload.",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "preset-id",
@@ -2550,10 +2123,10 @@
     },
     {
       "name": "every event type: project.member-joined",
-      "body": "{\"id\":\"evt_projectmemberjoinedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-joined\",\"severity\":\"low\",\"title\":\"alex@example.com joined the project\",\"description\":\"Joined with the editor role.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projectmemberjoinedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-joined\",\"severity\":\"low\",\"title\":\"alex@example.com joined the project\",\"description\":\"Joined with the editor role.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=32a7a1bb31d955e8e008e74512afd38512403e8b818577d25def2af1746e2b4b",
+      "signature": "v1=ac1a63ce08d7e17e54e369b81c0fc20fec2f4fefbcd60dfed8a842f05d6f572b",
       "now": 1700000000,
       "expected": {
         "id": "evt_projectmemberjoinedx",
@@ -2568,7 +2141,6 @@
         "description": "Joined with the editor role.",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "member-user-id",
@@ -2593,10 +2165,10 @@
     },
     {
       "name": "every event type: project.member-removed",
-      "body": "{\"id\":\"evt_projectmemberremoved\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-removed\",\"severity\":\"low\",\"title\":\"alex@example.com was removed\",\"description\":\"Their access to the project was removed.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projectmemberremoved\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-removed\",\"severity\":\"low\",\"title\":\"alex@example.com was removed\",\"description\":\"Their access to the project was removed.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=ed09c8de897053ebf422a151de796c59269470a20f44679244b38ca482edec95",
+      "signature": "v1=a5f739fdd452bb44bee218ea69f6bf759c9ba324654e33f8b892a5fafcd57eb6",
       "now": 1700000000,
       "expected": {
         "id": "evt_projectmemberremoved",
@@ -2611,7 +2183,6 @@
         "description": "Their access to the project was removed.",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "member-user-id",
@@ -2636,10 +2207,10 @@
     },
     {
       "name": "every event type: project.member-left",
-      "body": "{\"id\":\"evt_projectmemberleftxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-left\",\"severity\":\"low\",\"title\":\"alex@example.com left the project\",\"description\":\"They left the project themselves.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projectmemberleftxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-left\",\"severity\":\"low\",\"title\":\"alex@example.com left the project\",\"description\":\"They left the project themselves.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=38b12d0531d0881ac5220fa24015f3e21baaf89d9d40efdd92ded18f5f45bc28",
+      "signature": "v1=6eb5324752d43d4a364e0571c733b04fff54fbf04afc5dec17d9b7956c234815",
       "now": 1700000000,
       "expected": {
         "id": "evt_projectmemberleftxxx",
@@ -2654,7 +2225,6 @@
         "description": "They left the project themselves.",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "member-user-id",
@@ -2679,10 +2249,10 @@
     },
     {
       "name": "every event type: project.member-role-changed",
-      "body": "{\"id\":\"evt_projectmemberrolecha\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-role-changed\",\"severity\":\"low\",\"title\":\"alex@example.com's access changed\",\"description\":\"Changed from viewer to editor.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"previous-role\",\"value\":\"viewer\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projectmemberrolecha\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-role-changed\",\"severity\":\"low\",\"title\":\"alex@example.com's access changed\",\"description\":\"Changed from viewer to editor.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"previous-role\",\"value\":\"viewer\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=2e10ca1887c5a76e132cac50068d43534ca09e9465675a046d161c1650d0f79c",
+      "signature": "v1=74f469fd443d597fb0bc6a155eda1dc33dda97c491a0dcffc88cc1a6568a9145",
       "now": 1700000000,
       "expected": {
         "id": "evt_projectmemberrolecha",
@@ -2697,7 +2267,6 @@
         "description": "Changed from viewer to editor.",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "member-user-id",
@@ -2726,10 +2295,10 @@
     },
     {
       "name": "every event type: project.invitation-sent",
-      "body": "{\"id\":\"evt_projectinvitationsen\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.invitation-sent\",\"severity\":\"low\",\"title\":\"alex@example.com was invited\",\"description\":\"Invited with the editor role.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"invitee-email\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projectinvitationsen\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.invitation-sent\",\"severity\":\"low\",\"title\":\"alex@example.com was invited\",\"description\":\"Invited with the editor role.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"invitee-email\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=2b634c423780f12266ebd29ada0770aa5be82d77eae7dff474424268e8b28a81",
+      "signature": "v1=676c554fc13e5455fc62c26fb99e1551980e615bd73e09f87c97b6e23a76681c",
       "now": 1700000000,
       "expected": {
         "id": "evt_projectinvitationsen",
@@ -2744,7 +2313,6 @@
         "description": "Invited with the editor role.",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "invitee-email",
@@ -2765,10 +2333,10 @@
     },
     {
       "name": "every event type: project.transferred",
-      "body": "{\"id\":\"evt_projecttransferredxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.transferred\",\"severity\":\"high\",\"title\":\"Moved to Acme\",\"description\":\"Handed over from Studio North. 2 API keys were revoked and 1 connector was paused.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"previous-organisation-id\",\"value\":\"org_7Vb3Xk9Lm2Qt4Wp8Nc5R\"},{\"key\":\"previous-organisation-name\",\"value\":\"Studio North\"},{\"key\":\"organisation-id\",\"value\":\"org_3hQ7tLk2Vb9XpR4mWc8N\"},{\"key\":\"organisation-name\",\"value\":\"Acme\"},{\"key\":\"method\",\"value\":\"handover\"},{\"key\":\"api-keys-revoked\",\"value\":2},{\"key\":\"connectors-paused\",\"value\":1},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projecttransferredxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.transferred\",\"severity\":\"high\",\"title\":\"Moved to Acme\",\"description\":\"Handed over from Studio North. 2 API keys were revoked and 1 connector was paused.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"previous-organisation-id\",\"value\":\"org_7Vb3Xk9Lm2Qt4Wp8Nc5R\"},{\"key\":\"previous-organisation-name\",\"value\":\"Studio North\"},{\"key\":\"organisation-id\",\"value\":\"org_3hQ7tLk2Vb9XpR4mWc8N\"},{\"key\":\"organisation-name\",\"value\":\"Acme\"},{\"key\":\"method\",\"value\":\"handover\"},{\"key\":\"api-keys-revoked\",\"value\":2},{\"key\":\"connectors-paused\",\"value\":1},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=390264ae6b359f6feb024842824daefbafc15596034b0ac364062a496e3c7693",
+      "signature": "v1=ed563ed92127b5890bc45934aff6ff5091835967ef34d845bc60b9b2c70d535b",
       "now": 1700000000,
       "expected": {
         "id": "evt_projecttransferredxx",
@@ -2783,7 +2351,6 @@
         "description": "Handed over from Studio North. 2 API keys were revoked and 1 connector was paused.",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "previous-organisation-id",
@@ -2824,10 +2391,10 @@
     },
     {
       "name": "every event type: api-key.created",
-      "body": "{\"id\":\"evt_apikeycreatedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.created\",\"severity\":\"low\",\"title\":\"Production server created\",\"description\":\"Created by alex@example.com.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"created-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_apikeycreatedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.created\",\"severity\":\"low\",\"title\":\"Production server created\",\"description\":\"Created by alex@example.com.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"created-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=19f9859f8f4a7001edd112c8719f926467f71b6ef3eef5f72f3e059aaaf61f64",
+      "signature": "v1=03445ed949ccf0ad79fb35e7ee3c5382a7eb03f664a7f664978254129265262d",
       "now": 1700000000,
       "expected": {
         "id": "evt_apikeycreatedxxxxxxx",
@@ -2842,7 +2409,6 @@
         "description": "Created by alex@example.com.",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "key-id",
@@ -2871,10 +2437,10 @@
     },
     {
       "name": "every event type: api-key.revoked",
-      "body": "{\"id\":\"evt_apikeyrevokedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.revoked\",\"severity\":\"low\",\"title\":\"Production server revoked\",\"description\":\"Revoked by alex@example.com. It can no longer be used.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"revoked-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_apikeyrevokedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.revoked\",\"severity\":\"low\",\"title\":\"Production server revoked\",\"description\":\"Revoked by alex@example.com. It can no longer be used.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"revoked-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=5e74daa078c6e25eea9dac03fa55376588f39ac6a7ab9964f32d68780121aae1",
+      "signature": "v1=9f7357b5a504bd074e14919935e8b87a1e6f6402f5acfded749fe5099f252be5",
       "now": 1700000000,
       "expected": {
         "id": "evt_apikeyrevokedxxxxxxx",
@@ -2889,7 +2455,6 @@
         "description": "Revoked by alex@example.com. It can no longer be used.",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "key-id",
@@ -2914,10 +2479,10 @@
     },
     {
       "name": "every event type: api-key.deleted",
-      "body": "{\"id\":\"evt_apikeydeletedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.deleted\",\"severity\":\"low\",\"title\":\"Production server deleted\",\"description\":\"Deleted by alex@example.com. It can no longer be used.\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"deleted-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_apikeydeletedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.deleted\",\"severity\":\"low\",\"title\":\"Production server deleted\",\"description\":\"Deleted by alex@example.com. It can no longer be used.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"deleted-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=d834b0b11a632af05851a6403c66750d5d2c90be59980a59b6754be3ffb70958",
+      "signature": "v1=424a99dc3a2e84da9ec4d56db69c63b8ed0e3f9154173473945266770f5550a8",
       "now": 1700000000,
       "expected": {
         "id": "evt_apikeydeletedxxxxxxx",
@@ -2932,7 +2497,6 @@
         "description": "Deleted by alex@example.com. It can no longer be used.",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "key-id",
@@ -2957,10 +2521,10 @@
     },
     {
       "name": "every event type: connector.disabled",
-      "body": "{\"id\":\"evt_connectordisabledxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"connector.disabled\",\"severity\":\"high\",\"title\":\"Moderation alerts was turned off\",\"description\":\"10 deliveries in a row have failed. Last error: HTTP 500 Internal Server Error\",\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[{\"key\":\"connector-id\",\"value\":\"conn_6Rb2Xk9Lm4Qt7Wp3Nv8C\"},{\"key\":\"connector-name\",\"value\":\"Moderation alerts\"},{\"key\":\"connector-type\",\"value\":\"webhook\"},{\"key\":\"consecutive-failures\",\"value\":10},{\"key\":\"last-error\",\"value\":\"HTTP 500 Internal Server Error\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_connectordisabledxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"connector.disabled\",\"severity\":\"high\",\"title\":\"Moderation alerts was turned off\",\"description\":\"10 deliveries in a row have failed. Last error: HTTP 500 Internal Server Error\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"connector-id\",\"value\":\"conn_6Rb2Xk9Lm4Qt7Wp3Nv8C\"},{\"key\":\"connector-name\",\"value\":\"Moderation alerts\"},{\"key\":\"connector-type\",\"value\":\"webhook\"},{\"key\":\"consecutive-failures\",\"value\":10},{\"key\":\"last-error\",\"value\":\"HTTP 500 Internal Server Error\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=0e57017d0155604832da7b29955d58ee2dc968cab43112e2d21a5829c7622d1f",
+      "signature": "v1=4ba5e185ad3889fb39a4e991ba922bfa1d662503d7088e09cdd21a9d68bbaa66",
       "now": 1700000000,
       "expected": {
         "id": "evt_connectordisabledxxx",
@@ -2975,7 +2539,6 @@
         "description": "10 deliveries in a row have failed. Last error: HTTP 500 Internal Server Error",
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [
           {
             "key": "connector-id",
@@ -3019,22 +2582,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3060,22 +2607,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3105,22 +2636,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3147,22 +2662,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3188,22 +2687,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3229,22 +2712,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3270,22 +2737,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3311,22 +2762,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3352,22 +2787,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3388,22 +2807,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3415,7 +2818,7 @@
   ],
   "roundTrips": [
     {
-      "name": "an asset event with its snapshot and facts",
+      "name": "an asset event with its facts",
       "event": {
         "id": "event-1",
         "projectId": "project-1",
@@ -3425,20 +2828,6 @@
         "description": "héllo 🌍",
         "assetId": "asset-1",
         "assetSequence": 7,
-        "asset": {
-          "id": "asset-1",
-          "externalId": "post-1",
-          "content": {
-            "status": "stored"
-          },
-          "classification": {
-            "status": "done",
-            "moderation": {
-              "decision": "blocked",
-              "action": "hide"
-            }
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3466,20 +2855,6 @@
         "description": "héllo 🌍",
         "assetId": "asset-1",
         "assetSequence": 7,
-        "asset": {
-          "id": "asset-1",
-          "externalId": "post-1",
-          "content": {
-            "status": "stored"
-          },
-          "classification": {
-            "status": "done",
-            "moderation": {
-              "decision": "blocked",
-              "action": "hide"
-            }
-          }
-        },
         "facts": [
           {
             "key": "flagged-categories",
@@ -3490,7 +2865,7 @@
         ],
         "createdAt": 1700000000000
       },
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"assetId\":\"asset-1\",\"assetSequence\":7,\"asset\":{\"id\":\"asset-1\",\"externalId\":\"post-1\",\"content\":{\"status\":\"stored\"},\"classification\":{\"status\":\"done\",\"moderation\":{\"decision\":\"blocked\",\"action\":\"hide\"}}},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"assetId\":\"asset-1\",\"assetSequence\":7,\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "deliveryId": "delivery-1",
       "timestampSeconds": 1700000000,
@@ -3498,7 +2873,7 @@
         "content-type": "application/json",
         "x-calmlens-delivery": "delivery-1",
         "x-calmlens-timestamp": "1700000000",
-        "x-calmlens-signature": "v1=e7d21946ee95ffb38ef530e60f03422b05d4262182bae7bfd41f3f46fdf6eeec"
+        "x-calmlens-signature": "v1=a9fc0239d8694d573f518827b2543f5f0e8c6d45a0600d0a0faf64a157b40f46"
       },
       "isTest": false
     },
@@ -3513,7 +2888,6 @@
         "description": null,
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [],
         "createdAt": 1700000000000
       },
@@ -3526,11 +2900,10 @@
         "description": null,
         "assetId": null,
         "assetSequence": null,
-        "asset": null,
         "facts": [],
         "createdAt": 1700000000000
       },
-      "body": "{\"id\":\"event-2\",\"projectId\":\"project-1\",\"type\":\"api-key.created\",\"severity\":\"low\",\"title\":\"API key created\",\"description\":null,\"assetId\":null,\"assetSequence\":null,\"asset\":null,\"facts\":[],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-2\",\"projectId\":\"project-1\",\"type\":\"api-key.created\",\"severity\":\"low\",\"title\":\"API key created\",\"description\":null,\"assetId\":null,\"assetSequence\":null,\"facts\":[],\"createdAt\":1700000000000}",
       "secret": "key",
       "deliveryId": "delivery-2",
       "timestampSeconds": 1700000000,
@@ -3538,7 +2911,7 @@
         "content-type": "application/json",
         "x-calmlens-delivery": "delivery-2",
         "x-calmlens-timestamp": "1700000000",
-        "x-calmlens-signature": "v1=3f231436322ca9e199274d9f5a8f4733df6a81b523f25ec92980437e3181725f"
+        "x-calmlens-signature": "v1=c8fc75b7a08dcd2036bce2f38bb88809a929cad8d026048319ef184cde14dc2c"
       },
       "isTest": false
     },
@@ -3557,24 +2930,6 @@
         "description": "No longer delivered. Its content is kept. Possible violations: sexual.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "blocked"
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -3610,24 +2965,6 @@
         "description": "No longer delivered. Its content is kept. Possible violations: sexual.",
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "assetSequence": 1,
-        "asset": {
-          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "externalId": "post-123",
-          "uploadPresetId": null,
-          "upload": {
-            "status": "completed"
-          },
-          "classification": {
-            "status": "completed",
-            "testInput": false,
-            "moderation": {
-              "decision": "blocked"
-            }
-          },
-          "content": {
-            "status": "stored"
-          }
-        },
         "facts": [
           {
             "key": "asset-name",
@@ -3650,7 +2987,7 @@
         ],
         "createdAt": 1700000000000
       },
-      "body": "{\"id\":\"event-test-send\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"beach.jpg blocked\",\"description\":\"No longer delivered. Its content is kept. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"asset\":{\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":\"post-123\",\"uploadPresetId\":null,\"upload\":{\"status\":\"completed\"},\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"blocked\"}},\"content\":{\"status\":\"stored\"}},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-test-send\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"beach.jpg blocked\",\"description\":\"No longer delivered. Its content is kept. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "deliveryId": "delivery-test",
       "timestampSeconds": 1700000000,
@@ -3658,7 +2995,7 @@
         "content-type": "application/json",
         "x-calmlens-delivery": "delivery-test",
         "x-calmlens-timestamp": "1700000000",
-        "x-calmlens-signature": "v1=a9ec00d1874c59742aca5ffccd18ed3c9f1a2eda9fbd470e6b89d7ea54aad02b"
+        "x-calmlens-signature": "v1=e847c0ee41f9e772b1a88f76b269891a08c8a4b1282ab092576ebb138a3b9083"
       },
       "isTest": true
     }
@@ -3675,22 +3012,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 4,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3719,22 +3040,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 9,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3763,22 +3068,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 5,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3807,22 +3096,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3851,22 +3124,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 2,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3895,22 +3152,6 @@
         "description": null,
         "assetId": null,
         "assetSequence": null,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3941,22 +3182,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -4003,22 +3228,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -4068,22 +3277,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -4130,22 +3323,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -4192,22 +3369,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -4256,22 +3417,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null
@@ -4325,22 +3470,6 @@
         "description": null,
         "assetId": "asset-1",
         "assetSequence": 3,
-        "asset": {
-          "id": "asset-1",
-          "upload": {
-            "status": "uploading"
-          },
-          "classification": {
-            "status": "queued",
-            "testInput": false,
-            "moderation": {
-              "decision": null
-            }
-          },
-          "content": {
-            "status": "temporary"
-          }
-        },
         "actor": {
           "type": "automated",
           "id": null

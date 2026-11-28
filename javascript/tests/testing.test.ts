@@ -637,6 +637,64 @@ describe("MockCalmLensServerClient", () => {
     expect(imageStorage.putContentCount).toBe(1);
   });
 
+  it("gives each asset it returns the assetSequence of its latest event, though storage drops it", async () => {
+    // A storage that saves only the fields it knows, so it never holds `eventSequence`.
+    class ForgetfulStorage extends InMemoryMockDatabaseStorage {
+      override async createAsset(asset: Parameters<MockDatabaseStorage["createAsset"]>[0]) {
+        const { eventSequence: _, ...rest } = asset;
+        return super.createAsset(rest as typeof asset);
+      }
+
+      override async updateAsset(asset: Parameters<MockDatabaseStorage["updateAsset"]>[0]) {
+        const { eventSequence: _, ...rest } = asset;
+        return super.updateAsset(rest as typeof asset);
+      }
+    }
+    const databaseStorage = new ForgetfulStorage();
+    const client = createClient({ databaseStorage, moderate: () => "pending" });
+    const { nextCursor: start } = await client.events.list();
+    const latest = async () => {
+      const { items } = await client.events.list({ cursor: start, pageSize: 100 });
+      return items.at(-1)!;
+    };
+
+    // asset.uploaded only: processing hasn't settled.
+    const uploaded = await client.assets.create({
+      name: "photo.png",
+      content: { base64: pngBase64, type: "image/png" },
+    });
+    expect(uploaded.eventSequence).toBe(1);
+    // asset.classified and asset.allowed follow.
+    const processed = await client.completeProcessing(uploaded.id, "allowed");
+    expect((await latest()).assetSequence).toBe(3);
+    expect(processed.eventSequence).toBe(3);
+    const decided = await client.decide(uploaded.id, "blocked");
+    const decision = await latest();
+    expect(decision).toMatchObject({ type: "asset.blocked", assetSequence: 4 });
+    expect(decided.eventSequence).toBe(4);
+    expect((await client.assets.retrieve({ assetId: uploaded.id })).eventSequence).toBe(4);
+    expect((await client.assets.list()).items.map((asset) => asset.eventSequence)).toEqual([4]);
+    expect(await databaseStorage.getAsset(uploaded.id)).not.toHaveProperty("eventSequence");
+
+    // An enqueued event changes no stored state but still takes the asset's next number.
+    const queued = await client.enqueueEvent({
+      type: "asset.review-requested",
+      assetId: uploaded.id,
+    });
+    const retrieved = await client.events.retrieveAsset(queued);
+    expect(retrieved).toMatchObject({ id: uploaded.id, eventSequence: 5 });
+    expect(queued.assetSequence).toBe(5);
+    expect(client.callsTo("events.retrieveAsset").at(-1)?.path).toBe(`/assets/${uploaded.id}`);
+  });
+
+  it("events.retrieveAsset resolves to null for an event that isn't about an asset, sending nothing", async () => {
+    const client = createClient();
+    const event = await client.enqueueEvent({ type: "api-key.created" });
+    client.clearCalls();
+    expect(await client.events.retrieveAsset(event)).toBeNull();
+    expect(client.calls).toEqual([]);
+  });
+
   it("rejects invalid create and retrieve input with the real client's error codes", async () => {
     const realClient = new CalmLensServerClient({
       apiKey: "key",

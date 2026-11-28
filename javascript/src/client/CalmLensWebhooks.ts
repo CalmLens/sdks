@@ -136,14 +136,13 @@ const isWebhookEvent = (value: unknown): value is ReceivedWebhookEventPayload =>
   ) {
     return false;
   }
-  const { severity, title, description, assetId, assetSequence, asset, facts } = value;
+  const { severity, title, description, assetId, assetSequence, facts } = value;
   return (
     isOptional(severity, "string", false) &&
     isOptional(title, "string", false) &&
     isOptional(description, "string", true) &&
     isOptional(assetId, "string", true) &&
     isOptional(assetSequence, "number", true) &&
-    (asset === undefined || asset === null || (isObject(asset) && typeof asset.id === "string")) &&
     (facts === undefined ||
       (Array.isArray(facts) &&
         facts.every(

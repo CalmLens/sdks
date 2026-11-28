@@ -72,7 +72,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -196,7 +197,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -333,7 +335,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -448,7 +451,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -583,7 +587,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -709,7 +714,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -815,7 +821,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -903,7 +910,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -989,7 +997,8 @@
             "parentPages": [],
             "metadata": [],
             "tags": [],
-            "visibility": "public"
+            "visibility": "public",
+            "eventSequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -1079,7 +1088,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -1169,7 +1179,8 @@
             "parentPages": [],
             "metadata": [],
             "tags": [],
-            "visibility": "public"
+            "visibility": "public",
+            "eventSequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -1261,7 +1272,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -1346,7 +1358,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -1426,7 +1439,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -1502,7 +1516,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -1583,7 +1598,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -1768,7 +1784,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -1849,7 +1866,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -1930,7 +1948,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -2145,7 +2164,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -2226,7 +2246,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -2309,7 +2330,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -2385,7 +2407,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -2477,7 +2500,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -2711,7 +2735,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -2827,7 +2852,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -2914,7 +2940,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     }
   },
   {
@@ -5649,7 +5676,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -6055,7 +6083,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -6461,7 +6490,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -6867,7 +6897,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -7273,7 +7304,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -7679,7 +7711,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -8085,7 +8118,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -8491,7 +8525,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -8897,7 +8932,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -9303,7 +9339,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -9709,7 +9746,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -10115,7 +10153,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -10521,7 +10560,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -10927,7 +10967,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -11382,7 +11423,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -11808,7 +11850,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -12234,7 +12277,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -12660,7 +12704,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -13086,7 +13131,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -13512,7 +13558,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -13938,7 +13985,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -14364,7 +14412,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -14790,7 +14839,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -15216,7 +15266,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -15642,7 +15693,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -16068,7 +16120,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -16494,7 +16547,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -16939,7 +16993,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -17384,7 +17439,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -17829,7 +17885,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -18274,7 +18331,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -18719,7 +18777,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -19164,7 +19223,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -19609,7 +19669,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -20054,7 +20115,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -20499,7 +20561,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -20944,7 +21007,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -21389,7 +21453,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -21834,7 +21899,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -22279,7 +22345,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -22744,7 +22811,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -23209,7 +23277,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -23674,7 +23743,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -24139,7 +24209,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -24604,7 +24675,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -25069,7 +25141,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -25534,7 +25607,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -25999,7 +26073,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -26464,7 +26539,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -26929,7 +27005,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -27394,7 +27471,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -27859,7 +27937,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -28324,7 +28403,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -28740,7 +28820,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -29164,7 +29245,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -29588,7 +29670,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -30012,7 +30095,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -30436,7 +30520,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -30860,7 +30945,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -31284,7 +31370,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -31708,7 +31795,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -32132,7 +32220,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -32556,7 +32645,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -32980,7 +33070,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -33404,7 +33495,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -33828,7 +33920,8 @@
                 "thumbhash": "example",
                 "averageColor": "example"
               }
-            }
+            },
+            "eventSequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -34248,7 +34341,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -34664,7 +34758,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -35080,7 +35175,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -35496,7 +35592,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -35912,7 +36009,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -36328,7 +36426,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -36744,7 +36843,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -37160,7 +37260,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -37576,7 +37677,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -37992,7 +38094,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -38408,7 +38511,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -38824,7 +38928,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -39240,7 +39345,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -39655,7 +39761,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -40070,7 +40177,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -40485,7 +40593,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -40900,7 +41009,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -41315,7 +41425,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -41730,7 +41841,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -42145,7 +42257,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -42560,7 +42673,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -42975,7 +43089,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -43390,7 +43505,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -43805,7 +43921,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -44220,7 +44337,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -44635,7 +44753,8 @@
               "thumbhash": "example",
               "averageColor": "example"
             }
-          }
+          },
+          "eventSequence": 1
         }
       ],
       "nextCursor": "example",
@@ -45050,7 +45169,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -45461,7 +45581,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -45872,7 +45993,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -46283,7 +46405,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -46694,7 +46817,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -47105,7 +47229,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -47516,7 +47641,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -47927,7 +48053,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -48338,7 +48465,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -48749,7 +48877,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -49160,7 +49289,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -49571,7 +49701,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -49982,7 +50113,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -51038,7 +51170,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -51444,7 +51577,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -51850,7 +51984,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -52256,7 +52391,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -52662,7 +52798,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -53068,7 +53205,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -53474,7 +53612,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -53880,7 +54019,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -54286,7 +54426,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -54692,7 +54833,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -55098,7 +55240,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -55504,7 +55647,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -55910,7 +56054,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -56321,7 +56466,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -56732,7 +56878,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -57143,7 +57290,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -57554,7 +57702,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -57965,7 +58114,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -58376,7 +58526,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -58787,7 +58938,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -59198,7 +59350,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -59609,7 +59762,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -60020,7 +60174,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -60431,7 +60586,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -60842,7 +60998,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -61253,7 +61410,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -61659,7 +61817,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -62065,7 +62224,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -62471,7 +62631,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -62877,7 +63038,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -63283,7 +63445,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -63689,7 +63852,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -64095,7 +64259,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -64501,7 +64666,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -64907,7 +65073,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -65313,7 +65480,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -65719,7 +65887,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -66125,7 +66294,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -66531,7 +66701,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -66940,7 +67111,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -67349,7 +67521,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -67758,7 +67931,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -68167,7 +68341,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -68576,7 +68751,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -68985,7 +69161,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -69394,7 +69571,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -69803,7 +69981,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -70212,7 +70391,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -70621,7 +70801,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -71030,7 +71211,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -71439,7 +71621,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -71848,7 +72031,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -72291,7 +72475,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -72706,7 +72891,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -73121,7 +73307,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -73536,7 +73723,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -73951,7 +74139,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -74366,7 +74555,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -74781,7 +74971,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -75196,7 +75387,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -75611,7 +75803,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -76026,7 +76219,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -76441,7 +76635,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -76856,7 +77051,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -77271,7 +77467,8 @@
           "thumbhash": "example",
           "averageColor": "example"
         }
-      }
+      },
+      "eventSequence": 1
     },
     "fullModel": true
   },
@@ -89486,24 +89683,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "queued",
-              "testInput": true,
-              "moderation": {
-                "decision": "allowed"
-              }
-            },
-            "content": {
-              "status": "temporary"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -89551,24 +89730,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "processing",
-              "testInput": true,
-              "moderation": {
-                "decision": "limited"
-              }
-            },
-            "content": {
-              "status": "stored"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -89616,24 +89777,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "completed",
-              "testInput": true,
-              "moderation": {
-                "decision": "age-restricted"
-              }
-            },
-            "content": {
-              "status": "removed"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -89681,24 +89824,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "failed",
-              "testInput": true,
-              "moderation": {
-                "decision": "blocked"
-              }
-            },
-            "content": {
-              "status": "temporary"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -89746,24 +89871,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "queued",
-              "testInput": true,
-              "moderation": {
-                "decision": "purged"
-              }
-            },
-            "content": {
-              "status": "stored"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -89811,24 +89918,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "processing",
-              "testInput": true,
-              "moderation": {
-                "decision": "allowed"
-              }
-            },
-            "content": {
-              "status": "removed"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -89876,24 +89965,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "completed",
-              "testInput": true,
-              "moderation": {
-                "decision": "limited"
-              }
-            },
-            "content": {
-              "status": "temporary"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -89941,24 +90012,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "failed",
-              "testInput": true,
-              "moderation": {
-                "decision": "age-restricted"
-              }
-            },
-            "content": {
-              "status": "stored"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90006,24 +90059,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "queued",
-              "testInput": true,
-              "moderation": {
-                "decision": "blocked"
-              }
-            },
-            "content": {
-              "status": "removed"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90071,24 +90106,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "processing",
-              "testInput": true,
-              "moderation": {
-                "decision": "purged"
-              }
-            },
-            "content": {
-              "status": "temporary"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90136,24 +90153,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "completed",
-              "testInput": true,
-              "moderation": {
-                "decision": "allowed"
-              }
-            },
-            "content": {
-              "status": "stored"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90201,24 +90200,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "failed",
-              "testInput": true,
-              "moderation": {
-                "decision": "limited"
-              }
-            },
-            "content": {
-              "status": "removed"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90266,24 +90247,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "queued",
-              "testInput": true,
-              "moderation": {
-                "decision": "age-restricted"
-              }
-            },
-            "content": {
-              "status": "temporary"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90331,24 +90294,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "processing",
-              "testInput": true,
-              "moderation": {
-                "decision": "blocked"
-              }
-            },
-            "content": {
-              "status": "stored"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90396,24 +90341,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "completed",
-              "testInput": true,
-              "moderation": {
-                "decision": "purged"
-              }
-            },
-            "content": {
-              "status": "removed"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90461,24 +90388,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "failed",
-              "testInput": true,
-              "moderation": {
-                "decision": "allowed"
-              }
-            },
-            "content": {
-              "status": "temporary"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90526,24 +90435,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "queued",
-              "testInput": true,
-              "moderation": {
-                "decision": "limited"
-              }
-            },
-            "content": {
-              "status": "stored"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90591,24 +90482,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "processing",
-              "testInput": true,
-              "moderation": {
-                "decision": "age-restricted"
-              }
-            },
-            "content": {
-              "status": "removed"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90656,24 +90529,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "completed",
-              "testInput": true,
-              "moderation": {
-                "decision": "blocked"
-              }
-            },
-            "content": {
-              "status": "temporary"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90721,24 +90576,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "failed",
-              "testInput": true,
-              "moderation": {
-                "decision": "purged"
-              }
-            },
-            "content": {
-              "status": "stored"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90786,24 +90623,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "queued",
-              "testInput": true,
-              "moderation": {
-                "decision": "allowed"
-              }
-            },
-            "content": {
-              "status": "removed"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90851,24 +90670,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "processing",
-              "testInput": true,
-              "moderation": {
-                "decision": "limited"
-              }
-            },
-            "content": {
-              "status": "temporary"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90916,24 +90717,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "completed",
-              "testInput": true,
-              "moderation": {
-                "decision": "age-restricted"
-              }
-            },
-            "content": {
-              "status": "stored"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -90981,24 +90764,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "failed",
-              "testInput": true,
-              "moderation": {
-                "decision": "blocked"
-              }
-            },
-            "content": {
-              "status": "removed"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -91046,24 +90811,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "queued",
-              "testInput": true,
-              "moderation": {
-                "decision": "purged"
-              }
-            },
-            "content": {
-              "status": "temporary"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -91111,24 +90858,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "processing",
-              "testInput": true,
-              "moderation": {
-                "decision": "allowed"
-              }
-            },
-            "content": {
-              "status": "stored"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -91176,24 +90905,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "completed",
-              "testInput": true,
-              "moderation": {
-                "decision": "limited"
-              }
-            },
-            "content": {
-              "status": "removed"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -91241,24 +90952,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "failed",
-              "testInput": true,
-              "moderation": {
-                "decision": "age-restricted"
-              }
-            },
-            "content": {
-              "status": "temporary"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -91306,24 +90999,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "uploading"
-            },
-            "classification": {
-              "status": "queued",
-              "testInput": true,
-              "moderation": {
-                "decision": "blocked"
-              }
-            },
-            "content": {
-              "status": "stored"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -91371,24 +91046,6 @@
           "description": "example",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
           "assetSequence": 1,
-          "asset": {
-            "id": "example",
-            "externalId": "example",
-            "uploadPresetId": "example",
-            "upload": {
-              "status": "completed"
-            },
-            "classification": {
-              "status": "processing",
-              "testInput": true,
-              "moderation": {
-                "decision": "purged"
-              }
-            },
-            "content": {
-              "status": "removed"
-            }
-          },
           "facts": [
             {
               "key": "asset-name",
@@ -92104,7 +91761,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -92186,7 +91844,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "assetId",
@@ -92625,7 +92284,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -92729,7 +92389,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "externalUrl",
@@ -92830,7 +92491,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "name",
@@ -92932,7 +92594,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "description",
@@ -93034,7 +92697,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -93136,7 +92800,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -93240,7 +92905,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "metadata",
@@ -93346,7 +93012,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "tags",
@@ -93448,7 +93115,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "externalId",
@@ -93550,7 +93218,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "folderId",
@@ -93652,7 +93321,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "authorId",
@@ -93768,7 +93438,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "context",
@@ -93870,7 +93541,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "uploadPresetId",
@@ -94014,7 +93686,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "processingOptions",
@@ -94106,7 +93779,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -94229,7 +93903,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "externalUrl",
@@ -94348,7 +94023,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "name",
@@ -94469,7 +94145,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "description",
@@ -94590,7 +94267,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -94711,7 +94389,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -94846,7 +94525,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "metadata",
@@ -94971,7 +94651,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "tags",
@@ -95092,7 +94773,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "externalId",
@@ -95213,7 +94895,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "folderId",
@@ -95332,7 +95015,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "authorId",
@@ -95442,7 +95126,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "context",
@@ -95563,7 +95248,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "uploadPresetId",
@@ -95726,7 +95412,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "processingOptions",
@@ -95812,7 +95499,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -95955,7 +95643,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "externalUrl",
@@ -96094,7 +95783,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "name",
@@ -96235,7 +95925,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "description",
@@ -96376,7 +96067,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -96517,7 +96209,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -96672,7 +96365,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "metadata",
@@ -96817,7 +96511,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "tags",
@@ -96958,7 +96653,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "externalId",
@@ -97099,7 +96795,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "folderId",
@@ -97238,7 +96935,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "authorId",
@@ -97342,7 +97040,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "context",
@@ -97483,7 +97182,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "uploadPresetId",
@@ -97666,7 +97366,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "processingOptions",
@@ -97752,7 +97453,8 @@
             "parentPages": [],
             "metadata": [],
             "tags": [],
-            "visibility": "public"
+            "visibility": "public",
+            "eventSequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -97852,7 +97554,8 @@
             "parentPages": [],
             "metadata": [],
             "tags": [],
-            "visibility": "public"
+            "visibility": "public",
+            "eventSequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -97950,7 +97653,8 @@
             "parentPages": [],
             "metadata": [],
             "tags": [],
-            "visibility": "public"
+            "visibility": "public",
+            "eventSequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -98048,7 +97752,8 @@
             "parentPages": [],
             "metadata": [],
             "tags": [],
-            "visibility": "public"
+            "visibility": "public",
+            "eventSequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -98146,7 +97851,8 @@
             "parentPages": [],
             "metadata": [],
             "tags": [],
-            "visibility": "public"
+            "visibility": "public",
+            "eventSequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -98244,7 +97950,8 @@
             "parentPages": [],
             "metadata": [],
             "tags": [],
-            "visibility": "public"
+            "visibility": "public",
+            "eventSequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -98332,7 +98039,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -98424,7 +98132,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -98514,7 +98223,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -98606,7 +98316,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -98696,7 +98407,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -98782,7 +98494,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -98873,7 +98586,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -98964,7 +98678,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -99055,7 +98770,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -99144,7 +98860,8 @@
           "parentPages": [],
           "metadata": [],
           "tags": [],
-          "visibility": "public"
+          "visibility": "public",
+          "eventSequence": 0
         }
       ],
       "hasMore": false,
@@ -99272,7 +98989,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -99359,7 +99077,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "assetId",
@@ -99446,7 +99165,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "name",
@@ -99531,7 +99251,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "description",
@@ -99618,7 +99339,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "externalId",
@@ -99705,7 +99427,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "externalUrl",
@@ -99806,7 +99529,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "metadata",
@@ -99895,7 +99619,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "tags",
@@ -99982,7 +99707,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -100069,7 +99795,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -100433,7 +100160,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -100515,7 +100243,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "assetId",
@@ -100600,7 +100329,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -100689,7 +100419,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "assetId",
@@ -100776,7 +100507,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "decision",
@@ -100861,7 +100593,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "note",
@@ -100948,7 +100681,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "confirmPurge",
@@ -101028,7 +100762,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -101110,7 +100845,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "assetId",
@@ -101229,7 +100965,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -101315,7 +101052,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "assetId",
@@ -101398,7 +101136,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "folderId",
@@ -101612,7 +101351,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -101703,7 +101443,8 @@
       "parentPages": [],
       "metadata": [],
       "tags": [],
-      "visibility": "public"
+      "visibility": "public",
+      "eventSequence": 0
     },
     "inputContract": {
       "field": "assetId",

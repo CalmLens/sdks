@@ -130,7 +130,9 @@ describe("MockCalmLensServerClient events", () => {
     expect(seen).toEqual([first.id, second.id]);
     // A webhook delivers the event in the shape events.list returns it.
     expect(toWebhookEventPayload(rest.items[0]!)).toEqual(rest.items[0]!);
-    expect(rest.items[0]).toMatchObject({ assetId: "asset-1", description: null, asset: null });
+    expect(rest.items[0]).toMatchObject({ assetId: "asset-1", description: null });
+    // Like the API's events, it carries no copy of its asset.
+    expect(rest.items[0]).not.toHaveProperty("asset");
 
     expect(await caught(client.events.list({ cursor: "bogus" }))).toMatchObject({
       code: "cursor/invalid",

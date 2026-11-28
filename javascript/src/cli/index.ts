@@ -43,7 +43,7 @@ Commands:
   logout    Revoke and forget the key from login.
   listen    Forward your project's events to a local webhook handler with the same flat
             body (id, projectId, actor, type, severity, title, description, assetId,
-            assetSequence, asset, facts, createdAt) and headers (x-calmlens-delivery,
+            assetSequence, facts, createdAt) and headers (x-calmlens-delivery,
             x-calmlens-timestamp, x-calmlens-signature: v1=...) as real deliveries. No
             public URL needed. Like real deliveries, network errors, timeouts, 408, 425, 429
             and 5xx responses are retried, up to 7 attempts with the same delivery ID, here

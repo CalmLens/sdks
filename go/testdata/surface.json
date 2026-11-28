@@ -948,6 +948,20 @@
       }
     },
     {
+      "id": "events.retrieveAsset",
+      "kind": "method",
+      "description": "Retrieves the asset an event is about, as it is now, or returns null for an event that isn't about an asset.",
+      "names": {
+        "javascript": "events.retrieveAsset",
+        "python": "events.retrieve_asset",
+        "go": "Events.RetrieveAsset",
+        "rust": "events().retrieve_asset",
+        "java": "events().retrieveAsset",
+        "ruby": "events.retrieve_asset",
+        "php": "events->retrieveAsset"
+      }
+    },
+    {
       "id": "ensureLens",
       "kind": "method",
       "description": "Creates or updates one lens through ensureLenses (PUT /projects/:projectId/lenses), answered from the lens cache when unchanged.",

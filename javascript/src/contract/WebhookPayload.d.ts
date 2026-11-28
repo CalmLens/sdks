@@ -1,4 +1,4 @@
-import { i as Actor, n as EventAsset, r as TypedEvent, t as Event } from "./Event-BIWwdsqc.js";
+import { n as TypedEvent, r as Actor, t as Event } from "./Event-Dxu7is09.js";
 import { i as EventFacts } from "./EventCatalog-CUN5tz56.js";
 import * as zod from "zod";
 export declare const WEBHOOK_DELIVERY_HEADER = "x-calmlens-delivery";
@@ -27,42 +27,6 @@ export declare const WEBHOOK_EVENT_PAYLOAD_SCHEMA: zod.ZodDiscriminatedUnion<[zo
   description: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
   assetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   assetSequence: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
-  asset: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
-    id: zod.ZodString;
-    externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    uploadPresetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    upload: zod.ZodObject<{
-      status: zod.ZodEnum<{
-        completed: "completed";
-        uploading: "uploading";
-      }>;
-    }, zod.core.$strip>;
-    classification: zod.ZodObject<{
-      status: zod.ZodEnum<{
-        completed: "completed";
-        failed: "failed";
-        processing: "processing";
-        queued: "queued";
-      }>;
-      testInput: zod.ZodBoolean;
-      moderation: zod.ZodObject<{
-        decision: zod.ZodNullable<zod.ZodEnum<{
-          "age-restricted": "age-restricted";
-          allowed: "allowed";
-          blocked: "blocked";
-          limited: "limited";
-          purged: "purged";
-        }>>;
-      }, zod.core.$strip>;
-    }, zod.core.$strip>;
-    content: zod.ZodObject<{
-      status: zod.ZodEnum<{
-        removed: "removed";
-        stored: "stored";
-        temporary: "temporary";
-      }>;
-    }, zod.core.$strip>;
-  }, zod.core.$strip>>>;
   createdAt: zod.ZodNumber;
   type: zod.ZodLiteral<"api-key.created" | "api-key.deleted" | "api-key.revoked" | "appeal.resolved" | "appeal.submitted" | "asset.age-restricted" | "asset.allowed" | "asset.blocked" | "asset.classified" | "asset.content-removed" | "asset.deleted" | "asset.failed" | "asset.hash-matched" | "asset.limited" | "asset.link-flagged" | "asset.media-ready" | "asset.progress-updated" | "asset.purged" | "asset.region-restricted" | "asset.retried" | "asset.review-completed" | "asset.review-requested" | "asset.uploaded" | "connector.disabled" | "project.invitation-sent" | "project.member-joined" | "project.member-left" | "project.member-removed" | "project.member-role-changed" | "project.transferred" | "upload-preset.daily-limit-reached" | "usage.free-uploads-exhausted" | "usage.uploads-paused">;
   facts: zod.ZodType<EventFacts<"api-key.created">, unknown, zod.core.$ZodTypeInternals<EventFacts<"api-key.created">, unknown>> | zod.ZodType<EventFacts<"api-key.deleted">, unknown, zod.core.$ZodTypeInternals<EventFacts<"api-key.deleted">, unknown>> | zod.ZodType<EventFacts<"api-key.revoked">, unknown, zod.core.$ZodTypeInternals<EventFacts<"api-key.revoked">, unknown>> | zod.ZodType<EventFacts<"appeal.resolved">, unknown, zod.core.$ZodTypeInternals<EventFacts<"appeal.resolved">, unknown>> | zod.ZodType<EventFacts<"appeal.submitted">, unknown, zod.core.$ZodTypeInternals<EventFacts<"appeal.submitted">, unknown>> | zod.ZodType<EventFacts<"asset.age-restricted">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.age-restricted">, unknown>> | zod.ZodType<EventFacts<"asset.allowed">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.allowed">, unknown>> | zod.ZodType<EventFacts<"asset.blocked">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.blocked">, unknown>> | zod.ZodType<EventFacts<"asset.classified">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.classified">, unknown>> | zod.ZodType<EventFacts<"asset.content-removed">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.content-removed">, unknown>> | zod.ZodType<EventFacts<"asset.deleted">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.deleted">, unknown>> | zod.ZodType<EventFacts<"asset.failed">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.failed">, unknown>> | zod.ZodType<EventFacts<"asset.hash-matched">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.hash-matched">, unknown>> | zod.ZodType<EventFacts<"asset.limited">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.limited">, unknown>> | zod.ZodType<EventFacts<"asset.link-flagged">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.link-flagged">, unknown>> | zod.ZodType<EventFacts<"asset.media-ready">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.media-ready">, unknown>> | zod.ZodType<EventFacts<"asset.progress-updated">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.progress-updated">, unknown>> | zod.ZodType<EventFacts<"asset.purged">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.purged">, unknown>> | zod.ZodType<EventFacts<"asset.region-restricted">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.region-restricted">, unknown>> | zod.ZodType<EventFacts<"asset.retried">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.retried">, unknown>> | zod.ZodType<EventFacts<"asset.review-completed">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.review-completed">, unknown>> | zod.ZodType<EventFacts<"asset.review-requested">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.review-requested">, unknown>> | zod.ZodType<EventFacts<"asset.uploaded">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.uploaded">, unknown>> | zod.ZodType<EventFacts<"connector.disabled">, unknown, zod.core.$ZodTypeInternals<EventFacts<"connector.disabled">, unknown>> | zod.ZodType<EventFacts<"project.invitation-sent">, unknown, zod.core.$ZodTypeInternals<EventFacts<"project.invitation-sent">, unknown>> | zod.ZodType<EventFacts<"project.member-joined">, unknown, zod.core.$ZodTypeInternals<EventFacts<"project.member-joined">, unknown>> | zod.ZodType<EventFacts<"project.member-left">, unknown, zod.core.$ZodTypeInternals<EventFacts<"project.member-left">, unknown>> | zod.ZodType<EventFacts<"project.member-removed">, unknown, zod.core.$ZodTypeInternals<EventFacts<"project.member-removed">, unknown>> | zod.ZodType<EventFacts<"project.member-role-changed">, unknown, zod.core.$ZodTypeInternals<EventFacts<"project.member-role-changed">, unknown>> | zod.ZodType<EventFacts<"project.transferred">, unknown, zod.core.$ZodTypeInternals<EventFacts<"project.transferred">, unknown>> | zod.ZodType<EventFacts<"upload-preset.daily-limit-reached">, unknown, zod.core.$ZodTypeInternals<EventFacts<"upload-preset.daily-limit-reached">, unknown>> | zod.ZodType<EventFacts<"usage.free-uploads-exhausted">, unknown, zod.core.$ZodTypeInternals<EventFacts<"usage.free-uploads-exhausted">, unknown>> | zod.ZodType<EventFacts<"usage.uploads-paused">, unknown, zod.core.$ZodTypeInternals<EventFacts<"usage.uploads-paused">, unknown>>;
@@ -86,42 +50,6 @@ export declare const WEBHOOK_EVENT_PAYLOAD_SCHEMA: zod.ZodDiscriminatedUnion<[zo
   description: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
   assetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   assetSequence: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
-  asset: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
-    id: zod.ZodString;
-    externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    uploadPresetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    upload: zod.ZodObject<{
-      status: zod.ZodEnum<{
-        completed: "completed";
-        uploading: "uploading";
-      }>;
-    }, zod.core.$strip>;
-    classification: zod.ZodObject<{
-      status: zod.ZodEnum<{
-        completed: "completed";
-        failed: "failed";
-        processing: "processing";
-        queued: "queued";
-      }>;
-      testInput: zod.ZodBoolean;
-      moderation: zod.ZodObject<{
-        decision: zod.ZodNullable<zod.ZodEnum<{
-          "age-restricted": "age-restricted";
-          allowed: "allowed";
-          blocked: "blocked";
-          limited: "limited";
-          purged: "purged";
-        }>>;
-      }, zod.core.$strip>;
-    }, zod.core.$strip>;
-    content: zod.ZodObject<{
-      status: zod.ZodEnum<{
-        removed: "removed";
-        stored: "stored";
-        temporary: "temporary";
-      }>;
-    }, zod.core.$strip>;
-  }, zod.core.$strip>>>;
   createdAt: zod.ZodNumber;
   type: zod.ZodLiteral<"api-key.created" | "api-key.deleted" | "api-key.revoked" | "appeal.resolved" | "appeal.submitted" | "asset.age-restricted" | "asset.allowed" | "asset.blocked" | "asset.classified" | "asset.content-removed" | "asset.deleted" | "asset.failed" | "asset.hash-matched" | "asset.limited" | "asset.link-flagged" | "asset.media-ready" | "asset.progress-updated" | "asset.purged" | "asset.region-restricted" | "asset.retried" | "asset.review-completed" | "asset.review-requested" | "asset.uploaded" | "connector.disabled" | "project.invitation-sent" | "project.member-joined" | "project.member-left" | "project.member-removed" | "project.member-role-changed" | "project.transferred" | "upload-preset.daily-limit-reached" | "usage.free-uploads-exhausted" | "usage.uploads-paused">;
   facts: zod.ZodType<EventFacts<"api-key.created">, unknown, zod.core.$ZodTypeInternals<EventFacts<"api-key.created">, unknown>> | zod.ZodType<EventFacts<"api-key.deleted">, unknown, zod.core.$ZodTypeInternals<EventFacts<"api-key.deleted">, unknown>> | zod.ZodType<EventFacts<"api-key.revoked">, unknown, zod.core.$ZodTypeInternals<EventFacts<"api-key.revoked">, unknown>> | zod.ZodType<EventFacts<"appeal.resolved">, unknown, zod.core.$ZodTypeInternals<EventFacts<"appeal.resolved">, unknown>> | zod.ZodType<EventFacts<"appeal.submitted">, unknown, zod.core.$ZodTypeInternals<EventFacts<"appeal.submitted">, unknown>> | zod.ZodType<EventFacts<"asset.age-restricted">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.age-restricted">, unknown>> | zod.ZodType<EventFacts<"asset.allowed">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.allowed">, unknown>> | zod.ZodType<EventFacts<"asset.blocked">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.blocked">, unknown>> | zod.ZodType<EventFacts<"asset.classified">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.classified">, unknown>> | zod.ZodType<EventFacts<"asset.content-removed">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.content-removed">, unknown>> | zod.ZodType<EventFacts<"asset.deleted">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.deleted">, unknown>> | zod.ZodType<EventFacts<"asset.failed">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.failed">, unknown>> | zod.ZodType<EventFacts<"asset.hash-matched">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.hash-matched">, unknown>> | zod.ZodType<EventFacts<"asset.limited">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.limited">, unknown>> | zod.ZodType<EventFacts<"asset.link-flagged">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.link-flagged">, unknown>> | zod.ZodType<EventFacts<"asset.media-ready">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.media-ready">, unknown>> | zod.ZodType<EventFacts<"asset.progress-updated">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.progress-updated">, unknown>> | zod.ZodType<EventFacts<"asset.purged">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.purged">, unknown>> | zod.ZodType<EventFacts<"asset.region-restricted">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.region-restricted">, unknown>> | zod.ZodType<EventFacts<"asset.retried">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.retried">, unknown>> | zod.ZodType<EventFacts<"asset.review-completed">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.review-completed">, unknown>> | zod.ZodType<EventFacts<"asset.review-requested">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.review-requested">, unknown>> | zod.ZodType<EventFacts<"asset.uploaded">, unknown, zod.core.$ZodTypeInternals<EventFacts<"asset.uploaded">, unknown>> | zod.ZodType<EventFacts<"connector.disabled">, unknown, zod.core.$ZodTypeInternals<EventFacts<"connector.disabled">, unknown>> | zod.ZodType<EventFacts<"project.invitation-sent">, unknown, zod.core.$ZodTypeInternals<EventFacts<"project.invitation-sent">, unknown>> | zod.ZodType<EventFacts<"project.member-joined">, unknown, zod.core.$ZodTypeInternals<EventFacts<"project.member-joined">, unknown>> | zod.ZodType<EventFacts<"project.member-left">, unknown, zod.core.$ZodTypeInternals<EventFacts<"project.member-left">, unknown>> | zod.ZodType<EventFacts<"project.member-removed">, unknown, zod.core.$ZodTypeInternals<EventFacts<"project.member-removed">, unknown>> | zod.ZodType<EventFacts<"project.member-role-changed">, unknown, zod.core.$ZodTypeInternals<EventFacts<"project.member-role-changed">, unknown>> | zod.ZodType<EventFacts<"project.transferred">, unknown, zod.core.$ZodTypeInternals<EventFacts<"project.transferred">, unknown>> | zod.ZodType<EventFacts<"upload-preset.daily-limit-reached">, unknown, zod.core.$ZodTypeInternals<EventFacts<"upload-preset.daily-limit-reached">, unknown>> | zod.ZodType<EventFacts<"usage.free-uploads-exhausted">, unknown, zod.core.$ZodTypeInternals<EventFacts<"usage.free-uploads-exhausted">, unknown>> | zod.ZodType<EventFacts<"usage.uploads-paused">, unknown, zod.core.$ZodTypeInternals<EventFacts<"usage.uploads-paused">, unknown>>;
@@ -182,7 +110,6 @@ interface ReceivedWebhookEventPayload {
   };
   assetId?: string | null;
   assetSequence?: number | null;
-  asset?: (EventAsset & Record<string, unknown>) | null;
   facts?: ReceivedFact;
   [key: string]: unknown;
 }

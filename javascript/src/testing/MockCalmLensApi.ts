@@ -108,6 +108,7 @@ const MOCK_OPERATIONS = [
   "cdn.getAssetInfo",
   "cdn.signAssetUrl",
   "events.list",
+  "events.retrieveAsset",
   "folders.list",
   "folders.retrieve",
   "folders.create",
@@ -154,7 +155,7 @@ export type MockCalmLensOperation = (typeof MOCK_OPERATIONS)[number];
 /**
  * One request a mock client sent, as the in-memory API received it. `operation` is the client
  * method that sends it; requests several methods send are recorded under the first: `ensureLens`
- * as `ensureLenses`, `assets.waitForDecision` polls as `assets.retrieve`, and so on. `callsTo`
+ * as `ensureLenses`, `assets.waitForDecision` polls and `events.retrieveAsset` as `assets.retrieve`, and so on. `callsTo`
  * matches all of them. A text upload is `text.classify`'s and a file or URL upload
  * `assets.classify`'s, never both. Methods that send nothing, such as `uploadTokens.sign` or a cached `ensureLens`, are not
  * recorded.
@@ -295,29 +296,15 @@ const isActiveContentType = (type: string | undefined) => {
   );
 };
 
-/** The asset snapshot events carry (getEventAsset in the API). */
-const toEventAsset = (asset: Asset) => ({
-  id: asset.id,
-  externalId: asset.externalId ?? null,
-  uploadPresetId: asset.uploadPresetId ?? null,
-  upload: { status: asset.upload.status },
-  classification: {
-    status: asset.classification.status,
-    testInput: asset.classification.testInput,
-    moderation: { decision: asset.classification.moderation.decision },
-  },
-  content: { status: asset.content.status },
-});
-
-/** The moderation status each `asset.<status>` event announces. */
-const ANNOUNCED_STATUS: Partial<Record<string, Asset["classification"]["moderation"]["decision"]>> =
-  {
-    "asset.allowed": "allowed",
-    "asset.limited": "limited",
-    "asset.age-restricted": "age-restricted",
-    "asset.blocked": "blocked",
-    "asset.purged": "purged",
-  };
+/** Whether a value in a response body is an asset: its ID is an asset ID and it has its states. */
+const isStoredAsset = (value: unknown): value is Asset =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as { id?: unknown }).id === "string" &&
+  isId((value as { id: string }).id, "asset") &&
+  "upload" in value &&
+  "classification" in value &&
+  "content" in value;
 
 /** A `moderate` answer or `completeProcessing` decision as a checked `MockDecision`. */
 const toDecision = (value: unknown): MockDecision => {
@@ -821,7 +808,7 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
   switch (action) {
     case undefined:
       return method === "GET"
-        ? ["assets.retrieve", "assets.waitForDecision"]
+        ? ["assets.retrieve", "assets.waitForDecision", "events.retrieveAsset"]
         : method === "PATCH"
           ? ["assets.update"]
           : ["assets.delete"];
@@ -979,17 +966,7 @@ export class MockCalmLensApi {
    * the stored event.
    */
   async enqueueEvent(input: MockEventInput): Promise<TypedEvent> {
-    // Like the API's events, one about an asset carries the asset as it is now, with the
-    // moderation status an `asset.<status>` event announces.
-    const asset =
-      input.asset === undefined && input.assetId
-        ? await this.databaseStorage.getAsset(input.assetId)
-        : undefined;
-    if (!asset) return this.pushEvent(input);
-    const snapshot = toEventAsset(asset);
-    const announced = ANNOUNCED_STATUS[input.type];
-    if (announced) snapshot.classification.moderation.decision = announced;
-    return this.pushEvent({ ...input, asset: snapshot } as MockEventInput);
+    return this.pushEvent(input);
   }
 
   /** Adds an event to the feed, filling the fields the API always sets. */
@@ -1002,7 +979,6 @@ export class MockCalmLensApi {
       title: input.type,
       description: null,
       assetId: null,
-      asset: null,
       // The mock's API key, which has no ID, unless the event names someone else.
       actor: MOCK_API_KEY_ACTOR,
       facts: [],
@@ -1017,6 +993,28 @@ export class MockCalmLensApi {
     return event;
   }
 
+  /** The `assetSequence` of the latest event about an asset, or 0 before its first. */
+  private eventSequenceOf(assetId: string): number {
+    return this.assetEventSequences.get(assetId) ?? 0;
+  }
+
+  /**
+   * A copy of a stored asset as the API returns it, with its `eventSequence` as it is now. The
+   * mock keeps each asset's sequence itself rather than in `databaseStorage`, whose
+   * implementations needn't know about it, so every asset leaving the mock passes through here
+   * or `publishAssets`.
+   */
+  private toPublished(asset: Asset): Asset {
+    return { ...structuredClone(asset), eventSequence: this.eventSequenceOf(asset.id) };
+  }
+
+  /**
+   * A `JSON.stringify` replacer that gives every asset in a response body, at any depth (such as
+   * a page's items or a search result's `asset`), its current `eventSequence`.
+   */
+  private readonly publishAssets = (_key: string, value: unknown): unknown =>
+    isStoredAsset(value) ? { ...value, eventSequence: this.eventSequenceOf(value.id) } : value;
+
   /** Applies a reviewer's decision to a stored asset (see `MockCalmLensServerClient.decide`). */
   async decide(assetId: string, decision: MockReviewDecision): Promise<Asset> {
     if (!REVIEW_DECISIONS.includes(decision)) {
@@ -1028,7 +1026,7 @@ export class MockCalmLensApi {
     } catch (failure) {
       throw this.toError(failure);
     }
-    return structuredClone(await this.recordDecision(asset, decision));
+    return this.toPublished(await this.recordDecision(asset, decision));
   }
 
   /**
@@ -1050,7 +1048,7 @@ export class MockCalmLensApi {
       throw invalidArgument(`asset ${assetId} isn't processing`);
     }
     const settled = decision === undefined ? undefined : toDecision(decision);
-    return structuredClone(await this.moderateStored(asset, "complete", settled));
+    return this.toPublished(await this.moderateStored(asset, "complete", settled));
   }
 
   /**
@@ -1124,7 +1122,6 @@ export class MockCalmLensApi {
       severity: decision === "allowed" || decision === "limited" ? "low" : "high",
       title: `asset.${decision}`,
       assetId: stored.id,
-      asset: toEventAsset(stored),
       // A decision through the API is the API key's; the test hook's is a reviewer's.
       actor: review ? MOCK_API_KEY_ACTOR : MOCK_REVIEWER_ACTOR,
       facts: [
@@ -1375,7 +1372,7 @@ export class MockCalmLensApi {
       throw failure;
     }
     const [status, body] = answer;
-    const json = JSON.stringify(body ?? {});
+    const json = JSON.stringify(body ?? {}, this.publishAssets);
     const finalStatus = operation ? (SUCCESS_STATUS[operation] ?? status) : status;
     if (key !== undefined) {
       this.idempotentResults.set(key, { fingerprint, status: finalStatus, body: json });
@@ -2399,6 +2396,8 @@ export class MockCalmLensApi {
       context: contextItems.length ? { items: contextItems } : null,
       tags: fields.tags ?? [],
       visibility: fields.visibility ?? "private",
+      // Set as the asset leaves the mock (toPublished).
+      eventSequence: 0,
       content: {
         status: keepContent ? "stored" : "temporary",
         removalReason: null,
@@ -2589,7 +2588,7 @@ export class MockCalmLensApi {
       text: data && asset.type === "plaintext-document" ? new TextDecoder().decode(data) : null,
     };
     return toDecision(
-      await this.options.moderate({ asset: structuredClone(asset), content, trigger, queued }),
+      await this.options.moderate({ asset: this.toPublished(asset), content, trigger, queued }),
     );
   }
 
@@ -2669,7 +2668,6 @@ export class MockCalmLensApi {
       type: "asset.uploaded",
       severity: "low",
       assetId: asset.id,
-      asset: toEventAsset(asset),
       facts: [
         { key: "asset-type", value: asset.type },
         assetNameFact(asset),
@@ -2685,7 +2683,7 @@ export class MockCalmLensApi {
    */
   private recordProcessingEvents(asset: Asset, decision: MockDecision): void {
     if (decision.status === "pending") return;
-    const event = { assetId: asset.id, asset: toEventAsset(asset), actor: AUTOMATED_ACTOR };
+    const event = { assetId: asset.id, actor: AUTOMATED_ACTOR };
     if (decision.status === "failed") {
       this.pushEvent({
         ...event,
@@ -2802,7 +2800,6 @@ export class MockCalmLensApi {
       actor,
       severity: "low",
       assetId: asset.id,
-      asset: toEventAsset(asset),
       facts: [
         {
           key: "asset-name",

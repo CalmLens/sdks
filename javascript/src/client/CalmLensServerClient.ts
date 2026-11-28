@@ -876,6 +876,19 @@ export default class CalmLensServerClient {
             query: { ...query, types: types?.length ? types.join(",") : undefined },
           }),
         ),
+
+      /**
+       * Retrieves the asset an event is about, as it is now, such as one from `events.list` or a
+       * parsed webhook delivery; events carry only the asset's ID. Resolves to `null` for an
+       * event that isn't about an asset, and rejects with `asset/not-found` once the asset is
+       * deleted. The asset's `eventSequence` orders it against events: an event with a higher
+       * `assetSequence` happened after this state, one with an equal or lower one is reflected in it.
+       */
+      retrieveAsset: async (
+        event: { readonly assetId?: string | null },
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Asset> | null> =>
+        event.assetId ? this.assets.retrieve({ assetId: event.assetId }, requestOptions) : null,
     };
   }
 

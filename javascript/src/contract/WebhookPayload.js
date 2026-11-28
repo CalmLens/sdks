@@ -322,15 +322,6 @@ const ASSET_CLASSIFICATION_STATUS_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.
 * decides, then a reviewer's decision when there is one, else the policy's.
 */
 const ASSET_MODERATION_STATUS_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(["pending", ...ASSET_MODERATION_DECISION_SCHEMA.options]));
-/**
-* Whether CalmLens holds the asset's content (source, preview and extracted text): kept only until
-* processing finishes (`temporary`), retained (`stored`) or deleted (`removed`).
-*/
-const ASSET_CONTENT_STATUS_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
-	"temporary",
-	"stored",
-	"removed"
-]));
 /** Why an asset's processing failed. */
 const ASSET_FAILURE_REASON_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
 	"file-too-large",
@@ -1593,18 +1584,6 @@ const EVENT_FACT_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.strictObject({
 }));
 const EVENT_FACTS_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.array(EVENT_FACT_SCHEMA));
 // packages/shared/src/Event.ts
-const EVENT_ASSET_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.object({
-	id: zod.string().describe("Asset ID"),
-	externalId: zod.string().nullish().describe("The asset's `externalId`, if you set one"),
-	uploadPresetId: zod.string().nullish().describe("The upload preset used to create the asset, if any"),
-	upload: zod.object({ status: zod.enum(["uploading", "completed"]) }),
-	classification: zod.object({
-		status: ASSET_CLASSIFICATION_STATUS_SCHEMA,
-		testInput: zod.boolean().describe("Whether the asset's results came from one of the project's test inputs, as `classification.testInput` on the asset"),
-		moderation: zod.object({ decision: ASSET_MODERATION_DECISION_SCHEMA.nullable() })
-	}),
-	content: zod.object({ status: ASSET_CONTENT_STATUS_SCHEMA }).describe("Whether CalmLens held the asset's content when the event was created")
-}));
 const buildEventFields = () => ({
 	id: primaryIdField("evt").describe("Unique event ID"),
 	projectId: idField("proj").describe("ID of the project the event belongs to"),
@@ -1616,7 +1595,6 @@ const buildEventFields = () => ({
 	description: saneStringField({ type: "large" }).nullish().describe("Longer human-readable explanation"),
 	assetId: idField("asset").nullish().describe("ID of the asset the event is about, for asset events"),
 	assetSequence: zod.number().int().positive().nullish().describe("The event's place among the events about its asset: it increases with each later event about the same asset. Deliveries can arrive out of order, so store the highest `assetSequence` you have processed for each asset and ignore an event with a lower one. Null for events that aren't about an asset."),
-	asset: EVENT_ASSET_SCHEMA.nullish().describe("Snapshot of the asset's moderation decision when the event was created, for asset events"),
 	facts: EVENT_FACTS_SCHEMA.describe("Registered event facts. See [Event facts](/docs/api/events#event-facts)."),
 	notify: zod.boolean().nullish().describe("Whether the event triggers in-app notifications"),
 	createdAt: createdAtField().describe("When the event was created, in milliseconds since the Unix epoch"),
@@ -1678,7 +1656,6 @@ const toPublicEvent = (event) => ({
 	description: event.description ?? null,
 	assetId: event.assetId ?? null,
 	assetSequence: event.assetSequence ?? null,
-	asset: event.asset ?? null,
 	facts: event.facts,
 	createdAt: event.createdAt
 });

@@ -280,6 +280,13 @@ const runScenarioStep = async (
         : undefined;
       return { status: response.status, code, bytes, headers: response.headers };
     }
+    // The event is the helper's only argument, not an options object.
+    case "events.retrieveAsset":
+      return JSON.parse(
+        JSON.stringify(
+          await client.events.retrieveAsset(args.event as { assetId?: string | null }),
+        ),
+      );
     // Iterating events yields every page in order, as every SDK's event iterator does.
     case "events.pages":
     case "events.iterate":

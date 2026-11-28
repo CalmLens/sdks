@@ -191,7 +191,6 @@ export type {
   Likelihood,
 } from "./contract/Classification.js";
 export type {
-  EventAsset,
   EventCategory,
   EventFactValues,
   EventSeverity,

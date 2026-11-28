@@ -22,7 +22,6 @@ const makeEvent = (id: string, type: "asset.uploaded" | "asset.allowed" | "asset
   description: null,
   assetId: null,
   assetSequence: null,
-  asset: null,
   facts: [],
   createdAt: 1760000000000,
 });

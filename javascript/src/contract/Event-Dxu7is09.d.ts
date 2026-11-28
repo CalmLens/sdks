@@ -1,4 +1,4 @@
-import "./Asset-NnmJcKiz.js";
+import "./Asset-BCXekDaU.js";
 import { i as EventFacts, o as EventType } from "./EventCatalog-CUN5tz56.js";
 import * as zod from "zod";
 declare const ACTOR_SCHEMA: zod.ZodObject<{
@@ -11,43 +11,6 @@ declare const ACTOR_SCHEMA: zod.ZodObject<{
   id: zod.ZodNullable<zod.ZodString>;
 }, zod.core.$strict>;
 type Actor = zod.infer<typeof ACTOR_SCHEMA>;
-declare const EVENT_ASSET_SCHEMA: zod.ZodObject<{
-  id: zod.ZodString;
-  externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-  uploadPresetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-  upload: zod.ZodObject<{
-    status: zod.ZodEnum<{
-      completed: "completed";
-      uploading: "uploading";
-    }>;
-  }, zod.core.$strip>;
-  classification: zod.ZodObject<{
-    status: zod.ZodEnum<{
-      completed: "completed";
-      failed: "failed";
-      processing: "processing";
-      queued: "queued";
-    }>;
-    testInput: zod.ZodBoolean;
-    moderation: zod.ZodObject<{
-      decision: zod.ZodNullable<zod.ZodEnum<{
-        "age-restricted": "age-restricted";
-        allowed: "allowed";
-        blocked: "blocked";
-        limited: "limited";
-        purged: "purged";
-      }>>;
-    }, zod.core.$strip>;
-  }, zod.core.$strip>;
-  content: zod.ZodObject<{
-    status: zod.ZodEnum<{
-      removed: "removed";
-      stored: "stored";
-      temporary: "temporary";
-    }>;
-  }, zod.core.$strip>;
-}, zod.core.$strip>;
-type EventAsset = zod.infer<typeof EVENT_ASSET_SCHEMA>;
 /** A stored event, with the portal's fields. The API and webhooks send `PUBLIC_EVENT_SCHEMA`. */
 declare const EVENT_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
@@ -105,42 +68,6 @@ declare const EVENT_SCHEMA: zod.ZodObject<{
   description: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
   assetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   assetSequence: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
-  asset: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
-    id: zod.ZodString;
-    externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    uploadPresetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    upload: zod.ZodObject<{
-      status: zod.ZodEnum<{
-        completed: "completed";
-        uploading: "uploading";
-      }>;
-    }, zod.core.$strip>;
-    classification: zod.ZodObject<{
-      status: zod.ZodEnum<{
-        completed: "completed";
-        failed: "failed";
-        processing: "processing";
-        queued: "queued";
-      }>;
-      testInput: zod.ZodBoolean;
-      moderation: zod.ZodObject<{
-        decision: zod.ZodNullable<zod.ZodEnum<{
-          "age-restricted": "age-restricted";
-          allowed: "allowed";
-          blocked: "blocked";
-          limited: "limited";
-          purged: "purged";
-        }>>;
-      }, zod.core.$strip>;
-    }, zod.core.$strip>;
-    content: zod.ZodObject<{
-      status: zod.ZodEnum<{
-        removed: "removed";
-        stored: "stored";
-        temporary: "temporary";
-      }>;
-    }, zod.core.$strip>;
-  }, zod.core.$strip>>>;
   facts: zod.ZodArray<zod.ZodObject<{
     key: zod.ZodString;
     value: zod.ZodUnknown & zod.ZodType<{} | null, unknown, zod.core.$ZodTypeInternals<{} | null, unknown>>;
@@ -208,42 +135,6 @@ declare const PUBLIC_EVENT_SCHEMA: zod.ZodObject<{
   description: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
   assetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   assetSequence: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
-  asset: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
-    id: zod.ZodString;
-    externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    uploadPresetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    upload: zod.ZodObject<{
-      status: zod.ZodEnum<{
-        completed: "completed";
-        uploading: "uploading";
-      }>;
-    }, zod.core.$strip>;
-    classification: zod.ZodObject<{
-      status: zod.ZodEnum<{
-        completed: "completed";
-        failed: "failed";
-        processing: "processing";
-        queued: "queued";
-      }>;
-      testInput: zod.ZodBoolean;
-      moderation: zod.ZodObject<{
-        decision: zod.ZodNullable<zod.ZodEnum<{
-          "age-restricted": "age-restricted";
-          allowed: "allowed";
-          blocked: "blocked";
-          limited: "limited";
-          purged: "purged";
-        }>>;
-      }, zod.core.$strip>;
-    }, zod.core.$strip>;
-    content: zod.ZodObject<{
-      status: zod.ZodEnum<{
-        removed: "removed";
-        stored: "stored";
-        temporary: "temporary";
-      }>;
-    }, zod.core.$strip>;
-  }, zod.core.$strip>>>;
   facts: zod.ZodArray<zod.ZodObject<{
     key: zod.ZodString;
     value: zod.ZodUnknown & zod.ZodType<{} | null, unknown, zod.core.$ZodTypeInternals<{} | null, unknown>>;
@@ -257,4 +148,4 @@ type TypedEvent = { [TType in EventType]: Omit<PublicEvent, "type" | "facts"> & 
   type: TType;
   facts: EventFacts<TType>;
 }; }[EventType];
-export { Actor as i, EventAsset as n, TypedEvent as r, Event as t };
+export { TypedEvent as n, Actor as r, Event as t };

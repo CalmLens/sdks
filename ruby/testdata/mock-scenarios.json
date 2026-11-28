@@ -309,8 +309,7 @@
               "items.0.type": "asset.uploaded",
               "items.0.assetId": {
                 "$ref": "people.id"
-              },
-              "items.0.asset.classification.testInput": false
+              }
             },
             "httpStatus": 200
           }
@@ -1821,9 +1820,28 @@
               "items.0.assetId": {
                 "$ref": "blocked.id"
               },
-              "items.0.asset.classification.moderation.decision": "blocked",
               "items.0.actor.type": "user",
               "hasMore": false
+            },
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "events.retrieveAsset",
+          "args": {
+            "event": {
+              "$ref": "decisions.items.0"
+            }
+          },
+          "expect": {
+            "result": {
+              "id": {
+                "$ref": "blocked.id"
+              },
+              "classification.moderation.decision": "blocked",
+              "eventSequence": {
+                "$ref": "decisions.items.0.assetSequence"
+              }
             },
             "httpStatus": 200
           }
@@ -2566,7 +2584,6 @@
               "items.1.assetId": {
                 "$ref": "public.id"
               },
-              "items.1.asset.classification.moderation.decision": "limited",
               "items.1.actor.type": "user"
             },
             "httpStatus": 200
@@ -5068,11 +5085,7 @@
             "result": {
               "assetId": {
                 "$ref": "queued.id"
-              },
-              "asset.id": {
-                "$ref": "queued.id"
-              },
-              "asset.classification.moderation.decision": null
+              }
             }
           }
         },
@@ -5116,10 +5129,10 @@
           },
           "expect": {
             "result": {
-              "asset.id": {
+              "assetId": {
                 "$ref": "queued.id"
               },
-              "asset.classification.moderation.decision": "blocked"
+              "type": "asset.blocked"
             }
           }
         },
@@ -5866,7 +5879,6 @@
                 "$ref": "failed.id"
               },
               "items.2.assetSequence": 3,
-              "items.2.asset.classification.status": "processing",
               "items.2.facts": {
                 "$contains": {
                   "key": "asset-type",
@@ -5890,8 +5902,7 @@
               "items.8.assetId": {
                 "$ref": "emptied.id"
               },
-              "items.8.assetSequence": 3,
-              "items.8.asset.content.status": "removed"
+              "items.8.assetSequence": 3
             },
             "httpStatus": 200
           }
@@ -5952,7 +5963,13 @@
             }
           },
           "expect": {
-            "sameAs": "removed",
+            "result": {
+              "content.status": "removed",
+              "content.removalReason": "requested",
+              "content.updatedAt": {
+                "$ref": "removed.content.updatedAt"
+              }
+            },
             "httpStatus": 200
           }
         },
@@ -6038,7 +6055,6 @@
               "items.2.assetId": {
                 "$ref": "kept.id"
               },
-              "items.2.asset.content.status": "removed",
               "items.2.facts": {
                 "$contains": {
                   "key": "asset-name",
@@ -6311,7 +6327,6 @@
               "items.0.assetId": {
                 "$ref": "a.id"
               },
-              "items.0.asset.content.status": "removed",
               "items.0.facts": {
                 "$contains": {
                   "key": "asset-name",
@@ -6331,7 +6346,6 @@
               "items.1.assetId": {
                 "$ref": "a.id"
               },
-              "items.1.asset.content.status": "removed",
               "items.1.facts": {
                 "$contains": {
                   "key": "asset-name",
@@ -6342,7 +6356,6 @@
               "items.2.assetId": {
                 "$ref": "b.id"
               },
-              "items.2.asset.content.status": "stored",
               "items.2.facts": {
                 "$contains": {
                   "key": "asset-name",
@@ -6610,7 +6623,6 @@
               },
               "items.1.type": "asset.purged",
               "items.1.severity": "high",
-              "items.1.asset.content.status": "removed",
               "items.1.actor.type": "user"
             },
             "httpStatus": 200
@@ -10377,7 +10389,6 @@
               ],
               "items.2.type": "asset.blocked",
               "items.2.severity": "high",
-              "items.2.asset.classification.moderation.decision": "blocked",
               "items.2.actor": {
                 "type": "automated",
                 "id": null
