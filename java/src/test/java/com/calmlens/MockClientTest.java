@@ -8,6 +8,7 @@ import com.calmlens.internal.UploadForm;
 import com.calmlens.models.*;
 import com.calmlens.params.*;
 import com.calmlens.testing.MockCalmLensServerClient;
+import com.calmlens.testing.MockDecision;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -137,6 +138,30 @@ class MockClientTest {
     mock.client().folders().list();
     assertEquals(ErrorCodes.ASSET_PROCESSING, assertThrows(ApiException.class, () -> mock.client().assets().decide("asset_00000000000000000000",
         AssetDecideParams.builder().setDecision(AssetModerationDecision.BLOCKED).setNote("spam").build())).getCode());
+  }
+
+  /** {@code failRequests} fails every request, so a number of times is refused rather than ignored. */
+  @Test void failRequestsRefusesANumberOfTimes() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient();
+    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(CalmLensException.class,
+        () -> mock.failRequests("timeout", new MockCalmLensServerClient.FailureOptions().times(2))).getCode());
+    // Nothing was queued.
+    assertEquals(0, mock.client().folders().list().getItems().size());
+  }
+
+  /** The shared scenarios serve bytes; Java also serves text, as UTF-8, and refuses a URL or type no site could answer with. */
+  @Test void aServedUrlsTextIsItsUtf8Bytes() {
+    byte[][] seen = new byte[1][];
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(new MockCalmLensServerClient.Options().moderate(input -> {
+      seen[0] = input.content().bytes();
+      return MockDecision.of("allowed");
+    }));
+    mock.serveUrl("HTTPS://Example.test:443/notes", "héllo", "text/plain; charset=utf-8");
+    Asset asset = mock.client().assets().classify(AssetCreateParams.builder().setName("notes").setUrl("https://example.test/notes").build());
+    assertSame(AssetType.PLAINTEXT_DOCUMENT, asset.getType());
+    assertArrayEquals("héllo".getBytes(StandardCharsets.UTF_8), seen[0]);
+    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(CalmLensException.class, () -> mock.serveUrl("/notes", "text", "text/plain")).getCode());
+    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(CalmLensException.class, () -> mock.serveUrl("https://example.test/a", "text", " ")).getCode());
   }
 
   @Test void routedResponsesOnlyAnswerTheirRoute() {

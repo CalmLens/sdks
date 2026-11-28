@@ -21,7 +21,7 @@ public final class RequestOptions {
   private static final RequestOptions NONE = builder().build();
 
   private final @Nullable String idempotencyKey;
-  private final @Nullable Duration timeout, uploadTimeout;
+  private final @Nullable Duration timeout, uploadTimeout, deadline;
   private final @Nullable Integer maxRetries;
   private final Map<String, String> headers;
   private final Map<String, @Nullable Object> extraQuery, extraBody;
@@ -30,6 +30,7 @@ public final class RequestOptions {
     this.idempotencyKey = builder.idempotencyKey;
     this.timeout = builder.timeout;
     this.uploadTimeout = builder.uploadTimeout;
+    this.deadline = builder.deadline;
     this.maxRetries = builder.maxRetries;
     this.headers = Collections.unmodifiableMap(new LinkedHashMap<>(builder.headers));
     this.extraQuery = Collections.unmodifiableMap(new LinkedHashMap<>(builder.extraQuery));
@@ -48,6 +49,7 @@ public final class RequestOptions {
     builder.idempotencyKey = idempotencyKey;
     builder.timeout = timeout;
     builder.uploadTimeout = uploadTimeout;
+    builder.deadline = deadline;
     builder.maxRetries = maxRetries;
     builder.headers.putAll(headers);
     builder.extraQuery.putAll(extraQuery);
@@ -64,6 +66,9 @@ public final class RequestOptions {
   /** @return the deadline of each binary upload attempt */
   public Optional<Duration> getUploadTimeout() { return Optional.ofNullable(uploadTimeout); }
 
+  /** @return the deadline of the whole call: every attempt and the waits between them */
+  public Optional<Duration> getDeadline() { return Optional.ofNullable(deadline); }
+
   /** @return how many times a failed request is retried */
   public Optional<Integer> getMaxRetries() { return Optional.ofNullable(maxRetries); }
 
@@ -78,19 +83,19 @@ public final class RequestOptions {
 
   /** @return whether these options override nothing */
   public boolean isEmpty() {
-    return idempotencyKey == null && timeout == null && uploadTimeout == null && maxRetries == null && headers.isEmpty()
+    return idempotencyKey == null && timeout == null && uploadTimeout == null && deadline == null && maxRetries == null && headers.isEmpty()
         && extraQuery.isEmpty() && extraBody.isEmpty();
   }
 
   @Override public String toString() {
     return "RequestOptions[idempotencyKey=" + idempotencyKey + ", timeout=" + timeout + ", uploadTimeout=" + uploadTimeout
-        + ", maxRetries=" + maxRetries + ", headers=" + headers.keySet() + "]";
+        + ", deadline=" + deadline + ", maxRetries=" + maxRetries + ", headers=" + headers.keySet() + "]";
   }
 
   /** Builds {@link RequestOptions}. */
   public static final class Builder {
     private @Nullable String idempotencyKey;
-    private @Nullable Duration timeout, uploadTimeout;
+    private @Nullable Duration timeout, uploadTimeout, deadline;
     private @Nullable Integer maxRetries;
     private final Map<String, String> headers = new LinkedHashMap<>();
     private final Map<String, @Nullable Object> extraQuery = new LinkedHashMap<>(), extraBody = new LinkedHashMap<>();
@@ -127,6 +132,19 @@ public final class RequestOptions {
      * @return this builder
      */
     public Builder setUploadTimeout(@Nullable Duration value) { uploadTimeout = value; return this; }
+
+    /**
+     * The deadline of the whole call, from when it starts: every attempt, the waits between retries
+     * ({@code Retry-After} included) and {@code assets().waitForDecision}'s polling. Once it passes,
+     * the call fails with {@link ErrorCodes#SDK_TIMEOUT} and makes no further attempt; a retry whose
+     * wait would reach it isn't made, so the last attempt's error is thrown. Each attempt still ends
+     * at {@link #setTimeout(Duration)} if that comes first. A list call's deadline covers each page,
+     * and a client from {@link CalmLensServerClient#withRequestOptions} starts it with each call.
+     *
+     * @param value a positive whole number of milliseconds, or null for none
+     * @return this builder
+     */
+    public Builder setDeadline(@Nullable Duration value) { deadline = value; return this; }
 
     /**
      * Overrides {@link CalmLensServerClient.Builder#maxRetries(int)}.

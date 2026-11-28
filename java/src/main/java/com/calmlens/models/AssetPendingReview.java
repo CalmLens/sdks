@@ -16,7 +16,7 @@ public final class AssetPendingReview extends CalmLensObject {
   /** @return when the asset joined the queue, in Unix milliseconds */
   public long getRequestedAt() { return required(requestedAt, "requestedAt"); }
 
-  /** @return {@code sampled} or {@code uncertain} */
+  /** @return {@code sampled}, {@code uncertain} or {@code reported} */
   public PendingReviewReason getReason() { return required(reason, "reason"); }
 
   /** @return the categories that made the decision uncertain; empty for a sampled decision */

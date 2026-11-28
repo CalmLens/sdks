@@ -31,6 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -509,5 +510,54 @@ class ClientTest {
     assertEquals(List.of("GET", "PUT"), methods);
     assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(InvalidArgumentException.class,
         () -> client.withRequestOptions(RequestOptions.builder().setIdempotencyKey("one-call").build())).getCode());
+  }
+
+  /** A client whose clock is {@code clock[0]} nanoseconds, which only the transport moves. */
+  private static CalmLensServerClient clocked(long[] clock, Transport transport) {
+    return ClientAccess.Holder.get().build(CalmLensServerClient.builder().apiKey("key").projectId("project-1"), transport,
+        delay -> clock[0] += delay.toNanos(), () -> clock[0], CalmLensServerClient.DEFAULT_MAX_RETRIES, false);
+  }
+
+  private static Transport.Response json(Object body) {
+    return new Transport.Response(200, Map.of("Content-Type", List.of("application/json")), com.calmlens.internal.Json.write(com.calmlens.internal.Json.WRITE.toJsonTree(body)).getBytes(StandardCharsets.UTF_8));
+  }
+
+  /** The client cases derive the client and call it at once; a derived client's deadline must start with each call, not when it was made. */
+  @Test void aDerivedClientsDeadlineStartsWithEachCall() {
+    long[] clock = {0};
+    CalmLensServerClient client = clocked(clock, request -> json(asset("asset-1", "completed", "allowed")));
+    CalmLensServerClient bounded = client.withRequestOptions(RequestOptions.builder().setDeadline(Duration.ofSeconds(1)).build());
+    clock[0] += Duration.ofSeconds(5).toNanos();
+    assertEquals("asset-1", bounded.assets().retrieve("asset-1").getId());
+    assertEquals("asset-1", bounded.assets().retrieve("asset-1").getId());
+  }
+
+  /** An iterator's deadline covers each page's request, so a long iteration isn't cut off. */
+  @Test void anIteratorsDeadlineCoversEachPage() {
+    long[] clock = {0};
+    List<String> cursors = new ArrayList<>();
+    CalmLensServerClient client = clocked(clock, request -> {
+      // Each page takes 600 ms of the 1 s deadline.
+      clock[0] += Duration.ofMillis(600).toNanos();
+      String query = request.uri().getRawQuery();
+      cursors.add(query == null || !query.contains("cursor=") ? null : query.replaceAll(".*cursor=([^&]*).*", "$1"));
+      Map<String, Object> page = new LinkedHashMap<>();
+      page.put("items", List.of(asset("asset-" + cursors.size(), "completed", "allowed")));
+      page.put("nextCursor", cursors.size() < 3 ? "page-" + (cursors.size() + 1) : null);
+      page.put("hasMore", cursors.size() < 3);
+      return json(page);
+    });
+    List<String> ids = new ArrayList<>();
+    client.assets().iterate(null, RequestOptions.builder().setDeadline(Duration.ofSeconds(1)).build()).forEach(asset -> ids.add(asset.getId()));
+    assertEquals(List.of("asset-1", "asset-2", "asset-3"), ids);
+    assertEquals(Arrays.asList(null, "page-2", "page-3"), cursors);
+  }
+
+  /** A deadline is a positive whole number of milliseconds, as in every SDK; a Duration can hold a fraction of one. */
+  @Test void aDeadlineMustBeWholeMilliseconds() {
+    CalmLensServerClient client = client(request -> { throw new AssertionError("no request is sent"); });
+    for (Duration refused : List.of(Duration.ZERO, Duration.ofMillis(-1), Duration.ofNanos(1_500_000)))
+      assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(InvalidArgumentException.class,
+          () -> client.withRequestOptions(RequestOptions.builder().setDeadline(refused).build())).getCode(), refused.toString());
   }
 }

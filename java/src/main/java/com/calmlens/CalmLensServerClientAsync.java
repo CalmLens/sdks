@@ -222,6 +222,20 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<Asset> retrieve(String assetId, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().retrieve(assetId, requestOptions)); }
 
     /**
+     * {@link CalmLensServerClient.AssetService#retrieveByExternalId(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Asset> retrieveByExternalId(String externalId) { return run(() -> sync.assets().retrieveByExternalId(externalId)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#retrieveByExternalId(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Asset> retrieveByExternalId(String externalId, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().retrieveByExternalId(externalId, requestOptions)); }
+
+    /**
      * {@link CalmLensServerClient.AssetService#waitForDecision(String)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
@@ -283,6 +297,27 @@ public final class CalmLensServerClientAsync {
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<Asset> decide(String assetId, AssetDecideParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().decide(assetId, params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#requestReview(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AssetReviewRequest> requestReview(String assetId) { return run(() -> sync.assets().requestReview(assetId)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#requestReview(String, AssetRequestReviewParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AssetReviewRequest> requestReview(String assetId, @Nullable AssetRequestReviewParams params) { return run(() -> sync.assets().requestReview(assetId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#requestReview(String, AssetRequestReviewParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AssetReviewRequest> requestReview(String assetId, @Nullable AssetRequestReviewParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().requestReview(assetId, params, requestOptions)); }
 
     /**
      * {@link CalmLensServerClient.AssetService#removeContent(String)}, run on the async executor.

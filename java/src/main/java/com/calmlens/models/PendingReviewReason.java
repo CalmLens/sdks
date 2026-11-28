@@ -7,6 +7,8 @@ package com.calmlens.models;
 public enum PendingReviewReason implements ApiEnum {
   UNCERTAIN("uncertain"),
   SAMPLED("sampled"),
+  /** Sent by {@code assets().requestReview}, such as when one of your users reported it. */
+  REPORTED("reported"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

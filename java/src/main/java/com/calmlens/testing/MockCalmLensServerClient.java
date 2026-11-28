@@ -380,13 +380,22 @@ public final class MockCalmLensServerClient implements AutoCloseable {
   public synchronized void setApiKeyGrants(Grant... grants) { api.grants = grantsJson(List.of(grants)); }
 
   /**
-   * Which request {@link #failNextRequest(String, FailureOptions)} fails, and the details and
-   * {@code Retry-After} of an API error.
+   * The ID of every mock API key: the {@code id} of the {@code actor} of the events its requests
+   * record and of the {@code decidedBy} of its {@code assets().decide} reviews, where CalmLens gives
+   * your key's own ID.
+   */
+  public static final String MOCK_API_KEY_ID = "key_mock0000000000000000";
+
+  /**
+   * Which requests {@link #failNextRequest(String, FailureOptions)} and {@link
+   * #failRequests(String, FailureOptions)} fail, how many, and the details and {@code Retry-After}
+   * of an API error.
    */
   public static final class FailureOptions {
     String operation;
     Map<String, Object> details;
     Integer retryAfter;
+    Integer times;
 
     /** Fails the next request, with the API error's default body. */
     public FailureOptions() {}
@@ -417,16 +426,44 @@ public final class MockCalmLensServerClient implements AutoCloseable {
       retryAfter = seconds;
       return this;
     }
+
+    /**
+     * How many requests {@link #failNextRequest(String, FailureOptions)} fails; 1 unless set. A
+     * client's retries take the same failure until it is used up.
+     *
+     * @param value a positive number of requests
+     * @return these options
+     * @throws CalmLensException {@link ErrorCodes#SDK_INVALID_ARGUMENT} for 0 or less
+     */
+    public FailureOptions times(int value) {
+      if (value < 1) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "times must be a positive whole number");
+      times = value;
+      return this;
+    }
   }
 
-  private record PendingFailure(String failure, String operation, Map<String, Object> details, Integer retryAfter) {}
+  /** A queued failure; {@code remaining} is how many more requests it fails, {@code Long.MAX_VALUE} for every one. */
+  private static final class PendingFailure {
+    final String failure, operation;
+    final Map<String, Object> details;
+    final Integer retryAfter;
+    long remaining;
+
+    PendingFailure(String failure, FailureOptions options, long remaining) {
+      this.failure = failure;
+      this.operation = options.operation;
+      this.details = options.details;
+      this.retryAfter = options.retryAfter;
+      this.remaining = remaining;
+    }
+  }
 
   /**
    * Makes the next request fail without running, as if it never completed: {@code
    * "transport-error"} ({@link ErrorCodes#SDK_TRANSPORT_ERROR}), {@code "timeout"} ({@link
    * ErrorCodes#SDK_TIMEOUT}) or a public API error code, answered with its HTTP status and the
-   * API's error body. Each queued failure fails exactly one request, so a client retry takes the
-   * next queued failure or reaches the in-memory API.
+   * API's error body. Failures queue in order and a request takes the oldest one that matches it,
+   * so a client retry takes the next queued failure or reaches the in-memory API.
    *
    * @param failure {@code transport-error}, {@code timeout} or an API error code
    */
@@ -434,21 +471,78 @@ public final class MockCalmLensServerClient implements AutoCloseable {
 
   /**
    * Like {@link #failNextRequest(String)}, for the next request an operation sends (other requests
-   * are answered meanwhile), or with an API error's details and {@code Retry-After}.
+   * are answered meanwhile), for the next {@link FailureOptions#times(int)} of them, or with an API
+   * error's details and {@code Retry-After}. A client's retries take the same failure again until
+   * it is used up.
    *
    * @param failure {@code transport-error}, {@code timeout} or an API error code
-   * @param options the operation, details and Retry-After
+   * @param options the operation, how many requests, details and Retry-After
    * @throws CalmLensException {@link ErrorCodes#SDK_INVALID_ARGUMENT} for another failure, or
    *     details or Retry-After for a failure without a response
    */
   public synchronized void failNextRequest(String failure, FailureOptions options) {
-    Objects.requireNonNull(options, "options");
+    queueFailure(failure, options, Objects.requireNonNull(options, "options").times == null ? 1 : options.times);
+  }
+
+  /**
+   * Makes every request fail as {@link #failNextRequest(String)} would, until {@link
+   * #clearFailures()}. Queued after other failures, it fails the requests they don't.
+   *
+   * @param failure {@code transport-error}, {@code timeout} or an API error code
+   */
+  public void failRequests(String failure) { failRequests(failure, new FailureOptions()); }
+
+  /**
+   * Makes every request an operation sends (or every request) fail as {@link
+   * #failNextRequest(String, FailureOptions)} would, until {@link #clearFailures()}.
+   *
+   * @param failure {@code transport-error}, {@code timeout} or an API error code
+   * @param options the operation, details and Retry-After
+   * @throws CalmLensException {@link ErrorCodes#SDK_INVALID_ARGUMENT} for another failure, details
+   *     or Retry-After for a failure without a response, or options that set {@code times}
+   */
+  public synchronized void failRequests(String failure, FailureOptions options) {
+    if (Objects.requireNonNull(options, "options").times != null)
+      throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "failRequests fails every request: use failNextRequest for times");
+    queueFailure(failure, options, Long.MAX_VALUE);
+  }
+
+  /** Drops every failure {@link #failNextRequest} and {@link #failRequests} queued, so requests reach the in-memory API again. */
+  public synchronized void clearFailures() { failures.clear(); }
+
+  private void queueFailure(String failure, FailureOptions options, long times) {
     boolean network = "transport-error".equals(failure) || "timeout".equals(failure);
     if (!network && (failure == null || ErrorCodes.httpStatus(failure).isEmpty()))
       throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "failure must be transport-error, timeout or an API error code: " + failure);
     if (network && (options.details != null || options.retryAfter != null))
       throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "details and retryAfter need an API error code");
-    failures.add(new PendingFailure(failure, options.operation, options.details, options.retryAfter));
+    failures.add(new PendingFailure(failure, options, times));
+  }
+
+  /**
+   * Makes {@code url} answer with {@code content} and its {@code type} when a URL upload fetches it,
+   * as a site would. The upload then stores that content and is typed by {@code type} as an upload
+   * of the bytes would be: {@code image/png} is an image, and {@code text/html} a website, which
+   * stores nothing. A URL not served this way is typed by its path's extension and has no content.
+   * Registering a URL again replaces its content.
+   *
+   * @param url an absolute URL, compared as a browser's URL parser writes it
+   * @param content the bytes it answers with (copied)
+   * @param type the {@code Content-Type} it answers with, such as {@code image/png}
+   * @throws CalmLensException {@link ErrorCodes#SDK_INVALID_ARGUMENT} for a URL that isn't absolute
+   *     or an empty type
+   */
+  public synchronized void serveUrl(String url, byte[] content, String type) { api.serveUrl(url, content, type); }
+
+  /**
+   * Like {@link #serveUrl(String, byte[], String)}, with text sent as UTF-8.
+   *
+   * @param url an absolute URL
+   * @param content the text it answers with
+   * @param type the {@code Content-Type} it answers with, such as {@code text/plain}
+   */
+  public void serveUrl(String url, String content, String type) {
+    serveUrl(url, Objects.requireNonNull(content, "content").getBytes(StandardCharsets.UTF_8), type);
   }
 
   /** A request as received, with the status of its response once there is one. */
@@ -670,7 +764,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     review.addProperty("id", api.createId("rev"));
     review.addProperty("decision", outcome.value());
     review.add("note", null);
-    // The review is the mock API key's, which has no ID.
+    // The review is the mock API key's.
     review.add("decidedBy", MockApi.mockApiKeyDecider());
     review.addProperty("reviewedAt", now);
     review.addProperty("applied", true);
@@ -720,7 +814,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * cursors taken earlier. Like the API's events, it carries only the asset's ID, not its state:
    * an event about an asset takes that asset's next {@code assetSequence}, which assets the mock
    * returns afterwards have as their {@code eventSequence}; one without an asset has none. Its
-   * actor is the mock's API key, which has no ID.
+   * actor is the mock's API key, {@link #MOCK_API_KEY_ID}.
    *
    * @param type a registered event type, such as {@code asset.blocked}
    * @param assetId the asset the event is about, or null
@@ -728,7 +822,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * @return the event
    */
   public Event enqueueEvent(String type, String assetId, EventFact... facts) {
-    return enqueueEvent(type, assetId, EventActor.of(ActorType.API_KEY, null), facts);
+    return enqueueEvent(type, assetId, EventActor.of(ActorType.API_KEY, MOCK_API_KEY_ID), facts);
   }
 
   /**
@@ -831,14 +925,14 @@ public final class MockCalmLensServerClient implements AutoCloseable {
       Set<String> operations = api.operations(captured);
       for (int i = 0; i < failures.size(); i++) {
         PendingFailure pending = failures.get(i);
-        if (pending.operation() != null && !operations.contains(pending.operation())) continue;
-        failures.remove(i);
-        if (pending.failure().equals("transport-error")) throw new java.net.ConnectException("Simulated network failure");
-        if (pending.failure().equals("timeout")) throw new HttpTimeoutException("The operation timed out");
-        Transport.Response failure = MockApi.error(MockApi.Failure.of(pending.failure(), pending.details()));
-        if (pending.retryAfter() == null) return failure;
+        if (pending.operation != null && !operations.contains(pending.operation)) continue;
+        if (pending.remaining != Long.MAX_VALUE && --pending.remaining <= 0) failures.remove(i);
+        if (pending.failure.equals("transport-error")) throw new java.net.ConnectException("Simulated network failure");
+        if (pending.failure.equals("timeout")) throw new HttpTimeoutException("The operation timed out");
+        Transport.Response failure = MockApi.error(MockApi.Failure.of(pending.failure, pending.details));
+        if (pending.retryAfter == null) return failure;
         Map<String, List<String>> headers = new LinkedHashMap<>(failure.headers());
-        headers.put("Retry-After", List.of(pending.retryAfter().toString()));
+        headers.put("Retry-After", List.of(pending.retryAfter.toString()));
         return new Transport.Response(failure.status(), headers, failure.body().readAllBytes());
       }
       if (!responses.isEmpty() && responses.peek().matches(captured.method(), captured.path())) next = responses.remove();

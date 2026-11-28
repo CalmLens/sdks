@@ -223,7 +223,8 @@ class StatefulMockTest {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     String hash = "ab".repeat(32);
     Asset hashed = mock.client().assets().classify(kept("hashed.png").build());
-    Asset unhashed = mock.client().assets().classify(kept("unhashed.png").build());
+    // Only images are hashed.
+    Asset unhashed = mock.client().text().classify("unhashed");
     mock.withStorage(storage -> {
       var content = storage.assets.get(hashed.getId()).getAsJsonObject("content");
       content.addProperty("perceptualHash", hash);
@@ -421,8 +422,7 @@ class StatefulMockTest {
     EventActor reviewer = EventActor.of(ActorType.USER, "user_5Rt8Xm3Lq9Vk2Wb7Np4C");
     mock.enqueueEvent("asset.allowed", null);
     mock.enqueueEvent("asset.blocked", null, reviewer);
-    // Compared by type and ID: the API sends a null ID, which EventActor.of leaves out of its JSON.
-    assertEquals(List.of(List.of(ActorType.API_KEY, Optional.empty()), List.of(ActorType.USER, reviewer.getId())),
+    assertEquals(List.of(List.of(ActorType.API_KEY, Optional.of(MockCalmLensServerClient.MOCK_API_KEY_ID)), List.of(ActorType.USER, reviewer.getId())),
         mock.client().events().list(EventListParams.builder().setCursor(start).build()).getItems().stream()
             .map(event -> List.of(event.getActor().getType(), event.getActor().getId())).toList());
   }

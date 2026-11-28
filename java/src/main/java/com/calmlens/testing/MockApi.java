@@ -173,7 +173,8 @@ final class MockApi {
   static final Set<String> OPERATIONS = Set.of(
       "assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.waitForDecision", "assets.update",
       "assets.listChildren", "assets.iterateChildren", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
-      "assets.classify", "assets.uploadPart", "assets.move", "assets.retry", "assets.decide", "assets.removeContent",
+      "assets.classify", "assets.uploadPart", "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
+      "assets.retrieveByExternalId", "assets.removeContent",
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "cdn.signAssetUrl", "events.list", "events.pages",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update", "hashLists.delete",
@@ -228,6 +229,8 @@ final class MockApi {
         return Set.of("assets.listTimeline", "assets.iterateTimeline");
       if (parts.size() == 4 && parts.get(2).equals("metadata-fields") && method.equals("DELETE"))
         return Set.of("metadataFields.delete");
+      if (parts.size() == 5 && parts.get(2).equals("assets") && parts.get(3).equals("by-external-id") && method.equals("GET"))
+        return Set.of("assets.retrieveByExternalId");
       return switch (route) {
         case "GET events" -> Set.of("events.list", "events.pages");
         case "PUT lenses" -> Set.of("ensureLens", "ensureLenses");
@@ -276,6 +279,7 @@ final class MockApi {
       case "assets DELETE content" -> Set.of("assets.removeContent");
       case "assets POST retry" -> Set.of("assets.retry");
       case "assets POST decision" -> Set.of("assets.decide");
+      case "assets POST review-requests" -> Set.of("assets.requestReview");
       case "assets POST move" -> Set.of("assets.move");
       case "assets POST part" -> Set.of("assets.uploadPart");
       case "folders GET " -> Set.of("folders.retrieve");
@@ -296,6 +300,14 @@ final class MockApi {
     };
   }
 
+  /**
+   * The methods whose requests the API runs under an {@code Idempotency-Key} ({@code idempotent} in
+   * its request definitions): a retry with the same key replays the first response. Others ignore
+   * the header.
+   */
+  private static final Set<String> IDEMPOTENT_OPERATIONS = Set.of(
+      "assets.create", "assets.classify", "text.classify", "assets.uploadPart", "assets.decide", "assets.requestReview", "hashLists.addEntry");
+
   Transport.Response answer(MockCalmLensServerClient.Request request) throws IOException {
     String url = request.url().split("\\?", 2)[0];
     if (isCdn(url)) {
@@ -304,7 +316,9 @@ final class MockApi {
     }
     if (!url.startsWith(apiBase + "/")) throw unsupported(request.method(), request.url());
     List<String> parts = segments(url.substring(apiBase.length()));
-    String key = request.header("Idempotency-Key");
+    Set<String> operations = operations(request);
+    // Only the API's idempotent endpoints read the key.
+    String key = operations.stream().anyMatch(IDEMPOTENT_OPERATIONS::contains) ? request.header("Idempotency-Key") : null;
     // HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
     if (key != null) key = key.replaceAll("^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "");
     if (key != null && !IDEMPOTENCY_KEY.matcher(key).matches()) return error(new Failure(ErrorCodes.INVALID_IDEMPOTENCY_KEY));
@@ -360,7 +374,6 @@ final class MockApi {
     // Like the API: deletes answer 200 with an empty object, a new folder, hash list, hash list
     // entry or policy is 201 Created and a queued batch 202 Accepted.
     byte[] bytes = Json.write(result == null ? new JsonObject() : publish(result)).getBytes(StandardCharsets.UTF_8);
-    Set<String> operations = operations(request);
     int status = operations.contains("folders.create") || created ? 201 : operations.contains("assets.batch") ? 202 : 200;
     if (key != null) idempotent.put(key, new Saved(fingerprint, status, bytes));
     return respond(status, "application/json", bytes);
@@ -540,6 +553,11 @@ final class MockApi {
         return timeline(asset(parts.get(3)), q);
       if (parts.size() == 4 && parts.get(2).equals("metadata-fields") && method.equals("DELETE"))
         return deleteMetadataField(parts.get(3), q);
+      if (parts.size() == 5 && parts.get(2).equals("assets") && parts.get(3).equals("by-external-id") && method.equals("GET")) {
+        String externalId = parts.get(4);
+        return projectAssets().stream().filter(asset -> externalId.equals(str(asset, "externalId"))).findFirst()
+            .orElseThrow(() -> new Failure(ErrorCodes.ASSET_NOT_FOUND, "Asset not found"));
+      }
     } else if (parts.get(0).equals("policies") && parts.size() == 1) {
       if (method.equals("GET")) return listPolicies(q);
       if (method.equals("POST")) return createPolicy(body, now);
@@ -561,13 +579,8 @@ final class MockApi {
     throw unsupported(method, "/" + String.join("/", parts));
   }
 
-  /** Who decides through the mock: its API key, which has no ID. */
-  static JsonObject mockApiKeyDecider() {
-    JsonObject decidedBy = new JsonObject();
-    decidedBy.addProperty("type", "api-key");
-    decidedBy.add("id", JsonNull.INSTANCE);
-    return decidedBy;
-  }
+  /** Who decides through the mock: its API key, {@link MockCalmLensServerClient#MOCK_API_KEY_ID}. */
+  static JsonObject mockApiKeyDecider() { return API_KEY_ACTOR.deepCopy(); }
 
   JsonObject asset(String id) throws Failure {
     JsonObject asset = storage.assets.get(id);
@@ -607,11 +620,51 @@ final class MockApi {
     return MockUrlAssetTypes.EXTENSIONS.getOrDefault(segment.substring(dot + 1).toLowerCase(Locale.ROOT), "website");
   }
 
-  private static String assetType(String mime) {
+  /** An asset's type from its content type, as the API types uploads. */
+  private static String assetType(String contentType) {
+    String mime = contentType.toLowerCase(Locale.ROOT).split(";", 2)[0].strip();
+    if (mime.equals("text/html") || mime.equals("application/xhtml+xml")) return "website";
     return mime.startsWith("image/") || List.of("jpg", "jpeg", "png", "gif", "webp", "avif").contains(mime) ? "image"
         : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio"
         : mime.startsWith("text/") || mime.equals("txt") ? "plaintext-document"
         : mime.contains("pdf") || mime.contains("document") || List.of("doc", "docx").contains(mime) ? "multimedia-document" : "file";
+  }
+
+  /** A URL's content for {@link MockCalmLensServerClient#serveUrl}: its bytes and {@code Content-Type}. */
+  record ServedUrl(byte[] bytes, String type) {}
+
+  /** Each served URL's content, by its normalized URL ({@link #servedUrlKey}). */
+  private final Map<String, ServedUrl> servedUrls = new HashMap<>();
+
+  /** Makes a URL upload of {@code url} fetch {@code content} as {@code type}; registering it again replaces it. */
+  void serveUrl(String url, byte[] content, String type) {
+    String key = servedUrlKey(url);
+    if (key == null) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "url must be an absolute URL");
+    if (type == null || type.isBlank()) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "type must be a content type, such as image/png");
+    if (content == null) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "content must be bytes or a string");
+    servedUrls.put(key, new ServedUrl(content.clone(), type.strip()));
+  }
+
+  /**
+   * A URL as served URLs are compared, as a browser's URL parser writes it: the scheme and host
+   * lowercase, a default port dropped and an empty path as {@code /}. Null for a URL that isn't
+   * absolute.
+   */
+  static String servedUrlKey(String url) {
+    java.net.URI uri;
+    try {
+      uri = new java.net.URI(url == null ? "" : url.strip());
+    } catch (java.net.URISyntaxException invalid) {
+      return null;
+    }
+    if (!uri.isAbsolute() || uri.isOpaque() || uri.getRawAuthority() == null) return null;
+    String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+    int port = uri.getPort();
+    boolean defaultPort = port == -1 || scheme.equals("http") && port == 80 || scheme.equals("https") && port == 443;
+    String host = uri.getHost() == null ? uri.getRawAuthority() : uri.getHost().toLowerCase(Locale.ROOT);
+    String path = uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/" : uri.getRawPath();
+    return scheme + "://" + (uri.getRawUserInfo() == null ? "" : uri.getRawUserInfo() + "@") + host + (defaultPort ? "" : ":" + port) + path
+        + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery()) + (uri.getRawFragment() == null ? "" : "#" + uri.getRawFragment());
   }
 
   /** Like the API: image uploads in parts total at most 20 MiB, at any size below that. */
@@ -655,9 +708,16 @@ final class MockApi {
     }
     boolean rawUpload = form || t != q;
     checkMetadata(o.get("metadata"));
-    String mime = rawUpload ? Objects.requireNonNullElse(str(t, "contentType"), "") : "";
+    // A URL upload fetches the URL: a served URL's content is stored and typed by its content
+    // type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
+    String url = rawUpload ? null : str(o, "url");
+    ServedUrl served = url == null ? null : servedUrls.get(servedUrlKey(url));
+    ServedUrl fetched = served != null && !assetType(served.type()).equals("website") ? served : null;
+    boolean hasContent = rawUpload || fetched != null;
+    if (fetched != null) raw = fetched.bytes().clone();
+    String mime = rawUpload ? Objects.requireNonNullElse(str(t, "contentType"), "") : fetched != null ? fetched.type() : "";
     // Like the API: content and a first part must have a type it can moderate; a URL is exempt.
-    if (rawUpload && !ClientAccess.Holder.get().isAcceptedUploadMimeType(mime))
+    if (hasContent && !ClientAccess.Holder.get().isAcceptedUploadMimeType(mime))
       throw new Failure(ErrorCodes.UNSUPPORTED_UPLOAD_TYPE, 415, ClientAccess.Holder.get().rejectedUploadMimeTypeMessage(mime), Map.of("mimeType", mime, "source", "calmlens"));
     long size = raw == null ? 0 : raw.length;
     if (str(o, "uploadPresetId") != null) {
@@ -665,8 +725,7 @@ final class MockApi {
       Long presetSize = !rawUpload ? null : multipart && declaredTotal != null ? Long.valueOf(declaredTotal.getAsLong()) : Long.valueOf(size);
       o = withUploadPreset(o, rawUpload ? mime : null, presetSize);
     }
-    String url = rawUpload ? null : str(o, "url");
-    String kind = url != null ? urlAssetType(url) : assetType(mime.toLowerCase(Locale.ROOT));
+    String kind = served != null ? assetType(served.type()) : url != null ? urlAssetType(url) : assetType(mime);
     // wait=false queues the upload; the SDKs send wait=true to wait for the decision.
     boolean queue = isFalse(q, "wait"), last = !multipart || bool(t, "isFinal");
     if (multipart) {
@@ -724,9 +783,9 @@ final class MockApi {
     content.add("removalReason", JsonNull.INSTANCE);
     content.addProperty("updatedAt", now);
     content.add("safetyHold", JsonNull.INSTANCE);
-    content.add("format", rawUpload ? new JsonPrimitive(mime) : JsonNull.INSTANCE);
+    content.add("format", hasContent ? new JsonPrimitive(mime) : JsonNull.INSTANCE);
     content.add("extension", JsonNull.INSTANCE);
-    content.add("sizeInBytes", rawUpload ? new JsonPrimitive(size) : JsonNull.INSTANCE);
+    content.add("sizeInBytes", hasContent ? new JsonPrimitive(size) : JsonNull.INSTANCE);
     content.add("checksums", JsonNull.INSTANCE);
     // The mock decodes nothing, so the file's own details are unknown.
     for (String unknown : List.of("width", "height", "durationSeconds", "pageCount", "perceptualHash", "perceptualHashQuality", "metadata"))
@@ -768,7 +827,7 @@ final class MockApi {
     classification.add("faceDetection", JsonNull.INSTANCE);
     asset.add("classification", classification);
 
-    if (rawUpload && raw != null) {
+    if (hasContent && raw != null) {
       TreeMap<Integer, byte[]> parts = new TreeMap<>();
       parts.put(1, raw.clone());
       storage.content.put(id, new MockCalmLensServerClient.StoredContent(mime, parts));
@@ -885,9 +944,12 @@ final class MockApi {
    */
   private void decided(JsonObject asset, MockDecision decision) {
     long now = now();
+    // Read before the outcome removes content kept only for processing.
+    byte[] image = "image".equals(str(asset, "type")) ? storedBytes(asset) : null;
     applyOutcome(asset, decision.status(), "policy", now, decision.report(now));
     JsonObject classification = asset.getAsJsonObject("classification");
     if (!"completed".equals(str(classification, "status")) || !"image".equals(str(asset, "type"))) return;
+    if (image != null) withHashMatches(asset, image);
     if (feature(asset, "ocr") == Boolean.TRUE) {
       JsonObject ocr = evaluated("textRegions");
       ocr.add("textRegions", decision.textRegionsJson());
@@ -917,6 +979,66 @@ final class MockApi {
       JsonObject faces = evaluated("faces");
       faces.add("faces", decision.facesJson(ages != null && ages.isJsonPrimitive() && ages.getAsJsonPrimitive().isBoolean() && ages.getAsBoolean()));
       classification.add("faceDetection", faces);
+    }
+  }
+
+  /** An asset's stored content, its parts in order, or null once it is removed or without any. */
+  private byte[] storedBytes(JsonObject asset) {
+    if ("removed".equals(str(asset.getAsJsonObject("content"), "status"))) return null;
+    MockCalmLensServerClient.StoredContent stored = storage.content.get(str(asset, "id"));
+    return stored == null ? null : stored.bytes();
+  }
+
+  /** Entries with a lower PDQ quality never match (HashList.ts). */
+  private static final int HASH_MATCH_MIN_QUALITY = 50;
+  /** The most hash matches an asset records (HashList.ts). */
+  private static final int MAX_RECORDED_HASH_MATCHES = 10;
+
+  /**
+   * Gives a decided image its hash and the project's hash list matches, as the API records them.
+   * The mock computes no PDQ hash: an image's {@code content.perceptualHash} is the SHA-256 of its
+   * bytes in lowercase hex, with quality 100, so an entry matches an image whose bytes equal those
+   * it was taken from, at distance 0. Entries below quality 50 never match. Each match takes its
+   * list's action, blocking matches first; a block raises an allowed, limited or age-restricted
+   * decision to {@code blocked}, with {@code source} {@code hash-list}, and a flag only records the match.
+   */
+  private void withHashMatches(JsonObject asset, byte[] bytes) {
+    String hash;
+    try {
+      hash = java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+    } catch (NoSuchAlgorithmException impossible) {
+      throw new IllegalStateException(impossible);
+    }
+    JsonObject content = asset.getAsJsonObject("content");
+    content.addProperty("perceptualHash", hash);
+    content.addProperty("perceptualHashQuality", 100);
+    List<JsonObject> matches = new ArrayList<>();
+    for (JsonObject entry : storage.hashListEntries.values()) {
+      JsonObject list = storage.hashLists.get(str(entry, "hashListId"));
+      JsonElement quality = entry.get("quality");
+      if (list == null || !projectId.equals(str(entry, "projectId")) || !hash.equals(str(entry, "hash"))
+          || quality != null && !quality.isJsonNull() && quality.getAsDouble() < HASH_MATCH_MIN_QUALITY) continue;
+      JsonObject match = new JsonObject();
+      match.addProperty("source", "hash-list");
+      match.addProperty("hashListId", str(list, "id"));
+      match.addProperty("hashListEntryId", str(entry, "id"));
+      match.addProperty("distance", 0);
+      match.addProperty("action", str(list, "action"));
+      matches.add(match);
+    }
+    // A stable sort: blocking matches first, each kind in the order its entries were added.
+    matches.sort(Comparator.comparing(match -> !"block".equals(str(match, "action"))));
+    JsonArray recorded = new JsonArray();
+    matches.stream().limit(MAX_RECORDED_HASH_MATCHES).forEach(recorded::add);
+    JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
+    if (!(moderation.get("raw") instanceof JsonObject)) moderation.add("raw", new JsonObject());
+    moderation.getAsJsonObject("raw").add("hashMatches", recorded);
+    String decision = str(moderation, "decision");
+    if (matches.stream().anyMatch(match -> "block".equals(str(match, "action")))
+        && ("allowed".equals(decision) || "limited".equals(decision) || "age-restricted".equals(decision))) {
+      moderation.addProperty("decision", "blocked");
+      moderation.addProperty("automatedStatus", "blocked");
+      moderation.addProperty("source", "hash-list");
     }
   }
 
@@ -962,12 +1084,28 @@ final class MockApi {
       return;
     }
     List<String> flagged = decision.flaggedCategories();
+    JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
+    // A hash list match can block what the decision allowed.
+    String decided = Objects.requireNonNullElse(str(moderation, "decision"), status.value());
     recordEvent("asset.classified", "low", AUTOMATED_ACTOR, asset, List.of(EventFact.of("flagged-categories", flagged, null),
-        EventFact.of("moderation-status", status.value(), null), EventFact.of("asset-type", type, null), assetNameFact(asset)));
+        EventFact.of("moderation-status", decided, null), EventFact.of("asset-type", type, null), assetNameFact(asset)));
     // Like the event catalog: only allowing and limiting are low severity.
-    recordEvent("asset." + status.value(), status == MockCalmLensServerClient.Outcome.ALLOWED || status == MockCalmLensServerClient.Outcome.LIMITED ? "low" : "high",
+    recordEvent("asset." + decided, decided.equals("allowed") || decided.equals("limited") ? "low" : "high",
         AUTOMATED_ACTOR, asset, List.of(EventFact.of("flagged-categories", flagged, null),
             EventFact.of("asset-type", type, null), assetNameFact(asset)));
+    // Like AssetDecisionEvents.ts: the closest match, after the decision.
+    JsonElement matches = path(moderation, "raw.hashMatches");
+    if (matches instanceof JsonArray list && !list.isEmpty()) {
+      JsonObject match = list.get(0).getAsJsonObject();
+      String hashListId = str(match, "hashListId");
+      JsonObject hashList = storage.hashLists.get(hashListId);
+      recordEvent("asset.hash-matched", "high", AUTOMATED_ACTOR, asset, List.of(
+          EventFact.of("hash-list-id", hashListId, null),
+          EventFact.of("hash-list-name", hashList == null ? "" : str(hashList, "name"),
+              "https://calmlens.com/go/hash-list/" + ClientAccess.Holder.get().encodeComponent(hashListId)),
+          EventFact.of("distance", 0, null), EventFact.of("match-action", str(match, "action"), null),
+          EventFact.of("asset-type", type, null), assetNameFact(asset)));
+    }
   }
 
   /** The earlier posts CalmLens uses from a request's {@code context}, or null when there are none. */
@@ -1160,8 +1298,9 @@ final class MockApi {
     recordEvent(type, "low", actor, asset, facts);
   }
 
-  /** The actor of events the mock's API key causes: mock keys have no ID. */
+  /** The actor of events and reviews the mock's API key causes. */
   static final JsonObject API_KEY_ACTOR = actor("api-key");
+  static { API_KEY_ACTOR.addProperty("id", MockCalmLensServerClient.MOCK_API_KEY_ID); }
   /** The actor of a reviewer's decision through {@link MockCalmLensServerClient#decide}. */
   static final JsonObject USER_ACTOR = actor("user");
   /** The actor of the moderation pipeline's events. */
@@ -1377,6 +1516,78 @@ final class MockApi {
     return asset;
   }
 
+  /** The review the queue holds for each asset waiting for one, by asset ID. */
+  private final Map<String, JsonObject> pendingReviews = new HashMap<>();
+
+  /**
+   * The review the queue holds for an asset, or null when none is waiting. A review a decision left
+   * waiting ({@code pendingReview}) gets its ID the first time it is read, with no note and its
+   * {@code requestedAt} as when it was created.
+   */
+  private JsonObject pendingReviewOf(JsonObject asset) {
+    JsonElement pending = asset.getAsJsonObject("classification").getAsJsonObject("moderation").get("pendingReview");
+    String id = str(asset, "id");
+    if (!(pending instanceof JsonObject waiting)) {
+      pendingReviews.remove(id);
+      return null;
+    }
+    return pendingReviews.computeIfAbsent(id, assetId -> review(assetId, str(waiting, "reason"), null, waiting.get("requestedAt").getAsLong()));
+  }
+
+  private JsonObject review(String assetId, String reason, String note, long createdAt) {
+    JsonObject review = new JsonObject();
+    review.addProperty("id", createId("rev"));
+    review.addProperty("assetId", assetId);
+    review.addProperty("reason", reason);
+    review.addProperty("status", "pending");
+    review.add("note", nullable(note));
+    review.addProperty("createdAt", createdAt);
+    return review;
+  }
+
+  /**
+   * POST /assets/:id/review-requests, like the API (publicPostAssetReviewRequest.ts): the note is
+   * validated, a held asset is {@code asset/held}, and a child asset, one not yet decided and a
+   * purged one or one whose content is gone are {@code asset/not-reviewable} with that {@code
+   * reason}. A review already waiting is returned unchanged with 200; otherwise a {@code reported}
+   * review joins the queue with 201, the asset's {@code pendingReview} is set and {@code
+   * asset.review-requested} is recorded with the API key as its actor.
+   */
+  private JsonObject requestReview(JsonObject asset, JsonObject body, long now) throws Failure {
+    JsonElement rawNote = body.get("note");
+    String note = null;
+    if (rawNote != null) {
+      if (!rawNote.isJsonPrimitive() || !rawNote.getAsJsonPrimitive().isString()) throw Failure.validation("validation/invalid-type", "note");
+      note = rawNote.getAsString().strip();
+      if (note.isEmpty()) throw Failure.validation("validation/too-small", "note");
+      if (note.length() > MAX_DECISION_NOTE_LENGTH) throw Failure.validation("validation/too-big", "note");
+    }
+    if (held(asset)) throw Failure.of(ErrorCodes.ASSET_HELD, Map.of("hold", "safety"));
+    JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
+    String decision = str(moderation, "decision");
+    String refusal = str(asset, "parentId") != null ? "child-asset"
+        : "uploading".equals(str(asset.getAsJsonObject("upload"), "status")) || !"completed".equals(str(asset.getAsJsonObject("classification"), "status")) || decision == null
+            ? "not-moderated"
+            : "purged".equals(decision) || "removed".equals(str(asset.getAsJsonObject("content"), "status")) ? "content-unavailable" : null;
+    if (refusal != null) throw Failure.of(ErrorCodes.ASSET_NOT_REVIEWABLE, Map.of("reason", refusal));
+    JsonObject waiting = pendingReviewOf(asset);
+    if (waiting != null) return waiting.deepCopy();
+    JsonObject review = review(str(asset, "id"), "reported", note, now);
+    pendingReviews.put(str(asset, "id"), review);
+    JsonObject pendingReview = new JsonObject();
+    pendingReview.addProperty("requestedAt", now);
+    pendingReview.addProperty("reason", "reported");
+    pendingReview.add("uncertainCategories", new JsonArray());
+    moderation.add("pendingReview", pendingReview);
+    List<EventFact> facts = new ArrayList<>(List.of(assetNameFact(asset), EventFact.of("asset-type", str(asset, "type"), null),
+        EventFact.of("review-id", str(review, "id"), null), EventFact.of("automated-status", decision, null),
+        EventFact.of("review-reason", "reported", null), EventFact.of("uncertain-categories", List.of(), null)));
+    if (note != null) facts.add(EventFact.of("note", note, null));
+    recordEvent("asset.review-requested", "low", API_KEY_ACTOR, asset, facts);
+    created = true;
+    return review.deepCopy();
+  }
+
   /**
    * The mock's grant, the asset segment of a URL {@code signAssetUrl} signs: {@code sig_} and the
    * lowercase hex of the UTF-8 string {@code {assetId}.{1|0}.{expiresAt}}, its asset, original
@@ -1499,6 +1710,7 @@ final class MockApi {
         moderateStored(asset, MockCalmLensServerClient.Trigger.RETRY, null);
         return asset;
       case "POST decision": return decide(asset, body, now);
+      case "POST review-requests": return requestReview(asset, body, now);
       case "POST move": {
         String folderId = str(body, "folderId");
         if (folderId != null) folder(folderId);
@@ -2740,13 +2952,14 @@ final class MockApi {
     if (held(asset)) return error(notAvailable);
     if (resource.equals("placeholder")) {
       boolean authorised = grant != null || canDownload(str(asset, "folderId"), apiKey);
+      // Like the CDN (uzeServeAssetPlaceholder), a public asset's placeholder stands in for it
+      // whatever its decision, a block included; a private one needs a grant or download access.
       if (!isPublic && !authorised) return error(notFound);
-      if ("blocked".equals(status) && !authorised) return error(notAvailable);
-      // A preview requires access for private or blocked assets and disappears with its content.
+      // A preview disappears with its content.
       String thumbhash = str(preview, "thumbhash");
       if (thumbhash == null || "purged".equals(status)) return error(notAvailable);
       return served(request, Thumbhash.toPng(Base64.getDecoder().decode(thumbhash)), "image/png", "Cache-Control",
-          !isPublic || "blocked".equals(status) ? "private, no-store" : "public, no-cache", "Cache-Tag", "asset-" + str(asset, "id"), "ETag", "\"" + thumbhash + "\"");
+          !isPublic ? "private, no-store" : "public, no-cache", "Cache-Tag", "asset-" + str(asset, "id"), "ETag", "\"" + thumbhash + "\"");
     }
     // Like the CDN, delivery checks come first and refuse everyone: content still uploading,
     // blocked or purged, failed processing, and an original without its bytes.

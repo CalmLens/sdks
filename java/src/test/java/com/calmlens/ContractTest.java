@@ -756,7 +756,22 @@ class ContractTest {
     }
   }
 
-  private static JsonElement run(MockCalmLensServerClient mock, String operation, JsonObject args, JsonArray moderateCalls) throws Throwable {
+  /** The failure options a {@code mock.failNext} or {@code mock.failRequests} step gives. */
+  private static MockCalmLensServerClient.FailureOptions failureOptions(JsonObject args) {
+    MockCalmLensServerClient.FailureOptions failure = new MockCalmLensServerClient.FailureOptions();
+    if (args.has("operation")) failure.operation(args.get("operation").getAsString());
+    if (args.has("times")) {
+      double times = args.get("times").getAsDouble();
+      // FailureOptions.times takes an int, so Java code can't pass a fraction: the compiler refuses it.
+      if (times != Math.rint(times)) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "times takes an int, which cannot hold " + times);
+      failure.times((int) times);
+    }
+    if (args.has("details")) failure.details(Json.GSON.fromJson(args.get("details"), new com.google.gson.reflect.TypeToken<Map<String, Object>>() {}.getType()));
+    if (args.has("retryAfter")) failure.retryAfter(args.get("retryAfter").getAsInt());
+    return failure;
+  }
+
+  private static JsonElement run(MockCalmLensServerClient mock, String operation, JsonObject args, RequestOptions requestOptions, JsonArray moderateCalls) throws Throwable {
     switch (operation) {
       case "mock.decide":
         return tree(mock.decide(args.get("assetId").getAsString(), outcome(args.get("outcome").getAsString())));
@@ -796,12 +811,18 @@ class ContractTest {
       case "mock.grant":
         mock.setApiKeyGrants(grants(args.getAsJsonArray("grants")));
         return JsonNull.INSTANCE;
-      case "mock.failNext": {
-        MockCalmLensServerClient.FailureOptions failure = new MockCalmLensServerClient.FailureOptions();
-        if (args.has("operation")) failure.operation(args.get("operation").getAsString());
-        if (args.has("details")) failure.details(Json.GSON.fromJson(args.get("details"), new com.google.gson.reflect.TypeToken<Map<String, Object>>() {}.getType()));
-        if (args.has("retryAfter")) failure.retryAfter(args.get("retryAfter").getAsInt());
-        mock.failNextRequest(args.get("failure").getAsString(), failure);
+      case "mock.failNext":
+        mock.failNextRequest(args.get("failure").getAsString(), failureOptions(args));
+        return JsonNull.INSTANCE;
+      case "mock.failRequests":
+        mock.failRequests(args.get("failure").getAsString(), failureOptions(args));
+        return JsonNull.INSTANCE;
+      case "mock.clearFailures":
+        mock.clearFailures();
+        return JsonNull.INSTANCE;
+      case "mock.serveUrl": {
+        JsonObject content = args.getAsJsonObject("content");
+        mock.serveUrl(args.get("url").getAsString(), java.util.Base64.getDecoder().decode(content.get("base64").getAsString()), content.get("type").getAsString());
         return JsonNull.INSTANCE;
       }
       case "cdn.serve":
@@ -824,7 +845,7 @@ class ContractTest {
           AssetCreateParams submit = Fixtures.decode(args, AssetCreateParams.class);
           return tree(operation.equals("assets.create") ? mock.client().assets().create(submit, request) : mock.client().assets().classify(submit, request));
         }
-        Object result = Fixtures.invoke(mock.client(), operation, args);
+        Object result = Fixtures.invoke(mock.client(), operation, args, false, requestOptions);
         // Every list's iterator yields its items in order.
         return Fixtures.isIterator(operation) ? collect((Iterable<?>) result) : tree(result);
     }
@@ -835,8 +856,10 @@ class ContractTest {
     String label = scenario + ": " + operation + " " + step.get("args");
     JsonObject args = step.has("args") ? resolve(step.get("args"), saved).getAsJsonObject() : new JsonObject();
     JsonObject expect = step.has("expect") ? step.getAsJsonObject("expect") : new JsonObject();
+    // The call's own options, by their JavaScript names.
+    RequestOptions requestOptions = step.has("requestOptions") ? ClientCasesTest.requestOptions(step.getAsJsonObject("requestOptions")) : null;
     if (expect.has("error")) {
-      CalmLensException error = assertThrows(CalmLensException.class, () -> run(mock, operation, args, moderateCalls), label);
+      CalmLensException error = assertThrows(CalmLensException.class, () -> run(mock, operation, args, requestOptions, moderateCalls), label);
       JsonObject wanted = expect.getAsJsonObject("error");
       JsonObject actual = new JsonObject();
       actual.addProperty("code", error.getCode());
@@ -860,7 +883,7 @@ class ContractTest {
       return;
     }
     int sent = mock.requests().size();
-    JsonElement result = run(mock, operation, args, moderateCalls);
+    JsonElement result = run(mock, operation, args, requestOptions, moderateCalls);
     if (expect.has("httpStatus")) {
       // The status of the last response the in-memory API sent during the step, so retries and
       // polls are judged by their final attempt.

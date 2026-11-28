@@ -51,6 +51,11 @@ final class Fixtures {
   }
 
   static Object invoke(CalmLensServerClient client, String operation, JsonObject options, boolean async) throws Throwable {
+    return invoke(client, operation, options, async, null);
+  }
+
+  /** Like {@link #invoke(CalmLensServerClient, String, JsonObject, boolean)}, passing {@code requestOptions} as the call's own options. */
+  static Object invoke(CalmLensServerClient client, String operation, JsonObject options, boolean async, RequestOptions requestOptions) throws Throwable {
     String[] parts = javaOperation(operation).split("\\.");
     Object root = async ? client.async() : client;
     Object target = parts.length == 1 ? root : root.getClass().getMethod(parts[0]).invoke(root);
@@ -59,7 +64,7 @@ final class Fixtures {
     JsonObject given = options == null ? new JsonObject() : options;
     for (Method candidate : target.getClass().getMethods()) {
       if (!candidate.getName().equals(parts[parts.length - 1])) continue;
-      Object[] built = arguments(candidate, given);
+      Object[] built = arguments(candidate, given, requestOptions);
       if (built != null && (method == null || candidate.getParameterCount() < method.getParameterCount())) { method = candidate; args = built; }
     }
     if (method == null) throw new AssertionError("No " + operation + " method takes " + given.keySet());
@@ -79,7 +84,7 @@ final class Fixtures {
   }
 
   /** The arguments for {@code method} from {@code options}, or null when it can't take every option. */
-  private static Object[] arguments(Method method, JsonObject options) throws ReflectiveOperationException {
+  private static Object[] arguments(Method method, JsonObject options, RequestOptions requestOptions) throws ReflectiveOperationException {
     java.util.Set<String> left = new java.util.LinkedHashSet<>(options.keySet());
     java.lang.reflect.Parameter[] parameters = method.getParameters();
     Object[] args = new Object[parameters.length];
@@ -103,9 +108,14 @@ final class Fixtures {
       args[i] = decodeValue(options.get(name), parameter.getParameterizedType(), parameter.getType());
       left.remove(name);
     }
+    if (requestOptions != null) {
+      if (requestIndex < 0) return null;
+      args[requestIndex] = requestOptions;
+    }
     if (left.remove("idempotencyKey")) {
       if (requestIndex < 0) return null;
-      args[requestIndex] = RequestOptions.builder().setIdempotencyKey(options.get("idempotencyKey").getAsString()).build();
+      args[requestIndex] = (requestOptions == null ? RequestOptions.builder() : requestOptions.toBuilder())
+          .setIdempotencyKey(options.get("idempotencyKey").getAsString()).build();
     }
     if (paramsIndex >= 0) {
       JsonObject rest = new JsonObject();

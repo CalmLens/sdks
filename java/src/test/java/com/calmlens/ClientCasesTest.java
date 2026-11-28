@@ -479,9 +479,11 @@ class ClientCasesTest {
   }
 
   /** A step's request options, from their JavaScript names. */
-  private static RequestOptions requestOptions(JsonObject json) {
+  static RequestOptions requestOptions(JsonObject json) {
     RequestOptions.Builder options = RequestOptions.builder();
     if (json.has("timeoutMs")) options.setTimeout(Duration.ofMillis(json.get("timeoutMs").getAsLong()));
+    // A Duration holds a fraction of a millisecond, so a fractional deadlineMs reaches the SDK's check.
+    if (json.has("deadlineMs")) options.setDeadline(Duration.ofNanos(Math.round(json.get("deadlineMs").getAsDouble() * 1_000_000)));
     if (json.has("maxRetries")) options.setMaxRetries(json.get("maxRetries").getAsInt());
     if (json.has("idempotencyKey")) options.setIdempotencyKey(json.get("idempotencyKey").getAsString());
     if (json.has("headers")) json.getAsJsonObject("headers").entrySet().forEach(e -> options.putHeader(e.getKey(), e.getValue().getAsString()));
@@ -545,8 +547,10 @@ class ClientCasesTest {
         return call(resource(root, "text"), "classify", Fixtures.decode(options, TextClassifyParams.class), request);
       case "cdn.serve": return call(resource(root, "cdn"), "serve", Fixtures.decode(options, CdnRequestParams.class), null);
       default: {
-        // The async client has no lazy iterators: they run on the synchronous one.
-        Object result = Fixtures.invoke(client, operation, options, async && !Fixtures.isIterator(operation));
+        // The async client has no lazy iterators: they run on the synchronous one. A call's own
+        // idempotency key goes with it; its other options are the derived client's.
+        RequestOptions own = request != null && request.getIdempotencyKey().isPresent() ? request : null;
+        Object result = Fixtures.invoke(client, operation, options, async && !Fixtures.isIterator(operation), own);
         // Every list's iterator yields its items in order.
         return Fixtures.isIterator(operation) ? collect((Iterable<?>) result, stopAfter) : result;
       }

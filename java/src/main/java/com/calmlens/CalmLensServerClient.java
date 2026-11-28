@@ -266,6 +266,12 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final Map<String, Object> extraQuery, extraBody;
   /** The operation a derived client makes, for the request listener and logs. */
   private final @Nullable String operation;
+  /** The deadline each call of this client gets ({@link RequestOptions#getDeadline()}), or null. */
+  private final @Nullable Duration deadline;
+  /** When the call this client makes must end, on {@link #nanoTime}'s clock, or null without a deadline. */
+  private final @Nullable Long deadlineAt;
+  /** The {@code Idempotency-Key} of the call this client makes, or null. */
+  private final @Nullable String callIdempotencyKey;
   private final @Nullable RequestListener listener;
   private final boolean responseValidation;
   private final System.Logger logger;
@@ -320,7 +326,8 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   /** A client like {@code base} with other deadlines, retries or headers, sharing its transport, state and lens cache. */
   private CalmLensServerClient(CalmLensServerClient base, Duration timeout, @Nullable Duration uploadTimeout, int maxRetries, Map<String, String> extraHeaders,
-      Map<String, Object> extraQuery, Map<String, Object> extraBody, @Nullable String operation) {
+      Map<String, Object> extraQuery, Map<String, Object> extraBody, @Nullable String operation, @Nullable Duration deadline, @Nullable Long deadlineAt,
+      @Nullable String callIdempotencyKey) {
     this.apiKey = base.apiKey;
     this.projectId = base.projectId;
     this.baseUrl = base.baseUrl;
@@ -343,6 +350,9 @@ public final class CalmLensServerClient implements AutoCloseable {
     this.extraQuery = extraQuery;
     this.extraBody = extraBody;
     this.operation = operation;
+    this.deadline = deadline;
+    this.deadlineAt = deadlineAt;
+    this.callIdempotencyKey = callIdempotencyKey;
     this.listener = base.listener;
     this.responseValidation = base.responseValidation;
     this.logger = base.logger;
@@ -371,6 +381,9 @@ public final class CalmLensServerClient implements AutoCloseable {
     this.extraQuery = Map.of();
     this.extraBody = Map.of();
     this.operation = null;
+    this.deadline = null;
+    this.deadlineAt = null;
+    this.callIdempotencyKey = null;
     this.listener = options.listener;
     this.responseValidation = options.responseValidation;
     this.logger = options.logger != null ? options.logger : System.getLogger("com.calmlens");
@@ -702,26 +715,42 @@ public final class CalmLensServerClient implements AutoCloseable {
    * var patient = client.withRequestOptions(RequestOptions.builder().setTimeout(Duration.ofMinutes(5)).setMaxRetries(5).build());
    * }</pre>
    *
-   * @param options {@code timeout}, {@code uploadTimeout}, {@code maxRetries} and headers; an
-   *     idempotency key belongs to one call, so it is refused here
+   * @param options {@code timeout}, {@code uploadTimeout}, {@code maxRetries}, headers and a
+   *     {@code deadline}, which starts with each call; an idempotency key belongs to one call, so it
+   *     is refused here
    * @return the derived client
    * @throws InvalidArgumentException for invalid options
    */
   public CalmLensServerClient withRequestOptions(RequestOptions options) {
     if (options == null) throw argument("Request options are required");
     if (options.getIdempotencyKey().isPresent()) throw argument("An idempotency key applies to one call; pass it to that call");
-    return with(options);
+    // Its deadline starts with each call, not now.
+    return with(options, operation, false);
   }
 
-  /** This client, or a derived one with the overrides in {@code options}. */
-  private CalmLensServerClient with(@Nullable RequestOptions options) { return with(options, operation); }
+  /** A client for one call: see {@link #with(RequestOptions, String, boolean)}. */
+  private CalmLensServerClient with(@Nullable RequestOptions options, @Nullable String operationName) { return with(options, operationName, true); }
 
-  /** A client for one operation: this one's settings, the overrides in {@code options} and {@code name} for logs and listeners. */
-  private CalmLensServerClient with(@Nullable RequestOptions options, @Nullable String operationName) {
-    if ((options == null || options.getTimeout().isEmpty() && options.getUploadTimeout().isEmpty() && options.getMaxRetries().isEmpty()
-        && options.getHeaders().isEmpty() && options.getExtraQuery().isEmpty() && options.getExtraBody().isEmpty())
-        && Objects.equals(operationName, operation)) return this;
+  /**
+   * A client for one operation: this one's settings, the overrides in {@code options} and {@code
+   * name} for logs and listeners. When {@code startsCall}, its deadline starts now; a call made
+   * within another (this client already has a deadline) keeps the earlier one.
+   */
+  private CalmLensServerClient with(@Nullable RequestOptions options, @Nullable String operationName, boolean startsCall) {
     if (options == null) options = RequestOptions.none();
+    Duration callDeadline = options.getDeadline().orElse(deadline);
+    if (options.getDeadline().isPresent()) checkDeadline(options.getDeadline().get());
+    Long callDeadlineAt = deadlineAt;
+    Duration starting = deadlineAt == null ? callDeadline : options.getDeadline().orElse(null);
+    if (startsCall && starting != null) {
+      long at = nanoTime.getAsLong() + starting.toNanos();
+      callDeadlineAt = callDeadlineAt == null ? at : Math.min(callDeadlineAt, at);
+    }
+    String key = options.getIdempotencyKey().orElse(null);
+    if (options.getTimeout().isEmpty() && options.getUploadTimeout().isEmpty() && options.getMaxRetries().isEmpty()
+        && options.getHeaders().isEmpty() && options.getExtraQuery().isEmpty() && options.getExtraBody().isEmpty()
+        && Objects.equals(operationName, operation) && Objects.equals(callDeadline, deadline) && Objects.equals(callDeadlineAt, deadlineAt)
+        && key == null && callIdempotencyKey == null) return this;
     Duration callTimeout = options.getTimeout().orElse(timeout);
     Duration callUploadTimeout = options.getUploadTimeout().orElse(uploadTimeout);
     int retries = options.getMaxRetries().orElse(maxRetries);
@@ -737,7 +766,38 @@ public final class CalmLensServerClient implements AutoCloseable {
     query.putAll(options.getExtraQuery());
     fields.putAll(options.getExtraBody());
     return new CalmLensServerClient(this, callTimeout, callUploadTimeout, retries, Collections.unmodifiableMap(headers),
-        Collections.unmodifiableMap(query), Collections.unmodifiableMap(fields), operationName);
+        Collections.unmodifiableMap(query), Collections.unmodifiableMap(fields), operationName, callDeadline, callDeadlineAt, key);
+  }
+
+  /** Refuses a deadline that isn't a positive whole number of milliseconds, as every SDK does. */
+  private static void checkDeadline(Duration value) {
+    if (value.isZero() || value.isNegative() || value.toNanos() % 1_000_000 != 0)
+      throw argument("deadline must be a positive whole number of milliseconds");
+  }
+
+  /** This client for one page of a list: each page gets the call's deadline anew. */
+  private CalmLensServerClient forPage() {
+    if (deadline == null) return this;
+    return new CalmLensServerClient(this, timeout, uploadTimeout, maxRetries, extraHeaders, extraQuery, extraBody, operation, deadline,
+        nanoTime.getAsLong() + deadline.toNanos(), callIdempotencyKey);
+  }
+
+  /**
+   * {@code call} with its attempt's deadline ending at the call's, if that comes first. No attempt
+   * starts once the call's deadline has passed: that is {@link ErrorCodes#SDK_TIMEOUT}.
+   */
+  private Call withinDeadline(Call call) {
+    if (deadlineAt == null) return call;
+    long left = deadlineAt - nanoTime.getAsLong();
+    if (left <= 0) throw CalmLensException.of(ErrorCodes.SDK_TIMEOUT, "The call's deadline passed");
+    Duration remaining = Duration.ofNanos(left);
+    if (call.timeout() != null && call.timeout().compareTo(remaining) <= 0) return call;
+    return new Call(call.method(), call.url(), call.headers(), call.body(), remaining, call.retryable());
+  }
+
+  /** Whether a retry after {@code wait} would still start before the call's deadline. */
+  private boolean startsInTime(Duration wait) {
+    return deadlineAt == null || nanoTime.getAsLong() + wait.toNanos() < deadlineAt;
   }
 
   private static @Nullable String key(@Nullable RequestOptions options) { return options == null ? null : options.getIdempotencyKey().orElse(null); }
@@ -1299,7 +1359,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   private Reply execute(Call call, java.util.function.LongSupplier remainingBudget) {
     for (int attempt = 0; ; attempt++) {
-      Duration attemptTimeout = call.timeout();
+      Duration attemptTimeout = withinDeadline(call).timeout();
       if (remainingBudget != null) {
         Duration budget = Duration.ofNanos(decisionTimeLeft(remainingBudget));
         if (attemptTimeout == null || budget.compareTo(attemptTimeout) < 0) attemptTimeout = budget;
@@ -1320,8 +1380,8 @@ public final class CalmLensServerClient implements AutoCloseable {
           throw transportError(failure);
         }
       } catch (ConnectionException | TimeoutException failure) {
-        if (canRetry(call, attempt) && !Thread.currentThread().isInterrupted()) {
-          Duration wait = retryDelay(attempt, ThreadLocalRandom.current().nextDouble());
+        Duration wait = retryDelay(attempt, ThreadLocalRandom.current().nextDouble());
+        if (canRetry(call, attempt) && !Thread.currentThread().isInterrupted() && startsInTime(wait)) {
           report(call, attempt, started, 0, null, failure, wait);
           pauseWithinBudget(wait, remainingBudget);
           continue;
@@ -1342,7 +1402,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       CalmLensException error = error(reply);
       if (canRetry(call, attempt) && error.isRetryable()) {
         Duration wait = error.getRetryAfter().isPresent() ? error.getRetryAfter().get() : retryDelay(attempt, ThreadLocalRandom.current().nextDouble());
-        if (wait.compareTo(RETRY_AFTER_MAX) <= 0) {
+        if (wait.compareTo(RETRY_AFTER_MAX) <= 0 && startsInTime(wait)) {
           report(call, attempt, started, reply.status(), reply.headers(), error, wait);
           pauseWithinBudget(wait, remainingBudget);
           continue;
@@ -1416,7 +1476,9 @@ public final class CalmLensServerClient implements AutoCloseable {
       headers.put("Content-Type", "application/json");
       payload = Transport.Body.ofBytes(Json.write(body).getBytes(StandardCharsets.UTF_8));
     }
-    boolean retryable = method.equals("GET") || method.equals("HEAD");
+    // A call's idempotency key makes it safe to retry, as for uploads.
+    if (callIdempotencyKey != null) headers.put("Idempotency-Key", idempotencyKey(callIdempotencyKey));
+    boolean retryable = method.equals("GET") || method.equals("HEAD") || callIdempotencyKey != null;
     return execute(new Call(method, baseUrl + path + query(query), headers, payload, timeout, retryable));
   }
 
@@ -1807,8 +1869,11 @@ public final class CalmLensServerClient implements AutoCloseable {
       if (isSettled(asset)) return asset;
       last = asset;
       if (remaining <= 0) break;
+      long wait = Math.min(delay, remaining);
+      // The next check must start before the call's deadline, too.
+      if (deadlineAt != null && nanoTime.getAsLong() + wait >= deadlineAt) break;
       try {
-        sleeper.sleep(Duration.ofNanos(Math.min(delay, remaining)));
+        sleeper.sleep(Duration.ofNanos(wait));
       } catch (InterruptedException interrupted) {
         Thread.currentThread().interrupt();
         throw CalmLensException.of(ErrorCodes.SDK_CANCELLED, "Interrupted while waiting for a decision", interrupted);
@@ -1846,7 +1911,8 @@ public final class CalmLensServerClient implements AutoCloseable {
   private <P> P page(String path, JsonObject query, String cursor, Class<P> type) {
     JsonObject sent = query.deepCopy();
     if (cursor != null) sent.addProperty("cursor", cursor);
-    return decode(json("GET", path, sent, null), type);
+    CalmLensServerClient c = forPage();
+    return c.decode(c.json("GET", path, sent, null), type);
   }
 
 
@@ -2118,6 +2184,27 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
+     * Retrieves the project's asset that has this {@code externalId}, such as the one an {@link
+     * ErrorCodes#DUPLICATE_EXTERNAL_ID} error names in its {@code assetId} detail.
+     *
+     * @param externalId the external ID the asset was uploaded or updated with
+     * @return the asset
+     * @throws com.calmlens.exception.NotFoundException {@link ErrorCodes#ASSET_NOT_FOUND} when no asset has it
+     */
+    public Asset retrieveByExternalId(String externalId) { return retrieveByExternalId(externalId, null); }
+
+    /**
+     * @param externalId the external ID the asset was uploaded or updated with
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the asset
+     * @see #retrieveByExternalId(String)
+     */
+    public Asset retrieveByExternalId(String externalId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "assets.retrieveByExternalId");
+      return c.decode(c.json("GET", project("assets/by-external-id/" + id(externalId)), null, null), Asset.class);
+    }
+
+    /**
      * Retrieves the asset until it is settled, waiting up to {@link #DEFAULT_DECISION_TIMEOUT}.
      *
      * @param assetId the asset
@@ -2213,6 +2300,45 @@ public final class CalmLensServerClient implements AutoCloseable {
     public Asset decide(String assetId, AssetDecideParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "assets.decide");
       return c.decode(c.json("POST", "/assets/" + id(assetId) + "/decision", null, encode(required(params))), Asset.class);
+    }
+
+    /**
+     * Sends an asset to the project's human review queue, such as when one of your app's users
+     * reports it. It doesn't change how the asset is delivered: a reviewer's decision does. Returns
+     * the review: a new one (HTTP 201, reason {@code reported}, sending {@code
+     * asset.review-requested}), or the one already waiting for the asset (HTTP 200), unchanged.
+     *
+     * @param assetId the asset
+     * @return the review
+     * @throws com.calmlens.exception.ConflictException {@link ErrorCodes#ASSET_NOT_REVIEWABLE}, whose
+     *     {@code reason} detail is {@code child-asset}, {@code not-moderated} or {@code content-unavailable}
+     * @see #requestReview(String, AssetRequestReviewParams, RequestOptions)
+     */
+    public AssetReviewRequest requestReview(String assetId) { return requestReview(assetId, null, null); }
+
+    /**
+     * @param assetId the asset
+     * @param params a note reviewers see, or null
+     * @return the review
+     * @see #requestReview(String, AssetRequestReviewParams, RequestOptions)
+     */
+    public AssetReviewRequest requestReview(String assetId, @Nullable AssetRequestReviewParams params) { return requestReview(assetId, params, null); }
+
+    /**
+     * Sends an asset to the project's human review queue. Retried safely with an idempotency key
+     * ({@link RequestOptions.Builder#setIdempotencyKey(String)}); without one it isn't retried. It
+     * fails with {@link ErrorCodes#ASSET_NOT_REVIEWABLE} (its {@code reason} detail is {@code
+     * child-asset}, {@code not-moderated} or {@code content-unavailable}) and {@link
+     * ErrorCodes#ASSET_HELD}.
+     *
+     * @param assetId the asset
+     * @param params a note reviewers see, or null
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the review: a new one ({@code reported}), or the one already waiting for the asset
+     */
+    public AssetReviewRequest requestReview(String assetId, @Nullable AssetRequestReviewParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "assets.requestReview");
+      return c.decode(c.json("POST", "/assets/" + id(assetId) + "/review-requests", null, encode(params)), AssetReviewRequest.class);
     }
 
     /**
@@ -3414,9 +3540,10 @@ public final class CalmLensServerClient implements AutoCloseable {
       for (int attempt = 0; ; attempt++) {
         Transport.Response response;
         try {
-          response = c.send(call);
+          response = c.send(c.withinDeadline(call));
         } catch (ConnectionException | TimeoutException failure) {
-          if (c.canRetry(call, attempt) && !Thread.currentThread().isInterrupted()) { c.pause(retryDelay(attempt, ThreadLocalRandom.current().nextDouble())); continue; }
+          Duration wait = retryDelay(attempt, ThreadLocalRandom.current().nextDouble());
+          if (c.canRetry(call, attempt) && !Thread.currentThread().isInterrupted() && c.startsInTime(wait)) { c.pause(wait); continue; }
           throw failure;
         }
         if (isRedirect(response.status())) {
@@ -3426,7 +3553,7 @@ public final class CalmLensServerClient implements AutoCloseable {
         if (retryableStatus(response.status()) && c.canRetry(call, attempt)) {
           Duration retryAfter = CalmLensException.retryAfter(response.header("retry-after"));
           Duration wait = retryAfter != null ? retryAfter : retryDelay(attempt, ThreadLocalRandom.current().nextDouble());
-          if (wait.compareTo(RETRY_AFTER_MAX) <= 0) {
+          if (wait.compareTo(RETRY_AFTER_MAX) <= 0 && c.startsInTime(wait)) {
             try { response.close(); } catch (IOException ignored) { /* retrying */ }
             c.pause(wait);
             continue;
