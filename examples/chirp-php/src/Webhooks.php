@@ -46,7 +46,7 @@ final class Webhooks
         $assetId = $event->assetId;
         if (in_array($event->type, self::SYNC_EVENTS, true) && is_string($assetId) && $assetId !== '') {
             try {
-                // The event's snapshot may be stale by the time it arrives: fetch the asset's current state.
+                // An event names its asset without copying it: fetch the asset's current state.
                 $this->content->syncAsset($assetId);
             } catch (CalmLensException $error) {
                 error_log('[chirp] webhook sync failed: ' . $error->errorCode);
