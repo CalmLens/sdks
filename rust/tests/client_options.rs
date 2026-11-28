@@ -218,6 +218,36 @@ async fn the_attempt_hook_sees_every_attempt_without_secrets() {
     assert!(!format!("{events:?}").contains("secret-key"));
 }
 
+/// The level of each `tracing` event one failed attempt emits, with or without an attempt hook.
+async fn failed_attempt_log_levels(hook: bool) -> Vec<String> {
+    let mut builder = ServerClient::builder("secret-key", "project-1").max_retries(0);
+    if hook {
+        builder = builder.on_attempt(|_| {});
+    }
+    let mock = MockServerClient::from_builder(builder).unwrap();
+    mock.enqueue_api_error("server/internal-error", "down");
+    let logs = common::CapturedLogs::new(tracing::Level::DEBUG);
+    let lines = logs.lines.clone();
+    let _logging = tracing::subscriber::set_default(logs);
+    let error = mock
+        .folders()
+        .retrieve(FolderId::new("fldr_1"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code().as_str(), "server/internal-error");
+    let lines = lines.lock().unwrap();
+    lines
+        .iter()
+        .map(|line| line.split(' ').next().unwrap().to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn a_failed_attempt_is_logged_at_info_unless_the_attempt_hook_reports_it() {
+    assert_eq!(failed_attempt_log_levels(false).await, ["INFO"]);
+    assert_eq!(failed_attempt_log_levels(true).await, ["DEBUG"]);
+}
+
 #[tokio::test]
 async fn signed_url_grants_are_redacted_from_attempt_paths() {
     let events: Arc<Mutex<Vec<AttemptEvent>>> = Arc::default();

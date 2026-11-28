@@ -38,7 +38,7 @@ pub use inputs::{
 };
 pub use memory::{
     create_mock_api_key, MockApiKeyGrant, MockFailure, MockFailureOptions, MockOptions,
-    MockStorage, StoredContent,
+    MockServedUrl, MockStorage, StoredContent, MOCK_API_KEY_ID,
 };
 
 use crate::error::ErrorCode;
@@ -530,18 +530,40 @@ impl MockServerClient {
         self.backend(|backend| backend.set_grants(grants));
     }
     /// Makes the next request (or, with [`MockFailureOptions::operation`], the next request of
-    /// that operation) fail with `failure` instead of reaching the in-memory API, which it
-    /// leaves unchanged. An API error carries the options' `details` and, with `retry_after`,
-    /// a `Retry-After` header. Each queued failure fails exactly one request, so a client retry
-    /// takes the next queued failure or reaches the API; queue several to fail several requests.
-    /// The operation is the JavaScript SDK's method path, such as `assets.create`,
-    /// `assets.uploadPart` or `cdn.serve`; a convenience fails with the request it sends
-    /// (`assets.waitForDecision` and `events.retrieveAsset` with `assets.retrieve`, `ensureLens`
-    /// with `ensureLenses`,
-    /// iterators with their list). A text upload is `text.classify`'s request alone, and a file
-    /// or URL upload `assets.classify`'s. Fails
-    /// with `sdk/invalid-argument`, queueing nothing, for an unknown operation or for `details`
-    /// or `retry_after` with a transport error or timeout.
+    /// that operation), or the next [`times`](MockFailureOptions::times) of them, fail with
+    /// `failure` instead of reaching the in-memory API, which it leaves unchanged. An API error
+    /// carries the options' `details` and, with `retry_after`, a `Retry-After` header. Failures
+    /// queue in order and a request takes the oldest one that matches it, using up one of its
+    /// times, so a client retry takes the same failure again until it is used up, then the next
+    /// queued failure or the API.
+    ///
+    /// The operation is the client method as a call spells it, such as `assets().create`,
+    /// `assets().upload_part`, `cdn().serve` or `ensure_lenses`; a convenience fails with the
+    /// request it sends (`assets().wait_for_decision` and `events().retrieve_asset` with
+    /// `assets().retrieve`, `ensure_lens` with `ensure_lenses`, iterators and
+    /// `events().pages` with their list). A text upload is `text().classify`'s request alone,
+    /// and a file or URL upload `assets().classify`'s. Fails with `sdk/invalid-argument`,
+    /// queueing nothing, for an unknown operation, `times` of 0, or `details` or `retry_after`
+    /// with a transport error or timeout.
+    ///
+    /// ```
+    /// # async fn run() -> calmlens::Result<()> {
+    /// use calmlens::{models::*, testing::*};
+    /// let mock = MockServerClient::in_memory(MockOptions::new())?;
+    /// use calmlens::ErrorCode;
+    /// mock.fail_next_request(
+    ///     MockFailure::TransportError,
+    ///     MockFailureOptions::new().operation("assets().retrieve").times(2),
+    /// )?;
+    /// for _ in 0..2 {
+    ///     let error = mock.assets().retrieve(AssetId::new("asset-1")).await.unwrap_err();
+    ///     assert_eq!(error.code(), &ErrorCode::TransportError);
+    /// }
+    /// // The third request reaches the in-memory API.
+    /// let error = mock.assets().retrieve(AssetId::new("asset-1")).await.unwrap_err();
+    /// assert_eq!(error.code(), &ErrorCode::AssetNotFound);
+    /// # Ok(()) }
+    /// ```
     ///
     /// # Panics
     ///
@@ -550,6 +572,63 @@ impl MockServerClient {
         &self,
         failure: MockFailure,
         options: MockFailureOptions,
+    ) -> Result<()> {
+        if options.times == Some(0) {
+            return Err(Error::new(
+                ErrorCode::InvalidArgument,
+                "times must be at least 1",
+            ));
+        }
+        let remaining = Some(options.times.unwrap_or(1));
+        self.queue_failure(failure, options, remaining)
+    }
+    /// Makes every request (or every request of [`MockFailureOptions::operation`]) fail as
+    /// [`fail_next_request`](Self::fail_next_request) would, until
+    /// [`clear_failures`](Self::clear_failures). Queued after other failures, it fails the
+    /// requests they don't. Fails with `sdk/invalid-argument` for options with `times`, and as
+    /// `fail_next_request` does.
+    ///
+    /// # Panics
+    ///
+    /// When the mock was not created with [`MockServerClient::in_memory`].
+    pub fn fail_requests(&self, failure: MockFailure, options: MockFailureOptions) -> Result<()> {
+        if options.times.is_some() {
+            return Err(Error::new(
+                ErrorCode::InvalidArgument,
+                "fail_requests fails every request: use fail_next_request for times",
+            ));
+        }
+        self.queue_failure(failure, options, None)
+    }
+    /// Makes `url` answer with `served`'s content and content type when a URL upload fetches it,
+    /// as a site would; registering it again replaces them. A URL upload of it then stores the
+    /// content (`content.format` is the content type, `content.size_in_bytes` its length, the
+    /// CDN's original serves it and `moderate` receives it) and is typed by the content type as
+    /// an upload of the bytes would be: `image/png` is an image, while `text/html` and
+    /// `application/xhtml+xml` are a website, which stores nothing. A URL not served this way is
+    /// typed by its path's extension, and has no content. URLs are compared after parsing. Fails
+    /// with `sdk/invalid-argument` for a relative URL or an empty content type.
+    ///
+    /// # Panics
+    ///
+    /// When the mock was not created with [`MockServerClient::in_memory`].
+    pub fn serve_url(&self, url: &str, served: MockServedUrl) -> Result<()> {
+        self.backend(|backend| backend.serve_url(url, served))
+    }
+    /// Drops every failure [`fail_next_request`](Self::fail_next_request) and
+    /// [`fail_requests`](Self::fail_requests) queued, so requests reach the in-memory API again.
+    ///
+    /// # Panics
+    ///
+    /// When the mock was not created with [`MockServerClient::in_memory`].
+    pub fn clear_failures(&self) {
+        self.backend(|backend| backend.clear_failures());
+    }
+    fn queue_failure(
+        &self,
+        failure: MockFailure,
+        options: MockFailureOptions,
+        remaining: Option<u32>,
     ) -> Result<()> {
         if let Some(operation) = &options.operation {
             if !memory::OPERATIONS.contains(&operation.as_str()) {
@@ -568,13 +647,17 @@ impl MockServerClient {
             ));
         }
         self.backend(|backend| {
-            backend.queue_failure(memory::QueuedFailure { failure, options });
+            backend.queue_failure(memory::QueuedFailure {
+                failure,
+                options,
+                remaining,
+            });
         });
         Ok(())
     }
     /// Appends `event` to the in-memory events feed and returns it. An empty ID or project ID,
     /// or a zero creation time, is filled in, and an event without an actor is the mock API
-    /// key's (`api-key` with no ID); an event about an asset takes that asset's next
+    /// key's (`api-key` with the ID [`MOCK_API_KEY_ID`]); an event about an asset takes that asset's next
     /// `asset_sequence` like the API's (any given one is ignored; events without an `asset_id`
     /// have none). `events().list` returns it to cursors taken
     /// before it was added.
@@ -593,9 +676,9 @@ impl MockServerClient {
             if event.created_at == 0 {
                 event.created_at = backend.now();
             }
-            // The mock's API key, which has no ID, unless the event names someone else.
+            // The mock's API key, unless the event names someone else.
             if event.actor.actor_type.as_str().is_empty() {
-                event.actor = Actor::new(ActorType::ApiKey, None);
+                event.actor = Actor::new(ActorType::ApiKey, Some(MOCK_API_KEY_ID.to_owned()));
             }
             event.asset_sequence = event
                 .asset_id

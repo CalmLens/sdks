@@ -290,6 +290,8 @@ blocking_methods!(AssetsClient => assets {
     fn list_timeline(options: ListTimeline) -> Result<AssetTimelinePage>;
     /// See [`crate::AssetsClient::retrieve`].
     fn retrieve(options: AssetId) -> Result<Asset>;
+    /// See [`crate::AssetsClient::retrieve_by_external_id`].
+    fn retrieve_by_external_id(options: RetrieveByExternalId) -> Result<Asset>;
     /// See [`crate::AssetsClient::wait_for_decision`]. Blocks until the asset is decided or
     /// the timeout passes.
     fn wait_for_decision(options: WaitForDecision) -> Result<Asset>;
@@ -299,6 +301,8 @@ blocking_methods!(AssetsClient => assets {
     fn retry(options: AssetId) -> Result<Asset>;
     /// See [`crate::AssetsClient::decide`].
     fn decide(options: DecideAsset) -> Result<Asset>;
+    /// See [`crate::AssetsClient::request_review`].
+    fn request_review(options: RequestAssetReview) -> Result<AssetReviewRequest>;
     /// See [`crate::AssetsClient::remove_content`].
     fn remove_content(options: AssetId) -> Result<Asset>;
     /// See [`crate::AssetsClient::delete`].

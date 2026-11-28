@@ -80,6 +80,13 @@ pub async fn invoke(
         "assets.search" => output(client.assets().search(input(options)?).await),
         "assets.list" => output(client.assets().list(input(options)?).await),
         "assets.retrieve" => output(client.assets().retrieve(input(options)?).await),
+        "assets.retrieveByExternalId" => output(
+            client
+                .assets()
+                .retrieve_by_external_id(input(options)?)
+                .await,
+        ),
+        "assets.requestReview" => output(client.assets().request_review(input(options)?).await),
         "assets.update" => output(client.assets().update(input(options)?).await),
         "assets.retry" => output(client.assets().retry(input(options)?).await),
         "assets.decide" => output(client.assets().decide(input(options)?).await),
@@ -479,4 +486,32 @@ impl tracing::Subscriber for CapturedLogs {
     }
     fn enter(&self, _: &tracing::span::Id) {}
     fn exit(&self, _: &tracing::span::Id) {}
+}
+
+/// A step's `requestOptions` (the JavaScript names) as [`calmlens::RequestOptions`].
+pub fn request_options(options: &Value) -> calmlens::RequestOptions {
+    use std::time::Duration;
+    let mut built = calmlens::RequestOptions::new();
+    if let Some(timeout) = options["timeoutMs"].as_u64() {
+        built = built.timeout(Duration::from_millis(timeout));
+    }
+    if let Some(deadline) = options["deadlineMs"].as_u64() {
+        built = built.deadline(Duration::from_millis(deadline));
+    }
+    if let Some(retries) = options["maxRetries"].as_u64() {
+        built = built.max_retries(retries as u32);
+    }
+    if let Some(key) = options["idempotencyKey"].as_str() {
+        built = built.idempotency_key(key);
+    }
+    for (name, value) in options["headers"].as_object().into_iter().flatten() {
+        built = built.header(name, value.as_str().unwrap());
+    }
+    for (name, value) in options["extraQuery"].as_object().into_iter().flatten() {
+        built = built.query(name, value.as_str().unwrap());
+    }
+    for (name, value) in options["extraBody"].as_object().into_iter().flatten() {
+        built = built.body_field(name, value.clone());
+    }
+    built
 }

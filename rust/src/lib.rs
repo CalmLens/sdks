@@ -18,7 +18,8 @@
 //! - `rustls` (default): TLS through rustls, verifying certificates with the operating system's
 //!   trust store. `native-tls` uses the platform TLS library instead.
 //! - `blocking`: `blocking::ServerClient`, the same API without `async`.
-//! - `tracing`: a `tracing` event, with the target `calmlens`, for every HTTP attempt.
+//! - `tracing`: a `tracing` event, with the target `calmlens`, for every HTTP attempt: failed
+//!   attempts at `INFO`, or at `DEBUG` like the rest when an `on_attempt` hook reports them.
 //! - `testing`: `testing::MockServerClient`, an offline client for tests. Enable it in
 //!   `[dev-dependencies]` only.
 //!

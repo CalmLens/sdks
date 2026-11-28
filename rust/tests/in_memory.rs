@@ -508,8 +508,11 @@ async fn enqueued_events_fill_in_their_fields_and_join_the_feed() {
     event.asset_id = Some(asset.id.clone());
     let event = mock.enqueue_event(event);
     assert_eq!(event.project_id, "project-1");
-    // An event built without an actor is the mock API key's, which has no ID.
-    assert_eq!(event.actor, Actor::new(ActorType::ApiKey, None));
+    // An event built without an actor is the mock API key's.
+    assert_eq!(
+        event.actor,
+        Actor::new(ActorType::ApiKey, Some(MOCK_API_KEY_ID.into()))
+    );
     // After the asset's asset.uploaded: its text is still processing.
     assert_eq!(event.asset_sequence, Some(2));
     let page = mock
@@ -802,7 +805,7 @@ async fn iterating_presets_pages_oldest_first_and_fails_with_the_listing() {
 
     mock.fail_next_request(
         MockFailure::Api(ErrorCode::InternalError),
-        MockFailureOptions::new().operation("uploadPresets.iterate"),
+        MockFailureOptions::new().operation("upload_presets().iterate"),
     )
     .unwrap();
     let error = mock
@@ -1050,4 +1053,30 @@ async fn duplicate_external_ids_name_the_asset_holding_them() {
         .unwrap_err();
     assert_eq!(error.code(), &ErrorCode::DuplicateExternalId);
     assert_eq!(error.details()["assetId"], json!(holder.id));
+}
+
+#[tokio::test]
+async fn failures_name_operations_as_rust_calls_spell_them() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    // The JavaScript spelling is not a Rust method path.
+    let error = mock
+        .fail_next_request(
+            MockFailure::TransportError,
+            MockFailureOptions::new().operation("assets.retrieve"),
+        )
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::InvalidArgument);
+    mock.fail_next_request(
+        MockFailure::TransportError,
+        MockFailureOptions::new().operation("assets().retrieve"),
+    )
+    .unwrap();
+    // Another method's request passes; the retrieve takes the failure.
+    mock.folders().list(ListFolders::default()).await.unwrap();
+    let error = mock
+        .assets()
+        .retrieve(AssetId::new("asset-1"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::TransportError);
 }

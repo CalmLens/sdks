@@ -293,6 +293,9 @@ pub(crate) struct CallOptions {
     pub timeout_override: Option<Duration>,
     pub max_retries: u32,
     pub max_response_bytes: usize,
+    /// When the call's [`RequestOptions::deadline`](crate::RequestOptions::deadline) passes: no
+    /// attempt starts after it, an attempt's timeout ends at it and no retry waits up to it.
+    pub deadline_at: Option<tokio::time::Instant>,
 }
 
 const RETRYABLE_STATUSES: [u16; 5] = [429, 500, 502, 503, 504];
@@ -320,8 +323,25 @@ pub(crate) async fn execute(
     });
     let mut retry = 0;
     let path = crate::observe::redacted_path(request.url.path());
+    // Whether a retry after `delay` would still start before the call's deadline.
+    let starts_in_time = |delay: Duration| {
+        options
+            .deadline_at
+            .is_none_or(|deadline_at| transport.now() + delay < deadline_at)
+    };
     loop {
         let can_retry = retry < max_retries;
+        // The attempt's timeout ends at the call's deadline, if that comes first.
+        let remaining = options
+            .deadline_at
+            .map(|deadline_at| deadline_at.saturating_duration_since(transport.now()));
+        let timeout = match remaining {
+            Some(Duration::ZERO) => {
+                return Err(Error::new(ErrorCode::Timeout, "The call's deadline passed"))
+            }
+            Some(remaining) => Some(timeout.map_or(remaining, |timeout| timeout.min(remaining))),
+            None => timeout,
+        };
         let started = transport.now();
         let result = transport
             .exchange(request.attempt(), timeout, request.deadline)
@@ -370,6 +390,7 @@ pub(crate) async fn execute(
                 if !can_retry
                     || !RETRYABLE_STATUSES.contains(&exchange.status)
                     || delay > RETRY_AFTER_MAX
+                    || !starts_in_time(delay)
                 {
                     report(None, None);
                     return Ok(exchange);
@@ -389,7 +410,11 @@ pub(crate) async fn execute(
             }
         };
         let delay = failure.retry_after().unwrap_or_else(|| backoff(retry));
-        if !can_retry || delay > RETRY_AFTER_MAX || !failure.is_retryable() {
+        if !can_retry
+            || delay > RETRY_AFTER_MAX
+            || !failure.is_retryable()
+            || !starts_in_time(delay)
+        {
             report(None, Some(&failure));
             return Err(failure);
         }

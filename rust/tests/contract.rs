@@ -1205,6 +1205,45 @@ async fn collect<T: serde::Serialize>(
     Ok(serde_json::to_value(items).unwrap())
 }
 
+/// A scenario's `operation` (a JavaScript method path, such as `assets.uploadPart`) as the Rust
+/// mock's failure options name it: the method as a Rust call spells it (`assets().upload_part`).
+fn rust_operation(operation: &str) -> String {
+    fn snake(name: &str) -> String {
+        name.chars()
+            .flat_map(|c| match c.is_ascii_uppercase() {
+                true => vec!['_', c.to_ascii_lowercase()],
+                false => vec![c],
+            })
+            .collect()
+    }
+    match operation {
+        "assets.move" => "assets().move_asset".into(),
+        "folders.move" => "folders().move_folder".into(),
+        _ => match operation.split_once('.') {
+            Some((group, method)) => format!("{}().{}", snake(group), snake(method)),
+            None => snake(operation),
+        },
+    }
+}
+
+/// `mock.failNext` and `mock.failRequests` arguments as failure options.
+fn failure_options(args: &Value) -> testing::MockFailureOptions {
+    let mut options = testing::MockFailureOptions::new();
+    if let Some(operation) = args["operation"].as_str() {
+        options = options.operation(rust_operation(operation));
+    }
+    if let Some(times) = args["times"].as_u64() {
+        options = options.times(times as u32);
+    }
+    if let Some(details) = args["details"].as_object() {
+        options = options.details(details.clone());
+    }
+    if let Some(seconds) = args["retryAfter"].as_u64() {
+        options = options.retry_after(seconds as u32);
+    }
+    options
+}
+
 /// A scenario failure for `mock.failNext`.
 fn failure(name: &str) -> testing::MockFailure {
     match name {
@@ -1296,8 +1335,11 @@ fn recording_moderate(
     }
 }
 
+/// Runs a step: `mock.*` helpers on `mock`, client calls through `client` (the mock's client with
+/// the step's request options).
 async fn run_step(
     mock: &MockServerClient,
+    client: &ServerClient,
     operation: &str,
     args: Value,
     moderate_calls: &ModerateCalls,
@@ -1350,38 +1392,47 @@ async fn run_step(
         }
         "mock.failNext" => {
             let failure = failure(args["failure"].as_str().unwrap());
-            let mut options = testing::MockFailureOptions::new();
-            if let Some(operation) = args["operation"].as_str() {
-                options = options.operation(operation);
-            }
-            if let Some(details) = args["details"].as_object() {
-                options = options.details(details.clone());
-            }
-            if let Some(seconds) = args["retryAfter"].as_u64() {
-                options = options.retry_after(seconds as u32);
-            }
-            mock.fail_next_request(failure, options)?;
+            mock.fail_next_request(failure, failure_options(&args))?;
             Ok(Value::Null)
         }
-        "cdn.serve" => cdn_result(mock.cdn().serve(input(args)?).await?).await,
+        "mock.failRequests" => {
+            let failure = failure(args["failure"].as_str().unwrap());
+            mock.fail_requests(failure, failure_options(&args))?;
+            Ok(Value::Null)
+        }
+        "mock.clearFailures" => {
+            mock.clear_failures();
+            Ok(Value::Null)
+        }
+        "mock.serveUrl" => {
+            use base64::Engine;
+            let content = &args["content"];
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(content["base64"].as_str().unwrap())
+                .unwrap();
+            let served = testing::MockServedUrl::new(bytes, content["type"].as_str().unwrap());
+            mock.serve_url(args["url"].as_str().unwrap(), served)?;
+            Ok(Value::Null)
+        }
+        "cdn.serve" => cdn_result(client.cdn().serve(input(args)?).await?).await,
         "mock.fetchCdn" => cdn_result(mock.fetch_cdn(args["url"].as_str().unwrap()).await?).await,
         "assets.waitForDecision" => {
             let mut request = WaitForDecision::new(args["assetId"].as_str().unwrap());
             if let Some(timeout) = args["timeoutMs"].as_u64() {
                 request = request.timeout(Duration::from_millis(timeout));
             }
-            Ok(serde_json::to_value(mock.assets().wait_for_decision(request).await?).unwrap())
+            Ok(serde_json::to_value(client.assets().wait_for_decision(request).await?).unwrap())
         }
-        "ensureLens" => Ok(serde_json::to_value(mock.ensure_lens(input(args)?).await?).unwrap()),
+        "ensureLens" => Ok(serde_json::to_value(client.ensure_lens(input(args)?).await?).unwrap()),
         // The event is the helper's only argument, not an options object.
         "events.retrieveAsset" => {
             let event: Event = typed(args["event"].clone());
-            Ok(serde_json::to_value(mock.events().retrieve_asset(&event).await?).unwrap())
+            Ok(serde_json::to_value(client.events().retrieve_asset(&event).await?).unwrap())
         }
-        _ => match iterator(mock, operation, args.clone()) {
+        _ => match iterator(client, operation, args.clone()) {
             // Iterators yield every item (or, for events, every page) in order.
             Some(stream) => collect(stream?).await,
-            None => invoke(mock, operation, args).await,
+            None => invoke(client, operation, args).await,
         },
     }
 }
@@ -1437,11 +1488,18 @@ fn has_details(actual: &Map<String, Value>, wanted: &Value) -> bool {
 
 /// Steps a Rust type cannot express, so the type refuses what the scenario expects refused.
 fn step_refused_by_type(operation: &str, args: &Value) -> Option<&'static str> {
-    (operation == "assets.waitForDecision"
+    if operation == "assets.waitForDecision"
         && args
             .get("timeoutMs")
-            .is_some_and(|timeout| timeout.as_u64().is_none()))
-    .then_some("WaitForDecision::timeout is a Duration, which cannot be negative")
+            .is_some_and(|timeout| timeout.as_u64().is_none())
+    {
+        return Some("WaitForDecision::timeout is a Duration, which cannot be negative");
+    }
+    (operation == "mock.failNext"
+        && args
+            .get("times")
+            .is_some_and(|times| times.as_u64().is_none()))
+    .then_some("MockFailureOptions::times is a u32, which is a whole number and never negative")
 }
 
 async fn check_step(
@@ -1462,7 +1520,11 @@ async fn check_step(
     let empty = Value::Object(Map::new());
     let expect = resolve(step.get("expect").unwrap_or(&empty), saved);
     let sent = mock.requests().len();
-    let outcome = run_step(mock, operation, args, moderate_calls).await;
+    let client = match step.get("requestOptions") {
+        Some(options) => mock.with_options(common::request_options(options)),
+        None => mock.client(),
+    };
+    let outcome = run_step(mock, &client, operation, args, moderate_calls).await;
     if let Some(wanted) = expect.get("error") {
         let error = outcome.expect_err(&label);
         assert_eq!(
@@ -1698,6 +1760,8 @@ fn references() -> BTreeSet<&'static str> {
         "assets().batch" => ServerClient::assets, AssetsClient::batch;
         "assets().retry" => ServerClient::assets, AssetsClient::retry;
         "assets().decide" => ServerClient::assets, AssetsClient::decide;
+        "assets().retrieve_by_external_id" => ServerClient::assets, AssetsClient::retrieve_by_external_id;
+        "assets().request_review" => ServerClient::assets, AssetsClient::request_review;
         "assets().classify" => ServerClient::assets, AssetsClient::classify;
         "assets().update" => ServerClient::assets, AssetsClient::update;
         "assets().wait_for_decision" => ServerClient::assets, AssetsClient::wait_for_decision;
@@ -1732,6 +1796,9 @@ fn references() -> BTreeSet<&'static str> {
         "testing::MockDecision::new" => MockDecision::new;
         "complete_processing" => MockServerClient::complete_processing;
         "fail_next_request" => MockServerClient::fail_next_request;
+        "fail_requests" => MockServerClient::fail_requests;
+        "clear_failures" => MockServerClient::clear_failures;
+        "serve_url" => MockServerClient::serve_url;
         "decide" => MockServerClient::decide;
         "enqueue_event" => MockServerClient::enqueue_event;
         "testing::create_mock_api_key" => testing::create_mock_api_key;
@@ -1752,6 +1819,10 @@ fn values() -> BTreeMap<&'static str, String> {
         (
             "WEBHOOK_SIGNATURE_HEADER",
             calmlens::WEBHOOK_SIGNATURE_HEADER.to_owned(),
+        ),
+        (
+            "testing::MOCK_API_KEY_ID",
+            testing::MOCK_API_KEY_ID.to_owned(),
         ),
         (
             "ErrorCode::AssetNotFound",

@@ -255,7 +255,8 @@ impl ServerClientBuilder {
     /// record metrics. The event never holds the API key, tokens, signed URL grants or bodies.
     /// `CALMLENS_LOG=info` (failures and retries) or `debug` (every attempt) also writes these
     /// to standard error, and the `tracing` feature emits them as `tracing` events with the
-    /// target `calmlens`.
+    /// target `calmlens`: failed attempts at `INFO` without a hook, and every attempt at `DEBUG`
+    /// once a hook is set, so an application that logs from its hook doesn't log failures twice.
     pub fn on_attempt(
         mut self,
         hook: impl Fn(&crate::AttemptEvent) + Send + Sync + 'static,
@@ -422,6 +423,9 @@ pub struct ServerClient {
     timeout: Option<Duration>,
     max_retries: Option<u32>,
     request_options: Option<Arc<RequestOptions>>,
+    /// When the current call's [`RequestOptions::deadline`] passes, on the transport's clock,
+    /// once a call that sends several requests has started it.
+    deadline_at: Option<tokio::time::Instant>,
 }
 
 /// Options for the calls made through a [`ServerClient::with_options`] handle, such as
@@ -431,6 +435,13 @@ pub struct ServerClient {
 pub struct RequestOptions {
     /// The timeout of each attempt, replacing the client's `timeout` (and `upload_timeout`).
     pub timeout: Option<Duration>,
+    /// The deadline of each whole call made through the handle, from when the call starts:
+    /// every attempt, the waits between retries (`Retry-After` included), a multipart upload's
+    /// parts and [`AssetsClient::wait_for_decision`]'s checks. Once it passes, the call fails
+    /// with `sdk/timeout` and makes no further attempt; a retry whose wait would reach it isn't
+    /// made, so the last attempt's error is returned instead. An iterator's deadline covers each
+    /// page. It must be positive: a zero deadline fails each call with `sdk/invalid-argument`.
+    pub deadline: Option<Duration>,
     /// How many times to retry a repeatable request, replacing the client's `max_retries`.
     pub max_retries: Option<u32>,
     /// The `Idempotency-Key` of POST requests that have none of their own, which also makes them
@@ -458,6 +469,11 @@ impl RequestOptions {
     /// Sets the retry limit.
     pub fn max_retries(mut self, value: u32) -> Self {
         self.max_retries = Some(value);
+        self
+    }
+    /// Sets the deadline of each whole call.
+    pub fn deadline(mut self, value: Duration) -> Self {
+        self.deadline = Some(value);
         self
     }
     /// Sets the `Idempotency-Key`.
@@ -532,6 +548,7 @@ impl ServerClient {
             timeout: None,
             max_retries: None,
             request_options: None,
+            deadline_at: None,
         }
     }
     /// A handle whose calls, including uploads and CDN downloads, time out after `timeout`.
@@ -655,6 +672,9 @@ impl ServerClient {
     /// A response that does not return each definition's lens at its position fails with
     /// `sdk/invalid-response`.
     pub async fn ensure_lenses(&self, options: EnsureLenses) -> Result<Vec<Lens>> {
+        self.for_call()?.ensure_lenses_in_call(options).await
+    }
+    async fn ensure_lenses_in_call(&self, options: EnsureLenses) -> Result<Vec<Lens>> {
         if options.lenses.is_empty() {
             return Err(invalid_argument("At least one lens is required"));
         }
@@ -733,15 +753,49 @@ impl ServerClient {
             .collect())
     }
 
-    fn options(&self) -> CallOptions {
+    /// This handle's per-call settings. A call that has not started its deadline yet (one that
+    /// sends a single request) starts it now.
+    fn options(&self) -> Result<CallOptions> {
         let config = &self.inner.config;
-        CallOptions {
+        Ok(CallOptions {
             timeout: config.timeout,
             upload_timeout: config.upload_timeout,
             timeout_override: self.timeout,
             max_retries: self.max_retries.unwrap_or(config.max_retries),
             max_response_bytes: config.max_response_bytes,
+            deadline_at: match self.deadline_at {
+                Some(deadline_at) => Some(deadline_at),
+                None => self.start_deadline()?,
+            },
+        })
+    }
+    /// When a call starting now must end, from the handle's [`RequestOptions::deadline`]. A
+    /// deadline too large to add to the clock never passes.
+    fn start_deadline(&self) -> Result<Option<tokio::time::Instant>> {
+        let Some(deadline) = self
+            .request_options
+            .as_ref()
+            .and_then(|options| options.deadline)
+        else {
+            return Ok(None);
+        };
+        if deadline.is_zero() {
+            return Err(invalid_argument("deadline must be positive"));
         }
+        Ok(self.inner.transport.now().checked_add(deadline))
+    }
+    /// This handle for one call that sends several requests (a multipart upload, `ensure_lenses`'
+    /// batches, `wait_for_decision`'s checks): its deadline starts now, once, and a call made
+    /// within another keeps the earlier one.
+    fn for_call(&self) -> Result<Self> {
+        let deadline_at = match self.deadline_at {
+            Some(deadline_at) => Some(deadline_at),
+            None => self.start_deadline()?,
+        };
+        Ok(Self {
+            deadline_at,
+            ..self.clone()
+        })
     }
     fn project_path(&self, path: &str) -> Result<String> {
         Ok(format!(
@@ -852,7 +906,7 @@ impl ServerClient {
         &self,
         request: Prepared,
     ) -> Result<(u16, HeaderMap, Bytes, Option<String>)> {
-        let options = self.options();
+        let options = self.options()?;
         let request = self.with_request_options(request)?;
         let key = request
             .headers
@@ -1581,7 +1635,7 @@ impl AssetsClient<'_> {
     /// (`POST /projects/:projectId/assets?wait=false`), with classification status `queued`.
     /// Retries reuse one `Idempotency-Key`, so a retried upload never creates a second asset.
     pub async fn create(&self, options: SubmitAsset) -> Result<Asset> {
-        self.0.submit(options, false).await
+        self.0.for_call()?.submit(options, false).await
     }
     /// Uploads an asset and waits for its moderation decision.
     pub async fn classify(&self, options: SubmitAsset) -> Result<Asset> {
@@ -1596,7 +1650,7 @@ impl AssetsClient<'_> {
                 ));
             }
         }
-        self.0.submit(options, true).await
+        self.0.for_call()?.submit(options, true).await
     }
     /// Sends a later multipart part. Whether the final part waits for the decision was chosen
     /// when the upload started; `options.wait` overrides it.
@@ -1717,20 +1771,39 @@ impl AssetsClient<'_> {
             )
             .await
     }
+    /// Retrieves the project's asset that has this `external_id`, such as the one an
+    /// `asset/duplicate-external-id` error names in `details.assetId`. Fails with
+    /// `asset/not-found` when no asset in the project has it.
+    pub async fn retrieve_by_external_id(&self, options: RetrieveByExternalId) -> Result<Asset> {
+        let path = self.0.project_path(&format!(
+            "assets/by-external-id/{}",
+            id(&options.external_id)?
+        ))?;
+        self.0
+            .call(
+                self.0
+                    .prepare_for("assets.retrieveByExternalId", Method::GET, &path, &[])?,
+            )
+            .await
+    }
     /// Retrieves the asset until it is settled ([`Asset::is_decided`]: classification status
     /// `completed`, with its decision in `classification.moderation.decision`, or `failed`) and
     /// returns it. A `queued` or `processing` asset is still waiting, even when a reviewer has
     /// already decided it. It checks again after 0.5 seconds, waiting 1.5 times longer each time
     /// up to 2 seconds, and fails with `sdk/timeout` and details
     /// `{assetId, classificationStatus, moderationDecision}` when `options.timeout` (60 seconds by
-    /// default) passes before it is settled. Drop the future to stop waiting. Webhooks report
+    /// default) passes before it is settled, or at once when the next check would start after the
+    /// handle's [`RequestOptions::deadline`]. Drop the future to stop waiting. Webhooks report
     /// decisions without polling.
     pub async fn wait_for_decision(&self, options: WaitForDecision) -> Result<Asset> {
         let timeout = options.timeout.unwrap_or(DEFAULT_DECISION_TIMEOUT);
         let options_asset_id = options.asset_id;
         let asset_id = AssetId::new(options_asset_id.clone());
+        // Every check is a retrieve within this call's deadline.
+        let client = self.0.for_call()?;
+        let assets = AssetsClient(&client);
         // A timeout too large to add to the clock never runs out.
-        let transport = &self.0.inner.transport;
+        let transport = &client.inner.transport;
         let deadline = transport.now().checked_add(timeout);
         let mut delay = DECISION_POLL_FIRST_INTERVAL;
         let mut details = serde_json::Map::new();
@@ -1740,7 +1813,7 @@ impl AssetsClient<'_> {
         let remaining =
             || deadline.map(|deadline| deadline.saturating_duration_since(transport.now()));
         loop {
-            let request = self.retrieve(asset_id.clone());
+            let request = assets.retrieve(asset_id.clone());
             let result = match remaining() {
                 Some(Duration::ZERO) if !timeout.is_zero() => break,
                 Some(left) if !timeout.is_zero() => match tokio::time::timeout(left, request).await
@@ -1769,9 +1842,15 @@ impl AssetsClient<'_> {
             if remaining == Some(Duration::ZERO) {
                 break;
             }
-            transport
-                .sleep(remaining.map_or(delay, |remaining| remaining.min(delay)))
-                .await;
+            let wait = remaining.map_or(delay, |remaining| remaining.min(delay));
+            // The next check must start before the call's deadline, too.
+            if client
+                .deadline_at
+                .is_some_and(|deadline_at| transport.now() + wait >= deadline_at)
+            {
+                break;
+            }
+            transport.sleep(wait).await;
             delay = delay
                 .mul_f64(DECISION_POLL_INTERVAL_FACTOR)
                 .min(DECISION_POLL_MAX_INTERVAL);
@@ -1811,6 +1890,22 @@ impl AssetsClient<'_> {
         let request = self
             .0
             .prepare_for("assets.decide", Method::POST, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+    /// Sends an asset to the project's human review queue, such as when one of your app's users
+    /// reports it, with an optional note reviewers see. It doesn't change how the asset is
+    /// delivered: a reviewer's decision does. Returns the review: a new one (HTTP 201, reason
+    /// `reported`, sending `asset.review-requested`), or the one already waiting for the asset
+    /// (HTTP 200), unchanged; [`AssetReviewRequest::last_response`] has the status. Fails with
+    /// `asset/not-reviewable` (`details.reason`: `child-asset`, `not-moderated` or
+    /// `content-unavailable`) and `asset/held`. Retried only with a
+    /// [`RequestOptions::idempotency_key`](crate::RequestOptions::idempotency_key).
+    pub async fn request_review(&self, options: RequestAssetReview) -> Result<AssetReviewRequest> {
+        let path = format!("/assets/{}/review-requests", id(&options.asset_id)?);
+        let request = self
+            .0
+            .prepare_for("assets.requestReview", Method::POST, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
     }
@@ -3049,7 +3144,7 @@ impl CdnClient<'_> {
             http::header::ACCEPT,
             HeaderValue::from_static("application/json"),
         );
-        let options = self.0.options();
+        let options = self.0.options()?;
         let exchange = execute(
             &self.0.inner.transport,
             request,
@@ -3109,7 +3204,7 @@ impl CdnClient<'_> {
         let exchange: Exchange = execute(
             &self.0.inner.transport,
             request,
-            self.0.options(),
+            self.0.options()?,
             false,
             &self.0.inner.config.observer,
         )

@@ -2029,6 +2029,150 @@ impl DecideAsset {
     }
 }
 
+/// Options for [`AssetsClient::retrieve_by_external_id`](crate::AssetsClient::retrieve_by_external_id).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RetrieveByExternalId {
+    /// The `external_id` the asset was uploaded or updated with.
+    pub external_id: String,
+}
+impl RetrieveByExternalId {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            external_id: Default::default(),
+        }
+    }
+}
+impl RetrieveByExternalId {
+    /// Identifies the project's asset with external ID `external_id`.
+    pub fn new(external_id: impl Into<String>) -> Self {
+        Self {
+            external_id: external_id.into(),
+        }
+    }
+}
+impl From<&str> for RetrieveByExternalId {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for RetrieveByExternalId {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<&String> for RetrieveByExternalId {
+    fn from(value: &String) -> Self {
+        Self::new(value)
+    }
+}
+
+/// Options for [`AssetsClient::request_review`](crate::AssetsClient::request_review): the asset,
+/// and an optional note reviewers see.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RequestAssetReview {
+    /// The asset ID.
+    #[serde(skip_serializing)]
+    pub asset_id: String,
+    /// What reviewers should know, such as why a user reported the asset: 1 to 1499 characters
+    /// after trimming.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+impl RequestAssetReview {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            asset_id: Default::default(),
+            note: Default::default(),
+        }
+    }
+}
+impl RequestAssetReview {
+    /// Sends asset `asset_id` to the human review queue, with no note.
+    pub fn new(asset_id: impl Into<String>) -> Self {
+        Self {
+            asset_id: asset_id.into(),
+            note: None,
+        }
+    }
+    /// What reviewers should know, such as why a user reported the asset.
+    pub fn note(mut self, value: impl Into<String>) -> Self {
+        self.note = Some(value.into());
+        self
+    }
+}
+
+string_enum! {
+    /// Whether a review in the human review queue is still waiting.
+    AssetReviewRequestStatus {
+        /// Waiting for a reviewer.
+        Pending = "pending",
+        /// A reviewer has decided.
+        Completed = "completed",
+    }
+}
+
+/// A review in the project's human review queue, as
+/// [`AssetsClient::request_review`](crate::AssetsClient::request_review) returns it: a new one
+/// (HTTP 201) or the one already waiting for the asset (HTTP 200), which
+/// [`last_response`](Self::last_response) tells apart.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AssetReviewRequest {
+    /// The review ID (`rev_…`).
+    pub id: String,
+    /// The asset under review.
+    pub asset_id: String,
+    /// Why the asset joined the queue: `reported` for a request, or `sampled` or `uncertain`
+    /// for a review its decision left waiting.
+    pub reason: PendingReviewReason,
+    /// `pending` until a reviewer decides.
+    pub status: AssetReviewRequestStatus,
+    /// The request's note, trimmed; `None` without one.
+    #[serde(default)]
+    pub note: Option<String>,
+    /// When the asset joined the queue, in Unix milliseconds.
+    pub created_at: i64,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<AssetReviewRequest, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+impl AssetReviewRequest {
+    /// The HTTP response this result came from (status, request ID and headers), or `None`
+    /// for one decoded or built by hand.
+    pub fn last_response(&self) -> Option<&LastResponse> {
+        self.last_response.0.as_deref()
+    }
+}
+impl Responded for AssetReviewRequest {
+    fn set_last_response(&mut self, response: LastResponse) {
+        self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
+    }
+}
+
 /// Moves an asset to a folder, or to the project root with `folder_id: None`.
 #[cfg_attr(
     feature = "strict-contract",
@@ -3322,6 +3466,8 @@ string_enum! {
         Sampled = "sampled",
         /// The classification was uncertain.
         Uncertain = "uncertain",
+        /// The asset was reported with [`AssetsClient::request_review`](crate::AssetsClient::request_review).
+        Reported = "reported",
     }
 }
 
@@ -3336,7 +3482,7 @@ string_enum! {
 pub struct AssetPendingReview {
     /// When the asset joined the queue, in Unix milliseconds.
     pub requested_at: i64,
-    /// `sampled` or `uncertain`.
+    /// `sampled`, `uncertain` or `reported`.
     pub reason: PendingReviewReason,
     /// The categories that made the decision uncertain; empty for a sampled decision.
     #[serde(default)]

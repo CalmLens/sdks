@@ -80,13 +80,17 @@ pub enum MockFailure {
     Api(ErrorCode),
 }
 
-/// Which request [`MockServerClient::fail_next_request`](super::MockServerClient::fail_next_request)
-/// fails, and the details of an API error.
+/// Which requests [`MockServerClient::fail_next_request`](super::MockServerClient::fail_next_request)
+/// and [`fail_requests`](super::MockServerClient::fail_requests) fail, how many, and the details
+/// of an API error.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct MockFailureOptions {
-    /// Fail the next request of this operation rather than the next request.
+    /// Fail requests of this client method only, named as a call spells it, such as
+    /// `assets().create`.
     pub operation: Option<String>,
+    /// How many requests `fail_next_request` fails, at least 1; 1 when `None`.
+    pub times: Option<u32>,
     /// The API error's `details`.
     pub details: Option<Map<String, Value>>,
     /// The API error's `Retry-After` header, in seconds.
@@ -97,10 +101,15 @@ impl MockFailureOptions {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Fails the next request of `operation`: the JavaScript SDK's method path, such as
-    /// `assets.create`, `assets.uploadPart` or `cdn.serve`.
+    /// Fails only requests of `operation`: the client method as a call spells it, such as
+    /// `assets().create`, `assets().upload_part`, `cdn().serve` or `ensure_lenses`.
     pub fn operation(mut self, operation: impl Into<String>) -> Self {
         self.operation = Some(operation.into());
+        self
+    }
+    /// Fails the next `times` matching requests rather than one (at least 1).
+    pub fn times(mut self, times: u32) -> Self {
+        self.times = Some(times);
         self
     }
     /// The API error's `details`, such as `{"reason": "spend-limit"}`.
@@ -115,86 +124,122 @@ impl MockFailureOptions {
     }
 }
 
-/// A failure queued by `fail_next_request`.
+/// The content a URL answers with when a URL upload fetches it, for
+/// [`MockServerClient::serve_url`](super::MockServerClient::serve_url).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct MockServedUrl {
+    /// The bytes the URL answers with.
+    pub content: Vec<u8>,
+    /// The `Content-Type` it answers with, such as `image/png`.
+    pub content_type: String,
+}
+impl MockServedUrl {
+    /// `content` (bytes, or text as UTF-8) served as `content_type`.
+    pub fn new(content: impl Into<Vec<u8>>, content_type: impl Into<String>) -> Self {
+        Self {
+            content: content.into(),
+            content_type: content_type.into(),
+        }
+    }
+}
+
+/// A failure queued by `fail_next_request` or `fail_requests`.
 pub(super) struct QueuedFailure {
     pub(super) failure: MockFailure,
     pub(super) options: MockFailureOptions,
+    /// How many more requests it fails; `None` fails every one until `clear_failures`.
+    pub(super) remaining: Option<u32>,
 }
 
+/// The operations the API runs under an `Idempotency-Key` (`idempotent` in its request
+/// definitions): a repeat with the same key replays the first response. Others ignore the header.
+const IDEMPOTENT_OPERATIONS: [&str; 7] = [
+    "assets().create",
+    "assets().classify",
+    "text().classify",
+    "assets().upload_part",
+    "assets().decide",
+    "assets().request_review",
+    "hash_lists().add_entry",
+];
+
 /// The operation names [`MockServerClient::fail_next_request`](super::MockServerClient::fail_next_request)
-/// takes: the JavaScript SDK's method paths.
-pub(super) const OPERATIONS: [&str; 71] = [
-    "assets.create",
-    "assets.classify",
-    "text.classify",
-    "assets.uploadPart",
-    "assets.list",
-    "assets.iterate",
-    "assets.search",
-    "assets.retrieve",
-    "assets.waitForDecision",
-    "assets.update",
-    "assets.delete",
-    "assets.listChildren",
-    "assets.iterateChildren",
-    "assets.listTimeline",
-    "assets.iterateTimeline",
-    "assets.removeContent",
-    "assets.retry",
-    "assets.move",
-    "assets.decide",
-    "assets.batch",
-    "folders.list",
-    "folders.iterate",
-    "folders.create",
-    "folders.retrieve",
-    "folders.update",
-    "folders.delete",
-    "folders.move",
-    "hashLists.list",
-    "hashLists.iterate",
-    "hashLists.retrieve",
-    "hashLists.create",
-    "hashLists.update",
-    "hashLists.delete",
-    "hashLists.listEntries",
-    "hashLists.iterateEntries",
-    "hashLists.addEntry",
-    "hashLists.removeEntry",
-    "policies.list",
-    "policies.iterate",
-    "policies.retrieve",
-    "policies.create",
-    "policies.update",
-    "policies.reset",
-    "policies.upgrade",
-    "policies.setAutomaticUpdates",
-    "policies.delete",
-    "policies.retrieveAssigned",
-    "policies.assign",
-    "lenses.list",
-    "lenses.iterate",
-    "lenses.create",
-    "lenses.retrieve",
-    "lenses.update",
-    "lenses.delete",
-    "uploadPresets.list",
-    "uploadPresets.iterate",
-    "uploadPresets.ensure",
-    "uploadPresets.delete",
-    "projectSettings.get",
-    "projectSettings.update",
-    "metadataFields.list",
-    "metadataFields.ensure",
-    "metadataFields.delete",
-    "events.list",
-    "events.pages",
-    "events.retrieveAsset",
-    "ensureLens",
-    "ensureLenses",
-    "cdn.serve",
-    "cdn.getAssetInfo",
-    "cdn.signAssetUrl",
+/// takes: the client's method paths, as a call spells them (`assets().create`, `ensure_lenses`).
+pub(super) const OPERATIONS: [&str; 73] = [
+    "assets().create",
+    "assets().classify",
+    "text().classify",
+    "assets().upload_part",
+    "assets().list",
+    "assets().iterate",
+    "assets().search",
+    "assets().retrieve",
+    "assets().retrieve_by_external_id",
+    "assets().wait_for_decision",
+    "assets().update",
+    "assets().delete",
+    "assets().list_children",
+    "assets().iterate_children",
+    "assets().list_timeline",
+    "assets().iterate_timeline",
+    "assets().remove_content",
+    "assets().retry",
+    "assets().move_asset",
+    "assets().decide",
+    "assets().request_review",
+    "assets().batch",
+    "folders().list",
+    "folders().iterate",
+    "folders().create",
+    "folders().retrieve",
+    "folders().update",
+    "folders().delete",
+    "folders().move_folder",
+    "hash_lists().list",
+    "hash_lists().iterate",
+    "hash_lists().retrieve",
+    "hash_lists().create",
+    "hash_lists().update",
+    "hash_lists().delete",
+    "hash_lists().list_entries",
+    "hash_lists().iterate_entries",
+    "hash_lists().add_entry",
+    "hash_lists().remove_entry",
+    "policies().list",
+    "policies().iterate",
+    "policies().retrieve",
+    "policies().create",
+    "policies().update",
+    "policies().reset",
+    "policies().upgrade",
+    "policies().set_automatic_updates",
+    "policies().delete",
+    "policies().retrieve_assigned",
+    "policies().assign",
+    "lenses().list",
+    "lenses().iterate",
+    "lenses().create",
+    "lenses().retrieve",
+    "lenses().update",
+    "lenses().delete",
+    "upload_presets().list",
+    "upload_presets().iterate",
+    "upload_presets().ensure",
+    "upload_presets().delete",
+    "project_settings().get",
+    "project_settings().update",
+    "metadata_fields().list",
+    "metadata_fields().ensure",
+    "metadata_fields().delete",
+    "events().list",
+    "events().pages",
+    "events().retrieve_asset",
+    "ensure_lens",
+    "ensure_lenses",
+    "cdn().serve",
+    "cdn().get_asset_info",
+    "cdn().sign_asset_url",
 ];
 
 /// Options for [`MockServerClient::in_memory`](super::MockServerClient::in_memory).
@@ -580,7 +625,15 @@ fn url_asset_type(url: &str) -> &'static str {
 }
 
 fn asset_type(mime: &str) -> &'static str {
-    if mime.starts_with("image/") {
+    let mime = mime
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    if mime == "text/html" || mime == "application/xhtml+xml" {
+        "website"
+    } else if mime.starts_with("image/") {
         "image"
     } else if mime.starts_with("video/") {
         "video"
@@ -595,6 +648,10 @@ fn asset_type(mime: &str) -> &'static str {
     }
 }
 const MIB: u64 = 1024 * 1024;
+/// Entries with a lower PDQ quality never match (HashList.ts, `HASH_MATCH_MIN_QUALITY`).
+const HASH_MATCH_MIN_QUALITY: f64 = 50.0;
+/// The most hash matches an asset records (HashList.ts).
+const MAX_RECORDED_HASH_MATCHES: usize = 10;
 /// Like the API: image uploads in parts total at most 20 MiB, at any size below that.
 fn image_size_error(kind: &str, size: u64, _is_final: bool) -> Option<ErrorCode> {
     (kind == "image" && size > MAX_IMAGE_PARTS_BYTES).then_some(ErrorCode::UploadTooLarge)
@@ -644,6 +701,13 @@ pub(super) struct Backend {
     /// The processing options each asset was uploaded with, which the API keeps but doesn't
     /// return.
     processing_options: HashMap<String, Value>,
+    /// The review the queue holds for each asset waiting for one, by asset ID.
+    pending_reviews: HashMap<String, Value>,
+    /// Whether the request being answered queued a new review (201 rather than 200).
+    created_review: bool,
+    /// The content each URL [`serve_url`](super::MockServerClient::serve_url) registered
+    /// answers with, by its parsed URL.
+    served_urls: HashMap<String, MockServedUrl>,
 }
 
 fn text(value: &Value) -> &str {
@@ -841,9 +905,14 @@ const SPREADSHEET_MIME_TYPES: [&str; 4] = [
     "application/vnd.oasis.opendocument.spreadsheet",
 ];
 
-/// The actor of events the mock's API key causes: mock keys have no ID.
+/// The ID of every mock API key: the `id` of the `actor` of the events its requests record and
+/// of the `decided_by` of its [`decide`](crate::AssetsClient::decide) reviews, where CalmLens
+/// gives your key's own ID.
+pub const MOCK_API_KEY_ID: &str = "key_mock0000000000000000";
+
+/// The actor of events and reviews the mock's API key causes.
 fn api_key_actor() -> Value {
-    json!({"type": "api-key", "id": null})
+    json!({"type": "api-key", "id": MOCK_API_KEY_ID})
 }
 /// The actor of a reviewer's decision through [`MockServerClient::decide`](super::MockServerClient::decide).
 fn reviewer_actor() -> Value {
@@ -1029,6 +1098,9 @@ impl Backend {
             configuration: configuration::Configuration::default(),
             asset_sequences: HashMap::new(),
             processing_options: HashMap::new(),
+            pending_reviews: HashMap::new(),
+            created_review: false,
+            served_urls: HashMap::new(),
         }
     }
     /// The `assetSequence` of the next event about `asset_id`, like the API: 1 for its first
@@ -1110,9 +1182,9 @@ impl Backend {
             .as_array_mut()
             .expect("array")
             .push(json!({
-                // Either way the review is the mock API key's, which has no ID.
+                // Either way the review is the mock API key's.
                 "id": review_id, "decision": decision, "note": note,
-                "decidedBy": {"type": "api-key", "id": null}, "reviewedAt": now,
+                "decidedBy": api_key_actor(), "reviewedAt": now,
                 "applied": true,
             }));
         let asset = asset.clone();
@@ -1202,6 +1274,125 @@ impl Backend {
             ));
         }
         Ok(self.record_review(id, decision, note.into()))
+    }
+
+    /// Answers `GET /projects/:projectId/assets/by-external-id/:externalId`: the project's asset
+    /// with exactly that external ID.
+    fn find_by_external_id(&self, external_id: &str) -> Outcome<Value> {
+        self.storage
+            .assets
+            .values()
+            .find(|asset| {
+                asset["projectId"] == self.options.project_id && asset["externalId"] == external_id
+            })
+            .cloned()
+            .ok_or_else(|| fail(ErrorCode::AssetNotFound, "Asset not found"))
+    }
+
+    /// The review the queue holds for `asset`, or `None` when none is waiting. A review a
+    /// decision left waiting (`pendingReview`) gets its ID the first time it is read.
+    fn pending_review_of(&mut self, asset: &Value) -> Option<Value> {
+        let id = text(&asset["id"]).to_owned();
+        let pending = &asset["classification"]["moderation"]["pendingReview"];
+        if !pending.is_object() {
+            self.pending_reviews.remove(&id);
+            return None;
+        }
+        if !self.pending_reviews.contains_key(&id) {
+            let review = json!({
+                "id": self.create_id("rev"), "assetId": id, "reason": pending["reason"],
+                "status": "pending", "note": null, "createdAt": pending["requestedAt"],
+            });
+            self.pending_reviews.insert(id.clone(), review);
+        }
+        self.pending_reviews.get(&id).cloned()
+    }
+
+    /// Answers `POST /assets/:assetId/review-requests` like the API: the note is checked first
+    /// (trimmed, 1 to 1499 characters), then the asset must exist, a held asset is `asset/held`,
+    /// and a child asset, one not yet decided and one whose content is gone are
+    /// `asset/not-reviewable` with that `reason`. A review already waiting is returned unchanged
+    /// (200); otherwise a `reported` review joins the queue (201), the asset's `pendingReview`
+    /// is set and `asset.review-requested` is recorded with the API key as its actor.
+    fn request_review(&mut self, id: &str, body: Map<String, Value>, now: u64) -> Outcome<Value> {
+        let note = match body.get("note") {
+            None => None,
+            Some(Value::String(note)) => Some(note.trim().to_owned()),
+            Some(_) => return Err(validation("invalid-type", "note")),
+        };
+        if note.as_deref().is_some_and(str::is_empty) {
+            return Err(validation("too-small", "note"));
+        }
+        // JavaScript counts string length in UTF-16 code units.
+        if note
+            .as_deref()
+            .is_some_and(|note| note.encode_utf16().count() > 1499)
+        {
+            return Err(validation("too-big", "note"));
+        }
+        let asset = self
+            .owned(&self.storage.assets, id)
+            .ok_or_else(|| fail(ErrorCode::AssetNotFound, "Asset not found"))?
+            .clone();
+        if !asset["content"]["safetyHold"].is_null() {
+            let mut failure = fail(ErrorCode::AssetHeld, "The asset is held");
+            failure.details = json!({"hold": "safety"});
+            return Err(failure);
+        }
+        let moderation = &asset["classification"]["moderation"];
+        let decision = moderation["decision"].clone();
+        let reason = if asset["parentId"].is_string() {
+            Some("child-asset")
+        } else if asset["upload"]["status"] == "uploading"
+            || asset["classification"]["status"] != "completed"
+            || decision.is_null()
+        {
+            Some("not-moderated")
+        } else if decision == "purged" || asset["content"]["status"] == "removed" {
+            Some("content-unavailable")
+        } else {
+            None
+        };
+        if let Some(reason) = reason {
+            let mut failure = fail(
+                ErrorCode::AssetNotReviewable,
+                "The human review queue can't take this asset",
+            );
+            failure.details = json!({ "reason": reason });
+            return Err(failure);
+        }
+        if let Some(waiting) = self.pending_review_of(&asset) {
+            return Ok(waiting);
+        }
+        let review = json!({
+            "id": self.create_id("rev"), "assetId": id, "reason": "reported",
+            "status": "pending", "note": note, "createdAt": now,
+        });
+        self.pending_reviews.insert(id.to_owned(), review.clone());
+        self.created_review = true;
+        let stored = self.storage.assets.get_mut(id).expect("stored asset");
+        stored["classification"]["moderation"]["pendingReview"] =
+            json!({"requestedAt": now, "reason": "reported", "uncertainCategories": []});
+        let stored = stored.clone();
+        let mut facts = vec![
+            asset_name_fact(&stored),
+            json!({"key": "asset-type", "value": stored["type"]}),
+            json!({"key": "review-id", "value": review["id"]}),
+            json!({"key": "automated-status", "value": decision}),
+            json!({"key": "review-reason", "value": "reported"}),
+            json!({"key": "uncertain-categories", "value": []}),
+        ];
+        if let Some(note) = note {
+            facts.push(json!({"key": "note", "value": note}));
+        }
+        self.push_event(
+            "asset.review-requested",
+            "low",
+            &stored,
+            api_key_actor(),
+            facts.into(),
+        );
+        Ok(review)
     }
 
     /// Adds an event `actor` caused to the feed, as the API records it.
@@ -1379,7 +1570,11 @@ impl Backend {
         }
         let content_type = header(headers, "content-type");
         let is_json = content_type == "application/json";
-        let raw_key = headers.get("idempotency-key");
+        let operation = self.operation(method, url, headers, raw);
+        // Only the API's idempotent endpoints read the header; others ignore it entirely.
+        let raw_key = headers.get("idempotency-key").filter(|_| {
+            operation.is_some_and(|operation| IDEMPOTENT_OPERATIONS.contains(&operation))
+        });
         // A key that is not ASCII text reads as invalid, not as missing. HTTP stacks trim header
         // values, so the API sees the key without surrounding whitespace.
         let key = raw_key.map_or("", |value| {
@@ -1440,15 +1635,20 @@ impl Backend {
         };
         // Like the API: a new folder, hash list, entry or policy is 201 Created, a queued batch 202
         // Accepted. Adding a hash a list already holds returns the entry with 200.
-        let operation = self.operation(method, url, headers, raw);
         let entries = self.storage.hash_list_entries.len();
+        self.created_review = false;
         let outcome = self.dispatch(method, &parts, &query, body, raw, headers);
         let status = match operation {
-            Some("folders.create" | "hashLists.create" | "policies.create" | "lenses.create") => {
-                201
-            }
-            Some("hashLists.addEntry") if self.storage.hash_list_entries.len() > entries => 201,
-            Some("assets.batch") => 202,
+            Some(
+                "folders().create"
+                | "hash_lists().create"
+                | "policies().create"
+                | "lenses().create",
+            ) => 201,
+            Some("hash_lists().add_entry") if self.storage.hash_list_entries.len() > entries => 201,
+            // A new review; the one already waiting is 200.
+            Some("assets().request_review") if self.created_review => 201,
+            Some("assets().batch") => 202,
             _ => 200,
         };
         match outcome {
@@ -1509,6 +1709,9 @@ impl Backend {
                         self.page(q, &scope, |_| true)
                     }
                     ("GET", "assets/search") => self.search(q),
+                    ("GET", _) if matches!(route, [assets, by, _] if assets == "assets" && by == "by-external-id") => {
+                        self.find_by_external_id(&route[2])
+                    }
                     ("GET", _) if matches!(route, [assets, _, timeline] if assets == "assets" && timeline == "timeline") =>
                     {
                         let asset = self
@@ -1545,6 +1748,11 @@ impl Backend {
                 if scope == "assets" && method == "POST" && suffix == "decision" =>
             {
                 self.decide_asset(id, body)
+            }
+            [scope, id, suffix]
+                if scope == "assets" && method == "POST" && suffix == "review-requests" =>
+            {
+                self.request_review(id, body, now)
             }
             [scope, id, suffix @ ..] if scope == "assets" => {
                 self.asset_route(method, id, &suffix.join("/"), body, q, raw, now)
@@ -1643,6 +1851,10 @@ impl Backend {
     /// its upload turned on.
     fn apply_decision(&mut self, asset: &mut Value, decision: &MockDecision, now: u64) {
         let status = decision.status().as_str();
+        // Read before the outcome removes content kept only for processing.
+        let image = (asset["type"] == "image")
+            .then(|| self.stored_bytes(asset))
+            .flatten();
         apply_outcome(asset, &mut self.storage.content, status, "policy", now);
         if let Some(report) = decision.report(now) {
             let moderation = &mut asset["classification"]["moderation"];
@@ -1652,6 +1864,9 @@ impl Backend {
         }
         if asset["type"] != "image" || asset["classification"]["status"] != "completed" {
             return;
+        }
+        if let Some(image) = image {
+            self.match_hash_lists(asset, &image);
         }
         let features = self
             .processing_options
@@ -1694,6 +1909,73 @@ impl Backend {
             }
             classification["faceDetection"] = json!({"status": "evaluated", "faces": faces});
         }
+    }
+
+    /// An asset's stored content, its parts in order, or `None` once it is removed.
+    fn stored_bytes(&self, asset: &Value) -> Option<Vec<u8>> {
+        if asset["content"]["status"] == "removed" {
+            return None;
+        }
+        let stored = self.storage.content.get(text(&asset["id"]))?;
+        Some(stored.parts.values().flatten().copied().collect())
+    }
+
+    /// Gives a decided image its hash and the project's hash list matches, as the API records
+    /// them. The mock computes no PDQ hash: an image's `content.perceptualHash` is the SHA-256
+    /// of its bytes in lowercase hex, with quality 100, so an entry matches an image whose bytes
+    /// equal those it was taken from, at distance 0. Entries below quality 50 never match. Each
+    /// match takes its list's action, blocking matches first, at most 10; a block raises an
+    /// allowed, limited or age-restricted decision to `blocked` with `source: "hash-list"`, and a
+    /// flag only records the match.
+    fn match_hash_lists(&self, asset: &mut Value, bytes: &[u8]) {
+        use sha2::Digest;
+        let hash: String = sha2::Sha256::digest(bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        asset["content"]["perceptualHash"] = hash.as_str().into();
+        asset["content"]["perceptualHashQuality"] = 100.into();
+        let mut matches: Vec<Value> = self
+            .storage
+            .hash_list_entries
+            .iter()
+            .filter(|entry| {
+                entry["hash"] == hash.as_str()
+                    && entry["quality"]
+                        .as_f64()
+                        .is_none_or(|quality| quality >= HASH_MATCH_MIN_QUALITY)
+            })
+            .filter_map(|entry| {
+                let list = self
+                    .own_hash_lists()
+                    .find(|list| list["id"] == entry["hashListId"])?;
+                Some(json!({
+                    "source": "hash-list", "hashListId": entry["hashListId"],
+                    "hashListEntryId": entry["id"], "distance": 0, "action": list["action"],
+                }))
+            })
+            .collect();
+        // A stable sort: blocking matches first, each kind in the order its entries were added.
+        matches.sort_by_key(|found| found["action"] != "block");
+        matches.truncate(MAX_RECORDED_HASH_MATCHES);
+        if matches.is_empty() {
+            return;
+        }
+        let moderation = &mut asset["classification"]["moderation"];
+        let raised = matches.iter().any(|found| found["action"] == "block")
+            && matches!(
+                text(&moderation["decision"]),
+                "allowed" | "limited" | "age-restricted"
+            );
+        if raised {
+            moderation["decision"] = "blocked".into();
+            moderation["automatedStatus"] = "blocked".into();
+            moderation["source"] = "hash-list".into();
+        }
+        if !moderation["raw"].is_object() {
+            moderation["raw"] = json!({});
+        }
+        moderation["raw"]["hashMatches"] = matches.into();
     }
 
     /// Stores a processing asset's `decision` and records its events; a `pending` decision
@@ -1796,15 +2078,20 @@ impl Backend {
             }
             _ => {
                 let flagged = decision.flagged_categories();
+                // A hash list match can block what the decision allowed.
+                let status = match asset["classification"]["moderation"]["decision"].as_str() {
+                    Some(decided) => decided.to_owned(),
+                    None => status.as_str().to_owned(),
+                };
                 let facts = json!([
                     {"key": "flagged-categories", "value": flagged},
-                    {"key": "moderation-status", "value": status.as_str()},
+                    {"key": "moderation-status", "value": status},
                     {"key": "asset-type", "value": asset["type"]},
                     asset_name_fact(asset),
                 ]);
                 self.push_event("asset.classified", "low", asset, automated_actor(), facts);
                 // Like the event catalog: only allowing and limiting are low severity.
-                let severity = if matches!(status, MockOutcome::Allowed | MockOutcome::Limited) {
+                let severity = if matches!(status.as_str(), "allowed" | "limited") {
                     "low"
                 } else {
                     "high"
@@ -1816,6 +2103,33 @@ impl Backend {
                 ]);
                 let event_type = format!("asset.{status}");
                 self.push_event(&event_type, severity, asset, automated_actor(), facts);
+                // Like the API: the closest match, after the decision.
+                let found = &asset["classification"]["moderation"]["raw"]["hashMatches"][0];
+                if found.is_object() {
+                    let list_id = text(&found["hashListId"]);
+                    let name = self
+                        .own_hash_lists()
+                        .find(|list| list["id"] == list_id)
+                        .map_or(Value::from(""), |list| list["name"].clone());
+                    let facts = json!([
+                        {"key": "hash-list-id", "value": list_id},
+                        {
+                            "key": "hash-list-name", "value": name,
+                            "url": format!("https://calmlens.com/go/hash-list/{}", crate::client::id(list_id).unwrap_or_default()),
+                        },
+                        {"key": "distance", "value": found["distance"]},
+                        {"key": "match-action", "value": found["action"]},
+                        {"key": "asset-type", "value": asset["type"]},
+                        asset_name_fact(asset),
+                    ]);
+                    self.push_event(
+                        "asset.hash-matched",
+                        "high",
+                        asset,
+                        automated_actor(),
+                        facts,
+                    );
+                }
             }
         }
     }
@@ -2355,10 +2669,22 @@ impl Backend {
                 }
             }
         }
+        // A URL upload fetches the URL: a served URL's content is stored and typed by its content
+        // type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
+        let url = options.get("url").map(|url| text(url).to_owned());
+        let served = url.as_deref().and_then(|url| self.served_content(url));
+        let fetched = served
+            .clone()
+            .filter(|served| asset_type(&served.content_type) != "website");
+        let (mime, bytes) = match &fetched {
+            Some(fetched) => (fetched.content_type.clone(), fetched.content.clone()),
+            None => (mime, bytes),
+        };
         let mime = mime.as_str();
         let raw = bytes.as_slice();
         check_metadata(options.get("metadata"))?;
-        let website = options.contains_key("url");
+        // A URL upload without fetched content stores nothing.
+        let website = url.is_some() && fetched.is_none();
         self.apply_upload_preset(
             &mut options,
             (!website && !mime.is_empty()).then_some(mime),
@@ -2375,10 +2701,10 @@ impl Backend {
             failure.details = json!({ "mimeType": mime, "source": "calmlens" });
             return Err(failure);
         }
-        let kind = if website {
-            url_asset_type(options.get("url").map_or("", text))
-        } else {
-            asset_type(mime)
+        let kind = match (&served, &url) {
+            (Some(served), _) => asset_type(&served.content_type),
+            (None, Some(url)) => url_asset_type(url),
+            (None, None) => asset_type(mime),
         };
         if multipart {
             // Like the API: a declared total is checked before anything is stored, then a
@@ -2496,9 +2822,10 @@ impl Backend {
         if !context.is_empty() {
             asset["context"] = json!({ "items": context });
         }
-        if website {
-            asset["externalUrl"] = options["url"].clone();
-        } else {
+        if let Some(url) = &url {
+            asset["externalUrl"] = url.as_str().into();
+        }
+        if !website {
             if !mime.is_empty() {
                 asset["content"]["format"] = mime.into();
             }
@@ -2969,13 +3296,12 @@ impl Backend {
             return not_available();
         }
         if resource == "placeholder" {
+            // Like the CDN, a public asset's placeholder stands in for it whatever its decision, a
+            // block included; a private one needs a grant or download access.
             if !public && !can_download() {
                 return not_found();
             }
-            if status == "blocked" && !can_download() {
-                return not_available();
-            }
-            // A preview requires access for private or blocked assets and disappears with its content.
+            // It disappears with its content.
             let thumbhash = text(&preview["thumbhash"]);
             if thumbhash.is_empty() || status == "purged" {
                 return not_available();
@@ -2989,7 +3315,7 @@ impl Backend {
                     ("content-type", "image/png".into()),
                     (
                         "cache-control",
-                        if !public || status == "blocked" {
+                        if !public {
                             "private, no-store"
                         } else {
                             "public, no-cache"
@@ -3168,7 +3494,33 @@ impl Backend {
     pub(super) fn queue_failure(&mut self, failure: QueuedFailure) {
         self.failures.push(failure);
     }
-    /// The first queued failure for this request, removed from the queue.
+    pub(super) fn clear_failures(&mut self) {
+        self.failures.clear();
+    }
+    /// Registers `url`'s content, replacing any registered before; see
+    /// [`MockServerClient::serve_url`](super::MockServerClient::serve_url).
+    pub(super) fn serve_url(&mut self, url: &str, served: MockServedUrl) -> crate::Result<()> {
+        let key = reqwest::Url::parse(url).map_err(|_| {
+            crate::Error::new(ErrorCode::InvalidArgument, "url must be an absolute URL")
+        })?;
+        let content_type = served.content_type.trim();
+        if content_type.is_empty() {
+            return Err(crate::Error::new(
+                ErrorCode::InvalidArgument,
+                "content_type must be a content type, such as image/png",
+            ));
+        }
+        let served = MockServedUrl::new(served.content, content_type);
+        self.served_urls.insert(key.to_string(), served);
+        Ok(())
+    }
+    /// The content a URL upload fetches from `url`, when `serve_url` registered it.
+    fn served_content(&self, url: &str) -> Option<MockServedUrl> {
+        let key = reqwest::Url::parse(url).ok()?;
+        self.served_urls.get(key.as_str()).cloned()
+    }
+    /// The oldest queued failure for this request, using up one of its times (and leaving the
+    /// queue once it has none left).
     pub(super) fn take_failure(
         &mut self,
         method: &Method,
@@ -3184,7 +3536,18 @@ impl Backend {
                 .as_deref()
                 .is_none_or(|target| operation.is_some_and(|op| covers(target, op)))
         })?;
-        Some(self.failures.remove(index))
+        let queued = &mut self.failures[index];
+        match &mut queued.remaining {
+            Some(remaining) if *remaining > 1 => *remaining -= 1,
+            Some(_) => return Some(self.failures.remove(index)),
+            None => {}
+        }
+        let queued = &self.failures[index];
+        Some(QueuedFailure {
+            failure: queued.failure.clone(),
+            options: queued.options.clone(),
+            remaining: queued.remaining,
+        })
     }
     /// The operation a request belongs to, by its route: an operation name in [`OPERATIONS`]. A
     /// text upload (a JSON body with `content.plainText`) is `text.classify`'s request alone, and
@@ -3199,9 +3562,9 @@ impl Backend {
         if let Some(rest) = under(url, &self.options.cdn_base_url) {
             let info = rest.split('/').filter(|part| !part.is_empty()).nth(3) == Some("info");
             return Some(if info {
-                "cdn.getAssetInfo"
+                "cdn().get_asset_info"
             } else {
-                "cdn.serve"
+                "cdn().serve"
             });
         }
         let rest = under(url, &self.options.api_base_url)?;
@@ -3210,62 +3573,68 @@ impl Backend {
             .query_pairs()
             .any(|(key, value)| key == "wait" && value == "false");
         Some(match (method.as_str(), parts.as_slice()) {
-            ("GET", ["projects", _, "events"]) => "events.list",
-            ("PUT", ["projects", _, "lenses"]) => "ensureLenses",
-            ("GET", ["projects", _, "lenses"]) => "lenses.list",
-            ("POST", ["projects", _, "lenses"]) => "lenses.create",
-            ("GET", ["lenses", _]) => "lenses.retrieve",
-            ("PATCH", ["lenses", _]) => "lenses.update",
-            ("DELETE", ["lenses", _]) => "lenses.delete",
-            ("GET", ["projects", _, "folders"]) => "folders.list",
-            ("POST", ["projects", _, "folders"]) => "folders.create",
-            ("GET", ["projects", _, "assets"]) => "assets.list",
-            ("GET", ["projects", _, "assets", "search"]) => "assets.search",
-            ("GET", ["projects", _, "assets", _, "timeline"]) => "assets.listTimeline",
-            ("POST", ["projects", _, "assets", "batch"]) => "assets.batch",
-            ("POST", ["projects", _, "signed-asset-urls"]) => "cdn.signAssetUrl",
-            ("POST", ["projects", _, "assets"]) if no_wait => "assets.create",
-            ("POST", ["projects", _, "assets"]) if is_text_upload(headers, body) => "text.classify",
-            ("POST", ["projects", _, "assets"]) => "assets.classify",
-            ("GET", ["assets", _]) => "assets.retrieve",
-            ("PATCH", ["assets", _]) => "assets.update",
-            ("DELETE", ["assets", _]) => "assets.delete",
-            ("GET", ["assets", _, "children"]) => "assets.listChildren",
-            ("DELETE", ["assets", _, "content"]) => "assets.removeContent",
-            ("POST", ["assets", _, "retry"]) => "assets.retry",
-            ("POST", ["assets", _, "decision"]) => "assets.decide",
-            ("POST", ["assets", _, "move"]) => "assets.move",
-            ("POST", ["assets", _, "part"]) => "assets.uploadPart",
-            ("GET", ["folders", _]) => "folders.retrieve",
-            ("PATCH", ["folders", _]) => "folders.update",
-            ("DELETE", ["folders", _]) => "folders.delete",
-            ("POST", ["folders", _, "move"]) => "folders.move",
-            ("GET", ["projects", _, "hash-lists"]) => "hashLists.list",
-            ("POST", ["projects", _, "hash-lists"]) => "hashLists.create",
-            ("GET", ["hash-lists", _]) => "hashLists.retrieve",
-            ("PATCH", ["hash-lists", _]) => "hashLists.update",
-            ("DELETE", ["hash-lists", _]) => "hashLists.delete",
-            ("GET", ["hash-lists", _, "entries"]) => "hashLists.listEntries",
-            ("POST", ["hash-lists", _, "entries"]) => "hashLists.addEntry",
-            ("DELETE", ["hash-list-entries", _]) => "hashLists.removeEntry",
-            ("GET", ["policies"]) => "policies.list",
-            ("POST", ["policies"]) => "policies.create",
-            ("GET", ["policies", _]) => "policies.retrieve",
-            ("PATCH", ["policies", _]) => "policies.update",
-            ("DELETE", ["policies", _]) => "policies.delete",
-            ("POST", ["policies", _, "reset"]) => "policies.reset",
-            ("POST", ["policies", _, "upgrade"]) => "policies.upgrade",
-            ("PUT", ["policies", _, "automatic-updates"]) => "policies.setAutomaticUpdates",
-            ("GET", ["projects", _, "policy"]) => "policies.retrieveAssigned",
-            ("PUT", ["projects", _, "policy"]) => "policies.assign",
-            ("GET", ["projects", _, "upload-presets"]) => "uploadPresets.list",
-            ("PUT", ["projects", _, "upload-presets"]) => "uploadPresets.ensure",
-            ("DELETE", ["upload-presets", _]) => "uploadPresets.delete",
-            ("GET", ["projects", _, "settings"]) => "projectSettings.get",
-            ("PUT", ["projects", _, "settings"]) => "projectSettings.update",
-            ("GET", ["projects", _, "metadata-fields"]) => "metadataFields.list",
-            ("PUT", ["projects", _, "metadata-fields"]) => "metadataFields.ensure",
-            ("DELETE", ["projects", _, "metadata-fields", _]) => "metadataFields.delete",
+            ("GET", ["projects", _, "events"]) => "events().list",
+            ("PUT", ["projects", _, "lenses"]) => "ensure_lenses",
+            ("GET", ["projects", _, "lenses"]) => "lenses().list",
+            ("POST", ["projects", _, "lenses"]) => "lenses().create",
+            ("GET", ["lenses", _]) => "lenses().retrieve",
+            ("PATCH", ["lenses", _]) => "lenses().update",
+            ("DELETE", ["lenses", _]) => "lenses().delete",
+            ("GET", ["projects", _, "folders"]) => "folders().list",
+            ("POST", ["projects", _, "folders"]) => "folders().create",
+            ("GET", ["projects", _, "assets"]) => "assets().list",
+            ("GET", ["projects", _, "assets", "search"]) => "assets().search",
+            ("GET", ["projects", _, "assets", "by-external-id", _]) => {
+                "assets().retrieve_by_external_id"
+            }
+            ("GET", ["projects", _, "assets", _, "timeline"]) => "assets().list_timeline",
+            ("POST", ["projects", _, "assets", "batch"]) => "assets().batch",
+            ("POST", ["projects", _, "signed-asset-urls"]) => "cdn().sign_asset_url",
+            ("POST", ["projects", _, "assets"]) if no_wait => "assets().create",
+            ("POST", ["projects", _, "assets"]) if is_text_upload(headers, body) => {
+                "text().classify"
+            }
+            ("POST", ["projects", _, "assets"]) => "assets().classify",
+            ("GET", ["assets", _]) => "assets().retrieve",
+            ("PATCH", ["assets", _]) => "assets().update",
+            ("DELETE", ["assets", _]) => "assets().delete",
+            ("GET", ["assets", _, "children"]) => "assets().list_children",
+            ("DELETE", ["assets", _, "content"]) => "assets().remove_content",
+            ("POST", ["assets", _, "retry"]) => "assets().retry",
+            ("POST", ["assets", _, "decision"]) => "assets().decide",
+            ("POST", ["assets", _, "review-requests"]) => "assets().request_review",
+            ("POST", ["assets", _, "move"]) => "assets().move_asset",
+            ("POST", ["assets", _, "part"]) => "assets().upload_part",
+            ("GET", ["folders", _]) => "folders().retrieve",
+            ("PATCH", ["folders", _]) => "folders().update",
+            ("DELETE", ["folders", _]) => "folders().delete",
+            ("POST", ["folders", _, "move"]) => "folders().move_folder",
+            ("GET", ["projects", _, "hash-lists"]) => "hash_lists().list",
+            ("POST", ["projects", _, "hash-lists"]) => "hash_lists().create",
+            ("GET", ["hash-lists", _]) => "hash_lists().retrieve",
+            ("PATCH", ["hash-lists", _]) => "hash_lists().update",
+            ("DELETE", ["hash-lists", _]) => "hash_lists().delete",
+            ("GET", ["hash-lists", _, "entries"]) => "hash_lists().list_entries",
+            ("POST", ["hash-lists", _, "entries"]) => "hash_lists().add_entry",
+            ("DELETE", ["hash-list-entries", _]) => "hash_lists().remove_entry",
+            ("GET", ["policies"]) => "policies().list",
+            ("POST", ["policies"]) => "policies().create",
+            ("GET", ["policies", _]) => "policies().retrieve",
+            ("PATCH", ["policies", _]) => "policies().update",
+            ("DELETE", ["policies", _]) => "policies().delete",
+            ("POST", ["policies", _, "reset"]) => "policies().reset",
+            ("POST", ["policies", _, "upgrade"]) => "policies().upgrade",
+            ("PUT", ["policies", _, "automatic-updates"]) => "policies().set_automatic_updates",
+            ("GET", ["projects", _, "policy"]) => "policies().retrieve_assigned",
+            ("PUT", ["projects", _, "policy"]) => "policies().assign",
+            ("GET", ["projects", _, "upload-presets"]) => "upload_presets().list",
+            ("PUT", ["projects", _, "upload-presets"]) => "upload_presets().ensure",
+            ("DELETE", ["upload-presets", _]) => "upload_presets().delete",
+            ("GET", ["projects", _, "settings"]) => "project_settings().get",
+            ("PUT", ["projects", _, "settings"]) => "project_settings().update",
+            ("GET", ["projects", _, "metadata-fields"]) => "metadata_fields().list",
+            ("PUT", ["projects", _, "metadata-fields"]) => "metadata_fields().ensure",
+            ("DELETE", ["projects", _, "metadata-fields", _]) => "metadata_fields().delete",
             _ => return None,
         })
     }
@@ -3286,19 +3655,19 @@ fn covers(target: &str, operation: &str) -> bool {
         || matches!(
             (target, operation),
             (
-                "assets.waitForDecision" | "events.retrieveAsset",
-                "assets.retrieve"
-            ) | ("assets.iterate", "assets.list")
-                | ("assets.iterateChildren", "assets.listChildren")
-                | ("assets.iterateTimeline", "assets.listTimeline")
-                | ("folders.iterate", "folders.list")
-                | ("hashLists.iterate", "hashLists.list")
-                | ("hashLists.iterateEntries", "hashLists.listEntries")
-                | ("policies.iterate", "policies.list")
-                | ("lenses.iterate", "lenses.list")
-                | ("uploadPresets.iterate", "uploadPresets.list")
-                | ("events.pages", "events.list")
-                | ("ensureLens", "ensureLenses")
+                "assets().wait_for_decision" | "events().retrieve_asset",
+                "assets().retrieve"
+            ) | ("assets().iterate", "assets().list")
+                | ("assets().iterate_children", "assets().list_children")
+                | ("assets().iterate_timeline", "assets().list_timeline")
+                | ("folders().iterate", "folders().list")
+                | ("hash_lists().iterate", "hash_lists().list")
+                | ("hash_lists().iterate_entries", "hash_lists().list_entries")
+                | ("policies().iterate", "policies().list")
+                | ("lenses().iterate", "lenses().list")
+                | ("upload_presets().iterate", "upload_presets().list")
+                | ("events().pages", "events().list")
+                | ("ensure_lens", "ensure_lenses")
         )
 }
 

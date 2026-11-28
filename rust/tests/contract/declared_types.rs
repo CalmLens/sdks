@@ -132,6 +132,8 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "assets().move_asset" => op(|o| async move { c.assets().move_asset(o).await }),
         "assets().retry" => op(|o| async move { c.assets().retry(o).await }),
         "assets().decide" => op(|o| async move { c.assets().decide(o).await }),
+        "assets().retrieve_by_external_id" => op(|o| async move { c.assets().retrieve_by_external_id(o).await }),
+        "assets().request_review" => op(|o| async move { c.assets().request_review(o).await }),
         "assets().batch" => op(|o| async move { c.assets().batch(o).await }),
         "cdn().sign_asset_url" => op(|o| async move { c.cdn().sign_asset_url(o).await }),
         "ensure_lenses" => op(|o| async move { c.ensure_lenses(o).await }),

@@ -75,37 +75,31 @@ impl Observer {
                 eprintln!("{}", line(&event));
             }
         }
+        // Failed attempts are INFO unless an `on_attempt` hook already reports them, so the
+        // application doesn't log each one twice; the rest are always DEBUG.
         #[cfg(feature = "tracing")]
         {
-            let status = event.status.map(|status| status.as_u16());
-            if failed {
-                tracing::info!(
-                    target: "calmlens",
-                    operation = event.operation.unwrap_or("request"),
-                    method = %event.method,
-                    path = %event.path,
-                    attempt = event.attempt,
-                    retry_delay_ms = event.retry_delay.map(|delay| delay.as_millis() as u64),
-                    status,
-                    request_id = event.request_id.as_deref(),
-                    error_code = event.error_code.as_ref().map(crate::ErrorCode::as_str),
-                    duration_ms = event.duration.as_millis() as u64,
-                    "CalmLens request attempt failed"
-                );
-            } else {
-                tracing::debug!(
-                    target: "calmlens",
-                    operation = event.operation.unwrap_or("request"),
-                    method = %event.method,
-                    path = %event.path,
-                    attempt = event.attempt,
-                    retry_delay_ms = event.retry_delay.map(|delay| delay.as_millis() as u64),
-                    status,
-                    request_id = event.request_id.as_deref(),
-                    error_code = event.error_code.as_ref().map(crate::ErrorCode::as_str),
-                    duration_ms = event.duration.as_millis() as u64,
-                    "CalmLens request attempt"
-                );
+            macro_rules! emit {
+                ($level:ident, $message:literal) => {
+                    tracing::$level!(
+                        target: "calmlens",
+                        operation = event.operation.unwrap_or("request"),
+                        method = %event.method,
+                        path = %event.path,
+                        attempt = event.attempt,
+                        retry_delay_ms = event.retry_delay.map(|delay| delay.as_millis() as u64),
+                        status = event.status.map(|status| status.as_u16()),
+                        request_id = event.request_id.as_deref(),
+                        error_code = event.error_code.as_ref().map(crate::ErrorCode::as_str),
+                        duration_ms = event.duration.as_millis() as u64,
+                        $message
+                    )
+                };
+            }
+            match (failed, self.hook.is_some()) {
+                (true, false) => emit!(info, "CalmLens request attempt failed"),
+                (true, true) => emit!(debug, "CalmLens request attempt failed"),
+                (false, _) => emit!(debug, "CalmLens request attempt"),
             }
         }
         if let Some(hook) = &self.hook {

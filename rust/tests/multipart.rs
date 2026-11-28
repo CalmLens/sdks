@@ -146,7 +146,7 @@ async fn a_failed_part_resumes_with_the_same_key() {
     // Part 1 arrives, then part 2's connection fails.
     mock.fail_next_request(
         MockFailure::TransportError,
-        MockFailureOptions::new().operation("assets.uploadPart"),
+        MockFailureOptions::new().operation("assets().upload_part"),
     )
     .unwrap();
     let error = mock.assets().classify(options()).await.unwrap_err();

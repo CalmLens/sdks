@@ -10,7 +10,8 @@ use calmlens::models::*;
 use calmlens::testing::{MockResponse, MockServerClient};
 use calmlens::{AttemptEvent, Error, RequestOptions, ServerClient};
 use common::{
-    check_kind, compare_typed, error_json, fixture, input, invoke, iterator, whole_numbers,
+    check_kind, compare_typed, error_json, fixture, input, invoke, iterator, request_options,
+    whole_numbers,
 };
 use futures_util::StreamExt;
 use serde_json::{json, Map, Value};
@@ -36,6 +37,15 @@ fn refused_by_type(client: &Map<String, Value>, step: &Value) -> Option<&'static
             .is_some_and(|value| value.as_u64().is_none())
     {
         return Some("WaitForDecision::timeout is a Duration, which cannot be negative");
+    }
+    if step["requestOptions"]
+        .get("deadlineMs")
+        .is_some_and(|value| value.as_u64().is_none())
+    {
+        return Some(
+            "RequestOptions::deadline is a Duration, which is never negative or a fraction of the \
+             contract's whole milliseconds",
+        );
     }
     None
 }
@@ -79,30 +89,6 @@ fn builder(
         builder = builder.part_size_bytes(size);
     }
     Ok(builder)
-}
-
-/// A step's `requestOptions` as [`RequestOptions`].
-fn request_options(options: &Value) -> RequestOptions {
-    let mut built = RequestOptions::new();
-    if let Some(timeout) = options["timeoutMs"].as_u64() {
-        built = built.timeout(Duration::from_millis(timeout));
-    }
-    if let Some(retries) = options["maxRetries"].as_u64() {
-        built = built.max_retries(retries as u32);
-    }
-    if let Some(key) = options["idempotencyKey"].as_str() {
-        built = built.idempotency_key(key);
-    }
-    for (name, value) in options["headers"].as_object().into_iter().flatten() {
-        built = built.header(name, value.as_str().unwrap());
-    }
-    for (name, value) in options["extraQuery"].as_object().into_iter().flatten() {
-        built = built.query(name, value.as_str().unwrap());
-    }
-    for (name, value) in options["extraBody"].as_object().into_iter().flatten() {
-        built = built.body_field(name, value.clone());
-    }
-    built
 }
 
 /// The JSON a case's `attempts` lists for an attempt.
