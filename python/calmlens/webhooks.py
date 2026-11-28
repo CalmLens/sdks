@@ -72,7 +72,6 @@ def to_webhook_event_payload(event: Event | Mapping[str, Any]) -> dict[str, Any]
         "description": event.get("description"),
         "assetId": event.get("assetId"),
         "assetSequence": event.get("assetSequence"),
-        "asset": event.get("asset"),
         "facts": event["facts"],
         "createdAt": event["createdAt"],
     })
@@ -216,11 +215,10 @@ def _is_webhook_event(value: object) -> bool:
         return False
     if not _is_number(value.get("createdAt")):
         return False
-    asset, facts = value.get("asset"), value.get("facts", [])
+    facts = value.get("facts", [])
     return (_optional(value, "severity", False) and _optional(value, "title", False)
             and _optional(value, "description", True) and _optional(value, "assetId", True)
             and _optional_number(value, "assetSequence")
-            and (asset is None or (isinstance(asset, dict) and isinstance(asset.get("id"), str)))
             and isinstance(facts, list)
             and all(isinstance(fact, dict) and isinstance(fact.get("key"), str) and "value" in fact
                     and _optional(fact, "url", False) for fact in facts))

@@ -387,6 +387,12 @@ class _Failure(Exception):
         self.details = dict(details or {})
 
 
+def _duplicate_external_id(holder: Mapping[str, Any]) -> _Failure:
+    """``asset/duplicate-external-id``, naming the stored asset that holds the external ID in
+    ``details["assetId"]``, like the API."""
+    return _Failure(error_codes.DUPLICATE_EXTERNAL_ID, details={"assetId": holder["id"]})
+
+
 @dataclass(frozen=True)
 class MockRequest:
     """A request received by ``MockCalmLensServerClient``.
@@ -744,7 +750,7 @@ _OPERATIONS = frozenset({
     "assets.classify", "assets.uploadPart",
     "assets.move", "assets.retry", "assets.decide",
     "assets.removeContent", "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "cdn.signAssetUrl", "events.list",
-    "events.pages", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
+    "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
     "folders.delete", "folders.move", "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
     "hashLists.removeEntry", "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
@@ -890,19 +896,10 @@ def _mock_rendered_file(asset: Mapping[str, Any], processed: bool) -> dict[str, 
     return dict(_NO_RENDERING)
 
 
-#: The ``asset.<status>`` events, whose asset snapshot carries the moderation status they announce.
-_ANNOUNCED_STATUSES = frozenset({"asset.allowed", "asset.limited", "asset.age-restricted", "asset.blocked",
-                                 "asset.purged"})
-
-
-def _event_asset(asset: Mapping[str, Any]) -> dict[str, Any]:
-    """The asset snapshot events carry (getEventAsset in the API)."""
-    return {"id": asset["id"], "externalId": asset.get("externalId"), "uploadPresetId": asset.get("uploadPresetId"),
-            "upload": {"status": asset["upload"]["status"]},
-            "classification": {"status": asset["classification"]["status"],
-                               "testInput": asset["classification"]["testInput"],
-                               "moderation": {"decision": asset["classification"]["moderation"]["decision"]}},
-            "content": {"status": asset["content"]["status"]}}
+def _is_asset(value: object) -> bool:
+    """Whether a value in a response body is an asset: an object with an ID and its states."""
+    return isinstance(value, dict) and isinstance(value.get("id"), str) \
+        and all(key in value for key in ("projectId", "upload", "classification", "content"))
 
 
 def _asset_name_fact(asset: Mapping[str, Any]) -> dict[str, Any]:
@@ -1259,7 +1256,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         failure or reaches the API.
 
         A request counts for every method that sends it: ``ensureLens`` as ``ensureLenses``, ``assets.waitForDecision`` polls
-        as ``assets.retrieve`` and ``assets.iterate`` pages as ``assets.list``. A text upload is
+        and ``events.retrieveAsset`` as ``assets.retrieve``, and ``assets.iterate`` pages as ``assets.list``. A text upload is
         ``text.classify``'s request alone, and a file or URL upload ``assets.classify``'s. An unknown
         operation, or ``details`` or ``retry_after`` with a transport error, timeout or exception,
         raises ``sdk/invalid-argument``."""
@@ -1293,7 +1290,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if asset["classification"]["status"] != "processing":
                 raise _invalid(f"asset {asset_id} isn't processing")
             self._moderate_stored(asset, "complete", None if decision is None else _to_decision(decision))
-            return Asset(asset)
+            return Asset(self._published(asset))
 
     def set_api_key_grants(self, grants: list[MockApiKeyGrant]) -> None:
         """Change the grants of the mock's API key, as editing the key in the portal would: later
@@ -1308,15 +1305,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         """Add an event to the feed returned by ``events.list`` (and ``events.iter``).
         ``facts`` are ``{"key", "value", "url"?}`` entries registered for ``type``. ``actor`` is who
         caused it, by default the mock's API key, which has no ID (``{"type": "api-key", "id": None}``). When
-        ``asset_id`` names a stored asset, the event carries a snapshot of its status, as
-        the API's events do; an ``asset.<status>`` event's snapshot has the moderation status
-        it announces."""
+        ``asset_id`` is given, the event takes that asset's next ``assetSequence``, which
+        the asset's ``event_sequence`` then reports; it changes nothing else about the asset."""
         with self._state_lock:
-            stored = self.database_storage.assets.get(asset_id) if asset_id else None
-            asset = _event_asset(stored) if stored is not None else None
-            if asset is not None and type in _ANNOUNCED_STATUSES:
-                # An ``asset.<status>`` event carries the status it announces.
-                asset["classification"]["moderation"]["decision"] = type.removeprefix("asset.")
             now = self.now()
             # Like the API: each event about an asset takes the asset's next number; others have none.
             sequence: int | None = None
@@ -1327,7 +1318,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                             "actor": copy.deepcopy(_MOCK_API_KEY_ACTOR if actor is None else actor),
                             "type": type,
                             "severity": severity, "title": title or type, "description": description,
-                            "assetId": asset_id, "assetSequence": sequence, "asset": asset, "facts": copy.deepcopy([dict(fact) for fact in facts or []]),
+                            "assetId": asset_id, "assetSequence": sequence, "facts": copy.deepcopy([dict(fact) for fact in facts or []]),
                             "createdAt": now}
             self.database_storage.events.append(event)
             return Event(event)
@@ -1346,7 +1337,26 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 raise _error(error_codes.ASSET_NOT_FOUND, "Asset not found",
                                     status=error_codes.STATUS_BY_CODE[error_codes.ASSET_NOT_FOUND])
             self._record_decision(asset, decision, None, False)
-            return Asset(asset)
+            return Asset(self._published(asset))
+
+    def _published(self, asset: Mapping[str, Any]) -> dict[str, Any]:
+        """A stored asset as the API returns it, with its ``eventSequence`` as it is now: the
+        ``assetSequence`` of its latest event, or 0 before its first. The mock keeps each asset's
+        sequence itself rather than in ``database_storage``, so every asset leaving the mock passes
+        through here or :meth:`_publish_assets`."""
+        return {**asset, "eventSequence": self._asset_event_sequences.get(asset["id"], 0)}
+
+    def _publish_assets(self, value: Any) -> None:
+        """Give every asset in a response body, at any depth (such as a page's items or a search
+        result's ``asset``), its current ``eventSequence``. The body is the response's own copy."""
+        if isinstance(value, list):
+            for item in value:
+                self._publish_assets(item)
+        elif isinstance(value, dict):
+            for item in value.values():
+                self._publish_assets(item)
+            if _is_asset(value):
+                value["eventSequence"] = self._asset_event_sequences.get(value["id"], 0)
 
     def _record_decision(self, record: dict[str, Any], decision: str, note: str | None, by_api_key: bool) -> None:
         """Apply a reviewer's decision like ``decideAssetManually`` in the API: the status, the
@@ -1415,9 +1425,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if batch_id is not None:
             facts.append({"key": "batch-id", "value": batch_id})
         self.enqueue_event(type, asset_id=asset["id"], actor=actor, facts=(facts))
-        if type == "asset.deleted":
-            # The asset is gone, so the snapshot comes from the record just deleted.
-            self.database_storage.events[-1]["asset"] = _event_asset(asset)
 
     # Transport -------------------------------------------------------------------------
 
@@ -1515,7 +1522,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if resource != "assets":
             return []
         if not suffix:
-            return ["assets.retrieve", "assets.waitForDecision"] if method == "GET" \
+            return ["assets.retrieve", "assets.waitForDecision", "events.retrieveAsset"] if method == "GET" \
                 else ["assets." + by_method.get(method, "")]
         return {"content": ["assets.removeContent"], "children": ["assets.listChildren", "assets.iterateChildren"],
                 "part": ["assets.uploadPart"], "move": ["assets.move"],
@@ -1625,6 +1632,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                       "assets.batch": 202}.get(operation, 200)
             if isinstance(result, _Answer):
                 status, result = result.status, result.body
+            self._publish_assets(result)
             response = self._respond(status, {} if result is None else result)
             if key is not None:
                 self._idempotent[key] = (fingerprint, response.status, response.getvalue())
@@ -1882,8 +1890,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if options.get("folderId"):
             self._folder(options["folderId"])
         external_id = options.get("externalId")
-        if external_id and any(a.get("externalId") == external_id for a in self._project_assets()):
-            raise _Failure(error_codes.DUPLICATE_EXTERNAL_ID)
+        holder = next((a for a in self._project_assets() if a.get("externalId") == external_id), None) \
+            if external_id else None
+        if holder is not None:
+            raise _duplicate_external_id(holder)
         # ``wait=false`` queues the upload; ``wait=true`` waits for its decision.
         queue = query.get("wait") is False
         processing_options = options.get("processingOptions")
@@ -1938,13 +1948,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             asset["content"].update(_mock_rendering(asset, False))
         # Like the API: moderated as uploaded, then stored and recorded as uploaded and decided.
         decision = self._decision_for(asset, "upload", queue, content)
-        uploaded = _event_asset(asset)
         self.database_storage.assets[asset["id"]] = asset
         if content is not None:
             self.image_storage.content[asset["id"]] = {"type": mime, "parts": {1: content}}
         if decision.status != "pending":
             self._decided(asset, decision)
-        self._record_uploaded(asset, uploaded)
+        self._record_uploaded(asset)
         self._record_processing_events(asset, decision)
         return asset
 
@@ -2007,7 +2016,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             stored = None if asset["content"]["status"] == "removed" else self.image_storage.content.get(asset["id"])
             data = b"".join(part for _, part in sorted(stored["parts"].items())) if stored else None
         text = data.decode("utf-8", "replace") if data is not None and asset["type"] == "plaintext-document" else None
-        moderation = MockModerationInput(asset=Asset(asset),
+        moderation = MockModerationInput(asset=Asset(self._published(asset)),
                                          content=MockModerationContent(bytes=data, text=text),
                                          trigger=trigger, queued=queued)
         return _to_decision(self.moderate(moderation))
@@ -2053,13 +2062,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._decided(asset, settled)
         self._record_processing_events(asset, settled)
 
-    def _record_uploaded(self, asset: Mapping[str, Any], snapshot: dict[str, Any]) -> None:
-        """``asset.uploaded``, as the API records it when an upload completes, with the asset as
-        it was before moderation."""
+    def _record_uploaded(self, asset: Mapping[str, Any]) -> None:
+        """``asset.uploaded``, as the API records it when an upload completes."""
         self.enqueue_event("asset.uploaded", asset_id=asset["id"], facts=([
             {"key": "asset-type", "value": asset["type"]}, _asset_name_fact(asset),
             {"key": "file-format", "value": asset["content"].get("format")}]))
-        self.database_storage.events[-1]["asset"] = snapshot
 
     def _record_processing_events(self, asset: Mapping[str, Any], decision: MockDecision) -> None:
         """The events the pipeline records when it settles an asset: ``asset.classified`` and the
@@ -2145,11 +2152,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             queue = query["wait"] is False if "wait" in query else upload["queue"]
             del self._uploads[asset["id"]]
             self._apply_outcome(asset, "pending")
-            uploaded = _event_asset(asset)
             decision = self._decision_for(asset, "upload", queue)
             if decision.status != "pending":
                 self._decided(asset, decision)
-            self._record_uploaded(asset, uploaded)
+            self._record_uploaded(asset)
             self._record_processing_events(asset, decision)
 
     def _dispatch_asset(self, method: str, identifier: str, suffix: str, query: dict[str, Any],
@@ -2198,9 +2204,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return asset
         elif method == "PATCH":
             # Like the API: an externalId stays unique in the project; null clears a field.
-            if body.get("externalId") and any(other["id"] != identifier and other.get("externalId") == body["externalId"]
-                                              for other in self._project_assets()):
-                raise _Failure(error_codes.DUPLICATE_EXTERNAL_ID)
+            holder = next((other for other in self._project_assets()
+                           if other["id"] != identifier and other.get("externalId") == body["externalId"]), None) \
+                if body.get("externalId") else None
+            if holder is not None:
+                raise _duplicate_external_id(holder)
             asset.update(body)
             # Like the API, null tags and metadata are empty lists, and a null visibility is private.
             for key in ("tags", "metadata"):

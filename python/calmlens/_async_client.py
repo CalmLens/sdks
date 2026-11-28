@@ -451,6 +451,10 @@ class AsyncEvents:
         """Like :meth:`calmlens.client.Events.iter`, for ``async for``."""
         return _aiter(lambda: self._sync.iter(cursor=cursor, page_size=page_size, types=types, asset_id=asset_id, options=options))
 
+    async def retrieve_asset(self, event: Event | WebhookEventPayload | Mapping[str, Any], *, options: RequestOptions | None = None) -> Asset | None:
+        """Like :meth:`calmlens.client.Events.retrieve_asset`, awaitable."""
+        return await _run(lambda: self._sync.retrieve_asset(event, options=options))
+
 
 class AsyncCDN:
     """``client.cdn`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.CDN`, awaitable."""

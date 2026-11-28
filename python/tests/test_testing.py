@@ -274,6 +274,69 @@ class MockTests(unittest.TestCase):
             ("api-key.created", {"type": "api-key", "id": None}),
             ("project.member-joined", {"type": "user", "id": "user-1"})])
 
+    def test_every_asset_it_returns_has_the_asset_sequence_of_its_latest_event(self):
+        moderated = []
+
+        def moderate(moderation):
+            moderated.append(moderation.asset["eventSequence"])
+            return "pending"
+
+        c = MockCalmLensServerClient(mock_options={"moderate": moderate})
+        start = c.events.list()["nextCursor"]
+
+        def latest():
+            return list(c.events.iter(cursor=start))[-1]
+
+        # asset.uploaded only: processing hasn't settled. moderate saw the asset before its first event.
+        uploaded = c.assets.create(name="photo.png", content={"data": b"png", "type": "image/png"})
+        self.assertEqual((uploaded.event_sequence, moderated), (1, [0]))
+        # asset.classified and asset.allowed follow.
+        processed = c.complete_processing(uploaded.id, "allowed")
+        self.assertEqual((latest()["assetSequence"], processed.event_sequence), (3, 3))
+        decided = c.decide(uploaded.id, "blocked")
+        self.assertEqual((latest()["type"], latest()["assetSequence"], decided.event_sequence),
+                         ("asset.blocked", 4, 4))
+        self.assertEqual(c.assets.retrieve(asset_id=uploaded.id).event_sequence, 4)
+        self.assertEqual([asset.event_sequence for asset in c.assets.list().items], [4])
+        self.assertEqual([match.asset.event_sequence for match in c.assets.search(query="photo").items], [4])
+        # A decision through the API answers with the sequence of the event it recorded.
+        self.assertEqual(c.assets.decide(asset_id=uploaded.id, decision="allowed", note="Fine").event_sequence, 5)
+        self.assertNotIn("eventSequence", c.database_storage.assets[uploaded.id])
+
+        # An enqueued event changes no stored state but still takes the asset's next number.
+        queued = c.enqueue_event("asset.review-requested", asset_id=uploaded.id)
+        c.clear_requests()
+        retrieved = c.events.retrieve_asset(queued)
+        self.assertEqual((retrieved.id, retrieved.event_sequence, queued.asset_sequence), (uploaded.id, 6, 6))
+        self.assertEqual([request.path for request in c.requests], [f"/assets/{uploaded.id}"])
+        # A webhook delivery's JSON works as well as a listed event.
+        self.assertEqual(c.events.retrieve_asset(queued.to_dict()).id, uploaded.id)
+        # It sends assets.retrieve's request, so a failure aimed at the helper reaches it.
+        c.fail_next_request(error_codes.UPLOAD_RATE_LIMIT_REACHED, operation="events.retrieveAsset")
+        with self.assertRaises(CalmLensAPIError) as raised:
+            c.events.retrieve_asset(queued)
+        self.assertEqual(raised.exception.code, error_codes.UPLOAD_RATE_LIMIT_REACHED)
+
+    def test_events_retrieve_asset_returns_none_for_an_event_not_about_an_asset_and_sends_nothing(self):
+        c = self.client
+        event = c.enqueue_event("api-key.created")
+        c.clear_requests()
+        self.assertIsNone(c.events.retrieve_asset(event))
+        self.assertEqual(c.requests, [])
+
+    def test_a_duplicate_external_id_names_the_asset_holding_it(self):
+        c = self.client
+        holder = c.assets.classify(name="a", content={"plainText": "a", "type": "text/plain"}, external_id="post-1")
+        with self.assertRaises(CalmLensAPIError) as raised:
+            c.assets.classify(name="b", content={"plainText": "b", "type": "text/plain"}, external_id="post-1")
+        self.assertEqual((raised.exception.code, raised.exception.status, raised.exception.details),
+                         (error_codes.DUPLICATE_EXTERNAL_ID, 409, {"assetId": holder.id}))
+        other = c.assets.classify(name="c", content={"plainText": "c", "type": "text/plain"})
+        with self.assertRaises(CalmLensAPIError) as raised:
+            c.assets.update(asset_id=other.id, external_id="post-1")
+        self.assertEqual((raised.exception.code, raised.exception.details),
+                         (error_codes.DUPLICATE_EXTERNAL_ID, {"assetId": holder.id}))
+
     def test_filtered_event_pages_follow_their_filters_and_refuse_malformed_ones(self):
         c = self.client
         cursor = c.events.list(types=["asset.uploaded"])["nextCursor"]

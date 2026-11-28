@@ -1290,6 +1290,9 @@ def _run(client: MockCalmLensServerClient, operation: str, args: dict[str, Any],
             code = (json.loads(body).get("code")
                     if (response.content_type or "").startswith("application/json") else None)
             return {"status": response.status, "code": code, "bytes": body, "headers": response.headers}
+    if operation == "events.retrieveAsset":
+        # The event is the helper's only positional argument, not an option.
+        return _json(client.events.retrieve_asset(args["event"]))
     if operation == "cdn.getAssetInfo":
         return _json(client.cdn.get_asset_info(args['url'], viewer_claims=_python_options(args.get('viewerClaims', client_module._UNSET))))
     try:

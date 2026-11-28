@@ -40,8 +40,7 @@ __all__ = [
     "AssetUpload", "AssetClassificationStatus", "AssetSearchMatch", "AssetSearchMatchField", "AssetSearchResponse", "AssetType",
     "BinaryData", "BoundingBox", "CategoryResult", "CdnResource", "CdnTransform", "Checksums",
     "ClassificationCategories", "ClassificationCategory", "Content", "DetectedFace", "DetectedPerson", "EvaluatedCategoryResult",
-    "EvaluatedFaceDetectionResult", "EvaluatedPersonDetectionResult", "EvaluatedQualifierResult", "Event", "EventAsset", "EventAssetContent",
-    "EventAssetModeration", "EventAssetClassification", "EventAssetUpload", "EventFact", "EventFactKey", "EventFactValue",
+    "EvaluatedFaceDetectionResult", "EvaluatedPersonDetectionResult", "EvaluatedQualifierResult", "Event", "EventFact", "EventFactKey", "EventFactValue",
     "EventSeverity", "EventType", "KnownEventType", "KnownPolicyPresetId", "ModerationSource", "EventsPage",
     "ExtractedText", "FaceDetectionFeatureOptions", "FaceDetectionResult", "FileMetadata", "FileMetadataLocation", "Folder",
     "FolderPage", "AssetRendered", "AssetRenderedKind", "AssetHls", "AssetHlsRendition", "StreamingFeatureOptions",
@@ -1026,6 +1025,10 @@ class Asset(CalmLensObject):
     upload: AssetUpload
     classification: AssetClassification
     content: AssetContent
+    #: The ``asset_sequence`` of the asset's latest event when it was read, or 0 before its first.
+    #: An event with a higher ``asset_sequence`` happened after this state; one with an equal or
+    #: lower one is reflected in it.
+    event_sequence: int
     #: For a child extracted from a document, the pages of the parent it shows, numbered from 1;
     #: empty when its page isn't known or it has no parent document.
     parent_pages: list[int]
@@ -1399,37 +1402,6 @@ class EventFact(CalmLensObject):
     url: Optional[str]
 
 
-class EventAssetUpload(CalmLensObject):
-    status: Literal["uploading", "completed"]
-
-
-class EventAssetModeration(CalmLensObject):
-    decision: Optional[AssetModerationDecision]
-
-
-class EventAssetClassification(CalmLensObject):
-    status: AssetClassificationStatus
-    #: Whether the results came from one of the project's test inputs rather than analysing the
-    #: content. Never use test results, such as age ranges, for real decisions.
-    test_input: bool
-    moderation: EventAssetModeration
-
-
-class EventAssetContent(CalmLensObject):
-    status: AssetContentStatus
-
-
-class EventAsset(CalmLensObject):
-    """Snapshot of an asset's processing, moderation and content status when the event was
-    created."""
-    id: str
-    upload: EventAssetUpload
-    classification: EventAssetClassification
-    content: EventAssetContent
-    external_id: Optional[str]
-    upload_preset_id: Optional[str]
-
-
 #: Who caused an event: a ``user`` (a person in the portal, or an assistant acting for one), an
 #: ``api-key``, ``automated`` moderation or CalmLens itself (``system``). New types may be added.
 ActorType = Union[Literal["user", "api-key", "automated", "system"], str]
@@ -1458,7 +1430,6 @@ class Event(CalmLensObject):
     #: Increases with each event about the same asset; ``None`` for events not about an asset.
     #: Deliveries can arrive out of order: see :func:`~calmlens.webhooks.is_newer_asset_event`.
     asset_sequence: Optional[int]
-    asset: Optional[EventAsset]
 
 
 class WebhookEventPayload(CalmLensObject):
@@ -1475,7 +1446,6 @@ class WebhookEventPayload(CalmLensObject):
     description: Optional[str]
     asset_id: Optional[str]
     asset_sequence: Optional[int]
-    asset: Optional[EventAsset]
     facts: Optional[list[EventFact]]
 
 

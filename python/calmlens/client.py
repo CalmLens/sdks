@@ -44,7 +44,7 @@ from .errors import (CalmLensAPIError, CalmLensCancelledError, CalmLensConfigura
 from ._object import CalmLensObject, CalmLensResponse, ListObject
 from .moderation_context import _select as _select_context_items
 from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, AssetPage, AssetTimelinePage,
-                    AssetSearchResponse, AssetInfo, CdnResource, CdnTransform, Content, Event, EventType,
+                    AssetSearchResponse, AssetInfo, CdnResource, CdnTransform, Content, Event, EventType, WebhookEventPayload,
                     EventsPage, Folder, FolderPage, Lens, ImageTransformOptions, LensDefinition, LensType,
                     BatchAssetsResponse, KnownEventType, KnownPolicyPresetId, MetadataItem, ModerationContext,
                     PartContent, ProcessingOptions, SearchMode, ServeInit, SignedAssetUrl, SignedUploadToken,
@@ -2626,6 +2626,23 @@ class Events:
         """Yield every event currently waiting after ``cursor`` (see :meth:`iter_pages`)."""
         for page in self.iter_pages(cursor=cursor, page_size=page_size, types=types, asset_id=asset_id):
             yield from page.items
+
+    def retrieve_asset(self, event: Event | WebhookEventPayload | Mapping[str, Any], *,
+                       options: RequestOptions | None = None) -> Asset | None:
+        """Retrieve the asset ``event`` is about, as it is now, such as for an event from
+        :meth:`list` or a parsed webhook delivery; events carry only the asset's ID. Returns
+        ``None``, sending nothing, for an event that isn't about an asset, and raises
+        ``asset/not-found`` once the asset is deleted. The asset's ``event_sequence`` orders it
+        against events: an event with a higher ``asset_sequence`` happened after this state, one
+        with an equal or lower one is reflected in it."""
+        if isinstance(event, CalmLensObject):
+            wire: Mapping[str, Any] = event.to_dict()
+        elif isinstance(event, Mapping):
+            wire = event
+        else:
+            raise _invalid("event must be an event, such as one from events.list or a webhook delivery")
+        asset_id = wire.get("assetId")
+        return self._c.assets.retrieve(asset_id=asset_id, options=options) if asset_id else None
 
 
 @_resource("cdn")
