@@ -1,5 +1,5 @@
 ---
-"@calmlens/sdk-python": patch
+"@calmlens/sdk-python": minor
 ---
 
 `client.assets.retrieve_by_external_id(external_id=...)` retrieves the project's asset with that external ID, such as the one an `asset/duplicate-external-id` error names in `details["assetId"]`.

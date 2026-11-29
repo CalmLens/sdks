@@ -1,5 +1,5 @@
 ---
-"@calmlens/sdk-go": patch
+"@calmlens/sdk-go": minor
 ---
 
 `client.Assets.RetrieveByExternalID(ctx, calmlens.RetrieveAssetByExternalIDOptions{ExternalID})` retrieves the project's asset with that external ID, such as the one an `asset/duplicate-external-id` error names in `Details["assetId"]`.

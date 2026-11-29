@@ -1,5 +1,5 @@
 ---
-"@calmlens/sdk-python": patch
+"@calmlens/sdk-python": minor
 ---
 
 Events no longer carry a copy of their asset: webhook deliveries, `events.list` and `to_webhook_event_payload` keep `asset_id`, `asset_sequence` and `facts`, and drop `asset`. To read an event's asset as it is now, call `client.events.retrieve_asset(event)`, which returns `None` for an event that isn't about an asset. Every asset has a new `event_sequence`: the `asset_sequence` of its latest event when it was read, or 0 before its first. An event with a higher `asset_sequence` happened after the state you retrieved. The `EventAsset` type and its `EventAssetUpload`, `EventAssetClassification`, `EventAssetModeration` and `EventAssetContent` parts are removed. This is a breaking change.
