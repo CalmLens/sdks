@@ -373,6 +373,16 @@ class ReviewTest < Minitest::Test
     assert_equal 0, mock.remaining_responses
   end
 
+  def test_an_event_for_a_deleted_asset_is_acknowledged_and_changes_nothing
+    app, mock = held_app
+    mock.enqueue(body: page_of(event('e1', 'asset.allowed', 'text-1')))
+        .enqueue(status: 404, body: { 'code' => 'asset/not-found', 'message' => 'Asset not found' })
+    sync(app)
+    assert_equal 'c1', app.feed.cursor
+    assert_equal [:held], states(app)
+    assert_equal 0, mock.remaining_responses
+  end
+
   def test_replays_test_sends_and_unrelated_events_change_nothing
     app, mock = held_app
     mock.enqueue(body: page_of(event('t1', 'asset.allowed', 'text-1', [{ 'key' => 'test', 'value' => true }]),

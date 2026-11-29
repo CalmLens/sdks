@@ -347,7 +347,15 @@ module Calmthread
       return :ignored unless reply && reply[:state] != :removed
 
       # Events carry only the asset's ID: act on its current status.
-      status = Calmthread.current_status(client.events.retrieve_asset(event), asset_id, reply)
+      begin
+        current = client.events.retrieve_asset(event)
+      rescue CalmLens::Error => e
+        # A deleted asset has nothing left to act on, so the event is acknowledged.
+        return :ignored if e.code == CalmLens::ErrorCodes::ASSET_NOT_FOUND
+
+        raise
+      end
+      status = Calmthread.current_status(current, asset_id, reply)
       review = { decision: status, note: note(event), at: Time.now }
       outcome = if HELD_STATUSES.include?(status) && !%w[asset.allowed asset.limited].include?(event['type'])
                   remove(reply, client, review)

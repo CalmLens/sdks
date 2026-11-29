@@ -1440,6 +1440,7 @@
             "decision": "blocked",
             "note": "Spam"
           },
+          "save": "decided",
           "expect": {
             "httpStatus": 200,
             "result": {
@@ -1486,7 +1487,10 @@
               "items.0.assetId": {
                 "$ref": "reported.id"
               },
-              "items.0.actor.type": "api-key"
+              "items.0.actor.type": "api-key",
+              "items.0.assetSequence": {
+                "$ref": "decided.eventSequence"
+              }
             }
           }
         },
