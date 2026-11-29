@@ -28,6 +28,7 @@ final class Text
         unset($options['text']);
         $options['name'] ??= 'text';
         $options['content'] = ['plainText' => $text, 'type' => 'text/plain'];
-        return $this->assets->classify($options, $requestOptions);
+        // Assets' own upload, reported as text.classify rather than assets.classify.
+        return (fn (): Asset => $this->classifyAs($options, $requestOptions, 'text.classify'))->call($this->assets);
     }
 }

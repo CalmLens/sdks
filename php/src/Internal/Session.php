@@ -54,6 +54,8 @@ final class Session
     private const NATIVE_REQUEST_OPTIONS = ['connectTimeout', 'uploadTimeout', 'maxResponseBytes'];
     /** The request option key under which a call carries its `CallDeadline`, once `deadlineMs` has started it. */
     public const DEADLINE = '@deadline';
+    /** The shortest attempt timeout, in seconds: Guzzle's cURL handler refuses a shorter one, so less time left is a timeout. */
+    private const MIN_ATTEMPT_SECONDS = 0.001;
     /** @var ?list<string> */
     private static ?array $requestOptions = null;
     /** Headers the SDK sets itself, which `headers` can't replace. */
@@ -339,9 +341,9 @@ final class Session
         for ($attempt = 0; ; $attempt++) {
             $remaining = $this->decisionTimeLeft($deadline);
             if ($call instanceof CallDeadline) {
-                // No attempt starts after the call's deadline, and each ends by it.
+                // No attempt starts with under a millisecond of the call's deadline left, and each ends by it.
                 $left = $call->at - ($this->clock)();
-                if ($left <= 0) {
+                if ($left < self::MIN_ATTEMPT_SECONDS) {
                     throw CalmLensException::create('sdk/timeout', "The call's deadline passed");
                 }
                 $remaining = min($remaining ?? INF, $left);
@@ -458,7 +460,7 @@ final class Session
             return null;
         }
         $remaining = $deadline - ($this->clock)();
-        if ($remaining <= 0) {
+        if ($remaining < self::MIN_ATTEMPT_SECONDS) {
             throw CalmLensException::create('sdk/timeout', 'Decision deadline expired');
         }
         return $remaining;

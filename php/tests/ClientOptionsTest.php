@@ -162,6 +162,20 @@ final class ClientOptionsTest extends TestCase
         }
     }
 
+    public function testUploadAttemptsAreReportedUnderTheMethodCalled(): void
+    {
+        $asset = ['id' => 'asset-1', 'upload' => ['status' => 'completed'], 'classification' => ['status' => 'completed', 'moderation' => ['decision' => 'allowed']]];
+        $events = [];
+        $client = $this->client([self::json($asset), self::json($asset), self::json($asset)],
+            ['onAttempt' => function (array $event) use (&$events) { $events[] = $event; }]);
+        $client->text->classify(['text' => 'hello']);
+        $client->assets->classify(['name' => 'a.txt', 'content' => ['data' => 'hello', 'type' => 'text/csv']]);
+        $client->assets->create(['name' => 'a.txt', 'content' => ['data' => 'hello', 'type' => 'text/csv']]);
+        // The names failNextRequest takes for the same calls.
+        self::assertSame(['text.classify', 'assets.classify', 'assets.create'], array_column($events, 'operation'));
+        self::assertSame([], array_diff(array_column($events, 'operation'), \CalmLens\Testing\MockServerClient::OPERATIONS));
+    }
+
     public function testTheLoggerGetsOutcomesAndRetriesButNoSecrets(): void
     {
         $logger = new class extends AbstractLogger {
@@ -239,6 +253,18 @@ final class ClientOptionsTest extends TestCase
         $client = self::timedClient([self::json(self::FOLDER)], $sent, $clock);
         $client->folders->retrieve(['folderId' => 'folder-1'], ['deadlineMs' => 2500, 'timeout' => 30, 'connectTimeout' => 10]);
         self::assertSame([2.5, 2.5, 2.5], [$sent[0][1]['timeout'], $sent[0][1]['read_timeout'], $sent[0][1]['connect_timeout']]);
+    }
+
+    public function testUnderAMillisecondOfDeadlineLeftIsATimeout(): void
+    {
+        $sent = [];
+        $clock = 0.0;
+        // The first attempt takes all but half a millisecond of the deadline; cURL refuses so short a timeout.
+        $client = self::timedClient([self::json(['code' => 'server/internal', 'message' => 'x'], 500, ['Retry-After' => '0']),
+            self::json(self::FOLDER)], $sent, $clock, 0.9995);
+        self::assertSame('sdk/timeout', self::code(fn () => $client->folders->retrieve(['folderId' => 'folder-1'],
+            ['deadlineMs' => 1000, 'maxRetries' => 1])));
+        self::assertCount(1, $sent);
     }
 
     public function testADeadlineCoversEveryPartOfAnUploadSentInParts(): void

@@ -355,7 +355,7 @@ final class Assets extends Resource
      */
     public function create(array $params, array $requestOptions = []): Asset
     {
-        return Asset::constructFrom($this->submit($params, $requestOptions, false))->withLastResponse($this->session->lastResponse);
+        return Asset::constructFrom($this->submit($params, $requestOptions, false, 'assets.create'))->withLastResponse($this->session->lastResponse);
     }
 
     /**
@@ -367,16 +367,26 @@ final class Assets extends Resource
      */
     public function classify(array $params, array $requestOptions = []): Asset
     {
+        return $this->classifyAs($params, $requestOptions, 'assets.classify');
+    }
+
+    /**
+     * `classify`, reporting `$operation` to `onAttempt` and the logger: `text->classify` passes
+     * `text.classify`.
+     */
+    private function classifyAs(array $params, array $requestOptions, string $operation): Asset
+    {
         if (isset($params['content']['plainText']) && (!is_string($params['content']['plainText']) || trim($params['content']['plainText']) === '')) {
             Values::invalid('Text must not be blank', ErrorCodes::INVALID_UPLOAD_PAYLOAD);
         }
-        return Asset::constructFrom($this->submit($params, $requestOptions, true))->withLastResponse($this->session->lastResponse);
+        return Asset::constructFrom($this->submit($params, $requestOptions, true, $operation))->withLastResponse($this->session->lastResponse);
     }
 
     /** @return array<string, mixed> the uploaded asset */
-    private function submit(array $params, array $requestOptions, bool $wait): array
+    private function submit(array $params, array $requestOptions, bool $wait, string $operation): array
     {
-        [$api, $request] = $this->split($params, 'create', $requestOptions);
+        [$api, $request] = $this->split($params, $wait ? 'classify' : 'create', $requestOptions);
+        $this->session->operation = $operation;
         if (!is_string($api['name'] ?? null) || $api['name'] === ''
             || count(array_intersect(['content', 'part', 'url'], array_keys($api))) !== 1 || array_key_exists('isFinal', $api)) {
             Values::invalid('Supply a name and exactly one of content, part or url', ErrorCodes::INVALID_UPLOAD_PAYLOAD);
