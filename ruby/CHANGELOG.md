@@ -1,5 +1,11 @@
 # @calmlens/sdk-ruby
 
+## 0.29.1
+
+### Patch Changes
+
+- 791ba12: The attempt hook (`OnAttempt`, `on_attempt`, `on_request`, `RequestListener`) and the logger now name a text classify call's requests `text.classify`, the name the mock's request failures take, instead of `assets.classify`.
+
 ## 0.29.0
 
 ### Minor Changes
