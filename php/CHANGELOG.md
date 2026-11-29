@@ -1,5 +1,11 @@
 # @calmlens/sdk-php
 
+## 0.29.2
+
+### Patch Changes
+
+- 262ef80: `MockServerClient` takes `logger` and `onAttempt`, passed to its client, so tests can check the request log offline with the real operation names.
+
 ## 0.29.1
 
 ### Patch Changes

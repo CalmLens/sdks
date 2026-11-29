@@ -1,3 +1,9 @@
+## 0.29.2
+
+### Patch Changes
+
+- 0019fe1: `paintTestImage`, `generateTestTextCode` and `generateMediaTestCode` reject an invalid scenario, signal or key with an `sdk/invalid-argument` `CalmLensError`; for an invalid scenario, `details.path` names the offending field.
+
 ## 0.29.1
 
 No changes in this release.
