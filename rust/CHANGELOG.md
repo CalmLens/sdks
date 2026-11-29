@@ -1,5 +1,11 @@
 # @calmlens/sdk-rust
 
+## 0.29.2
+
+### Patch Changes
+
+- 6c239dd: `MockOptions` takes `on_attempt` and `app_info`, passed to the mock's client, so tests can check request logging offline with the real operation names.
+
 ## 0.29.1
 
 ### Patch Changes
