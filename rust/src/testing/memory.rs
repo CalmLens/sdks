@@ -258,6 +258,8 @@ pub struct MockOptions {
     pub(super) upload_timeout: Option<Duration>,
     pub(super) max_response_bytes: Option<usize>,
     pub(super) part_size_bytes: Option<u64>,
+    pub(super) app_info: Option<(String, Option<String>, Option<String>)>,
+    pub(super) on_attempt: Option<crate::observe::AttemptHook>,
     moderate: Option<Moderate>,
     create_id: CreateId,
     now: Now,
@@ -273,6 +275,8 @@ impl Default for MockOptions {
             upload_timeout: None,
             max_response_bytes: None,
             part_size_bytes: None,
+            app_info: None,
+            on_attempt: None,
             moderate: None,
             create_id: Arc::new(crate::transport::new_id),
             now: monotonic_clock(),
@@ -302,6 +306,8 @@ impl fmt::Debug for MockOptions {
             .field("upload_timeout", &self.upload_timeout)
             .field("max_response_bytes", &self.max_response_bytes)
             .field("part_size_bytes", &self.part_size_bytes)
+            .field("app_info", &self.app_info)
+            .field("on_attempt", &self.on_attempt.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -354,6 +360,33 @@ impl MockOptions {
     /// content larger than it is uploaded in parts to the in-memory API.
     pub fn part_size_bytes(mut self, value: u64) -> Self {
         self.part_size_bytes = Some(value);
+        self
+    }
+    /// Names your application in the mock client's `User-Agent`, as
+    /// [`ServerClientBuilder::app_info`](crate::ServerClientBuilder::app_info).
+    pub fn app_info(
+        mut self,
+        name: impl Into<String>,
+        version: Option<&str>,
+        url: Option<&str>,
+    ) -> Self {
+        self.app_info = Some((
+            name.into(),
+            version.map(str::to_owned),
+            url.map(str::to_owned),
+        ));
+        self
+    }
+    /// Calls `hook` after every attempt the mock client makes, as
+    /// [`ServerClientBuilder::on_attempt`](crate::ServerClientBuilder::on_attempt), with the
+    /// same operations (such as `text.classify`), paths, statuses and retries, so request
+    /// logging and metrics can be tested offline. `CALMLENS_LOG` and the `tracing` feature
+    /// report the mock's attempts as the real client's.
+    pub fn on_attempt(
+        mut self,
+        hook: impl Fn(&crate::AttemptEvent) + Send + Sync + 'static,
+    ) -> Self {
+        self.on_attempt = Some(Arc::new(hook));
         self
     }
     /// Decides each asset the mock moderates: when an upload completes (`assets().create`,

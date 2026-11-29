@@ -446,6 +446,13 @@ impl MockServerClient {
         if let Some(value) = options.part_size_bytes {
             builder = builder.part_size_bytes(value);
         }
+        if let Some((name, version, url)) = &options.app_info {
+            builder = builder.app_info(name, version.as_deref(), url.as_deref());
+        }
+        if let Some(hook) = &options.on_attempt {
+            let hook = hook.clone();
+            builder = builder.on_attempt(move |event| hook(event));
+        }
         let transport = Arc::new(MockTransport::new(State {
             backend: Some(memory::Backend::new(options)),
             base_urls: builder.base_urls(),

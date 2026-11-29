@@ -36,6 +36,42 @@ async fn applies_the_upload_timeout_and_response_size_limit() {
     let error = mock.assets().create(named("note")).await.unwrap_err();
     assert_eq!(error.code(), &ErrorCode::ResponseTooLarge);
 }
+/// The mock client reports each attempt to the `on_attempt` hook under the real operation
+/// names, and sends the `app_info` in its user agent, so request logging can be tested offline.
+#[tokio::test]
+async fn reports_attempts_and_app_info_like_the_real_client() {
+    let attempts: Arc<std::sync::Mutex<Vec<calmlens::AttemptEvent>>> = Arc::default();
+    let seen = attempts.clone();
+    let mock = MockServerClient::in_memory(
+        options()
+            .app_info("gallery", Some("1.2.0"), None)
+            .on_attempt(move |event| seen.lock().unwrap().push(event.clone())),
+    )
+    .unwrap();
+    mock.text()
+        .classify(ClassifyText::new("hello"))
+        .await
+        .unwrap();
+    mock.assets().classify(kept("a.png", b"png")).await.unwrap();
+    let missing = AssetId::new("asset_missing");
+    mock.assets().retrieve(missing).await.unwrap_err();
+    let attempts = attempts.lock().unwrap();
+    let operations: Vec<_> = attempts.iter().map(|event| event.operation).collect();
+    assert_eq!(
+        operations,
+        [
+            Some("text.classify"),
+            Some("assets.classify"),
+            Some("assets.retrieve")
+        ]
+    );
+    assert_eq!(attempts[0].status, Some(http::StatusCode::OK));
+    assert_eq!(attempts[0].error_code, None);
+    assert_eq!(attempts[2].error_code, Some(ErrorCode::AssetNotFound));
+    assert_eq!(attempts[2].attempt, 1);
+    let user_agent = mock.last_request().unwrap().headers["user-agent"].clone();
+    assert!(user_agent.ends_with(" gallery/1.2.0"), "{user_agent}");
+}
 /// The shared scenarios cover the statuses, recorded review, events and delivery a decision
 /// gives; these are the mock's own IDs and the refusal of an unknown asset.
 #[tokio::test]
