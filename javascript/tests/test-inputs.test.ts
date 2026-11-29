@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { CalmLensError, SDK_ERROR_CODES } from "../src/client/CalmLensError";
 import {
   type ClassificationTestSignal,
   detectTestImage,
@@ -26,6 +27,12 @@ test("rejects truncated image data and missing keys", async () => {
 const fixture = testdata("test-inputs.json");
 const scenarioOf = (source: { input?: TestInput; signal?: ClassificationTestSignal }) =>
   source.signal ?? (source.input as TestInput);
+/** The rejection's error code, or the rejection's name when the call succeeded. */
+const rejectionCode = (name: string, run: Promise<unknown>) =>
+  run.then(
+    () => name,
+    (error) => (error instanceof CalmLensError ? error.code : error),
+  );
 
 test("generates the contract's text codes and reads them back", async () => {
   for (const testCase of fixture.text) {
@@ -61,13 +68,23 @@ test("rejects the contract's invalid inputs", async () => {
       rejection.kind === "media"
         ? generateMediaTestCode(rejection.signal, rejection.key)
         : generateTestTextCode(scenarioOf(rejection), rejection.key);
-    expect(
-      await run.then(
-        () => rejection.name,
-        () => undefined,
-      ),
-    ).toBeUndefined();
+    expect({ name: rejection.name, code: await rejectionCode(rejection.name, run) }).toEqual({
+      name: rejection.name,
+      code: SDK_ERROR_CODES.INVALID_ARGUMENT,
+    });
   }
+});
+
+test("rejects an invalid test image scenario as an invalid argument naming the field", async () => {
+  const error = await paintTestImage(
+    { instances: [{ category: "violence", action: "block" }] } as unknown as TestInput,
+    key,
+  ).catch((caught) => caught);
+  expect(error).toBeInstanceOf(CalmLensError);
+  expect({ code: error.code, path: error.details?.path }).toEqual({
+    code: SDK_ERROR_CODES.INVALID_ARGUMENT,
+    path: ["instances", 0, "qualifiers"],
+  });
 });
 
 // One test per image: painting and reading a whole image is slow enough that the contract's set
@@ -89,10 +106,11 @@ for (const testCase of fixture.images)
 
 test("refuses to paint the contract's test images that are too large", async () => {
   for (const rejection of fixture.imageRejections)
-    expect(
-      await paintTestImage(scenarioOf(rejection), rejection.key).then(
-        () => rejection.name,
-        () => undefined,
+    expect({
+      name: rejection.name,
+      code: await rejectionCode(
+        rejection.name,
+        paintTestImage(scenarioOf(rejection), rejection.key),
       ),
-    ).toBeUndefined();
+    }).toEqual({ name: rejection.name, code: SDK_ERROR_CODES.INVALID_ARGUMENT });
 });
