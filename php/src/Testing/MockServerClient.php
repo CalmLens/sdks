@@ -24,6 +24,7 @@ use GuzzleHttp\Psr7\ServerRequest;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * An offline CalmLens for tests. Calls run the real client's validation, encoding, retries and
@@ -228,6 +229,9 @@ final class MockServerClient
      * @param int $maxResponseBytes the largest response body the mock's client reads, as for `ServerClient`.
      * @param int|float|null $uploadTimeout the mock's client's binary upload timeout, as for `ServerClient`.
      * @param int $partSizeBytes content larger than this is uploaded in parts, as for `ServerClient`.
+     * @param ?LoggerInterface $logger the mock's client's PSR-3 logger, as for `ServerClient`.
+     * @param ?\Closure $onAttempt called after each of the mock's client's request attempts with the
+     *   same event and operation names as `ServerClient`'s, so tests can check a request log offline.
      */
     public function __construct(
         public readonly string $projectId = 'project-1',
@@ -241,6 +245,8 @@ final class MockServerClient
         int|float $maxResponseBytes = ServerClient::DEFAULT_MAX_RESPONSE_BYTES,
         int|float|null $uploadTimeout = ServerClient::DEFAULT_UPLOAD_TIMEOUT,
         int|float $partSizeBytes = ServerClient::DEFAULT_PART_SIZE_BYTES,
+        ?LoggerInterface $logger = null,
+        ?\Closure $onAttempt = null,
     ) {
         $this->moderate = \Closure::fromCallable($moderate
             ?? fn (MockModerationInput $input): string => $input->queued && $input->trigger !== MockModerationInput::COMPLETE ? 'pending' : 'allowed');
@@ -256,7 +262,7 @@ final class MockServerClient
         $this->browser = new MockHttpClient(fn (RequestInterface $request): ResponseInterface => $this->handle($request));
         $this->client = new ServerClient($apiKey ?? 'mock-key', $projectId, $baseUrl, $cdnBaseUrl, maxRetries: $maxRetries,
             httpClient: $this->browser, maxResponseBytes: $maxResponseBytes,
-            uploadTimeout: $uploadTimeout, partSizeBytes: $partSizeBytes);
+            uploadTimeout: $uploadTimeout, partSizeBytes: $partSizeBytes, logger: $logger, onAttempt: $onAttempt);
         $session = (fn (): Session => $this->session)->call($this->client);
         $session->sleep = function (float $seconds): void { $this->elapsed += $seconds; };
         $session->clock = fn (): float => $this->elapsed;

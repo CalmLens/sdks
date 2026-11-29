@@ -27,6 +27,32 @@ final class MockServerClientTest extends TestCase
         ]);
     }
 
+    /** The mock's client reports attempts to `onAttempt` and the logger with the real operation names. */
+    public function testReportsEachAttemptToTheClientsHookAndLogger(): void
+    {
+        $attempts = [];
+        $logger = new class extends \Psr\Log\AbstractLogger {
+            public array $levels = [];
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->levels[] = [$level, $context['operation'] ?? null];
+            }
+        };
+        $mock = new MockServerClient(maxRetries: 1, logger: $logger,
+            onAttempt: function (array $event) use (&$attempts): void { $attempts[] = $event; });
+        $mock->failNextRequest('transport-error', 'text.classify');
+        $client = $mock->client();
+        $client->text->classify(['name' => 'note', 'text' => 'hello']);
+        $client->assets->classify(['name' => 'photo.png', 'content' => ['data' => 'png-bytes', 'type' => 'image/png']]);
+        self::image($mock);
+        self::assertSame(['text.classify', 'text.classify', 'assets.classify', 'assets.create'],
+            array_column($attempts, 'operation'));
+        self::assertSame([1, 2, 1, 1], array_column($attempts, 'attempt'));
+        self::assertSame([SdkErrorCodes::TRANSPORT_ERROR, null, null, null], array_column($attempts, 'errorCode'));
+        self::assertSame([['debug', 'text.classify'], ['info', 'text.classify'], ['info', 'assets.classify'],
+            ['info', 'assets.create']], $logger->levels);
+    }
+
     public function testSignsLateAndRepeatedWebhookDeliveriesWithoutReorderingTheFeed(): void
     {
         $mock = new MockServerClient();
