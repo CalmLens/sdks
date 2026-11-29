@@ -30,7 +30,8 @@ abstract class Resource
     {
         Values::knownOptions($params, static::OPERATIONS . '.' . $method);
         $this->session->operation = static::OPERATIONS . '.' . $method;
-        return [Values::withoutNulls($params, static::OPERATIONS . '.' . $method), $requestOptions];
+        // The call's deadline starts now; one it already carries, as a nested call does, is kept.
+        return [Values::withoutNulls($params, static::OPERATIONS . '.' . $method), $this->session->startDeadline($requestOptions)];
     }
 
     /**

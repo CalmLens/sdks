@@ -43,9 +43,19 @@ final class Session
     public ?ApiResponse $lastResponse = null;
     /** The operation being sent, such as `assets.retrieve`, for attempt events and logs; null for a raw request. */
     public ?string $operation = null;
-    /** The request options every method takes. */
-    public const REQUEST_OPTIONS = ['timeout', 'connectTimeout', 'uploadTimeout', 'maxRetries', 'maxResponseBytes', 'idempotencyKey',
-        'headers', 'extraQuery', 'extraBody'];
+    /**
+     * The PHP name of each request option in the contract's `OptionKeys::REQUEST_OPTIONS`: `timeout`
+     * is in seconds, like the client's, and `signal` has none, as a call runs in its caller's
+     * thread and can't be cancelled while it runs.
+     */
+    private const CONTRACT_REQUEST_OPTIONS = ['deadlineMs' => 'deadlineMs', 'extraBody' => 'extraBody', 'extraQuery' => 'extraQuery',
+        'headers' => 'headers', 'idempotencyKey' => 'idempotencyKey', 'maxRetries' => 'maxRetries', 'signal' => null, 'timeoutMs' => 'timeout'];
+    /** The request options this SDK takes besides the contract's: the connection, upload and response size limits. */
+    private const NATIVE_REQUEST_OPTIONS = ['connectTimeout', 'uploadTimeout', 'maxResponseBytes'];
+    /** The request option key under which a call carries its `CallDeadline`, once `deadlineMs` has started it. */
+    public const DEADLINE = '@deadline';
+    /** @var ?list<string> */
+    private static ?array $requestOptions = null;
     /** Headers the SDK sets itself, which `headers` can't replace. */
     private const PROTECTED_HEADERS = ['x-api-key', 'authorization', 'user-agent', 'idempotency-key', 'content-type', 'content-length',
         'accept', 'host', 'x-calmlens-upload'];
@@ -90,13 +100,55 @@ final class Session
     }
     public function project(string $path): string { return '/projects/' . Values::segment($this->projectId) . '/' . $path; }
 
+    /**
+     * The request options every method takes: the contract's (`OptionKeys::REQUEST_OPTIONS`) by
+     * their PHP names, and this SDK's own. A contract option without a PHP name here fails, so a
+     * new one can't be missed.
+     *
+     * @return list<string>
+     */
+    public static function requestOptions(): array
+    {
+        return self::$requestOptions ??= [...array_values(array_filter(array_map(function (string $key): ?string {
+            if (!array_key_exists($key, self::CONTRACT_REQUEST_OPTIONS)) {
+                throw new \LogicException("The request option $key has no PHP name");
+            }
+            return self::CONTRACT_REQUEST_OPTIONS[$key];
+        }, OptionKeys::REQUEST_OPTIONS))), ...self::NATIVE_REQUEST_OPTIONS];
+    }
+
+    /**
+     * Starts a call's `deadlineMs`: it becomes a `CallDeadline` at now plus its milliseconds, which
+     * the call's requests and the calls nested in it keep. Options that already carry one keep it,
+     * so a nested call never restarts it.
+     */
+    public function startDeadline(array $options): array
+    {
+        if (!array_key_exists('deadlineMs', $options)) {
+            return $options;
+        }
+        $milliseconds = $options['deadlineMs'];
+        if (!is_int($milliseconds) || $milliseconds <= 0) {
+            Values::invalid('deadlineMs must be a positive whole number of milliseconds');
+        }
+        unset($options['deadlineMs']);
+        $at = ($this->clock)() + $milliseconds / 1000;
+        $earlier = $options[self::DEADLINE] ?? null;
+        $options[self::DEADLINE] = new CallDeadline($earlier instanceof CallDeadline ? min($earlier->at, $at) : $at);
+        return $options;
+    }
+
     private static function validateOptions(array $options, string $code = 'sdk/invalid-argument'): void
     {
         if ($code === 'sdk/invalid-argument') {
-            $unknown = array_diff(array_map('strval', array_keys($options)), self::REQUEST_OPTIONS);
+            $known = self::requestOptions();
+            $unknown = array_diff(array_map('strval', array_keys($options)), [...$known, self::DEADLINE]);
             if ($unknown !== []) {
                 Values::invalid('Unknown request option' . (count($unknown) > 1 ? 's' : '') . ': ' . implode(', ', $unknown)
-                    . '; request options are ' . implode(', ', self::REQUEST_OPTIONS));
+                    . '; request options are ' . implode(', ', $known));
+            }
+            if (array_key_exists(self::DEADLINE, $options) && !$options[self::DEADLINE] instanceof CallDeadline) {
+                Values::invalid('Pass deadlineMs to set a call\'s deadline');
             }
             foreach (['headers', 'extraQuery', 'extraBody'] as $key) {
                 if (isset($options[$key]) && (!is_array($options[$key]) || ($options[$key] !== [] && array_is_list($options[$key])))) {
@@ -137,6 +189,7 @@ final class Session
         ?StreamInterface $raw = null, array $headers = [], bool $idempotent = false, array $options = [], bool $upload = false, ?float $deadline = null): mixed
     {
         self::validateOptions($options);
+        $options = $this->startDeadline($options);
         $url = $this->baseUrl . $path;
         $params = Values::query(($options['extraQuery'] ?? []) + $query);
         if ($params !== '') {
@@ -186,6 +239,7 @@ final class Session
     public function cdn(string $method, string $url, array $headers, array $options): ResponseInterface
     {
         self::validateOptions($options);
+        $options = $this->startDeadline($options);
         $headers = ($options['headers'] ?? []) + $headers;
         return $this->execute($method, $url, $headers, null, $options + $this->defaults, true);
     }
@@ -198,6 +252,7 @@ final class Session
     public function cdnJson(string $url, array $options): array
     {
         self::validateOptions($options);
+        $options = $this->startDeadline($options);
         $settings = $options + $this->defaults;
         $response = $this->execute('GET', $url, ['Accept' => 'application/json'], null, $settings, true, false);
         $status = $response->getStatusCode();
@@ -280,8 +335,17 @@ final class Session
         // Reads and requests carrying an Idempotency-Key are safe to repeat, unless their body is a one-shot stream.
         $retryable = (in_array($method, ['GET', 'HEAD'], true) || isset($headers['Idempotency-Key']))
             && ($body === null || $body->isSeekable());
+        $call = $settings[self::DEADLINE] ?? null;
         for ($attempt = 0; ; $attempt++) {
             $remaining = $this->decisionTimeLeft($deadline);
+            if ($call instanceof CallDeadline) {
+                // No attempt starts after the call's deadline, and each ends by it.
+                $left = $call->at - ($this->clock)();
+                if ($left <= 0) {
+                    throw CalmLensException::create('sdk/timeout', "The call's deadline passed");
+                }
+                $remaining = min($remaining ?? INF, $left);
+            }
             $attemptTimeout = $remaining === null ? $settings['timeout'] : min($remaining, $settings['timeout'] ?? INF);
             $again = $retryable && $attempt < $settings['maxRetries'];
             $started = hrtime(true);
@@ -295,6 +359,7 @@ final class Session
                 $failure = CalmLensException::create($timeout ? 'sdk/timeout' : 'sdk/transport-error',
                     $timeout ? 'Request timed out' : 'Request failed', previous: $error);
                 $delay = $again ? self::retryDelayMs($attempt) : null;
+                $delay = $this->inTime($call, $delay) ? $delay : null;
                 $this->attempted($method, $url, $cdn, $attempt, null, null, $started, $delay, $failure->errorCode);
                 if ($delay === null) {
                     throw $failure;
@@ -321,7 +386,7 @@ final class Session
                 // CDN error responses are returned, after retrying the retryable ones.
                 $retryAfter = self::retryAfter($response->getHeaderLine('Retry-After'));
                 $delay = $retryAfter !== null ? $retryAfter * 1000 : self::retryDelayMs($attempt);
-                if (!$again || !in_array($status, self::RETRYABLE_STATUSES, true) || $delay > self::RETRY_AFTER_MAX_MS) {
+                if (!$again || !in_array($status, self::RETRYABLE_STATUSES, true) || $delay > self::RETRY_AFTER_MAX_MS || !$this->inTime($call, $delay)) {
                     $this->attempted($method, $url, $cdn, $attempt, $status, $requestId, $started, null);
                     return $response;
                 }
@@ -333,7 +398,8 @@ final class Session
             $error = $this->apiError($response, $settings['maxResponseBytes']);
             $retryAfter = $error->retryAfter();
             $delay = $retryAfter !== null ? (int) ($retryAfter * 1000) : self::retryDelayMs($attempt);
-            $final = !$again || !$error->isRetryable() || $delay > self::RETRY_AFTER_MAX_MS;
+            // A retry whose wait would reach the call's deadline isn't made: the call ends with this error.
+            $final = !$again || !$error->isRetryable() || $delay > self::RETRY_AFTER_MAX_MS || !$this->inTime($call, $delay);
             $this->attempted($method, $url, $cdn, $attempt, $status, $requestId, $started, $final ? null : $delay, $error->errorCode);
             if ($final) {
                 throw $error;
@@ -396,6 +462,12 @@ final class Session
             throw CalmLensException::create('sdk/timeout', 'Decision deadline expired');
         }
         return $remaining;
+    }
+
+    /** Whether a retry after `$milliseconds` would start before the call's deadline (always, without one). */
+    private function inTime(mixed $call, ?int $milliseconds): bool
+    {
+        return !$call instanceof CallDeadline || $milliseconds === null || ($this->clock)() + $milliseconds / 1000 < $call->at;
     }
 
     private function wait(int $milliseconds, ?float $deadline = null): void

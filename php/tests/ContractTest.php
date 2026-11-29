@@ -1126,7 +1126,18 @@ final class ContractTest extends TestCase
                 $mock->setApiKeyGrants($args['grants']);
                 return null;
             case 'mock.failNext':
-                $mock->failNextRequest($args['failure'], $args['operation'] ?? null, $args['details'] ?? [], $args['retryAfter'] ?? null);
+                // `times` only when the step gives it, so its default is the method's own.
+                $mock->failNextRequest(...['failure' => $args['failure'], 'operation' => $args['operation'] ?? null,
+                    'details' => $args['details'] ?? [], 'retryAfter' => $args['retryAfter'] ?? null] + array_intersect_key($args, ['times' => 0]));
+                return null;
+            case 'mock.failRequests':
+                $mock->failRequests($args['failure'], $args['operation'] ?? null, $args['details'] ?? [], $args['retryAfter'] ?? null);
+                return null;
+            case 'mock.clearFailures':
+                $mock->clearFailures();
+                return null;
+            case 'mock.serveUrl':
+                $mock->serveUrl($args['url'], base64_decode($args['content']['base64'], true), $args['content']['type']);
                 return null;
             case 'cdn.serve':
             case 'mock.fetchCdn':
@@ -1191,6 +1202,10 @@ final class ContractTest extends TestCase
             for ($run = 1; $run <= ($step['repeat'] ?? 1); $run++) {
                 $label = 'step ' . ($index + 1) . (isset($step['repeat']) ? " run $run" : '') . ' ' . $step['operation'] . ' ' . json_encode($step['args'] ?? []);
                 $args = self::resolve($step['args'] ?? [], $saved);
+                // The call's request options, from their JavaScript names.
+                if (isset($step['requestOptions'])) {
+                    $args['requestOptions'] = self::requestOptions($step['requestOptions']) + ($args['requestOptions'] ?? []);
+                }
                 $expect = $step['expect'] ?? [];
                 if (isset($expect['error'])) {
                     try {

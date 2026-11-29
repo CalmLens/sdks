@@ -209,4 +209,77 @@ final class ClientOptionsTest extends TestCase
         self::assertCount(\CalmLens\Internal\Session::MAX_ENSURED_LENSES, $cache);
         self::assertSame('lens-' . (\CalmLens\Internal\Session::MAX_ENSURED_LENSES + 5), end($cache)['identifier']);
     }
+
+    /**
+     * A Guzzle client whose requests are answered in turn by `$responses`, recording each request
+     * with its Guzzle options in `$sent`, on a virtual clock that `$tick` seconds pass for each request.
+     *
+     * @param list<array{RequestInterface, array}> $sent
+     */
+    private static function timedClient(array $responses, array &$sent, float &$clock, float $tick = 0.0, array $options = []): ServerClient
+    {
+        $handler = function (RequestInterface $request, array $guzzle) use (&$responses, &$sent, &$clock, $tick) {
+            $sent[] = [$request, $guzzle];
+            $clock += $tick;
+            return \GuzzleHttp\Promise\Create::promiseFor(array_shift($responses) ?? self::fail('Unexpected request'));
+        };
+        $client = new ServerClient(...($options + ['apiKey' => 'key', 'projectId' => 'project-1',
+            'httpClient' => new \GuzzleHttp\Client(['handler' => $handler])]));
+        (function () use (&$clock): void {
+            $this->session->clock = function () use (&$clock): float { return $clock; };
+            $this->session->sleep = function (float $seconds) use (&$clock): void { $clock += $seconds; };
+        })->call($client);
+        return $client;
+    }
+
+    public function testADeadlineShortensEachAttemptsTimeoutsToWhatRemains(): void
+    {
+        $sent = [];
+        $clock = 0.0;
+        $client = self::timedClient([self::json(self::FOLDER)], $sent, $clock);
+        $client->folders->retrieve(['folderId' => 'folder-1'], ['deadlineMs' => 2500, 'timeout' => 30, 'connectTimeout' => 10]);
+        self::assertSame([2.5, 2.5, 2.5], [$sent[0][1]['timeout'], $sent[0][1]['read_timeout'], $sent[0][1]['connect_timeout']]);
+    }
+
+    public function testADeadlineCoversEveryPartOfAnUploadSentInParts(): void
+    {
+        $started = ['id' => 'asset-1', 'upload' => ['status' => 'uploading'], 'classification' => ['status' => 'queued', 'moderation' => ['decision' => null]]];
+        $sent = [];
+        $clock = 0.0;
+        // Each part takes two seconds, so the second starts after the one-second deadline.
+        $client = self::timedClient([self::json($started)], $sent, $clock, 2.0, ['partSizeBytes' => ServerClient::MIN_PART_SIZE_BYTES]);
+        $error = null;
+        try {
+            $client->assets->create(['name' => 'big.pdf', 'content' => ['data' => str_repeat('x', ServerClient::MIN_PART_SIZE_BYTES + 1), 'type' => 'application/pdf']],
+                ['deadlineMs' => 1000]);
+        } catch (Exception\TimeoutException $error) {
+        }
+        self::assertSame(['sdk/timeout', 1], [$error?->errorCode, count($sent)]);
+    }
+
+    public function testAListDeadlineCoversEachPageOnItsOwn(): void
+    {
+        $page = fn (string $id, bool $more) => self::json(['items' => [['id' => $id] + self::FOLDER], 'hasMore' => $more,
+            'nextCursor' => $more ? 'next' : null, 'ancestors' => []]);
+        $sent = [];
+        $clock = 0.0;
+        $client = self::timedClient([$page('folder-1', true), $page('folder-2', false)], $sent, $clock);
+        $first = $client->folders->list([], ['deadlineMs' => 1000]);
+        // Long after the first page's deadline, the next page still gets one of its own.
+        $clock += 5;
+        self::assertSame(['folder-2'], array_column($first->nextPage()->toArray()['items'], 'id'));
+        self::assertCount(2, $sent);
+    }
+
+    public function testEveryContractRequestOptionHasItsPhpName(): void
+    {
+        // A misspelt option is refused, and each contract option but signal is taken under its PHP name.
+        $client = $this->client([self::json(self::FOLDER)]);
+        self::assertSame('sdk/invalid-argument', self::code(fn () => $client->folders->retrieve(['folderId' => 'folder-1'], ['deadline' => 5])));
+        self::assertSame('sdk/invalid-argument', self::code(fn () => $client->folders->retrieve(['folderId' => 'folder-1'], ['signal' => true])));
+        $client->folders->retrieve(['folderId' => 'folder-1'], ['deadlineMs' => 5000, 'timeout' => 1, 'maxRetries' => 0,
+            'idempotencyKey' => 'key-1', 'headers' => ['X-Trace' => '1'], 'extraQuery' => ['future' => '1']]);
+        self::assertSame(['key-1', '1', 'future=1'], [$this->sent[0]->getHeaderLine('Idempotency-Key'), $this->sent[0]->getHeaderLine('X-Trace'),
+            $this->sent[0]->getUri()->getQuery()]);
+    }
 }

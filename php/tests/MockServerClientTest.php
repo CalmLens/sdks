@@ -427,8 +427,8 @@ final class MockServerClientTest extends TestCase
             self::assertMatchesRegularExpression('/^rev_/', $review['id']);
             self::assertIsInt($review['reviewedAt']);
         }
-        // Through the API and the test hook alike, the review is the mock API key's, which has no ID.
-        $apiKey = ['type' => 'api-key', 'id' => null];
+        // Through the API and the test hook alike, the review is the mock API key's.
+        $apiKey = ['type' => 'api-key', 'id' => MockServerClient::API_KEY_ID];
         self::assertSame([['decision' => 'blocked', 'note' => 'Spam', 'decidedBy' => $apiKey, 'applied' => true],
             ['decision' => 'limited', 'note' => null, 'decidedBy' => $apiKey, 'applied' => true]],
             array_map(fn (ManualReview $review) => array_diff_key($review->toArray(), ['id' => true, 'reviewedAt' => true]), $reviews));
@@ -543,7 +543,7 @@ final class MockServerClientTest extends TestCase
         $mock->decide($asset['id'], 'purged');
         $actors = array_map(fn (array $event) => [$event['type'], $event['actor']], $mock->events);
         self::assertSame([
-            ['asset.uploaded', ['type' => 'api-key', 'id' => null]],
+            ['asset.uploaded', ['type' => 'api-key', 'id' => MockServerClient::API_KEY_ID]],
             ['asset.classified', ['type' => 'automated', 'id' => null]],
             ['asset.blocked', ['type' => 'automated', 'id' => null]],
             ['asset.content-removed', ['type' => 'user', 'id' => null]],
@@ -551,10 +551,10 @@ final class MockServerClientTest extends TestCase
         ], $actors);
         $facts = array_merge(...array_map(fn (array $event) => array_column($event['facts'], 'key'), $mock->events));
         self::assertNotContains('decided-by', $facts);
-        self::assertSame(['type' => 'api-key', 'id' => null], $mock->enqueueEvent(['type' => 'asset.allowed'])->actor->toArray());
+        self::assertSame(['type' => 'api-key', 'id' => MockServerClient::API_KEY_ID], $mock->enqueueEvent(['type' => 'asset.allowed'])->actor->toArray());
         self::assertSame(['type' => 'system', 'id' => null], $mock->enqueueEvent(['type' => 'asset.allowed', 'actor' => ['type' => 'system', 'id' => null]])->actor->toArray());
         $client->assets->removeContent(['assetId' => $asset['id']]);
-        self::assertSame(['asset.content-removed', ['type' => 'api-key', 'id' => null]], [end($mock->events)['type'], end($mock->events)['actor']]);
+        self::assertSame(['asset.content-removed', ['type' => 'api-key', 'id' => MockServerClient::API_KEY_ID]], [end($mock->events)['type'], end($mock->events)['actor']]);
     }
 
     public function testTheEventsFeedRefusesUnknownTypesAndPagesThroughTheRequestedOnes(): void
@@ -763,4 +763,55 @@ final class MockServerClientTest extends TestCase
             }
         }
     }
+
+    public function testReviewRequestsRefuseHeldAndChildAssets(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $keep = ['retainContent' => true];
+        $held = $client->assets->classify(['name' => 'held.png', 'content' => ['data' => 'held', 'type' => 'image/png'], 'processingOptions' => $keep]);
+        $mock->assets[$held['id']]['content']['safetyHold'] = ['reason' => 'suspected-csam'];
+        $child = $client->assets->classify(['name' => 'frame.png', 'content' => ['data' => 'frame', 'type' => 'image/png'], 'processingOptions' => $keep]);
+        $mock->assets[$child['id']]['parentId'] = $held['id'];
+        try {
+            $client->assets->requestReview(['assetId' => $held['id']]);
+            self::fail('Expected asset/held');
+        } catch (CalmLensException $error) {
+            self::assertSame([ErrorCodes::ASSET_HELD, 423, ['hold' => 'safety']], [$error->errorCode, $error->status, $error->details]);
+        }
+        try {
+            $client->assets->requestReview(['assetId' => $child['id'], 'note' => 'Reported']);
+            self::fail('Expected asset/not-reviewable');
+        } catch (Exception\ConflictException $error) {
+            self::assertSame([ErrorCodes::ASSET_NOT_REVIEWABLE, ['reason' => 'child-asset']], [$error->errorCode, $error->details]);
+        }
+        self::assertNull($client->assets->retrieve(['assetId' => $child['id']])->classification->moderation->pendingReview);
+    }
+
+    public function testServeUrlNeedsAnAbsoluteUrlAndAContentTypeAndComparesUrlsNormalized(): void
+    {
+        $mock = new MockServerClient(apiKey: MockServerClient::createApiKey([['actions' => ['assets:download'], 'folderId' => null, 'includeSubfolders' => true]]));
+        foreach ([['/photo', 'image/png'], ['https://example.test/photo', ' ']] as [$url, $type]) {
+            self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, self::code(fn () => $mock->serveUrl($url, 'bytes', $type)));
+        }
+        $mock->serveUrl('HTTPS://Example.test:443/photo', 'first', 'image/png');
+        $mock->serveUrl('https://example.test/photo', 'second', 'image/png');
+        $asset = $mock->client()->assets->classify(['name' => 'photo', 'url' => 'https://example.test/photo', 'processingOptions' => ['retainContent' => true]]);
+        self::assertSame('second', (string) $mock->client()->cdn->serve(['assetId' => $asset['id'], 'resource' => 'original'])->getBody());
+    }
+
+    public function testFailRequestsTakesTheRequestsEarlierFailuresLeaveUntilCleared(): void
+    {
+        $mock = new MockServerClient();
+        $mock->failNextRequest('server/internal-error')->failRequests('timeout');
+        $codes = [];
+        for ($i = 0; $i < 3; $i++) {
+            $codes[] = self::code(fn () => $mock->client()->folders->list());
+        }
+        self::assertSame(['server/internal-error', 'sdk/timeout', 'sdk/timeout'], $codes);
+        $mock->clearFailures();
+        self::assertSame([], $mock->client()->folders->list()['items']);
+        self::assertSame(0, $mock->pending());
+    }
 }
+

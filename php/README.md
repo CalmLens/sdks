@@ -49,7 +49,8 @@ if (in_array($asset->classification->moderation->decision, [Moderation::DECISION
 
 Keep API keys on the server, and reuse a client within a request or worker. Methods take an
 array of params with camelCase keys, and request options such as an `idempotencyKey` or `timeout`
-as a second array. Results are objects in `CalmLens\Model`, such as `Asset` and `Event`: read a
+as a second array. A `deadlineMs` request option bounds the whole call: every attempt, the waits
+between retries and `assets->waitForDecision()`'s checks. Results are objects in `CalmLens\Model`, such as `Asset` and `Event`: read a
 field as a property (`$asset->classification->status`) or an array key, or the whole object with
 `toArray()`. Enumerated values are class constants, such as `Moderation::DECISION_BLOCKED`, and lists
 are `Collection` pages whose `autoPagingIterator()` yields every item. The docblocks type every

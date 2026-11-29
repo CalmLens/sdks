@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace CalmLens;
 
+use CalmLens\Internal\CallDeadline;
+use CalmLens\Internal\Session;
 use CalmLens\Internal\UploadBody;
 use CalmLens\Internal\UploadForm;
 use CalmLens\Internal\Values;
 use CalmLens\Model\Asset;
 use CalmLens\Model\AssetBatch;
+use CalmLens\Model\AssetReviewRequest;
 use CalmLens\Model\AssetSearchResults;
 use CalmLens\Model\TimelineSegment;
 use GuzzleHttp\Psr7\LimitStream;
@@ -176,6 +179,22 @@ final class Assets extends Resource
     }
 
     /**
+     * The project's asset that has this `externalId`, such as the one an
+     * `asset/duplicate-external-id` error names in `details['assetId']`. Fails with
+     * `asset/not-found` when no asset in the project has it.
+     *
+     * @param array{externalId: string} $params
+     * @param RequestOptions $requestOptions
+     * @return Asset
+     */
+    public function retrieveByExternalId(array $params, array $requestOptions = []): Asset
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->session->project('assets/by-external-id/' . Values::segment($api['externalId'] ?? null));
+        return $this->model(Asset::class, $this->session->request('GET', $path, options: $request));
+    }
+
+    /**
      * @param array{
      *     assetId: string, name?: string, description?: ?string, externalId?: ?string, externalUrl?: ?string,
      *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
@@ -220,6 +239,27 @@ final class Assets extends Resource
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $path = $this->path($api, 'assets', 'assetId');
         return $this->model(Asset::class, $this->session->request('POST', $path . '/decision', body: (object) $api, options: $request));
+    }
+
+    /**
+     * Sends an asset to the project's human review queue, such as when one of your app's users
+     * reports it, with an optional `note` (1 to 1499 characters) reviewers see. It doesn't change
+     * how the asset is delivered: a reviewer's decision does. Returns the review: a new one with the
+     * reason `reported` (HTTP 201, sending `asset.review-requested`), or the one already waiting for
+     * the asset (HTTP 200), unchanged; `getLastResponse()->status` tells them apart. Fails with
+     * `asset/not-reviewable` (`details['reason']` `child-asset`, `not-moderated` or
+     * `content-unavailable`), or `asset/held` while the asset is under a safety hold. Retried only
+     * with an `idempotencyKey` request option, which makes a repeat safe.
+     *
+     * @param array{assetId: string, note?: string} $params
+     * @param RequestOptions $requestOptions
+     * @return AssetReviewRequest
+     */
+    public function requestReview(array $params, array $requestOptions = []): AssetReviewRequest
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->path($api, 'assets', 'assetId');
+        return $this->model(AssetReviewRequest::class, $this->session->request('POST', $path . '/review-requests', body: (object) $api, options: $request));
     }
 
     /**
@@ -526,7 +566,8 @@ final class Assets extends Resource
      * `processing` asset is still waiting, even when a reviewer has already decided it. Waits 0.5
      * seconds before the second check and 1.5 times longer each time, at most 2 seconds. Throws
      * `TimeoutException` (`sdk/timeout`, with the asset's statuses in `details`) once `timeout`
-     * seconds (default 60) pass without it settling; 0 checks once.
+     * seconds (default 60) pass without it settling; 0 checks once. A `deadlineMs` request option
+     * also ends the wait, before a check that would start after it.
      *
      * @param array{assetId: string, timeout?: int|float} $params
      * @param RequestOptions $requestOptions
@@ -542,7 +583,8 @@ final class Assets extends Resource
         Values::knownOptions($options, 'assets.waitForDecision');
         unset($options['timeout']);
         Values::segment($options['assetId'] ?? null);
-        $deadline = ($this->session->clock)() + $timeout;
+        $started = ($this->session->clock)();
+        $deadline = $started + $timeout;
         $delay = self::DECISION_FIRST_INTERVAL;
         [$api, $request] = $this->split($options, 'retrieve', $requestOptions);
         $path = $this->path($api, 'assets', 'assetId');
@@ -569,10 +611,17 @@ final class Assets extends Resource
             if ($remaining <= 0) {
                 break;
             }
-            ($this->session->sleep)(min($delay, $remaining));
+            $wait = min($delay, $remaining);
+            // The next check must start before the call's deadline, too.
+            $call = $request[Session::DEADLINE] ?? null;
+            if ($call instanceof CallDeadline && ($this->session->clock)() + $wait >= $call->at) {
+                break;
+            }
+            ($this->session->sleep)($wait);
             $delay = min($delay * self::DECISION_INTERVAL_FACTOR, self::DECISION_MAX_INTERVAL);
         } while (true);
-        throw CalmLensException::create('sdk/timeout', "Asset {$options['assetId']} had no moderation decision after {$timeout}s",
+        $waited = round(($this->session->clock)() - $started, 3);
+        throw CalmLensException::create('sdk/timeout', "Asset {$options['assetId']} had no moderation decision after {$waited}s",
             details: ['assetId' => $options['assetId'], 'classificationStatus' => $classification['status'] ?? null, 'moderationDecision' => $status]);
     }
 

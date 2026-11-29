@@ -87,7 +87,7 @@ namespace CalmLens;
  * @phpstan-type MetadataValue string|int|float|bool|null|list<mixed>|array<string, mixed>
  * @phpstan-type RequestOptions array{
  *     idempotencyKey?: string, timeout?: int|float, connectTimeout?: int|float, uploadTimeout?: int|float,
- *     maxRetries?: int, maxResponseBytes?: int,
+ *     deadlineMs?: positive-int, maxRetries?: int, maxResponseBytes?: int,
  * }
  * @phpstan-type UploadContent array{
  *     plainText?: string, base64?: string, data?: string|open-resource|\Psr\Http\Message\StreamInterface,
