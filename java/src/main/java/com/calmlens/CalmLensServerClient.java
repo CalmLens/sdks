@@ -2544,7 +2544,8 @@ public final class CalmLensServerClient implements AutoCloseable {
       if (!o.has("name")) o.addProperty("name", "text");
       o.add("content", Json.GSON.toJsonTree(Content.text(text)));
       AssetCreateParams upload = Json.GSON.fromJson(o, AssetCreateParams.class);
-      return assets.classify(upload, requestOptions);
+      // assets.classify's upload, reported as this call's text.classify.
+      return with(requestOptions, "text.classify").submit(upload, true, key(requestOptions));
     }
   }
 

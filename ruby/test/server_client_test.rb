@@ -48,6 +48,16 @@ class ServerClientTest < Minitest::Test
     assert_equal %w[streamed streamed], files
   end
 
+  def test_upload_attempts_are_reported_under_the_method_called
+    operations = []
+    mock = CalmLens::MockServerClient.new(on_request: ->(event) { operations << event[:operation] })
+    mock.text.classify(text: 'hello')
+    mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' })
+    mock.assets.create(name: 'note.txt', content: { data: 'hello', type: 'text/plain' })
+    # The names fail_next_request takes for the same calls.
+    assert_equal %w[text.classify assets.classify assets.create], operations
+  end
+
   def test_not_found_is_known_by_status_or_code
     client, = scripted([404, '{"code":"asset/not-found"}'], [410, '{"code":"folder/not-found"}'], [429, '{"code":"rate/limited"}'])
     assert assert_raises(CalmLens::NotFoundError) { client.assets.retrieve('x') }.not_found?

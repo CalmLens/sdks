@@ -20,12 +20,14 @@ module CalmLens
     # @return [Asset] show it to everyone only when `classification.moderation.decision` is
     #   `allowed` or `limited` (reduce the reach of `limited` content).
     def classify(**options)
-      call(options, __method__) { nil }
-      text = options[:text]
-      raise Internal.invalid('Text to classify must be a non-empty string') unless text.is_a?(String) && !text.strip.empty?
+      # Within this call, assets.classify's requests report the text.classify operation.
+      call(options, __method__) do
+        text = options[:text]
+        raise Internal.invalid('Text to classify must be a non-empty string') unless text.is_a?(String) && !text.strip.empty?
 
-      @assets.classify(**options.except(:text), name: options.fetch(:name, 'text'),
-                                                content: { plain_text: text, type: 'text/plain' })
+        @assets.classify(**options.except(:text), name: options.fetch(:name, 'text'),
+                                                  content: { plain_text: text, type: 'text/plain' })
+      end
     end
   end
 end

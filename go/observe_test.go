@@ -92,6 +92,30 @@ func TestEachAttemptIsReportedAndLoggedWithoutSecrets(t *testing.T) {
 	}
 }
 
+func TestUploadAttemptsAreReportedUnderTheMethodCalled(t *testing.T) {
+	var sent []*http.Request
+	var operations []string
+	asset := `200 {"id":"a","upload":{"status":"completed"},"classification":{"status":"completed","moderation":{"decision":"allowed"}}}`
+	c, err := NewServerClient(Options{APIKey: "key", ProjectID: "p", IgnoreEnvironment: true, OnAttempt: func(a Attempt) { operations = append(operations, a.Operation) }, HTTPClient: replies(&sent, asset)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := "hello"
+	if _, err = c.Text.Classify(context.Background(), ClassifyTextOptions{Text: text}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Assets.Classify(context.Background(), SubmitAssetOptions{Name: "a.txt", Content: &Content{Type: "text/plain", PlainText: &text}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Assets.Create(context.Background(), SubmitAssetOptions{Name: "a.txt", Content: &Content{Type: "text/plain", PlainText: &text}}); err != nil {
+		t.Fatal(err)
+	}
+	// The names the mock's FailNextRequest takes for the same calls.
+	if strings.Join(operations, ",") != "text.classify,assets.classify,assets.create" {
+		t.Fatal(operations)
+	}
+}
+
 func TestMaxRetryDelayCapsTheWait(t *testing.T) {
 	var sent []*http.Request
 	doer := doerFunc(func(r *http.Request) (*http.Response, error) {

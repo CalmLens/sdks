@@ -286,6 +286,17 @@ class ClientTest {
     assertEquals("a", throwing.assets().retrieve("a").getId());
   }
 
+  @Test void uploadAttemptsAreReportedUnderTheMethodCalled() {
+    List<String> operations = Collections.synchronizedList(new ArrayList<>());
+    CalmLensServerClient client = client(CalmLensServerClient.builder().apiKey("key").projectId("project-1")
+        .requestListener(event -> operations.add(event.getOperation().orElse(null))), request -> Fixtures.json(200, ALLOWED));
+    client.text().classify("hello");
+    client.assets().classify(AssetCreateParams.builder().setName("a.txt").setContent(Content.text("hello")).build());
+    client.assets().create(AssetCreateParams.builder().setName("a.txt").setContent(Content.text("hello")).build());
+    // The names MockApi's failNextRequest takes for the same calls.
+    assertEquals(List.of("text.classify", "assets.classify", "assets.create"), operations);
+  }
+
   @Test void asyncCallsCompleteWithTheSameResultsAndErrors() throws Exception {
     try (CalmLensServerClient client = client(request -> request.uri().getPath().endsWith("/gone")
         ? Fixtures.json(404, "{\"code\":\"asset/not-found\"}") : Fixtures.json(200, ALLOWED))) {

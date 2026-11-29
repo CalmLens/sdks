@@ -960,12 +960,14 @@ impl ServerClient {
         Ok(asset)
     }
 
-    async fn submit(&self, options: SubmitAsset, wait: bool) -> Result<Asset> {
-        let operation = if wait {
-            "assets.classify"
-        } else {
-            "assets.create"
-        };
+    /// Uploads an asset, reporting its attempts under `operation`: `assets.create`,
+    /// `assets.classify` or `text.classify`.
+    async fn submit(
+        &self,
+        options: SubmitAsset,
+        wait: bool,
+        operation: &'static str,
+    ) -> Result<Asset> {
         if options.name.is_empty() {
             return Err(invalid_payload("Asset name is required"));
         }
@@ -1635,7 +1637,10 @@ impl AssetsClient<'_> {
     /// (`POST /projects/:projectId/assets?wait=false`), with classification status `queued`.
     /// Retries reuse one `Idempotency-Key`, so a retried upload never creates a second asset.
     pub async fn create(&self, options: SubmitAsset) -> Result<Asset> {
-        self.0.for_call()?.submit(options, false).await
+        self.0
+            .for_call()?
+            .submit(options, false, "assets.create")
+            .await
     }
     /// Uploads an asset and waits for its moderation decision.
     pub async fn classify(&self, options: SubmitAsset) -> Result<Asset> {
@@ -1650,7 +1655,10 @@ impl AssetsClient<'_> {
                 ));
             }
         }
-        self.0.for_call()?.submit(options, true).await
+        self.0
+            .for_call()?
+            .submit(options, true, "assets.classify")
+            .await
     }
     /// Sends a later multipart part. Whether the final part waits for the decision was chosen
     /// when the upload started; `options.wait` overrides it.
@@ -2832,25 +2840,26 @@ impl TextClient<'_> {
                 "Text to classify must be a non-empty string",
             ));
         }
+        let options = SubmitAsset {
+            name: options.name.unwrap_or_else(|| "text".into()),
+            content: Some(Content::text(options.text)),
+            description: options.description,
+            visibility: options.visibility,
+            processing_options: options.processing_options,
+            metadata: options.metadata,
+            tags: options.tags,
+            author_id: options.author_id,
+            context: options.context,
+            external_id: options.external_id,
+            external_url: options.external_url,
+            folder_id: options.folder_id,
+            upload_preset_id: options.upload_preset_id,
+            idempotency_key: options.idempotency_key,
+            ..SubmitAsset::blank()
+        };
         self.0
-            .assets()
-            .classify(SubmitAsset {
-                name: options.name.unwrap_or_else(|| "text".into()),
-                content: Some(Content::text(options.text)),
-                description: options.description,
-                visibility: options.visibility,
-                processing_options: options.processing_options,
-                metadata: options.metadata,
-                tags: options.tags,
-                author_id: options.author_id,
-                context: options.context,
-                external_id: options.external_id,
-                external_url: options.external_url,
-                folder_id: options.folder_id,
-                upload_preset_id: options.upload_preset_id,
-                idempotency_key: options.idempotency_key,
-                ..SubmitAsset::blank()
-            })
+            .for_call()?
+            .submit(options, true, "text.classify")
             .await
     }
 }

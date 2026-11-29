@@ -2,10 +2,11 @@ mod common;
 use calmlens::{
     models::*,
     testing::{MockOptions, MockResponse, MockServerClient},
-    ErrorCode, ServerClient,
+    AttemptEvent, ErrorCode, ServerClient,
 };
 use common::{complete, typed};
 use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
 
 #[tokio::test]
 async fn api_errors_have_a_message_and_queued_api_errors_their_status() {
@@ -786,4 +787,48 @@ async fn asset_info_is_read_without_the_api_key_and_with_the_urls_viewer_claims(
         .unwrap_err();
     assert_eq!(error.code(), &ErrorCode::InvalidArgument);
     assert_eq!(mock.requests().len(), 3);
+}
+
+/// Each upload method's attempts carry its own operation, the name `fail_next_request` matches.
+#[tokio::test]
+async fn upload_attempts_are_reported_under_the_method_called() {
+    let events: Arc<Mutex<Vec<AttemptEvent>>> = Arc::default();
+    let seen = events.clone();
+    let mock = MockServerClient::from_builder(
+        ServerClient::builder("key", "project-1")
+            .on_attempt(move |event| seen.lock().unwrap().push(event.clone())),
+    )
+    .unwrap();
+    for _ in 0..3 {
+        mock.enqueue_response(MockResponse::json(
+            200,
+            complete::<Asset>(json!({"id": "a1"})),
+        ));
+    }
+    mock.text()
+        .classify(ClassifyText::new("hello"))
+        .await
+        .unwrap();
+    mock.assets()
+        .classify(SubmitAsset::new("a.txt", Content::text("hello")))
+        .await
+        .unwrap();
+    mock.assets()
+        .create(SubmitAsset::new("a.txt", Content::text("hello")))
+        .await
+        .unwrap();
+    let operations: Vec<_> = events
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|event| event.operation)
+        .collect();
+    assert_eq!(
+        operations,
+        [
+            Some("text.classify"),
+            Some("assets.classify"),
+            Some("assets.create")
+        ]
+    );
 }
