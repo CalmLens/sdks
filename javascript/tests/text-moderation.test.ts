@@ -40,7 +40,7 @@ describe("assets.classify", () => {
       });
     };
     const client = new CalmLensServerClient({ apiKey: "test-api-key", projectId, uploadFetch });
-    const context = { items: [{ text: "Another pupil's post", authorId: "pupil-3" }] };
+    const context = { items: [{ assetId: "asset_e5Gm2Rk8XqT3wLp9VbN4" }] };
 
     const asset = await client.assets.classify({
       name: "text",

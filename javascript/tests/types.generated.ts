@@ -131,7 +131,7 @@ type T_shared_1 = {
   createdAt: number;
   updatedAt?: number;
 };
-type T_shared_2 = { items: { text: string; authorId?: string }[] };
+type T_shared_2 = { items: { assetId: string }[] };
 type T_shared_3 = {
   status: "uploading" | "completed";
   updatedAt: number | null;

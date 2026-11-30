@@ -855,6 +855,11 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The judgment event is unavailable, belongs to another project or cannot supply an asset decision. Supply explicit context instead.",
 		status: 404
 	}),
+	CONTEXT_ASSET_NOT_FOUND: new ErrorCode({
+		id: "context/asset-not-found",
+		defaultMessage: "A context item names an asset this project doesn't have. Reference an earlier post uploaded to the same project.",
+		status: 400
+	}),
 	APPEAL_ASSET_NOT_FOUND: new ErrorCode({
 		id: "appeal/asset-not-found",
 		defaultMessage: "The linked asset does not exist in this project.",

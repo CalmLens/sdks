@@ -36,6 +36,7 @@ import { type IdPrefix, isId } from "../contract/Ids.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
 import { CLASSIFICATION_CATEGORIES } from "../contract/ModerationCategories.js";
 import {
+  MODERATION_CONTEXT_MAX_ITEM_CHARACTERS,
   type ModerationContextItem,
   selectModerationContextItems,
 } from "../contract/ModerationContextLimits.js";
@@ -2613,7 +2614,7 @@ export class MockCalmLensApi {
     const keepContent = processingOptions.retainContent === true;
     this.processingOptions.set(id, processingOptions);
     const hasContent = fields.url === undefined || fetched !== undefined;
-    const contextItems = selectModerationContextItems(fields.context?.items ?? []);
+    const contextItems = await this.selectContext(fields.context?.items ?? []);
     // Fields the API returns as `null` when they are not set.
     const asset: Asset = {
       id,
@@ -2817,6 +2818,41 @@ export class MockCalmLensApi {
   }
 
   /** An asset's stored content, its parts in order, or `null` once it is removed. */
+  /**
+   * Like the API, a reply's context references the project's own assets, each read for its text:
+   * a text asset's own text or the text found in it. Only the references CalmLens uses are kept.
+   */
+  private async selectContext(
+    items: readonly ModerationContextItem[],
+  ): Promise<ModerationContextItem[]> {
+    const posts = await Promise.all(
+      items.map(async (item) => {
+        const asset = await this.databaseStorage.getAsset(item.assetId);
+        if (!asset || asset.projectId !== this.projectId) {
+          throw fail(API_ERROR_CODES.CONTEXT_ASSET_NOT_FOUND, {
+            details: { assetId: item.assetId },
+          });
+        }
+        return { item, text: await this.contextText(asset) };
+      }),
+    );
+    return selectModerationContextItems(posts, (post) => post.text).map((post) => post.item);
+  }
+
+  /** An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone. */
+  private async contextText(asset: Asset): Promise<string> {
+    const extracted = asset.content.extractedText;
+    const bytes = asset.type === "plaintext-document" && (await this.storedBytes(asset));
+    const text = (
+      bytes
+        ? new TextDecoder().decode(bytes)
+        : extracted?.type === "string"
+          ? extracted.content
+          : ""
+    ).trim();
+    return Array.from(text).slice(0, MODERATION_CONTEXT_MAX_ITEM_CHARACTERS).join("");
+  }
+
   private async storedBytes(asset: Asset): Promise<Uint8Array | null> {
     if (asset.content.status === "removed") return null;
     const stored = await this.imageStorage.getContent(asset.id);

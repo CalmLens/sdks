@@ -1,4 +1,4 @@
-import { n as ClassificationCategory } from "./Classification-DbXUPSvH.js";
+import { n as ClassificationCategory } from "./Classification-C3pkrGYS.js";
 import * as z from "zod";
 interface RgbaImage {
   width: number;

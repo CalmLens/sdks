@@ -116,6 +116,7 @@ export const API_ERROR_CODES = {
   REMOTE_URL_UNAVAILABLE: "remote-url/unavailable",
   APPEAL_NOT_FOUND: "appeal/not-found",
   APPEAL_JUDGMENT_NOT_FOUND: "appeal/judgment-not-found",
+  CONTEXT_ASSET_NOT_FOUND: "context/asset-not-found",
   APPEAL_ASSET_NOT_FOUND: "appeal/asset-not-found",
   APPEAL_PERMISSION_DENIED: "appeal/permission-denied",
   APPEAL_ALREADY_REVIEWED: "appeal/already-reviewed",
@@ -588,6 +589,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "appeal/judgment-not-found": {
     status: 404,
     message: "The judgment event is unavailable, belongs to another project or cannot supply an asset decision. Supply explicit context instead.",
+  },
+  "context/asset-not-found": {
+    status: 400,
+    message: "A context item names an asset this project doesn't have. Reference an earlier post uploaded to the same project.",
   },
   "appeal/asset-not-found": {
     status: 404,

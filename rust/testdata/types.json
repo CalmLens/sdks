@@ -11679,15 +11679,12 @@
           "items": {
             "type": "object",
             "properties": {
-              "text": {
-                "type": "string"
-              },
-              "authorId": {
+              "assetId": {
                 "type": "string"
               }
             },
             "required": [
-              "text"
+              "assetId"
             ],
             "additionalProperties": false
           }

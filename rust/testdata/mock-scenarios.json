@@ -2711,16 +2711,82 @@
       ]
     },
     {
-      "name": "the author and the earlier posts CalmLens uses are kept until the content is removed",
+      "name": "a reply keeps references to the earlier posts CalmLens uses until its content is removed",
       "mock": {},
       "steps": [
         {
-          "operation": "projectSettings.update",
+          "operation": "text.classify",
           "args": {
-            "settings": {
-              "retainContent": false
-            }
+            "text": "Post 1",
+            "authorId": "user-1"
           },
+          "save": "post1",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Post 2",
+            "authorId": "user-2"
+          },
+          "save": "post2",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Post 3",
+            "authorId": "user-3"
+          },
+          "save": "post3",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Post 4",
+            "authorId": "user-4"
+          },
+          "save": "post4",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Post 5",
+            "authorId": "user-5"
+          },
+          "save": "post5",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Post 6",
+            "authorId": "user-6"
+          },
+          "save": "post6",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Post 7",
+            "authorId": "user-7"
+          },
+          "save": "post7",
           "expect": {
             "httpStatus": 200
           }
@@ -2737,32 +2803,39 @@
             "context": {
               "items": [
                 {
-                  "text": "Post 1",
-                  "authorId": "user-1"
+                  "assetId": {
+                    "$ref": "post1.id"
+                  }
                 },
                 {
-                  "text": "Post 2",
-                  "authorId": "user-2"
+                  "assetId": {
+                    "$ref": "post2.id"
+                  }
                 },
                 {
-                  "text": "Post 3",
-                  "authorId": "user-3"
+                  "assetId": {
+                    "$ref": "post3.id"
+                  }
                 },
                 {
-                  "text": "Post 4",
-                  "authorId": "user-4"
+                  "assetId": {
+                    "$ref": "post4.id"
+                  }
                 },
                 {
-                  "text": "Post 5",
-                  "authorId": "user-5"
+                  "assetId": {
+                    "$ref": "post5.id"
+                  }
                 },
                 {
-                  "text": "Post 6",
-                  "authorId": "user-6"
+                  "assetId": {
+                    "$ref": "post6.id"
+                  }
                 },
                 {
-                  "text": "Post 7",
-                  "authorId": "user-7"
+                  "assetId": {
+                    "$ref": "post7.id"
+                  }
                 }
               ]
             },
@@ -2776,10 +2849,55 @@
             "result": {
               "authorId": "user-9",
               "context.items.length": 5,
-              "context.items.0.text": "Post 3",
-              "context.items.0.authorId": "user-3",
-              "context.items.4.text": "Post 7"
+              "context.items.0": {
+                "assetId": {
+                  "$ref": "post3.id"
+                }
+              },
+              "context.items.4": {
+                "assetId": {
+                  "$ref": "post7.id"
+                }
+              }
             }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "stray.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "context": {
+              "items": [
+                {
+                  "assetId": "asset_00000000000000000000"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "context/asset-not-found",
+              "status": 400,
+              "details": {
+                "assetId": "asset_00000000000000000000"
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "projectSettings.update",
+          "args": {
+            "settings": {
+              "retainContent": false
+            }
+          },
+          "expect": {
+            "httpStatus": 200
           }
         },
         {
@@ -2794,7 +2912,9 @@
             "context": {
               "items": [
                 {
-                  "text": "Earlier post"
+                  "assetId": {
+                    "$ref": "post1.id"
+                  }
                 }
               ]
             }

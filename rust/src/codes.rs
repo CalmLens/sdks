@@ -228,6 +228,8 @@ error_codes! {
     AppealNotFound = "appeal/not-found", 404;
     /// `appeal/judgment-not-found` (HTTP 404): The judgment event is unavailable, belongs to another project or cannot supply an asset decision. Supply explicit context instead.
     AppealJudgmentNotFound = "appeal/judgment-not-found", 404;
+    /// `context/asset-not-found` (HTTP 400): A context item names an asset this project doesn't have. Reference an earlier post uploaded to the same project.
+    ContextAssetNotFound = "context/asset-not-found", 400;
     /// `appeal/asset-not-found` (HTTP 404): The linked asset does not exist in this project.
     AppealAssetNotFound = "appeal/asset-not-found", 404;
     /// `appeal/permission-denied` (HTTP 403): You cannot review this project's appeals.

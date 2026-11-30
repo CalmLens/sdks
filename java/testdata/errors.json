@@ -3765,6 +3765,39 @@
     }
   },
   {
+    "code": "context/asset-not-found",
+    "status": 400,
+    "kind": "bad-request",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-context-asset-not-found"
+      },
+      "body": {
+        "code": "context/asset-not-found",
+        "message": "A context item names an asset this project doesn't have. Reference an earlier post uploaded to the same project.",
+        "requestId": "req-context-asset-not-found",
+        "details": {
+          "reason": "context_asset_not_found"
+        }
+      }
+    },
+    "expected": {
+      "code": "context/asset-not-found",
+      "status": 400,
+      "requestId": "req-context-asset-not-found",
+      "retryAfter": null,
+      "details": {
+        "reason": "context_asset_not_found"
+      }
+    }
+  },
+  {
     "code": "appeal/asset-not-found",
     "status": 404,
     "kind": "not-found",

@@ -37,8 +37,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
     authorId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     context: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
       items: zod.ZodArray<zod.ZodObject<{
-        text: zod.ZodString;
-        authorId: zod.ZodOptional<zod.ZodString>;
+        assetId: zod.ZodString;
       }, zod.core.$strict>>;
     }, zod.core.$strip>>>;
     type: zod.ZodEnum<{

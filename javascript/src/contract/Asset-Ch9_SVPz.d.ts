@@ -1,4 +1,4 @@
-import "./Classification-DbXUPSvH.js";
+import "./Classification-C3pkrGYS.js";
 import * as zod from "zod";
 /**
  * Where the asset is in the pipeline: waiting for its content or its turn (`queued`), being
@@ -10095,8 +10095,7 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
   authorId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   context: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
     items: zod.ZodArray<zod.ZodObject<{
-      text: zod.ZodString;
-      authorId: zod.ZodOptional<zod.ZodString>;
+      assetId: zod.ZodString;
     }, zod.core.$strict>>;
   }, zod.core.$strip>>>;
   type: zod.ZodEnum<{

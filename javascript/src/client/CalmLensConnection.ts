@@ -5,7 +5,6 @@ import {
   validateAssetPayload,
 } from "../contract/AssetPayload.js";
 import { MAX_LONG_MEDIA_UPLOAD_BYTES, MAX_MEDIA_UPLOAD_BYTES } from "../contract/Media.js";
-import { selectModerationContextItems } from "../contract/ModerationContextLimits.js";
 import {
   DOMAIN,
   getRejectedUploadMimeTypeError,
@@ -384,14 +383,6 @@ export const prepareSubmitAssetOptions = (
     });
     if (!validation.ok) throw invalidPayload(validation.error);
   }
-  if (options.context !== undefined) {
-    if (!options.context || !Array.isArray(options.context.items)) {
-      throw invalidArgument("context.items must be an array of earlier posts");
-    }
-    // Only the posts CalmLens uses are sent.
-    return { ...options, context: { items: selectModerationContextItems(options.context.items) } };
-  }
-
   return options;
 };
 

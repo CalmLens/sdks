@@ -114,6 +114,7 @@ INVALID_REMOTE_URL = "remote-url/invalid"
 REMOTE_URL_UNAVAILABLE = "remote-url/unavailable"
 APPEAL_NOT_FOUND = "appeal/not-found"
 APPEAL_JUDGMENT_NOT_FOUND = "appeal/judgment-not-found"
+CONTEXT_ASSET_NOT_FOUND = "context/asset-not-found"
 APPEAL_ASSET_NOT_FOUND = "appeal/asset-not-found"
 APPEAL_PERMISSION_DENIED = "appeal/permission-denied"
 APPEAL_ALREADY_REVIEWED = "appeal/already-reviewed"
@@ -249,6 +250,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "remote-url/unavailable": 422,
     "appeal/not-found": 404,
     "appeal/judgment-not-found": 404,
+    "context/asset-not-found": 400,
     "appeal/asset-not-found": 404,
     "appeal/permission-denied": 403,
     "appeal/already-reviewed": 409,

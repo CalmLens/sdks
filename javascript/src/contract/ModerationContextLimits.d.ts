@@ -1,2 +1,14 @@
-import { i as selectModerationContextItems, n as MODERATION_CONTEXT_USED_ITEMS, r as ModerationContextItem, t as MODERATION_CONTEXT_USED_CHARACTERS } from "./ModerationContextLimits-_Tkg4UIV.js";
-export { MODERATION_CONTEXT_USED_CHARACTERS, MODERATION_CONTEXT_USED_ITEMS, type ModerationContextItem, selectModerationContextItems };
+/** The most characters of one earlier post's text CalmLens reads. */
+export declare const MODERATION_CONTEXT_MAX_ITEM_CHARACTERS = 2000;
+/** An earlier post in the conversation: an asset of the project, read from it when it's used. */
+interface ModerationContextItem {
+  assetId: string;
+}
+/**
+ * The earlier posts CalmLens uses: the most recent ones, newest first, while at most
+ * `MODERATION_CONTEXT_USED_ITEMS` and `MODERATION_CONTEXT_USED_CHARACTERS` allow, returned oldest
+ * first. `textOf` gives the text each post contributes, read from its asset. The newest post is
+ * always kept.
+ */
+export declare const selectModerationContextItems: <Item>(items: readonly Item[], textOf: (item: Item) => string) => Item[];
+export type { ModerationContextItem };

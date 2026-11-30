@@ -126,6 +126,7 @@ final class ErrorCodes
     public const REMOTE_URL_UNAVAILABLE = 'remote-url/unavailable';
     public const APPEAL_NOT_FOUND = 'appeal/not-found';
     public const APPEAL_JUDGMENT_NOT_FOUND = 'appeal/judgment-not-found';
+    public const CONTEXT_ASSET_NOT_FOUND = 'context/asset-not-found';
     public const APPEAL_ASSET_NOT_FOUND = 'appeal/asset-not-found';
     public const APPEAL_PERMISSION_DENIED = 'appeal/permission-denied';
     public const APPEAL_ALREADY_REVIEWED = 'appeal/already-reviewed';
@@ -249,6 +250,7 @@ final class ErrorCodes
         'remote-url/unavailable' => 422,
         'appeal/not-found' => 404,
         'appeal/judgment-not-found' => 404,
+        'context/asset-not-found' => 400,
         'appeal/asset-not-found' => 404,
         'appeal/permission-denied' => 403,
         'appeal/already-reviewed' => 409,
