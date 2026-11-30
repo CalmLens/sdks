@@ -1231,12 +1231,15 @@ pub struct SubmitAsset {
     /// Uploads through an upload preset can't set them.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
-    /// Your identifier for who wrote the content. CalmLens only compares it with the author IDs
-    /// in `context`, to tell which posts share a speaker.
+    /// Your identifier for who wrote the content. CalmLens only compares it with the authors of
+    /// the posts in `context`, to tell which posts share a speaker.
     #[serde(default)]
     pub author_id: Option<String>,
-    /// Earlier posts in the conversation, oldest first. The SDK sends only the posts CalmLens
-    /// uses; see [`select_moderation_context_items`].
+    /// Earlier posts in the conversation, oldest first, referenced by the assets they were
+    /// uploaded as in this project (at most 20). CalmLens reads each post's text and author from
+    /// its asset and uses the most recent 5 that fit in 2,000 characters; a post whose content
+    /// was removed adds no text. A reference to an asset the project doesn't have fails with
+    /// [`ErrorCode::ContextAssetNotFound`](crate::ErrorCode::ContextAssetNotFound).
     #[serde(default)]
     pub context: Option<ModerationContext>,
     /// Your ID for the asset, unique within the project.
@@ -1327,14 +1330,17 @@ impl SubmitAsset {
         self.tags = Some(value.into());
         self
     }
-    /// Your identifier for who wrote the content. CalmLens only compares it with the author IDs
-    /// in `context`, to tell which posts share a speaker.
+    /// Your identifier for who wrote the content. CalmLens only compares it with the authors of
+    /// the posts in `context`, to tell which posts share a speaker.
     pub fn author_id(mut self, value: impl Into<String>) -> Self {
         self.author_id = Some(value.into());
         self
     }
-    /// Earlier posts in the conversation, oldest first. The SDK sends only the posts CalmLens
-    /// uses; see [`select_moderation_context_items`].
+    /// Earlier posts in the conversation, oldest first, referenced by the assets they were
+    /// uploaded as in this project (at most 20). CalmLens reads each post's text and author from
+    /// its asset and uses the most recent 5 that fit in 2,000 characters; a post whose content
+    /// was removed adds no text. A reference to an asset the project doesn't have fails with
+    /// [`ErrorCode::ContextAssetNotFound`](crate::ErrorCode::ContextAssetNotFound).
     pub fn context(mut self, value: impl Into<ModerationContext>) -> Self {
         self.context = Some(value.into());
         self
@@ -1409,12 +1415,6 @@ impl SubmitAsset {
     }
 }
 
-/// The most recent earlier posts CalmLens uses.
-pub const MODERATION_CONTEXT_USED_ITEMS: usize = 5;
-/// The most characters (Unicode code points) of earlier posts CalmLens uses. The newest post
-/// always fits, since no post may be longer.
-pub const MODERATION_CONTEXT_USED_CHARACTERS: usize = 2_000;
-
 /// Earlier posts in a conversation, oldest first, that CalmLens reads to understand the content
 /// it moderates.
 #[cfg_attr(
@@ -1447,7 +1447,8 @@ impl ModerationContext {
     }
 }
 
-/// An earlier post in the conversation.
+/// An earlier post in the conversation: the asset it was uploaded as, in the same project.
+/// CalmLens reads the post's text and author from that asset.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -1456,59 +1457,26 @@ impl ModerationContext {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ModerationContextItem {
-    /// The post's text.
-    pub text: String,
-    /// Your identifier for who wrote the post.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub author_id: Option<String>,
+    /// The ID of the post's asset.
+    pub asset_id: String,
 }
 impl ModerationContextItem {
     /// Every field empty, for the constructors to fill in.
     #[allow(dead_code)]
     pub(crate) fn blank() -> Self {
         Self {
-            text: Default::default(),
-            author_id: Default::default(),
+            asset_id: Default::default(),
         }
     }
 }
 impl ModerationContextItem {}
 impl ModerationContextItem {
-    /// A post with `text` and no author.
-    pub fn new(text: impl Into<String>) -> Self {
+    /// A reference to the earlier post uploaded as the asset `asset_id`.
+    pub fn new(asset_id: impl Into<String>) -> Self {
         Self {
-            text: text.into(),
-            author_id: None,
+            asset_id: asset_id.into(),
         }
     }
-    /// Sets who wrote the post.
-    pub fn author_id(mut self, author_id: impl Into<String>) -> Self {
-        self.author_id = Some(author_id.into());
-        self
-    }
-}
-
-/// The earlier posts CalmLens uses: the most recent ones, newest first, while at most
-/// [`MODERATION_CONTEXT_USED_ITEMS`] posts and [`MODERATION_CONTEXT_USED_CHARACTERS`]
-/// characters allow, returned oldest first. Characters are Unicode code points. The newest post
-/// is always kept, so an over-long one is left for the API to reject.
-pub fn select_moderation_context_items(
-    items: &[ModerationContextItem],
-) -> Vec<ModerationContextItem> {
-    let mut kept = 0;
-    let mut characters = 0;
-    for item in items.iter().rev() {
-        if kept == MODERATION_CONTEXT_USED_ITEMS {
-            break;
-        }
-        let length = item.text.chars().count();
-        if kept > 0 && characters + length > MODERATION_CONTEXT_USED_CHARACTERS {
-            break;
-        }
-        kept += 1;
-        characters += length;
-    }
-    items[items.len() - kept..].to_vec()
 }
 
 /// A metadata item.
@@ -6390,12 +6358,15 @@ pub struct ClassifyText {
     /// Tags for the asset, such as `["catalogue", "backpacks"]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<String>>,
-    /// Your identifier for who wrote the text. CalmLens only compares it with the author IDs in
-    /// `context`, to tell which posts share a speaker.
+    /// Your identifier for who wrote the text. CalmLens only compares it with the authors of the
+    /// posts in `context`, to tell which posts share a speaker.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author_id: Option<String>,
-    /// Earlier posts in the conversation, oldest first. The SDK sends only the posts CalmLens
-    /// uses; see [`select_moderation_context_items`].
+    /// Earlier posts in the conversation, oldest first, referenced by the assets they were
+    /// uploaded as in this project (at most 20). CalmLens reads each post's text and author from
+    /// its asset and uses the most recent 5 that fit in 2,000 characters; a post whose content
+    /// was removed adds no text. A reference to an asset the project doesn't have fails with
+    /// [`ErrorCode::ContextAssetNotFound`](crate::ErrorCode::ContextAssetNotFound).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<ModerationContext>,
     /// Your ID for the asset.
@@ -6467,14 +6438,17 @@ impl ClassifyText {
         self.tags = Some(value.into());
         self
     }
-    /// Your identifier for who wrote the text. CalmLens only compares it with the author IDs in
-    /// `context`, to tell which posts share a speaker.
+    /// Your identifier for who wrote the text. CalmLens only compares it with the authors of the
+    /// posts in `context`, to tell which posts share a speaker.
     pub fn author_id(mut self, value: impl Into<String>) -> Self {
         self.author_id = Some(value.into());
         self
     }
-    /// Earlier posts in the conversation, oldest first. The SDK sends only the posts CalmLens
-    /// uses; see [`select_moderation_context_items`].
+    /// Earlier posts in the conversation, oldest first, referenced by the assets they were
+    /// uploaded as in this project (at most 20). CalmLens reads each post's text and author from
+    /// its asset and uses the most recent 5 that fit in 2,000 characters; a post whose content
+    /// was removed adds no text. A reference to an asset the project doesn't have fails with
+    /// [`ErrorCode::ContextAssetNotFound`](crate::ErrorCode::ContextAssetNotFound).
     pub fn context(mut self, value: impl Into<ModerationContext>) -> Self {
         self.context = Some(value.into());
         self

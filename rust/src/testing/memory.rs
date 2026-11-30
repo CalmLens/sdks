@@ -11,7 +11,7 @@ use crate::contract_checks::{
     parse_transform_selector,
 };
 use crate::error::ErrorCode;
-use crate::models::{select_moderation_context_items, EventType, ModerationContext};
+use crate::models::{EventType, ModerationContext, ModerationContextItem};
 use base64::Engine;
 use http::{HeaderMap, Method};
 use serde_json::{json, Map, Value};
@@ -456,6 +456,13 @@ pub struct MockStorage {
     /// The events feed, oldest first.
     pub events: Vec<Value>,
 }
+
+/// The most recent earlier posts CalmLens uses, as the API.
+const CONTEXT_USED_ITEMS: usize = 5;
+/// The most characters (Unicode code points) of earlier posts CalmLens uses, as the API.
+const CONTEXT_USED_CHARACTERS: usize = 2_000;
+/// The most characters of one earlier post's text CalmLens reads, as the API.
+const CONTEXT_MAX_ITEM_CHARACTERS: usize = 2_000;
 
 struct Failure {
     code: String,
@@ -1944,6 +1951,66 @@ impl Backend {
         }
     }
 
+    /// Like the API, a reply's context references the project's own assets, each read for its
+    /// text; only the references CalmLens uses are kept: the most recent
+    /// [`CONTEXT_USED_ITEMS`] within [`CONTEXT_USED_CHARACTERS`] characters (Unicode code points),
+    /// returned oldest first, the newest always kept. A reference to an asset the project doesn't
+    /// have fails with `context/asset-not-found`.
+    fn used_context(
+        &self,
+        items: &[ModerationContextItem],
+    ) -> Result<Vec<ModerationContextItem>, Failure> {
+        let mut lengths = Vec::with_capacity(items.len());
+        for item in items {
+            let asset = self
+                .storage
+                .assets
+                .get(&item.asset_id)
+                .filter(|asset| asset["projectId"] == self.options.project_id.as_str());
+            let Some(asset) = asset else {
+                let mut failure = fail(
+                    ErrorCode::ContextAssetNotFound,
+                    "A context item names an asset this project doesn't have",
+                );
+                failure.details = json!({ "assetId": item.asset_id });
+                return Err(failure);
+            };
+            lengths.push(self.context_text(asset).chars().count());
+        }
+        let (mut kept, mut characters) = (0, 0);
+        for length in lengths.iter().rev() {
+            if kept == CONTEXT_USED_ITEMS
+                || (kept > 0 && characters + length > CONTEXT_USED_CHARACTERS)
+            {
+                break;
+            }
+            kept += 1;
+            characters += length;
+        }
+        Ok(items[items.len() - kept..].to_vec())
+    }
+
+    /// An earlier post's text, to the most CalmLens reads of one post: a text asset's own text or
+    /// the text found in it, and empty once its content is gone.
+    fn context_text(&self, asset: &Value) -> String {
+        let text = match self
+            .stored_bytes(asset)
+            .filter(|_| asset["type"] == "plaintext-document")
+        {
+            Some(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+            None => match &asset["content"]["extractedText"] {
+                extracted if extracted["type"] == "string" => {
+                    extracted["content"].as_str().unwrap_or_default().to_owned()
+                }
+                _ => String::new(),
+            },
+        };
+        text.trim()
+            .chars()
+            .take(CONTEXT_MAX_ITEM_CHARACTERS)
+            .collect()
+    }
+
     /// An asset's stored content, its parts in order, or `None` once it is removed.
     fn stored_bytes(&self, asset: &Value) -> Option<Vec<u8>> {
         if asset["content"]["status"] == "removed" {
@@ -2788,7 +2855,7 @@ impl Backend {
             Some(context) => {
                 let context: ModerationContext = serde_json::from_value(context.clone())
                     .map_err(|_| validation("invalid-type", "context"))?;
-                select_moderation_context_items(&context.items)
+                self.used_context(&context.items)?
             }
         };
         let id = self.create_id("asset");

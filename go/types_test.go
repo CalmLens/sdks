@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -126,19 +126,30 @@ func TestClassifyTextForwardsUploadPreset(t *testing.T) {
 	}
 }
 
-func TestClassifyTextKeepsAnOverLongNewestPost(t *testing.T) {
+// The SDK can't read the earlier posts, so it sends every reference for CalmLens to choose from.
+func TestClassifyTextSendsEveryContextReference(t *testing.T) {
 	c, h := setup(t)
-	newest := strings.Repeat("a", ModerationContextUsedCharacters+1)
-	items := []ModerationContextItem{{Text: "older", AuthorID: Ptr("user-1")}, {Text: newest}}
+	items := make([]ModerationContextItem, 7)
+	for i := range items {
+		items[i] = ModerationContextItem{AssetID: fmt.Sprintf("asset-%d", i)}
+	}
 	if _, err := c.Text.Classify(context.Background(), ClassifyTextOptions{Text: "hi", Context: &ModerationContext{Items: items}}); err != nil {
 		t.Fatal(err)
 	}
-	var sent struct{ Context ModerationContext }
+	var sent struct {
+		Context struct {
+			Items []map[string]any `json:"items"`
+		} `json:"context"`
+	}
 	if err := json.Unmarshal(h.bodies[len(h.bodies)-1], &sent); err != nil {
 		t.Fatal(err)
 	}
-	if !sameJSON(sent.Context.Items, []ModerationContextItem{{Text: newest}}) {
-		t.Fatalf("sent %d items, want only the newest", len(sent.Context.Items))
+	want := make([]map[string]any, len(items))
+	for i := range items {
+		want[i] = map[string]any{"assetId": fmt.Sprintf("asset-%d", i)}
+	}
+	if !reflect.DeepEqual(sent.Context.Items, want) {
+		t.Fatalf("sent %v", sent.Context.Items)
 	}
 }
 

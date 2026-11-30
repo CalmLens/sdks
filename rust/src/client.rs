@@ -986,11 +986,6 @@ impl ServerClient {
             .clone()
             .or_else(|| self.call_idempotency_key())
             .unwrap_or_else(uuid);
-        // Only the posts CalmLens uses are sent.
-        let context = options
-            .context
-            .as_ref()
-            .map(|context| ModerationContext::new(select_moderation_context_items(&context.items)));
         // The asset's fields go in the body (the JSON body, or an upload form's options part),
         // never the query, which proxies and servers log. Null and unset values are left out.
         let fields = serde_json::to_value(UploadFields {
@@ -1001,7 +996,7 @@ impl ServerClient {
             metadata: options.metadata.as_ref(),
             tags: options.tags.as_ref(),
             author_id: options.author_id.as_ref(),
-            context: context.as_ref(),
+            context: options.context.as_ref(),
             external_id: options.external_id.as_ref(),
             external_url: options.external_url.as_ref(),
             folder_id: match &options.folder_id {
@@ -1063,7 +1058,7 @@ impl ServerClient {
                     metadata: options.metadata.as_ref(),
                     tags: options.tags.as_ref(),
                     author_id: options.author_id.as_ref(),
-                    context: context.as_ref(),
+                    context: options.context.as_ref(),
                     external_id: options.external_id.as_ref(),
                     external_url: options.external_url.as_ref(),
                     folder_id: &options.folder_id,

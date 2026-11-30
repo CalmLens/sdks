@@ -233,6 +233,8 @@ const (
 	CodeAppealNotFound ErrorCode = "appeal/not-found"
 	// CodeAppealJudgmentNotFound is returned with HTTP 404.
 	CodeAppealJudgmentNotFound ErrorCode = "appeal/judgment-not-found"
+	// CodeContextAssetNotFound is returned with HTTP 400.
+	CodeContextAssetNotFound ErrorCode = "context/asset-not-found"
 	// CodeAppealAssetNotFound is returned with HTTP 404.
 	CodeAppealAssetNotFound ErrorCode = "appeal/asset-not-found"
 	// CodeAppealPermissionDenied is returned with HTTP 403.
@@ -362,6 +364,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeRemoteURLUnavailable:              422,
 	CodeAppealNotFound:                    404,
 	CodeAppealJudgmentNotFound:            404,
+	CodeContextAssetNotFound:              400,
 	CodeAppealAssetNotFound:               404,
 	CodeAppealPermissionDenied:            403,
 	CodeAppealAlreadyReviewed:             409,

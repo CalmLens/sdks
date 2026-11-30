@@ -1128,3 +1128,60 @@ func TestMockDuplicateExternalIDNamesTheAssetThatHasIt(t *testing.T) {
 	_, err = c.Assets.Update(ctx, calmlens.UpdateAssetOptions{AssetID: other.ID, ExternalID: calmlens.Set("post-1")})
 	refused(err)
 }
+
+// Like the API, the mock reads each referenced post's text from its asset, at most 2,000
+// characters of it, and keeps the most recent references that fit in 2,000 characters; a post
+// whose content is gone adds no text.
+func TestMockKeepsTheContextReferencesWhoseTextFits(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	post := func(characters int, keep bool) string {
+		t.Helper()
+		a, err := c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{
+			Name:              "post",
+			ProcessingOptions: &calmlens.ProcessingOptions{RetainContent: calmlens.Ptr(keep)},
+			Content:           &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr(strings.Repeat("é", characters))},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.ID
+	}
+	long, medium, overLong, removed := post(1500, true), post(400, true), post(2500, true), post(1500, false)
+	kept := func(ids ...string) []string {
+		t.Helper()
+		items := make([]calmlens.ModerationContextItem, len(ids))
+		for i, id := range ids {
+			items[i] = calmlens.ModerationContextItem{AssetID: id}
+		}
+		a, err := c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{
+			Name:              "reply",
+			ProcessingOptions: &calmlens.ProcessingOptions{RetainContent: calmlens.Ptr(true)},
+			Content:           &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("reply")},
+			Context:           &calmlens.ModerationContext{Items: items},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []string{}
+		for _, item := range a.Context.Items {
+			got = append(got, item.AssetID)
+		}
+		return got
+	}
+	if got := kept(medium, long); !slices.Equal(got, []string{medium, long}) {
+		t.Fatalf("both fit, kept %v", got)
+	}
+	if got := kept(long, medium, long); !slices.Equal(got, []string{medium, long}) {
+		t.Fatalf("the oldest doesn't fit, kept %v", got)
+	}
+	if got := kept(long, removed, long); !slices.Equal(got, []string{removed, long}) {
+		t.Fatalf("a removed post adds no text, kept %v", got)
+	}
+	if got := kept(overLong, removed); !slices.Equal(got, []string{overLong, removed}) {
+		t.Fatalf("an over-long post counts its first 2,000 characters, kept %v", got)
+	}
+}

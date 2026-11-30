@@ -1139,3 +1139,90 @@ async fn failures_name_operations_as_rust_calls_spell_them() {
         .unwrap_err();
     assert_eq!(error.code(), &ErrorCode::TransportError);
 }
+
+/// A reply's references to earlier posts, each the asset ID of a text post kept with
+/// `characters` characters, or one whose content is gone.
+async fn text_post(mock: &MockServerClient, characters: usize, keep: bool) -> String {
+    let post = SubmitAsset::new("post", Content::text("é".repeat(characters)))
+        .processing_options(ProcessingOptions::new().retain_content(keep));
+    mock.assets().classify(post).await.unwrap().id.to_string()
+}
+fn reply(references: &[&String]) -> SubmitAsset {
+    named("reply")
+        .processing_options(ProcessingOptions::new().retain_content(true))
+        .context(ModerationContext::new(
+            references
+                .iter()
+                .map(|id| ModerationContextItem::new(id.as_str())),
+        ))
+}
+fn kept_references(asset: &Asset) -> Vec<String> {
+    let items = asset.context.as_ref().map(|context| context.items.clone());
+    items
+        .unwrap_or_default()
+        .into_iter()
+        .map(|item| item.asset_id)
+        .collect()
+}
+
+/// The SDK can't read the earlier posts, so it sends every reference for CalmLens to choose
+/// from; the mock, like the API, keeps the most recent 5.
+#[tokio::test]
+async fn sends_every_context_reference() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let mut posts = Vec::new();
+    for _ in 0..7 {
+        posts.push(text_post(&mock, 1, true).await);
+    }
+    let asset = mock
+        .assets()
+        .classify(reply(&posts.iter().collect::<Vec<_>>()))
+        .await
+        .unwrap();
+    let body: serde_json::Value =
+        serde_json::from_slice(&mock.requests().last().unwrap().body).unwrap();
+    let sent: Vec<_> = posts.iter().map(|id| json!({ "assetId": id })).collect();
+    assert_eq!(body["context"]["items"], json!(sent));
+    assert_eq!(kept_references(&asset), posts[2..]);
+}
+
+/// Like the API, the mock reads each referenced post's text from its asset, at most 2,000
+/// characters of it, and keeps the most recent references that fit in 2,000 characters; a post
+/// whose content is gone adds no text. An unknown reference is refused, naming it.
+#[tokio::test]
+async fn keeps_the_context_references_whose_text_fits() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let long = text_post(&mock, 1_500, true).await;
+    let medium = text_post(&mock, 400, true).await;
+    let over_long = text_post(&mock, 2_500, true).await;
+    let removed = text_post(&mock, 1_500, false).await;
+    let kept = async |references: &[&String]| {
+        let asset = mock.assets().classify(reply(references)).await.unwrap();
+        kept_references(&asset)
+    };
+    assert_eq!(
+        kept(&[&medium, &long]).await,
+        [medium.clone(), long.clone()]
+    );
+    assert_eq!(
+        kept(&[&long, &medium, &long]).await,
+        [medium.clone(), long.clone()]
+    );
+    assert_eq!(
+        kept(&[&long, &removed, &long]).await,
+        [removed.clone(), long.clone()]
+    );
+    assert_eq!(
+        kept(&[&over_long, &removed]).await,
+        [over_long.clone(), removed.clone()]
+    );
+
+    let unknown = "asset_unknown".to_owned();
+    let error = mock
+        .assets()
+        .classify(reply(&[&unknown]))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::ContextAssetNotFound);
+    assert_eq!(error.details()["assetId"], "asset_unknown");
+}

@@ -1270,12 +1270,14 @@ type SubmitAssetOptions struct {
 	// Asset.Tags.
 	Tags []string `json:"tags,omitempty"`
 	// AuthorID is your identifier for who wrote the content. CalmLens only compares it with the
-	// author IDs in Context, to tell which posts share a speaker.
+	// authors of the posts in Context, to tell which posts share a speaker.
 	AuthorID *string `json:"authorId,omitempty"`
-	// Context holds earlier posts in the conversation, oldest first. CalmLens moderates only the
-	// content and uses these to read who it addresses, what it refers to and whether it quotes,
-	// reports, counters or mocks something. The SDK sends only the posts CalmLens uses: the most
-	// recent 5 that fit in 2,000 characters (see SelectModerationContextItems).
+	// Context references earlier posts in the conversation, oldest first, by the assets they were
+	// uploaded as in this project (at most 20). CalmLens moderates only the content and reads each
+	// referenced post's text and author from its asset to tell who the content addresses, what it
+	// refers to and whether it quotes, reports, counters or mocks something. It uses the most
+	// recent 5 that fit in 2,000 characters; a post whose content was removed adds no text. A
+	// reference to an asset the project doesn't have fails with CodeContextAssetNotFound.
 	Context     *ModerationContext `json:"context,omitempty"`
 	ExternalID  *string            `json:"externalId,omitempty"`
 	ExternalURL *string            `json:"externalUrl,omitempty"`

@@ -165,7 +165,7 @@ func TestTextAndRawUploads(t *testing.T) {
 func TestFirstPartsCarryTheAssetFieldsInTheirBody(t *testing.T) {
 	c, h := setup(t)
 	ctx := context.Background()
-	thread := &ModerationContext{Items: []ModerationContextItem{{Text: "earlier", AuthorID: Ptr("user-1")}}}
+	thread := &ModerationContext{Items: []ModerationContextItem{{AssetID: "asset-earlier"}}}
 	total := int64(6 * mib)
 	fields := SubmitAssetOptions{Name: "clip.mp4", Description: Ptr("a clip"), AuthorID: Ptr("user-2"), Context: thread, TotalSizeInBytes: &total}
 	binary := fields
@@ -174,7 +174,7 @@ func TestFirstPartsCarryTheAssetFieldsInTheirBody(t *testing.T) {
 		t.Fatal(err)
 	}
 	options, fileType, file := h.form(t, 0)
-	wantFields := JSON{"name": "clip.mp4", "description": "a clip", "authorId": "user-2", "context": map[string]any{"items": []any{map[string]any{"text": "earlier", "authorId": "user-1"}}}}
+	wantFields := JSON{"name": "clip.mp4", "description": "a clip", "authorId": "user-2", "context": map[string]any{"items": []any{map[string]any{"assetId": "asset-earlier"}}}}
 	if !reflect.DeepEqual(options, wantFields) || fileType != "video/mp4" || !bytes.Equal(file, fileOf(5*mib)) || h.last().Header.Get("X-CalmLens-Upload") != "part" {
 		t.Fatalf("first part form %v %q", options, fileType)
 	}

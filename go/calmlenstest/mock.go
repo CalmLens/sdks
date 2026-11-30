@@ -30,6 +30,7 @@ import (
 	"sync/atomic"
 	"time"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"calmlens.com/go/calmlens"
 	"calmlens.com/go/calmlens/internal/clock"
@@ -2003,7 +2004,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	if options["url"] != nil {
 		externalURL = options["url"]
 	}
-	used, err := usedContext(options["context"])
+	used, err := m.usedContext(options["context"])
 	if err != nil {
 		return nil, err
 	}
@@ -2070,9 +2071,18 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	return a, nil
 }
 
-// usedContext is what the API keeps of a request's earlier posts: only the ones CalmLens uses,
-// or null when there are none.
-func usedContext(value any) (any, error) {
+// Like the API, the most of a reply's earlier posts CalmLens uses: the most recent 5 within
+// 2,000 characters (Unicode code points), each read to at most 2,000.
+const (
+	contextUsedItems         = 5
+	contextUsedCharacters    = 2000
+	contextMaxItemCharacters = 2000
+)
+
+// usedContext is what the API keeps of a request's earlier posts: references to the project's own
+// assets, only the ones CalmLens uses, or null when there are none. A reference to an asset the
+// project doesn't have fails with context/asset-not-found.
+func (m *MockServerClient) usedContext(value any) (any, error) {
 	if value == nil {
 		return nil, nil
 	}
@@ -2084,18 +2094,47 @@ func usedContext(value any) (any, error) {
 	if err = json.Unmarshal(data, &context); err != nil {
 		return nil, fail(calmlens.CodeInvalidUploadPayload)
 	}
-	items := calmlens.SelectModerationContextItems(context.Items)
-	if len(items) == 0 {
+	lengths := make([]int, len(context.Items))
+	for i, item := range context.Items {
+		a := m.DatabaseStorage.Assets[item.AssetID]
+		if a == nil || a["projectId"] != m.options.ProjectID {
+			return nil, &apiError{code: calmlens.CodeContextAssetNotFound, status: http.StatusBadRequest, details: calmlens.JSON{"assetId": item.AssetID}}
+		}
+		lengths[i] = utf8.RuneCountInString(m.contextText(a))
+	}
+	// The newest post is always kept.
+	start, characters := len(context.Items), 0
+	for start > 0 && len(context.Items)-start < contextUsedItems {
+		if start < len(context.Items) && characters+lengths[start-1] > contextUsedCharacters {
+			break
+		}
+		start--
+		characters += lengths[start]
+	}
+	if start == len(context.Items) {
 		return nil, nil
 	}
-	if data, err = json.Marshal(calmlens.ModerationContext{Items: items}); err != nil {
-		return nil, fail(calmlens.CodeInvalidUploadPayload)
+	items := make([]any, 0, len(context.Items)-start)
+	for _, item := range context.Items[start:] {
+		items = append(items, calmlens.JSON{"assetId": item.AssetID})
 	}
-	var stored calmlens.JSON
-	if err = json.Unmarshal(data, &stored); err != nil {
-		return nil, fail(calmlens.CodeInvalidUploadPayload)
+	return calmlens.JSON{"items": items}, nil
+}
+
+// contextText is an earlier post's text, to the most CalmLens reads of one post: a text asset's
+// own text or the text found in it, and empty once its content is gone.
+func (m *MockServerClient) contextText(a calmlens.JSON) string {
+	content := ""
+	if data, ok := m.storedBytes(a); ok && text(a["type"]) == string(calmlens.AssetTypePlaintextDocument) {
+		content = string(data)
+	} else if extracted := asJSON(section(a, "content")["extractedText"]); text(extracted["type"]) == "string" {
+		content = text(extracted["content"])
 	}
-	return stored, nil
+	runes := []rune(strings.TrimSpace(content))
+	if len(runes) > contextMaxItemCharacters {
+		runes = runes[:contextMaxItemCharacters]
+	}
+	return string(runes)
 }
 
 // imageSizeError is the API's rule for image uploads in parts: at most 20 MiB, at any size below.
