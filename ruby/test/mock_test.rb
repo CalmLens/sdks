@@ -325,32 +325,40 @@ class MockTest < Minitest::Test
     assert_empty CalmLens::MockServerClient.new.requests
   end
 
-  PRIVATE_FIELDS = { description: 'Private description', author_id: 'pupil-7',
-                     context: { items: [{ text: 'Another pupil wrote this', author_id: 'pupil-8' }] } }.freeze
-  EARLIER_POSTS = { 'items' => [{ 'text' => 'Another pupil wrote this', 'authorId' => 'pupil-8' }] }.freeze
-
   # Upload fields such as earlier posts, author IDs and descriptions travel in the body, so a
   # request's recorded query (and URL) holds only transport values.
   def test_uploads_send_their_fields_in_the_body_and_only_transport_values_in_the_query
     mock = CalmLens::MockServerClient.new
-    text = mock.text.classify(text: 'Same to you', **PRIVATE_FIELDS)
-    file = mock.assets.create(name: 'photo.png', content: { data: 'hello', type: 'image/png' }, **PRIVATE_FIELDS)
-    sent_text, sent_file = mock.requests
+    earlier = mock.text.classify(text: 'Another pupil wrote this', author_id: 'pupil-8').id
+    fields = { description: 'Private description', author_id: 'pupil-7', context: { items: [{ asset_id: earlier }] } }
+    earlier_posts = { 'items' => [{ 'assetId' => earlier }] }
+    text = mock.text.classify(text: 'Same to you', **fields)
+    file = mock.assets.create(name: 'photo.png', content: { data: 'hello', type: 'image/png' }, **fields)
+    sent_text, sent_file = mock.requests.last(2)
 
     assert_equal [{ 'wait' => 'true' }, { 'wait' => 'false', 'contentType' => 'image/png', 'sizeInBytes' => '5' }],
                  [sent_text.query, sent_file.query]
     [sent_text, sent_file].each do |request|
-      ['Private description', 'pupil-7', 'pupil-8', 'Another pupil'].each do |value|
+      ['Private description', 'pupil-7', earlier].each do |value|
         refute_includes URI.decode_www_form_component(request.url), value
       end
     end
-    assert_equal [{ 'plainText' => 'Same to you', 'type' => 'text/plain' }, 'pupil-7', EARLIER_POSTS],
+    assert_equal [{ 'plainText' => 'Same to you', 'type' => 'text/plain' }, 'pupil-7', earlier_posts],
                  sent_text.json.values_at('content', 'authorId', 'context')
     assert_nil sent_text.form
     assert_equal({ 'options' => { 'name' => 'photo.png', 'description' => 'Private description', 'authorId' => 'pupil-7',
-                                  'context' => EARLIER_POSTS },
+                                  'context' => earlier_posts },
                    'file' => 'hello' }, sent_file.form)
     [text, file].each { |asset| assert_equal ['Private description', 'pupil-7'], asset.values_at('description', 'authorId') }
+  end
+
+  # The newest two posts' text fills 2,000 characters, so a reply's context leaves out the oldest.
+  def test_a_replys_context_keeps_the_latest_posts_whose_text_fits
+    mock = CalmLens::MockServerClient.new
+    ids = ['first', "\u{1F30D}" * 1_200, 'x' * 800].map { |text| mock.text.classify(text: text).id }
+    reply = mock.assets.create(name: 'reply.png', content: { data: 'hello', type: 'image/png' },
+                               context: { items: ids.map { |id| { asset_id: id } } }, processing_options: { retain_content: true })
+    assert_equal ids.drop(1), reply.context.items.map(&:asset_id)
   end
 
   def form_body(boundary, options, file)

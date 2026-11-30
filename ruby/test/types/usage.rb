@@ -46,12 +46,10 @@ first = client.assets.classify(name: 'big.png', part: { type: 'image/png', base6
                                total_size_in_bytes: 12_000_000)
 client.assets.upload_part(first.id, part: { part_number: 2, data: 'bytes', is_final: true }, wait: false)
 client.assets.classify(name: 'page', url: 'https://example.com')
-reply = client.text.classify(text: 'Same to you', author_id: 'user-9',
-                             context: { items: [{ text: 'Nice photo!', author_id: 'user-1' }, { text: 'Thanks' }] })
-earlier = reply.context&.items&.map { |post| [post.text, post.author_id] }
+post = client.text.classify(text: 'Nice photo!', author_id: 'user-1')
+reply = client.text.classify(text: 'Same to you', author_id: 'user-9', context: { items: [{ asset_id: post.id }] })
+earlier = reply.context&.items&.map(&:asset_id)
 author = reply.author_id
-used = CalmLens::ModerationContext.select_items([{ text: 'Nice photo!' }]).map { |post| post['text'] }
-limits = [CalmLens::ModerationContext::USED_ITEMS, CalmLens::ModerationContext::USED_CHARACTERS]
 
 page = client.assets.list(page_size: 20, filter: 'classification.moderation.decision==allowed;folderId==null',
                           sort: '-createdAt,id')
@@ -224,6 +222,6 @@ painted = CalmLens::TestInputs.paint_image('violence', test_input_key).png
 
 [decision, request_id, processing, failure, reviews, removal, format, camera, score, ages, matched_decision, raw, names, more,
  children, matched, expires, available, lens_width, url, renditions, embed, hls, bytes, webhook_status, webhook_test, earlier,
- author, used, limits, completed, answered, fetched, signed_code, scored, phrase, painted, automated, regional, batched,
+ author, completed, answered, fetched, signed_code, scored, phrase, painted, automated, regional, batched,
  webhook_actor, segments, lens_names, mode, token, flagged, webhook_facts, sampled_percent, custom_call, from_env, queued_review,
  mock_key_id]

@@ -9,8 +9,6 @@ from .client import (CDN_RESOURCES, DEFAULT_CONNECT_TIMEOUT, DEFAULT_MAX_RESPONS
                      DEFAULT_SIGNED_URL_EXPIRES_IN, DEFAULT_TIMEOUT, MAX_SIGNED_URL_EXPIRES_IN, USER_AGENT, CalmLensServerClient, CDNResponse, ServedAssetInfo, Transport, TransportRequest, RequestOptions, AppInfo,
                      RequestAttempt, DEFAULT_BASE_URL,
                      TransportResponse)
-from .moderation_context import (MODERATION_CONTEXT_USED_CHARACTERS, MODERATION_CONTEXT_USED_ITEMS,
-                                 select_moderation_context_items)
 from . import errors as _errors
 from .errors import *  # noqa: F403  (every name in calmlens.errors.__all__)
 from ._object import CalmLensObject, CalmLensResponse, ListObject
@@ -31,7 +29,6 @@ __all__ = [
     "DEFAULT_SIGNED_URL_EXPIRES_IN", "MAX_SIGNED_URL_EXPIRES_IN",
     "AsyncCalmLensServerClient", "AsyncCDNResponse", "CalmLensObject", "CalmLensResponse", "ListObject", "RequestOptions", "AppInfo", "RequestAttempt",
     "DEFAULT_BASE_URL", *_errors.__all__,
-    "select_moderation_context_items", "MODERATION_CONTEXT_USED_ITEMS", "MODERATION_CONTEXT_USED_CHARACTERS",
     "verify_webhook_signature", "parse_webhook_event", "to_webhook_event_payload", "create_webhook_signature_header",
     "create_webhook_headers", "get_event_fact", "get_event_facts", "is_test_webhook_event", "is_newer_event",
     "WEBHOOK_DELIVERY_HEADER", "WEBHOOK_SIGNATURE_HEADER", "WEBHOOK_TIMESTAMP_HEADER",

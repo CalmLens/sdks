@@ -470,8 +470,7 @@ module CalmLens
     def disposed_at: () -> Integer?
   end
   class Asset::Context::Item < Model
-    def text: () -> String
-    def author_id: () -> String?
+    def asset_id: () -> String
   end
   class Classification::FaceDetection::Face < Model
     def box: () -> Classification::Ocr::TextRegion::Box

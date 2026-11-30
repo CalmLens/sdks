@@ -51,6 +51,11 @@ module CalmLens
                         'content.format' => %w[content format], 'content.extension' => %w[content extension],
                         'classification.moderation.decision' => %w[classification moderation decision] }.freeze
       MAX_SEARCH_TOKENS = 8
+      # Like the API, a reply's context uses the latest earlier posts within these limits, reading at
+      # most CONTEXT_MAX_ITEM_CHARACTERS (Unicode code points) of each.
+      CONTEXT_USED_ITEMS = 5
+      CONTEXT_USED_CHARACTERS = 2_000
+      CONTEXT_MAX_ITEM_CHARACTERS = 2_000
       MAX_SEARCH_PAGE_SIZE = 20
       MAX_SEARCH_QUERY_LENGTH = 200
       # Every API cursor list returns this many items unless `pageSize` says otherwise.
@@ -960,7 +965,7 @@ module CalmLens
         processing = (options['processingOptions'] || {}).dup
         processing['retainContent'] = show_project_settings['settings']['retainContent'] if processing['retainContent'].nil?
         keep = processing.is_a?(Hash) && processing['retainContent'] == true
-        context = options['context'].is_a?(Hash) ? ModerationContext.select_items(options['context'].fetch('items', [])) : []
+        context = options['context'].is_a?(Hash) ? select_context(options['context'].fetch('items', [])) : []
         # Fields the API returns as null when they are not set.
         asset = { 'id' => @create_id.call('asset'), 'projectId' => @project_id, 'parentId' => nil, 'parentPages' => [],
                   'folderId' => options['folderId'], 'uploadPresetId' => options['uploadPresetId'],
@@ -1246,6 +1251,42 @@ module CalmLens
           classification['faceDetection'] = { 'status' => 'evaluated', 'faces' => faces }
         end
         asset
+      end
+
+      # Like the API, a reply's context references the project's own assets, each read for its text:
+      # a text asset's own text or the text found in it. Only the references CalmLens uses are kept:
+      # the most recent ones, newest first, while CONTEXT_USED_ITEMS posts and
+      # CONTEXT_USED_CHARACTERS characters allow, returned oldest first. The newest is always kept.
+      def select_context(items)
+        posts = Array(items).map do |item|
+          asset_id = item.is_a?(Hash) ? item['assetId'] : nil
+          asset = asset_id.is_a?(String) ? @state.assets[asset_id] : nil
+          fail!(ErrorCodes::CONTEXT_ASSET_NOT_FOUND, details: { 'assetId' => asset_id }) unless asset && asset['projectId'] == @project_id
+          [{ 'assetId' => asset_id }, context_text(asset).length]
+        end
+        selected = []
+        characters = 0
+        posts.reverse_each do |item, length|
+          break if selected.size == CONTEXT_USED_ITEMS || (!selected.empty? && characters + length > CONTEXT_USED_CHARACTERS)
+
+          selected.unshift(item)
+          characters += length
+        end
+        selected
+      end
+
+      # An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone.
+      def context_text(asset)
+        bytes = asset['type'] == 'plaintext-document' ? stored_bytes(asset) : nil
+        extracted = asset['content']['extractedText']
+        text = if bytes && !bytes.empty?
+                 bytes.dup.force_encoding(Encoding::UTF_8).scrub
+               elsif extracted.is_a?(Hash) && extracted['type'] == 'string'
+                 extracted['content'].to_s
+               else
+                 ''
+               end
+        text.strip[0, CONTEXT_MAX_ITEM_CHARACTERS]
       end
 
       # An asset's stored content, its parts in order, or nil once it is removed.

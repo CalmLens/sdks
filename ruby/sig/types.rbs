@@ -53,11 +53,11 @@ module CalmLens
 
   # A metadata item to send. Keys inside `metadata` are sent unchanged, so use `id:` and `value:`.
   type metadata_item_input = { id: String, value: json_input }
-  # An earlier post in the conversation, as the API returns it.
-  type moderation_context_item = { "text" => String, ?"authorId" => String }
-  # An earlier post to send. `author_id` is your identifier for who wrote it.
-  type moderation_context_item_input = { text: String, ?author_id: String }
-  # Earlier posts to send, oldest first; only the posts CalmLens uses are sent.
+  # An earlier post in the conversation, as the API returns it: a reference to its asset.
+  type moderation_context_item = { "assetId" => String }
+  # An earlier post to send: a reference to its asset in the same project.
+  type moderation_context_item_input = { asset_id: String }
+  # Earlier posts to send, oldest first; CalmLens reads each from its asset and uses the latest it needs.
   type moderation_context_input = { items: Array[moderation_context_item_input] }
 
   # ProcessingFeatures.ts: optional analyses to run, keyed by feature. Link detection runs unless

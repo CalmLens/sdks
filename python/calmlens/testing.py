@@ -52,7 +52,6 @@ from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEXT_T
                                   generate_media_test_code, generate_test_text_code, paint_test_image,
                                   signal_test_input)
 from .errors import CalmLensError, _error
-from .moderation_context import _select as _select_context_items
 from .types import IMAGE_TRANSFORM_COLOUR_KEYS, Asset, Event, EventSeverity, EventType, SignedUploadToken
 
 __all__ = ["MockCalmLensServerClient", "MOCK_PROJECT_ID", "MockRequest", "MockOptions", "MockAssetOutcome",
@@ -308,6 +307,11 @@ def _to_decision(value: object) -> MockDecision:
 
 #: Like the API: an upload has at most this many parts.
 _MAX_UPLOAD_PARTS = 10_000
+# Like the API, a reply's context uses the latest earlier posts within these limits, reading at most
+# _CONTEXT_MAX_ITEM_CHARACTERS (Unicode code points) of each.
+_CONTEXT_USED_ITEMS = 5
+_CONTEXT_USED_CHARACTERS = 2_000
+_CONTEXT_MAX_ITEM_CHARACTERS = 2_000
 _INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision"}
 _BOOL_QUERY = {"wait", "isFinal"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
@@ -2100,7 +2104,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             processing_options = {**processing_options, "retainContent": self._project_settings_view()["settings"]["retainContent"]}
         keep = processing_options.get("retainContent") is True
         context = options.get("context")
-        context_items = _select_context_items(
+        context_items = self._select_context(
             context["items"] if isinstance(context, dict) and isinstance(context.get("items"), list) else [])
         # Fields the API returns as null when they are not set.
         asset: dict[str, Any] = {
@@ -2253,6 +2257,35 @@ class MockCalmLensServerClient(CalmLensServerClient):
             classification["faceDetection"] = {"status": "evaluated", "faces": [
                 {key: value for key, value in face.items() if ages or key != "ageRange"}
                 for face in copy.deepcopy(decision._faces or [])]}
+
+    def _select_context(self, items: list[Any]) -> list[dict[str, Any]]:
+        """Like the API, a reply's context references the project's own assets, each read for its
+        text: a text asset's own text or the text found in it. Only the references CalmLens uses are
+        kept: the most recent ones, newest first, while at most 5 posts and 2,000 characters allow,
+        returned oldest first. The newest is always kept."""
+        posts = []
+        for item in items:
+            asset_id = item.get("assetId") if isinstance(item, Mapping) else None
+            asset = self.database_storage.assets.get(asset_id) if isinstance(asset_id, str) else None
+            if not asset or asset["projectId"] != self.project_id:
+                raise _Failure(error_codes.CONTEXT_ASSET_NOT_FOUND, details={"assetId": asset_id})
+            posts.append(({"assetId": asset_id}, self._context_text(asset)))
+        selected: list[dict[str, Any]] = []
+        characters = 0
+        for item, text in reversed(posts):
+            if len(selected) == _CONTEXT_USED_ITEMS or (selected and characters + len(text) > _CONTEXT_USED_CHARACTERS):
+                break
+            selected.insert(0, item)
+            characters += len(text)
+        return selected
+
+    def _context_text(self, asset: Mapping[str, Any]) -> str:
+        """An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone."""
+        data = self._stored_bytes(asset) if asset["type"] == "plaintext-document" else None
+        extracted = asset["content"].get("extractedText")
+        text = data.decode("utf-8", "replace") if data else (
+            extracted["content"] if isinstance(extracted, Mapping) and extracted.get("type") == "string" else "")
+        return text.strip()[:_CONTEXT_MAX_ITEM_CHARACTERS]
 
     def _stored_bytes(self, asset: Mapping[str, Any]) -> bytes | None:
         """An asset's stored content, its parts in order, or ``None`` once it is removed."""

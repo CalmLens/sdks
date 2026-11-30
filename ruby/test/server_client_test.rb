@@ -163,32 +163,21 @@ class ServerClientTest < Minitest::Test
       -> { client.assets.list(request_options: { unknown: 1 }) },
       -> { client.assets.update('a', name: "\xFF".b.force_encoding('UTF-8')) },
       -> { client.assets.wait_for_decision('a', timeout: -1) },
-      -> { client.assets.wait_for_decision('') },
-      -> { client.text.classify(text: 'Same to you', context: { items: 'Earlier post' }) },
-      -> { client.text.classify(text: 'Same to you', context: { items: [{ author_id: 'user-1' }] }) }
+      -> { client.assets.wait_for_decision('') }
     ].each_with_index do |action, index|
       assert_equal 'sdk/invalid-argument', assert_raises(CalmLens::InvalidArgumentError, index.to_s) { action.call }.code
     end
   end
 
-  # The newest earlier post is sent even when it alone exceeds the characters CalmLens uses, so the
-  # API can reject it; older posts that would not fit are left out.
-  def test_the_newest_earlier_post_is_always_sent
-    client, sent = scripted([200, OK])
-    newest = 'x' * (CalmLens::ModerationContext::USED_CHARACTERS + 1)
-    client.text.classify(text: 'Same to you', context: { items: [{ text: 'Older post', author_id: 'user-1' }, { text: newest }] })
-    assert_equal({ 'items' => [{ 'text' => newest }] }, JSON.parse(sent.first.body)['context'])
-  end
-
   # Upload fields such as earlier posts, author IDs and descriptions never reach the URL, which
   # proxies and servers log: text sends them in its JSON body, a file in its upload form.
   PRIVATE_FIELDS = { description: 'Private description', author_id: 'pupil-7',
-                     context: { items: [{ text: 'Another pupil wrote this', author_id: 'pupil-8' }] } }.freeze
+                     context: { items: [{ asset_id: 'asset_pupil8' }] } }.freeze
 
   def refute_private_fields_in_url(url)
     query = URI.decode_www_form(URI(url).query.to_s).to_h
     assert_empty query.keys & CalmLens::Assets::UPLOAD_OPTION_KEYS, url
-    ['Private description', 'pupil-7', 'pupil-8', 'Another pupil'].each do |value|
+    ['Private description', 'pupil-7', 'asset_pupil8'].each do |value|
       refute_includes URI.decode_www_form_component(url), value
     end
   end
@@ -199,7 +188,7 @@ class ServerClientTest < Minitest::Test
     refute_private_fields_in_url(sent.first.url)
     assert_equal({ 'wait' => 'true' }, URI.decode_www_form(URI(sent.first.url).query).to_h)
     body = JSON.parse(sent.first.body)
-    assert_equal ['Private description', 'pupil-7', [{ 'text' => 'Another pupil wrote this', 'authorId' => 'pupil-8' }]],
+    assert_equal ['Private description', 'pupil-7', [{ 'assetId' => 'asset_pupil8' }]],
                  [body['description'], body['authorId'], body.dig('context', 'items')]
   end
 
@@ -211,7 +200,7 @@ class ServerClientTest < Minitest::Test
     options, file = form_of(sent.first)
     assert_equal ['photo.png', 'Private description', 'pupil-7', %w[catalogue backpacks], 'hello'],
                  [options['name'], options['description'], options['authorId'], options['tags'], file]
-    assert_equal [{ 'text' => 'Another pupil wrote this', 'authorId' => 'pupil-8' }], options.dig('context', 'items')
+    assert_equal [{ 'assetId' => 'asset_pupil8' }], options.dig('context', 'items')
   end
 
   def test_structured_transform_numbers_match_javascript_and_other_values_are_rejected

@@ -621,8 +621,7 @@ module CalmLens
   )
 
   Asset::Context::Item.declare(
-    text: ["text", nil],
-    author_id: ["authorId", nil]
+    asset_id: ["assetId", nil]
   )
 
   Classification::FaceDetection::Face.declare(

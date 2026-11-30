@@ -145,18 +145,6 @@ class ClientTests(ClientTestCase):
             self.assertEqual(raised.exception.code, error_codes.SDK_INVALID_ARGUMENT)
         self.assertEqual(self.calls, [])
 
-    def test_moderation_context_keeps_an_over_long_newest_post_and_needs_items(self):
-        newest = "🌍" * 2001
-        self.client.text.classify(text="reply", author_id="user-9",
-                                  context={"items": [{"text": "older", "author_id": "user-1"}, {"text": newest}]})
-        sent = self.json_body()
-        self.assertEqual((sent["authorId"], sent["context"]), ("user-9", {"items": [{"text": newest}]}))
-        for context in ({}, {"items": "post"}, None):
-            with self.subTest(context=context), self.assertRaises(CalmLensInvalidArgumentError) as raised:
-                self.client.text.classify(text='reply', context=context)
-            self.assertEqual(raised.exception.code, error_codes.SDK_INVALID_ARGUMENT)
-        self.assertEqual(len(self.calls), 1)
-
     def test_invalid_payload_values_are_rejected_before_sending(self):
         for payload in ({"data": 5}, {"data": "abc"}, {"data": [97, 98]}, {"uint8Array": [97]}, {"buffer": b"a"},
                         {"data": io.StringIO("text mode")}):

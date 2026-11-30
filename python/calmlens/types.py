@@ -230,18 +230,13 @@ class MetadataItemParams(TypedDict):
 
 
 class ModerationContextItem(CalmLensObject):
-    """An earlier post in the conversation. ``authorId`` is your label for who wrote it."""
-    text: str
-    author_id: Optional[str]
+    """An earlier post in the conversation: an asset of the project, read from it when it's used."""
+    asset_id: str
 
 
-class _ModerationContextItemParamsRequired(TypedDict):
-    text: str
-
-
-class ModerationContextItemParams(_ModerationContextItemParamsRequired, total=False):
-    """An earlier post in the conversation. ``authorId`` is your label for who wrote it."""
-    author_id: str
+class ModerationContextItemParams(TypedDict):
+    """An earlier post in the conversation: an asset of the project, read from it when it's used."""
+    asset_id: str
 
 
 class ModerationContext(CalmLensObject):

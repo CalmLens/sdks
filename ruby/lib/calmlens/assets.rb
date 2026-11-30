@@ -285,9 +285,9 @@ module CalmLens
     # @option options [Array<String>] :tags tags for the asset, such as `['catalogue', 'backpacks']`
     # @option options [String] :author_id your identifier for who wrote the content; CalmLens only
     #   compares it with the author IDs in `context`, to tell which posts share a speaker.
-    # @option options [Hash] :context `{items: [{text:, author_id:}]}`, earlier posts in the
-    #   conversation, oldest first. Only the posts CalmLens uses are sent: the most recent
-    #   {ModerationContext::USED_ITEMS} that fit in {ModerationContext::USED_CHARACTERS} characters.
+    # @option options [Hash] :context `{items: [{asset_id:}]}`, the earlier posts in the conversation,
+    #   oldest first, as references to their assets in this project. CalmLens reads each post's text
+    #   and author from its asset and uses the most recent ones it needs.
     # @return [Asset]
     def create(**options)
       call(options, __method__) { |api, request| submit(api, request, false) }
@@ -387,7 +387,6 @@ module CalmLens
         raise Internal.invalid('Supply exactly one of content, part, or url; isFinal belongs in part',
                                ErrorCodes::INVALID_UPLOAD_PAYLOAD)
       end
-      options = with_used_context(options)
       if options.key?('url')
         return expect_asset(request('POST', project('assets'), query: { 'wait' => wait }, body: options,
                                                                idempotent: true, request_options: request_options))
@@ -501,16 +500,6 @@ module CalmLens
       expect_asset(request('POST', "/assets/#{Internal.segment(asset_id)}/part", query: query, raw: body, idempotent: true,
                                                                                  request_options: request_options, upload: true,
                                                                                  headers: headers))
-    end
-
-    # Keeps only the earlier posts CalmLens uses, which keeps an upload's body short.
-    def with_used_context(options)
-      return options unless options.key?('context')
-
-      context = options['context']
-      raise Internal.invalid('context must be a Hash with items') unless context.is_a?(Hash) && context.key?('items')
-
-      options.merge('context' => { 'items' => ModerationContext.select_items(context['items']) })
     end
 
     # The transport values of a first multipart part: its number, whether it is the last and the

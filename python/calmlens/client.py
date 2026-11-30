@@ -42,7 +42,6 @@ from .errors import (CalmLensAPIError, CalmLensCancelledError, CalmLensConfigura
                      CalmLensInvalidArgumentError, CalmLensInvalidResponseError, CalmLensTimeoutError, _error,
                      _parse_retry_after, api_error_class, MAX_ERROR_BODY_CHARACTERS)
 from ._object import CalmLensObject, CalmLensResponse, ListObject
-from .moderation_context import _select as _select_context_items
 from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, AssetPage, AssetReviewRequest, AssetTimelinePage,
                     AssetSearchResponse, AssetInfo, CdnResource, CdnTransform, Content, Event, EventType, WebhookEventPayload,
                     EventsPage, Folder, FolderPage, Lens, ImageTransformOptions, LensDefinition, LensType,
@@ -2041,12 +2040,6 @@ class Assets:
     def _submit(self, options: dict[str, Any], wait: bool, idempotency_key: str | None) -> Asset:
         if not options.get("name"):
             raise _invalid("Asset name is required", error_codes.INVALID_UPLOAD_PAYLOAD)
-        if "context" in options:
-            context = options["context"]
-            if not isinstance(context, Mapping) or not isinstance(context.get("items"), list):
-                raise _invalid("context.items must be a list of earlier posts")
-            # Only the posts CalmLens uses are sent, which keeps the request small.
-            options["context"] = {"items": _select_context_items(context["items"])}
         if sum(k in options for k in ("content", "part", "url")) != 1 or "isFinal" in options:
             raise _invalid("Supply exactly one of content, part, or url; isFinal belongs in part",
                            error_codes.INVALID_UPLOAD_PAYLOAD)

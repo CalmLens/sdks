@@ -359,6 +359,16 @@ class MockTests(unittest.TestCase):
         self.assertIsNone(c.events.retrieve_asset(member_event))
         self.assertEqual(c.requests, [])
 
+    def test_a_replys_context_keeps_the_latest_posts_whose_text_fits(self):
+        def post(text: str) -> str:
+            return self.client.text.classify(text=text, processing_options={"retain_content": True}).id
+        # The newest two posts' text fills 2,000 characters, so the oldest is left out.
+        ids = [post("first"), post("🌍" * 1_200), post("x" * 800)]
+        reply = self.client.assets.create(name="reply.png", content={"base64": "aGVsbG8=", "type": "image/png"},
+                                          context={"items": [{"asset_id": i} for i in ids]},
+                                          processing_options={"retain_content": True})
+        self.assertEqual([item.asset_id for item in reply.context.items], ids[1:])
+
     def test_a_duplicate_external_id_names_the_asset_holding_it(self):
         c = self.client
         holder = c.assets.classify(name="a", content={"plainText": "a", "type": "text/plain"}, external_id="post-1")

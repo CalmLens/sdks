@@ -3511,8 +3511,7 @@
             "context": {
               "items": [
                 {
-                  "text": "An earlier post",
-                  "authorId": "pupil-3"
+                  "assetId": "asset-0"
                 }
               ]
             },
@@ -3631,8 +3630,7 @@
             "context": {
               "items": [
                 {
-                  "text": "An earlier post",
-                  "authorId": "pupil-3"
+                  "assetId": "asset-0"
                 }
               ]
             },
@@ -3947,8 +3945,7 @@
             "context": {
               "items": [
                 {
-                  "text": "Can someone check mine?",
-                  "authorId": "pupil-3"
+                  "assetId": "asset-0"
                 }
               ]
             },
@@ -4081,8 +4078,7 @@
               "context": {
                 "items": [
                   {
-                    "text": "Can someone check mine?",
-                    "authorId": "pupil-3"
+                    "assetId": "asset-0"
                   }
                 ]
               },
@@ -7981,7 +7977,7 @@
             "context": {
               "items": [
                 {
-                  "text": "An earlier post"
+                  "assetId": "asset-0"
                 }
               ]
             },
@@ -8097,7 +8093,7 @@
             "context": {
               "items": [
                 {
-                  "text": "An earlier post"
+                  "assetId": "asset-0"
                 }
               ]
             },
