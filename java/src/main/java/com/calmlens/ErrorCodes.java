@@ -238,6 +238,8 @@ public final class ErrorCodes {
   public static final String APPEAL_NOT_FOUND = "appeal/not-found";
   /** {@code appeal/judgment-not-found} (HTTP 404). */
   public static final String APPEAL_JUDGMENT_NOT_FOUND = "appeal/judgment-not-found";
+  /** {@code context/asset-not-found} (HTTP 400). */
+  public static final String CONTEXT_ASSET_NOT_FOUND = "context/asset-not-found";
   /** {@code appeal/asset-not-found} (HTTP 404). */
   public static final String APPEAL_ASSET_NOT_FOUND = "appeal/asset-not-found";
   /** {@code appeal/permission-denied} (HTTP 403). */
@@ -389,6 +391,7 @@ public final class ErrorCodes {
       Map.entry(REMOTE_URL_UNAVAILABLE, 422),
       Map.entry(APPEAL_NOT_FOUND, 404),
       Map.entry(APPEAL_JUDGMENT_NOT_FOUND, 404),
+      Map.entry(CONTEXT_ASSET_NOT_FOUND, 400),
       Map.entry(APPEAL_ASSET_NOT_FOUND, 404),
       Map.entry(APPEAL_PERMISSION_DENIED, 403),
       Map.entry(APPEAL_ALREADY_REVIEWED, 409),

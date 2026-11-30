@@ -548,6 +548,24 @@ final class MockServerClientTest extends TestCase
             'content' => ['plainText' => 'hello there', 'type' => 'text/plain']], $mock->requests()[0]->body());
     }
 
+    /** Like the API, a reply keeps the references whose text fits the characters CalmLens reads, each post read up to its own cap. */
+    public function testTheMockKeepsTheContextReferencesWhoseTextFits(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $post = fn (string $text): string => $client->text->classify(['text' => $text])->id;
+        $image = self::image($mock)->id;
+        [$older, $newer] = [$post(str_repeat('a', 1500)), $post(str_repeat('é', 400))];
+        $long = $post(str_repeat('b', 2500));
+        $reply = fn (array $ids) => array_map(fn ($item) => $item->assetId,
+            $client->text->classify(['text' => 'Same to you', 'context' => ['items' => array_map(fn ($id) => ['assetId' => $id], $ids)]])->context->items);
+        // Characters are code points: 1,500 and 400 fit in 2,000, though the newer post's UTF-8 bytes would not.
+        self::assertSame([$older, $newer], $reply([$older, $newer]));
+        self::assertSame([$long], $reply([$older, $long]));
+        // A post is read to 2,000 characters, which leaves room for one without text.
+        self::assertSame([$image, $long], $reply([$image, $long]));
+    }
+
     /** The SDK refuses these types itself, so each is sent past it, straight to the mock, as another client could. */
     public function testTheMockRefusesUploadsOfTypesTheApiRefuses(): void
     {

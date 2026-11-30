@@ -15,7 +15,6 @@ use CalmLens\Internal\Values;
 use CalmLens\Model\Asset;
 use CalmLens\Model\Event;
 use CalmLens\Model\UploadToken;
-use CalmLens\ModerationContext;
 use CalmLens\SdkErrorCodes;
 use CalmLens\ServerClient;
 use CalmLens\Webhooks;
@@ -105,6 +104,14 @@ final class MockServerClient
     /** The page the mock serves at `/embed`, standing in for the CDN's embed page. */
     private const EMBED_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Embed</title></head><body></body></html>';
     private const MIB = 1024 * 1024;
+    /** The most earlier posts a reply's context may reference. */
+    private const CONTEXT_MAX_ITEMS = 20;
+    /** The most recent earlier posts CalmLens uses. */
+    private const CONTEXT_USED_ITEMS = 5;
+    /** The most characters (Unicode code points) of earlier posts CalmLens uses. */
+    private const CONTEXT_USED_CHARACTERS = 2000;
+    /** The most characters of one earlier post's text CalmLens reads. */
+    private const CONTEXT_MAX_ITEM_CHARACTERS = 2000;
     /** Like the API: an upload has at most this many parts. */
     private const MAX_UPLOAD_PARTS = 10000;
     /** An asset ID as the API's schema accepts it: `asset_` and 20 base62 characters. */
@@ -1306,7 +1313,7 @@ final class MockServerClient
         $processing['retainContent'] = $processing['retainContent'] ?? $this->toProjectSettings()['settings']['retainContent'];
         $keep = is_array($processing) && ($processing['retainContent'] ?? false) === true;
         // Like the API, only the posts CalmLens uses are kept, and only while the content is held.
-        $context = ModerationContext::select($options['context']['items'] ?? []);
+        $context = $this->selectContext($options['context']['items'] ?? []);
         // Fields the API returns as null when they are not set.
         $asset = [
             'id' => ($this->createId)('asset'), 'projectId' => $this->projectId, 'parentId' => null, 'parentPages' => [],
@@ -1348,6 +1355,59 @@ final class MockServerClient
             return $asset;
         }
         return $this->finish($asset, $queue);
+    }
+
+    /**
+     * Like the API, a reply's context references the project's own assets, each read for its text:
+     * a text asset's own text or the text found in it, to the most CalmLens reads of one post. Only
+     * the references CalmLens uses are kept: the most recent ones, newest first, while at most
+     * `CONTEXT_USED_ITEMS` posts and `CONTEXT_USED_CHARACTERS` characters allow, returned oldest
+     * first. The newest is always kept.
+     *
+     * @return list<array{assetId: string}>
+     */
+    private function selectContext(mixed $items): array
+    {
+        if (!is_array($items) || !array_is_list($items)) {
+            self::invalid('validation/invalid-type', 'context.items');
+        }
+        if (count($items) > self::CONTEXT_MAX_ITEMS) {
+            self::invalid('validation/too-big', 'context.items');
+        }
+        $posts = [];
+        foreach ($items as $index => $item) {
+            $id = is_array($item) ? ($item['assetId'] ?? null) : null;
+            if (!is_string($id) || array_keys($item) !== ['assetId']) {
+                self::invalid('validation/invalid-type', "context.items.$index");
+            }
+            $asset = $this->assets[$id] ?? null;
+            if ($asset === null || $asset['projectId'] !== $this->projectId) {
+                self::fail(ErrorCodes::CONTEXT_ASSET_NOT_FOUND, details: ['assetId' => $id]);
+            }
+            $posts[] = [['assetId' => $id], $this->contextText($asset)];
+        }
+        $selected = [];
+        $characters = 0;
+        for ($index = count($posts) - 1; $index >= 0 && count($selected) < self::CONTEXT_USED_ITEMS; $index--) {
+            [$item, $text] = $posts[$index];
+            $length = mb_strlen($text, 'UTF-8');
+            if ($selected !== [] && $characters + $length > self::CONTEXT_USED_CHARACTERS) {
+                break;
+            }
+            array_unshift($selected, $item);
+            $characters += $length;
+        }
+        return $selected;
+    }
+
+    /** An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone. */
+    private function contextText(array $asset): string
+    {
+        $bytes = $asset['content']['status'] === 'removed' ? null : ($this->content[$asset['id']]['bytes'] ?? null);
+        $extracted = $asset['content']['extractedText'] ?? null;
+        $text = $bytes !== null && $asset['type'] === 'plaintext-document' ? mb_scrub($bytes, 'UTF-8')
+            : (($extracted['type'] ?? null) === 'string' ? $extracted['content'] : '');
+        return mb_substr(trim($text), 0, self::CONTEXT_MAX_ITEM_CHARACTERS, 'UTF-8');
     }
 
     /**

@@ -391,13 +391,6 @@ final class Assets extends Resource
             || count(array_intersect(['content', 'part', 'url'], array_keys($api))) !== 1 || array_key_exists('isFinal', $api)) {
             Values::invalid('Supply a name and exactly one of content, part or url', ErrorCodes::INVALID_UPLOAD_PAYLOAD);
         }
-        if (array_key_exists('context', $api)) {
-            if (!is_array($api['context']) || !is_array($api['context']['items'] ?? null)) {
-                Values::invalid('context.items must be a list of earlier posts');
-            }
-            // Only the posts CalmLens uses are sent.
-            $api['context'] = ['items' => ModerationContext::select($api['context']['items'])];
-        }
         if (array_key_exists('url', $api)) {
             return self::asset($this->session->request('POST', $this->session->project('assets'), query: ['wait' => $wait], body: $api, idempotent: true, options: $request));
         }

@@ -149,6 +149,23 @@ class MockClientTest {
     assertEquals(0, mock.client().folders().list().getItems().size());
   }
 
+  /** Like the API, a reply keeps the references whose text fits the characters CalmLens reads, each post read up to its own cap. */
+  @Test void theMockKeepsTheContextReferencesWhoseTextFits() {
+    CalmLensServerClient client = new MockCalmLensServerClient().client();
+    String image = client.assets().create("photo.png", new byte[] {1}, "image/png").getId();
+    String older = client.text().classify("a".repeat(1500)).getId();
+    String newer = client.text().classify("é".repeat(400)).getId();
+    String longer = client.text().classify("b".repeat(2500)).getId();
+    java.util.function.Function<List<String>, List<String>> reply = ids -> client.text().classify(TextClassifyParams.builder().setText("Same to you")
+        .setContext(ModerationContextParams.of(ids.stream().map(ModerationContextItemParams::of).toList())).build())
+        .getContext().orElseThrow().getItems().stream().map(ModerationContextItem::getAssetId).toList();
+    // Characters are code points: 1,500 and 400 fit in 2,000, though the newer post's UTF-8 bytes would not.
+    assertEquals(List.of(older, newer), reply.apply(List.of(older, newer)));
+    assertEquals(List.of(longer), reply.apply(List.of(older, longer)));
+    // A post is read to 2,000 characters, which leaves room for one without text.
+    assertEquals(List.of(image, longer), reply.apply(List.of(image, longer)));
+  }
+
   /** The shared scenarios serve bytes; Java also serves text, as UTF-8, and refuses a URL or type no site could answer with. */
   @Test void aServedUrlsTextIsItsUtf8Bytes() {
     byte[][] seen = new byte[1][];

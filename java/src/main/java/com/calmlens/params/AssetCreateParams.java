@@ -80,7 +80,7 @@ public final class AssetCreateParams extends ApiParams {
   /** @return your identifier for who wrote the content; CalmLens only compares it with the author IDs in the context, to tell which posts share a speaker; empty when unset */
   public java.util.Optional<String> getAuthorId() { return java.util.Optional.ofNullable(authorId); }
 
-  /** @return earlier posts in the conversation, oldest first; the SDK sends only the posts CalmLens uses (see {@link ModerationContextParams#selectItems(List)}); empty when unset */
+  /** @return earlier posts in the conversation, oldest first, each referenced by its asset; CalmLens uses the most recent of them; empty when unset */
   public java.util.Optional<ModerationContextParams> getContext() { return java.util.Optional.ofNullable(context); }
 
   /** @return your identifier for the asset; empty when unset */
@@ -190,7 +190,7 @@ public final class AssetCreateParams extends ApiParams {
     public Builder setAuthorId(@Nullable String value) { this.authorId = value; return this; }
 
     /**
-     * @param value earlier posts in the conversation, oldest first; the SDK sends only the posts CalmLens uses (see {@link ModerationContextParams#selectItems(List)}); null unsets it
+     * @param value earlier posts in the conversation, oldest first, each referenced by its asset; CalmLens uses the most recent of them; null unsets it
      * @return this builder
      */
     public Builder setContext(@Nullable ModerationContextParams value) { this.context = value; return this; }

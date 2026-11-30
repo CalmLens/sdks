@@ -7,8 +7,7 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * @property-read string $text
- * @property-read null|string $authorId
+ * @property-read string $assetId
  */
 final class ContextItem extends CalmLensObject
 {

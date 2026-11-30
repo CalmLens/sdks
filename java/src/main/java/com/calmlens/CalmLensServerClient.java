@@ -1707,11 +1707,6 @@ public final class CalmLensServerClient implements AutoCloseable {
     if (str(o, "name", "").isEmpty()) throw payloadError("Asset name is required");
     if (List.of("content", "part", "url").stream().filter(k -> o.has(k) && !o.get(k).isJsonNull()).count() != 1)
       throw payloadError("Supply exactly one of content, part, or url");
-    if (options.getContext().isPresent()) {
-      // Only the posts CalmLens uses are sent, which keeps the upload's options small.
-      List<ModerationContextItemParams> items = ModerationContextParams.selectItems(options.getContext().get().getItems().orElse(null));
-      o.add("context", Json.GSON.toJsonTree(ModerationContextParams.of(items)));
-    }
     JsonObject query = new JsonObject();
     query.addProperty("wait", wait);
     if (o.has("url")) {

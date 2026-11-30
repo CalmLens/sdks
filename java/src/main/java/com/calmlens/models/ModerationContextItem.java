@@ -1,21 +1,16 @@
 package com.calmlens.models;
 
 import com.calmlens.internal.Required;
-import java.util.Optional;
 
 /**
- * An earlier post in the conversation.
+ * An earlier post in the conversation: an asset of the project, read for its text and author.
  */
 public final class ModerationContextItem extends CalmLensObject {
-  @Required private String text;
-  private String authorId;
+  @Required private String assetId;
 
   private ModerationContextItem() {}
 
-  /** @return the post's text */
-  public String getText() { return required(text, "text"); }
-
-  /** @return your identifier for who wrote it; empty when the API sends none */
-  public Optional<String> getAuthorId() { return Optional.ofNullable(authorId); }
+  /** @return the ID of the earlier post's asset */
+  public String getAssetId() { return required(assetId, "assetId"); }
 
 }

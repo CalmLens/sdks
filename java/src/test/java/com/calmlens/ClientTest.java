@@ -108,30 +108,12 @@ class ClientTest {
     assertFalse(CalmLensServerClient.verifyWebhookSignature((byte[]) null, header, "1700000000", "key", 1700000000, 300));
   }
 
-  /** request-contract fixtures trim within the limit; the newest post is kept even when it alone is over it. */
-  @Test void anOverLongNewestPostIsStillSentAlone() {
-    String[] context = {null};
-    CalmLensServerClient client = client(request -> {
-      // Text goes as a JSON body, its context with it.
-      context[0] = JsonParser.parseString(new String(Fixtures.body(request), StandardCharsets.UTF_8)).getAsJsonObject().get("context").toString();
-      return Fixtures.json(200, ALLOWED);
-    });
-    String newest = "z".repeat(ModerationContextParams.USED_CHARACTERS + 1);
-    client.text().classify(TextClassifyParams.builder().setText("Same to you").setContext(ModerationContextParams.of(List.of(
-        ModerationContextItemParams.of("older", "user-1"), ModerationContextItemParams.of(newest)))).build());
-    assertEquals(JsonParser.parseString("{\"items\":[{\"text\":\"" + newest + "\"}]}"), JsonParser.parseString(context[0]));
-  }
-
   @Test void malformedContextIsRefusedBeforeSending() {
     CalmLensServerClient client = client(request -> fail("Sent a malformed context"));
-    // A context without items, or a post without text, can't be built.
+    // A context without items, or a post without its asset ID, can't be built.
     assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(InvalidArgumentException.class, () -> ModerationContextParams.builder().build()).getCode());
     assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(InvalidArgumentException.class,
-        () -> ModerationContextItemParams.builder().setAuthorId("user-1").build()).getCode());
-    // A null post is refused when sent.
-    ModerationContextParams withNull = ModerationContextParams.of(java.util.Arrays.asList(ModerationContextItemParams.of("a"), null));
-    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(InvalidArgumentException.class,
-        () -> client.assets().create(AssetCreateParams.builder().setName("reply").setUrl("https://example.com/9").setContext(withNull).build())).getCode());
+        () -> ModerationContextItemParams.builder().build()).getCode());
   }
 
   /** The fields every SDK has are checked by errors.json and client-cases.json; these accessors are Java's own. */

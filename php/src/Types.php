@@ -9,7 +9,7 @@ namespace CalmLens;
  * shared by several methods, and the request options every method takes as its last argument.
  * Results are objects: see `CalmLens\Model`.
  *
- * @phpstan-type AssetContextParams array{items: list<array{text: string, authorId?: string}>}
+ * @phpstan-type AssetContextParams array{items: list<array{assetId: string}>}
  * @phpstan-type PolicyRuleParams array{
  *     name?: string, when: list<QualifierKey>, unless?: list<QualifierKey>, action: PolicyAction,
  * }

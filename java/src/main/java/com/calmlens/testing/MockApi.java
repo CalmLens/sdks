@@ -1108,20 +1108,72 @@ final class MockApi {
     }
   }
 
-  /** The earlier posts CalmLens uses from a request's {@code context}, or null when there are none. */
-  private static JsonElement usedContext(JsonElement context) throws Failure {
+  /** The most earlier posts a reply's context may reference. */
+  private static final int CONTEXT_MAX_ITEMS = 20;
+  /** The most recent earlier posts CalmLens uses. */
+  private static final int CONTEXT_USED_ITEMS = 5;
+  /** The most characters (Unicode code points) of earlier posts CalmLens uses. */
+  private static final int CONTEXT_USED_CHARACTERS = 2_000;
+  /** The most characters of one earlier post's text CalmLens reads. */
+  private static final int CONTEXT_MAX_ITEM_CHARACTERS = 2_000;
+
+  /**
+   * Like the API, a reply's context references the project's own assets, each read for its text:
+   * a text asset's own text or the text found in it. Only the references CalmLens uses are kept:
+   * walking from the newest, at most {@link #CONTEXT_USED_ITEMS} posts within
+   * {@link #CONTEXT_USED_CHARACTERS} code points, oldest first; the newest is always kept. Null
+   * when there are none.
+   */
+  private JsonElement usedContext(JsonElement context) throws Failure {
     if (context == null || context.isJsonNull()) return JsonNull.INSTANCE;
-    ModerationContextParams parsed;
-    try {
-      parsed = Json.GSON.fromJson(context, ModerationContextParams.class);
-    } catch (RuntimeException invalid) {
-      throw Failure.validation("validation/invalid-type", "context");
+    if (!context.isJsonObject()) throw Failure.validation("validation/invalid-type", "context");
+    JsonElement given = context.getAsJsonObject().get("items");
+    if (given == null || !given.isJsonArray()) throw Failure.validation("validation/invalid-type", "context.items");
+    JsonArray items = given.getAsJsonArray();
+    if (items.size() > CONTEXT_MAX_ITEMS) throw Failure.validation("validation/too-big", "context.items");
+    List<String> ids = new ArrayList<>();
+    List<Integer> lengths = new ArrayList<>();
+    for (int index = 0; index < items.size(); index++) {
+      JsonElement item = items.get(index);
+      JsonElement id = item.isJsonObject() && item.getAsJsonObject().size() == 1 ? item.getAsJsonObject().get("assetId") : null;
+      if (id == null || !id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString())
+        throw Failure.validation("validation/invalid-type", "context.items." + index);
+      JsonObject post = storage.assets.get(id.getAsString());
+      if (post == null || !projectId.equals(str(post, "projectId")))
+        throw Failure.of(ErrorCodes.CONTEXT_ASSET_NOT_FOUND, Map.of("assetId", id.getAsString()));
+      String text = contextText(post);
+      ids.add(id.getAsString());
+      lengths.add(text.codePointCount(0, text.length()));
     }
-    List<ModerationContextItemParams> given = parsed == null ? null : parsed.getItems().orElse(null);
-    if (given == null || given.stream().anyMatch(item -> item == null || item.getText().isEmpty()))
-      throw Failure.validation("validation/invalid-type", "context.items");
-    List<ModerationContextItemParams> items = ModerationContextParams.selectItems(given);
-    return items.isEmpty() ? JsonNull.INSTANCE : Json.GSON.toJsonTree(ModerationContextParams.of(items));
+    java.util.ArrayDeque<String> selected = new java.util.ArrayDeque<>();
+    int characters = 0;
+    for (int index = ids.size() - 1; index >= 0 && selected.size() < CONTEXT_USED_ITEMS; index--) {
+      if (!selected.isEmpty() && characters + lengths.get(index) > CONTEXT_USED_CHARACTERS) break;
+      selected.addFirst(ids.get(index));
+      characters += lengths.get(index);
+    }
+    if (selected.isEmpty()) return JsonNull.INSTANCE;
+    JsonArray used = new JsonArray();
+    for (String id : selected) {
+      JsonObject item = new JsonObject();
+      item.addProperty("assetId", id);
+      used.add(item);
+    }
+    JsonObject result = new JsonObject();
+    result.add("items", used);
+    return result;
+  }
+
+  /** An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone. */
+  private String contextText(JsonObject asset) {
+    byte[] bytes = "plaintext-document".equals(str(asset, "type")) ? storedBytes(asset) : null;
+    JsonElement extracted = asset.getAsJsonObject("content").get("extractedText");
+    String text = bytes != null ? new String(bytes, StandardCharsets.UTF_8)
+        : extracted != null && extracted.isJsonObject() && "string".equals(str(extracted.getAsJsonObject(), "type"))
+            ? str(extracted.getAsJsonObject(), "content") : "";
+    text = text.strip();
+    int count = text.codePointCount(0, text.length());
+    return count <= CONTEXT_MAX_ITEM_CHARACTERS ? text : text.substring(0, text.offsetByCodePoints(0, CONTEXT_MAX_ITEM_CHARACTERS));
   }
 
   /**
