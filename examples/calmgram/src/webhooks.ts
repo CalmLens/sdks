@@ -44,7 +44,9 @@ export const readWebhookDelivery = (rawBody: string): WebhookAction => {
     delivery.facts?.some((fact) => fact.key === "test" && fact.value === true) ?? false;
   const resource = delivery.resource;
   const assetId =
-    resource?.kind === "asset" && typeof resource.id === "string" && resource.id ? resource.id : null;
+    resource?.kind === "asset" && typeof resource.id === "string" && resource.id
+      ? resource.id
+      : null;
   return {
     eventId: delivery.id,
     syncAssetId: !isTest && ASSET_DECISION_EVENTS.has(delivery.type) ? assetId : null,
