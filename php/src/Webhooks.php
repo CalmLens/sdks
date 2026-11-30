@@ -56,7 +56,7 @@ final class Webhooks
             'id' => $event['id'], 'projectId' => $event['projectId'],
             ...(array_key_exists('actor', $event) ? ['actor' => $event['actor']] : []), 'type' => $event['type'],
             'severity' => $event['severity'], 'title' => $event['title'], 'description' => $event['description'] ?? null,
-            'assetId' => $event['assetId'] ?? null, 'assetSequence' => $event['assetSequence'] ?? null,
+            'resource' => $event['resource'] ?? null,
             'facts' => $event['facts'],
             'createdAt' => $event['createdAt'],
         ];
@@ -178,9 +178,7 @@ final class Webhooks
         $nullableString = fn (string $key) => !array_key_exists($key, $fields) || $fields[$key] === null || is_string($fields[$key]);
         if ((array_key_exists('severity', $fields) && !is_string($fields['severity']))
             || (array_key_exists('title', $fields) && !is_string($fields['title']))
-            || !$nullableString('description') || !$nullableString('assetId')
-            || (array_key_exists('assetSequence', $fields) && $fields['assetSequence'] !== null
-                && !is_int($fields['assetSequence']) && !is_float($fields['assetSequence']))) {
+            || !$nullableString('description') || !self::isResource($fields['resource'] ?? null)) {
             return false;
         }
         if (array_key_exists('facts', $fields)) {
@@ -195,6 +193,13 @@ final class Webhooks
             }
         }
         return true;
+    }
+
+    /** A missing or null `resource`, or one with a string `kind` (unknown kinds included), string `id` and numeric `sequence`. */
+    private static function isResource(mixed $resource): bool
+    {
+        return $resource === null || ($resource instanceof \stdClass && is_string($resource->kind ?? null)
+            && is_string($resource->id ?? null) && (is_int($resource->sequence ?? null) || is_float($resource->sequence ?? null)));
     }
 
     /** True for a test delivery: `facts` holds the fact `test` with the boolean value true. */
@@ -245,16 +250,16 @@ final class Webhooks
     }
 
     /**
-     * Whether to apply `event` after `lastSequence`, the highest `assetSequence` you have applied for
-     * its asset (null when none). Deliveries can arrive out of order: an event about an asset is newer
-     * only with a higher `assetSequence`, so a retried or repeated delivery of an earlier one returns
-     * false. Events that aren't about an asset have no sequence and are always new. Store the highest
-     * `assetSequence` applied per `assetId` and ignore lower ones.
+     * Whether to apply `event` after `lastSequence`, the highest `resource->sequence` you have applied
+     * for its resource (null when none). Deliveries can arrive out of order: an event about a resource
+     * is newer only with a higher sequence, so a retried or repeated delivery of an earlier one returns
+     * false. Events about no resource have no sequence and are always new. Store the highest
+     * `resource->sequence` applied per `resource->id` and ignore lower ones.
      */
-    public static function isNewerAssetEvent(Event|array $event, ?int $lastSequence): bool
+    public static function isNewerEvent(Event|array $event, ?int $lastSequence): bool
     {
         $event = $event instanceof Event ? $event->toArray() : $event;
-        $sequence = $event['assetSequence'] ?? null;
+        $sequence = $event['resource']['sequence'] ?? null;
         return $sequence === null || $lastSequence === null || $sequence > $lastSequence;
     }
 

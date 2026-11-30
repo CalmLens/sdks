@@ -8,6 +8,7 @@ use CalmLens\Exception;
 use CalmLens\Model\Asset;
 use CalmLens\Model\Event;
 use CalmLens\Model\EventCollection;
+use CalmLens\Model\EventResource;
 use CalmLens\Model\ManualReview;
 use CalmLens\SdkErrorCodes;
 use CalmLens\Testing\MockDecision;
@@ -66,14 +67,15 @@ final class MockServerClientTest extends TestCase
         );
         $latest = $deliver($new);
         self::assertSame($new['id'], $latest['id']);
-        self::assertSame(2, $latest['assetSequence']);
+        self::assertSame(['asset', 'asset-1', 2], [$latest->resource?->kind, $latest->resource?->id, $latest->resource?->sequence]);
         $late = $deliver($old);
         self::assertSame($old['id'], $late['id']);
-        self::assertFalse(\CalmLens\Webhooks::isNewerAssetEvent($late, $latest['assetSequence']));
-        self::assertFalse(\CalmLens\Webhooks::isNewerAssetEvent($deliver($new), $latest['assetSequence']));
-        self::assertSame($new['assetSequence'] + 1, $mock->enqueueEvent([
+        self::assertFalse(\CalmLens\Webhooks::isNewerEvent($late, $latest->resource?->sequence));
+        self::assertFalse(\CalmLens\Webhooks::isNewerEvent($deliver($new), $latest->resource?->sequence));
+        self::assertTrue(\CalmLens\Webhooks::isNewerEvent($deliver($mock->enqueueEvent(['type' => 'api-key.created'])), 2));
+        self::assertSame($new['resource']['sequence'] + 1, $mock->enqueueEvent([
             'type' => 'asset.allowed', 'assetId' => 'asset-1',
-        ])['assetSequence']);
+        ])['resource']['sequence']);
     }
 
     /** A grant serves until its expiry, then the CDN refuses it; a held asset can't be signed. */
@@ -681,12 +683,12 @@ final class MockServerClientTest extends TestCase
         self::assertSame([6, 6], [$client->metadataFields->list()['revision'], $client->projectSettings->get()['revision']]);
     }
 
-    /** Every asset leaving the mock carries the `assetSequence` of its latest event, or 0 before its first. */
+    /** Every asset leaving the mock carries the `resource.sequence` of its latest event, or 0 before its first. */
     public function testAssetsCarryTheSequenceOfTheirLatestEventWhereverTheyLeaveTheMock(): void
     {
         $seen = [];
         $mock = new MockServerClient(moderate: function (MockModerationInput $input) use (&$seen): string {
-            $seen[] = $input->asset['eventSequence'];
+            $seen[] = $input->asset['sequence'];
             return 'allowed';
         });
         $client = $mock->client();
@@ -694,25 +696,25 @@ final class MockServerClientTest extends TestCase
         // Moderation saw the asset before its first event; the upload then added asset.uploaded,
         // asset.classified and asset.allowed.
         self::assertSame([0], $seen);
-        self::assertSame(3, $asset['eventSequence']);
-        self::assertSame(3, end($mock->events)['assetSequence']);
-        self::assertSame(4, $mock->decide($asset['id'], 'blocked')['eventSequence']);
-        self::assertSame(4, $client->assets->retrieve(['assetId' => $asset['id']])['eventSequence']);
-        self::assertSame([4], array_column($client->assets->list()['items'], 'eventSequence'));
-        self::assertSame([4], array_map(fn ($match) => $match['asset']['eventSequence'], $client->assets->search(['query' => 'photo'])['items']));
-        self::assertArrayNotHasKey('eventSequence', $mock->assets[$asset['id']]);
+        self::assertSame(3, $asset['sequence']);
+        self::assertSame(3, end($mock->events)['resource']['sequence']);
+        self::assertSame(4, $mock->decide($asset['id'], 'blocked')['sequence']);
+        self::assertSame(4, $client->assets->retrieve(['assetId' => $asset['id']])['sequence']);
+        self::assertSame([4], array_column($client->assets->list()['items'], 'sequence'));
+        self::assertSame([4], array_map(fn ($match) => $match['asset']['sequence'], $client->assets->search(['query' => 'photo'])['items']));
+        self::assertArrayNotHasKey('sequence', $mock->assets[$asset['id']]);
         $mock->enqueueEvent(['type' => 'asset.allowed', 'assetId' => $asset['id']]);
-        self::assertSame(5, $client->assets->retrieve(['assetId' => $asset['id']])['eventSequence']);
+        self::assertSame(5, $client->assets->retrieve(['assetId' => $asset['id']])['sequence']);
 
         $quiet = $mock->assets[$asset['id']];
         $quiet['id'] = 'asset_quietquietquietquiet';
         $quiet['externalId'] = null;
         $mock->assets[$quiet['id']] = $quiet;
-        self::assertSame(0, $client->assets->retrieve(['assetId' => $quiet['id']])['eventSequence']);
+        self::assertSame(0, $client->assets->retrieve(['assetId' => $quiet['id']])['sequence']);
 
         $queued = new MockServerClient();
         $pending = $queued->client()->assets->create(['name' => 'later.png', 'content' => ['data' => 'png', 'type' => 'image/png']]);
-        self::assertSame([1, 3], [$pending['eventSequence'], $queued->completeProcessing($pending['id'])['eventSequence']]);
+        self::assertSame([1, 3], [$pending['sequence'], $queued->completeProcessing($pending['id'])['sequence']]);
     }
 
     /** Events name their asset and carry no copy of it, in the feed, from enqueueEvent and in a delivery. */
@@ -721,15 +723,23 @@ final class MockServerClientTest extends TestCase
         $mock = new MockServerClient();
         $start = $mock->client()->events->list();
         $asset = self::image($mock);
+        $filter = ['assetId' => $asset['id'], 'types' => ['asset.blocked']];
+        $filtered = $mock->client()->events->list($filter);
         $event = $mock->enqueueEvent(['type' => 'asset.blocked', 'assetId' => $asset['id']]);
         self::assertArrayNotHasKey('asset', $event->toArray());
-        self::assertSame([$asset['id'], 2], [$event['assetId'], $event['assetSequence']]);
+        self::assertInstanceOf(EventResource::class, $event->resource);
+        self::assertSame(['kind' => 'asset', 'id' => $asset['id'], 'sequence' => 2], $event['resource']->toArray());
+        self::assertArrayNotHasKey('assetId', $event->toArray());
         $listed = $mock->client()->events->list(['cursor' => $start['nextCursor']])['items'];
         self::assertSame([[$asset['id'], 1, false], [$asset['id'], 2, false]],
-            array_map(fn (Event $item) => [$item['assetId'], $item['assetSequence'], array_key_exists('asset', $item->toArray())], $listed));
+            array_map(fn (Event $item) => [$item->resource?->id, $item->resource?->sequence, array_key_exists('asset', $item->toArray())], $listed));
+        $mock->enqueueEvent(['type' => 'asset.blocked', 'assetId' => 'asset_00000000000000000000']);
+        self::assertSame([$event['id']], array_map(fn (Event $item) => $item['id'],
+            $mock->client()->events->list(['cursor' => $filtered['nextCursor'], ...$filter])['items']));
         $delivery = json_decode((string) $mock->webhookRequest($event, 'https://example.com/hook', 'secret')->getBody(), true);
         self::assertArrayNotHasKey('asset', $delivery);
-        self::assertSame($asset['id'], $delivery['assetId']);
+        self::assertSame(['kind' => 'asset', 'id' => $asset['id'], 'sequence' => 2], $delivery['resource']);
+        self::assertNull($mock->enqueueEvent(['type' => 'api-key.created'])->resource);
     }
 
     /** retrieveAsset reads the event's asset as it is now, and sends nothing for an event without one. */
@@ -743,15 +753,17 @@ final class MockServerClientTest extends TestCase
         $mock->clearRequests();
         $now = $client->events->retrieveAsset($event);
         self::assertInstanceOf(Asset::class, $now);
-        self::assertSame([$asset['id'], 'blocked', 3], [$now['id'], $now['classification']['moderation']['decision'], $now['eventSequence']]);
-        self::assertGreaterThan($event['assetSequence'], $now['eventSequence']);
+        self::assertSame([$asset['id'], 'blocked', 3], [$now['id'], $now['classification']['moderation']['decision'], $now['sequence']]);
+        self::assertGreaterThan($event->resource?->sequence, $now['sequence']);
         self::assertSame(200, $now->getLastResponse()?->status);
         self::assertSame([['GET', '/assets/' . $asset['id']]], array_map(fn ($request) => [$request->method, $request->path], $mock->requests()));
-        self::assertSame($asset['id'], $client->events->retrieveAsset(['assetId' => $asset['id']])?->id);
+        self::assertSame($asset['id'], $client->events->retrieveAsset(['resource' => ['kind' => 'asset', 'id' => $asset['id'], 'sequence' => 1]])?->id);
 
         $mock->clearRequests();
         self::assertNull($client->events->retrieveAsset($mock->enqueueEvent(['type' => 'api-key.created'])));
-        self::assertNull($client->events->retrieveAsset(['type' => 'api-key.created', 'assetId' => null]));
+        self::assertNull($client->events->retrieveAsset(['type' => 'api-key.created', 'resource' => null]));
+        self::assertNull($client->events->retrieveAsset(['type' => 'api-key.created', 'resource' => ['kind' => 'api-key', 'id' => 'key_1', 'sequence' => 1]]));
+        self::assertNull($client->events->retrieveAsset(['type' => 'project.member-joined', 'resource' => ['kind' => 'member', 'id' => 'mem_1', 'sequence' => 1]]));
         self::assertSame([], $mock->requests());
 
         $mock->failNextRequest(ErrorCodes::ASSET_NOT_FOUND, 'events.retrieveAsset');
@@ -762,7 +774,7 @@ final class MockServerClientTest extends TestCase
             self::assertSame(ErrorCodes::ASSET_NOT_FOUND, $error->errorCode);
         }
         try {
-            $client->events->retrieveAsset(['assetId' => 7]);
+            $client->events->retrieveAsset(['resource' => ['kind' => 'asset', 'id' => 7, 'sequence' => 1]]);
             self::fail('Expected an invalid argument');
         } catch (Exception\InvalidArgumentException $error) {
             self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, $error->errorCode);

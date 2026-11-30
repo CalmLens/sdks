@@ -247,9 +247,14 @@ class ContractTest {
       assertEquals(EventSeverity.fromValue(expected.get("severity").getAsString()), parsed.getSeverity());
       assertEquals(expected.get("title").getAsString(), parsed.getTitle());
       assertEquals(string(expected, "description"), parsed.getDescription().orElse(null));
-      assertEquals(string(expected, "assetId"), parsed.getAssetId().orElse(null));
-      JsonElement sequence = expected.get("assetSequence");
-      assertEquals(sequence == null || sequence.isJsonNull() ? null : sequence.getAsLong(), parsed.getAssetSequence().orElse(null));
+      JsonElement resource = expected.get("resource");
+      if (resource == null || resource.isJsonNull()) assertEquals(Optional.empty(), parsed.getResource());
+      else {
+        EventResource parsedResource = parsed.getResource().orElseThrow();
+        assertEquals(EventResourceKind.fromValue(resource.getAsJsonObject().get("kind").getAsString()), parsedResource.getKind());
+        assertEquals(resource.getAsJsonObject().get("id").getAsString(), parsedResource.getId());
+        assertEquals(resource.getAsJsonObject().get("sequence").getAsLong(), parsedResource.getSequence());
+      }
       assertEquals(expected.get("facts"), Json.GSON.toJsonTree(parsed.getFacts()));
       assertEquals(Instant.ofEpochMilli(expected.get("createdAt").getAsLong()), parsed.getCreatedAt());
     });
@@ -327,12 +332,12 @@ class ContractTest {
     });
   }
 
-  @TestFactory Stream<DynamicTest> webhookAssetSequences() throws Exception {
-    return cases(array("webhooks.json", "assetSequences"), c -> c.get("name").getAsString(), c -> {
+  @TestFactory Stream<DynamicTest> webhookResourceSequences() throws Exception {
+    return cases(array("webhooks.json", "resourceSequences"), c -> c.get("name").getAsString(), c -> {
       Long lastSequence = c.get("lastSequence").isJsonNull() ? null : c.get("lastSequence").getAsLong();
       boolean newer = c.get("newer").getAsBoolean();
-      assertEquals(newer, CalmLensServerClient.isNewerAssetEvent(Json.GSON.fromJson(c.get("event"), WebhookEventPayload.class), lastSequence));
-      assertEquals(newer, CalmLensServerClient.isNewerAssetEvent(Json.GSON.fromJson(c.get("event"), Event.class), lastSequence));
+      assertEquals(newer, CalmLensServerClient.isNewerEvent(Json.GSON.fromJson(c.get("event"), WebhookEventPayload.class), lastSequence));
+      assertEquals(newer, CalmLensServerClient.isNewerEvent(Json.GSON.fromJson(c.get("event"), Event.class), lastSequence));
     });
   }
 

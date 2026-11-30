@@ -116,12 +116,12 @@ class CalmmarketTest {
 
   static String event(String id, String type, String assetId, String facts) {
     return "{\"id\":\"" + id + "\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user-9\"},\"type\":\"" + type + "\",\"severity\":\"high\",\"title\":\"t\","
-        + "\"description\":null,\"assetId\":\"" + assetId + "\",\"assetSequence\":2,\"facts\":" + facts + ",\"createdAt\":1760000000000}";
+        + "\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"" + assetId + "\",\"sequence\":2},\"facts\":" + facts + ",\"createdAt\":1760000000000}";
   }
 
   /** An event in the feed as the API sends it, by a reviewer. */
   static Map<String, Object> feedEvent(String id, String type, String assetId, List<Map<String, Object>> facts) {
-    return Map.of("id", id, "projectId", "project-1", "type", type, "severity", "high", "title", "t", "assetId", assetId,
+    return Map.of("id", id, "projectId", "project-1", "type", type, "severity", "high", "title", "t", "resource", Map.of("kind", "asset", "id", assetId, "sequence", 2),
         "actor", Map.of("type", "user", "id", "user-9"), "facts", facts, "createdAt", 1760000000000L);
   }
 
@@ -199,7 +199,7 @@ class CalmmarketTest {
     if (report != null) moderation.putAll(report);
     classification.put("moderation", moderation);
     asset.put("content", Map.of("status", "stored"));
-    asset.put("eventSequence", 2);
+    asset.put("sequence", 2);
     return asset;
   }
 

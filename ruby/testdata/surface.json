@@ -1200,17 +1200,17 @@
       }
     },
     {
-      "id": "webhooks.isNewerAssetEvent",
+      "id": "webhooks.isNewerEvent",
       "kind": "function",
-      "description": "Whether to apply an event after the highest assetSequence already applied for its asset: true for a higher sequence, an event without one, or nothing applied yet.",
+      "description": "Whether to apply an event after the highest resource sequence already applied for its resource: true for a higher sequence, an event about no resource, or nothing applied yet.",
       "names": {
-        "javascript": "isNewerAssetEvent",
-        "python": "is_newer_asset_event",
-        "go": "IsNewerAssetEvent",
-        "rust": "is_newer_asset_event",
-        "java": "CalmLensServerClient.isNewerAssetEvent",
-        "ruby": "CalmLens.newer_asset_event?",
-        "php": "Webhooks::isNewerAssetEvent"
+        "javascript": "isNewerEvent",
+        "python": "is_newer_event",
+        "go": "IsNewerEvent",
+        "rust": "is_newer_event",
+        "java": "CalmLensServerClient.isNewerEvent",
+        "ruby": "CalmLens.newer_event?",
+        "php": "Webhooks::isNewerEvent"
       }
     },
     {

@@ -3,7 +3,6 @@ import type {
   AssetClassificationStatus as KnownAssetClassificationStatus,
   AssetContentRemovalReason as KnownAssetContentRemovalReason,
   AssetContentStatus as KnownAssetContentStatus,
-  AssetModerationDecision as KnownAssetModerationDecision,
   AssetModerationStatus as KnownAssetModerationStatus,
   AssetType as KnownAssetType,
   AssetVisibility as KnownAssetVisibility,
@@ -15,6 +14,7 @@ import type {
   ProcessingOptions as SharedProcessingOptions,
 } from "../contract/Asset.js";
 import type { AssetInfo } from "../contract/AssetInfo.js";
+import type { AssetModerationDecision as KnownAssetModerationDecision } from "../contract/AssetModerationDecision.js";
 import type { AssetBinaryPayloadInput } from "../contract/AssetPayload.js";
 import type {
   AssetSearchQuery,

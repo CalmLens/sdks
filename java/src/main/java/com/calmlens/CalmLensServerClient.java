@@ -3313,9 +3313,9 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * Retrieves the asset an event from {@code events.list} is about, as it is now; events carry
-     * only the asset's ID. The asset's {@link Asset#getEventSequence()} orders it against events: an
-     * event with a higher {@code assetSequence} happened after this state, one with an equal or
-     * lower one is reflected in it.
+     * only the asset's ID, in {@code resource}. The asset's {@link Asset#getSequence()} orders it
+     * against events: an event with a higher {@code resource.sequence} happened after this state,
+     * one with an equal or lower one is reflected in it.
      *
      * @param event the event
      * @return the asset, or empty, without a request, for an event that isn't about an asset
@@ -3329,7 +3329,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * @return the asset, or empty for an event that isn't about an asset
      */
     public Optional<Asset> retrieveAsset(Event event, @Nullable RequestOptions requestOptions) {
-      return retrieveAsset(Objects.requireNonNull(event, "event").getAssetId(), requestOptions);
+      return retrieveAsset(Objects.requireNonNull(event, "event").getResource(), requestOptions);
     }
 
     /**
@@ -3347,13 +3347,14 @@ public final class CalmLensServerClient implements AutoCloseable {
      * @return the asset, or empty for an event that isn't about an asset
      */
     public Optional<Asset> retrieveAsset(WebhookEventPayload event, @Nullable RequestOptions requestOptions) {
-      return retrieveAsset(Objects.requireNonNull(event, "event").getAssetId(), requestOptions);
+      return retrieveAsset(Objects.requireNonNull(event, "event").getResource(), requestOptions);
     }
 
-    private Optional<Asset> retrieveAsset(Optional<String> assetId, @Nullable RequestOptions requestOptions) {
-      if (assetId.isEmpty() || assetId.get().isEmpty()) return Optional.empty();
+    private Optional<Asset> retrieveAsset(Optional<EventResource> resource, @Nullable RequestOptions requestOptions) {
+      // Only an event about an asset has one to retrieve: members and API keys are other resources.
+      if (resource.isEmpty() || resource.get().getKind() != EventResourceKind.ASSET) return Optional.empty();
       CalmLensServerClient c = with(requestOptions, "events.retrieveAsset");
-      return Optional.of(c.decode(c.json("GET", "/assets/" + id(assetId.get()), null, null), Asset.class));
+      return Optional.of(c.decode(c.json("GET", "/assets/" + id(resource.get().getId()), null, null), Asset.class));
     }
   }
 
@@ -3868,7 +3869,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     // From the event as received, so fact fields this SDK version does not model are kept.
     JsonObject json = event.getRawJsonObject();
     JsonObject payload = new JsonObject();
-    for (String key : List.of("id", "projectId", "actor", "type", "severity", "title", "description", "assetId", "assetSequence"))
+    for (String key : List.of("id", "projectId", "actor", "type", "severity", "title", "description", "resource"))
       // A delivery's actor is optional: one the event lacks stays out.
       if (!key.equals("actor") || json.has(key)) payload.add(key, json.has(key) ? json.get(key) : JsonNull.INSTANCE);
     payload.add("facts", json.has("facts") ? json.get("facts") : new JsonArray());
@@ -3940,28 +3941,28 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * Whether to apply an event after {@code lastSequence}, the highest {@code assetSequence} you have
-   * applied for its asset (null when none). Deliveries can arrive out of order: an event about an
-   * asset is newer only with a higher {@code assetSequence}, so a retried or repeated delivery of an
-   * earlier one returns false. Events that aren't about an asset have no sequence and are always
-   * new. Store the highest {@code assetSequence} applied per {@code assetId} and ignore events this
+   * Whether to apply an event after {@code lastSequence}, the highest {@code resource.sequence} you
+   * have applied for its resource (null when none). Deliveries can arrive out of order: an event
+   * about a resource is newer only with a higher sequence, so a retried or repeated delivery of an
+   * earlier one returns false. Events about no resource have no sequence and are always new. Store
+   * the highest {@code resource.sequence} applied per {@code resource.id} and ignore events this
    * returns false for.
    *
    * @param event a parsed delivery
-   * @param lastSequence the highest {@code assetSequence} applied for the event's asset, or null
+   * @param lastSequence the highest {@code resource.sequence} applied for the event's resource, or null
    * @return whether the event is newer than what you have applied
    */
-  public static boolean isNewerAssetEvent(WebhookEventPayload event, Long lastSequence) {
-    return isNewerSequence(event.getAssetSequence().orElse(null), lastSequence);
+  public static boolean isNewerEvent(WebhookEventPayload event, Long lastSequence) {
+    return isNewerSequence(event.getResource().map(EventResource::getSequence).orElse(null), lastSequence);
   }
 
   /**
    * @param event an event from {@code events.list}
-   * @param lastSequence the highest {@code assetSequence} applied for the event's asset, or null
+   * @param lastSequence the highest {@code resource.sequence} applied for the event's resource, or null
    * @return whether the event is newer than what you have applied
    */
-  public static boolean isNewerAssetEvent(Event event, Long lastSequence) {
-    return isNewerSequence(event.getAssetSequence().orElse(null), lastSequence);
+  public static boolean isNewerEvent(Event event, Long lastSequence) {
+    return isNewerSequence(event.getResource().map(EventResource::getSequence).orElse(null), lastSequence);
   }
 
   private static boolean isNewerSequence(Long sequence, Long lastSequence) {
@@ -4222,9 +4223,12 @@ public final class CalmLensServerClient implements AutoCloseable {
         || !(event.get("createdAt") instanceof JsonPrimitive createdAt && createdAt.isNumber()))
       return false;
     if (!optionalString(event, "severity", false) || !optionalString(event, "title", false)
-        || !optionalString(event, "description", true) || !optionalString(event, "assetId", true)) return false;
-    JsonElement sequence = event.get("assetSequence");
-    if (sequence != null && !sequence.isJsonNull() && !(sequence instanceof JsonPrimitive number && number.isNumber())) return false;
+        || !optionalString(event, "description", true)) return false;
+    // A resource kind this SDK version doesn't know still parses, as EventResourceKind.UNKNOWN.
+    JsonElement resource = event.get("resource");
+    if (resource != null && !resource.isJsonNull()
+        && !(resource instanceof JsonObject object && isString(object.get("kind")) && isString(object.get("id"))
+            && object.get("sequence") instanceof JsonPrimitive sequence && sequence.isNumber())) return false;
     JsonElement facts = event.get("facts");
     if (facts == null) return true;
     if (!(facts instanceof JsonArray list)) return false;

@@ -8,8 +8,8 @@ use CalmLens\CalmLensObject;
 
 /**
  * An event in the project's feed or a webhook delivery. Read its facts with
- * `Webhooks::eventFact()`. An event about an asset names it by `assetId` and carries no copy of
- * it: read the asset as it is now with `events->retrieveAsset()`.
+ * `Webhooks::eventFact()`. An event about a resource names it in `resource` (null for an event
+ * about none) and carries no copy of it: read an asset as it is now with `events->retrieveAsset()`.
  *
  * @property-read string $id
  * @property-read string $projectId
@@ -18,8 +18,7 @@ use CalmLens\CalmLensObject;
  * @property-read self::SEVERITY_* $severity
  * @property-read string $title
  * @property-read null|string $description
- * @property-read null|string $assetId
- * @property-read null|int $assetSequence
+ * @property-read null|EventResource $resource
  * @property-read list<EventFact> $facts
  * @property-read int $createdAt
  */
@@ -61,6 +60,7 @@ final class Event extends CalmLensObject
 
     protected const FIELDS = [
         'actor' => EventActor::class,
+        'resource' => EventResource::class,
         'facts' => [EventFact::class],
     ];
 }

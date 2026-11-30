@@ -20,8 +20,8 @@
     {
       "secret": "whsec_test",
       "timestamp": "1760000000",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"assetId\":\"asset-1\",\"assetSequence\":null,\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1760000000000}",
-      "signature": "v1=479de9328a553b395cb847d4126d64f67e7573c00daec2eed6158d6c6da3558b"
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":2},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1760000000000}",
+      "signature": "v1=50aeada24ce62eb17bb5a43b98db001a90ada8de44dd794a9a8e220d3e379079"
     }
   ],
   "verification": [
@@ -38,8 +38,8 @@
       "name": "payload",
       "secret": "whsec_test",
       "timestamp": "1760000000",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"assetId\":\"asset-1\",\"assetSequence\":null,\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1760000000000}",
-      "signature": "v1=479de9328a553b395cb847d4126d64f67e7573c00daec2eed6158d6c6da3558b",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":2},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1760000000000}",
+      "signature": "v1=50aeada24ce62eb17bb5a43b98db001a90ada8de44dd794a9a8e220d3e379079",
       "now": 1760000000,
       "valid": true
     },
@@ -320,7 +320,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": "héllo 🌍",
-        "assetId": "asset-1",
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 2
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -346,8 +350,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": "héllo 🌍",
-        "assetId": "asset-1",
-        "assetSequence": null,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 2
+        },
         "facts": [
           {
             "key": "flagged-categories",
@@ -367,7 +374,7 @@
         "severity": "low",
         "title": "Asset uploaded",
         "description": null,
-        "assetId": null,
+        "resource": null,
         "facts": [],
         "createdAt": 1760000000000
       },
@@ -378,16 +385,15 @@
         "severity": "low",
         "title": "Asset uploaded",
         "description": null,
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [],
         "createdAt": 1760000000000
       }
     },
     {
       "event": {
+        "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
         "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "userId": null,
         "actor": {
           "type": "automated",
           "id": null
@@ -396,7 +402,11 @@
         "severity": "low",
         "title": "clip.mp4 has browser-ready media",
         "description": "An audio or video asset's browser-safe file and preview are ready.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "resource": {
+          "kind": "asset",
+          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "sequence": 1
+        },
         "facts": [
           {
             "key": "asset-name",
@@ -411,12 +421,7 @@
             "value": true
           }
         ],
-        "notify": false,
-        "readAt": null,
-        "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
-        "assetSequence": 1,
-        "createdAt": 1760000000000,
-        "updatedAt": 1760000000000
+        "createdAt": 1760000000000
       },
       "payload": {
         "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
@@ -429,8 +434,11 @@
         "severity": "low",
         "title": "clip.mp4 has browser-ready media",
         "description": "An audio or video asset's browser-safe file and preview are ready.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": {
+          "kind": "asset",
+          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "sequence": 1
+        },
         "facts": [
           {
             "key": "asset-name",
@@ -456,7 +464,7 @@
         "severity": "low",
         "title": "Asset uploaded",
         "description": null,
-        "assetId": null,
+        "resource": null,
         "facts": [
           {
             "key": "appeal-id",
@@ -480,8 +488,7 @@
         "severity": "low",
         "title": "Asset uploaded",
         "description": null,
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "appeal-id",
@@ -507,7 +514,7 @@
         "severity": "low",
         "title": "Asset uploaded",
         "description": null,
-        "assetId": null,
+        "resource": null,
         "facts": [
           {
             "key": "appeal-id",
@@ -543,8 +550,7 @@
         "severity": "low",
         "title": "Asset uploaded",
         "description": null,
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "appeal-id",
@@ -756,19 +762,19 @@
   "parseErrors": [
     {
       "name": "signature by another secret",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=ba2975d4393728bb3b54eaa3babe3ab7a9a146e2fe83e090723c37a80ff6c636",
+      "signature": "v1=39f2921abd59472ffe45fc5d91cc5a48a1a1ffcf8d140aae3118c34ef272f40a",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-signature"
     },
     {
       "name": "stale delivery",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=fe4efe217fad4ecabfd9e2064b4106cb7d5dad4fd07ee4432f2c62d426b9e50f",
+      "signature": "v1=104b1c5050a08b9f534ca7b06192e549f9a9ca0ff0acaadf4a85e2f4eca406cd",
       "now": 1700000301,
       "error": "sdk/invalid-webhook-signature"
     },
@@ -828,154 +834,172 @@
     },
     {
       "name": "missing id",
-      "body": "{\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=89b3f5cd3ecca5d52d37f646419e93c2f7a77e225c0f123c0c6505bc0b9fc737",
+      "signature": "v1=05596657d7920ca27246f181dc95c84a3ba5b301e36b7bac50a1bb5bc4655c9c",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "numeric id",
-      "body": "{\"id\":1,\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":1,\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=7d76c6c39473e089260f56cb8d2810d9b6941c6a86fd47b10cc05ffa66cf4774",
+      "signature": "v1=e42cbe3218e1b26aaae66c378ecf5ee1e3b45946184200f29433d166ea2e0ba8",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "missing type",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=e1cbbac824285a065a0474edbee69bcc8002eb4af1c57b262ad4f17cf9972997",
+      "signature": "v1=b84882acc83ec12f959b39cb442f44d4595e235dac9ab5cd3ff4f33623cddbe6",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "missing projectId",
-      "body": "{\"id\":\"event-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=5992241f71435abc3d2d3fc6f7e886d89154a90e27f07f5395f7a45dbe69da8c",
+      "signature": "v1=2d0c41b1544d91cbe6cf634791a5c879813df60a8008dceb3bbc24c1fb107655",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "missing createdAt",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}]}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}]}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=89c7de19460cd3ed2eaad5359ab829e62cb101d50f2e2d93bb3d9c45c3cb0a2f",
+      "signature": "v1=10b1b2e8925660a9b358efcbd27d9bb62211136a2b5baa45b65a7455ebe29183",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "createdAt as a string",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":\"1700000000000\"}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":\"1700000000000\"}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=ab5d0e9b3d694a203c16d4f14aff6823d4ee6f309fdd7b5c0ecc472c621fb2b6",
+      "signature": "v1=9b2ef572774318fb0430b381d69c41cdff5c4c72f60602251b767d1882df12b7",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "severity is null",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":null,\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":null,\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=635fa8044253556f619cd11411f1c006d5a9dcb5f9f2008d32e482e21ca6462d",
+      "signature": "v1=a4c689c405cdf5ae5f7a7b821005f86fcbc8e139bf5d0a3ee02c8bc4a33f66f9",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "title is a number",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":1,\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":1,\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=990501026b5f36baead25b56ddf86f27fb714d569f0278dc8459f31248c1aab0",
+      "signature": "v1=cff7a96e22b20ed7b78373a0284070d605a0f74e4440f3c28eef3cb90f86b00b",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "description is a number",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":1,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":1,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=91f008b3c92f97e5bb33ecaae32ea23112f158d6eded91be950cf28010f2861b",
+      "signature": "v1=fdfc655d4c6ac3f60c2e041bcedfc301d207e4e1003abad912fb39a4c645c7d7",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
-      "name": "assetId is a number",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":1,\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "name": "resource is a string",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":\"asset-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=3c5df6e42125116b4ed3b57b933b0c91ab82b91689b624c299a3f353a683b325",
+      "signature": "v1=98830e3293c8efb2ada67651ca35bcf9ef57ae5716f2df87b3bd9466680bd3a2",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
-      "name": "assetSequence is a string",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":\"3\",\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "name": "resource without an id",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=947882e81af76054bc31de8ee5ea10a287a3627b34da13839838c5198cc3775f",
+      "signature": "v1=0495736452630000cf0231e3d5624b1c01acd209b6e3fc76d8548258dfc9e40c",
+      "now": 1700000000,
+      "error": "sdk/invalid-webhook-payload"
+    },
+    {
+      "name": "resource id is a number",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":1,\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=b3632347864b6c1774c5fe97c8e999b8ae7168b001f9e2dd02cd37550388d05a",
+      "now": 1700000000,
+      "error": "sdk/invalid-webhook-payload"
+    },
+    {
+      "name": "resource sequence is a string",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":\"3\"},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=d2f7f185f278f56df3c5de139001b27da1ccb9b8164dc0667e47429e3ebf7743",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "facts is an object",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":{\"key\":\"test\",\"value\":true},\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":{\"key\":\"test\",\"value\":true},\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=5d7b458bbca3fe448e907886c0de79e905bdbd70a3048116a0a8fe0656bccc28",
+      "signature": "v1=f6fab6dd1c441a0d3cd99ba5d472dab8b88d47fedf9cacbe197fc8337bcc488f",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "facts is null",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":null,\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":null,\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=b62a10f1e5c6a6f8a6e57cff58a276ea6fff7090dcb6ee52a8af6fb68d8e7e08",
+      "signature": "v1=1cb4f217ae3015d68d39983bc68b6eeaf0bf08f4d0ee536fdc6a44896c9b8276",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "fact without a key",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=fc5b1312f9de2a033b883e5d20d804ba94ea5a70e3f195c51e92577738dde6ff",
+      "signature": "v1=dd0a9312d110e92d136c183945c3b0d248f543a2feaf13dec976b8ef5c101b10",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "fact without a value",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"k\"}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"k\"}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=becdaf728eff718d24cb1276d288e1adfbae3447e6cd20e7a7e8222079b2d13c",
+      "signature": "v1=8d2021c2ec55fcb2042159f4ba3c0a6f7c6d5d74a2d1357d1bbdb3d661f0cf84",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "fact is a string",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[\"test\"],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[\"test\"],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=e7179492fb716f8ff47b9578583d4b2c81368c5cdfcb784ce037627416e6a2f6",
+      "signature": "v1=94c9b0d85817ab847ab0fa8de187e7b19b01b39732d30b94aa7d60366900cec7",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     },
     {
       "name": "fact with a numeric url",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"k\",\"value\":1,\"url\":1}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"k\",\"value\":1,\"url\":1}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=e047553c57ef351d17b784fb20aa4a7f4ba429491125b8998a3dbcaa045de122",
+      "signature": "v1=70ffafb73064cf955fe423e991d0fbfc79154993792d54b993846e90ade25ddc",
       "now": 1700000000,
       "error": "sdk/invalid-webhook-payload"
     }
@@ -983,18 +1007,21 @@
   "parsed": [
     {
       "name": "completed review confirmation",
-      "body": "{\"id\":\"evt_review\",\"type\":\"asset.review-completed\",\"createdAt\":1700000000000,\"projectId\":\"project-1\",\"assetId\":\"asset-1\",\"assetSequence\":7,\"actor\":{\"type\":\"user\",\"id\":\"reviewer-1\"},\"severity\":\"low\",\"facts\":[{\"key\":\"review-id\",\"value\":\"rev_8Xm3Rk2Lq7Vt9Wb4Np6C\"},{\"key\":\"decision\",\"value\":\"allowed\"},{\"key\":\"applied-to-asset\",\"value\":false},{\"key\":\"note\",\"value\":null}]}",
+      "body": "{\"id\":\"evt_review\",\"type\":\"asset.review-completed\",\"createdAt\":1700000000000,\"projectId\":\"project-1\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":7},\"actor\":{\"type\":\"user\",\"id\":\"reviewer-1\"},\"severity\":\"low\",\"facts\":[{\"key\":\"review-id\",\"value\":\"rev_8Xm3Rk2Lq7Vt9Wb4Np6C\"},{\"key\":\"decision\",\"value\":\"allowed\"},{\"key\":\"applied-to-asset\",\"value\":false},{\"key\":\"note\",\"value\":null}]}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=0de83494422d52d4af392bbc16fbd7c02956cdcb520bc7f420cd543927bff9ca",
+      "signature": "v1=1e6246773505b64b54afd6a6c5d06d4a9583bbc97a89ccd6b8fd0c3b0613a7db",
       "now": 1700000000,
       "expected": {
         "id": "evt_review",
         "type": "asset.review-completed",
         "createdAt": 1700000000000,
         "projectId": "project-1",
-        "assetId": "asset-1",
-        "assetSequence": 7,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 7
+        },
         "actor": {
           "type": "user",
           "id": "reviewer-1"
@@ -1023,10 +1050,10 @@
     },
     {
       "name": "a full event",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=fe4efe217fad4ecabfd9e2064b4106cb7d5dad4fd07ee4432f2c62d426b9e50f",
+      "signature": "v1=104b1c5050a08b9f534ca7b06192e549f9a9ca0ff0acaadf4a85e2f4eca406cd",
       "now": 1700000000,
       "expected": {
         "id": "event-1",
@@ -1035,8 +1062,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -1070,10 +1100,10 @@
     },
     {
       "name": "nullable fields set to null",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":null,\"assetSequence\":null,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":null,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=71d4870ce16ef832ed9e5bed0ea74e90cde51281eab3b3bb777b56f1398d0db8",
+      "signature": "v1=430d8478a538fbbb2b241910f196c6c3172f5edc91b2048b3d0809e4b6ae66b3",
       "now": 1700000000,
       "expected": {
         "id": "event-1",
@@ -1082,8 +1112,43 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "facts": [
+          {
+            "key": "flagged-categories",
+            "value": [
+              "harassment"
+            ]
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": false
+    },
+    {
+      "name": "a resource of a kind added later",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"folder\",\"id\":\"folder-1\",\"sequence\":2,\"extra\":true},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=71f028d08ec9a5d87536c084422429608d0ae552e3dda9243c6af8697208b5fb",
+      "now": 1700000000,
+      "expected": {
+        "id": "event-1",
+        "projectId": "project-1",
+        "type": "asset.blocked",
+        "severity": "high",
+        "title": "Asset blocked",
+        "description": null,
+        "resource": {
+          "kind": "folder",
+          "id": "folder-1",
+          "sequence": 2,
+          "extra": true
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -1102,10 +1167,10 @@
     },
     {
       "name": "unknown fields are kept",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000,\"version\":2,\"delivery\":{\"attempt\":3},\"region\":\"eu\",\"nested\":{\"list\":[1,null,\"x\"]}}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000,\"version\":2,\"delivery\":{\"attempt\":3},\"region\":\"eu\",\"nested\":{\"list\":[1,null,\"x\"]}}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=aea6e0daed423a2ec118cea14e1d0254972f9ed338d4546122729f15e333eac7",
+      "signature": "v1=5d2754adf05428df862178d209a40257519b46c3f63fad16786af365d0b20fd6",
       "now": 1700000000,
       "expected": {
         "id": "event-1",
@@ -1114,8 +1179,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -1146,10 +1214,10 @@
     },
     {
       "name": "unknown fact fields and fact URLs are kept",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"asset-name\",\"value\":\"photo.jpg\",\"url\":\"/projects/project-1/assets/asset-1\"},{\"key\":\"future-fact\",\"value\":{\"nested\":[1,2]},\"futureField\":\"kept\"},{\"key\":\"cleared\",\"value\":null}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":null,\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"asset-name\",\"value\":\"photo.jpg\",\"url\":\"/projects/project-1/assets/asset-1\"},{\"key\":\"future-fact\",\"value\":{\"nested\":[1,2]},\"futureField\":\"kept\"},{\"key\":\"cleared\",\"value\":null}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=cd99ed88a37702622cd9a62297010fc5f9e620a3183931b32b4d77449bbb540a",
+      "signature": "v1=e0984786b824673dc062bc23ff5e994bcb447d29e83eef3f6dac41beee7fba9b",
       "now": 1700000000,
       "expected": {
         "id": "event-1",
@@ -1158,8 +1226,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -1191,10 +1262,10 @@
     },
     {
       "name": "non-ASCII and escaped characters",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"héllo 🌍   \\\"quoted\\\" \\\\ /\",\"description\":\"<b>&</b>\",\"assetId\":\"asset-1\",\"assetSequence\":3,\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"héllo 🌍   \\\"quoted\\\" \\\\ /\",\"description\":\"<b>&</b>\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":3},\"actor\":{\"type\":\"automated\",\"id\":null},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=411a4704b6b28a618d295dee7a149430a4f4167725b5370b179f2c08fb1b4680",
+      "signature": "v1=3fca55a3471225ab7f34d578fec56cf6727d63455a4e011f472d7be64a2ac5f2",
       "now": 1700000000,
       "expected": {
         "id": "event-1",
@@ -1203,8 +1274,11 @@
         "severity": "high",
         "title": "héllo 🌍   \"quoted\" \\ /",
         "description": "<b>&</b>",
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -1239,10 +1313,10 @@
     },
     {
       "name": "every event type: asset.uploaded",
-      "body": "{\"id\":\"evt_assetuploadedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.uploaded\",\"severity\":\"low\",\"title\":\"beach.jpg uploaded\",\"description\":\"Added to the project as an image asset.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"file-format\",\"value\":\"jpg\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetuploadedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.uploaded\",\"severity\":\"low\",\"title\":\"beach.jpg uploaded\",\"description\":\"Added to the project as an image asset.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"file-format\",\"value\":\"jpg\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=dfbc8d7cb31f2a60cff4cc6ea3efae57c2156ffa25ee513bfda259fe2b032442",
+      "signature": "v1=42184c55920d384017af9f165606e9fe14a5425ceb24badfe5099b4a48ed8195",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetuploadedxxxxxxx",
@@ -1255,8 +1329,7 @@
         "severity": "low",
         "title": "beach.jpg uploaded",
         "description": "Added to the project as an image asset.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1281,10 +1354,10 @@
     },
     {
       "name": "every event type: asset.classified",
-      "body": "{\"id\":\"evt_assetclassifiedxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.classified\",\"severity\":\"low\",\"title\":\"beach.jpg classified\",\"description\":\"Classification finished. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"moderation-status\",\"value\":\"age-restricted\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetclassifiedxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.classified\",\"severity\":\"low\",\"title\":\"beach.jpg classified\",\"description\":\"Classification finished. Possible violations: sexual.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"moderation-status\",\"value\":\"age-restricted\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=ec5513782d23faa4aa17354433e6720575d706fb74ac8a36fd3799a248c81e22",
+      "signature": "v1=287da99c7dd3bae746deaa4daa10091b2c465a1d766d6e406084c909e5189324",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetclassifiedxxxxx",
@@ -1297,8 +1370,7 @@
         "severity": "low",
         "title": "beach.jpg classified",
         "description": "Classification finished. Possible violations: sexual.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1329,10 +1401,10 @@
     },
     {
       "name": "every event type: asset.region-restricted",
-      "body": "{\"id\":\"evt_assetregionrestricte\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.region-restricted\",\"severity\":\"low\",\"title\":\"photo.jpg region restricted\",\"description\":\"Regional status: age-restricted in GB (gb-adult-content).\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"photo.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"region\",\"value\":\"GB\"},{\"key\":\"rule\",\"value\":\"gb-adult-content\"},{\"key\":\"status\",\"value\":\"age-restricted\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetregionrestricte\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.region-restricted\",\"severity\":\"low\",\"title\":\"photo.jpg region restricted\",\"description\":\"Regional status: age-restricted in GB (gb-adult-content).\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"photo.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"region\",\"value\":\"GB\"},{\"key\":\"rule\",\"value\":\"gb-adult-content\"},{\"key\":\"status\",\"value\":\"age-restricted\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=fb563a1f8f3ed9703fa218fb71c163baec7c47a29cbfa2a8e2e65d618e89b49b",
+      "signature": "v1=2bc9df13914b470cf40683e91b44d8602496956b34ec251cbedfcdae29e96ec8",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetregionrestricte",
@@ -1345,8 +1417,7 @@
         "severity": "low",
         "title": "photo.jpg region restricted",
         "description": "Regional status: age-restricted in GB (gb-adult-content).",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1379,10 +1450,10 @@
     },
     {
       "name": "every event type: asset.allowed",
-      "body": "{\"id\":\"evt_assetallowedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.allowed\",\"severity\":\"low\",\"title\":\"beach.jpg allowed\",\"description\":\"Delivered normally.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetallowedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.allowed\",\"severity\":\"low\",\"title\":\"beach.jpg allowed\",\"description\":\"Delivered normally.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=eabf70d00d4a176c75f9bd5bf3a887b5bab45c8be8c8067e3c5985161b1eb605",
+      "signature": "v1=cbf2efc62bc414f45fe676f7b88fc72b8fe6bee7cfc12735dd01ee97808ff9f7",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetallowedxxxxxxxx",
@@ -1395,8 +1466,7 @@
         "severity": "low",
         "title": "beach.jpg allowed",
         "description": "Delivered normally.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1421,10 +1491,10 @@
     },
     {
       "name": "every event type: asset.limited",
-      "body": "{\"id\":\"evt_assetlimitedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.limited\",\"severity\":\"low\",\"title\":\"beach.jpg limited\",\"description\":\"Delivered normally, marked for reduced reach. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetlimitedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.limited\",\"severity\":\"low\",\"title\":\"beach.jpg limited\",\"description\":\"Delivered normally, marked for reduced reach. Possible violations: sexual.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=39f1d3d8676f5b7a6488647d037efdf4e614062a129f068ccb36da771a6471cc",
+      "signature": "v1=50975ca92036190443612df533539c1451a2164b73d1e92a56e29874a48650a7",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetlimitedxxxxxxxx",
@@ -1437,8 +1507,7 @@
         "severity": "low",
         "title": "beach.jpg limited",
         "description": "Delivered normally, marked for reduced reach. Possible violations: sexual.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1465,10 +1534,10 @@
     },
     {
       "name": "every event type: asset.age-restricted",
-      "body": "{\"id\":\"evt_assetagerestrictedxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.age-restricted\",\"severity\":\"high\",\"title\":\"beach.jpg age-restricted\",\"description\":\"Delivery requires `viewerClaims.ageConfirmed=true`, including requests using signed URLs or API keys. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetagerestrictedxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.age-restricted\",\"severity\":\"high\",\"title\":\"beach.jpg age-restricted\",\"description\":\"Delivery requires `viewerClaims.ageConfirmed=true`, including requests using signed URLs or API keys. Possible violations: sexual.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=e5ecee9b40890132fc67aab14a3274e4ac880a5bfdb0e3fecb5d5bbeabc594dc",
+      "signature": "v1=f1775e3f21e7d20217c089d6ae1c89688ff758deffab4b0be036d94736003cf6",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetagerestrictedxx",
@@ -1481,8 +1550,7 @@
         "severity": "high",
         "title": "beach.jpg age-restricted",
         "description": "Delivery requires `viewerClaims.ageConfirmed=true`, including requests using signed URLs or API keys. Possible violations: sexual.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1509,10 +1577,10 @@
     },
     {
       "name": "every event type: asset.blocked",
-      "body": "{\"id\":\"evt_assetblockedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"beach.jpg blocked\",\"description\":\"No longer delivered. Its content is kept. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetblockedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"beach.jpg blocked\",\"description\":\"No longer delivered. Its content is kept. Possible violations: sexual.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=2f987f28382d33e01623275fee5dd461ee1e568d1ea0baef43271d380a520e4b",
+      "signature": "v1=f83b8a2332700194a5089792314fe130f71f5ae28bf8a1de714e7d9e6e91ec74",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetblockedxxxxxxxx",
@@ -1525,8 +1593,7 @@
         "severity": "high",
         "title": "beach.jpg blocked",
         "description": "No longer delivered. Its content is kept. Possible violations: sexual.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1553,10 +1620,10 @@
     },
     {
       "name": "every event type: asset.purged",
-      "body": "{\"id\":\"evt_assetpurgedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.purged\",\"severity\":\"high\",\"title\":\"beach.jpg purged\",\"description\":\"No longer delivered. Its content was deleted. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetpurgedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.purged\",\"severity\":\"high\",\"title\":\"beach.jpg purged\",\"description\":\"No longer delivered. Its content was deleted. Possible violations: sexual.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=b047b8a480df89d25eff781e317143a60e74f81c9d8254bf444e52b70d5003a3",
+      "signature": "v1=fc112842c5091628c6defd28a80b1b0b928e3428be1f6cd6ebbaa32016ca45f9",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetpurgedxxxxxxxxx",
@@ -1569,8 +1636,7 @@
         "severity": "high",
         "title": "beach.jpg purged",
         "description": "No longer delivered. Its content was deleted. Possible violations: sexual.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1597,10 +1663,10 @@
     },
     {
       "name": "every event type: asset.failed",
-      "body": "{\"id\":\"evt_assetfailedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.failed\",\"severity\":\"high\",\"title\":\"clip.mp4 failed to process\",\"description\":\"Processing stopped with an error. Retry the asset, or contact support if it keeps failing.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"clip.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"previous-status\",\"value\":\"processing\"},{\"key\":\"failure-reason\",\"value\":\"duration-limit\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetfailedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.failed\",\"severity\":\"high\",\"title\":\"clip.mp4 failed to process\",\"description\":\"Processing stopped with an error. Retry the asset, or contact support if it keeps failing.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"clip.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"previous-status\",\"value\":\"processing\"},{\"key\":\"failure-reason\",\"value\":\"duration-limit\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=b3b774f53f78cc049b4b25701f9d15c1504335f3bd63f1090d948c296f8d0bc0",
+      "signature": "v1=7b29cc6573a6565cae579ab72902c6ebff3837e2e32644c9f6f6c46801ddfb43",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetfailedxxxxxxxxx",
@@ -1613,8 +1679,7 @@
         "severity": "high",
         "title": "clip.mp4 failed to process",
         "description": "Processing stopped with an error. Retry the asset, or contact support if it keeps failing.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1643,10 +1708,10 @@
     },
     {
       "name": "every event type: asset.progress-updated",
-      "body": "{\"id\":\"evt_assetprogressupdated\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.progress-updated\",\"severity\":\"low\",\"title\":\"lecture.mp4 is 20% analysed\",\"description\":\"13 of 63 sections are done. Its decision follows once all are.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"lecture.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"completed-sections\",\"value\":13},{\"key\":\"total-sections\",\"value\":63},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetprogressupdated\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.progress-updated\",\"severity\":\"low\",\"title\":\"lecture.mp4 is 20% analysed\",\"description\":\"13 of 63 sections are done. Its decision follows once all are.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"lecture.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"completed-sections\",\"value\":13},{\"key\":\"total-sections\",\"value\":63},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=8be9782b3fafc0b8f0cdf1bf73f5f114c99b213f4b84d1a8871a297fa74b3252",
+      "signature": "v1=eba9af89f4aecce524fbc47acc5212986fc84c7e907968d7eb91850d272eb148",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetprogressupdated",
@@ -1659,8 +1724,7 @@
         "severity": "low",
         "title": "lecture.mp4 is 20% analysed",
         "description": "13 of 63 sections are done. Its decision follows once all are.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1689,10 +1753,10 @@
     },
     {
       "name": "every event type: asset.media-ready",
-      "body": "{\"id\":\"evt_assetmediareadyxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.media-ready\",\"severity\":\"low\",\"title\":\"clip.mp4 has browser-ready media\",\"description\":\"An audio or video asset's browser-safe file and preview are ready.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"clip.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetmediareadyxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.media-ready\",\"severity\":\"low\",\"title\":\"clip.mp4 has browser-ready media\",\"description\":\"An audio or video asset's browser-safe file and preview are ready.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"clip.mp4\"},{\"key\":\"asset-type\",\"value\":\"video\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=e7223b55b74f8da796d9b51a15695b8b01d8620644411944d42ab4d66ae58f90",
+      "signature": "v1=770937ae5fea06cb6f08713f3705a2aa363ffd337c382a7c67990b074c1d2207",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetmediareadyxxxxx",
@@ -1705,8 +1769,7 @@
         "severity": "low",
         "title": "clip.mp4 has browser-ready media",
         "description": "An audio or video asset's browser-safe file and preview are ready.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1727,10 +1790,10 @@
     },
     {
       "name": "every event type: asset.deleted",
-      "body": "{\"id\":\"evt_assetdeletedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.deleted\",\"severity\":\"low\",\"title\":\"beach.jpg deleted\",\"description\":\"The asset and its stored content were deleted.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetdeletedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.deleted\",\"severity\":\"low\",\"title\":\"beach.jpg deleted\",\"description\":\"The asset and its stored content were deleted.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=4de25b980523d0976e9f17c7589fa5d58b029cfb47ee05893800cb2d15c0ae3f",
+      "signature": "v1=72ae5c0c6ce87f6e876b40c93f1fa4e0ae5fcd5b5b62c74e26f36708285f8e5a",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetdeletedxxxxxxxx",
@@ -1743,8 +1806,7 @@
         "severity": "low",
         "title": "beach.jpg deleted",
         "description": "The asset and its stored content were deleted.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1765,10 +1827,10 @@
     },
     {
       "name": "every event type: asset.content-removed",
-      "body": "{\"id\":\"evt_assetcontentremovedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.content-removed\",\"severity\":\"low\",\"title\":\"beach.jpg content removed\",\"description\":\"The stored content was removed. The asset and its classification results remain.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetcontentremovedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.content-removed\",\"severity\":\"low\",\"title\":\"beach.jpg content removed\",\"description\":\"The stored content was removed. The asset and its classification results remain.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=89d76446dddb173e96c53f9284c706703a56591724fb4e0fdb86b119a582c645",
+      "signature": "v1=7aec44af8487d58884fd5b3826c0e1ac69e7ffc186d8dd81da24e6018cb65d0f",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetcontentremovedx",
@@ -1781,8 +1843,7 @@
         "severity": "low",
         "title": "beach.jpg content removed",
         "description": "The stored content was removed. The asset and its classification results remain.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1803,10 +1864,10 @@
     },
     {
       "name": "every event type: asset.retried",
-      "body": "{\"id\":\"evt_assetretriedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.retried\",\"severity\":\"low\",\"title\":\"beach.jpg retried\",\"description\":\"The asset was queued for processing again.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetretriedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.retried\",\"severity\":\"low\",\"title\":\"beach.jpg retried\",\"description\":\"The asset was queued for processing again.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=d1196890001b31718325dd758b559be3dcd3284e09cc945fe038dea2c66cbb0e",
+      "signature": "v1=a949a06e4296d5cd301e9811b2a683e490ffc2a6ea54fb2a9564e4e9e1c00e6c",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetretriedxxxxxxxx",
@@ -1819,8 +1880,7 @@
         "severity": "low",
         "title": "beach.jpg retried",
         "description": "The asset was queued for processing again.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1841,10 +1901,10 @@
     },
     {
       "name": "every event type: asset.review-requested",
-      "body": "{\"id\":\"evt_assetreviewrequested\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.review-requested\",\"severity\":\"low\",\"title\":\"beach.jpg is waiting for review\",\"description\":\"It was reported and added to the human review queue: Reported by a member as harassment\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"review-id\",\"value\":\"rev_8Xm3Rk2Lq7Vt9Wb4Np6C\"},{\"key\":\"automated-status\",\"value\":\"allowed\"},{\"key\":\"review-reason\",\"value\":\"reported\"},{\"key\":\"uncertain-categories\",\"value\":[]},{\"key\":\"note\",\"value\":\"Reported by a member as harassment\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetreviewrequested\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.review-requested\",\"severity\":\"low\",\"title\":\"beach.jpg is waiting for review\",\"description\":\"It was reported and added to the human review queue: Reported by a member as harassment\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"review-id\",\"value\":\"rev_8Xm3Rk2Lq7Vt9Wb4Np6C\"},{\"key\":\"automated-status\",\"value\":\"allowed\"},{\"key\":\"review-reason\",\"value\":\"reported\"},{\"key\":\"uncertain-categories\",\"value\":[]},{\"key\":\"note\",\"value\":\"Reported by a member as harassment\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=090c94f8987db644d3c29f6f141c968033a98bf3d6be5165fccc373ef4e84ce9",
+      "signature": "v1=5b75c419e227ae2d3231fca8acdc282cdbede839967fba21a30d5b2db00238dc",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetreviewrequested",
@@ -1857,8 +1917,7 @@
         "severity": "low",
         "title": "beach.jpg is waiting for review",
         "description": "It was reported and added to the human review queue: Reported by a member as harassment",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1899,10 +1958,10 @@
     },
     {
       "name": "every event type: asset.review-completed",
-      "body": "{\"id\":\"evt_assetreviewcompleted\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.review-completed\",\"severity\":\"low\",\"title\":\"Review completed\",\"description\":\"A reviewer completed a queued review, whether confirming or changing the asset's decision.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"review-id\",\"value\":\"rev_8Xm3Rk2Lq7Vt9Wb4Np6C\"},{\"key\":\"decision\",\"value\":\"allowed\"},{\"key\":\"applied-to-asset\",\"value\":false},{\"key\":\"note\",\"value\":null},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetreviewcompleted\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.review-completed\",\"severity\":\"low\",\"title\":\"Review completed\",\"description\":\"A reviewer completed a queued review, whether confirming or changing the asset's decision.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"review-id\",\"value\":\"rev_8Xm3Rk2Lq7Vt9Wb4Np6C\"},{\"key\":\"decision\",\"value\":\"allowed\"},{\"key\":\"applied-to-asset\",\"value\":false},{\"key\":\"note\",\"value\":null},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=a3b7f3cf6104aa019057746e065f0fd04af572fa7c4a1dde8d2a8c5a00e2a96e",
+      "signature": "v1=6c2ae7ed560908c9c982999039f6f9ea919e9d336e6233b80dfdaf808bede88a",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetreviewcompleted",
@@ -1915,8 +1974,7 @@
         "severity": "low",
         "title": "Review completed",
         "description": "A reviewer completed a queued review, whether confirming or changing the asset's decision.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -1953,10 +2011,10 @@
     },
     {
       "name": "every event type: asset.hash-matched",
-      "body": "{\"id\":\"evt_assethashmatchedxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.hash-matched\",\"severity\":\"high\",\"title\":\"beach.jpg matched Banned images\",\"description\":\"Its hash is 4 bits from a listed image, so it was blocked.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"hash-list-id\",\"value\":\"hl_5Xk3Rm9Lq2Vt8Wb4Np7C\"},{\"key\":\"hash-list-name\",\"value\":\"Banned images\"},{\"key\":\"distance\",\"value\":4},{\"key\":\"match-action\",\"value\":\"block\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assethashmatchedxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.hash-matched\",\"severity\":\"high\",\"title\":\"beach.jpg matched Banned images\",\"description\":\"Its hash is 4 bits from a listed image, so it was blocked.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"hash-list-id\",\"value\":\"hl_5Xk3Rm9Lq2Vt8Wb4Np7C\"},{\"key\":\"hash-list-name\",\"value\":\"Banned images\"},{\"key\":\"distance\",\"value\":4},{\"key\":\"match-action\",\"value\":\"block\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=d612bff7968274fbc2dd541038409a571603f41aeb01613dc2c2baece829ab1a",
+      "signature": "v1=87e7694c8b78d96be21514541bc117410c022cc759837621ff39a7c4d14ab842",
       "now": 1700000000,
       "expected": {
         "id": "evt_assethashmatchedxxxx",
@@ -1969,8 +2027,7 @@
         "severity": "high",
         "title": "beach.jpg matched Banned images",
         "description": "Its hash is 4 bits from a listed image, so it was blocked.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": null,
         "facts": [
           {
             "key": "asset-name",
@@ -2007,10 +2064,10 @@
     },
     {
       "name": "every event type: usage.free-uploads-exhausted",
-      "body": "{\"id\":\"evt_usagefreeuploadsexha\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"usage.free-uploads-exhausted\",\"severity\":\"high\",\"title\":\"Free uploads used\",\"description\":\"The organisation has used all 100 free uploads. New uploads are blocked until billing is set up.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"limit\",\"value\":100},{\"key\":\"used\",\"value\":100},{\"key\":\"organisation-id\",\"value\":\"org_3hQ7tLk2Vb9XpR4mWc8N\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_usagefreeuploadsexha\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"usage.free-uploads-exhausted\",\"severity\":\"high\",\"title\":\"Free uploads used\",\"description\":\"The organisation has used all 100 free uploads. New uploads are blocked until billing is set up.\",\"resource\":null,\"facts\":[{\"key\":\"limit\",\"value\":100},{\"key\":\"used\",\"value\":100},{\"key\":\"organisation-id\",\"value\":\"org_3hQ7tLk2Vb9XpR4mWc8N\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=dfba3ba77c201b87930c526a225301b7b151a5e4a05e60c6e9f9379ea304d4af",
+      "signature": "v1=c49366cbf4885498abf254a8d3ff57692dbb597814ccb9c154854aa765566a8e",
       "now": 1700000000,
       "expected": {
         "id": "evt_usagefreeuploadsexha",
@@ -2023,8 +2080,7 @@
         "severity": "high",
         "title": "Free uploads used",
         "description": "The organisation has used all 100 free uploads. New uploads are blocked until billing is set up.",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "limit",
@@ -2049,10 +2105,10 @@
     },
     {
       "name": "every event type: usage.uploads-paused",
-      "body": "{\"id\":\"evt_usageuploadspausedxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"usage.uploads-paused\",\"severity\":\"high\",\"title\":\"Uploads paused\",\"description\":\"A usage limit of the project's organisation was reached. New uploads are paused until 2026-11-01.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"reason\",\"value\":\"usage-cap\"},{\"key\":\"resumes-at\",\"value\":1793491200000},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_usageuploadspausedxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"usage.uploads-paused\",\"severity\":\"high\",\"title\":\"Uploads paused\",\"description\":\"A usage limit of the project's organisation was reached. New uploads are paused until 2026-11-01.\",\"resource\":null,\"facts\":[{\"key\":\"reason\",\"value\":\"usage-cap\"},{\"key\":\"resumes-at\",\"value\":1793491200000},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=a9e989a3120a1f7d9676824377961d33089bdd32b3ec9c989530aad5e3dad7c8",
+      "signature": "v1=d35657221333b193349f16391113c5b3b4131ecd4f795be6a0438779e2dccf5a",
       "now": 1700000000,
       "expected": {
         "id": "evt_usageuploadspausedxx",
@@ -2065,8 +2121,7 @@
         "severity": "high",
         "title": "Uploads paused",
         "description": "A usage limit of the project's organisation was reached. New uploads are paused until 2026-11-01.",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "reason",
@@ -2087,10 +2142,10 @@
     },
     {
       "name": "every event type: upload-preset.daily-limit-reached",
-      "body": "{\"id\":\"evt_uploadpresetdailylim\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"upload-preset.daily-limit-reached\",\"severity\":\"low\",\"title\":\"A client reached Profile photos’s daily limit\",\"description\":\"A client used all 500 uploads it can make each day. Its uploads resume when the day resets; other clients can still upload.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"preset-id\",\"value\":\"preset_4Lk8Qw2Xm9Rt5Vb3Nc7P\"},{\"key\":\"preset-name\",\"value\":\"Profile photos\"},{\"key\":\"daily-limit\",\"value\":500},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_uploadpresetdailylim\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"upload-preset.daily-limit-reached\",\"severity\":\"low\",\"title\":\"A client reached Profile photos’s daily limit\",\"description\":\"A client used all 500 uploads it can make each day. Its uploads resume when the day resets; other clients can still upload.\",\"resource\":null,\"facts\":[{\"key\":\"preset-id\",\"value\":\"preset_4Lk8Qw2Xm9Rt5Vb3Nc7P\"},{\"key\":\"preset-name\",\"value\":\"Profile photos\"},{\"key\":\"daily-limit\",\"value\":500},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=9d004ebd5387df49fa64aec29c1eab424ce01f4622a7a31941a0b21ca767c50b",
+      "signature": "v1=774617e0402f62d46208124820b8b25d4f8f07428354007373d7c829bed6e7a6",
       "now": 1700000000,
       "expected": {
         "id": "evt_uploadpresetdailylim",
@@ -2103,8 +2158,7 @@
         "severity": "low",
         "title": "A client reached Profile photos’s daily limit",
         "description": "A client used all 500 uploads it can make each day. Its uploads resume when the day resets; other clients can still upload.",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "preset-id",
@@ -2129,10 +2183,10 @@
     },
     {
       "name": "every event type: project.member-joined",
-      "body": "{\"id\":\"evt_projectmemberjoinedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-joined\",\"severity\":\"low\",\"title\":\"alex@example.com joined the project\",\"description\":\"Joined with the editor role.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projectmemberjoinedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-joined\",\"severity\":\"low\",\"title\":\"alex@example.com joined the project\",\"description\":\"Joined with the editor role.\",\"resource\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=ac1a63ce08d7e17e54e369b81c0fc20fec2f4fefbcd60dfed8a842f05d6f572b",
+      "signature": "v1=021012c42c5a5d782f29134b7250ac9a1190e3711b9579c9ae40d5cdbe4f5d4e",
       "now": 1700000000,
       "expected": {
         "id": "evt_projectmemberjoinedx",
@@ -2145,8 +2199,7 @@
         "severity": "low",
         "title": "alex@example.com joined the project",
         "description": "Joined with the editor role.",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "member-user-id",
@@ -2171,10 +2224,10 @@
     },
     {
       "name": "every event type: project.member-removed",
-      "body": "{\"id\":\"evt_projectmemberremoved\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-removed\",\"severity\":\"low\",\"title\":\"alex@example.com was removed\",\"description\":\"Their access to the project was removed.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projectmemberremoved\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-removed\",\"severity\":\"low\",\"title\":\"alex@example.com was removed\",\"description\":\"Their access to the project was removed.\",\"resource\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=a5f739fdd452bb44bee218ea69f6bf759c9ba324654e33f8b892a5fafcd57eb6",
+      "signature": "v1=a5f8bea6258df478216de0968abb836a17ae8174fc722c123b5fccad6e6d0ff6",
       "now": 1700000000,
       "expected": {
         "id": "evt_projectmemberremoved",
@@ -2187,8 +2240,7 @@
         "severity": "low",
         "title": "alex@example.com was removed",
         "description": "Their access to the project was removed.",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "member-user-id",
@@ -2213,10 +2265,10 @@
     },
     {
       "name": "every event type: project.member-left",
-      "body": "{\"id\":\"evt_projectmemberleftxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-left\",\"severity\":\"low\",\"title\":\"alex@example.com left the project\",\"description\":\"They left the project themselves.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projectmemberleftxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-left\",\"severity\":\"low\",\"title\":\"alex@example.com left the project\",\"description\":\"They left the project themselves.\",\"resource\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=6eb5324752d43d4a364e0571c733b04fff54fbf04afc5dec17d9b7956c234815",
+      "signature": "v1=9da1f942378ed2d24c0480949020b7e55b8e816605808baf93e110e0678241a7",
       "now": 1700000000,
       "expected": {
         "id": "evt_projectmemberleftxxx",
@@ -2229,8 +2281,7 @@
         "severity": "low",
         "title": "alex@example.com left the project",
         "description": "They left the project themselves.",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "member-user-id",
@@ -2255,10 +2306,10 @@
     },
     {
       "name": "every event type: project.member-role-changed",
-      "body": "{\"id\":\"evt_projectmemberrolecha\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-role-changed\",\"severity\":\"low\",\"title\":\"alex@example.com's access changed\",\"description\":\"Changed from viewer to editor.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"previous-role\",\"value\":\"viewer\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projectmemberrolecha\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-role-changed\",\"severity\":\"low\",\"title\":\"alex@example.com's access changed\",\"description\":\"Changed from viewer to editor.\",\"resource\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"previous-role\",\"value\":\"viewer\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=74f469fd443d597fb0bc6a155eda1dc33dda97c491a0dcffc88cc1a6568a9145",
+      "signature": "v1=674ab1bfee6e04e87c4a082eb64b584e8b550f5755014d5aa6f1da890506bfba",
       "now": 1700000000,
       "expected": {
         "id": "evt_projectmemberrolecha",
@@ -2271,8 +2322,7 @@
         "severity": "low",
         "title": "alex@example.com's access changed",
         "description": "Changed from viewer to editor.",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "member-user-id",
@@ -2301,10 +2351,10 @@
     },
     {
       "name": "every event type: project.invitation-sent",
-      "body": "{\"id\":\"evt_projectinvitationsen\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.invitation-sent\",\"severity\":\"low\",\"title\":\"alex@example.com was invited\",\"description\":\"Invited with the editor role.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"invitee-email\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projectinvitationsen\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.invitation-sent\",\"severity\":\"low\",\"title\":\"alex@example.com was invited\",\"description\":\"Invited with the editor role.\",\"resource\":null,\"facts\":[{\"key\":\"invitee-email\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=676c554fc13e5455fc62c26fb99e1551980e615bd73e09f87c97b6e23a76681c",
+      "signature": "v1=3eaccbd6ce7eb716b07506b67b55a2ef217598eac1b1d4233d407991534c5399",
       "now": 1700000000,
       "expected": {
         "id": "evt_projectinvitationsen",
@@ -2317,8 +2367,7 @@
         "severity": "low",
         "title": "alex@example.com was invited",
         "description": "Invited with the editor role.",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "invitee-email",
@@ -2339,10 +2388,10 @@
     },
     {
       "name": "every event type: project.transferred",
-      "body": "{\"id\":\"evt_projecttransferredxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.transferred\",\"severity\":\"high\",\"title\":\"Moved to Acme\",\"description\":\"Handed over from Studio North. 2 API keys were revoked and 1 connector was paused.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"previous-organisation-id\",\"value\":\"org_7Vb3Xk9Lm2Qt4Wp8Nc5R\"},{\"key\":\"previous-organisation-name\",\"value\":\"Studio North\"},{\"key\":\"organisation-id\",\"value\":\"org_3hQ7tLk2Vb9XpR4mWc8N\"},{\"key\":\"organisation-name\",\"value\":\"Acme\"},{\"key\":\"method\",\"value\":\"handover\"},{\"key\":\"api-keys-revoked\",\"value\":2},{\"key\":\"connectors-paused\",\"value\":1},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_projecttransferredxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.transferred\",\"severity\":\"high\",\"title\":\"Moved to Acme\",\"description\":\"Handed over from Studio North. 2 API keys were revoked and 1 connector was paused.\",\"resource\":null,\"facts\":[{\"key\":\"previous-organisation-id\",\"value\":\"org_7Vb3Xk9Lm2Qt4Wp8Nc5R\"},{\"key\":\"previous-organisation-name\",\"value\":\"Studio North\"},{\"key\":\"organisation-id\",\"value\":\"org_3hQ7tLk2Vb9XpR4mWc8N\"},{\"key\":\"organisation-name\",\"value\":\"Acme\"},{\"key\":\"method\",\"value\":\"handover\"},{\"key\":\"api-keys-revoked\",\"value\":2},{\"key\":\"connectors-paused\",\"value\":1},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=ed563ed92127b5890bc45934aff6ff5091835967ef34d845bc60b9b2c70d535b",
+      "signature": "v1=c188d3772aaef66dc24fb52b5a7a170989553315dc35c01acfe3382c45c5202c",
       "now": 1700000000,
       "expected": {
         "id": "evt_projecttransferredxx",
@@ -2355,8 +2404,7 @@
         "severity": "high",
         "title": "Moved to Acme",
         "description": "Handed over from Studio North. 2 API keys were revoked and 1 connector was paused.",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "previous-organisation-id",
@@ -2397,10 +2445,10 @@
     },
     {
       "name": "every event type: api-key.created",
-      "body": "{\"id\":\"evt_apikeycreatedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.created\",\"severity\":\"low\",\"title\":\"Production server created\",\"description\":\"Created by alex@example.com.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"created-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_apikeycreatedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.created\",\"severity\":\"low\",\"title\":\"Production server created\",\"description\":\"Created by alex@example.com.\",\"resource\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"created-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=03445ed949ccf0ad79fb35e7ee3c5382a7eb03f664a7f664978254129265262d",
+      "signature": "v1=a23a0f7bb4e54b8fb7090ac6bd92457a4ee74601173b90bcd9f18013da20dc59",
       "now": 1700000000,
       "expected": {
         "id": "evt_apikeycreatedxxxxxxx",
@@ -2413,8 +2461,7 @@
         "severity": "low",
         "title": "Production server created",
         "description": "Created by alex@example.com.",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "key-id",
@@ -2443,10 +2490,10 @@
     },
     {
       "name": "every event type: api-key.revoked",
-      "body": "{\"id\":\"evt_apikeyrevokedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.revoked\",\"severity\":\"low\",\"title\":\"Production server revoked\",\"description\":\"Revoked by alex@example.com. It can no longer be used.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"revoked-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_apikeyrevokedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.revoked\",\"severity\":\"low\",\"title\":\"Production server revoked\",\"description\":\"Revoked by alex@example.com. It can no longer be used.\",\"resource\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"revoked-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=9f7357b5a504bd074e14919935e8b87a1e6f6402f5acfded749fe5099f252be5",
+      "signature": "v1=b0bb4cbcdbe7f1e93a2c2fcddf5fa94e3a4300a218de1f05912201e729d8b88c",
       "now": 1700000000,
       "expected": {
         "id": "evt_apikeyrevokedxxxxxxx",
@@ -2459,8 +2506,7 @@
         "severity": "low",
         "title": "Production server revoked",
         "description": "Revoked by alex@example.com. It can no longer be used.",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "key-id",
@@ -2485,10 +2531,10 @@
     },
     {
       "name": "every event type: api-key.deleted",
-      "body": "{\"id\":\"evt_apikeydeletedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.deleted\",\"severity\":\"low\",\"title\":\"Production server deleted\",\"description\":\"Deleted by alex@example.com. It can no longer be used.\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"deleted-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_apikeydeletedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.deleted\",\"severity\":\"low\",\"title\":\"Production server deleted\",\"description\":\"Deleted by alex@example.com. It can no longer be used.\",\"resource\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"deleted-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=424a99dc3a2e84da9ec4d56db69c63b8ed0e3f9154173473945266770f5550a8",
+      "signature": "v1=e872d45e30e70fc509bbd9122882d52a8617ede971a2c8d91c4d09747b504719",
       "now": 1700000000,
       "expected": {
         "id": "evt_apikeydeletedxxxxxxx",
@@ -2501,8 +2547,7 @@
         "severity": "low",
         "title": "Production server deleted",
         "description": "Deleted by alex@example.com. It can no longer be used.",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "key-id",
@@ -2527,10 +2572,10 @@
     },
     {
       "name": "every event type: connector.disabled",
-      "body": "{\"id\":\"evt_connectordisabledxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"connector.disabled\",\"severity\":\"high\",\"title\":\"Moderation alerts was turned off\",\"description\":\"10 deliveries in a row have failed. Last error: HTTP 500 Internal Server Error\",\"assetId\":null,\"assetSequence\":null,\"facts\":[{\"key\":\"connector-id\",\"value\":\"conn_6Rb2Xk9Lm4Qt7Wp3Nv8C\"},{\"key\":\"connector-name\",\"value\":\"Moderation alerts\"},{\"key\":\"connector-type\",\"value\":\"webhook\"},{\"key\":\"consecutive-failures\",\"value\":10},{\"key\":\"last-error\",\"value\":\"HTTP 500 Internal Server Error\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_connectordisabledxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"connector.disabled\",\"severity\":\"high\",\"title\":\"Moderation alerts was turned off\",\"description\":\"10 deliveries in a row have failed. Last error: HTTP 500 Internal Server Error\",\"resource\":null,\"facts\":[{\"key\":\"connector-id\",\"value\":\"conn_6Rb2Xk9Lm4Qt7Wp3Nv8C\"},{\"key\":\"connector-name\",\"value\":\"Moderation alerts\"},{\"key\":\"connector-type\",\"value\":\"webhook\"},{\"key\":\"consecutive-failures\",\"value\":10},{\"key\":\"last-error\",\"value\":\"HTTP 500 Internal Server Error\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=4ba5e185ad3889fb39a4e991ba922bfa1d662503d7088e09cdd21a9d68bbaa66",
+      "signature": "v1=255f7464fa726e1335c7ba24e5fa3afcf8cc612985271e450668f740e886ce37",
       "now": 1700000000,
       "expected": {
         "id": "evt_connectordisabledxxx",
@@ -2543,8 +2588,7 @@
         "severity": "high",
         "title": "Moderation alerts was turned off",
         "description": "10 deliveries in a row have failed. Last error: HTTP 500 Internal Server Error",
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "facts": [
           {
             "key": "connector-id",
@@ -2586,8 +2630,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -2611,8 +2658,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -2640,8 +2690,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -2666,8 +2719,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -2691,8 +2747,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -2716,8 +2775,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -2741,8 +2803,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -2766,8 +2831,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -2791,8 +2859,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -2811,8 +2882,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -2832,8 +2906,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": "héllo 🌍",
-        "assetId": "asset-1",
-        "assetSequence": 7,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 7
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -2859,8 +2936,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": "héllo 🌍",
-        "assetId": "asset-1",
-        "assetSequence": 7,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 7
+        },
         "facts": [
           {
             "key": "flagged-categories",
@@ -2871,7 +2951,7 @@
         ],
         "createdAt": 1700000000000
       },
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"assetId\":\"asset-1\",\"assetSequence\":7,\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":7},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "deliveryId": "delivery-1",
       "timestampSeconds": 1700000000,
@@ -2879,12 +2959,12 @@
         "content-type": "application/json",
         "x-calmlens-delivery": "delivery-1",
         "x-calmlens-timestamp": "1700000000",
-        "x-calmlens-signature": "v1=a9fc0239d8694d573f518827b2543f5f0e8c6d45a0600d0a0faf64a157b40f46"
+        "x-calmlens-signature": "v1=6c91b6cb004f732fb05598508f21f82b51f7f6052bb2c7e30331810254ba0dcd"
       },
       "isTest": false
     },
     {
-      "name": "an event without an asset",
+      "name": "an event about an API key",
       "event": {
         "id": "event-2",
         "projectId": "project-1",
@@ -2892,8 +2972,11 @@
         "severity": "low",
         "title": "API key created",
         "description": null,
-        "assetId": null,
-        "assetSequence": null,
+        "resource": {
+          "kind": "api-key",
+          "id": "key-1",
+          "sequence": 1
+        },
         "facts": [],
         "createdAt": 1700000000000
       },
@@ -2904,12 +2987,15 @@
         "severity": "low",
         "title": "API key created",
         "description": null,
-        "assetId": null,
-        "assetSequence": null,
+        "resource": {
+          "kind": "api-key",
+          "id": "key-1",
+          "sequence": 1
+        },
         "facts": [],
         "createdAt": 1700000000000
       },
-      "body": "{\"id\":\"event-2\",\"projectId\":\"project-1\",\"type\":\"api-key.created\",\"severity\":\"low\",\"title\":\"API key created\",\"description\":null,\"assetId\":null,\"assetSequence\":null,\"facts\":[],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-2\",\"projectId\":\"project-1\",\"type\":\"api-key.created\",\"severity\":\"low\",\"title\":\"API key created\",\"description\":null,\"resource\":{\"kind\":\"api-key\",\"id\":\"key-1\",\"sequence\":1},\"facts\":[],\"createdAt\":1700000000000}",
       "secret": "key",
       "deliveryId": "delivery-2",
       "timestampSeconds": 1700000000,
@@ -2917,7 +3003,43 @@
         "content-type": "application/json",
         "x-calmlens-delivery": "delivery-2",
         "x-calmlens-timestamp": "1700000000",
-        "x-calmlens-signature": "v1=c8fc75b7a08dcd2036bce2f38bb88809a929cad8d026048319ef184cde14dc2c"
+        "x-calmlens-signature": "v1=422625a8d35e6b54fa0c970dd079e0b377cafe846f578e1593210570fd30be45"
+      },
+      "isTest": false
+    },
+    {
+      "name": "an event about no resource",
+      "event": {
+        "id": "event-3",
+        "projectId": "project-1",
+        "type": "usage.uploads-paused",
+        "severity": "high",
+        "title": "Uploads paused",
+        "description": null,
+        "resource": null,
+        "facts": [],
+        "createdAt": 1700000000000
+      },
+      "payload": {
+        "id": "event-3",
+        "projectId": "project-1",
+        "type": "usage.uploads-paused",
+        "severity": "high",
+        "title": "Uploads paused",
+        "description": null,
+        "resource": null,
+        "facts": [],
+        "createdAt": 1700000000000
+      },
+      "body": "{\"id\":\"event-3\",\"projectId\":\"project-1\",\"type\":\"usage.uploads-paused\",\"severity\":\"high\",\"title\":\"Uploads paused\",\"description\":null,\"resource\":null,\"facts\":[],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "deliveryId": "delivery-3",
+      "timestampSeconds": 1700000000,
+      "headers": {
+        "content-type": "application/json",
+        "x-calmlens-delivery": "delivery-3",
+        "x-calmlens-timestamp": "1700000000",
+        "x-calmlens-signature": "v1=e46e9076eab8f92aedc981c1542862c479984de4c583c30b035aa70d5c751604"
       },
       "isTest": false
     },
@@ -2934,8 +3056,11 @@
         "severity": "high",
         "title": "beach.jpg blocked",
         "description": "No longer delivered. Its content is kept. Possible violations: sexual.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": {
+          "kind": "asset",
+          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "sequence": 1
+        },
         "facts": [
           {
             "key": "asset-name",
@@ -2969,8 +3094,11 @@
         "severity": "high",
         "title": "beach.jpg blocked",
         "description": "No longer delivered. Its content is kept. Possible violations: sexual.",
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "assetSequence": 1,
+        "resource": {
+          "kind": "asset",
+          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "sequence": 1
+        },
         "facts": [
           {
             "key": "asset-name",
@@ -2993,7 +3121,7 @@
         ],
         "createdAt": 1700000000000
       },
-      "body": "{\"id\":\"event-test-send\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"beach.jpg blocked\",\"description\":\"No longer delivered. Its content is kept. Possible violations: sexual.\",\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"assetSequence\":1,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-test-send\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"beach.jpg blocked\",\"description\":\"No longer delivered. Its content is kept. Possible violations: sexual.\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"sequence\":1},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "deliveryId": "delivery-test",
       "timestampSeconds": 1700000000,
@@ -3001,12 +3129,12 @@
         "content-type": "application/json",
         "x-calmlens-delivery": "delivery-test",
         "x-calmlens-timestamp": "1700000000",
-        "x-calmlens-signature": "v1=e847c0ee41f9e772b1a88f76b269891a08c8a4b1282ab092576ebb138a3b9083"
+        "x-calmlens-signature": "v1=43a2927941a3d654c73677d17522ed0d0fe840999c36212873fc0e3a2ab4db32"
       },
       "isTest": true
     }
   ],
-  "assetSequences": [
+  "resourceSequences": [
     {
       "name": "the next event",
       "event": {
@@ -3016,8 +3144,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 4,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 4
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3044,8 +3175,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 9,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 9
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3064,7 +3198,7 @@
       "newer": true
     },
     {
-      "name": "the first event received for the asset",
+      "name": "the first event received for the resource",
       "event": {
         "id": "event-1",
         "projectId": "project-1",
@@ -3072,8 +3206,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 5,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 5
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3100,8 +3237,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3128,8 +3268,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 2,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 2
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3148,7 +3291,7 @@
       "newer": false
     },
     {
-      "name": "an event that isn't about an asset",
+      "name": "an event about no resource",
       "event": {
         "id": "event-1",
         "projectId": "project-1",
@@ -3156,8 +3299,7 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": null,
-        "assetSequence": null,
+        "resource": null,
         "actor": {
           "type": "automated",
           "id": null
@@ -3186,8 +3328,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3232,8 +3377,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3281,8 +3429,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3327,8 +3478,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3373,8 +3527,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3421,8 +3578,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null
@@ -3474,8 +3634,11 @@
         "severity": "high",
         "title": "Asset blocked",
         "description": null,
-        "assetId": "asset-1",
-        "assetSequence": 3,
+        "resource": {
+          "kind": "asset",
+          "id": "asset-1",
+          "sequence": 3
+        },
         "actor": {
           "type": "automated",
           "id": null

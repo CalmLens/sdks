@@ -541,7 +541,7 @@ async fn enqueued_events_fill_in_their_fields_and_join_the_feed() {
     let asset = mock.assets().create(named("x")).await.unwrap();
     let start = mock.events().list(ListEvents::default()).await.unwrap();
     let mut event = Event::new("", EventType::AssetUploaded);
-    event.asset_id = Some(asset.id.clone());
+    event.resource = Some(EventResource::asset(&asset.id));
     let event = mock.enqueue_event(event);
     assert_eq!(event.project_id, "project-1");
     // An event built without an actor is the mock API key's.
@@ -550,7 +550,10 @@ async fn enqueued_events_fill_in_their_fields_and_join_the_feed() {
         Actor::new(ActorType::ApiKey, Some(MOCK_API_KEY_ID.into()))
     );
     // After the asset's asset.uploaded: its text is still processing.
-    assert_eq!(event.asset_sequence, Some(2));
+    assert_eq!(
+        event.resource,
+        Some(EventResource::new(EventResourceKind::Asset, &asset.id, 2))
+    );
     let page = mock
         .events()
         .list(ListEvents::new().cursor(start.next_cursor))
@@ -606,7 +609,10 @@ async fn the_events_feed_refuses_unknown_types_and_an_empty_types_list_filters_n
     assert_eq!(
         page.items
             .iter()
-            .map(|event| (&event.event_type, event.asset_id.as_deref()))
+            .map(|event| (
+                &event.event_type,
+                event.resource.as_ref().map(|r| r.id.as_str())
+            ))
             .collect::<Vec<_>>(),
         [(&EventType::AssetUploaded, Some(asset.id.as_str()))]
     );
@@ -956,15 +962,15 @@ async fn ensuring_metadata_fields_replaces_by_id_and_keeps_the_others_in_order()
     assert_eq!(fields.list().await.unwrap().fields.len(), 3);
 }
 
-/// Every asset the mock returns, from a request or a helper, carries the `assetSequence` of its
-/// latest event as `event_sequence`, though the stored asset never holds it.
+/// Every asset the mock returns, from a request or a helper, carries the `resource.sequence` of
+/// its latest event as `sequence`, though the stored asset never holds it.
 #[tokio::test]
 async fn assets_carry_the_sequence_of_their_latest_event() {
     let seen = Arc::new(AtomicU64::new(u64::MAX));
     let mock = MockServerClient::in_memory(options().moderate({
         let seen = seen.clone();
         move |input: &MockModerationInput| {
-            seen.store(input.asset.event_sequence, Ordering::SeqCst);
+            seen.store(input.asset.sequence, Ordering::SeqCst);
             match input.trigger {
                 MockModerationTrigger::Upload => MockOutcome::Pending.into(),
                 _ => input.default_decision(),
@@ -978,27 +984,27 @@ async fn assets_carry_the_sequence_of_their_latest_event() {
         .create(kept("photo.png", b"png"))
         .await
         .unwrap();
-    assert_eq!(uploaded.event_sequence, 1);
+    assert_eq!(uploaded.sequence, 1);
     // asset.classified and asset.allowed follow; moderation saw the asset before them.
     let processed = mock.complete_processing(&uploaded.id, None).unwrap();
     assert_eq!(seen.load(Ordering::SeqCst), 1);
-    assert_eq!(processed.event_sequence, 3);
+    assert_eq!(processed.sequence, 3);
     let decided = mock
         .decide(&uploaded.id, AssetModerationDecision::Blocked)
         .unwrap();
-    assert_eq!(decided.event_sequence, 4);
+    assert_eq!(decided.sequence, 4);
     let retrieved = mock
         .assets()
         .retrieve(AssetId::new(&uploaded.id))
         .await
         .unwrap();
-    assert_eq!(retrieved.event_sequence, 4);
+    assert_eq!(retrieved.sequence, 4);
     let listed = mock.assets().list(ListAssets::default()).await.unwrap();
     assert_eq!(
         listed
             .items
             .iter()
-            .map(|asset| asset.event_sequence)
+            .map(|asset| asset.sequence)
             .collect::<Vec<_>>(),
         vec![4]
     );
@@ -1007,18 +1013,23 @@ async fn assets_carry_the_sequence_of_their_latest_event() {
         .search(SearchAssets::new("photo.png"))
         .await
         .unwrap();
-    assert_eq!(found.items[0].asset.event_sequence, 4);
+    assert_eq!(found.items[0].asset.sequence, 4);
     // The sequence is the mock's own, not the stored asset's.
     assert_eq!(
-        mock.with_storage(|storage| storage.assets[&uploaded.id]["eventSequence"].clone()),
+        mock.with_storage(|storage| storage.assets[&uploaded.id]["sequence"].clone()),
         json!(0)
     );
 
     // An enqueued event changes no stored state but still takes the asset's next number.
     let mut queued = Event::new("", EventType::AssetReviewRequested);
-    queued.asset_id = Some(uploaded.id.clone());
+    // Any given sequence is replaced by the asset's next.
+    queued.resource = Some(EventResource::new(
+        EventResourceKind::Asset,
+        &uploaded.id,
+        99,
+    ));
     let queued = mock.enqueue_event(queued);
-    assert_eq!(queued.asset_sequence, Some(5));
+    assert_eq!(queued.resource.as_ref().map(|r| r.sequence), Some(5));
     mock.clear_requests();
     let current = mock
         .events()
@@ -1027,7 +1038,7 @@ async fn assets_carry_the_sequence_of_their_latest_event() {
         .unwrap()
         .unwrap();
     assert_eq!(
-        (current.id.as_str(), current.event_sequence),
+        (current.id.as_str(), current.sequence),
         (uploaded.id.as_str(), 5)
     );
     let requests = mock.requests();
@@ -1041,13 +1052,22 @@ async fn assets_carry_the_sequence_of_their_latest_event() {
 async fn retrieve_asset_returns_none_for_an_event_without_an_asset() {
     let mock = MockServerClient::in_memory(options()).unwrap();
     let event = mock.enqueue_event(Event::new("", EventType::ApiKeyCreated));
+    assert_eq!(event.resource, None);
+    // An event about another kind of resource isn't about an asset either, and the mock keeps
+    // its resource as given.
+    let mut member = Event::new("", EventType::ProjectMemberJoined);
+    let resource = EventResource::new(EventResourceKind::Member, "mem_1", 3);
+    member.resource = Some(resource.clone());
+    let member = mock.enqueue_event(member);
+    assert_eq!(member.resource, Some(resource));
     mock.clear_requests();
     assert_eq!(mock.events().retrieve_asset(&event).await.unwrap(), None);
+    assert_eq!(mock.events().retrieve_asset(&member).await.unwrap(), None);
     assert!(mock.requests().is_empty());
 
     let asset = mock.assets().create(named("note")).await.unwrap();
     let mut about = Event::new("", EventType::AssetReviewRequested);
-    about.asset_id = Some(asset.id.clone());
+    about.resource = Some(EventResource::asset(&asset.id));
     let delivery = WebhookEventPayload::from_event(&mock.enqueue_event(about));
     let current = mock
         .events()
@@ -1056,7 +1076,10 @@ async fn retrieve_asset_returns_none_for_an_event_without_an_asset() {
         .unwrap()
         .unwrap();
     assert_eq!(current.id, asset.id);
-    assert_eq!(Some(current.event_sequence), delivery.asset_sequence);
+    assert_eq!(
+        Some(current.sequence),
+        delivery.resource.as_ref().map(|r| r.sequence)
+    );
 
     mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
     let error = mock.events().retrieve_asset(&delivery).await.unwrap_err();

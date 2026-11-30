@@ -398,14 +398,8 @@ module CalmLens
     ?severity: event_severity,
     ?title: String,
     ?description: String?,
+    # The asset the event is about; it takes the asset's next `resource.sequence`. Without one, the event is about no resource.
     ?asset_id: String?,
-    ?asset: {
-      id: String,
-      ?external_id: String?,
-      upload: { status: "uploading" | "completed" },
-      classification: { status: asset_classification_status, moderation: { decision: asset_moderation_decision? } },
-      content: { status: asset_content_status }
-    }?,
     ?facts: Array[event_fact_input],
     ?created_at: Integer
   }

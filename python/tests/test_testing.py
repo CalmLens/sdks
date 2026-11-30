@@ -305,11 +305,11 @@ class MockTests(unittest.TestCase):
             ("api-key.created", {"type": "api-key", "id": MOCK_API_KEY_ID}),
             ("project.member-joined", {"type": "user", "id": "user-1"})])
 
-    def test_every_asset_it_returns_has_the_asset_sequence_of_its_latest_event(self):
+    def test_every_asset_it_returns_has_the_sequence_of_its_latest_event(self):
         moderated = []
 
         def moderate(moderation):
-            moderated.append(moderation.asset["eventSequence"])
+            moderated.append(moderation.asset["sequence"])
             return "pending"
 
         c = MockCalmLensServerClient(mock_options={"moderate": moderate})
@@ -320,25 +320,25 @@ class MockTests(unittest.TestCase):
 
         # asset.uploaded only: processing hasn't settled. moderate saw the asset before its first event.
         uploaded = c.assets.create(name="photo.png", content={"data": b"png", "type": "image/png"})
-        self.assertEqual((uploaded.event_sequence, moderated), (1, [0]))
+        self.assertEqual((uploaded.sequence, moderated), (1, [0]))
         # asset.classified and asset.allowed follow.
         processed = c.complete_processing(uploaded.id, "allowed")
-        self.assertEqual((latest()["assetSequence"], processed.event_sequence), (3, 3))
+        self.assertEqual((latest()["resource"]["sequence"], processed.sequence), (3, 3))
         decided = c.decide(uploaded.id, "blocked")
-        self.assertEqual((latest()["type"], latest()["assetSequence"], decided.event_sequence),
+        self.assertEqual((latest()["type"], latest()["resource"]["sequence"], decided.sequence),
                          ("asset.blocked", 4, 4))
-        self.assertEqual(c.assets.retrieve(asset_id=uploaded.id).event_sequence, 4)
-        self.assertEqual([asset.event_sequence for asset in c.assets.list().items], [4])
-        self.assertEqual([match.asset.event_sequence for match in c.assets.search(query="photo").items], [4])
+        self.assertEqual(c.assets.retrieve(asset_id=uploaded.id).sequence, 4)
+        self.assertEqual([asset.sequence for asset in c.assets.list().items], [4])
+        self.assertEqual([match.asset.sequence for match in c.assets.search(query="photo").items], [4])
         # A decision through the API answers with the sequence of the event it recorded.
-        self.assertEqual(c.assets.decide(asset_id=uploaded.id, decision="allowed", note="Fine").event_sequence, 5)
-        self.assertNotIn("eventSequence", c.database_storage.assets[uploaded.id])
+        self.assertEqual(c.assets.decide(asset_id=uploaded.id, decision="allowed", note="Fine").sequence, 5)
+        self.assertNotIn("sequence", c.database_storage.assets[uploaded.id])
 
         # An enqueued event changes no stored state but still takes the asset's next number.
         queued = c.enqueue_event("asset.review-requested", asset_id=uploaded.id)
         c.clear_requests()
         retrieved = c.events.retrieve_asset(queued)
-        self.assertEqual((retrieved.id, retrieved.event_sequence, queued.asset_sequence), (uploaded.id, 6, 6))
+        self.assertEqual((retrieved.id, retrieved.sequence, queued.resource.to_dict()), (uploaded.id, 6, {"kind": "asset", "id": uploaded.id, "sequence": 6}))
         self.assertEqual([request.path for request in c.requests], [f"/assets/{uploaded.id}"])
         # A webhook delivery's JSON works as well as a listed event.
         self.assertEqual(c.events.retrieve_asset(queued.to_dict()).id, uploaded.id)
@@ -351,8 +351,12 @@ class MockTests(unittest.TestCase):
     def test_events_retrieve_asset_returns_none_for_an_event_not_about_an_asset_and_sends_nothing(self):
         c = self.client
         event = c.enqueue_event("api-key.created")
+        self.assertIsNone(event.resource)
         c.clear_requests()
         self.assertIsNone(c.events.retrieve_asset(event))
+        # An event about another kind of resource isn't about an asset either.
+        member_event = {**event.to_dict(), "resource": {"kind": "member", "id": "mem_1", "sequence": 1}}
+        self.assertIsNone(c.events.retrieve_asset(member_event))
         self.assertEqual(c.requests, [])
 
     def test_a_duplicate_external_id_names_the_asset_holding_it(self):

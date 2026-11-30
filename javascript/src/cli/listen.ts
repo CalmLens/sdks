@@ -248,22 +248,23 @@ export const unavailableWarning = (unavailableTypes: string[]): string =>
   ].join("\n");
 
 /**
- * The page with each asset's events in `assetSequence` order. The feed can list an event stored
- * a moment late after newer ones; each asset's events keep the places they had in the page, so
- * events about different assets keep their order.
+ * The page with each resource's events in `resource.sequence` order. The feed can list an event
+ * stored a moment late after newer ones; each resource's events keep the places they had in the
+ * page, so events about different resources keep their order.
  */
-export const inAssetOrder = (events: readonly Event[]): Event[] => {
-  const byAsset = new Map<string, Event[]>();
+export const inResourceOrder = (events: readonly Event[]): Event[] => {
+  const byResource = new Map<string, Event[]>();
   for (const event of events)
-    if (event.assetId) byAsset.set(event.assetId, [...(byAsset.get(event.assetId) ?? []), event]);
-  for (const assetEvents of byAsset.values())
-    assetEvents.sort((a, b) => (a.assetSequence ?? 0) - (b.assetSequence ?? 0));
+    if (event.resource)
+      byResource.set(event.resource.id, [...(byResource.get(event.resource.id) ?? []), event]);
+  for (const resourceEvents of byResource.values())
+    resourceEvents.sort((a, b) => (a.resource?.sequence ?? 0) - (b.resource?.sequence ?? 0));
   const next = new Map<string, number>();
   return events.map((event) => {
-    if (!event.assetId) return event;
-    const index = next.get(event.assetId) ?? 0;
-    next.set(event.assetId, index + 1);
-    return byAsset.get(event.assetId)![index]!;
+    if (!event.resource) return event;
+    const index = next.get(event.resource.id) ?? 0;
+    next.set(event.resource.id, index + 1);
+    return byResource.get(event.resource.id)![index]!;
   });
 };
 
@@ -287,7 +288,7 @@ export const listen = async (options: ListenOptions): Promise<void> => {
       const page = await client.events.list({ cursor, pageSize: 100 });
       if (failures > 0) log(`${formatTime(new Date())}  Reconnected to CalmLens.`);
       failures = 0;
-      for (const event of inAssetOrder(page.items)) {
+      for (const event of inResourceOrder(page.items)) {
         if (eventTypes.size > 0 && !eventTypes.has(event.type)) continue;
         await deliverEvent(event, { ...options, log });
         if (signal?.aborted) return;

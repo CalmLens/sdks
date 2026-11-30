@@ -49,7 +49,7 @@ class WebhookTests(unittest.TestCase):
 
     def test_payload_is_the_listed_event_without_other_fields(self):
         event = {"id": "evt_1", "projectId": "project-1", "type": "asset.allowed", "severity": "low",
-                 "title": "Asset allowed", "description": None, "assetId": "asset_1", "assetSequence": 3,
+                 "title": "Asset allowed", "description": None, "resource": {"kind": "asset", "id": "asset_1", "sequence": 3},
                  "actor": {"type": "automated", "id": None},
                  "facts": [{"key": "flagged-categories", "value": []}], "createdAt": 1760000000000}
         # Events carry no asset: a stored row's own ``asset`` stays out of the payload too.

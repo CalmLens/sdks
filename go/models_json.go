@@ -202,6 +202,11 @@ func (m *EventFact) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *EventResource) UnmarshalJSON(data []byte) error {
+	type plain EventResource
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *EventsPage) UnmarshalJSON(data []byte) error {
 	type plain EventsPage
 	return decodeModel(data, (*plain)(m), &m.responseJSON)

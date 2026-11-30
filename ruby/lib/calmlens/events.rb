@@ -36,9 +36,10 @@ module CalmLens
     end
 
     # Retrieves the asset an event is about, as it is now, such as one from {#list} or a parsed
-    # webhook delivery; events carry only the asset's ID. It sends the request {Assets#retrieve}
-    # sends. The asset's `event_sequence` orders it against events: an event with a higher
-    # `asset_sequence` happened after this state, one with an equal or lower one is reflected in it.
+    # webhook delivery; events carry only the asset's ID, in `resource`. It sends the request
+    # {Assets#retrieve} sends. The asset's `sequence` orders it against events: an event with a
+    # higher `resource.sequence` happened after this state, one with an equal or lower one is
+    # reflected in it.
     # @param event [Event, Hash] an event, or an event or delivery body with string keys
     # @param request_options [Hash, nil]
     # @return [Asset, nil] nil for an event that isn't about an asset, without sending a request
@@ -46,9 +47,11 @@ module CalmLens
     def retrieve_asset(event, request_options: nil)
       raise Internal.invalid('event must be an Event or a Hash') unless event.is_a?(Event) || event.is_a?(Hash)
 
-      asset_id = event['assetId']
-      return nil if asset_id.nil?
-      raise Internal.invalid('event assetId must be a String') unless asset_id.is_a?(String)
+      resource = event['resource']
+      return nil unless (resource.is_a?(Hash) || resource.is_a?(Model)) && resource['kind'] == 'asset'
+
+      asset_id = resource['id']
+      raise Internal.invalid('event resource id must be a String') unless asset_id.is_a?(String)
 
       @assets.retrieve(asset_id, request_options: request_options)
     end

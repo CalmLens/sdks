@@ -30,10 +30,10 @@ func signedRequest(t *testing.T, body string, now time.Time) *http.Request {
 
 func TestParseAndVerifyWebhookRequest(t *testing.T) {
 	now := time.Unix(1760000000, 0)
-	body := `{"id": "event-1", "type": "asset.blocked", "createdAt": 1760000000000, "projectId": "p", "severity": "low", "title": "t", "description": null, "assetId": "a", "assetSequence": 2, "facts": [{"key": "limit", "value": 9007199254740993}, {"key": "test", "value": true}]}`
+	body := `{"id": "event-1", "type": "asset.blocked", "createdAt": 1760000000000, "projectId": "p", "severity": "low", "title": "t", "description": null, "resource": {"kind": "asset", "id": "a", "sequence": 2}, "facts": [{"key": "limit", "value": 9007199254740993}, {"key": "test", "value": true}]}`
 	req := signedRequest(t, body, now)
 	event, err := VerifyWebhookRequest(req, "secret", WithNow(now))
-	if err != nil || event.ID != "event-1" || *event.AssetID != "a" || *event.AssetSequence != 2 || !event.Facts.IsTest() {
+	if err != nil || event.ID != "event-1" || event.Resource.Kind != EventResourceKindAsset || event.Resource.ID != "a" || event.Resource.Sequence != 2 || !event.Facts.IsTest() {
 		t.Fatal(event, err)
 	}
 	if limit, ok := event.Facts[0].Int64(); !ok || limit != 9007199254740993 {

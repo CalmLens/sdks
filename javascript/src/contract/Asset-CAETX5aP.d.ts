@@ -1,4 +1,4 @@
-import "./Classification-CMM2tZpJ.js";
+import "./Classification-DbXUPSvH.js";
 import * as zod from "zod";
 /**
  * Where the asset is in the pipeline: waiting for its content or its turn (`queued`), being
@@ -15202,7 +15202,7 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
       averageColor: zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
     }, zod.core.$strip>>;
   }, zod.core.$strip>;
-  eventSequence: zod.ZodNumber;
+  sequence: zod.ZodNumber;
 }, zod.core.$strip>;
 type Asset = zod.infer<typeof ASSET_SCHEMA>;
 export { ProcessingOptions as S, AssetUpload as _, AssetContentRemovalReason as a, FileMetadata as b, AssetHlsRendition as c, AssetPreview as d, AssetRendered as f, AssetType as g, AssetSafetyHoldReason as h, AssetContent as i, AssetModeration as l, AssetSafetyHold as m, AssetClassification as n, AssetContentStatus as o, AssetRenderedKind as p, AssetClassificationStatus as r, AssetHls as s, Asset as t, AssetModerationStatus as u, AssetVisibility as v, MetadataItem as x, ExtractedText as y };

@@ -335,10 +335,12 @@ module CalmLens
     end
 
     # Adds an event to the mock's events feed. Fields you omit (`id`, `projectId`, `createdAt`,
-    # `severity`, `title`, `facts`, and nil `description` and `assetId`) are filled in, and `actor`
-    # is the mock API key (`{ 'type' => 'api-key', 'id' => API_KEY_ID }`) unless you pass one, such as
-    # `actor: { type: 'user', id: nil }`. An event with an `asset_id` takes that asset's next
-    # `assetSequence`, which becomes the stored asset's `eventSequence`; it changes nothing else.
+    # `severity`, `title`, `facts`, and nil `description`) are filled in, and `actor` is the mock
+    # API key (`{ 'type' => 'api-key', 'id' => API_KEY_ID }`) unless you pass one, such as
+    # `actor: { type: 'user', id: nil }`. An event with an `asset_id` is about that asset: its
+    # `resource` is `{ 'kind' => 'asset', 'id' => asset_id, 'sequence' => n }`, with the asset's next
+    # number, which becomes the stored asset's `sequence`; it changes nothing else. Without one,
+    # its `resource` is nil.
     # @param event [Hash] at least `type:`; snake_case keys are converted.
     # @return [Event] the stored event
     def enqueue_event(event)

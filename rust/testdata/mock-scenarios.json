@@ -308,7 +308,7 @@
             "httpStatus": 200,
             "result": {
               "items.0.type": "asset.uploaded",
-              "items.0.assetId": {
+              "items.0.resource.id": {
                 "$ref": "people.id"
               }
             }
@@ -1484,12 +1484,12 @@
             "result": {
               "items.length": 1,
               "items.0.type": "asset.blocked",
-              "items.0.assetId": {
+              "items.0.resource.id": {
                 "$ref": "reported.id"
               },
               "items.0.actor.type": "api-key",
-              "items.0.assetSequence": {
-                "$ref": "decided.eventSequence"
+              "items.0.resource.sequence": {
+                "$ref": "decided.sequence"
               }
             }
           }
@@ -1822,7 +1822,7 @@
               },
               "items.0.type": "asset.blocked",
               "items.0.severity": "high",
-              "items.0.assetId": {
+              "items.0.resource.id": {
                 "$ref": "blocked.id"
               },
               "items.0.actor.type": "user",
@@ -1844,8 +1844,8 @@
                 "$ref": "blocked.id"
               },
               "classification.moderation.decision": "blocked",
-              "eventSequence": {
-                "$ref": "decisions.items.0.assetSequence"
+              "sequence": {
+                "$ref": "decisions.items.0.resource.sequence"
               }
             }
           }
@@ -2586,7 +2586,7 @@
               "items.length": 2,
               "items.1.type": "asset.limited",
               "items.1.severity": "low",
-              "items.1.assetId": {
+              "items.1.resource.id": {
                 "$ref": "public.id"
               },
               "items.1.actor.type": "user"
@@ -5087,7 +5087,8 @@
           },
           "expect": {
             "result": {
-              "assetId": {
+              "resource.kind": "asset",
+              "resource.id": {
                 "$ref": "queued.id"
               }
             }
@@ -5105,7 +5106,7 @@
             "result": {
               "items.length": 1,
               "items.0.type": "asset.review-requested",
-              "items.0.assetId": {
+              "items.0.resource.id": {
                 "$ref": "queued.id"
               },
               "items.0.facts": {
@@ -5133,7 +5134,7 @@
           },
           "expect": {
             "result": {
-              "assetId": {
+              "resource.id": {
                 "$ref": "queued.id"
               },
               "type": "asset.blocked"
@@ -5872,18 +5873,18 @@
             "result": {
               "items.length": 9,
               "items.0.type": "asset.uploaded",
-              "items.0.assetSequence": 1,
+              "items.0.resource.sequence": 1,
               "items.1.type": "asset.failed",
-              "items.1.assetId": {
+              "items.1.resource.id": {
                 "$ref": "failed.id"
               },
-              "items.1.assetSequence": 2,
+              "items.1.resource.sequence": 2,
               "items.2.type": "asset.retried",
               "items.2.severity": "low",
-              "items.2.assetId": {
+              "items.2.resource.id": {
                 "$ref": "failed.id"
               },
-              "items.2.assetSequence": 3,
+              "items.2.resource.sequence": 3,
               "items.2.facts": {
                 "$contains": {
                   "key": "asset-type",
@@ -5891,23 +5892,23 @@
                 }
               },
               "items.3.type": "asset.uploaded",
-              "items.3.assetSequence": 1,
+              "items.3.resource.sequence": 1,
               "items.4.type": "asset.classified",
-              "items.4.assetSequence": 2,
+              "items.4.resource.sequence": 2,
               "items.5.type": "asset.allowed",
-              "items.5.assetId": {
+              "items.5.resource.id": {
                 "$ref": "allowed.id"
               },
-              "items.5.assetSequence": 3,
+              "items.5.resource.sequence": 3,
               "items.6.type": "asset.uploaded",
-              "items.6.assetSequence": 1,
+              "items.6.resource.sequence": 1,
               "items.7.type": "asset.failed",
-              "items.7.assetSequence": 2,
+              "items.7.resource.sequence": 2,
               "items.8.type": "asset.content-removed",
-              "items.8.assetId": {
+              "items.8.resource.id": {
                 "$ref": "emptied.id"
               },
-              "items.8.assetSequence": 3
+              "items.8.resource.sequence": 3
             }
           }
         }
@@ -6057,7 +6058,7 @@
               "items.1.type": "asset.content-removed",
               "items.2.type": "asset.deleted",
               "items.2.severity": "low",
-              "items.2.assetId": {
+              "items.2.resource.id": {
                 "$ref": "kept.id"
               },
               "items.2.facts": {
@@ -6329,7 +6330,7 @@
             "result": {
               "items.length": 3,
               "items.0.type": "asset.content-removed",
-              "items.0.assetId": {
+              "items.0.resource.id": {
                 "$ref": "a.id"
               },
               "items.0.facts": {
@@ -6348,7 +6349,7 @@
               },
               "items.1.type": "asset.deleted",
               "items.1.severity": "low",
-              "items.1.assetId": {
+              "items.1.resource.id": {
                 "$ref": "a.id"
               },
               "items.1.facts": {
@@ -6358,7 +6359,7 @@
                 }
               },
               "items.2.type": "asset.deleted",
-              "items.2.assetId": {
+              "items.2.resource.id": {
                 "$ref": "b.id"
               },
               "items.2.facts": {
@@ -6495,11 +6496,11 @@
             "result": {
               "items.length": 2,
               "items.0.type": "asset.uploaded",
-              "items.0.assetId": {
+              "items.0.resource.id": {
                 "$ref": "first.id"
               },
               "items.1.type": "asset.uploaded",
-              "items.1.assetId": {
+              "items.1.resource.id": {
                 "$ref": "second.id"
               },
               "hasMore": false
@@ -6532,7 +6533,7 @@
             "result": {
               "items.length": 1,
               "items.0.type": "asset.content-removed",
-              "items.0.assetId": {
+              "items.0.resource.id": {
                 "$ref": "first.id"
               }
             }
@@ -6623,7 +6624,7 @@
             "result": {
               "items.length": 2,
               "items.0.type": "asset.content-removed",
-              "items.0.assetId": {
+              "items.0.resource.id": {
                 "$ref": "purged.id"
               },
               "items.1.type": "asset.purged",
@@ -6649,7 +6650,7 @@
       ]
     },
     {
-      "name": "each asset's events carry its own increasing assetSequence, and other events none",
+      "name": "each asset's events carry its own increasing resource sequence, and other events none",
       "mock": {},
       "steps": [
         {
@@ -6690,8 +6691,7 @@
           },
           "expect": {
             "result": {
-              "assetId": null,
-              "assetSequence": null
+              "resource": null
             }
           }
         },
@@ -6733,28 +6733,28 @@
             "result": {
               "items.length": 8,
               "items.0.type": "asset.uploaded",
-              "items.0.assetId": {
+              "items.0.resource.kind": "asset",
+              "items.0.resource.id": {
                 "$ref": "a.id"
               },
-              "items.0.assetSequence": 1,
+              "items.0.resource.sequence": 1,
               "items.1.type": "asset.classified",
-              "items.1.assetSequence": 2,
+              "items.1.resource.sequence": 2,
               "items.2.type": "asset.allowed",
-              "items.2.assetSequence": 3,
-              "items.3.assetId": null,
-              "items.3.assetSequence": null,
+              "items.2.resource.sequence": 3,
+              "items.3.resource": null,
               "items.4.type": "asset.uploaded",
-              "items.4.assetId": {
+              "items.4.resource.id": {
                 "$ref": "b.id"
               },
-              "items.4.assetSequence": 1,
-              "items.5.assetSequence": 2,
-              "items.6.assetSequence": 3,
+              "items.4.resource.sequence": 1,
+              "items.5.resource.sequence": 2,
+              "items.6.resource.sequence": 3,
               "items.7.type": "asset.blocked",
-              "items.7.assetId": {
+              "items.7.resource.id": {
                 "$ref": "a.id"
               },
-              "items.7.assetSequence": 4
+              "items.7.resource.sequence": 4
             }
           }
         }
@@ -10352,7 +10352,7 @@
               "items.length": 3,
               "items.0.type": "asset.uploaded",
               "items.0.severity": "low",
-              "items.0.assetId": {
+              "items.0.resource.id": {
                 "$ref": "flyer.id"
               },
               "items.0.facts": [
@@ -15023,7 +15023,7 @@
               "items.length": 1,
               "items.0.type": "asset.review-requested",
               "items.0.severity": "low",
-              "items.0.assetId": {
+              "items.0.resource.id": {
                 "$ref": "post.id"
               },
               "items.0.actor": {

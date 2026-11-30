@@ -1,6 +1,6 @@
 //! Webhook signature verification and payload parsing. Available without any client feature.
 use crate::error::ErrorCode;
-use crate::models::{Event, EventFact, WebhookEventPayload};
+use crate::models::{Event, EventFact, EventResource, WebhookEventPayload};
 use crate::{Error, Result};
 use hmac::{Hmac, Mac};
 use serde_json::{Map, Value};
@@ -122,8 +122,9 @@ pub fn verify_webhook_signature(
 /// Parses a webhook delivery body without verifying it; prefer [`construct_webhook_event`].
 ///
 /// The body must be a JSON object with string `id`, `type` and `projectId`, a numeric
-/// `createdAt`, and its other fields, when present, must have the API's types: `severity` and `title` strings, `description` and `assetId` strings or null, `assetSequence` a number or null, `asset` null or
-/// an object with a string `id`, `actor` an object with a string `type` and an `id` string or null,
+/// `createdAt`, and its other fields, when present, must have the API's types: `severity` and `title` strings, `description` a string or
+/// null, `resource` null or an object with a string `kind` and `id` and a numeric `sequence` (any
+/// `kind`, so kinds added later parse), `actor` an object with a string `type` and an `id` string or null,
 /// and `facts` an array of `{key, value, url?}` objects with a
 /// string `key` and `url`. Anything else returns `sdk/invalid-webhook-payload`. Unknown fields
 /// are kept: [`WebhookEventPayload::json`] returns the body as received.
@@ -172,14 +173,13 @@ fn check_payload(value: &Value) -> std::result::Result<(), &'static str> {
     if !optional(payload, "description", true) {
         return Err("description");
     }
-    if !optional(payload, "assetId", true) {
-        return Err("assetId");
-    }
-    if !matches!(
-        payload.get("assetSequence"),
-        None | Some(Value::Null | Value::Number(_))
-    ) {
-        return Err("assetSequence");
+    match payload.get("resource") {
+        None | Some(Value::Null) => {}
+        Some(Value::Object(resource))
+            if string(resource, "kind")
+                && string(resource, "id")
+                && resource.get("sequence").is_some_and(Value::is_number) => {}
+        Some(_) => return Err("resource"),
     }
     match payload.get("actor") {
         None => {}
@@ -223,20 +223,21 @@ impl EventFacts for WebhookEventPayload {
     }
 }
 
-/// An event that may be about an asset: an [`Event`] from the events feed or a
-/// [`WebhookEventPayload`] delivery, for [`EventsClient::retrieve_asset`](crate::EventsClient::retrieve_asset).
-pub trait AssetEvent {
-    /// The ID of the asset the event is about, or `None` for an event that isn't about one.
-    fn event_asset_id(&self) -> Option<&str>;
+/// An event that may be about a resource: an [`Event`] from the events feed or a
+/// [`WebhookEventPayload`] delivery, for [`is_newer_event`] and
+/// [`EventsClient::retrieve_asset`](crate::EventsClient::retrieve_asset).
+pub trait ResourceEvent {
+    /// The resource the event is about, or `None` for an event about no resource.
+    fn event_resource(&self) -> Option<&EventResource>;
 }
-impl AssetEvent for Event {
-    fn event_asset_id(&self) -> Option<&str> {
-        self.asset_id.as_deref()
+impl ResourceEvent for Event {
+    fn event_resource(&self) -> Option<&EventResource> {
+        self.resource.as_ref()
     }
 }
-impl AssetEvent for WebhookEventPayload {
-    fn event_asset_id(&self) -> Option<&str> {
-        self.asset_id.as_deref()
+impl ResourceEvent for WebhookEventPayload {
+    fn event_resource(&self) -> Option<&EventResource> {
+        self.resource.as_ref()
     }
 }
 
@@ -264,14 +265,14 @@ pub fn get_event_facts(event: &impl EventFacts) -> Map<String, Value> {
 }
 
 /// Whether to apply `event` after `last_sequence`, the highest
-/// [`asset_sequence`](WebhookEventPayload::asset_sequence) you have applied for its asset (`None`
-/// when none). Deliveries can arrive out of order: an event about an asset is newer only with a
-/// higher `asset_sequence`, so a retried or repeated delivery of an earlier one returns `false`.
-/// Events that aren't about an asset have no sequence and are always new. Store the highest
-/// `asset_sequence` applied per `asset_id` and ignore events this returns `false` for.
-pub fn is_newer_asset_event(event: &WebhookEventPayload, last_sequence: Option<u64>) -> bool {
-    match (event.asset_sequence, last_sequence) {
-        (Some(sequence), Some(last)) => sequence > last,
+/// [`sequence`](EventResource::sequence) you have applied for its resource (`None` when none).
+/// Deliveries can arrive out of order: an event about a resource is newer only with a higher
+/// `resource.sequence`, so a retried or repeated delivery of an earlier one returns `false`.
+/// Events about no resource have no sequence and are always new. Store the highest
+/// `resource.sequence` applied per `resource.id` and ignore events this returns `false` for.
+pub fn is_newer_event(event: &impl ResourceEvent, last_sequence: Option<u64>) -> bool {
+    match (event.event_resource(), last_sequence) {
+        (Some(resource), Some(last)) => resource.sequence > last,
         _ => true,
     }
 }

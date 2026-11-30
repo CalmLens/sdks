@@ -3,40 +3,40 @@
 require 'minitest/autorun'
 require 'calmlens/testing'
 
-# Events carry only their asset's ID: the mock's assets carry the `eventSequence` that orders them
+# Events carry only their asset's ID, in `resource`: the mock's assets carry the `sequence` that orders them
 # against events, and `events.retrieve_asset` reads an event's asset as it is now.
 class MockEventsTest < Minitest::Test
-  def test_each_asset_the_mock_returns_has_the_asset_sequence_of_its_latest_event
+  def test_each_asset_the_mock_returns_has_the_resource_sequence_of_its_latest_event
     mock = CalmLens::MockServerClient.new(moderate: ->(_input) { 'pending' })
     start = mock.events.list['nextCursor']
     latest = -> { mock.events.list(cursor: start, page_size: 100)['items'].last }
 
     # asset.uploaded only: processing hasn't settled.
     uploaded = mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' })
-    assert_equal 1, uploaded.event_sequence
+    assert_equal 1, uploaded.sequence
     # asset.classified and asset.allowed follow.
     processed = mock.complete_processing(uploaded.id, 'allowed')
-    assert_equal [3, 3], [latest.call.asset_sequence, processed.event_sequence]
+    assert_equal [3, 3], [latest.call.resource.sequence, processed.sequence]
     decided = mock.decide(uploaded.id, 'blocked')
-    assert_equal ['asset.blocked', 4], [latest.call.type, latest.call.asset_sequence]
-    assert_equal 4, decided.event_sequence
-    assert_equal 4, mock.assets.retrieve(uploaded.id).event_sequence
-    assert_equal [4], mock.assets.list['items'].map(&:event_sequence)
-    assert_equal([4], mock.assets.search(query: 'note')['items'].map { |item| item.asset.event_sequence })
+    assert_equal ['asset.blocked', 4], [latest.call.type, latest.call.resource.sequence]
+    assert_equal 4, decided.sequence
+    assert_equal 4, mock.assets.retrieve(uploaded.id).sequence
+    assert_equal [4], mock.assets.list['items'].map(&:sequence)
+    assert_equal([4], mock.assets.search(query: 'note')['items'].map { |item| item.asset.sequence })
 
     # An enqueued event changes nothing else about the asset but takes its next number.
     queued = mock.enqueue_event(type: 'asset.review-requested', asset_id: uploaded.id)
-    assert_equal 5, queued.asset_sequence
+    assert_equal ['asset', uploaded.id, 5], queued.resource.to_h.values_at('kind', 'id', 'sequence')
     mock.clear_requests
     retrieved = mock.events.retrieve_asset(queued)
-    assert_equal [uploaded.id, 5], [retrieved.id, retrieved.event_sequence]
+    assert_equal [uploaded.id, 5], [retrieved.id, retrieved.sequence]
     assert_equal([['GET', "/assets/#{uploaded.id}"]], mock.requests.map { [_1.method, _1.path] })
   end
 
-  def test_the_moderate_callback_sees_the_event_sequence_the_asset_has_when_it_is_asked
+  def test_the_moderate_callback_sees_the_sequence_the_asset_has_when_it_is_asked
     sequences = []
     mock = CalmLens::MockServerClient.new(moderate: lambda { |input|
-      sequences << input.asset['eventSequence']
+      sequences << input.asset['sequence']
       'pending'
     })
     asset = mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' })
@@ -51,6 +51,12 @@ class MockEventsTest < Minitest::Test
     mock.clear_requests
     assert_nil mock.events.retrieve_asset(event)
     assert_nil mock.events.retrieve_asset(event.to_h)
+    # An event about another kind of resource isn't about an asset either.
+    %w[member api-key].each do |kind|
+      about = CalmLens::Event.new(event.to_h.merge('resource' => { 'kind' => kind, 'id' => 'mem_1', 'sequence' => 2 }))
+      assert_nil mock.events.retrieve_asset(about)
+      assert_nil mock.events.retrieve_asset(about.to_h)
+    end
     assert_empty mock.requests
     error = assert_raises(CalmLens::InvalidArgumentError) { mock.events.retrieve_asset('evt_1') }
     assert_equal 'sdk/invalid-argument', error.code

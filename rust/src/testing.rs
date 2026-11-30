@@ -42,7 +42,7 @@ pub use memory::{
 };
 
 use crate::error::ErrorCode;
-use crate::models::{Actor, ActorType, Asset, AssetModerationDecision, Event};
+use crate::models::{Actor, ActorType, Asset, AssetModerationDecision, Event, EventResourceKind};
 use crate::transport::{Attempt, AttemptBody, Exchange, ResponseBody};
 use crate::{Error, Result, ServerClient, ServerClientBuilder};
 use bytes::Bytes;
@@ -664,9 +664,10 @@ impl MockServerClient {
     }
     /// Appends `event` to the in-memory events feed and returns it. An empty ID or project ID,
     /// or a zero creation time, is filled in, and an event without an actor is the mock API
-    /// key's (`api-key` with the ID [`MOCK_API_KEY_ID`]); an event about an asset takes that asset's next
-    /// `asset_sequence` like the API's (any given one is ignored; events without an `asset_id`
-    /// have none). `events().list` returns it to cursors taken
+    /// key's (`api-key` with the ID [`MOCK_API_KEY_ID`]); an event about an asset (a `resource` such as
+    /// [`EventResource::asset`](crate::models::EventResource::asset)) takes that asset's next `resource.sequence` like the API's (any
+    /// given one is ignored); other resources are kept as given, and an event with no
+    /// `resource` is about none. `events().list` returns it to cursors taken
     /// before it was added.
     ///
     /// # Panics
@@ -687,10 +688,13 @@ impl MockServerClient {
             if event.actor.actor_type.as_str().is_empty() {
                 event.actor = Actor::new(ActorType::ApiKey, Some(MOCK_API_KEY_ID.to_owned()));
             }
-            event.asset_sequence = event
-                .asset_id
-                .as_deref()
-                .map(|id| backend.next_asset_sequence(id));
+            if let Some(resource) = event
+                .resource
+                .as_mut()
+                .filter(|resource| resource.kind == EventResourceKind::Asset)
+            {
+                resource.sequence = backend.next_asset_sequence(&resource.id);
+            }
             let stored = serde_json::to_value(&event).expect("serializable event");
             backend.storage.events.push(stored);
             event

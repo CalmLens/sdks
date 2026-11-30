@@ -73,7 +73,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -198,7 +198,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -336,7 +336,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -452,7 +452,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -588,7 +588,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -715,7 +715,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -822,7 +822,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -911,7 +911,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -998,7 +998,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -1089,7 +1089,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -1180,7 +1180,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -1273,7 +1273,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -1359,7 +1359,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -1440,7 +1440,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -1517,7 +1517,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -1594,7 +1594,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -1671,7 +1671,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -1753,7 +1753,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -1939,7 +1939,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -2021,7 +2021,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -2103,7 +2103,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -2319,7 +2319,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -2401,7 +2401,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -2485,7 +2485,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -2605,7 +2605,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -2698,7 +2698,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -2933,7 +2933,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -3050,7 +3050,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -3138,7 +3138,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     }
   },
   {
@@ -5874,7 +5874,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -6281,7 +6281,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -6688,7 +6688,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -7095,7 +7095,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -7502,7 +7502,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -7909,7 +7909,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -8316,7 +8316,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -8723,7 +8723,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -9130,7 +9130,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -9537,7 +9537,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -9944,7 +9944,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -10351,7 +10351,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -10758,7 +10758,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -11165,7 +11165,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -11621,7 +11621,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -12048,7 +12048,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -12475,7 +12475,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -12902,7 +12902,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -13329,7 +13329,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -13756,7 +13756,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -14183,7 +14183,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -14610,7 +14610,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -15037,7 +15037,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -15464,7 +15464,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -15891,7 +15891,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -16318,7 +16318,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -16745,7 +16745,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -17191,7 +17191,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -17637,7 +17637,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -18083,7 +18083,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -18529,7 +18529,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -18975,7 +18975,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -19421,7 +19421,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -19867,7 +19867,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -20313,7 +20313,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -20759,7 +20759,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -21205,7 +21205,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -21651,7 +21651,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -22097,7 +22097,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -22543,7 +22543,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -23009,7 +23009,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -23475,7 +23475,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -23941,7 +23941,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -24407,7 +24407,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -24873,7 +24873,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -25339,7 +25339,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -25805,7 +25805,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -26271,7 +26271,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -26737,7 +26737,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -27203,7 +27203,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -27669,7 +27669,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -28135,7 +28135,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -28601,7 +28601,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -29018,7 +29018,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -29443,7 +29443,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -29868,7 +29868,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -30293,7 +30293,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -30718,7 +30718,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -31143,7 +31143,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -31568,7 +31568,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -31993,7 +31993,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -32418,7 +32418,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -32843,7 +32843,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -33268,7 +33268,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -33693,7 +33693,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -34118,7 +34118,7 @@
                 "averageColor": "example"
               }
             },
-            "eventSequence": 1
+            "sequence": 1
           },
           "score": 1.5,
           "matchedFields": [
@@ -34539,7 +34539,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -34956,7 +34956,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -35373,7 +35373,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -35790,7 +35790,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -36207,7 +36207,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -36624,7 +36624,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -37041,7 +37041,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -37458,7 +37458,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -37875,7 +37875,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -38292,7 +38292,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -38709,7 +38709,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -39126,7 +39126,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -39543,7 +39543,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -39959,7 +39959,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -40375,7 +40375,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -40791,7 +40791,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -41207,7 +41207,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -41623,7 +41623,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -42039,7 +42039,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -42455,7 +42455,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -42871,7 +42871,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -43287,7 +43287,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -43703,7 +43703,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -44119,7 +44119,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -44535,7 +44535,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -44951,7 +44951,7 @@
               "averageColor": "example"
             }
           },
-          "eventSequence": 1
+          "sequence": 1
         }
       ],
       "nextCursor": "example",
@@ -45362,7 +45362,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -45769,7 +45769,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -46176,7 +46176,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -46583,7 +46583,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -46990,7 +46990,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -47397,7 +47397,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -47804,7 +47804,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -48211,7 +48211,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -48618,7 +48618,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -49025,7 +49025,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -49432,7 +49432,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -49839,7 +49839,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -50246,7 +50246,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -50658,7 +50658,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -51070,7 +51070,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -51482,7 +51482,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -51894,7 +51894,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -52306,7 +52306,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -52718,7 +52718,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -53130,7 +53130,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -53542,7 +53542,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -53954,7 +53954,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -54366,7 +54366,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -54778,7 +54778,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -55190,7 +55190,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -55602,7 +55602,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -56659,7 +56659,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -57066,7 +57066,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -57473,7 +57473,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -57880,7 +57880,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -58287,7 +58287,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -58694,7 +58694,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -59101,7 +59101,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -59508,7 +59508,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -59915,7 +59915,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -60322,7 +60322,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -60729,7 +60729,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -61136,7 +61136,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -61543,7 +61543,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -61955,7 +61955,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -62367,7 +62367,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -62779,7 +62779,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -63191,7 +63191,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -63603,7 +63603,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -64015,7 +64015,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -64427,7 +64427,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -64839,7 +64839,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -65251,7 +65251,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -65663,7 +65663,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -66075,7 +66075,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -66487,7 +66487,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -66899,7 +66899,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -67378,7 +67378,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -67785,7 +67785,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -68192,7 +68192,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -68599,7 +68599,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -69006,7 +69006,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -69413,7 +69413,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -69820,7 +69820,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -70227,7 +70227,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -70634,7 +70634,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -71041,7 +71041,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -71448,7 +71448,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -71855,7 +71855,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -72262,7 +72262,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -72672,7 +72672,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -73082,7 +73082,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -73492,7 +73492,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -73902,7 +73902,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -74312,7 +74312,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -74722,7 +74722,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -75132,7 +75132,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -75542,7 +75542,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -75952,7 +75952,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -76362,7 +76362,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -76772,7 +76772,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -77182,7 +77182,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -77592,7 +77592,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -78036,7 +78036,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -78452,7 +78452,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -78868,7 +78868,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -79284,7 +79284,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -79700,7 +79700,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -80116,7 +80116,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -80532,7 +80532,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -80948,7 +80948,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -81364,7 +81364,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -81780,7 +81780,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -82196,7 +82196,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -82612,7 +82612,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -83028,7 +83028,7 @@
           "averageColor": "example"
         }
       },
-      "eventSequence": 1
+      "sequence": 1
     },
     "fullModel": true
   },
@@ -95241,8 +95241,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "asset",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95288,8 +95291,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95335,8 +95341,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95382,8 +95391,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "asset",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95429,8 +95441,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95476,8 +95491,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95523,8 +95541,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "asset",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95570,8 +95591,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95617,8 +95641,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95664,8 +95691,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "asset",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95711,8 +95741,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95758,8 +95791,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95805,8 +95841,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "asset",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95852,8 +95891,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95899,8 +95941,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95946,8 +95991,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "asset",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -95993,8 +96041,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96040,8 +96091,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96087,8 +96141,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "asset",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96134,8 +96191,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96181,8 +96241,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96228,8 +96291,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "asset",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96275,8 +96341,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96322,8 +96391,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96369,8 +96441,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "asset",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96416,8 +96491,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96463,8 +96541,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96510,8 +96591,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "asset",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96557,8 +96641,11 @@
           "severity": "low",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -96604,8 +96691,11 @@
           "severity": "high",
           "title": "example",
           "description": "example",
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "assetSequence": 1,
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "sequence": 1
+          },
           "facts": [
             {
               "key": "asset-name",
@@ -97322,7 +97412,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -97405,7 +97495,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "assetId",
@@ -97845,7 +97935,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -97950,7 +98040,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "externalUrl",
@@ -98052,7 +98142,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "name",
@@ -98155,7 +98245,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "description",
@@ -98258,7 +98348,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -98361,7 +98451,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -98466,7 +98556,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "metadata",
@@ -98573,7 +98663,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "tags",
@@ -98676,7 +98766,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "externalId",
@@ -98779,7 +98869,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "folderId",
@@ -98882,7 +98972,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "authorId",
@@ -98999,7 +99089,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "context",
@@ -99102,7 +99192,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "uploadPresetId",
@@ -99247,7 +99337,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "processingOptions",
@@ -99340,7 +99430,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -99464,7 +99554,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "externalUrl",
@@ -99584,7 +99674,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "name",
@@ -99706,7 +99796,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "description",
@@ -99828,7 +99918,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -99950,7 +100040,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -100086,7 +100176,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "metadata",
@@ -100212,7 +100302,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "tags",
@@ -100334,7 +100424,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "externalId",
@@ -100456,7 +100546,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "folderId",
@@ -100576,7 +100666,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "authorId",
@@ -100687,7 +100777,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "context",
@@ -100809,7 +100899,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "uploadPresetId",
@@ -100973,7 +101063,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "processingOptions",
@@ -101060,7 +101150,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -101204,7 +101294,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "externalUrl",
@@ -101344,7 +101434,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "name",
@@ -101486,7 +101576,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "description",
@@ -101628,7 +101718,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -101770,7 +101860,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -101926,7 +102016,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "metadata",
@@ -102072,7 +102162,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "tags",
@@ -102214,7 +102304,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "externalId",
@@ -102356,7 +102446,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "folderId",
@@ -102496,7 +102586,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "authorId",
@@ -102601,7 +102691,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "context",
@@ -102743,7 +102833,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "uploadPresetId",
@@ -102927,7 +103017,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "processingOptions",
@@ -103014,7 +103104,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -103115,7 +103205,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -103214,7 +103304,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -103313,7 +103403,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -103412,7 +103502,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -103511,7 +103601,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "score": 0.85,
           "matchedFields": [
@@ -103600,7 +103690,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -103693,7 +103783,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -103784,7 +103874,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -103877,7 +103967,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -103968,7 +104058,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -104055,7 +104145,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -104147,7 +104237,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -104239,7 +104329,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -104331,7 +104421,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -104421,7 +104511,7 @@
           "metadata": [],
           "tags": [],
           "visibility": "public",
-          "eventSequence": 0
+          "sequence": 0
         }
       ],
       "hasMore": false,
@@ -104506,7 +104596,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -104589,7 +104679,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "externalId",
@@ -104714,7 +104804,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -104802,7 +104892,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "assetId",
@@ -104890,7 +104980,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "name",
@@ -104976,7 +105066,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "description",
@@ -105064,7 +105154,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "externalId",
@@ -105152,7 +105242,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "externalUrl",
@@ -105254,7 +105344,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "metadata",
@@ -105344,7 +105434,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "tags",
@@ -105432,7 +105522,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -105520,7 +105610,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "visibility",
@@ -105885,7 +105975,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -105968,7 +106058,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "assetId",
@@ -106054,7 +106144,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -106144,7 +106234,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "assetId",
@@ -106232,7 +106322,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "decision",
@@ -106318,7 +106408,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "note",
@@ -106406,7 +106496,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "confirmPurge",
@@ -106567,7 +106657,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -106650,7 +106740,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "assetId",
@@ -106770,7 +106860,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -106857,7 +106947,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "assetId",
@@ -106941,7 +107031,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "folderId",
@@ -107156,7 +107246,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "minimal": true,
@@ -107248,7 +107338,7 @@
       "metadata": [],
       "tags": [],
       "visibility": "public",
-      "eventSequence": 0
+      "sequence": 0
     },
     "inputContract": {
       "field": "assetId",

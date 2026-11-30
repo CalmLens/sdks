@@ -123,40 +123,42 @@ class StatefulMockTest {
     return mock.client().events().list(EventListParams.builder().setCursor(cursor).setPageSize(100).build()).getItems();
   }
 
-  @Test void everyAssetTheMockReturnsHasTheAssetSequenceOfItsLatestEvent() {
+  @Test void everyAssetTheMockReturnsHasTheSequenceOfItsLatestEvent() {
     List<Long> moderated = new java.util.ArrayList<>();
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic().moderate(input -> {
-      moderated.add(input.asset().getEventSequence());
+      moderated.add(input.asset().getSequence());
       return MockDecision.of("pending");
     }));
     String start = mock.client().events().list().getNextCursor();
     // asset.uploaded only: processing hasn't settled.
     Asset uploaded = mock.client().assets().create(kept("photo.png").build());
-    assertEquals(1, uploaded.getEventSequence());
+    assertEquals(1, uploaded.getSequence());
     // moderate sees the asset before its asset.uploaded event.
     assertEquals(List.of(0L), moderated);
     // asset.classified and asset.allowed follow.
     Asset processed = mock.completeProcessing(uploaded.getId(), MockDecision.of("allowed"));
-    assertEquals(3L, eventsAfter(mock, start).get(2).getAssetSequence().orElseThrow());
-    assertEquals(3, processed.getEventSequence());
+    assertEquals(3L, eventsAfter(mock, start).get(2).getResource().orElseThrow().getSequence());
+    assertEquals(3, processed.getSequence());
     Asset decided = mock.decide(uploaded.getId(), Outcome.BLOCKED);
     Event decision = eventsAfter(mock, start).get(3);
     assertSame(EventType.ASSET_BLOCKED, decision.getType());
-    assertEquals(4L, decision.getAssetSequence().orElseThrow());
-    assertEquals(4, decided.getEventSequence());
-    assertEquals(4, mock.client().assets().retrieve(uploaded.getId()).getEventSequence());
-    assertEquals(List.of(4L), mock.client().assets().list().getItems().stream().map(Asset::getEventSequence).toList());
+    assertEquals(EventResourceKind.ASSET, decision.getResource().orElseThrow().getKind());
+    assertEquals(uploaded.getId(), decision.getResource().orElseThrow().getId());
+    assertEquals(4L, decision.getResource().orElseThrow().getSequence());
+    assertEquals(4, decided.getSequence());
+    assertEquals(4, mock.client().assets().retrieve(uploaded.getId()).getSequence());
+    assertEquals(List.of(4L), mock.client().assets().list().getItems().stream().map(Asset::getSequence).toList());
     // The mock keeps the sequence itself: stored assets never hold it.
-    mock.withStorage(storage -> assertFalse(storage.assets.get(uploaded.getId()).has("eventSequence")));
+    mock.withStorage(storage -> assertFalse(storage.assets.get(uploaded.getId()).has("sequence")));
 
     // An enqueued event carries no asset state, but takes the asset's next number.
     Event queued = mock.enqueueEvent("asset.review-requested", uploaded.getId());
-    assertEquals(5L, queued.getAssetSequence().orElseThrow());
+    assertEquals(5L, queued.getResource().orElseThrow().getSequence());
     assertFalse(queued.getRawJsonObject().has("asset"));
     mock.clearRequests();
     Asset retrieved = mock.client().events().retrieveAsset(queued).orElseThrow();
     assertEquals(uploaded.getId(), retrieved.getId());
-    assertEquals(5, retrieved.getEventSequence());
+    assertEquals(5, retrieved.getSequence());
     assertEquals(List.of("/assets/" + uploaded.getId()), mock.requests().stream().map(MockCalmLensServerClient.Request::path).toList());
     // A webhook delivery of the same event reaches the same asset.
     assertEquals(uploaded.getId(), mock.client().events().retrieveAsset(CalmLensServerClient.toWebhookEventPayload(queued)).orElseThrow().getId());
@@ -164,10 +166,17 @@ class StatefulMockTest {
 
   @Test void retrieveAssetIsEmptyForAnEventNotAboutAnAssetAndSendsNothing() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
-    Event event = mock.enqueueEvent("api-key.created", null);
+    Event event = mock.enqueueEvent("usage.uploads-paused", null);
+    assertTrue(event.getRawJsonObject().get("resource").isJsonNull());
+    // An event about another kind of resource, such as a membership, has no asset either.
+    JsonObject json = event.getRawJsonObject().deepCopy();
+    json.add("resource", JsonParser.parseString("{\"kind\":\"member\",\"id\":\"mem_1\",\"sequence\":2}"));
+    Event member = com.calmlens.internal.Json.GSON.fromJson(json, Event.class);
     mock.clearRequests();
     assertEquals(Optional.empty(), mock.client().events().retrieveAsset(event));
     assertEquals(Optional.empty(), mock.client().events().retrieveAsset(CalmLensServerClient.toWebhookEventPayload(event)));
+    assertEquals(Optional.empty(), mock.client().events().retrieveAsset(member));
+    assertEquals(Optional.empty(), mock.client().events().retrieveAsset(CalmLensServerClient.toWebhookEventPayload(member)));
     assertEquals(List.of(), mock.requests());
   }
 
@@ -397,7 +406,7 @@ class StatefulMockTest {
     mock.client().assets().delete(first.getId());
     List<String> seen = new java.util.ArrayList<>();
     for (EventsPage page : mock.client().events().pages(uploads.setCursor(start).build()))
-      page.getItems().forEach(event -> seen.add(event.getType().getValue() + " " + event.getAssetId().orElseThrow()));
+      page.getItems().forEach(event -> seen.add(event.getType().getValue() + " " + event.getResource().orElseThrow().getId()));
     assertEquals(List.of("asset.uploaded " + first.getId(), "asset.uploaded " + second.getId(), "asset.deleted " + first.getId()), seen);
 
     MockApi api = new MockApi("project-1", "https://api.calmlens.com/v1", "https://cdn.calmlens.com/v1", deterministic());

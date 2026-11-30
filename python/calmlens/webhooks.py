@@ -22,7 +22,7 @@ __all__ = [
     "WEBHOOK_DELIVERY_HEADER", "WEBHOOK_TIMESTAMP_HEADER", "WEBHOOK_SIGNATURE_HEADER",
     "WEBHOOK_SIGNATURE_TOLERANCE_SECONDS", "to_webhook_event_payload", "create_webhook_signature_header",
     "create_webhook_headers", "verify_webhook_signature", "parse_webhook_event", "is_test_webhook_event",
-    "is_newer_asset_event", "get_event_fact", "get_event_facts",
+    "is_newer_event", "get_event_fact", "get_event_facts",
 ]
 
 WEBHOOK_DELIVERY_HEADER = "x-calmlens-delivery"
@@ -70,8 +70,7 @@ def to_webhook_event_payload(event: Event | Mapping[str, Any]) -> dict[str, Any]
         "severity": event["severity"],
         "title": event["title"],
         "description": event.get("description"),
-        "assetId": event.get("assetId"),
-        "assetSequence": event.get("assetSequence"),
+        "resource": event.get("resource"),
         "facts": event["facts"],
         "createdAt": event["createdAt"],
     })
@@ -204,8 +203,12 @@ def _optional(data: Mapping[str, object], key: str, nullable: bool) -> bool:
     return key not in data or (nullable and data[key] is None) or isinstance(data[key], str)
 
 
-def _optional_number(data: Mapping[str, object], key: str) -> bool:
-    return key not in data or data[key] is None or _is_number(data[key])
+def _optional_resource(data: Mapping[str, object]) -> bool:
+    """``resource`` absent, null, or an object with a string ``kind`` and ``id`` and a numeric
+    ``sequence``; a kind added later still parses."""
+    resource = data.get("resource")
+    return resource is None or (isinstance(resource, dict) and isinstance(resource.get("kind"), str)
+                                and isinstance(resource.get("id"), str) and _is_number(resource.get("sequence")))
 
 
 def _is_webhook_event(value: object) -> bool:
@@ -217,8 +220,7 @@ def _is_webhook_event(value: object) -> bool:
         return False
     facts = value.get("facts", [])
     return (_optional(value, "severity", False) and _optional(value, "title", False)
-            and _optional(value, "description", True) and _optional(value, "assetId", True)
-            and _optional_number(value, "assetSequence")
+            and _optional(value, "description", True) and _optional_resource(value)
             and isinstance(facts, list)
             and all(isinstance(fact, dict) and isinstance(fact.get("key"), str) and "value" in fact
                     and _optional(fact, "url", False) for fact in facts))
@@ -255,11 +257,14 @@ def is_test_webhook_event(event: CalmLensObject | Mapping[str, Any]) -> bool:
         isinstance(fact, Mapping) and fact.get("key") == "test" and fact.get("value") is True for fact in facts)
 
 
-def is_newer_asset_event(event: CalmLensObject | Mapping[str, Any], last_sequence: int | None) -> bool:
-    """Whether to apply ``event`` after ``last_sequence``, the highest ``assetSequence`` you have
-    applied for its asset (``None`` when none). Deliveries can arrive out of order: an event about
-    an asset is newer only with a higher ``assetSequence``, so a retried or repeated delivery of an
-    earlier one returns False. Events that aren't about an asset have no sequence and are always
-    new. Store the highest ``assetSequence`` applied per ``assetId`` and ignore lower ones."""
-    sequence = _wire(event).get("assetSequence")
-    return sequence is None or last_sequence is None or sequence > last_sequence
+def is_newer_event(event: CalmLensObject | Mapping[str, Any], last_sequence: int | None) -> bool:
+    """Whether to apply ``event`` after ``last_sequence``, the highest ``resource.sequence`` you
+    have applied for its resource (``None`` when none). Deliveries can arrive out of order: an
+    event about a resource is newer only with a higher sequence, so a retried or repeated delivery
+    of an earlier one returns False. Events about no resource have no sequence and are always new.
+    Store the event's ``resource.sequence`` per ``resource.id`` once you have applied it."""
+    resource = _wire(event).get("resource")
+    if not isinstance(resource, Mapping) or last_sequence is None:
+        return True
+    sequence: int = resource["sequence"]
+    return sequence > last_sequence

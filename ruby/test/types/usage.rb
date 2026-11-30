@@ -168,9 +168,11 @@ client.events.list(cursor: cursor).auto_paging_each do |event|
     event.facts.select { |fact| fact.key == 'flagged-categories' }.map(&:value)
   end
   current = client.events.retrieve_asset(event)
-  current.event_sequence >= (event.asset_sequence || 0) if current
+  current.sequence >= (event.resource&.sequence || 0) if current
+  [event.resource&.kind, event.resource&.id] if event.newer_than?(nil) && CalmLens.newer_event?(event, 3)
 end
-retrieved = client.events.retrieve_asset({ 'assetId' => 'asset-1' }, request_options: { max_retries: 0 })
+about_asset = { 'resource' => { 'kind' => 'asset', 'id' => 'asset-1', 'sequence' => 1 } }
+retrieved = client.events.retrieve_asset(about_asset, request_options: { max_retries: 0 })
 retrieved.classification.moderation.decision if retrieved
 custom_call = client.request('GET', '/projects/project/assets', query: { pageSize: 1 }, request_options: { max_retries: 0 })
 
@@ -206,10 +208,7 @@ mock.fail_requests('timeout', operation: 'assets.list').clear_failures
 mock.serve_url('https://example.com/photo', content: 'bytes', type: 'image/png')
 mock_key_id = CalmLens::MockServerClient::API_KEY_ID
 mock.enqueue_event(type: 'asset.allowed', asset_id: 'asset-1',
-                   actor: { type: 'automated', id: nil }, facts: [{ key: 'asset-name', value: 'beach.jpg' }],
-                   asset: { id: 'asset-1', upload: { status: 'completed' },
-                            classification: { status: 'completed', moderation: { decision: 'allowed' } },
-                            content: { status: 'removed' } })
+                   actor: { type: 'automated', id: nil }, facts: [{ key: 'asset-name', value: 'beach.jpg' }])
 mock.state.assets.each_value { |item| item['classification'] }
 mock.enqueue(status: 503, body: { code: 'server/unavailable' }).requests.map(&:path)
 answered = mock.clear_requests.requests.map(&:status)

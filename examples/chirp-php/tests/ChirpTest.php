@@ -140,7 +140,7 @@ final class ChirpTest extends TestCase
         $post = $this->onlyPost();
         $this->mock->completeProcessing($post['image']['assetId'], $outcome);
         $type = $outcome === 'failed' ? 'asset.failed' : "asset.$outcome";
-        self::assertSame(204, $this->deliver(['id' => "delivery-$outcome", 'type' => $type, 'assetId' => $post['image']['assetId'], 'facts' => []])->status);
+        self::assertSame(204, $this->deliver(['id' => "delivery-$outcome", 'type' => $type, 'resource' => ['kind' => 'asset', 'id' => $post['image']['assetId'], 'sequence' => 1], 'facts' => []])->status);
         return $this->onlyPost();
     }
 
@@ -297,7 +297,7 @@ final class ChirpTest extends TestCase
         $post = $this->onlyPost();
         $assetId = $post['image']['assetId'];
         $this->mock->completeProcessing($assetId, MockDecision::of('blocked')->flag('violence', 0.97)->notEvaluated('sexual'));
-        $this->deliver(['id' => 'd-1', 'type' => 'asset.blocked', 'assetId' => $assetId, 'facts' => []]);
+        $this->deliver(['id' => 'd-1', 'type' => 'asset.blocked', 'resource' => ['kind' => 'asset', 'id' => $assetId, 'sequence' => 1], 'facts' => []]);
         self::assertStringContainsString('class="notice" role="status" data-categories="violence"', $this->request('GET', '/')->body);
     }
 
@@ -320,7 +320,7 @@ final class ChirpTest extends TestCase
         $this->request('POST', '/posts', ['text' => 'Look'], $this->image());
         $post = $this->onlyPost();
         $assetId = $post['image']['assetId'];
-        $event = ['id' => 'delivery-1', 'type' => 'asset.allowed', 'createdAt' => $this->time, 'projectId' => 'project-1', 'assetId' => $assetId, 'facts' => []];
+        $event = ['id' => 'delivery-1', 'type' => 'asset.allowed', 'createdAt' => $this->time, 'projectId' => 'project-1', 'resource' => ['kind' => 'asset', 'id' => $assetId, 'sequence' => 1], 'facts' => []];
         $body = json_encode($event);
         $timestamp = (string) time();
         $signature = CalmLensWebhooks::signatureHeader($body, $timestamp, self::SECRET);
@@ -333,7 +333,7 @@ final class ChirpTest extends TestCase
         self::assertSame('pending', $this->onlyPost()['image']['status']);
 
         // A test send changes nothing.
-        $this->deliver(['id' => 'test', 'type' => 'asset.allowed', 'assetId' => $assetId, 'facts' => [['key' => 'test', 'value' => true]]]);
+        $this->deliver(['id' => 'test', 'type' => 'asset.allowed', 'resource' => ['kind' => 'asset', 'id' => $assetId, 'sequence' => 1], 'facts' => [['key' => 'test', 'value' => true]]]);
         self::assertSame('pending', $this->onlyPost()['image']['status']);
 
         // Another project's delivery is refused.
@@ -357,15 +357,15 @@ final class ChirpTest extends TestCase
         $this->request('POST', '/posts', ['text' => 'Look'], $this->image());
         $assetId = $this->onlyPost()['image']['assetId'];
         $this->mock->completeProcessing($assetId, 'allowed');
-        $this->deliver(['id' => 'delivery-1', 'type' => 'asset.allowed', 'assetId' => $assetId, 'facts' => []]);
+        $this->deliver(['id' => 'delivery-1', 'type' => 'asset.allowed', 'resource' => ['kind' => 'asset', 'id' => $assetId, 'sequence' => 1], 'facts' => []]);
         // A reviewer blocks it later.
         $this->mock->decide($assetId, 'blocked');
-        $this->deliver(['id' => 'delivery-1', 'type' => 'asset.allowed', 'assetId' => $assetId, 'facts' => []]);
+        $this->deliver(['id' => 'delivery-1', 'type' => 'asset.allowed', 'resource' => ['kind' => 'asset', 'id' => $assetId, 'sequence' => 1], 'facts' => []]);
         self::assertSame('allowed', $this->onlyPost()['image']['status']);
 
         // An asset whose externalId names another post never changes this one.
         $this->mock->assets[$assetId]['externalId'] = 'post-0000000000000000';
-        $this->deliver(['id' => 'delivery-2', 'type' => 'asset.blocked', 'assetId' => $assetId, 'facts' => []]);
+        $this->deliver(['id' => 'delivery-2', 'type' => 'asset.blocked', 'resource' => ['kind' => 'asset', 'id' => $assetId, 'sequence' => 1], 'facts' => []]);
         self::assertSame('allowed', $this->onlyPost()['image']['status']);
     }
 
@@ -376,7 +376,7 @@ final class ChirpTest extends TestCase
         $assetId = $this->onlyPost()['image']['assetId'];
         $this->mock->completeProcessing($assetId, 'blocked');
         $this->mock->enqueueJson(['code' => 'server/unavailable', 'message' => 'Try again'], 503);
-        $event = ['id' => 'delivery-1', 'type' => 'asset.blocked', 'assetId' => $assetId, 'facts' => []];
+        $event = ['id' => 'delivery-1', 'type' => 'asset.blocked', 'resource' => ['kind' => 'asset', 'id' => $assetId, 'sequence' => 1], 'facts' => []];
         self::assertSame(503, $this->deliver($event)->status);
         self::assertSame(204, $this->deliver($event)->status);
         self::assertSame('blocked', $this->onlyPost()['image']['status']);

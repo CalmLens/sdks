@@ -24,7 +24,7 @@ use axum::{middleware, Form, Router};
 use calmlens::models::{
     Actor, ActorType, Asset, AssetClassificationStatus, AssetContentStatus,
     AssetModerationDecision, AssetPage, AssetReview, AssetSearchResponse, ClassificationCategory,
-    EventFact, Folder, MetadataItem, WebhookEventPayload,
+    EventFact, EventResource, EventResourceKind, Folder, MetadataItem, WebhookEventPayload,
 };
 use calmlens::ErrorCode;
 use serde::de::DeserializeOwned;
@@ -572,7 +572,12 @@ impl AppState {
         }
         let (Some(label), Some(asset_id)) = (
             event_label(event_type),
-            payload.asset_id.as_deref().filter(|id| valid_id(id)),
+            payload
+                .resource
+                .as_ref()
+                .filter(|resource| resource.kind == EventResourceKind::Asset)
+                .map(|resource| resource.id.as_str())
+                .filter(|id| valid_id(id)),
         ) else {
             return Ok(EventOutcome::Ignored);
         };
@@ -638,7 +643,7 @@ impl AppState {
         payload.event_type = "asset.blocked".into();
         payload.project_id = self.library.project_id().into();
         payload.actor = Some(Actor::new(ActorType::User, Some("demo-reviewer".into())));
-        payload.asset_id = Some(asset_id.into());
+        payload.resource = Some(EventResource::new(EventResourceKind::Asset, asset_id, 1));
         payload.facts = vec![fact("note", "Simulated portal decision")];
         self.apply_event(&payload, None).await?;
         let folder = self.library.retrieve(asset_id).await?.folder_id;

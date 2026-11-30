@@ -374,7 +374,7 @@ module CalmLens
   class Event
     # Whether the event is a test send from the portal or CLI.
     def test?: () -> bool
-    # Whether to apply this event after `last_sequence`, the highest `asset_sequence` applied for its asset.
+    # Whether to apply this event after `last_sequence`, the highest `resource.sequence` applied for its resource.
     def newer_than?: (Integer? last_sequence) -> bool
   end
 
@@ -425,7 +425,7 @@ module CalmLens
     def self.parse_event: (payload: String, secret: String, ?signature: String?, ?timestamp: String?, ?headers: webhook_headers?,
                            ?tolerance_seconds: Integer, ?now: number) -> Event
     def self.test_event?: (Event | Hash[String, untyped] event) -> bool
-    def self.newer_asset_event?: (Event | Hash[String, untyped] event, Integer? last_sequence) -> bool
+    def self.newer_event?: (Event | Hash[String, untyped] event, Integer? last_sequence) -> bool
   # The value of an event's fact by key (the first, when the event repeats it), or nil without one.
   def self.get_event_fact: (Event | Hash[String, untyped] event, String key) -> event_fact_value
   # An event's facts as values by key; a repeated key keeps its first value.
@@ -447,7 +447,7 @@ module CalmLens
   def self.parse_webhook_event: (payload: String, secret: String, ?signature: String?, ?timestamp: String?,
                                  ?headers: webhook_headers?, ?tolerance_seconds: Integer, ?now: number) -> Event
   def self.test_webhook_event?: (Event | Hash[String, untyped] event) -> bool
-  def self.newer_asset_event?: (Event | Hash[String, untyped] event, Integer? last_sequence) -> bool
+  def self.newer_event?: (Event | Hash[String, untyped] event, Integer? last_sequence) -> bool
   # The value of an event's fact by key (the first, when the event repeats it), or nil without one.
   def self.get_event_fact: (Event | Hash[String, untyped] event, String key) -> event_fact_value
   # An event's facts as values by key; a repeated key keeps its first value.

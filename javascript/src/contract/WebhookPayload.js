@@ -777,6 +777,7 @@ const PROJECT_MEMBER_JOINED = defineEventType({
 	severity: "low",
 	notify: true,
 	permission: "members:read",
+	resource: "member",
 	fields: {
 		memberUserId: field(() => idField("user"), {
 			label: msg("Member ID"),
@@ -1191,6 +1192,7 @@ const PROJECT_MEMBER_REMOVED = defineEventType({
 	severity: "low",
 	notify: true,
 	permission: "members:read",
+	resource: "member",
 	fields: {
 		memberUserId: memberUserIdField,
 		memberName: memberNameField,
@@ -1215,6 +1217,7 @@ const PROJECT_MEMBER_LEFT = defineEventType({
 	severity: "low",
 	notify: true,
 	permission: "members:read",
+	resource: "member",
 	fields: {
 		memberUserId: memberUserIdField,
 		memberName: memberNameField,
@@ -1239,6 +1242,7 @@ const PROJECT_MEMBER_ROLE_CHANGED = defineEventType({
 	severity: "low",
 	notify: true,
 	permission: "members:read",
+	resource: "member",
 	fields: {
 		memberUserId: memberUserIdField,
 		memberName: memberNameField,
@@ -1358,6 +1362,7 @@ const API_KEY_CREATED = defineEventType({
 	severity: "low",
 	notify: false,
 	permission: "api-keys:read",
+	resource: "api-key",
 	fields: {
 		keyId: field(() => idField("key"), {
 			label: msg("Key ID"),
@@ -1399,6 +1404,7 @@ const API_KEY_REVOKED = defineEventType({
 	severity: "low",
 	notify: false,
 	permission: "api-keys:read",
+	resource: "api-key",
 	fields: {
 		keyId: field(() => idField("key"), {
 			label: msg("Key ID"),
@@ -1433,6 +1439,7 @@ const API_KEY_DELETED = defineEventType({
 	severity: "low",
 	notify: false,
 	permission: "api-keys:read",
+	resource: "api-key",
 	fields: {
 		keyId: field(() => idField("key"), {
 			label: msg("Key ID"),
@@ -1601,6 +1608,15 @@ const EVENT_FACT_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.strictObject({
 	url: factUrl
 }));
 const EVENT_FACTS_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.array(EVENT_FACT_SCHEMA));
+/** Whether events of this type are about one asset, which their `resourceId` names. */
+const isAssetEventType = (type) => type.startsWith("asset.");
+const EVENT_RESOURCE_KIND_SCHEMA = zod.enum([
+	"asset",
+	"member",
+	"api-key"
+]);
+/** The kind of resource events of `type` are about, or `null` for events about none. */
+const getEventResourceKind = (type) => isAssetEventType(type) ? "asset" : EVENT_TYPE_INFO[type].resource ?? null;
 // packages/shared/src/Event.ts
 const buildEventFields = () => ({
 	id: primaryIdField("evt").describe("Unique event ID"),
@@ -1611,8 +1627,8 @@ const buildEventFields = () => ({
 	severity: EVENT_SEVERITY_SCHEMA.describe("Default severity of the event type"),
 	title: saneStringField().describe("Short human-readable summary"),
 	description: saneStringField({ type: "large" }).nullish().describe("Longer human-readable explanation"),
-	assetId: idField("asset").nullish().describe("ID of the asset the event is about, for asset events"),
-	assetSequence: zod.number().int().positive().nullish().describe("The event's place among the events about its asset: it increases with each later event about the same asset. Deliveries can arrive out of order, so store the highest `assetSequence` you have processed for each asset and ignore an event with a lower one. Null for events that aren't about an asset."),
+	resourceId: saneStringField().nullish(),
+	resourceSequence: zod.number().int().positive().nullish(),
 	facts: EVENT_FACTS_SCHEMA.describe("Registered event facts. See [Event facts](/docs/api/events#event-facts)."),
 	notify: zod.boolean().nullish().describe("Whether the event triggers in-app notifications"),
 	createdAt: createdAtField().describe("When the event was created, in milliseconds since the Unix epoch"),
@@ -1621,15 +1637,46 @@ const buildEventFields = () => ({
 });
 let eventFields;
 const getEventFields = () => eventFields ??= buildEventFields();
-/** Fields only the portal uses: who caused the event and its in-app notification state. */
-const PORTAL_EVENT_FIELD_KEYS = [
+/**
+* Fields the API doesn't send as stored: the portal's own (who caused the event and its in-app
+* notification state), and the resource columns, sent as `resource`.
+*/
+const UNPUBLISHED_EVENT_FIELD_KEYS = [
 	"userId",
 	"notify",
 	"updatedAt",
-	"readAt"
+	"readAt",
+	"resourceId",
+	"resourceSequence"
 ];
+const EVENT_RESOURCE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.strictObject({
+	kind: EVENT_RESOURCE_KIND_SCHEMA.describe("What the event is about: `asset`, `member` (a membership of the project) or `api-key`"),
+	id: saneStringField().describe("ID of the asset, membership or API key. A member who leaves and joins again has a new membership, with a new ID."),
+	sequence: zod.number().int().positive().describe("The event's place among the events about this resource: it increases with each later event about the same resource. Deliveries can arrive out of order, so store the highest `sequence` you have processed for each resource and ignore an event with a lower one. A retrieved asset's `sequence` is its latest event's.")
+}).meta(metaStore([docPropertyInfo({
+	description: "The resource an event is about, and the event's place in its sequence",
+	namedType: "EventResource"
+})])));
+const buildPublicEventFields = () => {
+	const { facts, createdAt, ...rest } = Object.fromEntries(Object.entries(getEventFields()).filter(([key]) => !UNPUBLISHED_EVENT_FIELD_KEYS.includes(key)));
+	return {
+		...rest,
+		resource: EVENT_RESOURCE_SCHEMA.nullable().describe("The resource the event is about and the event's place in its sequence; null for events about none"),
+		facts,
+		createdAt
+	};
+};
 let publicEventFields;
-const getPublicEventFields = () => publicEventFields ??= Object.fromEntries(Object.entries(getEventFields()).filter(([key]) => !PORTAL_EVENT_FIELD_KEYS.includes(key)));
+const getPublicEventFields = () => publicEventFields ??= buildPublicEventFields();
+/** The resource a stored event is about, as the API sends it (`resource`). */
+const getEventResource = (event) => {
+	const kind = getEventResourceKind(event.type);
+	return kind && event.resourceId && event.resourceSequence ? {
+		kind,
+		id: event.resourceId,
+		sequence: event.resourceSequence
+	} : null;
+};
 /** An event as `GET /events` lists it and webhooks deliver it. */
 const PUBLIC_EVENT_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.strictObject(getPublicEventFields()).meta(metaStore([docPropertyInfo({
 	description: "An event or alert in the system",
@@ -1644,8 +1691,11 @@ const PUBLIC_EVENT_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.strictObject(ge
 			type: "api-key",
 			id: EXAMPLE_IDS.key
 		},
-		assetId: EXAMPLE_IDS.asset,
-		assetSequence: 1,
+		resource: {
+			kind: "asset",
+			id: EXAMPLE_IDS.asset,
+			sequence: 1
+		},
 		facts: [
 			{
 				key: "asset-name",
@@ -1672,8 +1722,7 @@ const toPublicEvent = (event) => ({
 	severity: event.severity,
 	title: event.title,
 	description: event.description ?? null,
-	assetId: event.assetId ?? null,
-	assetSequence: event.assetSequence ?? null,
+	resource: getEventResource(event),
 	facts: event.facts,
 	createdAt: event.createdAt
 });
@@ -1696,8 +1745,11 @@ const TYPED_EVENT_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.discriminatedUni
 			type: "api-key",
 			id: EXAMPLE_IDS.key
 		},
-		assetId: EXAMPLE_IDS.asset,
-		assetSequence: 1,
+		resource: {
+			kind: "asset",
+			id: EXAMPLE_IDS.asset,
+			sequence: 1
+		},
 		facts: [
 			{
 				key: "asset-name",
@@ -1717,7 +1769,7 @@ const TYPED_EVENT_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.discriminatedUni
 	docsSchema: PUBLIC_EVENT_SCHEMA
 })])));
 EVENT_TYPES.filter((type) => Object.values(EVENT_TYPE_INFO[type].fields).some((definition) => Boolean(definition.names)));
-EXAMPLE_IDS.asset;
+EXAMPLE_IDS.asset, EXAMPLE_IDS.mem, EXAMPLE_IDS.key;
 // packages/shared/src/WebhookPayload.ts
 const WEBHOOK_DELIVERY_HEADER = "x-calmlens-delivery";
 const WEBHOOK_TIMESTAMP_HEADER = "x-calmlens-timestamp";

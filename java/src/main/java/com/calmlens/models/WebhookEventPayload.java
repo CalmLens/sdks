@@ -20,8 +20,7 @@ public final class WebhookEventPayload extends CalmLensObject {
   @Required private EventSeverity severity;
   @Required private String title;
   private String description;
-  private String assetId;
-  private Long assetSequence;
+  private EventResource resource;
   private List<EventFact> facts;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
 
@@ -48,11 +47,12 @@ public final class WebhookEventPayload extends CalmLensObject {
   /** @return longer explanation; empty when the API sends none */
   public Optional<String> getDescription() { return Optional.ofNullable(description); }
 
-  /** @return asset the event is about; empty when the API sends none. Events carry only its ID: get the asset as it is now with {@code events().retrieveAsset} */
-  public Optional<String> getAssetId() { return Optional.ofNullable(assetId); }
-
-  /** @return increases with each event about the asset; null for events not about an asset. Deliveries can arrive out of order: see {@code CalmLensServerClient.isNewerAssetEvent}; empty when the API sends none */
-  public Optional<Long> getAssetSequence() { return Optional.ofNullable(assetSequence); }
+  /**
+   * @return the asset, membership or API key the event is about, and the event's place in its
+   *     sequence; empty for an event about no resource. Events carry only its ID: get an asset as it
+   *     is now with {@code events().retrieveAsset}
+   */
+  public Optional<EventResource> getResource() { return Optional.ofNullable(resource); }
 
   /** @return registered facts (never null) */
   public List<EventFact> getFacts() { return facts == null ? List.of() : facts; }

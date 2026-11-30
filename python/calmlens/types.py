@@ -40,7 +40,7 @@ __all__ = [
     "AssetUpload", "AssetClassificationStatus", "AssetSearchMatch", "AssetSearchMatchField", "AssetSearchResponse", "AssetType",
     "BinaryData", "BoundingBox", "CategoryResult", "CdnResource", "CdnTransform", "Checksums",
     "ClassificationCategories", "ClassificationCategory", "Content", "DetectedFace", "DetectedPerson", "EvaluatedCategoryResult",
-    "EvaluatedFaceDetectionResult", "EvaluatedPersonDetectionResult", "EvaluatedQualifierResult", "Event", "EventFact", "EventFactKey", "EventFactValue",
+    "EvaluatedFaceDetectionResult", "EvaluatedPersonDetectionResult", "EvaluatedQualifierResult", "Event", "EventFact", "EventResource", "EventResourceKind", "EventFactKey", "EventFactValue",
     "EventSeverity", "EventType", "KnownEventType", "KnownPolicyPresetId", "ModerationSource", "EventsPage",
     "ExtractedText", "FaceDetectionFeatureOptions", "FaceDetectionResult", "FileMetadata", "FileMetadataLocation", "Folder",
     "FolderPage", "AssetRendered", "AssetRenderedKind", "AssetHls", "AssetHlsRendition", "StreamingFeatureOptions",
@@ -1045,10 +1045,10 @@ class Asset(CalmLensObject):
     upload: AssetUpload
     classification: AssetClassification
     content: AssetContent
-    #: The ``asset_sequence`` of the asset's latest event when it was read, or 0 before its first.
-    #: An event with a higher ``asset_sequence`` happened after this state; one with an equal or
-    #: lower one is reflected in it.
-    event_sequence: int
+    #: The ``resource.sequence`` of the asset's latest event when it was read, or 0 before its
+    #: first. An event with a higher ``resource.sequence`` happened after this state; one with an
+    #: equal or lower one is reflected in it.
+    sequence: int
     #: For a child extracted from a document, the pages of the parent it shows, numbered from 1;
     #: empty when its page isn't known or it has no parent document.
     parent_pages: list[int]
@@ -1435,6 +1435,20 @@ class Actor(CalmLensObject):
     id: Optional[str]
 
 
+#: What an event is about: an ``asset``, a project ``member`` (its membership ID, ``mem_…``) or an
+#: ``api-key``. New kinds may be added.
+EventResourceKind = Union[Literal["asset", "member", "api-key"], str]
+
+
+class EventResource(CalmLensObject):
+    """The resource an event is about and the event's place in that resource's sequence."""
+    kind: EventResourceKind
+    id: str
+    #: Increases with each event about the same resource. Deliveries can arrive out of order: see
+    #: :func:`~calmlens.webhooks.is_newer_event`.
+    sequence: int
+
+
 class Event(CalmLensObject):
     """An event as ``events.list`` returns it and a webhook delivers it."""
     id: str
@@ -1446,10 +1460,8 @@ class Event(CalmLensObject):
     facts: list[EventFact]
     created_at: int
     description: Optional[str]
-    asset_id: Optional[str]
-    #: Increases with each event about the same asset; ``None`` for events not about an asset.
-    #: Deliveries can arrive out of order: see :func:`~calmlens.webhooks.is_newer_asset_event`.
-    asset_sequence: Optional[int]
+    #: The resource the event is about; ``None`` for events about no resource.
+    resource: Optional[EventResource]
 
 
 class WebhookEventPayload(CalmLensObject):
@@ -1464,8 +1476,7 @@ class WebhookEventPayload(CalmLensObject):
     severity: Optional[str]
     title: Optional[str]
     description: Optional[str]
-    asset_id: Optional[str]
-    asset_sequence: Optional[int]
+    resource: Optional[EventResource]
     facts: Optional[list[EventFact]]
 
 

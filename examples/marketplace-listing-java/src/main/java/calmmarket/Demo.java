@@ -120,11 +120,7 @@ final class Demo implements Calmmarket.Backend {
     event.put("actor", Map.of("type", "user", "id", "demo-reviewer"));
     event.put("severity", "high");
     event.put("title", "Asset blocked");
-    event.put("assetId", photo.assetId);
-    event.put("asset", Map.of("id", photo.assetId, "externalId", photo.externalId,
-        "upload", Map.of("status", "completed"),
-        "classification", Map.of("status", "completed", "testInput", false, "moderation", Map.of("decision", "blocked")),
-        "content", Map.of("status", "stored")));
+    event.put("resource", Map.of("kind", "asset", "id", photo.assetId, "sequence", 1));
     event.put("facts", List.of(
         Map.of("key", "asset-name", "value", photo.name),
         Map.of("key", "asset-type", "value", "image"),

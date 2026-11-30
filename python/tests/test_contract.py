@@ -35,7 +35,7 @@ from urllib.parse import parse_qsl, urlsplit
 import calmlens
 from calmlens import (CalmLensAPIError, CalmLensError, CalmLensServerClient, CalmLensTimeoutError,
                       CalmLensConnectionError, CalmLensInvalidArgumentError, CalmLensWebhookVerificationError, client as client_module,
-                      get_event_fact, get_event_facts, is_newer_asset_event, is_test_webhook_event, parse_webhook_event, testing, to_webhook_event_payload,
+                      get_event_fact, get_event_facts, is_newer_event, is_test_webhook_event, parse_webhook_event, testing, to_webhook_event_payload,
                       verify_webhook_signature)
 from calmlens import _mock_classification, _signed_test_inputs
 from calmlens import errors as errors_module
@@ -1171,10 +1171,10 @@ class WebhookContractTests(unittest.TestCase):
             with self.subTest(case["name"]):
                 self.assertEqual(get_event_facts(case["event"]), case["facts"])
 
-    def test_asset_sequences(self) -> None:
-        for case in self.fixtures["assetSequences"]:
+    def test_resource_sequences(self) -> None:
+        for case in self.fixtures["resourceSequences"]:
             with self.subTest(case["name"]):
-                self.assertIs(is_newer_asset_event(case["event"], case["lastSequence"]), case["newer"])
+                self.assertIs(is_newer_event(case["event"], case["lastSequence"]), case["newer"])
 
     def test_round_trips(self) -> None:
         for case in self.fixtures["roundTrips"]:

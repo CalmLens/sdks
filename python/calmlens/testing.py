@@ -1242,7 +1242,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._uploads: dict[str, dict[str, Any]] = {}
         # The processing options each asset was uploaded with, which the API keeps but doesn't return.
         self._processing_options: dict[str, dict[str, Any]] = {}
-        # Each asset's latest ``assetSequence``, which the API keeps on the asset row.
+        # Each asset's latest ``resource.sequence``, which the API keeps on the asset row.
         self._asset_event_sequences: dict[str, int] = {}
         self._mock_lenses: dict[str, dict[str, Any]] = {}
         # Stored policies (the API's shape without ``projectIds`` and ``preset.latestVersion``, plus
@@ -1414,21 +1414,23 @@ class MockCalmLensServerClient(CalmLensServerClient):
                       asset_id: str | None = None, actor: Mapping[str, Any] | None = None) -> Event:
         """Add an event to the feed returned by ``events.list`` (and ``events.iter``).
         ``facts`` are ``{"key", "value", "url"?}`` entries registered for ``type``. ``actor`` is who
-        caused it, by default the mock's API key (``{"type": "api-key", "id": MOCK_API_KEY_ID}``). When
-        ``asset_id`` is given, the event takes that asset's next ``assetSequence``, which
-        the asset's ``event_sequence`` then reports; it changes nothing else about the asset."""
+        caused it, by default the mock's API key (``{"type": "api-key", "id": MOCK_API_KEY_ID}``). With
+        ``asset_id`` the event is about that asset: its ``resource`` is ``{"kind": "asset", "id",
+        "sequence"}`` with the asset's next number, which the asset's ``sequence`` then reports; it
+        changes nothing else about the asset. Without one its ``resource`` is ``None``."""
         with self._state_lock:
             now = self.now()
             # Like the API: each event about an asset takes the asset's next number; others have none.
-            sequence: int | None = None
+            resource: dict[str, Any] | None = None
             if asset_id:
                 sequence = self._asset_event_sequences.get(asset_id, 0) + 1
                 self._asset_event_sequences[asset_id] = sequence
+                resource = {"kind": "asset", "id": asset_id, "sequence": sequence}
             event: dict[str, Any] = {"id": self.create_id("evt"), "projectId": self.project_id,
                             "actor": copy.deepcopy(_MOCK_API_KEY_ACTOR if actor is None else actor),
                             "type": type,
                             "severity": severity, "title": title or type, "description": description,
-                            "assetId": asset_id, "assetSequence": sequence, "facts": copy.deepcopy([dict(fact) for fact in facts or []]),
+                            "resource": resource, "facts": copy.deepcopy([dict(fact) for fact in facts or []]),
                             "createdAt": now}
             self.database_storage.events.append(event)
             return Event(event)
@@ -1450,15 +1452,15 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return Asset(self._published(asset))
 
     def _published(self, asset: Mapping[str, Any]) -> dict[str, Any]:
-        """A stored asset as the API returns it, with its ``eventSequence`` as it is now: the
-        ``assetSequence`` of its latest event, or 0 before its first. The mock keeps each asset's
+        """A stored asset as the API returns it, with its ``sequence`` as it is now: the
+        ``resource.sequence`` of its latest event, or 0 before its first. The mock keeps each asset's
         sequence itself rather than in ``database_storage``, so every asset leaving the mock passes
         through here or :meth:`_publish_assets`."""
-        return {**asset, "eventSequence": self._asset_event_sequences.get(asset["id"], 0)}
+        return {**asset, "sequence": self._asset_event_sequences.get(asset["id"], 0)}
 
     def _publish_assets(self, value: Any) -> None:
         """Give every asset in a response body, at any depth (such as a page's items or a search
-        result's ``asset``), its current ``eventSequence``. The body is the response's own copy."""
+        result's ``asset``), its current ``sequence``. The body is the response's own copy."""
         if isinstance(value, list):
             for item in value:
                 self._publish_assets(item)
@@ -1466,7 +1468,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             for item in value.values():
                 self._publish_assets(item)
             if _is_asset(value):
-                value["eventSequence"] = self._asset_event_sequences.get(value["id"], 0)
+                value["sequence"] = self._asset_event_sequences.get(value["id"], 0)
 
     def _record_decision(self, record: dict[str, Any], decision: str, note: str | None, by_api_key: bool) -> None:
         """Apply a reviewer's decision like ``decideAssetManually`` in the API: the status, the
@@ -2913,7 +2915,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         filters = base64.urlsafe_b64encode(json.dumps([sorted(set(types)), asset_id]).encode()).decode()
 
         def matches(event: Mapping[str, Any]) -> bool:
-            return (not types or event["type"] in types) and (asset_id is None or event["assetId"] == asset_id)
+            resource = event["resource"]
+            return (not types or event["type"] in types) and (
+                asset_id is None or (resource is not None and resource["kind"] == "asset" and resource["id"] == asset_id))
 
         events = [e for e in self.database_storage.events if e["projectId"] == self.project_id]
         cursor = query.get("cursor")

@@ -591,7 +591,18 @@ async fn webhook_parsed_contracts() {
                 )
             );
             assert_eq!(event.project_id, expected["projectId"].as_str().unwrap());
-            assert_eq!(event.asset_id.as_deref(), expected["assetId"].as_str());
+            assert_eq!(
+                event.resource.as_ref().map(|resource| (
+                    resource.kind.as_str(),
+                    resource.id.as_str(),
+                    resource.sequence
+                )),
+                expected["resource"].as_object().map(|resource| (
+                    resource["kind"].as_str().unwrap(),
+                    resource["id"].as_str().unwrap(),
+                    resource["sequence"].as_u64().unwrap()
+                ))
+            );
             assert_eq!(event.is_test(), c["isTest"].as_bool().unwrap());
         },
     )
@@ -654,17 +665,17 @@ async fn webhook_fact_contracts() {
 }
 
 #[tokio::test]
-async fn webhook_asset_sequence_contracts() {
+async fn webhook_resource_sequence_contracts() {
     let fixtures = fixture("webhooks");
     each_case(
-        "webhook asset sequences",
-        named(&fixtures["assetSequences"], "name"),
+        "webhook resource sequences",
+        named(&fixtures["resourceSequences"], "name"),
         |c| async move {
             let event: WebhookEventPayload = typed(c["event"].clone());
             let last_sequence = c["lastSequence"].as_u64();
             assert!(c["lastSequence"].is_null() || last_sequence.is_some());
             assert_eq!(
-                calmlens::is_newer_asset_event(&event, last_sequence),
+                calmlens::is_newer_event(&event, last_sequence),
                 c["newer"].as_bool().unwrap(),
                 "{}",
                 c["name"]
@@ -1381,8 +1392,19 @@ async fn run_step(
         }
         "mock.enqueueEvent" => {
             // The rest of the event (ID, time, actor, severity) is the mock's to fill in.
-            let mut event = common::complete::<Event>(args.clone());
+            // `assetId` names the asset the event is about; the mock numbers it.
+            let mut args = args.clone();
+            let asset_id = args
+                .as_object_mut()
+                .unwrap()
+                .remove("assetId")
+                .filter(|id| !id.is_null());
+            let mut event = common::complete::<Event>(args);
             event["id"] = json!("");
+            event["resource"] = match asset_id {
+                Some(id) => json!({ "kind": "asset", "id": id, "sequence": 0 }),
+                None => Value::Null,
+            };
             Ok(serde_json::to_value(mock.enqueue_event(typed(event))).unwrap())
         }
         "mock.grant" => {
@@ -1783,7 +1805,7 @@ fn references() -> BTreeSet<&'static str> {
         "construct_webhook_event" => |body: &[u8], headers: &http::HeaderMap| calmlens::construct_webhook_event(body, headers, "");
         "create_webhook_signature_header" => |body: &[u8]| calmlens::create_webhook_signature_header(body, "", "");
         "create_webhook_headers" => |body: &[u8]| calmlens::create_webhook_headers(body, "", 0, "");
-        "is_newer_asset_event" => calmlens::is_newer_asset_event;
+        "is_newer_event" => |event: &WebhookEventPayload| calmlens::is_newer_event(event, None);
         "get_event_fact" => |event: &WebhookEventPayload| calmlens::get_event_fact(event, "").cloned();
         "get_event_facts" => |event: &WebhookEventPayload| calmlens::get_event_facts(event);
         "models::WebhookEventPayload::from_event" => WebhookEventPayload::from_event;

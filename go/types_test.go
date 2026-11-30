@@ -248,7 +248,7 @@ func TestEventFactsDecode(t *testing.T) {
       "id": "e",
       "type": "asset.classified",
       "severity": "high",
-      "assetId": "a",
+      "resource": {"kind": "asset", "id": "a", "sequence": 1},
       "facts": [
         {
           "key": "asset-name",
@@ -310,7 +310,7 @@ func TestEventFactsDecode(t *testing.T) {
 	if list, ok := categories.Strings(); !ok || !reflect.DeepEqual(list, []string{"sexual", "hate"}) {
 		t.Fatalf("%+v", categories)
 	}
-	if *flagged.AssetID != "a" || flagged.Facts.IsTest() {
+	if flagged.Resource.ID != "a" || flagged.Facts.IsTest() {
 		t.Fatalf("%+v", flagged)
 	}
 	var usage UsageFreeUploadsExhaustedFacts

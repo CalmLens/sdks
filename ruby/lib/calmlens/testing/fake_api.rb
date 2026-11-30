@@ -174,8 +174,8 @@ module CalmLens
         @metadata_fields = []
         @settings_revision = 1
         @request_count = 0
-        # Each asset's latest `assetSequence`, which the API keeps on the asset row and returns as its
-        # `eventSequence`. Kept here as well as on stored assets, which a deleted asset's events outlive.
+        # Each asset's latest `resource.sequence`, which the API keeps on the asset row and returns as
+        # its `sequence`. Kept here as well as on stored assets, which a deleted asset's events outlive.
         @asset_event_sequences = Hash.new(0)
         # The processing options each asset was uploaded with, which the API keeps but doesn't return.
         @processing_options = {}
@@ -204,20 +204,20 @@ module CalmLens
       end
 
       # Adds an event to the feed, filling the fields the API always sets. Its `actor` is the mock's
-      # API key unless the event names another.
+      # API key unless the event names another. With an `assetId` it is about that asset; without,
+      # about no resource.
       def add_event(event)
         time = @now.call
+        asset_id = event['assetId']
         record = { 'id' => @create_id.call('evt'), 'projectId' => @project_id, 'actor' => deep_copy(API_KEY_ACTOR),
-                   'severity' => 'low', 'description' => nil,
-                   'assetId' => nil, 'assetSequence' => nil, 'facts' => [],
-                   'createdAt' => time }.merge(event)
+                   'severity' => 'low', 'description' => nil, 'facts' => [],
+                   'createdAt' => time }.merge(event.except('assetId', 'resource'))
         record['title'] ||= record['type']
         # Like the API: each event about an asset takes the asset's next number; others have none.
-        asset_id = record['assetId']
-        record['assetSequence'] = asset_id ? (@asset_event_sequences[asset_id] += 1) : nil
-        # The asset's `eventSequence` follows, so every copy of it returned from now on has it.
+        record['resource'] = asset_id ? { 'kind' => 'asset', 'id' => asset_id, 'sequence' => (@asset_event_sequences[asset_id] += 1) } : nil
+        # The asset's `sequence` follows, so every copy of it returned from now on has it.
         stored = asset_id && @state.assets[asset_id]
-        stored['eventSequence'] = record['assetSequence'] if stored
+        stored['sequence'] = record['resource']['sequence'] if stored
         @state.events << record
         record
       end
@@ -673,7 +673,9 @@ module CalmLens
         asset_id = query['assetId']
         invalid!('validation/invalid-format', 'assetId') if asset_id && !asset_id.match?(ASSET_ID_PATTERN)
         filter = [JSON.generate([types.uniq.sort, asset_id])].pack('m0')
-        matches = ->(event) { (types.empty? || types.include?(event['type'])) && (asset_id.nil? || event['assetId'] == asset_id) }
+        matches = lambda { |event|
+          (types.empty? || types.include?(event['type'])) && (asset_id.nil? || event.dig('resource', 'id') == asset_id)
+        }
         feed = @state.events
         unless query['cursor']
           return { 'items' => [], 'nextCursor' => "mock_#{feed.size}~#{filter}", 'hasMore' => false, 'excludedTypes' => [] }
@@ -969,7 +971,7 @@ module CalmLens
                   'context' => context.empty? ? nil : { 'items' => context }, 'tags' => options['tags'] || [],
                   'visibility' => options.fetch('visibility', 'private'),
                   # Set as the asset's events are added (add_event).
-                  'eventSequence' => 0,
+                  'sequence' => 0,
                   **sections(now: now, open: open, keep: keep, format: mime, size: data&.bytesize) }
         @state.assets[asset['id']] = asset
         @processing_options[asset['id']] = processing
@@ -1465,7 +1467,7 @@ module CalmLens
           holder = project_assets.find { |other| other['id'] != item['id'] && other['externalId'] == json['externalId'] }
           duplicate_external_id!(holder) if holder
         end
-        touch(item.merge!(json.except('id', 'projectId', 'upload', 'classification', 'content', 'eventSequence')))
+        touch(item.merge!(json.except('id', 'projectId', 'upload', 'classification', 'content', 'sequence')))
       end
 
       # Like the API: the record and report stay; stored content, extracted text, metadata, the

@@ -98,10 +98,11 @@ class ContractWebhooksTest < Minitest::Test
   end
   each_case('webhook_test_fact', WEBHOOKS['testFacts']) { |entry| entry['name'] }
 
-  def replay_webhook_asset_sequence(entry)
-    assert_equal entry['newer'], CalmLens.newer_asset_event?(entry['event'], entry['lastSequence']), entry['name']
+  def replay_webhook_resource_sequence(entry)
+    assert_equal entry['newer'], CalmLens.newer_event?(entry['event'], entry['lastSequence']), entry['name']
+    assert_equal entry['newer'], CalmLens::Event.new(entry['event']).newer_than?(entry['lastSequence']), entry['name']
   end
-  each_case('webhook_asset_sequence', WEBHOOKS['assetSequences']) { |entry| entry['name'] }
+  each_case('webhook_resource_sequence', WEBHOOKS['resourceSequences']) { |entry| entry['name'] }
 
   # Each lookup reads the event as received (a Hash) and as a parsed delivery's facts.
   def replay_event_fact(entry)

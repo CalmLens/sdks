@@ -878,7 +878,7 @@ func sign(body string) string {
 	return calmlens.SignWebhookPayload([]byte(body), webhookTimestamp, "secret")
 }
 func event(id, kind, assetID, facts string) string {
-	return fmt.Sprintf(`{ "id": %q, "projectId": "project", "actor": {"type": "automated", "id": null}, "type": %q, "severity": "low", "title": "Asset event", "description": null, "assetId": %q, "assetSequence": 2, "facts": %s, "createdAt": 1700000000000 }`, id, kind, assetID, facts)
+	return fmt.Sprintf(`{ "id": %q, "projectId": "project", "actor": {"type": "automated", "id": null}, "type": %q, "severity": "low", "title": "Asset event", "description": null, "resource": {"kind": "asset", "id": %q, "sequence": 2}, "facts": %s, "createdAt": 1700000000000 }`, id, kind, assetID, facts)
 }
 func retrieves(mock *calmlenstest.MockServerClient) int {
 	n := 0

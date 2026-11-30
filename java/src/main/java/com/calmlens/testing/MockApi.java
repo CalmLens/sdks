@@ -1326,12 +1326,25 @@ final class MockApi {
     return list;
   }
 
-  /** Each asset's latest event {@code assetSequence}, which the API keeps on the asset. */
+  /** Each asset's latest event {@code resource.sequence}, which the API keeps on the asset. */
   private final Map<String, Long> assetSequences = new HashMap<>();
 
-  /** The {@code assetSequence} of the next event about an asset, like the API: 1 for its first event, then one more for each later one. */
-  long nextAssetSequence(String assetId) {
+  /** The {@code resource.sequence} of the next event about an asset, like the API: 1 for its first event, then one more for each later one. */
+  private long nextAssetSequence(String assetId) {
     return assetSequences.merge(assetId, 1L, Long::sum);
+  }
+
+  /**
+   * The {@code resource} of a new event about {@code assetId}, {@code { kind: "asset", id, sequence }}
+   * with the asset's next sequence, or JSON null for an event about no resource.
+   */
+  JsonElement nextAssetResource(String assetId) {
+    if (assetId == null) return JsonNull.INSTANCE;
+    JsonObject resource = new JsonObject();
+    resource.addProperty("kind", "asset");
+    resource.addProperty("id", assetId);
+    resource.addProperty("sequence", nextAssetSequence(assetId));
+    return resource;
   }
 
   /** {@code asset/duplicate-external-id}, naming the stored asset that holds the external ID in {@code details.assetId}, like the API. */
@@ -1339,26 +1352,26 @@ final class MockApi {
     return Failure.of(ErrorCodes.DUPLICATE_EXTERNAL_ID, Map.of("assetId", str(holder, "id")));
   }
 
-  /** The {@code assetSequence} of an asset's latest event, or 0 before its first. */
-  long eventSequenceOf(String assetId) { return assetSequences.getOrDefault(assetId, 0L); }
+  /** The {@code resource.sequence} of an asset's latest event, or 0 before its first. */
+  long sequenceOf(String assetId) { return assetSequences.getOrDefault(assetId, 0L); }
 
   /**
    * A copy of {@code value} as the API returns it: every asset in it, at any depth (such as a
-   * page's items or a search match's {@code asset}), has its {@code eventSequence} as it is now.
+   * page's items or a search match's {@code asset}), has its {@code sequence} as it is now.
    * The mock keeps each asset's sequence itself, not in {@link MockCalmLensServerClient.Storage},
    * so every asset leaving the mock passes through here.
    */
   JsonElement publish(JsonElement value) {
     JsonElement copy = value.deepCopy();
-    setEventSequences(copy);
+    setSequences(copy);
     return copy;
   }
 
-  private void setEventSequences(JsonElement value) {
-    if (value instanceof JsonArray list) list.forEach(this::setEventSequences);
+  private void setSequences(JsonElement value) {
+    if (value instanceof JsonArray list) list.forEach(this::setSequences);
     else if (value instanceof JsonObject object) {
-      object.entrySet().forEach(entry -> setEventSequences(entry.getValue()));
-      if (isAsset(object)) object.addProperty("eventSequence", eventSequenceOf(object.get("id").getAsString()));
+      object.entrySet().forEach(entry -> setSequences(entry.getValue()));
+      if (isAsset(object)) object.addProperty("sequence", sequenceOf(object.get("id").getAsString()));
     }
   }
 
@@ -1379,8 +1392,7 @@ final class MockApi {
     event.addProperty("severity", severity);
     event.addProperty("title", type);
     event.add("description", JsonNull.INSTANCE);
-    event.add("assetId", asset == null ? JsonNull.INSTANCE : asset.get("id"));
-    event.add("assetSequence", asset == null ? JsonNull.INSTANCE : new JsonPrimitive(nextAssetSequence(asset.get("id").getAsString())));
+    event.add("resource", nextAssetResource(asset == null ? null : asset.get("id").getAsString()));
     event.add("facts", facts(facts));
     event.addProperty("createdAt", now);
     storage.events.add(event);
@@ -2848,7 +2860,7 @@ final class MockApi {
     filters.add(assetId);
     String filter = Base64.getUrlEncoder().withoutPadding().encodeToString(filters.toString().getBytes(StandardCharsets.UTF_8));
     java.util.function.Predicate<JsonObject> matches = event ->
-        (types.isEmpty() || types.contains(str(event, "type"))) && (assetId == null || assetId.equals(str(event, "assetId")));
+        (types.isEmpty() || types.contains(str(event, "type"))) && (assetId == null || event.get("resource") instanceof JsonObject resource && "asset".equals(str(resource, "kind")) && assetId.equals(str(resource, "id")));
     List<JsonObject> feed = storage.events.stream().filter(e -> projectId.equals(str(e, "projectId"))).collect(Collectors.toList());
     int position = feed.size();
     String cursor = str(q, "cursor");

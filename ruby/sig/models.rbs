@@ -25,7 +25,7 @@ module CalmLens
     def upload: () -> Asset::Upload
     def classification: () -> Classification
     def content: () -> Asset::Content
-    def event_sequence: () -> Integer
+    def sequence: () -> Integer
   end
   class AssetBatch < Model
     def batch_id: () -> String
@@ -114,8 +114,7 @@ module CalmLens
     def severity: () -> event_severity
     def title: () -> String
     def description: () -> String?
-    def asset_id: () -> String?
-    def asset_sequence: () -> Integer?
+    def resource: () -> Event::Resource?
     def facts: () -> Array[Event::Fact]
     def created_at: () -> Integer
   end
@@ -356,6 +355,11 @@ module CalmLens
     def key: () -> event_fact_key
     def value: () -> (Array[classification_category] | String | Integer | bool)?
     def url: () -> String?
+  end
+  class Event::Resource < Model
+    def kind: () -> ("asset" | "member" | "api-key")
+    def id: () -> String
+    def sequence: () -> Integer
   end
   class MetadataFieldsResource::Field < Model
     def id: () -> String

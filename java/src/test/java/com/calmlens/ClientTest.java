@@ -78,7 +78,7 @@ class ClientTest {
     classified.put("moderation", moderation);
     asset.put("classification", classified);
     asset.put("content", Map.of("status", "stored"));
-    asset.put("eventSequence", 0);
+    asset.put("sequence", 0);
     return asset;
   }
 

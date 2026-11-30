@@ -43,7 +43,7 @@ final class Webhooks
         if (CalmLensWebhooks::isTest($event) || in_array($event->id, $this->store->read()['deliveries'], true)) {
             return 204;
         }
-        $assetId = $event->assetId;
+        $assetId = $event->resource?->kind === 'asset' ? $event->resource->id : null;
         if (in_array($event->type, self::SYNC_EVENTS, true) && is_string($assetId) && $assetId !== '') {
             try {
                 // An event names its asset without copying it: fetch the asset's current state.

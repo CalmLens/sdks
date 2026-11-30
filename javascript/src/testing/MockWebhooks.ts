@@ -23,8 +23,7 @@ export const toWebhookEventPayload = (event: TypedEvent): WebhookEventPayload =>
     severity: event.severity,
     title: event.title,
     description: event.description ?? null,
-    assetId: event.assetId ?? null,
-    assetSequence: event.assetSequence ?? null,
+    resource: event.resource ?? null,
     facts: event.facts,
     createdAt: event.createdAt,
   }) as WebhookEventPayload;

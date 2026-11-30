@@ -325,10 +325,8 @@ fn now() -> String {
 fn event(id: &str, event_type: &str, asset_id: &str, facts: Value) -> String {
     json!({
         "id": id, "projectId": "project-1", "type": event_type, "severity": "high", "title": "t",
-        "description": null, "assetId": asset_id,
-        "asset": {"id": asset_id, "upload": {"status": "completed"},
-                  "classification": {"status": "completed", "moderation": {"decision": "allowed"}},
-                  "content": {"status": "stored"}},
+        "description": null,
+        "resource": {"kind": "asset", "id": asset_id, "sequence": 1},
         "facts": facts, "createdAt": 1_760_000_000_000u64
     })
     .to_string()

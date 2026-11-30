@@ -1008,7 +1008,7 @@ func TestMockReplaysAnUploadFormByItsOptionsNotItsBoundary(t *testing.T) {
 func TestMockAssetsCarryTheirLatestEventSequence(t *testing.T) {
 	var moderated []int64
 	c, err := NewServerClient(Options{Moderate: func(input ModerationInput) *Decision {
-		moderated = append(moderated, input.Asset.EventSequence)
+		moderated = append(moderated, input.Asset.Sequence)
 		if input.Trigger == TriggerComplete {
 			return NewDecision(OutcomeAllowed)
 		}
@@ -1033,44 +1033,44 @@ func TestMockAssetsCarryTheirLatestEventSequence(t *testing.T) {
 
 	// asset.uploaded only: processing hasn't settled.
 	uploaded, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "note.txt", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("hello")}})
-	if err != nil || uploaded.EventSequence != 1 {
+	if err != nil || uploaded.Sequence != 1 {
 		t.Fatal(uploaded, err)
 	}
 	// asset.classified and asset.allowed follow; Moderate saw the asset after asset.uploaded.
 	processed, err := c.CompleteProcessing(uploaded.ID, nil)
-	if err != nil || processed.EventSequence != 3 || *latest().AssetSequence != 3 {
+	if err != nil || processed.Sequence != 3 || latest().Resource.Sequence != 3 {
 		t.Fatal(processed, err)
 	}
 	if !reflect.DeepEqual(moderated, []int64{0, 1}) {
 		t.Fatalf("Moderate saw sequences %v", moderated)
 	}
 	decided, err := c.Decide(uploaded.ID, OutcomeBlocked)
-	if decision := latest(); err != nil || decided.EventSequence != 4 || decision.Type != calmlens.EventAssetBlocked || *decision.AssetSequence != 4 {
+	if decision := latest(); err != nil || decided.Sequence != 4 || decision.Type != calmlens.EventAssetBlocked || decision.Resource.Sequence != 4 {
 		t.Fatal(decided, decision, err)
 	}
 	retrieved, err := c.Assets.Retrieve(ctx, calmlens.AssetIDOptions{AssetID: uploaded.ID})
-	if err != nil || retrieved.EventSequence != 4 {
+	if err != nil || retrieved.Sequence != 4 {
 		t.Fatal(retrieved, err)
 	}
 	page, err := c.Assets.List(ctx, calmlens.ListAssetsOptions{})
-	if err != nil || len(page.Items) != 1 || page.Items[0].EventSequence != 4 {
+	if err != nil || len(page.Items) != 1 || page.Items[0].Sequence != 4 {
 		t.Fatal(page, err)
 	}
 	found, err := c.Assets.Search(ctx, calmlens.SearchAssetsOptions{Query: "note"})
-	if err != nil || len(found.Items) != 1 || found.Items[0].Asset.EventSequence != 4 {
+	if err != nil || len(found.Items) != 1 || found.Items[0].Asset.Sequence != 4 {
 		t.Fatal(found, err)
 	}
 	// The mock keeps the sequence itself, not in storage.
-	if _, stored := c.DatabaseStorage.Assets[uploaded.ID]["eventSequence"]; stored {
-		t.Fatal("eventSequence written to storage")
+	if _, stored := c.DatabaseStorage.Assets[uploaded.ID]["sequence"]; stored {
+		t.Fatal("sequence written to storage")
 	}
 
 	// An enqueued event changes no stored state but still takes the asset's next number, and
 	// Events.RetrieveAsset retrieves the asset as it is now.
-	queued := c.EnqueueEvent(calmlens.Event{Type: calmlens.EventAssetReviewRequested, AssetID: &uploaded.ID})[0]
+	queued := c.EnqueueEvent(calmlens.Event{Type: calmlens.EventAssetReviewRequested, Resource: &calmlens.EventResource{Kind: calmlens.EventResourceKindAsset, ID: uploaded.ID}})[0]
 	c.ClearRequests()
 	asset, err := c.Events.RetrieveAsset(ctx, &queued)
-	if err != nil || *queued.AssetSequence != 5 || asset.ID != uploaded.ID || asset.EventSequence != 5 {
+	if err != nil || queued.Resource.Sequence != 5 || asset.ID != uploaded.ID || asset.Sequence != 5 {
 		t.Fatal(queued, asset, err)
 	}
 	requests := c.Requests()
@@ -1084,10 +1084,18 @@ func TestMockRetrieveAssetOfAnEventWithoutAnAssetSendsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	event := c.EnqueueEvent(calmlens.Event{Type: calmlens.EventAPIKeyCreated})[0]
-	asset, err := c.Events.RetrieveAsset(context.Background(), &event)
-	if err != nil || asset != nil || len(c.Requests()) != 0 {
-		t.Fatal(asset, err, c.Requests())
+	events := c.EnqueueEvent(
+		calmlens.Event{Type: calmlens.EventConnectorDisabled},
+		calmlens.Event{Type: calmlens.EventAPIKeyCreated, Resource: &calmlens.EventResource{Kind: calmlens.EventResourceKindAPIKey, ID: MockAPIKeyID}},
+	)
+	if events[0].Resource != nil || events[1].Resource.Sequence != 1 {
+		t.Fatal(events)
+	}
+	for _, event := range events {
+		asset, err := c.Events.RetrieveAsset(context.Background(), &event)
+		if err != nil || asset != nil || len(c.Requests()) != 0 {
+			t.Fatal(asset, err, c.Requests())
+		}
 	}
 }
 

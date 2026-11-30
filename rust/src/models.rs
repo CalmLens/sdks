@@ -3209,10 +3209,11 @@ pub struct Asset {
     pub classification: AssetClassification,
     /// Whether CalmLens holds the content, and its details.
     pub content: AssetContent,
-    /// The [`asset_sequence`](Event::asset_sequence) of the asset's latest event when it was
-    /// read, or 0 before its first. An event about the asset with a higher `asset_sequence`
-    /// happened after this state; one with an equal or lower one is reflected in it.
-    pub event_sequence: u64,
+    /// The [`sequence`](EventResource::sequence) in the `resource` of the asset's latest event
+    /// when it was read, or 0 before its first. An event about the asset with a higher
+    /// `resource.sequence` happened after this state; one with an equal or lower one is
+    /// reflected in it.
+    pub sequence: u64,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<Asset, _>")]
     pub extra: HashMap<String, Value>,
@@ -4857,6 +4858,51 @@ impl Actor {
     }
 }
 
+string_enum! {
+    /// What kind of resource an event is about.
+    EventResourceKind {
+        /// An asset, identified by its asset ID.
+        Asset = "asset",
+        /// A project or organisation membership, identified by its membership ID (`mem_…`).
+        Member = "member",
+        /// An API key, identified by its key ID.
+        ApiKey = "api-key",
+    }
+}
+
+/// The resource an event is about: its kind, its ID and the event's place in that resource's
+/// sequence. Each event about a resource has a higher `sequence` than the one before it.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct EventResource {
+    /// What kind of resource it is; kinds this SDK version does not know arrive as
+    /// [`EventResourceKind::Unknown`].
+    pub kind: EventResourceKind,
+    /// The resource's ID: an asset ID, a membership ID or an API key ID.
+    pub id: String,
+    /// Increases with each event about the resource.
+    pub sequence: u64,
+}
+impl EventResource {
+    /// A resource of `kind` with `id` and `sequence`.
+    pub fn new(kind: impl Into<EventResourceKind>, id: impl Into<String>, sequence: u64) -> Self {
+        Self {
+            kind: kind.into(),
+            id: id.into(),
+            sequence,
+        }
+    }
+    /// The asset `id`, e.g. for an event added to a mock, which sets its sequence.
+    pub fn asset(id: impl Into<String>) -> Self {
+        Self::new(EventResourceKind::Asset, id, 0)
+    }
+}
+
 /// An event from the events feed.
 #[cfg_attr(
     feature = "strict-contract",
@@ -4888,13 +4934,11 @@ pub struct Event {
     /// The description.
     #[serde(default)]
     pub description: Option<String>,
-    /// The asset the event concerns.
+    /// The asset, membership or API key the event is about, and the event's place in that
+    /// resource's sequence; `None` for an event about no resource. Deliveries can arrive out of
+    /// order: see [`crate::is_newer_event`].
     #[serde(default)]
-    pub asset_id: Option<String>,
-    /// Increases with each event about the asset; `None` for events not about an asset.
-    /// Deliveries can arrive out of order: see [`crate::is_newer_asset_event`].
-    #[serde(default)]
-    pub asset_sequence: Option<u64>,
+    pub resource: Option<EventResource>,
     /// The event's facts.
     #[serde(default)]
     pub facts: Vec<EventFact>,
@@ -4947,13 +4991,11 @@ pub struct WebhookEventPayload {
     /// The description, or `None` when the event has none.
     #[serde(default)]
     pub description: Option<String>,
-    /// The asset the event concerns, or `None`.
+    /// The asset, membership or API key the event is about, and the event's place in that
+    /// resource's sequence; `None` for an event about no resource. Deliveries can arrive out of
+    /// order: see [`crate::is_newer_event`].
     #[serde(default)]
-    pub asset_id: Option<String>,
-    /// Increases with each event about the asset; `None` for events not about an asset.
-    /// Deliveries can arrive out of order: see [`crate::is_newer_asset_event`].
-    #[serde(default)]
-    pub asset_sequence: Option<u64>,
+    pub resource: Option<EventResource>,
     /// The event's facts.
     #[serde(default)]
     pub facts: Vec<EventFact>,
@@ -4975,8 +5017,7 @@ impl WebhookEventPayload {
             severity: (event.severity != EventSeverity::default()).then(|| event.severity.clone()),
             title: (!event.title.is_empty()).then(|| event.title.clone()),
             description: event.description.clone(),
-            asset_id: event.asset_id.clone(),
-            asset_sequence: event.asset_sequence,
+            resource: event.resource.clone(),
             facts: event.facts.clone(),
             received: None,
         }

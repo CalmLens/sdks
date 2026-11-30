@@ -458,17 +458,18 @@ func (s *FoldersService) folderRequest(ctx context.Context, method, id, suffix s
 	return &result, nil
 }
 
-// RetrieveAsset returns the asset event is about as it is now, retrieving it by AssetID as
+// RetrieveAsset returns the asset event is about as it is now, retrieving it by Resource.ID as
 // Assets.Retrieve does, such as for an event from List or a verified webhook delivery: events
-// carry only the asset's ID. It returns nil and sends nothing for an event that isn't about an
-// asset, and a *Error with code asset/not-found once the asset is deleted. The asset's
-// EventSequence orders it against events: an event with a higher AssetSequence happened after
-// this state, and one with an equal or lower AssetSequence is already reflected in it.
+// carry only the asset's ID. It returns nil and sends nothing for an event whose Resource isn't
+// an asset (EventResourceKindAsset), and a *Error with code asset/not-found once the asset is
+// deleted. The asset's Sequence orders it against events: an event with a higher
+// Resource.Sequence happened after this state, and one with an equal or lower sequence is
+// already reflected in it.
 func (s *EventsService) RetrieveAsset(ctx context.Context, event *Event) (*Asset, error) {
-	if event == nil || event.AssetID == nil || *event.AssetID == "" {
+	if event == nil || event.Resource == nil || event.Resource.Kind != EventResourceKindAsset {
 		return nil, nil
 	}
-	return s.c.Assets.Retrieve(ctx, AssetIDOptions{AssetID: *event.AssetID})
+	return s.c.Assets.Retrieve(ctx, AssetIDOptions{AssetID: event.Resource.ID})
 }
 
 // List returns one page of the event feed. Use ListAll to follow the cursor.

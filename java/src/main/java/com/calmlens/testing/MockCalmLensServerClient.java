@@ -812,8 +812,9 @@ public final class MockCalmLensServerClient implements AutoCloseable {
   /**
    * Adds an event to the feed that {@code events.list} and {@code events.pages} return after
    * cursors taken earlier. Like the API's events, it carries only the asset's ID, not its state:
-   * an event about an asset takes that asset's next {@code assetSequence}, which assets the mock
-   * returns afterwards have as their {@code eventSequence}; one without an asset has none. Its
+   * an event about an asset has the {@code resource} {@code { kind: "asset", id, sequence }} with
+   * that asset's next sequence, which assets the mock returns afterwards have as their {@code
+   * sequence}; one without an asset is about no resource ({@code resource} null). Its
    * actor is the mock's API key, {@link #MOCK_API_KEY_ID}.
    *
    * @param type a registered event type, such as {@code asset.blocked}
@@ -848,8 +849,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     event.addProperty("severity", "low");
     event.addProperty("title", type);
     event.add("description", null);
-    event.addProperty("assetId", assetId);
-    event.addProperty("assetSequence", assetId == null ? null : api.nextAssetSequence(assetId));
+    event.add("resource", api.nextAssetResource(assetId));
     event.add("facts", MockApi.facts(java.util.Arrays.asList(facts)));
     event.addProperty("createdAt", now);
     api.storage.events.add(event);

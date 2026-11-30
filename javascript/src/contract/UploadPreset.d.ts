@@ -1,2 +1,2 @@
-import { t as UploadPreset } from "./UploadPreset-CiDr8Fwb.js";
+import { t as UploadPreset } from "./UploadPreset-DRTYRJEe.js";
 export type { UploadPreset };

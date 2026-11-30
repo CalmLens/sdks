@@ -193,14 +193,16 @@ export type {
   ClassificationQualifierResults,
   Likelihood,
 } from "./contract/Classification.js";
+export type { EventResource, TypedEvent } from "./contract/Event.js";
 export type {
   EventCategory,
+  EventFact,
+  EventFacts,
   EventFactValues,
+  EventResourceKind,
   EventSeverity,
   EventType,
-  TypedEvent,
-} from "./contract/Event.js";
-export type { EventFact, EventFacts } from "./contract/EventCatalog.js";
+} from "./contract/EventCatalog.js";
 export type { Folder } from "./contract/Folder.js";
 export type { LensType } from "./contract/Lens.js";
 export type { ModerationContext } from "./contract/ModerationContext.js";
@@ -212,6 +214,7 @@ export {
 } from "./contract/ModerationContextLimits.js";
 export type { ModerationQualifier } from "./contract/ModerationPolicyDimensions.js";
 export type { CursorPage } from "./contract/Page.js";
+export type { PolicyAction } from "./contract/PolicyRule.js";
 export type {
   AgeRange,
   BoundingBox,
@@ -222,6 +225,5 @@ export type {
   ProcessingFeatureStage,
   ProcessingFeatures,
 } from "./contract/ProcessingFeatures.js";
-export type { PolicyAction } from "./contract/Project.js";
 export type { GetEventsResponse as EventsPage } from "./contract/PublicApiSchemas.js";
 export type { ReceivedWebhookEventPayload as WebhookEventPayload } from "./contract/WebhookPayload.js";

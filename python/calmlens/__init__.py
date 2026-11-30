@@ -19,7 +19,7 @@ from . import types as _types
 from .types import *  # noqa: F403  (every name in calmlens.types.__all__)
 from .webhooks import (WEBHOOK_DELIVERY_HEADER, WEBHOOK_SIGNATURE_HEADER, WEBHOOK_SIGNATURE_TOLERANCE_SECONDS,
                        WEBHOOK_TIMESTAMP_HEADER, parse_webhook_event, create_webhook_headers,
-                       create_webhook_signature_header, get_event_fact, get_event_facts, is_newer_asset_event,
+                       create_webhook_signature_header, get_event_fact, get_event_facts, is_newer_event,
                        is_test_webhook_event,
                        to_webhook_event_payload,
                        verify_webhook_signature)
@@ -33,7 +33,7 @@ __all__ = [
     "DEFAULT_BASE_URL", *_errors.__all__,
     "select_moderation_context_items", "MODERATION_CONTEXT_USED_ITEMS", "MODERATION_CONTEXT_USED_CHARACTERS",
     "verify_webhook_signature", "parse_webhook_event", "to_webhook_event_payload", "create_webhook_signature_header",
-    "create_webhook_headers", "get_event_fact", "get_event_facts", "is_test_webhook_event", "is_newer_asset_event",
+    "create_webhook_headers", "get_event_fact", "get_event_facts", "is_test_webhook_event", "is_newer_event",
     "WEBHOOK_DELIVERY_HEADER", "WEBHOOK_SIGNATURE_HEADER", "WEBHOOK_TIMESTAMP_HEADER",
     "WEBHOOK_SIGNATURE_TOLERANCE_SECONDS",
     *_types.__all__,

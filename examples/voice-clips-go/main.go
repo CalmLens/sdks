@@ -1155,8 +1155,8 @@ func (a *app) webhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var item *entry
-	if webhookEvents[string(event.Type)] && event.AssetID != nil {
-		item = a.find(*event.AssetID)
+	if webhookEvents[string(event.Type)] && event.Resource != nil && event.Resource.Kind == calmlens.EventResourceKindAsset {
+		item = a.find(event.Resource.ID)
 	}
 	a.mu.Unlock()
 	if item != nil {

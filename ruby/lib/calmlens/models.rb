@@ -50,6 +50,7 @@ module CalmLens
   class Classification::Progress < Model; end
   class Event::Actor < Model; end
   class Event::Fact < Model; end
+  class Event::Resource < Model; end
   class MetadataFieldsResource::Field < Model; end
   class Moderation::ManualReview < Model; end
   class Moderation::PendingReview < Model; end
@@ -108,7 +109,7 @@ module CalmLens
     upload: ["upload", [:model, "CalmLens::Asset::Upload"]],
     classification: ["classification", [:model, "CalmLens::Classification"]],
     content: ["content", [:model, "CalmLens::Asset::Content"]],
-    event_sequence: ["eventSequence", nil]
+    sequence: ["sequence", nil]
   )
 
   AssetBatch.declare(
@@ -209,8 +210,7 @@ module CalmLens
     severity: ["severity", nil],
     title: ["title", nil],
     description: ["description", nil],
-    asset_id: ["assetId", nil],
-    asset_sequence: ["assetSequence", nil],
+    resource: ["resource", [:model, "CalmLens::Event::Resource"]],
     facts: ["facts", [:array, [:model, "CalmLens::Event::Fact"]]],
     created_at: ["createdAt", nil]
   )
@@ -487,6 +487,12 @@ module CalmLens
     key: ["key", nil],
     value: ["value", [:array, nil]],
     url: ["url", nil]
+  )
+
+  Event::Resource.declare(
+    kind: ["kind", nil],
+    id: ["id", nil],
+    sequence: ["sequence", nil]
   )
 
   MetadataFieldsResource::Field.declare(

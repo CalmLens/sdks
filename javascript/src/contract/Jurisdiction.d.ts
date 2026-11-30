@@ -1,2 +1,2 @@
-import { d as VIEWER_CLAIMS_SCHEMA, f as VIEWER_REGION_SCHEMA, u as EU_COUNTRIES } from "./Classification-CMM2tZpJ.js";
+import { c as EU_COUNTRIES, l as VIEWER_CLAIMS_SCHEMA, u as VIEWER_REGION_SCHEMA } from "./Classification-DbXUPSvH.js";
 export { EU_COUNTRIES, VIEWER_CLAIMS_SCHEMA, VIEWER_REGION_SCHEMA };

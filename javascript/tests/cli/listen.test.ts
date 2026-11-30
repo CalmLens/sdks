@@ -20,8 +20,7 @@ const makeEvent = (id: string, type: "asset.uploaded" | "asset.allowed" | "asset
   severity: "low" as const,
   title: "Asset allowed",
   description: null,
-  assetId: null,
-  assetSequence: null,
+  resource: null,
   facts: [],
   createdAt: 1760000000000,
 });
@@ -273,13 +272,12 @@ describe("calmlens listen", () => {
     expect(forwarded).toEqual([allowedId]);
   });
 
-  test("forwards each asset's events in assetSequence order, wherever the feed lists them", async () => {
+  test("forwards each resource's events in sequence order, wherever the feed lists them", async () => {
     const controller = new AbortController();
     const [first, other] = [newId("asset"), newId("asset")];
-    const about = (assetId: string | null, assetSequence: number | null) => ({
+    const about = (assetId: string | null, sequence: number | null) => ({
       ...makeEvent(newId("evt"), "asset.allowed"),
-      assetId,
-      assetSequence,
+      resource: assetId && sequence ? { kind: "asset" as const, id: assetId, sequence } : null,
     });
     // An event stored a moment late is listed after a newer one about the same asset.
     const later = about(first, 2);

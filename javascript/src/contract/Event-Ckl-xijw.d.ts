@@ -1,5 +1,5 @@
-import "./Asset-BlO7UBQ0.js";
-import { i as EventFacts, o as EventType } from "./EventCatalog-BJ76UJ0_.js";
+import "./AssetModerationDecision-FHfrXwfG.js";
+import { i as EventFacts, s as EventType } from "./EventCatalog-DLawoP-v.js";
 import * as zod from "zod";
 declare const ACTOR_SCHEMA: zod.ZodObject<{
   type: zod.ZodEnum<{
@@ -11,6 +11,16 @@ declare const ACTOR_SCHEMA: zod.ZodObject<{
   id: zod.ZodNullable<zod.ZodString>;
 }, zod.core.$strict>;
 type Actor = zod.infer<typeof ACTOR_SCHEMA>;
+declare const EVENT_RESOURCE_SCHEMA: zod.ZodObject<{
+  kind: zod.ZodEnum<{
+    "api-key": "api-key";
+    asset: "asset";
+    member: "member";
+  }>;
+  id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
+  sequence: zod.ZodNumber;
+}, zod.core.$strict>;
+type EventResource = zod.infer<typeof EVENT_RESOURCE_SCHEMA>;
 /** A stored event, with the portal's fields. The API and webhooks send `PUBLIC_EVENT_SCHEMA`. */
 declare const EVENT_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
@@ -66,8 +76,8 @@ declare const EVENT_SCHEMA: zod.ZodObject<{
   }>;
   title: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
   description: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
-  assetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-  assetSequence: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+  resourceId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
+  resourceSequence: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
   facts: zod.ZodArray<zod.ZodObject<{
     key: zod.ZodString;
     value: zod.ZodUnknown & zod.ZodType<{} | null, unknown, zod.core.$ZodTypeInternals<{} | null, unknown>>;
@@ -133,8 +143,15 @@ declare const PUBLIC_EVENT_SCHEMA: zod.ZodObject<{
   }>;
   title: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
   description: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
-  assetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-  assetSequence: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+  resource: zod.ZodNullable<zod.ZodObject<{
+    kind: zod.ZodEnum<{
+      "api-key": "api-key";
+      asset: "asset";
+      member: "member";
+    }>;
+    id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
+    sequence: zod.ZodNumber;
+  }, zod.core.$strict>>;
   facts: zod.ZodArray<zod.ZodObject<{
     key: zod.ZodString;
     value: zod.ZodUnknown & zod.ZodType<{} | null, unknown, zod.core.$ZodTypeInternals<{} | null, unknown>>;
@@ -148,4 +165,4 @@ type TypedEvent = { [TType in EventType]: Omit<PublicEvent, "type" | "facts"> & 
   type: TType;
   facts: EventFacts<TType>;
 }; }[EventType];
-export { TypedEvent as n, Actor as r, Event as t };
+export { Actor as i, EventResource as n, TypedEvent as r, Event as t };

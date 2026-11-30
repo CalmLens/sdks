@@ -159,9 +159,9 @@ final class MockServerClient
     /** @var list<array> The events feed, oldest first. */
     public array $events = [];
     /**
-     * @var array<string, int> Each asset's latest `assetSequence`, which the API keeps on the asset
-     *   row. It is the only place the mock keeps it: every asset leaving the mock gets it as its
-     *   `eventSequence` (see `published`), so stored assets never need it.
+     * @var array<string, int> Each asset's latest `resource.sequence`, which the API keeps on the
+     *   asset row. It is the only place the mock keeps it: every asset leaving the mock gets it as
+     *   its `sequence` (see `published`), so stored assets never need it.
      */
     private array $assetEventSequences = [];
     /** @var array<string, array> Lenses by identifier. */
@@ -434,25 +434,27 @@ final class MockServerClient
 
     /**
      * Adds an event to the feed returned by `events.list`. Omitted `id`, `projectId`, `severity`,
-     * `title`, `description`, `assetId`, `actor` (the mock API key,
-     * `API_KEY_ACTOR`), `facts` and `createdAt` are filled in. Like the API's
-     * events, it carries no copy of its asset: read that with `events->retrieveAsset`.
-     * `assetSequence` is assigned like the API's (any given one is ignored): the asset's next
-     * number, from 1, or null without an `assetId`, and the asset's `eventSequence` becomes that
-     * number. Pass the result to `webhookRequest` to simulate a delivery.
+     * `title`, `description`, `actor` (the mock API key, `API_KEY_ACTOR`), `facts` and `createdAt`
+     * are filled in. With `assetId` the event is about that asset: its `resource` is
+     * `['kind' => 'asset', 'id' => $assetId, 'sequence' => ...]`, numbered like the API's with the
+     * asset's next number from 1, and the asset's `sequence` becomes that number. Without one its
+     * `resource` is null. Any `resource` given is ignored. Like the API's events, it carries no
+     * copy of its asset: read that with `events->retrieveAsset`. Pass the result to
+     * `webhookRequest` to simulate a delivery.
      */
     public function enqueueEvent(array $event): Event
     {
         $now = ($this->now)();
         $assetId = $event['assetId'] ?? null;
         // Like the API: each event about an asset takes the asset's next number; others have none.
-        $sequence = null;
+        $resource = null;
         if (is_string($assetId) && $assetId !== '') {
             $sequence = $this->assetEventSequences[$assetId] = ($this->assetEventSequences[$assetId] ?? 0) + 1;
+            $resource = ['kind' => 'asset', 'id' => $assetId, 'sequence' => $sequence];
         }
-        unset($event['assetSequence']);
+        unset($event['assetId'], $event['resource']);
         $event += ['id' => ($this->createId)('evt'), 'projectId' => $this->projectId, 'severity' => 'low',
-            'title' => $event['type'] ?? '', 'description' => null, 'assetId' => null, 'assetSequence' => $sequence,
+            'title' => $event['type'] ?? '', 'description' => null, 'resource' => $resource,
             'actor' => self::API_KEY_ACTOR, 'facts' => [], 'createdAt' => $now];
         $this->events[] = $event;
         return Event::constructFrom($event);
@@ -561,7 +563,7 @@ final class MockServerClient
 
     /**
      * `$data` as the API returns it: every asset in it, at any depth (such as a page's items or a
-     * search result's `asset`), gets its `eventSequence`, the `assetSequence` of its latest event,
+     * search result's `asset`), gets its `sequence`, the `resource.sequence` of its latest event,
      * or 0 before its first. Applied as a response leaves the mock, it reflects the events the
      * same request recorded.
      */
@@ -572,7 +574,7 @@ final class MockServerClient
         }
         $data = array_map($this->published(...), $data);
         if (self::isAsset($data)) {
-            $data['eventSequence'] = $this->assetEventSequences[$data['id']] ?? 0;
+            $data['sequence'] = $this->assetEventSequences[$data['id']] ?? 0;
         }
         return $data;
     }
@@ -2567,7 +2569,7 @@ final class MockServerClient
         sort($unique);
         $filter = rtrim(strtr(base64_encode(Values::json([$unique, $assetId])), '+/', '-_'), '=');
         $matches = fn (array $event): bool => ($types === [] || in_array($event['type'] ?? null, $types, true))
-            && ($assetId === null || ($event['assetId'] ?? null) === $assetId);
+            && ($assetId === null || ($event['resource']['id'] ?? null) === $assetId);
         if (!isset($query['cursor']) || $query['cursor'] === '') {
             return ['items' => [], 'nextCursor' => 'mock_' . count($this->events) . '~' . $filter, 'hasMore' => false, 'excludedTypes' => []];
         }

@@ -215,10 +215,14 @@ export interface MockServedUrl {
   type: string;
 }
 
-/** An event to add to the mock feed; omitted fields get defaults. */
-/** An event to add to the feed; its `assetSequence` is assigned like the API's. */
-export type MockEventInput = Partial<Omit<TypedEvent, "type" | "assetSequence">> & {
+/**
+ * An event to add to the mock feed; omitted fields get defaults. With `assetId` it is about that
+ * asset, and its `resource` takes the asset's next number like the API's; without, it is about no
+ * resource.
+ */
+export type MockEventInput = Partial<Omit<TypedEvent, "type" | "resource">> & {
   type: TypedEvent["type"];
+  assetId?: string | null;
 };
 
 /**
@@ -969,7 +973,7 @@ export class MockCalmLensApi {
   private cdnBaseUrl = "";
   private readonly lenses = new Map<string, Lens>();
   private readonly eventFeed: TypedEvent[] = [];
-  /** Each asset's latest `assetSequence`, which the API keeps on the asset row. */
+  /** Each asset's latest `resource.sequence`, which the API keeps on the asset row. */
   private readonly assetEventSequences = new Map<string, number>();
   /** The processing options each asset was uploaded with, which the API keeps but doesn't return. */
   private readonly processingOptions = new Map<string, ProcessingOptions>();
@@ -1079,50 +1083,49 @@ export class MockCalmLensApi {
   }
 
   /** Adds an event to the feed, filling the fields the API always sets. */
-  private pushEvent(input: MockEventInput): TypedEvent {
+  private pushEvent({ assetId, ...input }: MockEventInput): TypedEvent {
     const now = this.now();
+    // Like the API: each event about an asset takes the asset's next number; others have none.
+    const sequence = assetId ? (this.assetEventSequences.get(assetId) ?? 0) + 1 : null;
+    if (assetId && sequence !== null) this.assetEventSequences.set(assetId, sequence);
     const event = {
       id: this.createId("evt"),
       projectId: this.projectId,
       severity: "low",
       title: input.type,
       description: null,
-      assetId: null,
       // The mock's API key, unless the event names someone else.
       actor: MOCK_API_KEY_ACTOR,
       facts: [],
       createdAt: now,
       ...input,
+      resource: assetId && sequence !== null ? { kind: "asset", id: assetId, sequence } : null,
     } as TypedEvent;
-    // Like the API: each event about an asset takes the asset's next number; others have none.
-    const sequence = event.assetId ? (this.assetEventSequences.get(event.assetId) ?? 0) + 1 : null;
-    if (event.assetId && sequence !== null) this.assetEventSequences.set(event.assetId, sequence);
-    event.assetSequence = sequence;
     this.eventFeed.push(event);
     return event;
   }
 
-  /** The `assetSequence` of the latest event about an asset, or 0 before its first. */
+  /** The `resource.sequence` of the latest event about an asset, or 0 before its first. */
   private eventSequenceOf(assetId: string): number {
     return this.assetEventSequences.get(assetId) ?? 0;
   }
 
   /**
-   * A copy of a stored asset as the API returns it, with its `eventSequence` as it is now. The
+   * A copy of a stored asset as the API returns it, with its `sequence` as it is now. The
    * mock keeps each asset's sequence itself rather than in `databaseStorage`, whose
    * implementations needn't know about it, so every asset leaving the mock passes through here
    * or `publishAssets`.
    */
   private toPublished(asset: Asset): Asset {
-    return { ...structuredClone(asset), eventSequence: this.eventSequenceOf(asset.id) };
+    return { ...structuredClone(asset), sequence: this.eventSequenceOf(asset.id) };
   }
 
   /**
    * A `JSON.stringify` replacer that gives every asset in a response body, at any depth (such as
-   * a page's items or a search result's `asset`), its current `eventSequence`.
+   * a page's items or a search result's `asset`), its current `sequence`.
    */
   private readonly publishAssets = (_key: string, value: unknown): unknown =>
-    isStoredAsset(value) ? { ...value, eventSequence: this.eventSequenceOf(value.id) } : value;
+    isStoredAsset(value) ? { ...value, sequence: this.eventSequenceOf(value.id) } : value;
 
   /** Applies a reviewer's decision to a stored asset (see `MockCalmLensServerClient.decide`). */
   async decide(assetId: string, decision: MockReviewDecision): Promise<Asset> {
@@ -2633,7 +2636,7 @@ export class MockCalmLensApi {
       tags: fields.tags ?? [],
       visibility: fields.visibility ?? "private",
       // Set as the asset leaves the mock (toPublished).
-      eventSequence: 0,
+      sequence: 0,
       content: {
         status: keepContent ? "stored" : "temporary",
         removalReason: null,
@@ -3271,7 +3274,7 @@ export class MockCalmLensApi {
     const filter = btoa(JSON.stringify([[...new Set(types)].sort(), assetId]));
     const matches = (event: TypedEvent) =>
       (!types.length || types.includes(event.type)) &&
-      (assetId === null || event.assetId === assetId);
+      (assetId === null || event.resource?.id === assetId);
     const cursor = query.get("cursor");
     // The mock's key holds every permission, so no event type is excluded.
     if (!cursor)

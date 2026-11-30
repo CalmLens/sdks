@@ -1,4 +1,5 @@
 import "./ModerationContext-9lGm-Mna.js";
+import "./PolicyRule-CarhMHrj.js";
 import "./HashList-B-tYWgXP.js";
 import * as z from "zod";
 declare const VIEWER_REGION_SCHEMA: z.ZodEnum<{
@@ -1019,35 +1020,6 @@ declare const MODERATION_QUALIFIER_INFO: {
   };
 };
 type ModerationQualifier = keyof typeof MODERATION_QUALIFIER_INFO;
-/**
- * What a policy does with content: deliver it (`allow`), deliver it but mark it so your app
- * reduces its reach (`limit`), keep it off its plain URL so your app limits it to adults
- * (`age-restrict`: `viewerClaims.ageConfirmed: true`), stop delivering it
- * (`block`), or stop delivering it and delete its stored content (`purge`).
- */
-declare const POLICY_ACTION_SCHEMA: z.ZodEnum<{
-  "age-restrict": "age-restrict";
-  allow: "allow";
-  block: "block";
-  limit: "limit";
-  purge: "purge";
-}>;
-type PolicyAction = z.infer<typeof POLICY_ACTION_SCHEMA>;
-/**
- * What moderation decided for an asset, which also decides how it is delivered: served to anyone
- * with access (`allowed`), served the same way but marked for reduced reach (`limited`), only to
- * requests that confirm the viewer's age with `ageConfirmed`, signed URLs and server keys included
- * (`age-restricted`), not served (`blocked`), or not served with its stored content deleted
- * (`purged`).
- */
-declare const ASSET_MODERATION_DECISION_SCHEMA: z.ZodEnum<{
-  "age-restricted": "age-restricted";
-  allowed: "allowed";
-  blocked: "blocked";
-  limited: "limited";
-  purged: "purged";
-}>;
-type AssetModerationDecision = z.infer<typeof ASSET_MODERATION_DECISION_SCHEMA>;
 declare const CLASSIFICATION_CATEGORY_SCHEMA: z.ZodEnum<{
   "criminal-activity": "criminal-activity";
   harassment: "harassment";
@@ -5991,4 +5963,4 @@ declare const CATEGORIES_SCHEMA: z.ZodObject<{
   }, z.core.$strict>], "status">;
 }, z.core.$strict>;
 type ClassificationCategories = z.infer<typeof CATEGORIES_SCHEMA>;
-export { ClassificationQualifierResults as a, PolicyAction as c, VIEWER_CLAIMS_SCHEMA as d, VIEWER_REGION_SCHEMA as f, ClassificationNotEvaluatedReason as i, ModerationQualifier as l, ClassificationCategory as n, Likelihood as o, ClassificationCategoryReport as r, AssetModerationDecision as s, ClassificationCategories as t, EU_COUNTRIES as u };
+export { ClassificationQualifierResults as a, EU_COUNTRIES as c, ClassificationNotEvaluatedReason as i, VIEWER_CLAIMS_SCHEMA as l, ClassificationCategory as n, Likelihood as o, ClassificationCategoryReport as r, ModerationQualifier as s, ClassificationCategories as t, VIEWER_REGION_SCHEMA as u };

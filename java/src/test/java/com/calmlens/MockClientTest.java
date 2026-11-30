@@ -47,7 +47,7 @@ class MockClientTest {
     event.put("type", type);
     event.put("severity", "low");
     event.put("title", type);
-    event.put("assetId", assetId);
+    event.put("resource", assetId == null ? null : Map.of("kind", "asset", "id", assetId, "sequence", 1));
     event.put("facts", facts);
     event.put("createdAt", 1_700_000_000_000L);
     return event;

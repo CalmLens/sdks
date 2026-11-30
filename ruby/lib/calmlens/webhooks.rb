@@ -15,17 +15,18 @@ module CalmLens
   WEBHOOK_SIGNATURE_TOLERANCE_SECONDS = 300
 
   # An event from {Events#list} or a verified webhook delivery ({Webhooks.parse_event}). `type` is
-  # such as `asset.allowed`; new types may appear, so ignore unknown ones. `asset_sequence`
-  # increases with each event about the same asset and is nil for events not about an asset;
+  # such as `asset.allowed`; new types may appear, so ignore unknown ones. `resource` is the asset,
+  # membership or API key the event is about (`kind`, `id`, `sequence`), or nil for events about no
+  # resource; new kinds may appear. Its `sequence` increases with each event about the same resource;
   # deliveries can arrive out of order, see {#newer_than?}. {#to_h} is the body as received.
   class Event
     # @return [Boolean] true for a test send from the portal or CLI.
     def test? = Webhooks.test_event?(self)
 
-    # @param last_sequence [Integer, nil] the highest `asset_sequence` applied for this event's asset
+    # @param last_sequence [Integer, nil] the highest `resource.sequence` applied for this event's resource
     # @return [Boolean] whether to apply this event after it.
-    # @see Webhooks.newer_asset_event?
-    def newer_than?(last_sequence) = Webhooks.newer_asset_event?(self, last_sequence)
+    # @see Webhooks.newer_event?
+    def newer_than?(last_sequence) = Webhooks.newer_event?(self, last_sequence)
   end
 
   # Webhook signing and verification. Always verify the exact bytes received: read the raw body
@@ -69,25 +70,25 @@ module CalmLens
       facts.is_a?(Array) && facts.any? { |fact| (fact.is_a?(Hash) || fact.is_a?(Model)) && fact['key'] == 'test' && fact['value'] == true }
     end
 
-    # Whether to apply `event` after `last_sequence`, the highest `assetSequence` you have applied
-    # for its asset (nil when none). Deliveries can arrive out of order: an event about an asset is
-    # newer only with a higher `assetSequence`, so a retried or repeated delivery of an earlier one
-    # returns false. Events that aren't about an asset have no sequence and are always new. Store
-    # the highest `assetSequence` applied per `assetId` and ignore lower ones.
+    # Whether to apply `event` after `last_sequence`, the highest `resource.sequence` you have applied
+    # for its resource (nil when none). Deliveries can arrive out of order: an event about a resource
+    # is newer only with a higher sequence, so a retried or repeated delivery of an earlier one
+    # returns false. Events about no resource have no sequence and are always new. Store the highest
+    # `resource.sequence` applied per `resource.id` and ignore lower ones.
     # @param event [Event, Hash] a parsed delivery, or a delivery body with string keys
     # @param last_sequence [Integer, nil]
     # @return [Boolean]
-    def newer_asset_event?(event, last_sequence)
-      sequence = event['assetSequence']
-      sequence.nil? || last_sequence.nil? || sequence > last_sequence
+    def newer_event?(event, last_sequence)
+      resource = event['resource']
+      resource.nil? || last_sequence.nil? || resource['sequence'] > last_sequence
     end
 
     # Converts an event from {Events#list} to the JSON body of its webhook delivery, which has the
-    # same fields: `description`, `assetId` and `assetSequence` are nil when absent, and
-    # `actor` is left out when the event has none.
+    # same fields: `description` and `resource` are nil when absent, and `actor` is left out when
+    # the event has none.
     # @param event [Event, Hash] an {Events#list} item, or an event with string keys
-    # @return [Hash] `{ 'id', 'projectId', 'actor', 'type', 'severity', 'title', 'description', 'assetId',
-    #   'assetSequence', 'facts', 'createdAt' }`
+    # @return [Hash] `{ 'id', 'projectId', 'actor', 'type', 'severity', 'title', 'description', 'resource',
+    #   'facts', 'createdAt' }`
     def to_payload(event)
       event = event.to_h if event.is_a?(Model)
       raise Internal.invalid('event must be an Event or a Hash') unless event.is_a?(Hash)
@@ -95,9 +96,8 @@ module CalmLens
       payload = { 'id' => event['id'], 'projectId' => event['projectId'] }
       payload['actor'] = event['actor'] if event.key?('actor')
       payload.merge('type' => event['type'], 'severity' => event['severity'], 'title' => event['title'],
-                    'description' => event['description'], 'assetId' => event['assetId'],
-                    'assetSequence' => event['assetSequence'], 'facts' => event['facts'],
-                    'createdAt' => event['createdAt'])
+                    'description' => event['description'], 'resource' => event['resource'],
+                    'facts' => event['facts'], 'createdAt' => event['createdAt'])
     end
 
     # Checks a delivery's signature and freshness in constant time. Pass the `signature` and
@@ -171,15 +171,22 @@ module CalmLens
 
       optional = ->(key, *types) { !body.key?(key) || types.any? { |type| type.nil? ? body[key].nil? : body[key].is_a?(type) } }
       optional.call('severity', String) && optional.call('title', String) && optional.call('description', String, nil) &&
-        optional.call('assetId', String, nil) && optional.call('assetSequence', Numeric, nil) && nested?(body)
+        nested?(body)
     end
 
     # The nested fields, when present: `actor` is `{type, id}` with a String type and a String or null
-    # ID and `facts` lists `{key, value, url?}` entries.
+    # ID, `resource` is null or `{kind, id, sequence}` with any String kind, and `facts` lists
+    # `{key, value, url?}` entries.
     def nested?(body)
       actor = body.fetch('actor', { 'type' => '' })
       actor.is_a?(Hash) && actor['type'].is_a?(String) && (actor['id'].nil? || actor['id'].is_a?(String)) &&
+        resource?(body['resource']) &&
         (!body.key?('facts') || (body['facts'].is_a?(Array) && body['facts'].all? { |fact| fact?(fact) }))
+    end
+
+    def resource?(resource)
+      resource.nil? ||
+        (resource.is_a?(Hash) && resource['kind'].is_a?(String) && resource['id'].is_a?(String) && resource['sequence'].is_a?(Numeric))
     end
 
     def fact?(fact)
@@ -204,7 +211,7 @@ module CalmLens
       raise Internal.invalid("Webhook payload must be the raw body String, not a #{payload.class}. " \
                              'Read request.raw_post (Rails) or request.body.read (Rack, Sinatra) before parsing.')
     end
-    private_class_method :decode_event, :event?, :nested?, :fact?, :header, :raw_body
+    private_class_method :decode_event, :event?, :nested?, :resource?, :fact?, :header, :raw_body
   end
 
   # @see Webhooks.signature_header
@@ -228,8 +235,8 @@ module CalmLens
   # @see Webhooks.test_event?
   def self.test_webhook_event?(...) = Webhooks.test_event?(...)
 
-  # @see Webhooks.newer_asset_event?
-  def self.newer_asset_event?(...) = Webhooks.newer_asset_event?(...)
+  # @see Webhooks.newer_event?
+  def self.newer_event?(...) = Webhooks.newer_event?(...)
 
   # @see EventFacts.value
   def self.get_event_fact(...) = EventFacts.value(...)

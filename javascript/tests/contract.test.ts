@@ -871,7 +871,7 @@ const receiver: {
     headers: Record<string, string>;
     isTest: boolean;
   }[];
-  assetSequences: {
+  resourceSequences: {
     name: string;
     event: server.WebhookEventPayload;
     lastSequence: number | null;
@@ -970,9 +970,9 @@ describe("webhook receivers", () => {
     });
   }
 
-  for (const { name, event, lastSequence, newer } of receiver.assetSequences) {
+  for (const { name, event, lastSequence, newer } of receiver.resourceSequences) {
     test(`${newer ? "applies" : "drops"} ${name}`, () => {
-      expect(server.isNewerAssetEvent(event, lastSequence)).toBe(newer);
+      expect(server.isNewerEvent(event, lastSequence)).toBe(newer);
     });
   }
 

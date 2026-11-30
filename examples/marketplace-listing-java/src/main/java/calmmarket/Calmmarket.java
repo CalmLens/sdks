@@ -894,7 +894,7 @@ public final class Calmmarket {
     for (int page = 0; page < MAX_EVENT_PAGES; page++) {
       EventsPage events = feed.events().list(EventListParams.builder().setCursor(cursor).setPageSize(EVENT_PAGE_SIZE).build());
       for (Event event : events.getItems())
-        if (apply(event.getId(), event.getType(), event.getAssetId().orElse(null), event.getFacts())) applied++;
+        if (apply(event.getId(), event.getType(), assetId(event.getResource()), event.getFacts())) applied++;
       cursor = cursor(events);
       if (!events.getHasMore()) break;
     }
@@ -905,6 +905,11 @@ public final class Calmmarket {
     if (page.getNextCursor().isEmpty())
       throw new IllegalStateException("The events feed returned a page without a cursor");
     return page.getNextCursor();
+  }
+
+  /** The asset an event is about, or null for one about a membership, an API key or no resource. */
+  private static String assetId(Optional<EventResource> resource) {
+    return resource.filter(r -> r.getKind() == EventResourceKind.ASSET).map(EventResource::getId).orElse(null);
   }
 
   /**
@@ -993,7 +998,7 @@ public final class Calmmarket {
       return ErrorCodes.SDK_INVALID_WEBHOOK_SIGNATURE.equals(invalid.getCode()) ? text(401, "Invalid signature") : text(400, "Invalid event");
     }
     try {
-      apply(payload.getId(), payload.getType(), payload.getAssetId().orElse(null), payload.getFacts());
+      apply(payload.getId(), payload.getType(), assetId(payload.getResource()), payload.getFacts());
       return new Response(204, securityHeaders(), new byte[0]);
     } catch (CalmLensException error) {
       // A failed refresh returns an error so CalmLens retries the delivery.

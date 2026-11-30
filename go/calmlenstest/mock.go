@@ -172,10 +172,11 @@ type MockServerClient struct {
 	config          configurationStore
 	uploads         map[string]*upload
 	events          []calmlens.JSON
-	// assetSequences is each asset's latest event assetSequence, which the API keeps on the asset.
-	assetSequences map[string]int64
-	replays        map[string]replay
-	requests       []CapturedRequest
+	// sequences is each resource's latest event sequence by resource ID, which the API keeps on
+	// the resource (an asset's Sequence).
+	sequences map[string]int64
+	replays   map[string]replay
+	requests  []CapturedRequest
 	// failures are the queued failures, oldest first, each with how many more requests it fails
 	// (-1 for every one, from FailRequests).
 	failures []queuedFailure
@@ -458,11 +459,12 @@ func (m *MockServerClient) WithStorage(fn func(db *InMemoryDatabaseStorage, imag
 
 // EnqueueEvent appends events to the mock event feed and returns them as stored. Missing IDs,
 // project IDs, actors (the mock's API key: string(calmlens.ActorAPIKey) with ID MockAPIKeyID),
-// severities (low), titles (the type), facts and creation times are filled in, each
-// event about an asset takes that asset's next AssetSequence like the API's (any given one is
-// ignored; events without an AssetID have none). Like the API's events, they carry no copy of
-// the asset: the asset's EventSequence becomes the new AssetSequence, so Events.RetrieveAsset
-// returns it as it is now. Events.List returns them to cursors taken before they were enqueued,
+// severities (low), titles (the type), facts and creation times are filled in, and an
+// event with a Resource (such as {Kind: calmlens.EventResourceKindAsset, ID: assetID}) takes that
+// resource's next Sequence like the API's (any given one is ignored); events without one are
+// about no resource. Like the API's events, they carry no copy of the asset: the asset's
+// Sequence becomes the event's Resource.Sequence, so Events.RetrieveAsset returns it as it is
+// now. Events.List returns them to cursors taken before they were enqueued,
 // in order.
 func (m *MockServerClient) EnqueueEvent(events ...calmlens.Event) []calmlens.Event {
 	m.mu.Lock()
@@ -490,10 +492,10 @@ func (m *MockServerClient) EnqueueEvent(events ...calmlens.Event) []calmlens.Eve
 		if event.Facts == nil {
 			event.Facts = []calmlens.EventFact{}
 		}
-		event.AssetSequence = nil
-		if event.AssetID != nil {
-			sequence := m.nextAssetSequence(*event.AssetID)
-			event.AssetSequence = &sequence
+		if event.Resource != nil {
+			resource := *event.Resource
+			resource.Sequence = m.nextSequence(resource.ID)
+			event.Resource = &resource
 		}
 		data, _ := json.Marshal(event)
 		var raw calmlens.JSON
@@ -559,7 +561,7 @@ func (m *MockServerClient) CompleteProcessing(assetID string, decision *Decision
 	return m.toAsset(a)
 }
 
-// toAsset is a stored asset as the client returns it, with its EventSequence as it is now.
+// toAsset is a stored asset as the client returns it, with its Sequence as it is now.
 func (m *MockServerClient) toAsset(a calmlens.JSON) (*calmlens.Asset, error) {
 	data, _ := json.Marshal(m.published(a))
 	var asset calmlens.Asset
@@ -772,11 +774,11 @@ func contentPurged(a calmlens.JSON) bool {
 	})
 }
 
-// nextAssetSequence returns the assetSequence of the next event about assetID, like the API:
-// 1 for its first event, then one more for each later one.
-func (m *MockServerClient) nextAssetSequence(assetID string) int64 {
-	m.assetSequences[assetID]++
-	return m.assetSequences[assetID]
+// nextSequence returns the resource.sequence of the next event about the resource with ID id,
+// like the API: 1 for its first event, then one more for each later one.
+func (m *MockServerClient) nextSequence(id string) int64 {
+	m.sequences[id]++
+	return m.sequences[id]
 }
 
 // MockAPIKeyID is the ID of every mock API key: the ID of the Actor of the events its requests
@@ -801,7 +803,7 @@ func (m *MockServerClient) addEvent(eventType, severity string, a calmlens.JSON,
 	m.events = append(m.events, calmlens.JSON{
 		"id": m.options.CreateID("evt"), "projectId": m.options.ProjectID, "actor": calmlens.JSON{"type": actor.Type, "id": actor.ID},
 		"type": eventType, "severity": severity, "title": eventType,
-		"description": nil, "assetId": a["id"], "assetSequence": m.nextAssetSequence(text(a["id"])),
+		"description": nil, "resource": calmlens.JSON{"kind": string(calmlens.EventResourceKindAsset), "id": a["id"], "sequence": m.nextSequence(text(a["id"]))},
 		"facts": facts, "createdAt": now,
 	})
 }
@@ -832,8 +834,8 @@ func isAsset(value calmlens.JSON) bool {
 }
 
 // published is a response value as the API returns it: a copy in which every asset, at any depth
-// (such as a page's items or a search result's asset), has its EventSequence as it is now, the
-// AssetSequence of its latest event or 0 before its first. The mock keeps the sequences itself
+// (such as a page's items or a search result's asset), has its Sequence as it is now, the
+// Resource.Sequence of its latest event or 0 before its first. The mock keeps the sequences itself
 // rather than in DatabaseStorage, so seeded and edited assets get them too.
 func (m *MockServerClient) published(value any) any {
 	data, err := json.Marshal(value)
@@ -851,7 +853,7 @@ func (m *MockServerClient) published(value any) any {
 		switch value := value.(type) {
 		case map[string]any:
 			if isAsset(value) {
-				value["eventSequence"] = m.assetSequences[value["id"].(string)]
+				value["sequence"] = m.sequences[value["id"].(string)]
 			}
 			for _, child := range value {
 				walk(child)
@@ -925,7 +927,7 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	if images.Content == nil {
 		images.Content = map[string]*StoredContent{}
 	}
-	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, pendingReviews: map[string]calmlens.JSON{}, entryOrder: map[string]int{}, assetSequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
+	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, pendingReviews: map[string]calmlens.JSON{}, entryOrder: map[string]int{}, sequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
 	client, err := calmlens.NewServerClient(calmlens.Options{IgnoreEnvironment: true, AppInfo: options.AppInfo, Logger: options.Logger, OnAttempt: options.OnAttempt, APIKey: options.APIKey, ProjectID: options.ProjectID, BaseURL: options.BaseURL, CDNBaseURL: options.CDNBaseURL, Timeout: options.Timeout, UploadTimeout: options.UploadTimeout, MaxRetries: options.MaxRetries, MaxResponseBytes: options.MaxResponseBytes, PartSizeBytes: options.PartSizeBytes, HTTPClient: &http.Client{Transport: transport{mock}}})
 	if err != nil {
 		return nil, err
@@ -1645,6 +1647,12 @@ func (m *MockServerClient) listTimeline(id string, q url.Values) (any, error) {
 	return calmlens.JSON{"items": []any{}, "nextCursor": nil, "hasMore": false}, nil
 }
 
+// isAboutAsset is whether a stored event is about the asset with ID assetID.
+func isAboutAsset(event calmlens.JSON, assetID string) bool {
+	resource, _ := event["resource"].(calmlens.JSON)
+	return resource != nil && resource["kind"] == string(calmlens.EventResourceKindAsset) && resource["id"] == assetID
+}
+
 // listEvents reads the feed like the API: without cursor, no events and a nextCursor for now;
 // with cursor, up to pageSize (default 50, at most 100) events added since, oldest first.
 // nextCursor is never null: it is where to keep polling from.
@@ -1667,7 +1675,7 @@ func (m *MockServerClient) listEvents(q url.Values) (any, error) {
 		return nil, validation("validation/invalid-format", "assetId")
 	}
 	matches := func(event calmlens.JSON) bool {
-		return (len(types) == 0 || slices.Contains(types, text(event["type"]))) && (assetID == "" || event["assetId"] == assetID)
+		return (len(types) == 0 || slices.Contains(types, text(event["type"]))) && (assetID == "" || isAboutAsset(event, assetID))
 	}
 	// Cursors are "<sequence>_mock~<filters>": the number of events already read and, like the
 	// API, the filters they belong to. The mock's key holds every permission, so no event type is

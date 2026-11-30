@@ -363,8 +363,11 @@ fn events_decode_typed_type_and_severity() {
           "type": "asset.blocked",
           "severity": "high",
           "title": "t",
-          "assetId": "a1",
-          "assetSequence": 4,
+          "resource": {
+            "kind": "asset",
+            "id": "a1",
+            "sequence": 4
+          },
           "facts": [
             {
               "key": "flagged-categories",
@@ -395,8 +398,8 @@ fn events_decode_typed_type_and_severity() {
     assert_eq!(blocked.event_type, EventType::AssetBlocked);
     assert_eq!(blocked.severity, EventSeverity::High);
     assert_eq!(
-        (blocked.asset_id.as_deref(), blocked.asset_sequence),
-        (Some("a1"), Some(4))
+        blocked.resource,
+        Some(EventResource::new(EventResourceKind::Asset, "a1", 4))
     );
     let future = &page.items[1];
     assert_eq!(future.event_type, EventType::from("billing.charged"));
@@ -404,10 +407,7 @@ fn events_decode_typed_type_and_severity() {
 
     let payload = WebhookEventPayload::from_event(blocked);
     assert_eq!(payload.event_type, EventType::AssetBlocked);
-    assert_eq!(
-        (payload.asset_id.as_deref(), payload.asset_sequence),
-        (Some("a1"), Some(4))
-    );
+    assert_eq!(payload.resource, blocked.resource);
 }
 
 #[test]

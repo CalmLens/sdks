@@ -729,7 +729,7 @@ pub(super) struct Backend {
     replays: HashMap<String, (String, MockResponse)>,
     policies: policies::Policies,
     configuration: configuration::Configuration,
-    /// Each asset's latest event `assetSequence`, which the API keeps on the asset.
+    /// The `resource.sequence` of each asset's latest event, which the API keeps on the asset.
     asset_sequences: HashMap<String, u64>,
     /// The processing options each asset was uploaded with, which the API keeps but doesn't
     /// return.
@@ -1136,7 +1136,7 @@ impl Backend {
             served_urls: HashMap::new(),
         }
     }
-    /// The `assetSequence` of the next event about `asset_id`, like the API: 1 for its first
+    /// The `resource.sequence` of the next event about `asset_id`, like the API: 1 for its first
     /// event, then one more for each later one.
     pub(super) fn next_asset_sequence(&mut self, asset_id: &str) -> u64 {
         let sequence = self.asset_sequences.entry(asset_id.to_owned()).or_default();
@@ -1144,7 +1144,7 @@ impl Backend {
         *sequence
     }
     /// Gives every asset in `value`, at any depth (such as a page's items or a search result's
-    /// `asset`), the `assetSequence` of its latest event as `eventSequence`, or 0 before its
+    /// `asset`), the `resource.sequence` of its latest event as `sequence`, or 0 before its
     /// first. The sequence lives in `asset_sequences`, not on stored assets, so every asset
     /// leaving the mock passes through here.
     pub(super) fn publish(&self, mut value: Value) -> Value {
@@ -1164,7 +1164,7 @@ impl Backend {
                         .get(text(&object["id"]))
                         .copied()
                         .unwrap_or(0);
-                    object.insert("eventSequence".into(), sequence.into());
+                    object.insert("sequence".into(), sequence.into());
                 }
                 object.values_mut().for_each(|value| self.publish_in(value));
             }
@@ -1442,7 +1442,7 @@ impl Backend {
         let event = json!({
             "id": self.create_id("evt"), "projectId": self.options.project_id, "type": event_type,
             "severity": severity, "title": event_type, "description": null,
-            "assetId": asset["id"], "assetSequence": sequence,
+            "resource": { "kind": "asset", "id": asset["id"], "sequence": sequence },
             "actor": actor, "facts": facts, "createdAt": now,
         });
         self.storage.events.push(event);
@@ -2188,7 +2188,9 @@ impl Backend {
         types.dedup();
         let matches = |event: &Value| {
             (types.is_empty() || types.contains(&text(&event["type"])))
-                && asset_id.is_none_or(|id| event["assetId"] == id)
+                && asset_id.is_none_or(|id| {
+                    event["resource"]["kind"] == "asset" && event["resource"]["id"] == id
+                })
         };
         // Cursors are `<n>_mock` and the filters they were issued with: `n` events are behind
         // the cursor. Without one, the page is empty and its cursor marks now. `nextCursor` is
@@ -2798,7 +2800,7 @@ impl Backend {
             "type": kind, "metadata": [], "authorId": null, "context": null, "tags": [],
             "visibility": "private",
             // Set as the asset leaves the mock (`publish`).
-            "eventSequence": 0,
+            "sequence": 0,
             "content": {
                 "status": if keep { "stored" } else { "temporary" }, "removalReason": null,
                 "updatedAt": now, "safetyHold": null, "format": null, "extension": null,

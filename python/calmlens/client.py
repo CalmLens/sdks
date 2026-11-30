@@ -2725,10 +2725,10 @@ class Events:
     def retrieve_asset(self, event: Event | WebhookEventPayload | Mapping[str, Any], *,
                        options: RequestOptions | None = None) -> Asset | None:
         """Retrieve the asset ``event`` is about, as it is now, such as for an event from
-        :meth:`list` or a parsed webhook delivery; events carry only the asset's ID. Returns
-        ``None``, sending nothing, for an event that isn't about an asset, and raises
-        ``asset/not-found`` once the asset is deleted. The asset's ``event_sequence`` orders it
-        against events: an event with a higher ``asset_sequence`` happened after this state, one
+        :meth:`list` or a parsed webhook delivery; events carry only the asset's ID, in
+        ``resource``. Returns ``None``, sending nothing, for an event that isn't about an asset, and
+        raises ``asset/not-found`` once the asset is deleted. The asset's ``sequence`` orders it
+        against events: an event with a higher ``resource.sequence`` happened after this state, one
         with an equal or lower one is reflected in it."""
         if isinstance(event, CalmLensObject):
             wire: Mapping[str, Any] = event.to_dict()
@@ -2736,8 +2736,10 @@ class Events:
             wire = event
         else:
             raise _invalid("event must be an event, such as one from events.list or a webhook delivery")
-        asset_id = wire.get("assetId")
-        return self._c.assets.retrieve(asset_id=asset_id, options=options) if asset_id else None
+        resource = wire.get("resource")
+        if not isinstance(resource, Mapping) or resource.get("kind") != "asset":
+            return None
+        return self._c.assets.retrieve(asset_id=resource["id"], options=options)
 
 
 @_resource("cdn")

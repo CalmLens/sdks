@@ -9,6 +9,7 @@ use CalmLens\Internal\Values;
 use CalmLens\Model\Asset;
 use CalmLens\Model\Event;
 use CalmLens\Model\EventCollection;
+use CalmLens\Model\EventResource;
 
 /**
  * @phpstan-import-type EventType from Types
@@ -72,20 +73,27 @@ final class Events extends Resource
 
     /**
      * The asset `event` is about, as it is now, such as for an event from `list()` or a parsed
-     * webhook delivery: events carry only the asset's `assetId`. Returns null, sending nothing, for
-     * an event that isn't about an asset; throws `asset/not-found` once the asset is deleted. The
-     * asset's `eventSequence` orders it against events: an event with a higher `assetSequence`
-     * happened after this state, one with an equal or lower one is reflected in it.
+     * webhook delivery: events carry only the asset's ID, in `resource`. Returns null, sending
+     * nothing, for an event that isn't about an asset; throws `asset/not-found` once the asset is
+     * deleted. The asset's `sequence` orders it against events: an event with a higher
+     * `resource->sequence` happened after this state, one with an equal or lower one is reflected in it.
      *
      * @param Event|array<string, mixed> $event
      * @param RequestOptions $requestOptions
      */
     public function retrieveAsset(Event|array $event, array $requestOptions = []): ?Asset
     {
-        $assetId = $event['assetId'] ?? null;
-        if ($assetId !== null && !is_string($assetId)) {
-            Values::invalid('The event\'s assetId must be a string or null');
+        $resource = $event['resource'] ?? null;
+        if ($resource !== null && !is_array($resource) && !$resource instanceof EventResource) {
+            Values::invalid('The event\'s resource must be an object or null');
         }
-        return $assetId === null || $assetId === '' ? null : $this->assets->retrieve(['assetId' => $assetId], $requestOptions);
+        if ($resource === null || ($resource['kind'] ?? null) !== EventResource::KIND_ASSET) {
+            return null;
+        }
+        $assetId = $resource['id'] ?? null;
+        if (!is_string($assetId) || $assetId === '') {
+            Values::invalid('The event\'s resource id must be a non-empty string');
+        }
+        return $this->assets->retrieve(['assetId' => $assetId], $requestOptions);
     }
 }

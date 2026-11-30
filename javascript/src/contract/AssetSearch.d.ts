@@ -5144,7 +5144,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
         averageColor: zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
       }, zod.core.$strip>>;
     }, zod.core.$strip>;
-    eventSequence: zod.ZodNumber;
+    sequence: zod.ZodNumber;
   }, zod.core.$strip>;
   score: zod.ZodNumber;
   matchedFields: zod.ZodArray<zod.ZodEnum<{

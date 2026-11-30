@@ -22,7 +22,7 @@ interface WebhookFact {
 interface WebhookDelivery {
   id: string;
   type: string;
-  assetId?: string | null;
+  resource?: { kind: string; id: string; sequence: number } | null;
   facts?: WebhookFact[];
 }
 
@@ -42,8 +42,9 @@ export const readWebhookDelivery = (rawBody: string): WebhookAction => {
   // Test sends from the portal carry the registered `test` fact and change nothing.
   const isTest =
     delivery.facts?.some((fact) => fact.key === "test" && fact.value === true) ?? false;
+  const resource = delivery.resource;
   const assetId =
-    typeof delivery.assetId === "string" && delivery.assetId ? delivery.assetId : null;
+    resource?.kind === "asset" && typeof resource.id === "string" && resource.id ? resource.id : null;
   return {
     eventId: delivery.id,
     syncAssetId: !isTest && ASSET_DECISION_EVENTS.has(delivery.type) ? assetId : null,

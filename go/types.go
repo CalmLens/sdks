@@ -206,10 +206,10 @@ type Asset struct {
 	Classification AssetClassification `json:"classification"`
 	// Content describes the asset's content and whether CalmLens still holds it.
 	Content AssetContent `json:"content"`
-	// EventSequence is the AssetSequence of the latest event about the asset when it was read, or
-	// 0 before its first. An event with a higher AssetSequence happened after this state, so it may
-	// describe a later one; one with an equal or lower AssetSequence is already reflected here.
-	EventSequence int64 `json:"eventSequence"`
+	// Sequence is the Resource.Sequence of the latest event about the asset when it was read, or
+	// 0 before its first. An event with a higher Resource.Sequence happened after this state, so
+	// it may describe a later one; one with an equal or lower sequence is already reflected here.
+	Sequence int64 `json:"sequence"`
 	APIResource
 }
 
@@ -1772,12 +1772,35 @@ type Event struct {
 	Severity    Severity `json:"severity"`
 	Title       string   `json:"title"`
 	Description *string  `json:"description"`
-	AssetID     *string  `json:"assetId"`
-	// AssetSequence increases with each event about the asset; nil for events not about an
-	// asset. Deliveries can arrive out of order: see IsNewerAssetEvent.
-	AssetSequence *int64     `json:"assetSequence"`
-	Facts         EventFacts `json:"facts"`
-	CreatedAt     int64      `json:"createdAt"`
+	// Resource is the asset, membership or API key the event is about, and the event's place in
+	// that resource's sequence; nil for events about no resource. Deliveries can arrive out of
+	// order: see IsNewerEvent.
+	Resource  *EventResource `json:"resource"`
+	Facts     EventFacts     `json:"facts"`
+	CreatedAt int64          `json:"createdAt"`
+}
+
+// EventResourceKind is what kind of resource an event is about. Kinds added after this SDK
+// version parse too, so compare against the constants rather than switching exhaustively.
+type EventResourceKind string
+
+// Values of EventResource.Kind.
+const (
+	EventResourceKindAsset  EventResourceKind = "asset"
+	EventResourceKindMember EventResourceKind = "member"
+	EventResourceKindAPIKey EventResourceKind = "api-key"
+)
+
+// EventResource is the resource an event is about.
+type EventResource struct {
+	responseJSON
+	// Kind is one of the EventResourceKind constants.
+	Kind EventResourceKind `json:"kind"`
+	// ID is the asset's ID, the membership's ID (mem_…) or the API key's ID.
+	ID string `json:"id"`
+	// Sequence increases with each event about the resource, starting at 1. An asset's Sequence
+	// is the Sequence of its latest event.
+	Sequence int64 `json:"sequence"`
 }
 
 // ListEventsOptions reads events after Cursor, a previous page's NextCursor. Without Cursor,

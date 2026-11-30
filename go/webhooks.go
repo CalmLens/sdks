@@ -27,13 +27,12 @@ const (
 
 // webhookEventFields are the fields of the public event shape that events.list returns and
 // webhook connectors deliver.
-var webhookEventFields = []string{"id", "projectId", "actor", "type", "severity", "title", "description", "assetId", "assetSequence", "facts", "createdAt"}
+var webhookEventFields = []string{"id", "projectId", "actor", "type", "severity", "title", "description", "resource", "facts", "createdAt"}
 
 // ToWebhookEventPayload returns the body a webhook connector delivers for an event, such as one
 // from Events.List: the event in the same shape. Its RawJSON holds that body, built from the
-// event's RawJSON (or, for an event built in code, from its typed fields), with Description,
-// AssetID and AssetSequence null when absent; fields that are not part of the shape are
-// left out.
+// event's RawJSON (or, for an event built in code, from its typed fields), with Description and
+// Resource null when absent; fields that are not part of the shape are left out.
 func ToWebhookEventPayload(event Event) Event {
 	data := event.RawJSON()
 	if data == nil {
@@ -45,7 +44,7 @@ func ToWebhookEventPayload(event Event) Event {
 	for _, key := range webhookEventFields {
 		if value, ok := source[key]; ok {
 			raw[key] = value
-		} else if key == "description" || key == "assetId" || key == "assetSequence" {
+		} else if key == "description" || key == "resource" {
 			raw[key] = nil
 		}
 	}
@@ -222,11 +221,16 @@ func isWebhookEvent(value map[string]any) bool {
 		v, present := value[key]
 		return !present || nullable && v == nil || isString(v)
 	}
-	if !optional("severity", false) || !optional("title", false) || !optional("description", true) || !optional("assetId", true) {
+	if !optional("severity", false) || !optional("title", false) || !optional("description", true) {
 		return false
 	}
-	if sequence, present := value["assetSequence"]; present && sequence != nil {
-		if _, ok := sequence.(json.Number); !ok {
+	// Any kind parses, including ones added after this SDK version.
+	if resource, present := value["resource"]; present && resource != nil {
+		object, ok := resource.(map[string]any)
+		if !ok || !isString(object["kind"]) || !isString(object["id"]) {
+			return false
+		}
+		if _, ok := object["sequence"].(json.Number); !ok {
 			return false
 		}
 	}
@@ -251,14 +255,14 @@ func isWebhookEvent(value map[string]any) bool {
 	return true
 }
 
-// IsNewerAssetEvent reports whether to apply event after lastSequence, the highest AssetSequence
-// you have applied for its asset (0 when none: sequences start at 1). Deliveries can arrive out
-// of order: an event about an asset is newer only with a higher AssetSequence, so a retried or
-// repeated delivery of an earlier one returns false. Events that aren't about an asset have no
-// sequence and are always new. Store the highest AssetSequence applied per AssetID and ignore
-// events this returns false for.
-func IsNewerAssetEvent(event *Event, lastSequence int64) bool {
-	return event.AssetSequence == nil || lastSequence <= 0 || *event.AssetSequence > lastSequence
+// IsNewerEvent reports whether to apply event after lastSequence, the highest Resource.Sequence
+// you have applied for its resource (0 when none: sequences start at 1). Deliveries can arrive
+// out of order: an event about a resource is newer only with a higher Resource.Sequence, so a
+// retried or repeated delivery of an earlier one returns false. Events about no resource have no
+// sequence and are always new. Store the highest Resource.Sequence applied per Resource.ID and
+// ignore events this returns false for.
+func IsNewerEvent(event *Event, lastSequence int64) bool {
+	return event.Resource == nil || lastSequence <= 0 || event.Resource.Sequence > lastSequence
 }
 
 // VerifyWebhookRequest reads r.Body (up to WithMaxBodyBytes, default 1 MiB), verifies it

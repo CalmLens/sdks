@@ -19,7 +19,7 @@
 //! ```
 use crate::error::{invalid_config, ErrorCode};
 use crate::models::*;
-use crate::{AssetEvent, Error, Result};
+use crate::{Error, ResourceEvent, Result};
 use bytes::Bytes;
 use futures_util::{Stream, StreamExt};
 use http::{HeaderMap, StatusCode};
@@ -500,7 +500,7 @@ impl EventsClient<'_> {
         self.0.iter(self.0.client.events().pages(options))
     }
     /// See [`crate::EventsClient::retrieve_asset`].
-    pub fn retrieve_asset(&self, event: &impl AssetEvent) -> Result<Option<Asset>> {
+    pub fn retrieve_asset(&self, event: &impl ResourceEvent) -> Result<Option<Asset>> {
         self.0.wait(self.0.client.events().retrieve_asset(event))
     }
 }

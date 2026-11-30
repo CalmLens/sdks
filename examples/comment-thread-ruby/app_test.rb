@@ -45,7 +45,8 @@ module TestHelpers
   # Events default to a reviewer's decision in the portal; pass actor: 'automated' for an
   # automated outcome or 'api-key' for a decision through the API.
   def event(id, type, asset_id, facts = [], actor: 'user')
-    { 'id' => id, 'type' => type, 'assetId' => asset_id, 'createdAt' => 1, 'actor' => { 'type' => actor, 'id' => nil }, 'facts' => facts }
+    { 'id' => id, 'type' => type, 'resource' => asset_id && { 'kind' => 'asset', 'id' => asset_id, 'sequence' => 1 },
+      'createdAt' => 1, 'actor' => { 'type' => actor, 'id' => nil }, 'facts' => facts }
   end
 
   def page_of(*events, cursor: 'c1', more: false) = { 'items' => events, 'nextCursor' => cursor, 'hasMore' => more }
@@ -459,7 +460,8 @@ class WebhookTest < Minitest::Test
 
   def delivery(id, type, asset_id, facts = [], actor: 'user')
     JSON.generate('id' => id, 'projectId' => 'project-1', 'actor' => { 'type' => actor, 'id' => nil }, 'type' => type,
-                  'severity' => 'low', 'title' => 'Asset event', 'description' => nil, 'assetId' => asset_id,
+                  'severity' => 'low', 'title' => 'Asset event', 'description' => nil,
+                  'resource' => asset_id && { 'kind' => 'asset', 'id' => asset_id, 'sequence' => 1 },
                   'facts' => facts,
                   'createdAt' => 1)
   end

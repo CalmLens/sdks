@@ -4,7 +4,7 @@ export { default as CalmLensServerClient } from "./client/CalmLensServerClient";
 export {
   getEventFact,
   getEventFacts,
-  isNewerAssetEvent,
+  isNewerEvent,
   isTestWebhookEvent,
   parseWebhookEvent,
   verifyWebhookSignature,

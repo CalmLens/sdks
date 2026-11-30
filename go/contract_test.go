@@ -260,7 +260,7 @@ func TestWebhookContract(t *testing.T) {
 			Event  json.RawMessage
 			IsTest bool
 		}
-		AssetSequences []struct {
+		ResourceSequences []struct {
 			Name         string
 			Event        json.RawMessage
 			LastSequence *int64
@@ -403,8 +403,8 @@ func TestWebhookContract(t *testing.T) {
 			}
 		})
 	}
-	for _, fixture := range fixtures.AssetSequences {
-		t.Run("asset sequence: "+fixture.Name, func(t *testing.T) {
+	for _, fixture := range fixtures.ResourceSequences {
+		t.Run("resource sequence: "+fixture.Name, func(t *testing.T) {
 			var event Event
 			if err := decodeJSON(fixture.Event, &event); err != nil {
 				t.Fatal(err)
@@ -414,8 +414,8 @@ func TestWebhookContract(t *testing.T) {
 			if fixture.LastSequence != nil {
 				last = *fixture.LastSequence
 			}
-			if got := IsNewerAssetEvent(&event, last); got != fixture.Newer {
-				t.Fatalf("IsNewerAssetEvent = %v, want %v", got, fixture.Newer)
+			if got := IsNewerEvent(&event, last); got != fixture.Newer {
+				t.Fatalf("IsNewerEvent = %v, want %v", got, fixture.Newer)
 			}
 		})
 	}

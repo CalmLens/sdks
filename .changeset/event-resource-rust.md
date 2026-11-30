@@ -1,0 +1,7 @@
+---
+"@calmlens/sdk-rust": minor
+---
+
+Events name what they are about in one `resource`: `Event::resource` and `WebhookEventPayload::resource` are an `Option<EventResource>`, `None` for an event about no resource, with `kind` (`EventResourceKind::Asset`, `Member` or `ApiKey`; a kind added after your SDK version parses as `EventResourceKind::Unknown`), `id` (an asset ID, a membership ID such as `mem_…` or an API key ID) and `sequence`, which increases with each event about that resource. It replaces `asset_id` and `asset_sequence`. `calmlens::is_newer_asset_event(&event, last_sequence)` is now `calmlens::is_newer_event(&event, last_sequence)`, which takes an `Event` or a `WebhookEventPayload`: true for an event about no resource, when `last_sequence` is `None`, or when the event's `resource.sequence` is higher. `client.events().retrieve_asset(&event)` retrieves the asset only for a resource of kind asset and returns `None` for any other. The `AssetEvent` trait is now `ResourceEvent`, with `event_resource()`. `Asset::event_sequence` is now `Asset::sequence`, the `resource.sequence` of the asset's latest event. This is a breaking change.
+
+In `calmlens::testing`, `MockServerClient::enqueue_event` gives an event whose `resource` is an asset, such as `EventResource::asset(id)`, that asset's next `sequence`, keeps other resources as given, and leaves an event without a `resource` about no resource. Every asset the mock returns has its current `sequence`.

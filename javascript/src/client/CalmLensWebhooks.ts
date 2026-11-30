@@ -136,13 +136,17 @@ const isWebhookEvent = (value: unknown): value is ReceivedWebhookEventPayload =>
   ) {
     return false;
   }
-  const { severity, title, description, assetId, assetSequence, facts } = value;
+  const { severity, title, description, resource, facts } = value;
   return (
     isOptional(severity, "string", false) &&
     isOptional(title, "string", false) &&
     isOptional(description, "string", true) &&
-    isOptional(assetId, "string", true) &&
-    isOptional(assetSequence, "number", true) &&
+    (resource === undefined ||
+      resource === null ||
+      (isObject(resource) &&
+        typeof resource.kind === "string" &&
+        typeof resource.id === "string" &&
+        typeof resource.sequence === "number")) &&
     (facts === undefined ||
       (Array.isArray(facts) &&
         facts.every(
@@ -204,18 +208,17 @@ export const isTestWebhookEvent = (event: Pick<ReceivedWebhookEventPayload, "fac
   event.facts.some((fact) => fact?.key === "test" && fact.value === true);
 
 /**
- * Whether to apply `event` after `lastSequence`, the highest `assetSequence` you have applied for
- * its asset (`null` or `undefined` when none). Deliveries can arrive out of order: an event about
- * an asset is newer only with a higher `assetSequence`, so a retried or repeated delivery of an
- * earlier one returns `false`. Events that aren't about an asset have no sequence and are always
- * new. Store the event's `assetSequence` per `assetId` once you have applied it.
+ * Whether to apply `event` after `lastSequence`, the highest `resource.sequence` you have applied
+ * for its resource (`null` or `undefined` when none). Deliveries can arrive out of order: an event
+ * about a resource is newer only with a higher sequence, so a retried or repeated delivery of an
+ * earlier one returns `false`. Events about no resource have no sequence and are always new.
+ * Store the event's `resource.sequence` per `resource.id` once you have applied it.
  */
-export const isNewerAssetEvent = (
-  event: Pick<ReceivedWebhookEventPayload, "assetSequence">,
+export const isNewerEvent = (
+  event: Pick<ReceivedWebhookEventPayload, "resource">,
   lastSequence: number | null | undefined,
 ): boolean =>
-  event.assetSequence === null ||
-  event.assetSequence === undefined ||
+  !event.resource ||
   lastSequence === null ||
   lastSequence === undefined ||
-  event.assetSequence > lastSequence;
+  event.resource.sequence > lastSequence;

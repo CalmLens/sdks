@@ -767,8 +767,8 @@ final class ContractTest extends TestCase
             case 'testFacts':
                 self::assertSame($entry['isTest'], Webhooks::isTest($entry['event']));
                 return;
-            case 'assetSequences':
-                self::assertSame($entry['newer'], Webhooks::isNewerAssetEvent($entry['event'], $entry['lastSequence']));
+            case 'resourceSequences':
+                self::assertSame($entry['newer'], Webhooks::isNewerEvent($entry['event'], $entry['lastSequence']));
                 return;
             case 'factLookups':
                 self::assertSame($entry['value'], Webhooks::eventFact($entry['event'], $entry['key']));

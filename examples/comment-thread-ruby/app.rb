@@ -339,7 +339,8 @@ module Calmthread
         @discussion.record(:test, "Test event received (#{event['type'][0, 40]}). Nothing changed.")
         return :test
       end
-      asset_id = event['assetId']
+      resource = event['resource']
+      asset_id = resource['id'] if Calmthread.object?(resource) && resource['kind'] == 'asset'
       actor = event['actor']
       reviewed = Calmthread.object?(actor) && REVIEWER_ACTORS.include?(actor['type'])
       reply = EVENT_LABELS.key?(event['type']) && reviewed && asset_id.is_a?(String) && @discussion.find_by_asset(asset_id)

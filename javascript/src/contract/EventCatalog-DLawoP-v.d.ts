@@ -71,6 +71,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -140,6 +145,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -262,6 +272,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -366,6 +381,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -480,6 +500,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -594,6 +619,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -708,6 +738,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -822,6 +857,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -936,6 +976,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1049,6 +1094,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1121,6 +1171,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1187,6 +1242,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1256,6 +1316,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1325,6 +1390,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1391,6 +1461,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1511,6 +1586,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1607,6 +1687,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1694,6 +1779,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1797,6 +1887,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       limit: EventFieldDefinition<zod.ZodNumber>;
       used: EventFieldDefinition<zod.ZodNumber>;
@@ -1850,6 +1945,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       reason: EventFieldDefinition<zod.ZodEnum<{
         "payment-failed": "payment-failed";
@@ -1910,6 +2010,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       presetId: EventFieldDefinition<zod.ZodString>;
       presetName: EventFieldDefinition<zod.ZodString>;
@@ -1963,6 +2068,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       memberUserId: EventFieldDefinition<zod.ZodString>;
       memberName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2030,6 +2140,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       memberUserId: EventFieldDefinition<zod.ZodString>;
       memberName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2097,6 +2212,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       memberUserId: EventFieldDefinition<zod.ZodString>;
       memberName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2164,6 +2284,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       memberUserId: EventFieldDefinition<zod.ZodString>;
       memberName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2248,6 +2373,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       inviteeEmail: EventFieldDefinition<zod.ZodString>;
       role: EventFieldDefinition<zod.ZodEnum<{
@@ -2312,6 +2442,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       previousOrganisationId: EventFieldDefinition<zod.ZodString>;
       previousOrganisationName: EventFieldDefinition<zod.ZodString>;
@@ -2383,6 +2518,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       keyId: EventFieldDefinition<zod.ZodString>;
       keyName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2451,6 +2591,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       keyId: EventFieldDefinition<zod.ZodString>;
       keyName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2504,6 +2649,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       keyId: EventFieldDefinition<zod.ZodString>;
       keyName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2557,6 +2707,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       connectorId: EventFieldDefinition<zod.ZodString>;
       connectorName: EventFieldDefinition<zod.ZodString>;
@@ -2626,6 +2781,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       appealId: EventFieldDefinition<zod.ZodString>;
       subjectType: EventFieldDefinition<zod.ZodEnum<{
@@ -2689,6 +2849,11 @@ declare const EVENT_TYPE_INFO: {
     permission: PermissionAction;
     /** Types of unreleased features are left out of the published contract until enabled. */
     enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: Exclude<EventResourceKind, "asset">;
     fields: {
       appealId: EventFieldDefinition<zod.ZodString>;
       subjectType: EventFieldDefinition<zod.ZodEnum<{
@@ -2769,4 +2934,7 @@ type EventFact<TType extends EventType = EventType> = TType extends EventType ? 
   url?: string;
 } : never;
 type EventFacts<TType extends EventType = EventType> = EventFact<TType>[];
-export { EventSeverity as a, EventFacts as i, EventFact as n, EventType as o, EventFactValues as r, EventCategory as t };
+/** The kinds of resource an event can be about. Each resource numbers its own events in sequence. */
+declare const EVENT_RESOURCE_KINDS: readonly ["asset", "member", "api-key"];
+type EventResourceKind = (typeof EVENT_RESOURCE_KINDS)[number];
+export { EventResourceKind as a, EventFacts as i, EventFact as n, EventSeverity as o, EventFactValues as r, EventType as s, EventCategory as t };

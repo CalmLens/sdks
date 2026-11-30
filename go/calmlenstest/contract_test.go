@@ -38,7 +38,7 @@ var surfaceFunctions = map[string]any{
 	"CreateWebhookHeaders":          calmlens.CreateWebhookHeaders,
 	"ToWebhookEventPayload":         calmlens.ToWebhookEventPayload,
 	"VerifyWebhookRequest":          calmlens.VerifyWebhookRequest,
-	"IsNewerAssetEvent":             calmlens.IsNewerAssetEvent,
+	"IsNewerEvent":                  calmlens.IsNewerEvent,
 	"GetEventFact":                  calmlens.GetEventFact,
 	"GetEventFacts":                 calmlens.GetEventFacts,
 	"EventFacts.IsTest":             calmlens.EventFacts.IsTest,
@@ -793,7 +793,13 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 	case "mock.decide":
 		result, err = m.Decide(args["assetId"].(string), args["outcome"].(string))
 	case "mock.enqueueEvent":
-		event := m.EnqueueEvent(decode[calmlens.Event](t, args))[0]
+		// Like the other SDKs' mocks, it takes the asset's ID and gives the event a resource of
+		// kind asset, or none without one.
+		input := decode[calmlens.Event](t, args)
+		if assetID, _ := args["assetId"].(string); assetID != "" {
+			input.Resource = &calmlens.EventResource{Kind: calmlens.EventResourceKindAsset, ID: assetID}
+		}
+		event := m.EnqueueEvent(input)[0]
 		result = &event
 	case "mock.grant":
 		data, _ := json.Marshal(args["grants"])

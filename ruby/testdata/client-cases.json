@@ -175,7 +175,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -253,7 +253,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -353,7 +353,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -425,7 +425,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -512,7 +512,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         },
@@ -590,7 +590,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -993,7 +993,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -1074,7 +1074,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -1194,7 +1194,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -1266,7 +1266,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -1494,7 +1494,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": null,
@@ -1582,7 +1582,7 @@
                   "metadata": [],
                   "tags": [],
                   "visibility": "public",
-                  "eventSequence": 0
+                  "sequence": 0
                 }
               ],
               "nextCursor": null,
@@ -1748,7 +1748,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -1820,7 +1820,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -1899,7 +1899,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             },
             "lastResponse": {
               "status": 200,
@@ -1985,7 +1985,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             },
             "lastResponse": {
               "status": 200,
@@ -2123,7 +2123,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -2201,7 +2201,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -2346,7 +2346,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -2424,7 +2424,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -2527,7 +2527,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -2605,7 +2605,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -2766,7 +2766,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -2844,7 +2844,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -3476,7 +3476,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -3586,7 +3586,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -3717,7 +3717,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -3799,7 +3799,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -3905,7 +3905,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -4022,7 +4022,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -4170,7 +4170,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -4252,7 +4252,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -4370,7 +4370,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -4454,7 +4454,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -4572,7 +4572,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -4657,7 +4657,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -4775,7 +4775,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -4859,7 +4859,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -4973,7 +4973,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -5056,7 +5056,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -5162,7 +5162,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -5262,7 +5262,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -5383,7 +5383,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -5462,7 +5462,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -5565,7 +5565,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -5657,7 +5657,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -5786,7 +5786,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -5869,7 +5869,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -5995,7 +5995,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -6085,7 +6085,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -6193,7 +6193,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -6278,7 +6278,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -6385,7 +6385,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -6469,7 +6469,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -6579,7 +6579,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -6651,7 +6651,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -6723,7 +6723,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-3",
@@ -6811,7 +6811,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -6992,7 +6992,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -7077,7 +7077,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-3",
@@ -7165,7 +7165,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -7375,7 +7375,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -7447,7 +7447,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -7519,7 +7519,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-3",
@@ -7591,7 +7591,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-4",
@@ -7679,7 +7679,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -7962,7 +7962,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -8059,7 +8059,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -8180,7 +8180,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -8258,7 +8258,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -8954,7 +8954,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -9047,7 +9047,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -9158,7 +9158,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -9237,7 +9237,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -9746,7 +9746,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-3",
@@ -9824,7 +9824,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -9984,7 +9984,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-3",
@@ -10062,7 +10062,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -10329,7 +10329,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -10410,7 +10410,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-3",
@@ -10498,7 +10498,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-5",
@@ -10586,7 +10586,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -10898,7 +10898,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -10976,7 +10976,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -11113,7 +11113,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -11191,7 +11191,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -11443,7 +11443,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -11521,7 +11521,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -11731,7 +11731,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -11809,7 +11809,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -12003,7 +12003,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -12085,7 +12085,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -12235,7 +12235,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -12318,7 +12318,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -12458,7 +12458,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -12537,7 +12537,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -12684,7 +12684,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -12767,7 +12767,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -13872,7 +13872,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -13950,7 +13950,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -15281,7 +15281,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -15359,7 +15359,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -15456,7 +15456,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -15534,7 +15534,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -15631,7 +15631,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -15703,7 +15703,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -15775,7 +15775,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-3",
@@ -15854,7 +15854,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -15995,7 +15995,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -16067,7 +16067,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-2",
@@ -16139,7 +16139,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-3",
@@ -16211,7 +16211,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-4",
@@ -16283,7 +16283,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-5",
@@ -16355,7 +16355,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-6",
@@ -16427,7 +16427,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-7",
@@ -16506,7 +16506,7 @@
               "metadata": [],
               "tags": [],
               "visibility": "public",
-              "eventSequence": 0
+              "sequence": 0
             }
           }
         }
@@ -16734,7 +16734,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -16859,7 +16859,7 @@
             "metadata": [],
             "tags": [],
             "visibility": "public",
-            "eventSequence": 0
+            "sequence": 0
           },
           "headers": {
             "x-request-id": "req-1",
@@ -17038,7 +17038,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               },
               {
                 "id": "asset-2",
@@ -17103,7 +17103,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": "cursor-2",
@@ -17181,7 +17181,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               },
               {
                 "id": "asset-4",
@@ -17246,7 +17246,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": "cursor-3",
@@ -17330,7 +17330,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               },
               {
                 "id": "asset-2",
@@ -17395,7 +17395,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               },
               {
                 "id": "asset-3",
@@ -17460,7 +17460,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ]
           }
@@ -17594,7 +17594,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               },
               {
                 "id": "asset-2",
@@ -17659,7 +17659,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": "cursor-2",
@@ -17743,7 +17743,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               },
               {
                 "id": "asset-2",
@@ -17808,7 +17808,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ]
           }
@@ -17913,7 +17913,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               },
               {
                 "id": "asset-2",
@@ -17978,7 +17978,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": "cursor-2",
@@ -18056,7 +18056,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": null,
@@ -18140,7 +18140,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               },
               {
                 "id": "asset-2",
@@ -18205,7 +18205,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               },
               {
                 "id": "asset-3",
@@ -18270,7 +18270,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ]
           }
@@ -18412,7 +18412,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": null,
@@ -18492,7 +18492,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ]
           }
@@ -18592,7 +18592,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": "cursor-2",
@@ -18684,7 +18684,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ]
           }
@@ -18809,7 +18809,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": "cursor-2",
@@ -18887,7 +18887,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": "cursor-2",
@@ -18979,7 +18979,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ]
           }
@@ -19113,7 +19113,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               },
               {
                 "id": "child-2",
@@ -19178,7 +19178,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": "cursor-2",
@@ -19256,7 +19256,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": null,
@@ -19341,7 +19341,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               },
               {
                 "id": "child-2",
@@ -19406,7 +19406,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               },
               {
                 "id": "child-3",
@@ -19471,7 +19471,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ]
           }
@@ -19613,7 +19613,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": "cursor-2",
@@ -19691,7 +19691,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ],
             "nextCursor": "cursor-2",
@@ -19783,7 +19783,7 @@
                 "metadata": [],
                 "tags": [],
                 "visibility": "public",
-                "eventSequence": 0
+                "sequence": 0
               }
             ]
           }
@@ -19852,7 +19852,11 @@
                 "severity": "low",
                 "title": "Asset allowed",
                 "description": null,
-                "assetId": "asset-1",
+                "resource": {
+                  "kind": "asset",
+                  "id": "asset-1",
+                  "sequence": 3
+                },
                 "actor": {
                   "type": "automated",
                   "id": null
@@ -19872,7 +19876,11 @@
                 "severity": "low",
                 "title": "Asset allowed",
                 "description": null,
-                "assetId": "asset-2",
+                "resource": {
+                  "kind": "asset",
+                  "id": "asset-2",
+                  "sequence": 3
+                },
                 "actor": {
                   "type": "automated",
                   "id": null
@@ -19906,7 +19914,11 @@
                 "severity": "low",
                 "title": "Asset allowed",
                 "description": null,
-                "assetId": "asset-1",
+                "resource": {
+                  "kind": "asset",
+                  "id": "asset-1",
+                  "sequence": 3
+                },
                 "actor": {
                   "type": "automated",
                   "id": null
@@ -19946,7 +19958,11 @@
                 "severity": "low",
                 "title": "Asset allowed",
                 "description": null,
-                "assetId": "asset-1",
+                "resource": {
+                  "kind": "asset",
+                  "id": "asset-1",
+                  "sequence": 3
+                },
                 "actor": {
                   "type": "automated",
                   "id": null
@@ -19966,7 +19982,11 @@
                 "severity": "low",
                 "title": "Asset allowed",
                 "description": null,
-                "assetId": "asset-2",
+                "resource": {
+                  "kind": "asset",
+                  "id": "asset-2",
+                  "sequence": 3
+                },
                 "actor": {
                   "type": "automated",
                   "id": null
@@ -19986,7 +20006,11 @@
                 "severity": "low",
                 "title": "Asset allowed",
                 "description": null,
-                "assetId": "asset-1",
+                "resource": {
+                  "kind": "asset",
+                  "id": "asset-1",
+                  "sequence": 3
+                },
                 "actor": {
                   "type": "automated",
                   "id": null
@@ -20128,7 +20152,11 @@
                 "severity": "low",
                 "title": "Asset allowed",
                 "description": null,
-                "assetId": "asset-1",
+                "resource": {
+                  "kind": "asset",
+                  "id": "asset-1",
+                  "sequence": 3
+                },
                 "actor": {
                   "type": "automated",
                   "id": null
@@ -20189,7 +20217,11 @@
                 "severity": "low",
                 "title": "Asset allowed",
                 "description": null,
-                "assetId": "asset-1",
+                "resource": {
+                  "kind": "asset",
+                  "id": "asset-1",
+                  "sequence": 3
+                },
                 "actor": {
                   "type": "automated",
                   "id": null
