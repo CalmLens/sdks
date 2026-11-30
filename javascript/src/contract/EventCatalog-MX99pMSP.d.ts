@@ -75,7 +75,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -149,7 +149,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -276,7 +276,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -385,7 +385,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -504,7 +504,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -623,7 +623,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -742,7 +742,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -861,7 +861,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -980,7 +980,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1098,7 +1098,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1175,7 +1175,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1246,7 +1246,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1320,7 +1320,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1394,7 +1394,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1465,7 +1465,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1590,7 +1590,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1691,7 +1691,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1783,7 +1783,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -1891,7 +1891,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       limit: EventFieldDefinition<zod.ZodNumber>;
       used: EventFieldDefinition<zod.ZodNumber>;
@@ -1949,7 +1949,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       reason: EventFieldDefinition<zod.ZodEnum<{
         "payment-failed": "payment-failed";
@@ -2014,7 +2014,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       presetId: EventFieldDefinition<zod.ZodString>;
       presetName: EventFieldDefinition<zod.ZodString>;
@@ -2072,7 +2072,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: "member" | undefined;
     fields: {
       memberUserId: EventFieldDefinition<zod.ZodString>;
       memberName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2144,7 +2144,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: "member" | undefined;
     fields: {
       memberUserId: EventFieldDefinition<zod.ZodString>;
       memberName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2216,7 +2216,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: "member" | undefined;
     fields: {
       memberUserId: EventFieldDefinition<zod.ZodString>;
       memberName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2288,7 +2288,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: "member" | undefined;
     fields: {
       memberUserId: EventFieldDefinition<zod.ZodString>;
       memberName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2377,7 +2377,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       inviteeEmail: EventFieldDefinition<zod.ZodString>;
       role: EventFieldDefinition<zod.ZodEnum<{
@@ -2446,7 +2446,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       previousOrganisationId: EventFieldDefinition<zod.ZodString>;
       previousOrganisationName: EventFieldDefinition<zod.ZodString>;
@@ -2522,7 +2522,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: "api-key" | undefined;
     fields: {
       keyId: EventFieldDefinition<zod.ZodString>;
       keyName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2595,7 +2595,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: "api-key" | undefined;
     fields: {
       keyId: EventFieldDefinition<zod.ZodString>;
       keyName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2653,7 +2653,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: "api-key" | undefined;
     fields: {
       keyId: EventFieldDefinition<zod.ZodString>;
       keyName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2711,7 +2711,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       connectorId: EventFieldDefinition<zod.ZodString>;
       connectorName: EventFieldDefinition<zod.ZodString>;
@@ -2785,7 +2785,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       appealId: EventFieldDefinition<zod.ZodString>;
       subjectType: EventFieldDefinition<zod.ZodEnum<{
@@ -2853,7 +2853,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: Exclude<EventResourceKind, "asset">;
+    resource?: undefined;
     fields: {
       appealId: EventFieldDefinition<zod.ZodString>;
       subjectType: EventFieldDefinition<zod.ZodEnum<{
