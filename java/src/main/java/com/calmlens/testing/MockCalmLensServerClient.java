@@ -740,7 +740,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * ({@code low} for {@code allowed} and {@code limited}, {@code high} otherwise) and a {@code
    * user} actor. {@code purged} removes the content with reason {@code requested}, adding an
    * {@code asset.content-removed} event by the same actor first, as the API does. The review queue's
-   * decision settles any {@code pendingReview}; the rest of the moderation report stays as the
+   * decision settles any {@code pendingReview}, as {@code assets().decide} does; the rest of the moderation report stays as the
    * pipeline left it.
    *
    * @param assetId a stored asset
@@ -757,8 +757,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     JsonObject asset = stored(assetId);
     long now = api.now();
     api.applyOutcome(asset, outcome, "requested", now, null);
-    // Like the API: the human review queue's decision settles its review, one through the API
-    // leaves it waiting.
+    // Like the API: the human review queue's decision settles its review.
     asset.getAsJsonObject("classification").getAsJsonObject("moderation").add("pendingReview", JsonNull.INSTANCE);
     JsonObject review = new JsonObject();
     review.addProperty("id", api.createId("rev"));

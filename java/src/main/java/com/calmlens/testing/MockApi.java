@@ -1131,13 +1131,19 @@ final class MockApi {
     if (given == null || !given.isJsonArray()) throw Failure.validation("validation/invalid-type", "context.items");
     JsonArray items = given.getAsJsonArray();
     if (items.size() > CONTEXT_MAX_ITEMS) throw Failure.validation("validation/too-big", "context.items");
-    List<String> ids = new ArrayList<>();
-    List<Integer> lengths = new ArrayList<>();
+    // Like the API's schema, every reference is checked, a malformed asset ID included, before any lookup.
     for (int index = 0; index < items.size(); index++) {
       JsonElement item = items.get(index);
       JsonElement id = item.isJsonObject() && item.getAsJsonObject().size() == 1 ? item.getAsJsonObject().get("assetId") : null;
       if (id == null || !id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString())
         throw Failure.validation("validation/invalid-type", "context.items." + index);
+      if (!ASSET_ID_PATTERN.matcher(id.getAsString()).matches())
+        throw Failure.validation(ErrorCodes.INVALID_FORMAT, "context.items." + index + ".assetId");
+    }
+    List<String> ids = new ArrayList<>();
+    List<Integer> lengths = new ArrayList<>();
+    for (JsonElement item : items) {
+      JsonElement id = item.getAsJsonObject().get("assetId");
       JsonObject post = storage.assets.get(id.getAsString());
       if (post == null || !projectId.equals(str(post, "projectId")))
         throw Failure.of(ErrorCodes.CONTEXT_ASSET_NOT_FOUND, Map.of("assetId", id.getAsString()));
@@ -1539,8 +1545,10 @@ final class MockApi {
 
   /**
    * POST /assets/:id/decision, like the API: the body is validated, an asset still uploading or
-   * processing is refused, a pending asset can only be blocked or purged, the same status is refused and purged
-   * content can only be blocked. The status changes, a manual review is added, purging removes the
+   * processing is refused, a pending asset can only be blocked or purged, and purged content can
+   * only be blocked. The same status settles a review the asset is waiting for, leaving the
+   * decision as it is, and is refused when none is waiting. Otherwise the status changes, any
+   * waiting review is settled, a manual review is added, purging removes the
    * content (with its {@code asset.content-removed} event) and an {@code asset.<status>} event
    * records the reviewer's decision.
    */
@@ -1559,9 +1567,18 @@ final class MockApi {
     JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
     String status = str(moderation, "decision");
     if (!decision.equals("purged") && !decision.equals("blocked") && status == null) throw new Failure(ErrorCodes.ASSET_DECISION_NOT_ALLOWED);
-    if (decision.equals(status)) throw new Failure(ErrorCodes.ASSET_DECISION_UNCHANGED);
+    if (decision.equals(status)) {
+      // Like the API: agreeing with the decision a queued review waits on settles the review,
+      // leaving the decision as it is.
+      if (moderation.get("pendingReview") == null || moderation.get("pendingReview").isJsonNull())
+        throw new Failure(ErrorCodes.ASSET_DECISION_UNCHANGED);
+      moderation.add("pendingReview", JsonNull.INSTANCE);
+      return asset;
+    }
     if (!decision.equals("purged") && !decision.equals("blocked") && "purged".equals(status)) throw new Failure(ErrorCodes.ASSET_CONTENT_PURGED);
     moderation.addProperty("decision", decision);
+    // Like the API: an app's own decision settles a review the asset is waiting for.
+    moderation.add("pendingReview", JsonNull.INSTANCE);
     JsonObject review = new JsonObject();
     review.addProperty("id", createId("rev"));
     review.addProperty("decision", decision);

@@ -487,8 +487,8 @@ final class MockServerClient
      * joins `manualReviews`, and an `asset.<decision>` event with the catalog's severity (`low` for
      * `allowed` and `limited`, `high` otherwise) whose `actor` is a `user` joins the feed.
      * The moderation report stays as it was, except that this settles a review it was waiting for:
-     * `pendingReview` becomes null (a decision through `assets->decide` leaves it waiting, as with
-     * the API). Throws `InvalidArgumentException`
+     * `pendingReview` becomes null, as it does for a decision through `assets->decide`. Throws
+     * `InvalidArgumentException`
      * (`sdk/invalid-argument`) for another outcome, and `NotFoundException` (`asset/not-found`)
      * for an unknown asset. To finish processing as moderation would, use `completeProcessing`.
      */
@@ -1374,12 +1374,18 @@ final class MockServerClient
         if (count($items) > self::CONTEXT_MAX_ITEMS) {
             self::invalid('validation/too-big', 'context.items');
         }
-        $posts = [];
+        // Like the API's schema, every reference is checked, a malformed asset ID included, before any lookup.
         foreach ($items as $index => $item) {
             $id = is_array($item) ? ($item['assetId'] ?? null) : null;
             if (!is_string($id) || array_keys($item) !== ['assetId']) {
                 self::invalid('validation/invalid-type', "context.items.$index");
             }
+            if (!preg_match(self::ASSET_ID_PATTERN, $id)) {
+                self::invalid('validation/invalid-format', "context.items.$index.assetId");
+            }
+        }
+        $posts = [];
+        foreach ($items as ['assetId' => $id]) {
             $asset = $this->assets[$id] ?? null;
             if ($asset === null || $asset['projectId'] !== $this->projectId) {
                 self::fail(ErrorCodes::CONTEXT_ASSET_NOT_FOUND, details: ['assetId' => $id]);
@@ -1747,12 +1753,20 @@ final class MockServerClient
             self::fail(ErrorCodes::ASSET_DECISION_NOT_ALLOWED);
         }
         if ($decision === $status) {
-            self::fail(ErrorCodes::ASSET_DECISION_UNCHANGED);
+            // Like the API: agreeing with the decision a queued review waits on settles the review,
+            // leaving the decision as it is.
+            if ($asset['classification']['moderation']['pendingReview'] === null) {
+                self::fail(ErrorCodes::ASSET_DECISION_UNCHANGED);
+            }
+            $asset['classification']['moderation']['pendingReview'] = null;
+            return $this->assets[$asset['id']] = $asset;
         }
         if (!$restrictive && $status === 'purged') {
             self::fail(ErrorCodes::ASSET_CONTENT_PURGED);
         }
         $asset['classification']['moderation']['decision'] = $decision;
+        // Like the API: an app's own decision settles a review the asset is waiting for.
+        $asset['classification']['moderation']['pendingReview'] = null;
         $asset['classification']['moderation']['manualReviews'][] = self::review(($this->createId)('rev'), $decision, $note, ($this->now)());
         $asset = $this->assets[$asset['id']] = $this->touch($asset);
         if ($decision === 'purged') {
