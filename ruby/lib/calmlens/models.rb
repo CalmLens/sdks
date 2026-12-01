@@ -6,7 +6,7 @@ module CalmLens
   class AssetBatch < Model; end
   class AssetPage < Page; end
   class AssetReviewRequest < Model; end
-  class AssetSearchResult < Model; end
+  class AssetSearchResult < ItemList; end
   class AssetTimelinePage < Page; end
   class CategoryPolicyScore < Model; end
   class CategoryPolicySettings < Model; end

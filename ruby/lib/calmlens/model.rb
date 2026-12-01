@@ -159,13 +159,41 @@ module CalmLens
     def name_of(key) = key.is_a?(Symbol) && @values.key?(key) ? key : Model.field_name(key).to_sym
   end
 
+  # A result that holds a list of `items`, such as {Assets#search}'s. Enumerating it yields the items.
+  #
+  #   client.assets.search(query: 'red bicycle').map { |item| [item.asset.id, item.score] }
+  class ItemList < Model
+    include Enumerable
+
+    # The result in the API's JSON form, as for any model (not Enumerable#to_h).
+    def to_h = Model.instance_method(:to_h).bind_call(self)
+
+    # Yields each item.
+    def each(&)
+      return enum_for(:each) unless block_given?
+
+      items_list.each(&)
+      self
+    end
+
+    # Whether there are no items.
+    def empty? = items_list.empty?
+
+    private
+
+    def items_list
+      value = self[:items]
+      raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE, "#{self.class} has no items") unless value.is_a?(Array)
+
+      value
+    end
+  end
+
   # One page of a list, such as {Assets#list}'s. Enumerating it yields this page's items;
   # {#auto_paging_each} fetches the following pages as it goes, with the same options.
   #
   #   client.assets.list(page_size: 100).auto_paging_each { |asset| index(asset) }
-  class Page < Model
-    include Enumerable
-
+  class Page < ItemList
     # @api private
     # @param fetch [Proc, nil] fetches the page after a cursor, with the options of this one
     # @param cursor [String, nil] the cursor this page was fetched with
@@ -175,24 +203,10 @@ module CalmLens
       super(values, last_response: last_response)
     end
 
-    # The page in the API's JSON form, as for any model (not Enumerable#to_h).
-    def to_h = Model.instance_method(:to_h).bind_call(self)
-
-    # Yields each item on this page; fetches no more pages.
-    def each(&)
-      return enum_for(:each) unless block_given?
-
-      page_items.each(&)
-      self
-    end
-
-    # Whether this page has no items.
-    def empty? = page_items.empty?
-
     # Whether there is a page after this one.
     def next_page?
       cursor = self[:next_cursor]
-      self[:has_more] == true && cursor.is_a?(String) && !cursor.empty? && !page_items.empty?
+      self[:has_more] == true && cursor.is_a?(String) && !cursor.empty? && !empty?
     end
 
     # The page after this one, fetched with this page's options; an empty page when there is none.
@@ -234,15 +248,6 @@ module CalmLens
       return enum_for(:auto_paging_each) unless block
 
       each_page { |page| page.each(&block) }
-    end
-
-    private
-
-    def page_items
-      value = self[:items]
-      raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE, "#{self.class} has no items") unless value.is_a?(Array)
-
-      value
     end
   end
 end

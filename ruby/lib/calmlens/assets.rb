@@ -50,7 +50,7 @@ module CalmLens
     # @option options [String] :query
     # @option options [String] :mode `hybrid`, `semantic` or `keyword`
     # @option options [Integer] :page_size how many results, 1 to 20 (default 10)
-    # @return [AssetSearchResult] `query`, `items` (each with `asset`, `score` and `matched_fields`) and
+    # @return [AssetSearchResult] enumerable over its `items` (each with `asset`, `score` and `matched_fields`), with `query` and
     #   `semantic_status`
     def search(**options)
       call(options, __method__) do |api, request|

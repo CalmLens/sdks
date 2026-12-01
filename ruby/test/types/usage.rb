@@ -59,7 +59,7 @@ client.assets.list(filter: 'classification.moderation.decision==blocked').auto_p
 children = client.assets.list_children(uploaded.id, sort: 'createdAt').auto_paging_each.to_a
 segments = client.assets.list_timeline(uploaded.id).auto_paging_each.map(&:start_seconds)
 results = client.assets.search(query: 'cat', mode: 'semantic', page_size: 5)
-matched = results.items.map { |result| [result.asset.id, result.score, result.matched_fields] }
+matched = results.map { |result| [result.asset.id, result.score, result.matched_fields] }
 updated = client.assets.update(uploaded.id, tags: %w[a b], description: nil)
 client.assets.move(updated.id, folder_id: nil)
 client.assets.retry(updated.id)

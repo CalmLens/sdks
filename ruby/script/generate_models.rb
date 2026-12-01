@@ -17,6 +17,9 @@ module CalmLens
   class ModelGenerator
     ROOT = File.expand_path('..', __dir__)
 
+    # Results that hold a list of `items` without being pages of a list.
+    ITEM_LISTS = %w[AssetSearchResult].freeze
+
     # The class of each operation's result. Operations returning the same schema share its class.
     RESULTS = {
       'folders.list' => 'FolderPage', 'folders.retrieve' => 'Folder',
@@ -84,7 +87,7 @@ module CalmLens
         next unless operation['result']
 
         hint = RESULTS.fetch(operation['id']) { existing(operation['result']) || raise("Name the result of #{operation['id']}") }
-        build(objects(operation['result']), hint, page: hint.end_with?('Page'))
+        build(objects(operation['result']), hint, base: base_class(hint))
       end
       ordered = @classes.values.sort_by { |model| [model[:name].count(':'), model[:name]] }
       [ruby_source(ordered), rbs_source(ordered)]
@@ -93,6 +96,13 @@ module CalmLens
     private
 
     def existing(schema) = @names[key(objects(schema))]
+
+    # Results that list their `items`: pages, and the results in ITEM_LISTS, are enumerable over them.
+    def base_class(hint)
+      return 'Page' if hint.end_with?('Page')
+
+      ITEM_LISTS.include?(hint) ? 'ItemList' : 'Model'
+    end
 
     # ---- Schemas
 
@@ -163,7 +173,7 @@ module CalmLens
     # ---- Classes
 
     # The class of a set of object branches, built on first use.
-    def build(branches, hint, page: false)
+    def build(branches, hint, base: 'Model')
       key = key(branches)
       return @names[key] if @names.key?(key)
 
@@ -171,11 +181,11 @@ module CalmLens
       raise "Two schemas are both named #{name}; add a NAMES entry\n#{key}\n#{key(@classes[name][:branches])}" if @classes.key?(name)
 
       @names[key] = name
-      model = @classes[name] = { name: name, page: page, fields: {}, branches: branches }
+      model = @classes[name] = { name: name, base: base, fields: {}, branches: branches }
       merge(branches).each do |field, (schema, required)|
         model[:fields][field] = field_type(schema, *child_name(name, field), required)
       end
-      model[:item] = model.dig(:fields, 'items', :item) if page
+      model[:item] = model.dig(:fields, 'items', :item) unless base == 'Model'
       name
     end
 
@@ -318,8 +328,7 @@ module CalmLens
     # ---- Output
 
     def reader?(model, field)
-      base = model[:page] ? Page : Model
-      !base.method_defined?(Model.field_name(field).to_sym)
+      !CalmLens.const_get(model[:base]).method_defined?(Model.field_name(field).to_sym)
     end
 
     def ruby_source(models)
@@ -328,7 +337,7 @@ module CalmLens
       # Every class first, so a declaration can name any of them.
       declarations = []
       models.each do |model|
-        lines << "  class #{model[:name]} < #{model[:page] ? 'Page' : 'Model'}; end"
+        lines << "  class #{model[:name]} < #{model[:base]}; end"
         fields = model[:fields].map do |field, type|
           "    #{Model.field_name(field)}: [#{field.inspect}, #{type[:conversion].inspect}]"
         end
@@ -345,7 +354,7 @@ module CalmLens
         lines << "  type #{name} = #{values.map(&:inspect).join(' | ')}"
       end
       models.each do |model|
-        parent = model[:page] ? "Page[#{model[:item]}]" : 'Model'
+        parent = model[:base] == 'Model' ? 'Model' : "#{model[:base]}[#{model[:item]}]"
         lines << "  class #{model[:name]} < #{parent}"
         model[:fields].each do |field, type|
           next unless reader?(model, field)
