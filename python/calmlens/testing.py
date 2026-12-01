@@ -1481,10 +1481,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         key for a decision through the API and a reviewer for the test hook's."""
         self._apply_outcome(record, decision, "requested")
         now = self.now()
-        # Like the API: the human review queue's decision settles its review, one through the API
-        # leaves it waiting.
-        if not by_api_key:
-            record["classification"]["moderation"]["pendingReview"] = None
+        # Like the API: the human review queue's decision settles its review, and so does the app's own
+        # decision through the API.
+        record["classification"]["moderation"]["pendingReview"] = None
         review: dict[str, Any] = {"id": self.create_id("rev"), "decision": decision, "note": note,
                                   "decidedBy": copy.deepcopy(_MOCK_API_KEY_ACTOR), "reviewedAt": now,
                                   "applied": True}
@@ -1524,7 +1523,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if status is None and decision not in ("blocked", "purged"):
             raise _Failure(error_codes.ASSET_DECISION_NOT_ALLOWED)
         if status == decision:
-            raise _Failure(error_codes.ASSET_DECISION_UNCHANGED)
+            # Like the API: agreeing with the decision a queued review waits on settles the review,
+            # leaving the decision as it is.
+            if asset["classification"]["moderation"].get("pendingReview") is None:
+                raise _Failure(error_codes.ASSET_DECISION_UNCHANGED)
+            asset["classification"]["moderation"]["pendingReview"] = None
+            return asset
         if status == "purged" and decision != "blocked":
             raise _Failure(error_codes.ASSET_CONTENT_PURGED)
         self._record_decision(asset, decision, note, True)
@@ -2263,6 +2267,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         text: a text asset's own text or the text found in it. Only the references CalmLens uses are
         kept: the most recent ones, newest first, while at most 5 posts and 2,000 characters allow,
         returned oldest first. The newest is always kept."""
+        # Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
+        for index, item in enumerate(items):
+            asset_id = item.get("assetId") if isinstance(item, Mapping) else None
+            if not isinstance(asset_id, str) or not _ASSET_ID_PATTERN.fullmatch(asset_id):
+                raise _invalid_field("validation/invalid-format", f"context.items.{index}.assetId")
         posts = []
         for item in items:
             asset_id = item.get("assetId") if isinstance(item, Mapping) else None

@@ -296,9 +296,9 @@ module CalmLens
       # the API key as its events' actor; the test hook's is a reviewer's (a `user`).
       def record_decision(item, decision, note, by_api_key)
         apply_outcome(item, decision, 'requested')
-        # Like the API: the human review queue's decision settles its review, one through the API
-        # leaves it waiting.
-        item['classification']['moderation']['pendingReview'] = nil unless by_api_key
+        # Like the API: the human review queue's decision settles its review, and so does the app's own
+        # decision through the API.
+        item['classification']['moderation']['pendingReview'] = nil
         review = { 'id' => @create_id.call('rev'), 'decision' => decision, 'note' => note,
                    'decidedBy' => deep_copy(API_KEY_ACTOR), 'reviewedAt' => @now.call, 'applied' => true }
         actor = by_api_key ? API_KEY_ACTOR : REVIEWER_ACTOR
@@ -328,7 +328,13 @@ module CalmLens
         fail!(ErrorCodes::ASSET_PROCESSING) if processing
         status = item['classification']['moderation']['decision']
         fail!(ErrorCodes::ASSET_DECISION_NOT_ALLOWED) if status.nil? && !%w[blocked purged].include?(decision)
-        fail!(ErrorCodes::ASSET_DECISION_UNCHANGED) if status == decision
+        if status == decision
+          # Like the API: agreeing with the decision a queued review waits on settles the review,
+          # leaving the decision as it is.
+          fail!(ErrorCodes::ASSET_DECISION_UNCHANGED) if item['classification']['moderation']['pendingReview'].nil?
+          item['classification']['moderation']['pendingReview'] = nil
+          return item
+        end
         fail!(ErrorCodes::ASSET_CONTENT_PURGED) if status == 'purged' && decision != 'blocked'
 
         record_decision(item, decision, note, true)
@@ -1258,6 +1264,13 @@ module CalmLens
       # the most recent ones, newest first, while CONTEXT_USED_ITEMS posts and
       # CONTEXT_USED_CHARACTERS characters allow, returned oldest first. The newest is always kept.
       def select_context(items)
+        # Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
+        Array(items).each_with_index do |item, index|
+          asset_id = item.is_a?(Hash) ? item['assetId'] : nil
+          next if asset_id.is_a?(String) && asset_id.match?(ASSET_ID_PATTERN)
+
+          invalid!('validation/invalid-format', "context.items.#{index}.assetId")
+        end
         posts = Array(items).map do |item|
           asset_id = item.is_a?(Hash) ? item['assetId'] : nil
           asset = asset_id.is_a?(String) ? @state.assets[asset_id] : nil
