@@ -288,8 +288,8 @@ type RequestFailure struct {
 	// *calmlens.Error with code sdk/transport-error wrapping it, or sdk/timeout for
 	// context.DeadlineExceeded or a net.Error whose Timeout() is true.
 	Err error
-	// Operation limits the failure to requests from one client method, named like the
-	// JavaScript client's method path, such as "assets.create" or "cdn.serve"; empty for any.
+	// Operation limits the failure to requests from one client method, one of Operations(), such
+	// as "assets.create", "assets.uploadPart" or "cdn.serve"; empty for any.
 	Operation string
 	// Details are the API error's details.
 	Details calmlens.JSON
@@ -1381,6 +1381,12 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 	}
 	return nil
 }
+
+// Operations returns the names RequestFailure.Operation accepts, one per client method, named like
+// the JavaScript client's method path, such as "assets.create". A part an upload splits off is
+// "assets.uploadPart", although the client's OnAttempt hook reports it under the calling method,
+// such as "assets.classify". FailNextRequest and FailRequests refuse any other name.
+func Operations() []string { return slices.Clone(mockOperations) }
 
 // mockOperations are the operation names operationsOf gives, for RequestFailure.Operation.
 var mockOperations = []string{

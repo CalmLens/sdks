@@ -316,6 +316,24 @@ func TestMockRefusesFailuresItCannotInject(t *testing.T) {
 	}
 }
 
+func TestOperationsListsTheNamesAFailureAccepts(t *testing.T) {
+	c, _ := NewServerClient(Options{})
+	operations := Operations()
+	if !slices.Contains(operations, "assets.uploadPart") || !slices.Contains(operations, "cdn.serve") {
+		t.Fatalf("operations: %v", operations)
+	}
+	for _, operation := range operations {
+		if err := c.FailNextRequest(RequestFailure{Code: FailureTimeout, Operation: operation}); err != nil {
+			t.Errorf("%s: %v", operation, err)
+		}
+	}
+	// Changing the returned slice doesn't change what the mock accepts.
+	operations[0] = "assets.upload_part"
+	if err := c.FailNextRequest(RequestFailure{Code: FailureTimeout, Operation: "assets.upload_part"}); calmlens.CodeOf(err) != calmlens.CodeSDKInvalidArgument {
+		t.Fatalf("got %v, want sdk/invalid-argument", err)
+	}
+}
+
 func TestMockRefusesStandingFailuresWithACount(t *testing.T) {
 	c, _ := NewServerClient(Options{})
 	// FailRequests fails every request, so a count is refused, and nothing is queued.
