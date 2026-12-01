@@ -1190,7 +1190,14 @@ export class MockCalmLensApi {
     if (decision !== "purged" && decision !== "blocked" && status === null) {
       throw fail(API_ERROR_CODES.ASSET_DECISION_NOT_ALLOWED);
     }
-    if (status === decision) throw fail(API_ERROR_CODES.ASSET_DECISION_UNCHANGED);
+    if (status === decision) {
+      // Like the API: agreeing with the decision a queued review waits on settles the review,
+      // leaving the decision as it is.
+      if (!asset.classification.moderation.pendingReview)
+        throw fail(API_ERROR_CODES.ASSET_DECISION_UNCHANGED);
+      asset.classification.moderation.pendingReview = null;
+      return this.databaseStorage.updateAsset(asset);
+    }
     if (decision !== "purged" && decision !== "blocked" && status === "purged") {
       throw fail(API_ERROR_CODES.ASSET_CONTENT_PURGED);
     }
@@ -1209,9 +1216,9 @@ export class MockCalmLensApi {
   ): Promise<Asset> {
     const decided = await this.applyOutcome(asset, decision, "requested");
     const now = this.now();
-    // Like the API: the human review queue's decision settles its review, one through the API
-    // leaves it waiting.
-    if (!review) decided.classification.moderation.pendingReview = null;
+    // Like the API: the human review queue's decision settles its review, and so does the app's own
+    // decision through the API.
+    decided.classification.moderation.pendingReview = null;
     decided.classification.moderation.manualReviews = [
       ...(decided.classification.moderation.manualReviews ?? []),
       {
@@ -2825,6 +2832,11 @@ export class MockCalmLensApi {
   private async selectContext(
     items: readonly ModerationContextItem[],
   ): Promise<ModerationContextItem[]> {
+    // Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
+    items.forEach((item, index) => {
+      if (!isId(item.assetId, "asset"))
+        throw invalidField("validation/invalid-format", `context.items.${index}.assetId`);
+    });
     const posts = await Promise.all(
       items.map(async (item) => {
         const asset = await this.databaseStorage.getAsset(item.assetId);

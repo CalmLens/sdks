@@ -2890,6 +2890,38 @@
           }
         },
         {
+          "operation": "assets.create",
+          "args": {
+            "name": "stray.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "context": {
+              "items": [
+                {
+                  "assetId": "asset_short"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "details": {
+                "issues": [
+                  {
+                    "path": "context.items.0.assetId",
+                    "code": "validation/invalid-format"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
           "operation": "projectSettings.update",
           "args": {
             "settings": {
@@ -12686,7 +12718,43 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "classification.moderation.pendingReview.reason": "uncertain"
+              "classification.moderation.decision": "blocked",
+              "classification.moderation.pendingReview": null
+            }
+          }
+        },
+        {
+          "operation": "assets.decide",
+          "args": {
+            "assetId": {
+              "$ref": "sampled.id"
+            },
+            "decision": "allowed",
+            "note": "Checked"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.moderation.pendingReview": null,
+              "classification.moderation.manualReviews.length": 0
+            }
+          }
+        },
+        {
+          "operation": "assets.decide",
+          "args": {
+            "assetId": {
+              "$ref": "sampled.id"
+            },
+            "decision": "allowed",
+            "note": "Checked"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/decision-unchanged",
+              "status": 409,
+              "kind": "conflict"
             }
           }
         }
