@@ -410,7 +410,6 @@ module CalmLens
     def opt_out_jurisdictions: () -> Array[opt_out_jurisdiction]
     def block_unmoderated_assets: () -> bool
     def store_sensitive_metadata: () -> bool
-    def link_checking_enabled: () -> bool
     def streaming_enabled: () -> bool
     def ai_media_search_enabled: () -> bool
     def remote_url_rule: () -> ProjectSettingsResource::Settings::RemoteUrlRule?

@@ -586,7 +586,7 @@
     {
       "id": "policies.update",
       "kind": "method",
-      "description": "Change a policy's name, description or settings. Changes apply to later moderation. Saving a `live` policy pins it as a copy under the same ID. Only policies that no other project uses can be changed through a project's key.",
+      "description": "Change a policy's name, description or settings. Changes apply to later moderation. Saving a `live` policy makes it `pinned` at its preset version, under the same ID. Only policies that no other project uses can be changed through a project's key.",
       "names": {
         "javascript": "policies.update",
         "python": "policies.update",

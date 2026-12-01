@@ -4893,7 +4893,6 @@
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
-        "linkCheckingEnabled": false,
         "aiMediaSearchEnabled": false,
         "remoteUrlRule": null,
         "humanReview": {
@@ -4914,8 +4913,7 @@
           "EU"
         ],
         "blockUnmoderatedAssets": false,
-        "remoteUrlRule": null,
-        "linkCheckingEnabled": true
+        "remoteUrlRule": null
       }
     },
     "request": {
@@ -4929,8 +4927,7 @@
             "EU"
           ],
           "blockUnmoderatedAssets": false,
-          "remoteUrlRule": null,
-          "linkCheckingEnabled": true
+          "remoteUrlRule": null
         }
       }
     },
@@ -4945,7 +4942,6 @@
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
-        "linkCheckingEnabled": false,
         "aiMediaSearchEnabled": false,
         "remoteUrlRule": null,
         "humanReview": {
@@ -4987,7 +4983,6 @@
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
-        "linkCheckingEnabled": false,
         "aiMediaSearchEnabled": false,
         "remoteUrlRule": null,
         "humanReview": {
@@ -94035,7 +94030,6 @@
         ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
-        "linkCheckingEnabled": true,
         "streamingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -94072,7 +94066,6 @@
         ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
-        "linkCheckingEnabled": true,
         "streamingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -94100,8 +94093,7 @@
           "EU"
         ],
         "blockUnmoderatedAssets": false,
-        "remoteUrlRule": null,
-        "linkCheckingEnabled": true
+        "remoteUrlRule": null
       }
     },
     "request": {
@@ -94115,8 +94107,7 @@
             "EU"
           ],
           "blockUnmoderatedAssets": false,
-          "remoteUrlRule": null,
-          "linkCheckingEnabled": true
+          "remoteUrlRule": null
         }
       }
     },
@@ -94130,7 +94121,6 @@
         ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
-        "linkCheckingEnabled": true,
         "streamingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -94158,8 +94148,7 @@
           "EU"
         ],
         "blockUnmoderatedAssets": false,
-        "remoteUrlRule": null,
-        "linkCheckingEnabled": true
+        "remoteUrlRule": null
       }
     },
     "request": {
@@ -94173,8 +94162,7 @@
             "EU"
           ],
           "blockUnmoderatedAssets": false,
-          "remoteUrlRule": null,
-          "linkCheckingEnabled": true
+          "remoteUrlRule": null
         }
       }
     },
@@ -94188,7 +94176,6 @@
         ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
-        "linkCheckingEnabled": true,
         "streamingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -112434,7 +112421,6 @@
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
-        "linkCheckingEnabled": false,
         "aiMediaSearchEnabled": false,
         "remoteUrlRule": null,
         "humanReview": {
@@ -112458,8 +112444,7 @@
           "EU"
         ],
         "blockUnmoderatedAssets": false,
-        "remoteUrlRule": null,
-        "linkCheckingEnabled": true
+        "remoteUrlRule": null
       }
     },
     "request": {
@@ -112472,8 +112457,7 @@
             "EU"
           ],
           "blockUnmoderatedAssets": false,
-          "remoteUrlRule": null,
-          "linkCheckingEnabled": true
+          "remoteUrlRule": null
         }
       }
     },
@@ -112488,7 +112472,6 @@
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
-        "linkCheckingEnabled": false,
         "aiMediaSearchEnabled": false,
         "remoteUrlRule": null,
         "humanReview": {
@@ -112515,8 +112498,7 @@
           "EU"
         ],
         "blockUnmoderatedAssets": false,
-        "remoteUrlRule": null,
-        "linkCheckingEnabled": true
+        "remoteUrlRule": null
       }
     },
     "request": {
@@ -112530,8 +112512,7 @@
             "EU"
           ],
           "blockUnmoderatedAssets": false,
-          "remoteUrlRule": null,
-          "linkCheckingEnabled": true
+          "remoteUrlRule": null
         }
       }
     },
@@ -112546,7 +112527,6 @@
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
-        "linkCheckingEnabled": false,
         "aiMediaSearchEnabled": false,
         "remoteUrlRule": null,
         "humanReview": {
@@ -112573,7 +112553,6 @@
         ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
-        "linkCheckingEnabled": true,
         "streamingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -112603,7 +112582,6 @@
           ],
           "blockUnmoderatedAssets": true,
           "storeSensitiveMetadata": true,
-          "linkCheckingEnabled": true,
           "streamingEnabled": true,
           "aiMediaSearchEnabled": true,
           "remoteUrlRule": {
@@ -112632,7 +112610,6 @@
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
-        "linkCheckingEnabled": false,
         "aiMediaSearchEnabled": false,
         "remoteUrlRule": null,
         "humanReview": {
@@ -112659,7 +112636,6 @@
         ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
-        "linkCheckingEnabled": true,
         "streamingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": {
@@ -112689,7 +112665,6 @@
           ],
           "blockUnmoderatedAssets": true,
           "storeSensitiveMetadata": true,
-          "linkCheckingEnabled": true,
           "streamingEnabled": true,
           "aiMediaSearchEnabled": true,
           "remoteUrlRule": {
@@ -112718,7 +112693,6 @@
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
-        "linkCheckingEnabled": false,
         "aiMediaSearchEnabled": false,
         "remoteUrlRule": null,
         "humanReview": {
@@ -112743,8 +112717,7 @@
           "EU"
         ],
         "blockUnmoderatedAssets": false,
-        "remoteUrlRule": null,
-        "linkCheckingEnabled": true
+        "remoteUrlRule": null
       },
       "searchIndexingBudgetUnits": 1.5
     },
@@ -112759,8 +112732,7 @@
             "EU"
           ],
           "blockUnmoderatedAssets": false,
-          "remoteUrlRule": null,
-          "linkCheckingEnabled": true
+          "remoteUrlRule": null
         },
         "searchIndexingBudgetUnits": 1.5
       }
@@ -112776,7 +112748,6 @@
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
-        "linkCheckingEnabled": false,
         "aiMediaSearchEnabled": false,
         "remoteUrlRule": null,
         "humanReview": {

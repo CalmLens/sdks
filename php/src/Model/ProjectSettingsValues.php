@@ -11,7 +11,6 @@ use CalmLens\CalmLensObject;
  * @property-read list<self::OPT_OUT_JURISDICTIONS_*> $optOutJurisdictions
  * @property-read bool $blockUnmoderatedAssets
  * @property-read bool $storeSensitiveMetadata
- * @property-read bool $linkCheckingEnabled
  * @property-read bool $streamingEnabled
  * @property-read bool $aiMediaSearchEnabled
  * @property-read null|RemoteUrlRule $remoteUrlRule

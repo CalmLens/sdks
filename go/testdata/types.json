@@ -10895,9 +10895,6 @@
                 "storeSensitiveMetadata": {
                   "type": "boolean"
                 },
-                "linkCheckingEnabled": {
-                  "type": "boolean"
-                },
                 "streamingEnabled": {
                   "type": "boolean"
                 },
@@ -14791,9 +14788,6 @@
         "storeSensitiveMetadata": {
           "type": "boolean"
         },
-        "linkCheckingEnabled": {
-          "type": "boolean"
-        },
         "streamingEnabled": {
           "type": "boolean"
         },
@@ -14839,7 +14833,6 @@
         "optOutJurisdictions",
         "blockUnmoderatedAssets",
         "storeSensitiveMetadata",
-        "linkCheckingEnabled",
         "streamingEnabled",
         "aiMediaSearchEnabled",
         "remoteUrlRule",

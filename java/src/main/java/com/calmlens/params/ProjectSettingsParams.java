@@ -12,7 +12,6 @@ public final class ProjectSettingsParams extends ApiParams {
   private final @Nullable List<Jurisdiction> optOutJurisdictions;
   private final @Nullable Boolean blockUnmoderatedAssets;
   private final @Nullable Boolean storeSensitiveMetadata;
-  private final @Nullable Boolean linkCheckingEnabled;
   private final @Nullable Boolean streamingEnabled;
   private final @Nullable Boolean aiMediaSearchEnabled;
   private final @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
@@ -24,7 +23,6 @@ public final class ProjectSettingsParams extends ApiParams {
     this.optOutJurisdictions = builder.optOutJurisdictions;
     this.blockUnmoderatedAssets = builder.blockUnmoderatedAssets;
     this.storeSensitiveMetadata = builder.storeSensitiveMetadata;
-    this.linkCheckingEnabled = builder.linkCheckingEnabled;
     this.streamingEnabled = builder.streamingEnabled;
     this.aiMediaSearchEnabled = builder.aiMediaSearchEnabled;
     this.remoteUrlRule = builder.remoteUrlRule;
@@ -45,9 +43,6 @@ public final class ProjectSettingsParams extends ApiParams {
 
   /** @return whether to keep sensitive file metadata; empty when unset */
   public java.util.Optional<Boolean> getStoreSensitiveMetadata() { return java.util.Optional.ofNullable(storeSensitiveMetadata); }
-
-  /** @return whether links are checked; empty when unset */
-  public java.util.Optional<Boolean> getLinkCheckingEnabled() { return java.util.Optional.ofNullable(linkCheckingEnabled); }
 
   /** @return whether adaptive streams are made; empty when unset */
   public java.util.Optional<Boolean> getStreamingEnabled() { return java.util.Optional.ofNullable(streamingEnabled); }
@@ -73,7 +68,6 @@ public final class ProjectSettingsParams extends ApiParams {
     private @Nullable List<Jurisdiction> optOutJurisdictions;
     private @Nullable Boolean blockUnmoderatedAssets;
     private @Nullable Boolean storeSensitiveMetadata;
-    private @Nullable Boolean linkCheckingEnabled;
     private @Nullable Boolean streamingEnabled;
     private @Nullable Boolean aiMediaSearchEnabled;
     private @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
@@ -104,12 +98,6 @@ public final class ProjectSettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder setStoreSensitiveMetadata(@Nullable Boolean value) { this.storeSensitiveMetadata = value; return this; }
-
-    /**
-     * @param value whether links are checked; null unsets it
-     * @return this builder
-     */
-    public Builder setLinkCheckingEnabled(@Nullable Boolean value) { this.linkCheckingEnabled = value; return this; }
 
     /**
      * @param value whether adaptive streams are made; null unsets it

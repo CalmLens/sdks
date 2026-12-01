@@ -1548,7 +1548,6 @@ class PublicProjectSettings(CalmLensObject):
     #: Index audio speech and video frames and transcripts for AI search. Billed per indexed media
     #: unit.
     ai_media_search_enabled: bool
-    link_checking_enabled: bool
     #: ``None`` accepts every public domain.
     remote_url_rule: Optional[RemoteUrlRule]
     human_review: HumanReviewSettings
@@ -1564,7 +1563,6 @@ class PublicProjectSettingsInput(TypedDict, total=False):
     store_sensitive_metadata: bool
     streaming_enabled: bool
     ai_media_search_enabled: bool
-    link_checking_enabled: bool
     remote_url_rule: Optional[RemoteUrlRuleParams]
     human_review: HumanReviewSettingsInput
 

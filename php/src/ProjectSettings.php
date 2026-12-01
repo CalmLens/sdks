@@ -38,7 +38,7 @@ final class ProjectSettings extends Resource
      *     revision?: int,
      *     settings: array{
      *         retainContent?: bool, optOutJurisdictions?: list<'EU'>, blockUnmoderatedAssets?: bool,
-     *         storeSensitiveMetadata?: bool, linkCheckingEnabled?: bool, streamingEnabled?: bool,
+     *         storeSensitiveMetadata?: bool, streamingEnabled?: bool,
      *         aiMediaSearchEnabled?: bool,
      *         remoteUrlRule?: array{mode: 'allow'|'deny', domains: list<string>}|null,
      *         humanReview?: array{

@@ -552,7 +552,6 @@ module CalmLens
     opt_out_jurisdictions: ["optOutJurisdictions", [:array, nil]],
     block_unmoderated_assets: ["blockUnmoderatedAssets", nil],
     store_sensitive_metadata: ["storeSensitiveMetadata", nil],
-    link_checking_enabled: ["linkCheckingEnabled", nil],
     streaming_enabled: ["streamingEnabled", nil],
     ai_media_search_enabled: ["aiMediaSearchEnabled", nil],
     remote_url_rule: ["remoteUrlRule", [:model, "CalmLens::ProjectSettingsResource::Settings::RemoteUrlRule"]],

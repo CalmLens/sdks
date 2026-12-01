@@ -2353,7 +2353,7 @@ impl PoliciesClient<'_> {
         self.0.call(request).await
     }
     /// Changes a policy's name, description or settings; later moderation uses them. Saving a
-    /// `live` policy pins it as a copy under the same ID.
+    /// `live` policy makes it `pinned` at its preset version, under the same ID.
     pub async fn update(&self, options: UpdatePolicy) -> Result<Policy> {
         let path = Self::path(&options.policy_id, "")?;
         let request = self

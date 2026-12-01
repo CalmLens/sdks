@@ -14,7 +14,6 @@ public final class ProjectSettings extends CalmLensObject {
   @Required private Boolean storeSensitiveMetadata;
   @Required private Boolean streamingEnabled;
   @Required private Boolean aiMediaSearchEnabled;
-  @Required private Boolean linkCheckingEnabled;
   private RemoteUrlRule remoteUrlRule;
   @Required private HumanReviewSettings humanReview;
 
@@ -37,9 +36,6 @@ public final class ProjectSettings extends CalmLensObject {
 
   /** @return whether audio and video are indexed for AI search */
   public boolean getAiMediaSearchEnabled() { return required(aiMediaSearchEnabled, "aiMediaSearchEnabled"); }
-
-  /** @return whether paid link checks are enabled */
-  public boolean getLinkCheckingEnabled() { return required(linkCheckingEnabled, "linkCheckingEnabled"); }
 
   /** @return the domains accepted when content is submitted by URL for every public domain; empty when the API sends none */
   public Optional<RemoteUrlRule> getRemoteUrlRule() { return Optional.ofNullable(remoteUrlRule); }

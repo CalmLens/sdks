@@ -969,7 +969,6 @@ type T_shared_61 = {
   optOutJurisdictions: "EU"[];
   blockUnmoderatedAssets: boolean;
   storeSensitiveMetadata: boolean;
-  linkCheckingEnabled: boolean;
   streamingEnabled: boolean;
   aiMediaSearchEnabled: boolean;
   remoteUrlRule: { mode: "allow" | "deny"; domains: string[] } | null;
@@ -2867,7 +2866,6 @@ export function checkTypes(): void {
           optOutJurisdictions?: "EU"[];
           blockUnmoderatedAssets?: boolean;
           storeSensitiveMetadata?: boolean;
-          linkCheckingEnabled?: boolean;
           streamingEnabled?: boolean;
           aiMediaSearchEnabled?: boolean;
           remoteUrlRule?: { mode: "allow" | "deny"; domains: string[] } | null;

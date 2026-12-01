@@ -2577,7 +2577,6 @@ final class MockApi {
     settings.addProperty("storeSensitiveMetadata", false);
     settings.addProperty("streamingEnabled", false);
     settings.addProperty("aiMediaSearchEnabled", false);
-    settings.addProperty("linkCheckingEnabled", false);
     settings.add("remoteUrlRule", JsonNull.INSTANCE);
     projectSettingsValues.deepCopy().entrySet().forEach(entry -> settings.add(entry.getKey(), entry.getValue()));
     JsonObject humanReview = new JsonObject();

@@ -305,7 +305,7 @@ impl Backend {
             "blockUnmoderatedAssets": true,
             "storeSensitiveMetadata": false,
             "streamingEnabled": false,
-            "aiMediaSearchEnabled": false, "linkCheckingEnabled": false,
+            "aiMediaSearchEnabled": false,
             "remoteUrlRule": null,
             "humanReview": {
                 "allowedSamplePercent": 0,
