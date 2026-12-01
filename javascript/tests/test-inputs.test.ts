@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { crc32, inflateSync } from "node:zlib";
 import { CalmLensError, SDK_ERROR_CODES } from "../src/client/CalmLensError";
 import {
   type ClassificationTestSignal,
@@ -84,6 +85,40 @@ test("rejects an invalid test image scenario as an invalid argument naming the f
   expect({ code: error.code, path: error.details?.path }).toEqual({
     code: SDK_ERROR_CODES.INVALID_ARGUMENT,
     path: ["instances", 0, "qualifiers"],
+  });
+});
+
+/** A PNG's size and RGBA pixels, checking its chunks' CRCs and the zlib stream's checksum. */
+const decodePng = (png: Uint8Array) => {
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const chunks: { kind: string; body: Uint8Array }[] = [];
+  for (let offset = 8; offset < png.length; ) {
+    const length = view.getUint32(offset);
+    const typed = png.subarray(offset + 4, offset + 8 + length);
+    expect(view.getUint32(offset + 8 + length)).toBe(crc32(typed));
+    chunks.push({ kind: new TextDecoder().decode(typed.subarray(0, 4)), body: typed.subarray(4) });
+    offset += 12 + length;
+  }
+  expect(chunks.map((chunk) => chunk.kind)).toEqual(["IHDR", "IDAT", "IEND"]);
+  const header = new DataView(chunks[0]!.body.buffer, chunks[0]!.body.byteOffset);
+  const [width, height] = [header.getUint32(0), header.getUint32(4)];
+  expect([...chunks[0]!.body.subarray(8)]).toEqual([8, 6, 0, 0, 0]);
+  const raw = inflateSync(chunks[1]!.body);
+  const rgba = new Uint8Array(width * height * 4);
+  for (let row = 0; row < height; row++) {
+    expect(raw[row * (width * 4 + 1)]).toBe(0);
+    rgba.set(raw.subarray(row * (width * 4 + 1) + 1, (row + 1) * (width * 4 + 1)), row * width * 4);
+  }
+  return { width, height, rgba };
+};
+
+test("paints a test image as a PNG of its pixels", async () => {
+  const image = await paintTestImage(TEST_INPUT_PRESETS.regionalDelivery, key);
+  expect(decodePng(image.png)).toEqual({
+    width: image.width,
+    height: image.height,
+    rgba: image.rgba,
   });
 });
 

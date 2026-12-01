@@ -4,6 +4,7 @@
  * upload, signed with the project's own key.
  */
 import { withValidTestInputArguments } from "./client/CalmLensTestInputArguments";
+import { encodeTestImagePng } from "./client/TestImagePng";
 import {
   type ClassificationTestSignal,
   generateTestTextCode as generateContractTestTextCode,
@@ -34,9 +35,24 @@ export const generateTestTextCode = (
 ): Promise<string> =>
   withValidTestInputArguments(key, () => generateContractTestTextCode(scenario, key));
 
-/** An RGBA test image for `scenario`, signed with the project's test input key. */
-export const paintTestImage = (
+/** A painted test image: its RGBA pixels, row by row, and the same image as PNG bytes. */
+export interface TestImage {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+  /** The image as a PNG, to upload as it is. */
+  png: Uint8Array;
+}
+
+/**
+ * The test image for `scenario`, signed with the project's test input key. Upload its `png` bytes
+ * (or encode `rgba` in another format: the image survives lossy formats and resizing) as the whole
+ * image, optionally on a plain single-colour border.
+ */
+export const paintTestImage = async (
   scenario: TestInput | ClassificationTestSignal,
   key: string,
-): ReturnType<typeof paintContractTestImage> =>
-  withValidTestInputArguments(key, () => paintContractTestImage(scenario, key));
+): Promise<TestImage> => {
+  const image = await withValidTestInputArguments(key, () => paintContractTestImage(scenario, key));
+  return { ...image, png: encodeTestImagePng(image.width, image.height, image.rgba) };
+};
