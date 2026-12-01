@@ -114,7 +114,7 @@ module CalmLens
       # The built-in presets the mock knows, by display name.
       PRESET_NAMES = { 'general-community' => 'General', 'children-platform' => 'Kids',
                        'education-support' => 'Learning and support', 'wholesome-community' => 'Teen-safe' }.freeze
-      # Like the API: 1 to 255 printable ASCII characters, without a space at either end.
+      # Like the API: 1 to 255 printable ASCII characters, once HTTP has trimmed the header value.
       IDEMPOTENCY_KEY = /\A[\x21-\x7e](?:[\x20-\x7e]{0,253}[\x21-\x7e])?\z/
       # Hashes with a lower PDQ quality never match (HashList.ts, HASH_MATCH_MIN_QUALITY).
       HASH_MATCH_MIN_QUALITY = 50

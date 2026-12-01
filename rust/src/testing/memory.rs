@@ -595,7 +595,7 @@ fn bounded(
     }
     Ok(number as usize)
 }
-/// Like the API: 1 to 255 printable ASCII characters, without a space at either end.
+/// Like the API: 1 to 255 printable ASCII characters, once HTTP has trimmed the header value.
 fn valid_idempotency_key(key: &str) -> bool {
     let printable = |byte: &u8| (0x20..=0x7e).contains(byte);
     let bytes = key.as_bytes();

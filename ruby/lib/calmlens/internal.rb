@@ -8,7 +8,7 @@ module CalmLens
   # @api private
   module Internal
     # A key the API can receive as a header value; the API checks the rest (1 to 255 printable
-    # ASCII characters without a space at either end) and answers `idempotency/invalid-key`.
+    # ASCII characters, once HTTP has trimmed the value) and answers `idempotency/invalid-key`.
     IDEMPOTENCY_KEY = /\A[^\r\n\0]+\z/
     HEADER_VALUE = /\A[^\r\n\0]*\z/
     # The CDN resources that take no lens or transform: the exact upload, the adaptive stream, the embed page,

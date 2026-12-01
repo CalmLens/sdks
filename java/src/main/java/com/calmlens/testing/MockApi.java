@@ -90,7 +90,7 @@ final class MockApi {
   private static final Set<String> BOOL_QUERY = Set.of("wait", "isFinal");
   /** A {@code sort} field: a name, descending when prefixed with {@code -}, as the API's {@code sortQueryField} reads it. */
   private static final Pattern SORT_FIELD = Pattern.compile("-?[A-Za-z][A-Za-z0-9.]*");
-  /** Like the API: 1 to 255 printable ASCII characters, without a space at either end. */
+  /** Like the API: 1 to 255 printable ASCII characters, once HTTP has trimmed the header value. */
   private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("[\\x21-\\x7e](?:[\\x20-\\x7e]{0,253}[\\x21-\\x7e])?");
   private static final long MIB = 1024 * 1024;
   private static final long MIN_PART_BYTES = 5 * MIB, MAX_IMAGE_BYTES = 20 * MIB;

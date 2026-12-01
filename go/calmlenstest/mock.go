@@ -1219,8 +1219,8 @@ var idempotentOperations = []string{
 	"assets.requestReview", "hashLists.addEntry",
 }
 
-// validIdempotencyKey is the API's rule for a trimmed key: 1 to 255 printable ASCII characters,
-// without a space at either end.
+// validIdempotencyKey is the API's rule for a key once HTTP has trimmed the header value: 1 to
+// 255 printable ASCII characters.
 func validIdempotencyKey(key string) bool {
 	if key == "" || len(key) > 255 || key[0] == ' ' || key[len(key)-1] == ' ' {
 		return false
