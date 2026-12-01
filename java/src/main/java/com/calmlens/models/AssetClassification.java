@@ -21,7 +21,6 @@ public final class AssetClassification extends CalmLensObject {
   private PersonDetectionResult personDetection;
   private FaceDetectionResult faceDetection;
   private LinkDetectionResult linkDetection;
-  private LinkSafetyResult linkSafety;
   private AiGeneratedDetectionResult aiGeneratedDetection;
 
   private AssetClassification() {}
@@ -58,10 +57,6 @@ public final class AssetClassification extends CalmLensObject {
 
   /** @return link detection result; null until it has run; empty when the API sends none */
   public Optional<LinkDetectionResult> getLinkDetection() { return Optional.ofNullable(linkDetection); }
-
-  // NOTE: no facts (not in types.json)
-  /** @return (preview) where the asset's links lead and their verdicts; set when the project's policy acts on links; empty when the API sends none */
-  public Optional<LinkSafetyResult> getLinkSafety() { return Optional.ofNullable(linkSafety); }
 
   // NOTE: no facts (not in types.json)
   /** @return generated-content detection result; null until it has run; empty when the API sends none */

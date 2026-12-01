@@ -224,7 +224,7 @@ final class MockDecision
             // The mock keeps no policies, so no policy is named.
             'explanationComplete' => true, 'policy' => null,
             'pendingReview' => $this->pendingReview === null ? null : ['requestedAt' => $requestedAt] + $this->pendingReview,
-            'source' => 'policy', 'rule' => null, 'automatedStatus' => $status, 'linkSafety' => null,
+            'source' => 'policy', 'rule' => null, 'automatedStatus' => $status,
             // The mock analyses no audio or video, so a decision has no findings timeline.
             'regions' => [], 'timeline' => null, 'flaggedCategories' => $flagged];
     }

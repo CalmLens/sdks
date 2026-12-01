@@ -308,6 +308,16 @@ describe("pagination", () => {
     expect(requests).toHaveLength(0);
   });
 
+  test("events.list refuses types that aren't a list of event types before sending", async () => {
+    const { fetchImpl, requests } = pagedFetch();
+    const client = new CalmLensServerClient({ apiKey, projectId, fetch: fetchImpl });
+    for (const types of ["asset.blocked,asset.allowed", [1]]) {
+      const failure = await client.events.list({ types } as never).catch((error) => error);
+      expect(failure).toMatchObject({ code: "sdk/invalid-argument" });
+    }
+    expect(requests).toHaveLength(0);
+  });
+
   test("iteration stops with sdk/invalid-response when a cursor repeats", async () => {
     const { fetchImpl, requests } = recordingFetch(() =>
       Response.json({ items: [{ id: "a" }], hasMore: true, nextCursor: "same" }),

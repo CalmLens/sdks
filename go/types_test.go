@@ -419,7 +419,7 @@ func TestEventFactsDecodeAssetDecisionsAndBatchRemovals(t *testing.T) {
 
 func TestReportPolicySnapshotDecode(t *testing.T) {
 	var policy AssetModeration
-	if err := json.Unmarshal([]byte(`{"categories":{"violence":{"score":0.9,"action":"block","source":{"kind":"allowance","indexes":[1,0]},"settings":{"action":"block","allowances":[],"restrictions":[{"name":"snapshot-rule","when":["violence-graphic","violence-injury"],"unless":["violence-documentary"],"action":"block"}]}}},"explanationComplete":true,"source":"hash-list","flaggedCategories":["violence"],"automatedStatus":"purged","linkSafety":{"action":"block","links":[{"url":"https://example.com/login","finalUrl":"https://phish.example/","redirects":1,"source":"text","verdict":"phishing","evidence":[]}],"settings":{"verdictActions":{"phishing":"block"}}}}`), &policy); err != nil {
+	if err := json.Unmarshal([]byte(`{"categories":{"violence":{"score":0.9,"action":"block","source":{"kind":"allowance","indexes":[1,0]},"settings":{"action":"block","allowances":[],"restrictions":[{"name":"snapshot-rule","when":["violence-graphic","violence-injury"],"unless":["violence-documentary"],"action":"block"}]}}},"explanationComplete":true,"source":"hash-list","flaggedCategories":["violence"],"automatedStatus":"purged"}`), &policy); err != nil {
 		t.Fatal(err)
 	}
 	category := policy.Categories["violence"]
@@ -429,9 +429,6 @@ func TestReportPolicySnapshotDecode(t *testing.T) {
 	rule := category.Settings.Restrictions[0]
 	if !reflect.DeepEqual(rule.Unless, []Qualifier{"violence-documentary"}) || !reflect.DeepEqual(category.Source.Indexes, []int{1, 0}) {
 		t.Fatalf("lost condition snapshot: %#v %#v", rule, category.Source)
-	}
-	if links := policy.LinkSafety.Links; len(links) != 1 || links[0].URL != "https://example.com/login" || *links[0].FinalURL != "https://phish.example/" || links[0].Redirects != 1 || links[0].Verdict != LinkVerdictPhishing {
-		t.Fatalf("lost link-safety links: %#v", policy.LinkSafety)
 	}
 	if *policy.AutomatedStatus != ModerationDecisionPurged || *policy.Source != DecisionSourceHashList || !reflect.DeepEqual(policy.FlaggedCategories, []Category{"violence"}) {
 		t.Fatalf("lost decision snapshot: %#v", policy)

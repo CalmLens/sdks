@@ -373,7 +373,6 @@ func (d *Decision) report(requestedAt int64) calmlens.JSON {
 		// The mock keeps no policies, so no policy is named.
 		"policy": nil,
 		"source": "policy", "rule": nil, "automatedStatus": d.status, "regions": []any{}, "flaggedCategories": flagged,
-		"linkSafety": nil,
 	}
 }
 

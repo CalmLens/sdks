@@ -1,7 +1,7 @@
 import type { AssetInfo } from "../contract/AssetInfo.js";
 import type { Folder } from "../contract/Folder.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
-import type { GetEventsResponse, SignAssetUrlResponse } from "../contract/PublicApiSchemas.js";
+import type { SignAssetUrlResponse } from "../contract/PublicApiSchemas.js";
 import {
   appendSignedLocation,
   buildAssetUrl,
@@ -59,6 +59,7 @@ import type {
   EnsureMetadataFieldsOptions,
   EnsureUploadPresetsOptions,
   EnsureUploadPresetsResponse,
+  EventsPage,
   FolderIdOptions,
   FolderPage,
   GetAssetInfoOptions,
@@ -910,13 +911,18 @@ export default class CalmLensServerClient {
       list: (
         options: ListEventsOptions = {},
         requestOptions?: RequestOptions,
-      ): ListPromise<GetEventsResponse> =>
-        this.#paginate("events.list", options, requestOptions, ({ types, ...query }) =>
-          this.#send("events.list", requestOptions, "GET", `${this.#projectPath}/events`, {
+      ): ListPromise<EventsPage> =>
+        this.#paginate("events.list", options, requestOptions, ({ types, ...query }) => {
+          if (
+            types != null &&
+            (!Array.isArray(types) || types.some((type) => typeof type !== "string"))
+          )
+            throw invalidArgument("types must be an array of event types");
+          return this.#send("events.list", requestOptions, "GET", `${this.#projectPath}/events`, {
             // The API takes the types as one comma-separated value.
             query: { ...query, types: types?.length ? types.join(",") : undefined },
-          }),
-        ),
+          });
+        }),
 
       /**
        * Retrieves the asset an event is about, as it is now, such as one from `events.list` or a

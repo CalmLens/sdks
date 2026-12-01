@@ -109,9 +109,6 @@ module CalmLens
     ?"reason" => not_evaluated_reason
   }
 
-  # What a link does to its asset, weakest first. Purging content over a link is never offered.
-  type link_safety_action = "allow" | "limit" | "age-restrict" | "block"
-
   # ---- Pages and search (Page.ts, AssetSearch.ts) --------------------------------------------
 
   # A list's sort: comma-separated fields, each ascending unless prefixed with `-`, such as
@@ -326,10 +323,6 @@ module CalmLens
     allowances: Array[policy_rule_input],
     restrictions: Array[policy_rule_input]
   }
-  type link_safety_settings_input = {
-    verdict_actions: Hash[String | Symbol, link_safety_action],
-    ?off_platform_links: { action: "limit" | "age-restrict" | "block", allowed_domains: Array[String] }
-  }
   type policy_settings_input = PolicySettings | {
     category_settings: {
       sexual: category_policy_settings_input,
@@ -340,8 +333,7 @@ module CalmLens
       :"criminal-activity" => category_policy_settings_input,
       :"personal-information" => category_policy_settings_input,
       profanity: category_policy_settings_input
-    },
-    ?link_safety: link_safety_settings_input
+    }
   }
 
   # One preset's whole definition, by `key`; fields left out take their defaults. Send the `revision`

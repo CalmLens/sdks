@@ -31,7 +31,7 @@ public final class PolicyUpdateParams extends ApiParams {
   /** @return the description; empty when unset */
   public java.util.Optional<String> getDescription() { return java.util.Optional.ofNullable(description); }
 
-  /** @return the new settings; empty when unset */
+  /** @return the complete new settings, which replace the policy's settings whole; empty when unset, which keeps them */
   public java.util.Optional<PolicySettingsParams> getSettings() { return java.util.Optional.ofNullable(settings); }
 
   /** Builds {@link PolicyUpdateParams}. */
@@ -62,7 +62,9 @@ public final class PolicyUpdateParams extends ApiParams {
     public Builder setDescription(@Nullable String value) { this.description = value; return this; }
 
     /**
-     * @param value the new settings; null unsets it
+     * @param value the complete new settings, defining every category: they replace the policy's settings whole,
+     *     since there is no partial update. To change one category, start from the retrieved policy's settings
+     *     ({@code policies().retrieve}) and change that category; null unsets it, which keeps the current settings
      * @return this builder
      */
     public Builder setSettings(@Nullable PolicySettingsParams value) { this.settings = value; return this; }

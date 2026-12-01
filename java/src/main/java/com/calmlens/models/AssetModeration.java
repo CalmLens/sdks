@@ -17,7 +17,6 @@ public final class AssetModeration extends CalmLensObject {
   private ModerationSource source;
   private String rule;
   @Required private List<ModerationCategory> flaggedCategories;
-  private LinkSafetyDecision linkSafety;
   @Required private List<RegionalDecision> regions;
   private Boolean explanationComplete;
   private Map<String, CategoryPolicyScore> categories;
@@ -49,10 +48,6 @@ public final class AssetModeration extends CalmLensObject {
 
   /** @return flaggedCategories */
   public List<ModerationCategory> getFlaggedCategories() { return required(flaggedCategories, "flaggedCategories"); }
-
-  // NOTE: no facts (not in types.json)
-  /** @return (preview) what the policy's link safety settings made of the asset's links; null when the policy doesn't act on links; empty when the API sends none */
-  public Optional<LinkSafetyDecision> getLinkSafety() { return Optional.ofNullable(linkSafety); }
 
   /** @return the regions where the asset is restricted, each with its own status */
   public List<RegionalDecision> getRegions() { return required(regions, "regions"); }

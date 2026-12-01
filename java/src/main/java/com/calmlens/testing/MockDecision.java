@@ -416,7 +416,6 @@ public final class MockDecision {
     report.add("rule", JsonNull.INSTANCE);
     report.addProperty("automatedStatus", status.value());
     report.add("regions", new JsonArray());
-    report.add("linkSafety", JsonNull.INSTANCE);
     // The mock analyses no audio or video, so a decision has no findings timeline.
     report.add("timeline", JsonNull.INSTANCE);
     report.add("flaggedCategories", flagged);

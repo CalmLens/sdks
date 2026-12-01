@@ -281,7 +281,6 @@ export class MockDecision {
       rule: null,
       automatedStatus: status,
       regions: [],
-      linkSafety: null,
       // The mock analyses no audio or video, so a decision has no findings timeline.
       timeline: null,
       flaggedCategories: evaluated

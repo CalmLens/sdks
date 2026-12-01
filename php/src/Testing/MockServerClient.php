@@ -1382,7 +1382,7 @@ final class MockServerClient
                 'moderation' => ['decision' => null, 'manualReviews' => [], 'automatedStatus' => null, 'policy' => null,
                     'pendingReview' => null, 'source' => null, 'rule' => null,
                     'explanationComplete' => null, 'categories' => null, 'flaggedCategories' => [], 'regions' => [], 'raw' => null,
-                    'linkSafety' => null, 'timeline' => null],
+                    'timeline' => null],
                 // Like the API, a feature's result is null until it has run.
                 'ocr' => null, 'linkDetection' => null, 'personDetection' => null, 'faceDetection' => null],
         ];

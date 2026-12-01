@@ -21,6 +21,12 @@ import type {
   AssetSearchResult as SharedAssetSearchResult,
 } from "../contract/AssetSearch.js";
 import type { ASSET_RESOURCE_PATHS } from "../contract/CdnUtils.js";
+import type { TypedEvent as SharedTypedEvent } from "../contract/Event.js";
+import type {
+  EventFact as SharedEventFact,
+  EventFactValues as SharedEventFactValues,
+  EventType as SharedEventType,
+} from "../contract/EventCatalog.js";
 import type { HashList, HashListEntry } from "../contract/HashList.js";
 import type { PUBLIC_LENS_SCHEMA } from "../contract/Lens.js";
 import type { ModerationContext } from "../contract/ModerationContext.js";
@@ -29,11 +35,11 @@ import type {
   GetPoliciesQuery,
   GetPoliciesResponse,
   PatchPolicyBody,
-  Policy,
   PostPolicyBody,
   PutPolicyAutomaticUpdatesBody,
   PutProjectPolicyBody,
   ResetPolicyBody,
+  Policy as SharedPolicy,
   UpgradePolicyBody,
 } from "../contract/Policy.js";
 import type { ProcessingFeatures } from "../contract/ProcessingFeatures.js";
@@ -53,6 +59,7 @@ import type {
   GetAssetsPageQuery,
   GetAssetTimelineQuery,
   GetEventsQuery,
+  GetEventsResponse,
   GetFoldersQuery,
   GetFoldersResponse,
   GetHashListEntriesQuery,
@@ -115,7 +122,7 @@ export type AssetVisibility = KnownAssetVisibility | (string & {});
 /** An asset's processing state. */
 export type AssetClassification = Omit<
   SharedAssetClassification,
-  "status" | "failureReason" | "moderation"
+  "status" | "failureReason" | "moderation" | "linkSafety"
 > & {
   status: AssetClassificationStatus;
   /** Why processing failed; `null` unless `status` is `failed`. */
@@ -123,8 +130,13 @@ export type AssetClassification = Omit<
   moderation: AssetModeration;
 };
 /** An asset's moderation state. */
-export type AssetModeration = Omit<SharedAssetModeration, "decision" | "manualReviews"> & {
+export type AssetModeration = Omit<
+  SharedAssetModeration,
+  "decision" | "manualReviews" | "source" | "linkSafety"
+> & {
   decision: AssetModerationDecision | null;
+  /** What made the decision. */
+  source: Exclude<SharedAssetModeration["source"], "link-safety">;
   manualReviews: Array<
     Omit<SharedAssetModeration["manualReviews"][number], "decision"> & {
       decision: AssetModerationDecision;
@@ -632,7 +644,26 @@ export type UpdateLensOptions = PatchLensBody & LensIdOptions;
  */
 export type ListAssetsOptions = Partial<GetAssetsPageQuery>;
 
-export type ListEventsOptions = GetEventsQuery;
+/** An event type this SDK version knows. Newer API versions may send others. */
+export type EventType = Exclude<SharedEventType, "asset.link-flagged">;
+/** An event, typed by its `type`. */
+export type TypedEvent = Exclude<SharedTypedEvent, { type: "asset.link-flagged" }>;
+/** The values of an event type's facts, by key. */
+export type EventFactValues<TType extends EventType = EventType> = SharedEventFactValues<TType>;
+/** One of an event type's facts. */
+export type EventFact<TType extends EventType = EventType> = SharedEventFact<TType>;
+/** An event type's facts. */
+export type EventFacts<TType extends EventType = EventType> = EventFact<TType>[];
+/** A page of the events feed; `excludedTypes` are the types the key can't receive. */
+export type EventsPage = Omit<GetEventsResponse, "items" | "excludedTypes"> & {
+  items: TypedEvent[];
+  excludedTypes: EventType[];
+};
+
+export type ListEventsOptions = Omit<GetEventsQuery, "types"> & {
+  /** Only events of these types. */
+  types?: EventType[];
+};
 
 export interface RetrieveAssetOptions {
   assetId: string;
@@ -712,17 +743,27 @@ export type AddHashListEntryOptions = PostHashListEntryBody & HashListIdOptions;
 export interface HashListEntryIdOptions {
   entryId: string;
 }
-export type { Policy };
+/** A policy's settings: every category's action, allowances and restrictions. */
+export type PolicySettings = Omit<SharedPolicy["settings"], "linkSafety">;
+/** A moderation policy of the organisation. */
+export type Policy = Omit<SharedPolicy, "settings"> & { settings: PolicySettings };
 /** `policies.list` options: a page of the organisation's policies, oldest first unless `sort` says otherwise. */
 export type ListPoliciesOptions = Partial<GetPoliciesQuery>;
-export type PolicyPage = GetPoliciesResponse;
+export type PolicyPage = Omit<GetPoliciesResponse, "items"> & { items: Policy[] };
 /** Send `settings` and a `name`, or `presetId` to copy the latest release of a built-in preset. */
-export type CreatePolicyOptions = PostPolicyBody;
+export type CreatePolicyOptions = Omit<PostPolicyBody, "settings"> & {
+  /** The policy's settings, defining every category. Send this or `presetId`. */
+  settings?: PolicySettings;
+};
 export interface PolicyIdOptions {
   policyId: string;
 }
 /** Send the policy's current `revision`; a policy changed since is refused. */
-export type UpdatePolicyOptions = PatchPolicyBody & PolicyIdOptions;
+export type UpdatePolicyOptions = Omit<PatchPolicyBody, "settings"> &
+  PolicyIdOptions & {
+    /** The complete new settings, defining every category: they replace the policy's settings. */
+    settings?: PolicySettings;
+  };
 /** Send the policy's `revision` and the pinned `preset.version` you reviewed. */
 export type ResetPolicyOptions = ResetPolicyBody & PolicyIdOptions;
 /** Send the policy's `revision` and the `preset.latestVersion` you reviewed. */

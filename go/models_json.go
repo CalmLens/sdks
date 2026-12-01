@@ -142,11 +142,6 @@ func (m *CategoryResult) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *CheckedLink) UnmarshalJSON(data []byte) error {
-	type plain CheckedLink
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
 func (m *Checksums) UnmarshalJSON(data []byte) error {
 	type plain Checksums
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -294,31 +289,6 @@ func (m *LinkDetectionFeatureOptions) UnmarshalJSON(data []byte) error {
 
 func (m *LinkDetectionResult) UnmarshalJSON(data []byte) error {
 	type plain LinkDetectionResult
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *LinkSafetyDecision) UnmarshalJSON(data []byte) error {
-	type plain LinkSafetyDecision
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *LinkSafetyEvidence) UnmarshalJSON(data []byte) error {
-	type plain LinkSafetyEvidence
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *LinkSafetyOffPlatformLinks) UnmarshalJSON(data []byte) error {
-	type plain LinkSafetyOffPlatformLinks
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *LinkSafetyResult) UnmarshalJSON(data []byte) error {
-	type plain LinkSafetyResult
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *LinkSafetySettings) UnmarshalJSON(data []byte) error {
-	type plain LinkSafetySettings
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 

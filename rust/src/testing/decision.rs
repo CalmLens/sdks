@@ -444,7 +444,6 @@ impl MockDecision {
         report.insert("rule".into(), Value::Null);
         report.insert("automatedStatus".into(), self.status.as_str().into());
         report.insert("regions".into(), json!([]));
-        report.insert("linkSafety".into(), Value::Null);
         // The mock analyses no audio or video, so a decision has no findings timeline.
         report.insert("timeline".into(), Value::Null);
         report.insert("flaggedCategories".into(), json!(self.flagged_categories()));

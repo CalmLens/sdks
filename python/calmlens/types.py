@@ -52,16 +52,14 @@ __all__ = [
     "ProcessingOptions", "QualifierResult", "QualifierResults", "SafetyHold", "SafetyHoldReason", "SearchMode",
     "SemanticStatus", "ServeInit", "SignedAssetUrl", "StoredExtractedText", "SignedUploadToken", "Visibility",
     "WebhookEventPayload", "TextRegion", "DetectedQrCode", "DetectedLink", "EvaluatedLinkDetectionResult", "LinkDetectionResult",
-    "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "LinkSafetyVerdict",
-    "LinkSafetyAction", "LinkSafetyEvidence", "CheckedLink", "EvaluatedLinkSafetyResult", "LinkSafetyResult", "OffPlatformLinkSettings",
-    "LinkSafetySettings", "LinkSafetyDecision", "HashMatch", "HashListAction", "HashList", "HashListEntry",
+    "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "OcrResult", "UploadPreset", "UploadPresetAccess", "UploadPresetPage", "UploadPresetDefinition", "EnsureUploadPresetsResponse",
     "OptOutJurisdiction", "RemoteUrlRule", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
     "ProjectSettingsResource", "MetadataFieldType", "MetadataFieldIcon", "MetadataField", "MetadataFieldDefinition", "MetadataFieldsResource",
-    "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "LinkDetectionFeatureParams", "LinkSafetySettingsParams",
-    "MetadataItemParams", "ModerationContextItemParams", "ModerationContextParams", "OcrFeatureParams", "OffPlatformLinkSettingsParams", "PersonDetectionFeatureParams",
+    "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "LinkDetectionFeatureParams",
+    "MetadataItemParams", "ModerationContextItemParams", "ModerationContextParams", "OcrFeatureParams", "PersonDetectionFeatureParams",
     "PolicyRuleSnapshotParams", "PolicySettingsParams", "ProcessingFeaturesParams", "ProcessingParams", "RemoteUrlRuleParams", "StreamingFeatureParams",
 ]
 
@@ -141,14 +139,14 @@ KnownPolicyPresetId = Literal["general-community", "children-platform", "educati
 PolicyPresetId = Union[KnownPolicyPresetId, str]
 #: What decided an automated moderation status (``classification.moderation.source``). New
 #: sources may be added.
-ModerationSource = Union[Literal["policy", "hash-list", "mandatory-rule", "children", "link-safety"], str]
+ModerationSource = Union[Literal["policy", "hash-list", "mandatory-rule", "children"], str]
 #: State of the project's semantic search index. New values may be added.
 SemanticStatus = Union[Literal["disabled", "ready", "indexing", "unavailable"], str]
 #: The event types this SDK version knows (request values, such as ``events.list`` ``types``).
 KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-restricted", "asset.allowed",
                          "asset.limited", "asset.age-restricted", "asset.blocked", "asset.purged", "asset.failed",
                          "asset.progress-updated", "asset.media-ready", "asset.deleted", "asset.content-removed", "asset.retried",
-                         "asset.review-requested", "asset.review-completed", "asset.hash-matched", "asset.link-flagged",
+                         "asset.review-requested", "asset.review-completed", "asset.hash-matched",
                          "usage.free-uploads-exhausted", "usage.uploads-paused", "upload-preset.daily-limit-reached",
                          "project.member-joined", "project.member-removed", "project.member-left",
                          "project.member-role-changed", "project.invitation-sent", "project.transferred",
@@ -165,7 +163,7 @@ EventFactKey = Union[Literal[
     "automated-status", "region", "rule", "status", "note", "previous-status", "failure-reason",
     "completed-sections", "total-sections", "batch-id", "review-reason", "uncertain-categories", "child-asset",
     "child-status", "review-id", "decision", "applied-to-asset", "reviewer-name", "hash-list-id",
-    "hash-list-name", "distance", "match-action", "link-verdict", "link-url", "link-final-url", "link-status",
+    "hash-list-name", "distance", "match-action",
     "limit", "used", "organisation-id", "reason", "resumes-at", "preset-id", "preset-name", "daily-limit",
     "member-user-id", "member-name", "role", "previous-role", "invitee-email", "previous-organisation-id",
     "previous-organisation-name", "organisation-name", "method", "api-keys-revoked", "connectors-paused",
@@ -535,108 +533,6 @@ LinkDetectionResult = Union[EvaluatedLinkDetectionResult, NotEvaluatedFeatureRes
 AiGeneratedDetectionResult = Union[EvaluatedAiGeneratedDetectionResult, NotEvaluatedFeatureResult]
 
 
-# ---- Link safety (preview) ------------------------------------------------------------------
-
-#: Preview. What a link's destination is: ``safe`` when every reputation check passed, ``adult`` or
-#: ``gambling`` from its domain's content categories, ``phishing`` or ``malware`` from a threat list
-#: or the domain's security risks, and ``unresolved`` when a short link or redirect chain could not
-#: be followed or a check failed. Every address on a link's way is checked, and the most severe
-#: verdict is the link's. New verdicts may be added.
-LinkSafetyVerdict = Union[Literal["safe", "adult", "gambling", "phishing", "malware", "unresolved"], str]
-#: Preview. What a link does to its asset under the policy's link-safety settings. Purging content
-#: over a link is never offered. New actions may be added.
-LinkSafetyAction = Union[Literal["allow", "limit", "age-restrict", "block"], str]
-
-
-class LinkSafetyEvidence(CalmLensObject):
-    """Preview. One reputation check of a link, every address it redirects through and its
-    destination."""
-    #: ``domain-categories`` (the domain categories of every address on the way) or
-    #: ``threat-lists`` (a threat-list lookup of every URL on the way). New checks may be added.
-    check: Union[Literal["domain-categories", "threat-lists"], str]
-    #: ``checked``, or ``failed`` when the check could not answer, which makes the link
-    #: ``unresolved``. New statuses may be added.
-    status: Union[Literal["checked", "failed"], str]
-    #: What the check reported for any of the addresses, such as the domains' content categories and
-    #: security risks or the threat types listed.
-    labels: list[str]
-
-
-class CheckedLink(CalmLensObject):
-    """Preview. A link in the asset and what its destination is."""
-    #: The link as found, with ``https://`` added when it was left out.
-    url: str
-    #: Where the link leads after following its redirects, or ``None`` when a short link or redirect
-    #: chain could not be followed.
-    final_url: Optional[str]
-    #: How many redirects were followed to reach ``finalUrl``.
-    redirects: int
-    #: ``qr-code`` or ``text``. New sources may be added.
-    source: Union[Literal["qr-code", "text"], str]
-    verdict: LinkSafetyVerdict
-    evidence: list[LinkSafetyEvidence]
-
-
-class EvaluatedLinkSafetyResult(CalmLensObject):
-    status: Literal["evaluated"]
-    links: list[CheckedLink]
-
-
-#: Preview. Link safety result: where each link in the asset leads and its verdict. It runs when the
-#: project's policy acts on links, not through ``processingOptions.features``. Narrow on
-#: ``result["status"]`` before reading ``links``.
-LinkSafetyResult = Union[EvaluatedLinkSafetyResult, NotEvaluatedFeatureResult]
-
-
-class OffPlatformLinkSettings(CalmLensObject):
-    """Preview. Acts on every link whose destination is outside ``allowedDomains``, whatever its
-    verdict."""
-    #: ``limit``, ``age-restrict`` or ``block``.
-    action: LinkSafetyAction
-    #: Bare lowercase domains such as ``example.com``. A domain also covers its subdomains.
-    allowed_domains: list[str]
-
-
-class OffPlatformLinkSettingsParams(TypedDict):
-    """Preview. Acts on every link whose destination is outside ``allowedDomains``, whatever its
-    verdict."""
-    #: ``limit``, ``age-restrict`` or ``block``.
-    action: LinkSafetyAction
-    #: Bare lowercase domains such as ``example.com``. A domain also covers its subdomains.
-    allowed_domains: list[str]
-
-
-class LinkSafetySettings(CalmLensObject):
-    """Preview. What happens to assets that link to unsafe destinations. Link checks never change a
-    moderation category's score."""
-    #: What happens to an asset with a link of each verdict (``phishing``, ``malware``, ``adult``,
-    #: ``gambling``, ``unresolved``). A verdict left out is allowed.
-    verdict_actions: Dict[str, LinkSafetyAction]
-    off_platform_links: Optional[OffPlatformLinkSettings]
-
-
-class _LinkSafetySettingsParamsRequired(TypedDict):
-    #: What happens to an asset with a link of each verdict (``phishing``, ``malware``, ``adult``,
-    #: ``gambling``, ``unresolved``). A verdict left out is allowed.
-    verdict_actions: Dict[str, LinkSafetyAction]
-
-
-class LinkSafetySettingsParams(_LinkSafetySettingsParamsRequired, total=False):
-    """Preview. What happens to assets that link to unsafe destinations. Link checks never change a
-    moderation category's score."""
-    off_platform_links: OffPlatformLinkSettingsParams
-
-
-class LinkSafetyDecision(CalmLensObject):
-    """Preview. What the policy's link-safety section made of the asset's links."""
-    #: The strongest action the asset's links take under the policy's link-safety settings.
-    action: LinkSafetyAction
-    #: The links that take that action, with where each leads and its verdict.
-    links: list[CheckedLink]
-    #: The link-safety settings in force at decision time.
-    settings: LinkSafetySettings
-
-
 class PolicyRuleSnapshot(CalmLensObject):
     when: List[ModerationQualifier]
     action: ModerationAction
@@ -950,8 +846,6 @@ class AssetModeration(CalmLensObject):
     #: For audio and video, a summary of the findings timeline; ``None`` for other assets, before
     #: there are findings and while a safety or copyright hold withholds the content.
     timeline: Optional[AssetModerationTimeline]
-    #: Present only when link safety is enabled; ``None`` before a link decision.
-    link_safety: Optional[LinkSafetyDecision]
 
 
 class ClassificationProgress(CalmLensObject):
@@ -980,8 +874,6 @@ class AssetClassification(CalmLensObject):
     face_detection: Optional[FaceDetectionResult]
     #: The QR codes and web links link detection found; ``None`` until it has run or when it is off.
     link_detection: Optional[LinkDetectionResult]
-    #: Present only when link safety is enabled; ``None`` when no link check ran.
-    link_safety: Optional[LinkSafetyResult]
     ai_generated_detection: Optional[AiGeneratedDetectionResult]
 
 
@@ -1226,7 +1118,6 @@ class PolicySettings(CalmLensObject):
     """What a policy does with each category, its allowances and restrictions."""
     #: Settings for every category (``sexual``, ``violence``, ...).
     category_settings: CategorySettings
-    link_safety: Optional[LinkSafetySettings]
 
 
 class _PolicySettingsParamsRequired(TypedDict):
@@ -1236,7 +1127,6 @@ class _PolicySettingsParamsRequired(TypedDict):
 
 class PolicySettingsParams(_PolicySettingsParamsRequired, total=False):
     """What a policy does with each category, its allowances and restrictions."""
-    link_safety: LinkSafetySettingsParams
 
 
 #: How a policy relates to its preset: ``live`` follows every preset release (the organisation's

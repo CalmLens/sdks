@@ -62,18 +62,13 @@ var sharedEnums = map[string][]string{
 // enumExtras lists constants Go keeps although types.json lacks them, keyed by the enum type's
 // name, with the reason. Only values the API hides behind a disabled feature
 // switch belong here.
-var enumExtras = map[string]map[string]string{
-	"DecisionSource": {"link-safety": "ENABLE_LINK_SAFETY: link safety decisions are hidden while the switch is off"},
-}
+var enumExtras = map[string]map[string]string{}
 
 // switchedOff lists fields types.json lacks because the API leaves them out of its schemas while
 // their feature switch (ENABLE_* in packages/shared/src/SharedConstants.ts) is off, keyed by
 // "<Type>.<Field>", with the switch. Go keeps them so the SDK works once the feature is on.
 var switchedOff = map[string]string{
 	"AssetClassification.AIGeneratedDetection": "ENABLE_AI_GENERATED_DETECTION",
-	"AssetClassification.LinkSafety":           "ENABLE_LINK_SAFETY",
-	"AssetModeration.LinkSafety":               "ENABLE_LINK_SAFETY",
-	"PolicySettings.LinkSafety":                "ENABLE_LINK_SAFETY",
 }
 
 // sdkOnlyFields lists option fields the schema lacks because they have a Go-native form, keyed by

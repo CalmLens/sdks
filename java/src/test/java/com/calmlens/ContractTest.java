@@ -1267,13 +1267,7 @@ class ContractTest {
       "* * features.aiGeneratedDetection: declared, but",
       "Behind ENABLE_AI_GENERATED_DETECTION (packages/shared/src/SharedConstants.ts), which is off, so the API hides the option",
       "* result classification.aiGeneratedDetection: declared, but",
-      "Behind ENABLE_AI_GENERATED_DETECTION (packages/shared/src/SharedConstants.ts), which is off, so the API hides the result",
-      "* result classification.linkSafety: declared, but",
-      "Behind ENABLE_LINK_SAFETY (packages/shared/src/SharedConstants.ts), which is off, so the API hides the result",
-      "* result moderation.linkSafety: declared, but",
-      "Behind ENABLE_LINK_SAFETY (packages/shared/src/SharedConstants.ts), which is off, so the API hides the link-safety decision",
-      "* * settings.linkSafety: declared, but",
-      "Behind ENABLE_LINK_SAFETY (packages/shared/src/SharedConstants.ts), which is off, so the API hides the policy's link-safety settings");
+      "Behind ENABLE_AI_GENERATED_DETECTION (packages/shared/src/SharedConstants.ts), which is off, so the API hides the result");
 
   private static final String CATEGORY_KEYS = "Maps keyed by moderation category keep String keys: an EnumMap can't hold"
       + " two categories this SDK version doesn't know, which would both be UNKNOWN; ModerationCategory.fromValue reads a key";

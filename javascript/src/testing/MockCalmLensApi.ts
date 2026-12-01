@@ -976,6 +976,8 @@ export class MockCalmLensApi {
   private cdnBaseUrl = "";
   private readonly lenses = new Map<string, Lens>();
   private readonly eventFeed: TypedEvent[] = [];
+  /** The nonces of the signed upload tokens that created an asset: each token uploads one. */
+  private readonly usedUploadTokens = new Set<string>();
   /** Each asset's latest `resource.sequence`, which the API keeps on the asset row. */
   private readonly assetEventSequences = new Map<string, number>();
   /** The processing options each asset was uploaded with, which the API keeps but doesn't return. */
@@ -3293,10 +3295,13 @@ export class MockCalmLensApi {
     const token = request.headers.get("authorization");
     if (preset.access === "token" && !token)
       throw fail(API_ERROR_CODES.UPLOAD_PRESET_TOKEN_REQUIRED);
+    const claims = token ? decodeUploadToken(token.replace(/^Bearer /, ""))?.claims : undefined;
+    // Like the API, a signed token uploads one asset, claimed before the upload is checked. The
+    // mock verifies no signatures, so it checks only tokens it can read.
+    if (claims && this.usedUploadTokens.has(claims.n))
+      throw fail(API_ERROR_CODES.UPLOAD_TOKEN_USED);
     // Like the API, a browser upload's external ID is the one its token was signed for.
-    const tokenExternalId = token
-      ? decodeUploadToken(token.replace(/^Bearer /, ""))?.claims.x
-      : undefined;
+    const tokenExternalId = claims?.x;
     if (fields.externalId && fields.externalId !== tokenExternalId) {
       throw fail(API_ERROR_CODES.UPLOAD_PRESET_FIELD_NOT_ALLOWED, {
         details: { field: "externalId" },
@@ -3329,6 +3334,8 @@ export class MockCalmLensApi {
         details: { limitBytes: preset.maxSizeInBytes, source: "preset" },
       });
     }
+    // Claimed for this upload, and freed again if it fails, as the API does.
+    if (claims) this.usedUploadTokens.add(claims.n);
     const asset = await this.storeAsset(
       {
         ...fields,
@@ -3344,7 +3351,10 @@ export class MockCalmLensApi {
         },
       },
       request.query.get("wait") === "false",
-    );
+    ).catch((error: unknown) => {
+      if (claims) this.usedUploadTokens.delete(claims.n);
+      throw error;
+    });
     session.uploads.add(asset.id);
     return toUploaded(asset);
   }

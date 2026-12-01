@@ -1586,14 +1586,9 @@ _NATIVE_OPTIONS: dict[str, dict[str, str]] = {
 #: is the classify helpers' own polling (README "Declared types").
 _CLIENT_OPTIONS = {"projectId": "the client's project", "wait": "the client's own polling for a decision"}
 
-#: Fields and values the SDK keeps for API features a feature switch in
+#: Fields the SDK keeps for API features a feature switch in
 #: ``packages/shared/src/SharedConstants.ts`` hides, so ``types.json`` lacks them.
-_SWITCHED_FIELDS = {"linkSafety": "ENABLE_LINK_SAFETY", "aiGeneratedDetection": "ENABLE_AI_GENERATED_DETECTION"}
-_SWITCHED_VALUES = {
-    # The asset.link-flagged event, its facts and the link-safety moderation source.
-    **{value: "ENABLE_LINK_SAFETY" for value in ("asset.link-flagged", "link-safety", "link-verdict", "link-url",
-                                                 "link-final-url", "link-status")},
-}
+_SWITCHED_FIELDS = {"aiGeneratedDetection": "ENABLE_AI_GENERATED_DETECTION"}
 
 #: Keyword arguments every method takes that aren't API options: per-call request options.
 _OPTION_KEYWORDS = {"options"}
@@ -1873,7 +1868,7 @@ class _TypeWalker:
         if not declared and others:
             return
         missing = [value for value in values if value not in declared]
-        extra = [value for value in declared if value not in values and value not in _SWITCHED_VALUES]
+        extra = [value for value in declared if value not in values]
         if missing:
             self.report(path, f"the declared literals lack {missing}")
         if extra:

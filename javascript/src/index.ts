@@ -97,6 +97,11 @@ export type {
   EnsureMetadataFieldsOptions,
   EnsureUploadPresetsOptions,
   EnsureUploadPresetsResponse,
+  EventFact,
+  EventFacts,
+  EventFactValues,
+  EventsPage,
+  EventType,
   FolderIdOptions,
   FolderPage,
   GetAssetInfoOptions,
@@ -129,6 +134,7 @@ export type {
   Policy,
   PolicyIdOptions,
   PolicyPage,
+  PolicySettings,
   ProjectSettingsResource,
   PublicProjectSettings,
   RemoveAssetContentOptions,
@@ -147,6 +153,7 @@ export type {
   SignUploadTokenOptions,
   StreamingFeatureOptions,
   SubmitAssetOptions,
+  TypedEvent,
   UpdateAssetOptions,
   UpdateFolderOptions,
   UpdateHashListOptions,
@@ -193,15 +200,11 @@ export type {
   ClassificationQualifierResults,
   Likelihood,
 } from "./contract/Classification.js";
-export type { EventResource, TypedEvent } from "./contract/Event.js";
+export type { EventResource } from "./contract/Event.js";
 export type {
   EventCategory,
-  EventFact,
-  EventFacts,
-  EventFactValues,
   EventResourceKind,
   EventSeverity,
-  EventType,
 } from "./contract/EventCatalog.js";
 export type { Folder } from "./contract/Folder.js";
 export type { LensType } from "./contract/Lens.js";
@@ -220,5 +223,4 @@ export type {
   ProcessingFeatureStage,
   ProcessingFeatures,
 } from "./contract/ProcessingFeatures.js";
-export type { GetEventsResponse as EventsPage } from "./contract/PublicApiSchemas.js";
 export type { ReceivedWebhookEventPayload as WebhookEventPayload } from "./contract/WebhookPayload.js";

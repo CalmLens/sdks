@@ -54,9 +54,6 @@ const SDK_FIELDS: &[(&str, &str, &str)] = &[
 /// Fields the API hides behind a disabled feature switch (`packages/shared/src/SharedConstants.ts`),
 /// so they are not in `types.json` yet, as `(type, field, switch)`.
 const SWITCHED_FIELDS: &[(&str, &str, &str)] = &[
-    ("AssetClassification", "link_safety", "ENABLE_LINK_SAFETY"),
-    ("AssetModeration", "link_safety", "ENABLE_LINK_SAFETY"),
-    ("PolicySettings", "link_safety", "ENABLE_LINK_SAFETY"),
     (
         "AssetClassification",
         "ai_generated_detection",
@@ -73,8 +70,6 @@ const SWITCHED_FIELDS: &[(&str, &str, &str)] = &[
 const SWITCHED_VALUES: &[(&str, &str, &str)] = &[
     ("EventType", "appeal.submitted", "ENABLE_APPEALS"),
     ("EventType", "appeal.resolved", "ENABLE_APPEALS"),
-    ("EventType", "asset.link-flagged", "ENABLE_LINK_SAFETY"),
-    ("ModerationSource", "link-safety", "ENABLE_LINK_SAFETY"),
 ];
 
 /// Operations whose Rust method returns a model although `types.json` has no result for it, as

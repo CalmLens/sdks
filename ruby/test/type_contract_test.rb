@@ -205,9 +205,6 @@ class TypeContractTest < Minitest::Test
   ALLOWED = [
     [/\Aassets\.create options \$\.processingOptions\.[A-Za-z.]+: should be a String\z/,
      'The multipart upload form also takes these booleans as "true"/"false" strings; Ruby sends JSON booleans.'],
-    # Policy settings the API leaves out of its schemas while ENABLE_LINK_SAFETY in
-    # packages/shared/src/SharedConstants.ts is off; the input keeps them for when it is switched on.
-    [/\.(linkSafety|link_safety): not in the API\z/, 'ENABLE_LINK_SAFETY'],
     [/\AhashLists\.(addEntry|listEntries) result \$(\.items\[\])?\.hash: has no reader\z/,
      'A model has no `hash` reader, which would replace Object#hash; read the entry hash with `entry[:hash]`.']
   ].freeze

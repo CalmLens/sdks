@@ -194,7 +194,7 @@ module CalmLens
         # The mock keeps no policies, so no policy is named.
         'explanationComplete' => true, 'policy' => nil, 'source' => 'policy', 'rule' => nil, 'automatedStatus' => @status,
         'pendingReview' => @pending_review && { 'requestedAt' => requested_at, **@pending_review },
-        'regions' => [], 'linkSafety' => nil, 'flaggedCategories' => evaluated.reject { |_, value| action(value) == 'allow' }.map(&:first) }
+        'regions' => [], 'flaggedCategories' => evaluated.reject { |_, value| action(value) == 'allow' }.map(&:first) }
     end
 
     def inspect = "#<#{self.class.name} #{@status}>"

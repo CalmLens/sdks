@@ -242,9 +242,6 @@ type AssetClassification struct {
 	FaceDetection   *FaceDetectionResult   `json:"faceDetection"`
 	// LinkDetection holds QR codes and web links found in the image.
 	LinkDetection *LinkDetectionResult `json:"linkDetection"`
-	// LinkSafety (preview) holds every link found in the asset, where it leads and its verdict.
-	// It runs when the project's policy acts on links, not through ProcessingFeatures.
-	LinkSafety *LinkSafetyResult `json:"linkSafety,omitempty"`
 	// AIGeneratedDetection holds what the image's provenance metadata says about AI use.
 	AIGeneratedDetection *AIGeneratedDetectionResult `json:"aiGeneratedDetection,omitempty"`
 }
@@ -334,9 +331,6 @@ type AssetModeration struct {
 	// Timeline is the audio or video asset's findings timeline, listed by
 	// AssetsService.ListTimeline; nil for assets without one.
 	Timeline *ModerationTimeline `json:"timeline"`
-	// LinkSafety (preview) is what the policy's link-safety settings made of the asset's links;
-	// nil when the policy doesn't act on links and until moderation decides.
-	LinkSafety *LinkSafetyDecision `json:"linkSafety"`
 }
 
 // DecisionPolicy is the policy that made a decision: its ID, its revision then and, for a policy
@@ -365,41 +359,6 @@ type AssetPendingReview struct {
 	Reason PendingReviewReason `json:"reason"`
 	// UncertainCategories are the categories that made the decision uncertain.
 	UncertainCategories []Category `json:"uncertainCategories"`
-}
-
-// LinkSafetyDecision (preview) is what the policy's link-safety settings made of an asset's links.
-type LinkSafetyDecision struct {
-	responseJSON
-	// Action is the strongest action the asset's links take: ModerationActionAllow,
-	// ModerationActionLimit, ModerationActionAgeRestrict or ModerationActionBlock.
-	Action string `json:"action"`
-	// Links are the checked links that take Action.
-	Links []CheckedLink `json:"links"`
-	// Settings are the policy's link-safety settings in force at decision time.
-	Settings LinkSafetySettings `json:"settings"`
-}
-
-// LinkSafetySettings (preview) says what happens to assets that link to unsafe destinations.
-// Link checks never change a moderation category's score.
-type LinkSafetySettings struct {
-	responseJSON
-	// VerdictActions maps a flagged verdict (LinkVerdictPhishing, LinkVerdictMalware,
-	// LinkVerdictAdult, LinkVerdictGambling or LinkVerdictUnresolved) to the action taken on an
-	// asset with a link of that verdict. A verdict left out is allowed.
-	VerdictActions map[string]string `json:"verdictActions"`
-	// OffPlatformLinks acts on every link whose destination is outside its AllowedDomains,
-	// whatever its verdict; nil when off.
-	OffPlatformLinks *LinkSafetyOffPlatformLinks `json:"offPlatformLinks,omitempty"`
-}
-
-// LinkSafetyOffPlatformLinks (preview) acts on links that lead outside the allowed domains.
-type LinkSafetyOffPlatformLinks struct {
-	responseJSON
-	// Action is ModerationActionLimit, ModerationActionAgeRestrict or ModerationActionBlock.
-	Action string `json:"action"`
-	// AllowedDomains are bare lowercase domains such as example.com; each also covers its
-	// subdomains.
-	AllowedDomains []string `json:"allowedDomains"`
 }
 
 // ModerationTimeline summarises an audio or video asset's findings timeline.
@@ -792,8 +751,6 @@ const (
 	// DecisionSourceHashList is a block from a hash list match.
 	DecisionSourceHashList      DecisionSource = "hash-list"
 	DecisionSourceMandatoryRule DecisionSource = "mandatory-rule"
-	// DecisionSourceLinkSafety (preview) is a decision made by the policy's link-safety settings.
-	DecisionSourceLinkSafety DecisionSource = "link-safety"
 )
 
 // RegionalDecision records a stricter outcome in a served jurisdiction.
@@ -813,7 +770,6 @@ type ProcessingFeatureResults struct {
 	PersonDetection      *PersonDetectionResult      `json:"personDetection,omitempty"`
 	FaceDetection        *FaceDetectionResult        `json:"faceDetection,omitempty"`
 	LinkDetection        *LinkDetectionResult        `json:"linkDetection,omitempty"`
-	LinkSafety           *LinkSafetyResult           `json:"linkSafety,omitempty"`
 	AIGeneratedDetection *AIGeneratedDetectionResult `json:"aiGeneratedDetection,omitempty"`
 }
 
@@ -843,86 +799,6 @@ type DetectedLink struct {
 	URL string `json:"url"`
 	// Source is "qr-code" or "text" (found in the text OCR extracted).
 	Source DetectedLinkSource `json:"source"`
-}
-
-// LinkVerdict (preview) is what link safety found at a link.
-type LinkVerdict string
-
-// Link safety verdicts of CheckedLink.Verdict (preview): LinkVerdictSafe when every reputation
-// check passed, LinkVerdictAdult or LinkVerdictGambling from the domain's content categories,
-// LinkVerdictPhishing or LinkVerdictMalware from a threat list or the domain's security risks, and
-// LinkVerdictUnresolved when a short link or redirect chain could not be followed or a check
-// failed. Every address on a link's way is checked, and the most severe verdict is the link's.
-const (
-	LinkVerdictSafe       LinkVerdict = "safe"
-	LinkVerdictAdult      LinkVerdict = "adult"
-	LinkVerdictGambling   LinkVerdict = "gambling"
-	LinkVerdictPhishing   LinkVerdict = "phishing"
-	LinkVerdictMalware    LinkVerdict = "malware"
-	LinkVerdictUnresolved LinkVerdict = "unresolved"
-)
-
-// LinkCheck (preview) is a link safety check.
-type LinkCheck string
-
-// Link safety checks of LinkSafetyEvidence.Check (preview).
-const (
-	// LinkCheckDomainCategories looks up the domain categories of every address on the way.
-	LinkCheckDomainCategories LinkCheck = "domain-categories"
-	// LinkCheckThreatLists looks up every URL on the way in threat lists.
-	LinkCheckThreatLists LinkCheck = "threat-lists"
-)
-
-// LinkCheckStatus (preview) is whether a link safety check answered.
-type LinkCheckStatus string
-
-// Values of LinkSafetyEvidence.Status (preview).
-const (
-	LinkCheckStatusChecked LinkCheckStatus = "checked"
-	// LinkCheckStatusFailed is a check that could not answer, which makes the link
-	// LinkVerdictUnresolved.
-	LinkCheckStatusFailed LinkCheckStatus = "failed"
-)
-
-// LinkSafetyResult (preview) is the result of link safety: every link found in the asset, where
-// it leads and its verdict.
-type LinkSafetyResult struct {
-	responseJSON
-	// Status is ResultEvaluated or ResultNotEvaluated; other values may be added.
-	Status string `json:"status"`
-	// Reason explains a ResultNotEvaluated result: ReasonNotSupported or ReasonUnavailable.
-	Reason string        `json:"reason,omitempty"`
-	Links  []CheckedLink `json:"links,omitempty"`
-}
-
-// CheckedLink (preview) is a link in the asset and what its destination is.
-type CheckedLink struct {
-	responseJSON
-	// URL is the link as found, with https:// added when it was left out.
-	URL string `json:"url"`
-	// FinalURL is where the link leads after following its redirects; nil when a short link
-	// or redirect chain could not be followed.
-	FinalURL *string `json:"finalUrl"`
-	// Redirects is how many redirects were followed to reach FinalURL.
-	Redirects int `json:"redirects"`
-	// Source is "qr-code" or "text".
-	Source string `json:"source"`
-	// Verdict is one of the LinkVerdict constants.
-	Verdict  LinkVerdict          `json:"verdict"`
-	Evidence []LinkSafetyEvidence `json:"evidence"`
-}
-
-// LinkSafetyEvidence (preview) is one reputation check of a link, every address it redirects
-// through and its destination.
-type LinkSafetyEvidence struct {
-	responseJSON
-	// Check is LinkCheckDomainCategories or LinkCheckThreatLists.
-	Check LinkCheck `json:"check"`
-	// Status is LinkCheckStatusChecked or LinkCheckStatusFailed.
-	Status LinkCheckStatus `json:"status"`
-	// Labels are what the check reported for any of the addresses, such as the domains' content
-	// categories and security risks or the threat types listed.
-	Labels []string `json:"labels"`
 }
 
 // AIGeneratedDetectionResult is what an image's provenance metadata says about AI use.

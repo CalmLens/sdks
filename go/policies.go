@@ -84,9 +84,6 @@ type PolicySettings struct {
 	// CategorySettings maps every category, such as CategoryProfanity, to its settings. Settings
 	// you send must define all eight.
 	CategorySettings map[Category]CategoryPolicySettings `json:"categorySettings"`
-	// LinkSafety (preview) says what happens to assets that link to unsafe destinations; nil
-	// when off.
-	LinkSafety *LinkSafetySettings `json:"linkSafety,omitempty"`
 }
 
 // MarshalJSON encodes nil CategorySettings as an empty object.

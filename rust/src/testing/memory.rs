@@ -2952,11 +2952,11 @@ impl Backend {
                     "decision": null, "manualReviews": [], "automatedStatus": null,
                     "source": null, "rule": null, "explanationComplete": null,
                     "categories": null, "flaggedCategories": [], "regions": [], "raw": null,
-                    "timeline": null, "linkSafety": null,
+                    "timeline": null,
                 },
                 // Like the API, a feature's result is `null` until it has run.
                 "ocr": null, "personDetection": null, "faceDetection": null,
-                "linkDetection": null, "linkSafety": null,
+                "linkDetection": null,
             },
         });
         // Like the API, no policy is named and no review waits before a decision; set apart from

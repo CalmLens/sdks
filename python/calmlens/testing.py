@@ -255,7 +255,7 @@ class MockDecision:
                 "uncertainCategories": list(self._pending_review[1])},
             "automatedStatus": status,
             # The mock analyses no audio or video, so a decision has no findings timeline.
-            "regions": [], "linkSafety": None, "timeline": None,
+            "regions": [], "timeline": None,
             "flaggedCategories": [category for category, value in evaluated if action(value) != "allow"]}
 
 
@@ -2163,10 +2163,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                "moderation": {"decision": None, "manualReviews": [], "automatedStatus": None,
                                               "policy": None, "pendingReview": None, "source": None, "rule": None, "explanationComplete": None,
                                               "categories": None, "flaggedCategories": [], "regions": [],
-                                              "linkSafety": None, "raw": None, "timeline": None},
+                                              "raw": None, "timeline": None},
                                # A feature's result is null until it has run.
                                "ocr": None, "personDetection": None, "faceDetection": None,
-                               "linkDetection": None, "linkSafety": None},
+                               "linkDetection": None},
         }
         self._processing_options[asset["id"]] = processing_options
         if not final:

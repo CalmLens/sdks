@@ -1295,6 +1295,41 @@ describe("MockCalmLensAppClient", () => {
     expect((await server.assets.retrieve({ assetId: unnamed.id })).externalId).toBeNull();
   });
 
+  it("lets a signed token upload one asset, as the API does", async () => {
+    const server = new MockCalmLensAppClient({ uploadPresetId: PRESET }).server;
+    const { token } = await server.uploadTokens.sign({ uploadPresetId: PRESET });
+    const app = new MockCalmLensAppClient({
+      uploadPresetId: PRESET,
+      token,
+      mockOptions: { server, preset: { access: "token", allowedContentTypes: ["image/*"] } },
+    });
+    // A failed upload leaves the token unused.
+    expect(
+      await codeOf(() =>
+        app.assets.create({ name: "a.txt", content: { plainText: "hi", type: "text/plain" } }),
+      ),
+    ).toBe("upload/unsupported-type");
+    const upload = await app.assets.create({ name: "a.png", content: photo });
+    expect((await server.assets.retrieve({ assetId: upload.id })).name).toBe("a.png");
+    expect(await codeOf(() => app.assets.create({ name: "b.png", content: photo }))).toBe(
+      "upload-token/used",
+    );
+    // The token signed for an external ID is used up too, rather than refused as a duplicate.
+    const { token: named } = await server.uploadTokens.sign({
+      uploadPresetId: PRESET,
+      externalId: "post-2",
+    });
+    const namedApp = new MockCalmLensAppClient({
+      uploadPresetId: PRESET,
+      token: named,
+      mockOptions: { server },
+    });
+    await namedApp.assets.create({ name: "c.png", content: photo });
+    expect(await codeOf(() => namedApp.assets.create({ name: "d.png", content: photo }))).toBe(
+      "upload-token/used",
+    );
+  });
+
   it("runs the features the preset's processing options turn on", async () => {
     const face = { box: { left: 0.2, top: 0.2, width: 0.3, height: 0.3 }, confidence: 0.9 };
     const app = new MockCalmLensAppClient({

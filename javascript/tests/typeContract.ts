@@ -228,11 +228,6 @@ export type InputDifferences<D, E, P extends string> = Exclude<
 type SwitchedOff =
   // ENABLE_AI_GENERATED_DETECTION
   | `${string}.aiGeneratedDetection: not in the API`
-  // ENABLE_LINK_SAFETY
-  | `${string}.linkSafety: not in the API`
-  | `${string}: lists asset.link-flagged, which the API lacks`
-  | `${string}<asset.link-flagged>: not in the API`
-  | `${string}: lists link-safety, which the API lacks`
   // ENABLE_APPEALS
   | `${string}: lists appeal.${string}, which the API lacks`
   | `${string}<appeal.${string}>: not in the API`;

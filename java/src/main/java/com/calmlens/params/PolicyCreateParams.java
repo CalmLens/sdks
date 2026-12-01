@@ -29,7 +29,7 @@ public final class PolicyCreateParams extends ApiParams {
   /** @return the description; empty when unset */
   public java.util.Optional<String> getDescription() { return java.util.Optional.ofNullable(description); }
 
-  /** @return the settings; the preset's when unset; empty when unset */
+  /** @return the complete settings, defining every category; the preset's when unset; empty when unset */
   public java.util.Optional<PolicySettingsParams> getSettings() { return java.util.Optional.ofNullable(settings); }
 
   /** @return the preset to start from; empty when unset */
@@ -57,7 +57,8 @@ public final class PolicyCreateParams extends ApiParams {
     public Builder setDescription(@Nullable String value) { this.description = value; return this; }
 
     /**
-     * @param value the settings; the preset's when unset; null unsets it
+     * @param value the complete settings, defining every category; to adapt a preset or another policy, start
+     *     from its retrieved settings; the preset's when unset; null unsets it
      * @return this builder
      */
     public Builder setSettings(@Nullable PolicySettingsParams value) { this.settings = value; return this; }
