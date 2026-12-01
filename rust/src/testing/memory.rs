@@ -1210,11 +1210,9 @@ impl Backend {
         let asset = storage.assets.get_mut(asset_id).expect("stored asset");
         apply_outcome(asset, &mut storage.content, decision, "requested", now);
         let moderation = &mut asset["classification"]["moderation"];
-        // Like the API: the human review queue's decision settles its review, one through the API
-        // leaves it waiting.
-        if note.is_null() {
-            moderation["pendingReview"] = Value::Null;
-        }
+        // Like the API: the human review queue's decision settles its review, and so does the
+        // app's own decision through the API.
+        moderation["pendingReview"] = Value::Null;
         if !moderation["manualReviews"].is_array() {
             moderation["manualReviews"] = json!([]);
         }
@@ -1228,6 +1226,7 @@ impl Backend {
                 "applied": true,
             }));
         let asset = asset.clone();
+        self.pending_reviews.remove(asset_id);
         let actor = if note.is_null() {
             reviewer_actor()
         } else {
@@ -1255,9 +1254,11 @@ impl Backend {
     /// Answers `POST /assets/:id/decision` like the API: the body is validated first (a known
     /// decision, a trimmed note of 1 to 1499 characters, `confirmPurge: true` to purge), then the
     /// asset must exist and have finished uploading and processing (`asset/processing`). An
-    /// undecided asset (whose processing failed) can only be blocked or purged, the current
-    /// status is refused as unchanged, and purged content can only be blocked. Mock assets
-    /// carry no safety holds and the mock key may make every decision.
+    /// undecided asset (whose processing failed) can only be blocked or purged, and purged
+    /// content can only be blocked. A decision matching the current status settles a review the
+    /// asset is waiting for, leaving the decision as it is, and is refused as unchanged only when
+    /// no review is waiting. Mock assets carry no safety holds and the mock key may make every
+    /// decision.
     fn decide_asset(&mut self, id: &str, body: Map<String, Value>) -> Outcome<Value> {
         let decision = body.get("decision").and_then(Value::as_str).unwrap_or("");
         if !matches!(
@@ -1302,10 +1303,16 @@ impl Backend {
             ));
         }
         if status == decision {
-            return Err(fail(
-                ErrorCode::AssetDecisionUnchanged,
-                "The asset already has this status",
-            ));
+            if asset["classification"]["moderation"]["pendingReview"].is_null() {
+                return Err(fail(
+                    ErrorCode::AssetDecisionUnchanged,
+                    "The asset already has this status",
+                ));
+            }
+            self.pending_reviews.remove(id);
+            let stored = self.storage.assets.get_mut(id).expect("stored asset");
+            stored["classification"]["moderation"]["pendingReview"] = Value::Null;
+            return Ok(stored.clone());
         }
         if undecided && content_purged(asset) {
             return Err(fail(
@@ -1955,11 +1962,19 @@ impl Backend {
     /// text; only the references CalmLens uses are kept: the most recent
     /// [`CONTEXT_USED_ITEMS`] within [`CONTEXT_USED_CHARACTERS`] characters (Unicode code points),
     /// returned oldest first, the newest always kept. A reference to an asset the project doesn't
-    /// have fails with `context/asset-not-found`.
+    /// have fails with `context/asset-not-found`, and, as the API's schema refuses it before any
+    /// lookup, one that isn't an asset ID with `validation/invalid-format` at
+    /// `context.items.<index>.assetId`.
     fn used_context(
         &self,
         items: &[ModerationContextItem],
     ) -> Result<Vec<ModerationContextItem>, Failure> {
+        if let Some(index) = items.iter().position(|item| !is_asset_id(&item.asset_id)) {
+            return Err(validation(
+                "invalid-format",
+                &format!("context.items.{index}.assetId"),
+            ));
+        }
         let mut lengths = Vec::with_capacity(items.len());
         for item in items {
             let asset = self

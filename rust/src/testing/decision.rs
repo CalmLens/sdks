@@ -240,8 +240,8 @@ impl MockDecision {
     }
     /// Leaves the decision waiting for human review, as `classification.moderation.pendingReview`
     /// reports: `reason` is `sampled`, or `uncertain` with the `uncertain_categories` that made it
-    /// so. [`decide`](super::MockServerClient::decide) on the mock settles the review and clears
-    /// it; `assets().decide` leaves it waiting, as with the API.
+    /// so. [`decide`](super::MockServerClient::decide) on the mock and `assets().decide` each
+    /// settle the review and clear it, as with the API.
     ///
     /// Fails with `sdk/invalid-argument` for a `pending` or `failed` decision, any other reason, a
     /// `sampled` reason with uncertain categories, or an unknown category.

@@ -1217,12 +1217,12 @@ async fn keeps_the_context_references_whose_text_fits() {
         [over_long.clone(), removed.clone()]
     );
 
-    let unknown = "asset_unknown".to_owned();
+    let unknown = "asset_unknown0000000000000".to_owned();
     let error = mock
         .assets()
         .classify(reply(&[&unknown]))
         .await
         .unwrap_err();
     assert_eq!(error.code(), &ErrorCode::ContextAssetNotFound);
-    assert_eq!(error.details()["assetId"], "asset_unknown");
+    assert_eq!(error.details()["assetId"], unknown);
 }

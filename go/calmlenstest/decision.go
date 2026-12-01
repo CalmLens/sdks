@@ -267,8 +267,8 @@ func (d *Decision) NotEvaluated(category string) *Decision {
 // PendingReview leaves the decision waiting for human review, as
 // classification.moderation.pendingReview reports: PendingReviewSampled, or
 // PendingReviewUncertain with the categories that made it so. requestedAt is the mock clock when
-// the decision is applied. MockServerClient.Decide, the review queue's decision, clears it;
-// Assets.Decide doesn't, as with the API. A pending or failed decision, another reason, uncertain
+// the decision is applied. MockServerClient.Decide, the review queue's decision, and
+// Assets.Decide each settle the review and clear it, as with the API. A pending or failed decision, another reason, uncertain
 // categories on a sampled review or an unknown category makes Err return an error.
 func (d *Decision) PendingReview(reason string, uncertainCategories ...string) *Decision {
 	switch {

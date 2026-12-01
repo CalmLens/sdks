@@ -514,8 +514,7 @@ func (m *MockServerClient) EnqueueEvent(events ...calmlens.Event) []calmlens.Eve
 // changes (purged also removes the content with removal reason requested, recording an
 // asset.content-removed event first), the review joins manualReviews, and an "asset.<decision>"
 // event whose Actor is a string(calmlens.ActorUser) joins the events feed. The moderation report stays as
-// it was, except that a pending review is settled (Assets.Decide leaves it waiting, as with the
-// API). It returns a *calmlens.Error with code asset/not-found for an unknown asset, and
+// it was, except that a pending review is settled, as Assets.Decide settles it. It returns a *calmlens.Error with code asset/not-found for an unknown asset, and
 // sdk/invalid-argument for another decision, such as OutcomePending or OutcomeFailed.
 func (m *MockServerClient) Decide(assetID, decision string) (*calmlens.Asset, error) {
 	switch decision {
@@ -530,9 +529,6 @@ func (m *MockServerClient) Decide(assetID, decision string) (*calmlens.Asset, er
 		return nil, &calmlens.Error{Code: calmlens.CodeAssetNotFound, Message: "Asset not found", Status: http.StatusNotFound}
 	}
 	m.recordReview(a, decision, nil)
-	// The queue's decision settles the review, so the asset can be reported again.
-	section(section(a, "classification"), "moderation")["pendingReview"] = nil
-	delete(m.pendingReviews, assetID)
 	return m.toAsset(a)
 }
 
@@ -582,6 +578,9 @@ func (m *MockServerClient) recordReview(a calmlens.JSON, decision string, note a
 	m.applyOutcome(a, decision, string(calmlens.ContentRemovalReasonRequested), nil)
 	now := m.options.Now()
 	moderation := section(section(a, "classification"), "moderation")
+	// Like the API: the human review queue's decision settles its review, and so does the app's
+	// own decision through the API, so the asset can be reported again.
+	m.settleReview(a)
 	reviews, _ := moderation["manualReviews"].([]any)
 	moderation["manualReviews"] = append(reviews, calmlens.JSON{
 		"id": m.options.CreateID("rev"), "decision": decision, "note": note,
@@ -614,8 +613,9 @@ const maxDecisionNote = 1499
 // decideAsset answers POST /assets/:id/decision like the API: the body is validated first
 // (a known decision, a trimmed note of 1 to 1499 characters, confirmPurge: true to purge), then
 // the asset must exist and have finished uploading and processing (asset/processing). An
-// undecided asset (whose processing failed) can only be blocked or purged, the current status is
-// refused as unchanged, and purged content can only be blocked. Mock assets carry no safety
+// undecided asset (whose processing failed) can only be blocked or purged, and purged content can
+// only be blocked. A decision matching the current status settles a review the asset is waiting
+// for, leaving the decision as it is, and is refused as unchanged only when no review is waiting. Mock assets carry no safety
 // holds and the mock key may make every decision.
 func (m *MockServerClient) decideAsset(id string, body calmlens.JSON) (any, error) {
 	decision := text(body["decision"])
@@ -648,12 +648,23 @@ func (m *MockServerClient) decideAsset(id string, body calmlens.JSON) (any, erro
 	case status == nil && decision != OutcomeBlocked && decision != OutcomePurged:
 		return nil, fail(calmlens.CodeAssetDecisionNotAllowed)
 	case status == decision:
-		return nil, fail(calmlens.CodeAssetDecisionUnchanged)
+		if _, waiting := section(section(a, "classification"), "moderation")["pendingReview"].(map[string]any); !waiting {
+			return nil, fail(calmlens.CodeAssetDecisionUnchanged)
+		}
+		m.settleReview(a)
+		return a, nil
 	case decision != OutcomeBlocked && decision != OutcomePurged && contentPurged(a):
 		return nil, fail(calmlens.CodeAssetContentPurged)
 	}
 	m.recordReview(a, decision, note)
 	return a, nil
+}
+
+// settleReview settles a review the asset is waiting for: its pendingReview becomes null and the
+// queue no longer holds it.
+func (m *MockServerClient) settleReview(a calmlens.JSON) {
+	section(section(a, "classification"), "moderation")["pendingReview"] = nil
+	delete(m.pendingReviews, text(a["id"]))
 }
 
 // findByExternalID answers GET /projects/:projectId/assets/by-external-id/:externalId like the
@@ -2081,7 +2092,9 @@ const (
 
 // usedContext is what the API keeps of a request's earlier posts: references to the project's own
 // assets, only the ones CalmLens uses, or null when there are none. A reference to an asset the
-// project doesn't have fails with context/asset-not-found.
+// project doesn't have fails with context/asset-not-found, and, as the API's schema refuses it
+// before any lookup, one that isn't an asset ID with validation/invalid-format at
+// context.items.<index>.assetId.
 func (m *MockServerClient) usedContext(value any) (any, error) {
 	if value == nil {
 		return nil, nil
@@ -2093,6 +2106,11 @@ func (m *MockServerClient) usedContext(value any) (any, error) {
 	var context calmlens.ModerationContext
 	if err = json.Unmarshal(data, &context); err != nil {
 		return nil, fail(calmlens.CodeInvalidUploadPayload)
+	}
+	for i, item := range context.Items {
+		if !assetIDPattern.MatchString(item.AssetID) {
+			return nil, validation("validation/invalid-format", "context.items."+strconv.Itoa(i)+".assetId")
+		}
 	}
 	lengths := make([]int, len(context.Items))
 	for i, item := range context.Items {
