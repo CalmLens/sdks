@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1183,5 +1184,89 @@ func TestMockKeepsTheContextReferencesWhoseTextFits(t *testing.T) {
 	}
 	if got := kept(overLong, removed); !slices.Equal(got, []string{overLong, removed}) {
 		t.Fatalf("an over-long post counts its first 2,000 characters, kept %v", got)
+	}
+}
+
+func TestMockSetPerceptualHashMakesANearMatchOfAListedImage(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	keep := &calmlens.ProcessingOptions{RetainContent: calmlens.Ptr(true)}
+	upload := func(name, data string) *calmlens.Asset {
+		t.Helper()
+		asset, err := c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{Name: name, Content: &calmlens.Content{Type: "image/png", Bytes: []byte(data)}, ProcessingOptions: keep})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return asset
+	}
+	// flip inverts the first bits (a multiple of 4) of a hex hash.
+	flip := func(hash string, bits int) string {
+		out := []byte(hash)
+		for i := range bits / 4 {
+			digit, _ := strconv.ParseUint(string(out[i]), 16, 8)
+			out[i] = strconv.FormatUint(15-digit, 16)[0]
+		}
+		return string(out)
+	}
+	original := upload("original.png", "original")
+	listed := *original.Content.PerceptualHash
+	list, err := c.HashLists.Create(ctx, calmlens.CreateHashListOptions{Name: "Removed images", Action: calmlens.HashListActionBlock})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, err := c.HashLists.AddEntry(ctx, calmlens.AddHashListEntryOptions{HashListID: list.ID, AssetID: original.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches := func(asset *calmlens.Asset) [][2]any {
+		out := [][2]any{}
+		for _, match := range asset.Classification.Moderation.Raw.HashMatches {
+			out = append(out, [2]any{match.Distance, string(match.Action)})
+		}
+		return out
+	}
+
+	if err := c.SetPerceptualHash([]byte("resized"), flip(listed, 12), 100); err != nil {
+		t.Fatal(err)
+	}
+	copy := upload("resized.png", "resized")
+	moderation := copy.Classification.Moderation
+	match := moderation.Raw.HashMatches
+	if *copy.Content.PerceptualHash != flip(listed, 12) || *moderation.Decision != calmlens.ModerationDecisionBlocked || string(*moderation.Source) != "hash-list" ||
+		len(match) != 1 || match[0].HashListID != list.ID || match[0].HashListEntryID != entry.ID || match[0].Distance != 12 || match[0].Action != calmlens.HashListActionBlock {
+		t.Fatalf("near copy: hash %s, decision %v, matches %+v", *copy.Content.PerceptualHash, *moderation.Decision, match)
+	}
+
+	// A block list only flags a looser match, and ignores one more than 31 bits away.
+	if err := c.SetPerceptualHash([]byte("resized"), flip(listed, 20), 100); err != nil {
+		t.Fatal(err)
+	}
+	if copy := upload("resized.png", "resized"); *copy.Classification.Moderation.Decision != calmlens.ModerationDecisionAllowed || !reflect.DeepEqual(matches(copy), [][2]any{{20, "flag"}}) {
+		t.Fatalf("loose copy: %v %v", *copy.Classification.Moderation.Decision, matches(copy))
+	}
+	if err := c.SetPerceptualHash([]byte("resized"), flip(listed, 32), 100); err != nil {
+		t.Fatal(err)
+	}
+	if copy := upload("resized.png", "resized"); len(matches(copy)) != 0 {
+		t.Fatalf("distant copy matched: %v", matches(copy))
+	}
+
+	// A hash below quality 50 matches nothing.
+	if err := c.SetPerceptualHash([]byte("resized"), listed, 40); err != nil {
+		t.Fatal(err)
+	}
+	if copy := upload("resized.png", "resized"); *copy.Content.PerceptualHashQuality != 40 || len(matches(copy)) != 0 {
+		t.Fatalf("low-quality copy: quality %v, matches %v", *copy.Content.PerceptualHashQuality, matches(copy))
+	}
+	for _, invalid := range []struct {
+		hash    string
+		quality int
+	}{{"abc", 100}, {strings.Repeat("0", 64), 101}} {
+		if err := c.SetPerceptualHash([]byte("resized"), invalid.hash, invalid.quality); calmlens.CodeOf(err) != calmlens.CodeSDKInvalidArgument {
+			t.Fatalf("SetPerceptualHash(%q, %d): %v", invalid.hash, invalid.quality, err)
+		}
 	}
 }

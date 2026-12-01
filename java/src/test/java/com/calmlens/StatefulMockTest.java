@@ -227,6 +227,54 @@ class StatefulMockTest {
     assertTrue(requestId.startsWith("req_mock_"), requestId);
   }
 
+  /** {@code hash} with its first {@code bits} bits (a multiple of 4) inverted. */
+  private static String flip(String hash, int bits) {
+    StringBuilder out = new StringBuilder(hash);
+    for (int i = 0; i < bits / 4; i++) out.setCharAt(i, Character.forDigit(15 - Character.digit(hash.charAt(i), 16), 16));
+    return out.toString();
+  }
+
+  private static List<List<Object>> hashMatches(Asset asset) {
+    return asset.getClassification().getModeration().getRaw().orElseThrow().getHashMatches().stream()
+        .map(match -> List.<Object>of(match.getDistance(), match.getAction())).toList();
+  }
+
+  @Test void aDeclaredPerceptualHashMakesACopyANearMatchOfAListedImage() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    byte[] resized = "resized".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    AssetCreateParams copy = AssetCreateParams.builder().setName("resized.png").setContent(Content.bytes(resized, "image/png"))
+        .setProcessingOptions(ProcessingOptionsParams.builder().setRetainContent(true).build()).build();
+    Asset original = mock.client().assets().classify(kept("original.png").build());
+    String listed = original.getContent().getPerceptualHash().orElseThrow();
+    HashList list = mock.client().hashLists().create(HashListCreateParams.builder().setName("Removed images").setAction(HashListAction.BLOCK).build());
+    HashListEntry entry = mock.client().hashLists().addEntry(list.getId(), HashListAddEntryParams.builder().setAssetId(original.getId()).build());
+
+    mock.setPerceptualHash(resized, flip(listed, 12));
+    Asset near = mock.client().assets().classify(copy);
+    assertEquals(Optional.of(flip(listed, 12)), near.getContent().getPerceptualHash());
+    assertEquals(Optional.of(AssetModerationDecision.BLOCKED), decision(near));
+    assertEquals(Optional.of(ModerationSource.HASH_LIST), near.getClassification().getModeration().getSource());
+    HashMatch match = near.getClassification().getModeration().getRaw().orElseThrow().getHashMatches().get(0);
+    assertEquals(List.of(list.getId(), entry.getId()), List.of(match.getHashListId(), match.getHashListEntryId()));
+    assertEquals(List.of(List.of(12, HashListAction.BLOCK)), hashMatches(near));
+
+    // A block list only flags a looser match, and ignores one more than 31 bits away.
+    mock.setPerceptualHash(resized, flip(listed, 20));
+    Asset loose = mock.client().assets().classify(copy);
+    assertEquals(Optional.of(AssetModerationDecision.ALLOWED), decision(loose));
+    assertEquals(List.of(List.of(20, HashListAction.FLAG)), hashMatches(loose));
+    mock.setPerceptualHash(resized, flip(listed, 32));
+    assertEquals(List.of(), hashMatches(mock.client().assets().classify(copy)));
+
+    // A hash below quality 50 matches nothing.
+    mock.setPerceptualHash(resized, listed, 40);
+    Asset low = mock.client().assets().classify(copy);
+    assertEquals(Optional.of(40), low.getContent().getPerceptualHashQuality());
+    assertEquals(List.of(), hashMatches(low));
+    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(CalmLensException.class, () -> mock.setPerceptualHash(resized, "abc")).getCode());
+    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(CalmLensException.class, () -> mock.setPerceptualHash(resized, "0".repeat(64), 101)).getCode());
+  }
+
   /** The shared scenario covers create, update, listing and deletion; this is adding from an asset and the cascade. */
   @Test void hashListEntriesComeFromAnAssetsHashAndGoWithTheirList() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());

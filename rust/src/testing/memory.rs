@@ -688,8 +688,12 @@ fn asset_type(mime: &str) -> &'static str {
     }
 }
 const MIB: u64 = 1024 * 1024;
-/// Entries with a lower PDQ quality never match (HashList.ts, `HASH_MATCH_MIN_QUALITY`).
+/// Hashes with a lower PDQ quality never match (HashList.ts, `HASH_MATCH_MIN_QUALITY`).
 const HASH_MATCH_MIN_QUALITY: f64 = 50.0;
+/// Hashes this many bits apart or fewer match (HashList.ts, `HASH_MATCH_MAX_DISTANCE`).
+const HASH_MATCH_MAX_DISTANCE: u32 = 31;
+/// A block list blocks only matches this close and flags looser ones (`HASH_BLOCK_MAX_DISTANCE`).
+const HASH_BLOCK_MAX_DISTANCE: u32 = 16;
 /// The most hash matches an asset records (HashList.ts).
 const MAX_RECORDED_HASH_MATCHES: usize = 10;
 /// Like the API: image uploads in parts total at most 20 MiB, at any size below that.
@@ -748,6 +752,9 @@ pub(super) struct Backend {
     /// The content each URL [`serve_url`](super::MockServerClient::serve_url) registered
     /// answers with, by its parsed URL.
     served_urls: HashMap<String, MockServedUrl>,
+    /// Each image's perceptual hash and quality
+    /// [`set_perceptual_hash`](super::MockServerClient::set_perceptual_hash) declared, by its bytes.
+    perceptual_hashes: HashMap<Vec<u8>, (String, u8)>,
 }
 
 fn text(value: &Value) -> &str {
@@ -1141,6 +1148,7 @@ impl Backend {
             pending_reviews: HashMap::new(),
             created_review: false,
             served_urls: HashMap::new(),
+            perceptual_hashes: HashMap::new(),
         }
     }
     /// The `resource.sequence` of the next event about `asset_id`, like the API: 1 for its first
@@ -2037,41 +2045,63 @@ impl Backend {
 
     /// Gives a decided image its hash and the project's hash list matches, as the API records
     /// them. The mock computes no PDQ hash: an image's `content.perceptualHash` is the SHA-256
-    /// of its bytes in lowercase hex, with quality 100, so an entry matches an image whose bytes
-    /// equal those it was taken from, at distance 0. Entries below quality 50 never match. Each
-    /// match takes its list's action, blocking matches first, at most 10; a block raises an
-    /// allowed, limited or age-restricted decision to `blocked` with `source: "hash-list"`, and a
-    /// flag only records the match.
+    /// of its bytes in lowercase hex, with quality 100, unless `set_perceptual_hash` declared one
+    /// for those bytes. An entry matches a hash up to 31 bits away, so different images' SHA-256
+    /// stand-ins never match, and an entry taken from an image matches the same bytes at distance
+    /// 0. Hashes below quality 50 never match. A match takes its list's action, except that a
+    /// block list only flags matches more than 16 bits away; blocking matches come first, then the
+    /// closest, at most 10. A block raises an allowed, limited or age-restricted decision to
+    /// `blocked` with `source: "hash-list"`, and a flag only records the match.
     fn match_hash_lists(&self, asset: &mut Value, bytes: &[u8]) {
         use sha2::Digest;
-        let hash: String = sha2::Sha256::digest(bytes)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
+        let (hash, quality) = self
+            .perceptual_hashes
+            .get(bytes)
+            .cloned()
+            .unwrap_or_else(|| {
+                let digest = sha2::Sha256::digest(bytes)
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect();
+                (digest, 100)
+            });
         asset["content"]["perceptualHash"] = hash.as_str().into();
-        asset["content"]["perceptualHashQuality"] = 100.into();
-        let mut matches: Vec<Value> = self
-            .storage
-            .hash_list_entries
-            .iter()
-            .filter(|entry| {
-                entry["hash"] == hash.as_str()
-                    && entry["quality"]
+        asset["content"]["perceptualHashQuality"] = quality.into();
+        let mut matches: Vec<Value> = if f64::from(quality) < HASH_MATCH_MIN_QUALITY {
+            Vec::new()
+        } else {
+            self.storage
+                .hash_list_entries
+                .iter()
+                .filter(|entry| {
+                    entry["quality"]
                         .as_f64()
                         .is_none_or(|quality| quality >= HASH_MATCH_MIN_QUALITY)
-            })
-            .filter_map(|entry| {
-                let list = self
-                    .own_hash_lists()
-                    .find(|list| list["id"] == entry["hashListId"])?;
-                Some(json!({
-                    "source": "hash-list", "hashListId": entry["hashListId"],
-                    "hashListEntryId": entry["id"], "distance": 0, "action": list["action"],
-                }))
-            })
-            .collect();
-        // A stable sort: blocking matches first, each kind in the order its entries were added.
-        matches.sort_by_key(|found| found["action"] != "block");
+                })
+                .filter_map(|entry| {
+                    let distance = hash_distance(&hash, text(&entry["hash"]))?;
+                    if distance > HASH_MATCH_MAX_DISTANCE {
+                        return None;
+                    }
+                    let list = self
+                        .own_hash_lists()
+                        .find(|list| list["id"] == entry["hashListId"])?;
+                    let action = if list["action"] == "block" && distance <= HASH_BLOCK_MAX_DISTANCE
+                    {
+                        "block"
+                    } else {
+                        "flag"
+                    };
+                    Some(json!({
+                        "source": "hash-list", "hashListId": entry["hashListId"],
+                        "hashListEntryId": entry["id"], "distance": distance, "action": action,
+                    }))
+                })
+                .collect()
+        };
+        // A stable sort: blocking matches first, then the closest, then in the order the entries
+        // were added.
+        matches.sort_by_key(|found| (found["action"] != "block", found["distance"].as_u64()));
         matches.truncate(MAX_RECORDED_HASH_MATCHES);
         if matches.is_empty() {
             return;
@@ -3631,6 +3661,28 @@ impl Backend {
         self.served_urls.insert(key.to_string(), served);
         Ok(())
     }
+    pub(super) fn set_perceptual_hash(
+        &mut self,
+        content: Vec<u8>,
+        hash: &str,
+        quality: u8,
+    ) -> crate::Result<()> {
+        let hash = hash.trim().to_ascii_lowercase();
+        if hash.len() != 64 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err(crate::Error::new(
+                ErrorCode::InvalidArgument,
+                "hash must be a PDQ hash of 64 hexadecimal characters",
+            ));
+        }
+        if quality > 100 {
+            return Err(crate::Error::new(
+                ErrorCode::InvalidArgument,
+                "quality must be from 0 to 100",
+            ));
+        }
+        self.perceptual_hashes.insert(content, (hash, quality));
+        Ok(())
+    }
     /// The content a URL upload fetches from `url`, when `serve_url` registered it.
     fn served_content(&self, url: &str) -> Option<MockServedUrl> {
         let key = reqwest::Url::parse(url).ok()?;
@@ -4282,6 +4334,18 @@ impl Comparison {
             _ => order(Ordering::is_le),
         }
     }
+}
+
+/// How many bits two hex hashes of 64 characters differ by; `None` for a hash that isn't one.
+fn hash_distance(a: &str, b: &str) -> Option<u32> {
+    if a.len() != 64 || b.len() != 64 {
+        return None;
+    }
+    (0..64).step_by(16).try_fold(0, |distance, start| {
+        let x = u64::from_str_radix(&a[start..start + 16], 16).ok()?;
+        let y = u64::from_str_radix(&b[start..start + 16], 16).ok()?;
+        Some(distance + (x ^ y).count_ones())
+    })
 }
 
 #[cfg(test)]

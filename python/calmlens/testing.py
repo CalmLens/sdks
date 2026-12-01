@@ -739,9 +739,13 @@ _MAX_DECISION_NOTE_LENGTH = 1499
 MOCK_API_KEY_ID = "key_mock0000000000000000"
 #: The actor of events and reviews the mock's API key causes.
 _MOCK_API_KEY_ACTOR: dict[str, Any] = {"type": "api-key", "id": MOCK_API_KEY_ID}
-#: Entries with a lower PDQ quality never match, and an asset records at most this many matches.
+#: Hashes with a lower PDQ quality never match, and an asset records at most this many matches.
 _HASH_MATCH_MIN_QUALITY = 50
 _MAX_RECORDED_HASH_MATCHES = 10
+#: Hashes this many bits apart or fewer match; a block list blocks only matches this close and
+#: flags looser ones.
+_HASH_MATCH_MAX_DISTANCE = 31
+_HASH_BLOCK_MAX_DISTANCE = 16
 #: The actor of a reviewer's decision through the ``decide`` test hook.
 _MOCK_REVIEWER_ACTOR: dict[str, Any] = {"type": "user", "id": None}
 #: The actor of the events the pipeline's automated decisions cause.
@@ -1239,6 +1243,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._pending_failures: list[_PendingFailure] = []
         # Each served URL's content and type, by its parsed URL (see ``serve_url``).
         self._served_urls: dict[str, tuple[bytes, str]] = {}
+        # Each image's declared perceptual hash and quality, by its bytes (see ``set_perceptual_hash``).
+        self._perceptual_hashes: dict[bytes, tuple[str, int]] = {}
         # The review the queue holds for each asset waiting for one, by asset ID.
         self._pending_reviews: dict[str, dict[str, Any]] = {}
         self._grants = _grants_of(self.api_key)
@@ -1388,6 +1394,25 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _invalid("content must be bytes or a string")
         with self._state_lock:
             self._served_urls[key] = (data, type.strip())
+
+    def set_perceptual_hash(self, content: bytes | str, hash: str, quality: int = 100) -> None:
+        """Hash an image upload of exactly ``content`` (bytes, or text as UTF-8) as ``hash``, a PDQ
+        hash of 64 hexadecimal characters, with ``quality`` (0 to 100), instead of the SHA-256 of its
+        bytes. Hash list entries match hashes up to 31 bits away, as in CalmLens, so a test can make
+        a resized or recompressed copy a near match of a listed image: declare the copy's hash a few
+        bits from the entry's. Raises ``sdk/invalid-argument`` for an invalid hash or quality."""
+        if isinstance(content, str):
+            data = content.encode("utf-8")
+        elif isinstance(content, (bytes, bytearray, memoryview)):
+            data = bytes(content)
+        else:
+            raise _invalid("content must be bytes or a string")
+        if not isinstance(hash, str) or re.fullmatch(r"[0-9a-fA-F]{64}", hash.strip()) is None:
+            raise _invalid("hash must be a PDQ hash of 64 hexadecimal characters")
+        if isinstance(quality, bool) or not isinstance(quality, int) or not 0 <= quality <= 100:
+            raise _invalid("quality must be a whole number from 0 to 100")
+        with self._state_lock:
+            self._perceptual_hashes[data] = (hash.strip().lower(), quality)
 
     def complete_processing(self, asset_id: str, decision: MockAssetOutcome | MockDecision | None = None) -> Asset:
         """Finish processing an asset as the pipeline would: with ``decision`` (a status or a
@@ -2304,22 +2329,32 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _match_hash_lists(self, asset: dict[str, Any], image: bytes) -> None:
         """Give a decided image its hash and the project's hash list matches, as the API records
         them. The mock computes no PDQ hash: an image's ``content.perceptualHash`` is the SHA-256 of
-        its bytes in lowercase hex, with quality 100, so an entry matches an image whose bytes equal
-        those it was taken from, at distance 0. Entries below quality 50 never match. Each match takes
-        its list's action, blocking matches first; a block raises an allowed, limited or
-        age-restricted decision to ``blocked``, with ``source: "hash-list"``, and a flag only records
-        the match."""
-        digest = hashlib.sha256(image).hexdigest()
-        asset["content"].update(perceptualHash=digest, perceptualHashQuality=100)
+        its bytes in lowercase hex, with quality 100, unless ``set_perceptual_hash`` declared one for
+        those bytes. An entry matches a hash up to 31 bits away, so different images' SHA-256 stand-ins
+        never match, and an entry taken from an image matches the same bytes at distance 0. Hashes
+        below quality 50 never match. A match takes its list's action, except that a block list only
+        flags matches more than 16 bits away; blocking matches come first, then the closest. A block
+        raises an allowed, limited or age-restricted decision to ``blocked``, with
+        ``source: "hash-list"``, and a flag only records the match."""
+        digest, quality = self._perceptual_hashes.get(image) or (hashlib.sha256(image).hexdigest(), 100)
+        asset["content"].update(perceptualHash=digest, perceptualHashQuality=quality)
         lists = self.database_storage.hash_lists
-        matches = [{"source": "hash-list", "hashListId": entry["hashListId"], "hashListEntryId": entry["id"],
-                    "distance": 0, "action": lists[entry["hashListId"]]["action"]}
-                   for entry in self.database_storage.hash_list_entries.values()
-                   if entry["projectId"] == self.project_id and entry["hash"] == digest
-                   and (entry.get("quality") is None or entry["quality"] >= _HASH_MATCH_MIN_QUALITY)
-                   and entry["hashListId"] in lists]
-        # A stable sort: blocking matches first, then in the order the entries were added.
-        matches = sorted(matches, key=lambda match: match["action"] != "block")[:_MAX_RECORDED_HASH_MATCHES]
+        matches = []
+        for entry in self.database_storage.hash_list_entries.values():
+            if entry["projectId"] != self.project_id or entry["hashListId"] not in lists \
+                    or quality < _HASH_MATCH_MIN_QUALITY \
+                    or (entry.get("quality") is not None and entry["quality"] < _HASH_MATCH_MIN_QUALITY):
+                continue
+            distance = (int(digest, 16) ^ int(entry["hash"], 16)).bit_count()
+            if distance > _HASH_MATCH_MAX_DISTANCE:
+                continue
+            action = lists[entry["hashListId"]]["action"]
+            matches.append({"source": "hash-list", "hashListId": entry["hashListId"], "hashListEntryId": entry["id"],
+                            "distance": distance,
+                            "action": "block" if action == "block" and distance <= _HASH_BLOCK_MAX_DISTANCE else "flag"})
+        # A stable sort: blocking matches first, then the closest, then in the order the entries were added.
+        matches = sorted(matches, key=lambda match: (match["action"] != "block", match["distance"]))
+        matches = matches[:_MAX_RECORDED_HASH_MATCHES]
         if not matches:
             return
         moderation = asset["classification"]["moderation"]

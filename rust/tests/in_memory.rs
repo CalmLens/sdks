@@ -1226,3 +1226,107 @@ async fn keeps_the_context_references_whose_text_fits() {
     assert_eq!(error.code(), &ErrorCode::ContextAssetNotFound);
     assert_eq!(error.details()["assetId"], unknown);
 }
+
+#[tokio::test]
+async fn a_declared_perceptual_hash_makes_a_copy_a_near_match_of_a_listed_image() {
+    // `hash` with its first `bits` bits (a multiple of 4) inverted.
+    let flip = |hash: &str, bits: usize| -> String {
+        hash.chars()
+            .enumerate()
+            .map(|(i, digit)| match i < bits / 4 {
+                true => char::from_digit(15 - digit.to_digit(16).unwrap(), 16).unwrap(),
+                false => digit,
+            })
+            .collect()
+    };
+    let matches = |asset: &Asset| -> Vec<(f64, HashListAction)> {
+        let raw = asset.classification.moderation.raw.as_ref().unwrap();
+        raw.hash_matches
+            .iter()
+            .map(|found| (found.distance, found.action.clone()))
+            .collect()
+    };
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let original = mock
+        .assets()
+        .classify(kept("a.png", b"original"))
+        .await
+        .unwrap();
+    let listed = original.content.perceptual_hash.clone().unwrap();
+    let list = mock
+        .hash_lists()
+        .create(CreateHashList::new("Removed images", HashListAction::Block))
+        .await
+        .unwrap();
+    let entry = mock
+        .hash_lists()
+        .add_entry(AddHashListEntry::new(list.id.clone()).asset_id(original.id.clone()))
+        .await
+        .unwrap();
+
+    mock.set_perceptual_hash(b"resized".to_vec(), &flip(&listed, 12), 100)
+        .unwrap();
+    let copy = mock
+        .assets()
+        .classify(kept("b.png", b"resized"))
+        .await
+        .unwrap();
+    let moderation = &copy.classification.moderation;
+    let found = &moderation.raw.as_ref().unwrap().hash_matches;
+    assert_eq!(copy.content.perceptual_hash, Some(flip(&listed, 12)));
+    assert_eq!(moderation.decision, Some(AssetModerationDecision::Blocked));
+    assert_eq!(
+        serde_json::to_value(&moderation.source).unwrap(),
+        json!("hash-list")
+    );
+    assert_eq!(
+        (
+            found.len(),
+            found[0].hash_list_id.as_str(),
+            found[0].hash_list_entry_id.as_str()
+        ),
+        (1, list.id.as_str(), entry.id.as_str())
+    );
+    assert_eq!(matches(&copy), vec![(12.0, HashListAction::Block)]);
+
+    // A block list only flags a looser match, and ignores one more than 31 bits away.
+    mock.set_perceptual_hash(b"resized".to_vec(), &flip(&listed, 20), 100)
+        .unwrap();
+    let copy = mock
+        .assets()
+        .classify(kept("b.png", b"resized"))
+        .await
+        .unwrap();
+    assert_eq!(
+        copy.classification.moderation.decision,
+        Some(AssetModerationDecision::Allowed)
+    );
+    assert_eq!(matches(&copy), vec![(20.0, HashListAction::Flag)]);
+    mock.set_perceptual_hash(b"resized".to_vec(), &flip(&listed, 32), 100)
+        .unwrap();
+    let copy = mock
+        .assets()
+        .classify(kept("b.png", b"resized"))
+        .await
+        .unwrap();
+    assert_eq!(matches(&copy), vec![]);
+
+    // A hash below quality 50 matches nothing.
+    mock.set_perceptual_hash(b"resized".to_vec(), &listed, 40)
+        .unwrap();
+    let copy = mock
+        .assets()
+        .classify(kept("b.png", b"resized"))
+        .await
+        .unwrap();
+    assert_eq!(
+        (copy.content.perceptual_hash_quality, matches(&copy)),
+        (Some(40), vec![])
+    );
+    for (hash, quality) in [("abc".to_owned(), 100), ("0".repeat(64), 101)] {
+        let error = mock
+            .set_perceptual_hash(b"resized".to_vec(), &hash, quality)
+            .unwrap_err();
+        assert_eq!(error.code(), &ErrorCode::InvalidArgument);
+    }
+}

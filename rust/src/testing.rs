@@ -622,6 +622,24 @@ impl MockServerClient {
     pub fn serve_url(&self, url: &str, served: MockServedUrl) -> Result<()> {
         self.backend(|backend| backend.serve_url(url, served))
     }
+    /// Makes the mock hash an image upload of exactly `content` as `hash`, a PDQ hash of 64
+    /// hexadecimal characters, with `quality` (0 to 100), instead of the SHA-256 of its bytes.
+    /// Hash list entries match hashes up to 31 bits away, as in CalmLens, so a test can make a
+    /// resized or recompressed copy a near match of a listed image: declare the copy's hash a few
+    /// bits from the entry's. Fails with `sdk/invalid-argument` for an invalid hash or quality.
+    ///
+    /// # Panics
+    ///
+    /// When the mock was not created with [`MockServerClient::in_memory`].
+    pub fn set_perceptual_hash(
+        &self,
+        content: impl Into<Vec<u8>>,
+        hash: &str,
+        quality: u8,
+    ) -> Result<()> {
+        let content = content.into();
+        self.backend(|backend| backend.set_perceptual_hash(content, hash, quality))
+    }
     /// Drops every failure [`fail_next_request`](Self::fail_next_request) and
     /// [`fail_requests`](Self::fail_requests) queued, so requests reach the in-memory API again.
     ///

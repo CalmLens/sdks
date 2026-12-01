@@ -146,8 +146,12 @@ final class MockServerClient
     private const ACTIVE_CONTENT_TYPES = ['image/svg+xml', 'application/xhtml+xml', 'text/html', 'application/xml', 'text/xml'];
     /** Content types a URL upload stores nothing for: the URL is a web page, a `website` asset. */
     private const WEBSITE_TYPES = ['text/html', 'application/xhtml+xml'];
-    /** Entries with a lower PDQ quality never match, like the API's. */
+    /** Hashes with a lower PDQ quality never match, like the API's. */
     private const HASH_MATCH_MIN_QUALITY = 50;
+    /** Hashes this many bits apart or fewer match, like the API's. */
+    private const HASH_MATCH_MAX_DISTANCE = 31;
+    /** A block list blocks only matches this close, and flags looser ones, like the API. */
+    private const HASH_BLOCK_MAX_DISTANCE = 16;
     /** The most hash list matches an asset records, like the API. */
     private const MAX_RECORDED_HASH_MATCHES = 10;
     /** The longest review request note, like the API's schema. */
@@ -191,6 +195,8 @@ final class MockServerClient
     private array $failures = [];
     /** @var array<string, array{type: string, bytes: string}> Each served URL's content, by its normalized URL (see `serveUrl`). */
     private array $servedUrls = [];
+    /** @var array<string, array{hash: string, quality: int}> each image's hash `setPerceptualHash` declared, by its bytes */
+    private array $perceptualHashes = [];
     /** @var array<string, array> The review the queue holds for each asset waiting for one, by asset ID. */
     private array $pendingReviews = [];
     /** @var list<RecordedRequest> */
@@ -405,6 +411,44 @@ final class MockServerClient
         }
         $this->servedUrls[$key] = ['type' => trim($type), 'bytes' => $content];
         return $this;
+    }
+
+    /**
+     * Makes the mock hash an image upload of exactly `$content` as `$hash`, a PDQ hash of 64
+     * hexadecimal characters, with `$quality` (0 to 100), instead of the SHA-256 of its bytes. Hash
+     * list entries match hashes up to 31 bits away, as in CalmLens, so a test can make a resized or
+     * recompressed copy a near match of a listed image: declare the copy's hash a few bits from the
+     * entry's. Throws `InvalidArgumentException` (`sdk/invalid-argument`) for an invalid hash or
+     * quality.
+     *
+     * @param string $content the image's bytes
+     */
+    public function setPerceptualHash(string $content, string $hash, int $quality = 100): self
+    {
+        $hash = strtolower(trim($hash));
+        if (preg_match('/\A[0-9a-f]{64}\z/', $hash) !== 1) {
+            throw self::invalidArgument('hash must be a PDQ hash of 64 hexadecimal characters');
+        }
+        if ($quality < 0 || $quality > 100) {
+            throw self::invalidArgument('quality must be from 0 to 100');
+        }
+        $this->perceptualHashes[$content] = ['hash' => $hash, 'quality' => $quality];
+        return $this;
+    }
+
+    /** How many bits two hex hashes of 64 characters differ by; 256 when either isn't one. */
+    private static function hashDistance(string $a, string $b): int
+    {
+        $x = strlen($a) === 64 ? hex2bin($a) : false;
+        $y = strlen($b) === 64 ? hex2bin($b) : false;
+        if ($x === false || $y === false) {
+            return 256;
+        }
+        $distance = 0;
+        foreach (str_split($x ^ $y) as $byte) {
+            $distance += substr_count(decbin(ord($byte)), '1');
+        }
+        return $distance;
     }
 
     /**
@@ -1548,26 +1592,33 @@ final class MockServerClient
     /**
      * Gives a decided image its hash and the project's hash list matches, as the API records them.
      * The mock computes no PDQ hash: an image's `content.perceptualHash` is the SHA-256 of its bytes
-     * in lowercase hex, with quality 100, so an entry matches an image whose bytes equal those it
-     * was taken from, at distance 0. Entries below quality 50 never match. Each match takes its
-     * list's action, blocking matches first; a block raises an allowed, limited or age-restricted
-     * decision to `blocked`, with `source` `hash-list`, and a flag only records the match.
+     * in lowercase hex, with quality 100, unless `setPerceptualHash` declared one for those bytes. An
+     * entry matches a hash up to 31 bits away, so different images' SHA-256 stand-ins never match,
+     * and an entry taken from an image matches the same bytes at distance 0. Hashes below quality 50
+     * never match. A match takes its list's action, except that a block list only flags matches more
+     * than 16 bits away; blocking matches come first, then the closest. A block raises an allowed,
+     * limited or age-restricted decision to `blocked`, with `source` `hash-list`, and a flag only
+     * records the match.
      */
     private function matchHashLists(array $asset, string $bytes): array
     {
-        $hash = hash('sha256', $bytes);
+        ['hash' => $hash, 'quality' => $quality] = $this->perceptualHashes[$bytes] ?? ['hash' => hash('sha256', $bytes), 'quality' => 100];
         $asset['content']['perceptualHash'] = $hash;
-        $asset['content']['perceptualHashQuality'] = 100;
+        $asset['content']['perceptualHashQuality'] = $quality;
         $matches = [];
-        foreach ($this->hashListEntries as $entry) {
+        foreach ($quality < self::HASH_MATCH_MIN_QUALITY ? [] : $this->hashListEntries as $entry) {
             $list = $this->hashLists[$entry['hashListId']] ?? null;
-            if ($list !== null && $entry['hash'] === $hash && ($entry['quality'] === null || $entry['quality'] >= self::HASH_MATCH_MIN_QUALITY)) {
-                $matches[] = ['source' => 'hash-list', 'hashListId' => $list['id'], 'hashListEntryId' => $entry['id'], 'distance' => 0,
-                    'action' => $list['action']];
+            if ($list === null || ($entry['quality'] !== null && $entry['quality'] < self::HASH_MATCH_MIN_QUALITY)) {
+                continue;
+            }
+            $distance = self::hashDistance($hash, $entry['hash']);
+            if ($distance <= self::HASH_MATCH_MAX_DISTANCE) {
+                $matches[] = ['source' => 'hash-list', 'hashListId' => $list['id'], 'hashListEntryId' => $entry['id'], 'distance' => $distance,
+                    'action' => $list['action'] === 'block' && $distance <= self::HASH_BLOCK_MAX_DISTANCE ? 'block' : 'flag'];
             }
         }
-        // Blocking matches first, each kind in the order its entries were added (usort is stable).
-        usort($matches, fn (array $a, array $b): int => ($a['action'] === 'block' ? 0 : 1) <=> ($b['action'] === 'block' ? 0 : 1));
+        // Blocking matches first, then the closest, then in the order the entries were added (usort is stable).
+        usort($matches, fn (array $a, array $b): int => [$a['action'] === 'block' ? 0 : 1, $a['distance']] <=> [$b['action'] === 'block' ? 0 : 1, $b['distance']]);
         $matches = array_slice($matches, 0, self::MAX_RECORDED_HASH_MATCHES);
         $moderation = &$asset['classification']['moderation'];
         if ($matches !== []) {

@@ -545,6 +545,31 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     serveUrl(url, Objects.requireNonNull(content, "content").getBytes(StandardCharsets.UTF_8), type);
   }
 
+  /**
+   * Makes the mock hash an image upload of exactly {@code content} as {@code hash}, a PDQ hash,
+   * with {@code quality}, instead of the SHA-256 of its bytes. Hash list entries match hashes up to
+   * 31 bits away, as in CalmLens, so a test can make a resized or recompressed copy a near match of
+   * a listed image: declare the copy's hash a few bits from the entry's.
+   *
+   * @param content the image's bytes (copied)
+   * @param hash 64 hexadecimal characters
+   * @param quality 0 to 100
+   * @throws CalmLensException {@link ErrorCodes#SDK_INVALID_ARGUMENT} for an invalid hash or quality
+   */
+  public synchronized void setPerceptualHash(byte[] content, String hash, int quality) {
+    api.setPerceptualHash(content, hash, quality);
+  }
+
+  /**
+   * Like {@link #setPerceptualHash(byte[], String, int)}, with quality 100.
+   *
+   * @param content the image's bytes (copied)
+   * @param hash 64 hexadecimal characters
+   */
+  public void setPerceptualHash(byte[] content, String hash) {
+    setPerceptualHash(content, hash, 100);
+  }
+
   /** A request as received, with the status of its response once there is one. */
   private static final class Recorded {
     final Request request;

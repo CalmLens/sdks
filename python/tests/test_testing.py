@@ -164,6 +164,46 @@ class MockTests(unittest.TestCase):
             c.hash_lists.remove_entry(entry_id=added["id"])
         self.assertEqual(raised.exception.code, error_codes.HASH_LIST_ENTRY_NOT_FOUND)
 
+    def test_a_declared_perceptual_hash_makes_a_copy_a_near_match_of_a_listed_image(self):
+        def flip(value, bits):
+            return format(int(value, 16) ^ (((1 << bits) - 1) << (256 - bits)), "064x")
+
+        c = MockCalmLensServerClient()
+        keep = {"retainContent": True}
+        original = c.assets.classify(name="a.png", content={"data": b"original", "type": "image/png"},
+                                     processing_options=keep)
+        listed = original["content"]["perceptualHash"]
+        block_list = c.hash_lists.create(name="Removed", action="block")
+        entry = c.hash_lists.add_entry(hash_list_id=block_list["id"], asset_id=original["id"])
+
+        def upload_copy():
+            copy = c.assets.classify(name="b.png", content={"data": b"resized", "type": "image/png"},
+                                     processing_options=keep)
+            return copy, copy["classification"]["moderation"]
+
+        c.set_perceptual_hash(b"resized", flip(listed, 12))
+        copy, moderation = upload_copy()
+        self.assertEqual((copy["content"]["perceptualHash"], moderation["decision"], moderation["source"]),
+                         (flip(listed, 12), "blocked", "hash-list"))
+        self.assertEqual(to_json(moderation["raw"]["hashMatches"]),
+                         [{"source": "hash-list", "hashListId": block_list["id"], "hashListEntryId": entry["id"],
+                           "distance": 12, "action": "block"}])
+        # A block list only flags a looser match, and ignores one more than 31 bits away.
+        c.set_perceptual_hash("resized", flip(listed, 20))
+        _, moderation = upload_copy()
+        self.assertEqual((moderation["decision"], [(m["distance"], m["action"]) for m in moderation["raw"]["hashMatches"]]),
+                         ("allowed", [(20, "flag")]))
+        c.set_perceptual_hash(b"resized", flip(listed, 32))
+        self.assertEqual(upload_copy()[1]["raw"]["hashMatches"], [])
+        # A hash below quality 50 matches nothing.
+        c.set_perceptual_hash(b"resized", listed, quality=40)
+        copy, moderation = upload_copy()
+        self.assertEqual((copy["content"]["perceptualHashQuality"], moderation["raw"]["hashMatches"]), (40, []))
+        for hash_value, quality in (("abc", 100), ("0" * 64, 101)):
+            with self.assertRaises(CalmLensError) as raised:
+                c.set_perceptual_hash(b"resized", hash_value, quality)
+            self.assertEqual(raised.exception.code, error_codes.SDK_INVALID_ARGUMENT)
+
     def test_previews_get_their_thumbhash_at_decision_and_media_renders_as_processing_makes_it(self):
         c = MockCalmLensServerClient()
         keep = {"retainContent": True}

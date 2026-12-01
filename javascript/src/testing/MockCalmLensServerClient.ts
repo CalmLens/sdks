@@ -253,6 +253,17 @@ export class MockCalmLensServerClient extends CalmLensServerClient {
   }
 
   /**
+   * Makes the mock hash an image upload of exactly `content` (bytes, or text as UTF-8) as `hash`, a
+   * PDQ hash of 64 hexadecimal characters, with `quality` (0 to 100, default 100), instead of the
+   * SHA-256 of its bytes. Hash list entries match hashes up to 31 bits away, as in CalmLens, so a
+   * test can make a resized or recompressed copy a near match of a listed image: declare the
+   * copy's hash a few bits from the entry's.
+   */
+  setPerceptualHash(content: Uint8Array | ArrayBuffer | string, hash: string, quality = 100): void {
+    this.#api.setPerceptualHash(content, hash, quality);
+  }
+
+  /**
    * Changes the grants of the mock's API key, as editing the key in the portal would: later
    * requests, such as `cdn.serve`, use them. The key itself stays the same, so idempotency keys
    * it used still replay.

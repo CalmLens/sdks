@@ -522,6 +522,8 @@ module CalmLens
     def clear_failures: () -> self
     # Makes a URL upload of `url` store `content` (bytes, or UTF-8 text) typed by its content `type`.
     def serve_url: (String url, content: String, type: String) -> self
+    # Makes an image upload of exactly `content` hash as `hash` (a PDQ hash) with `quality`.
+    def set_perceptual_hash: (String content, String hash, ?quality: Integer) -> self
     def state: () -> Testing::State
     # `body` is any JSON value, encoded as the response body.
     def enqueue: (body: json_input, ?status: Integer, ?headers: Hash[String, String]) -> self

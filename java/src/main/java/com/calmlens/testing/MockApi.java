@@ -635,6 +635,20 @@ final class MockApi {
 
   /** Each served URL's content, by its normalized URL ({@link #servedUrlKey}). */
   private final Map<String, ServedUrl> servedUrls = new HashMap<>();
+  /** Each image's perceptual hash and quality {@code setPerceptualHash} declared, by its bytes. */
+  private final Map<java.nio.ByteBuffer, DeclaredHash> perceptualHashes = new HashMap<>();
+
+  private record DeclaredHash(String hash, int quality) {}
+
+  void setPerceptualHash(byte[] content, String hash, int quality) {
+    if (content == null) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "content must be bytes or a string");
+    String normalized = hash == null ? "" : hash.strip().toLowerCase(java.util.Locale.ROOT);
+    if (!normalized.matches("[0-9a-f]{64}")) {
+      throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "hash must be a PDQ hash of 64 hexadecimal characters");
+    }
+    if (quality < 0 || quality > 100) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "quality must be from 0 to 100");
+    perceptualHashes.put(java.nio.ByteBuffer.wrap(content.clone()), new DeclaredHash(normalized, quality));
+  }
 
   /** Makes a URL upload of {@code url} fetch {@code content} as {@code type}; registering it again replaces it. */
   void serveUrl(String url, byte[] content, String type) {
@@ -989,45 +1003,58 @@ final class MockApi {
     return stored == null ? null : stored.bytes();
   }
 
-  /** Entries with a lower PDQ quality never match (HashList.ts). */
+  /** Hashes with a lower PDQ quality never match (HashList.ts). */
   private static final int HASH_MATCH_MIN_QUALITY = 50;
+  /** Hashes this many bits apart or fewer match (HashList.ts). */
+  private static final int HASH_MATCH_MAX_DISTANCE = 31;
+  /** A block list blocks only matches this close, and flags looser ones (HashList.ts). */
+  private static final int HASH_BLOCK_MAX_DISTANCE = 16;
   /** The most hash matches an asset records (HashList.ts). */
   private static final int MAX_RECORDED_HASH_MATCHES = 10;
 
   /**
    * Gives a decided image its hash and the project's hash list matches, as the API records them.
    * The mock computes no PDQ hash: an image's {@code content.perceptualHash} is the SHA-256 of its
-   * bytes in lowercase hex, with quality 100, so an entry matches an image whose bytes equal those
-   * it was taken from, at distance 0. Entries below quality 50 never match. Each match takes its
-   * list's action, blocking matches first; a block raises an allowed, limited or age-restricted
-   * decision to {@code blocked}, with {@code source} {@code hash-list}, and a flag only records the match.
+   * bytes in lowercase hex, with quality 100, unless {@code setPerceptualHash} declared one for
+   * those bytes. An entry matches a hash up to 31 bits away, so different images' SHA-256 stand-ins
+   * never match, and an entry taken from an image matches the same bytes at distance 0. Hashes
+   * below quality 50 never match. A match takes its list's action, except that a block list only
+   * flags matches more than 16 bits away; blocking matches come first, then the closest. A block
+   * raises an allowed, limited or age-restricted decision to {@code blocked}, with {@code source}
+   * {@code hash-list}, and a flag only records the match.
    */
   private void withHashMatches(JsonObject asset, byte[] bytes) {
-    String hash;
-    try {
-      hash = java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-    } catch (NoSuchAlgorithmException impossible) {
-      throw new IllegalStateException(impossible);
+    DeclaredHash declared = perceptualHashes.get(java.nio.ByteBuffer.wrap(bytes));
+    if (declared == null) {
+      try {
+        declared = new DeclaredHash(java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)), 100);
+      } catch (NoSuchAlgorithmException impossible) {
+        throw new IllegalStateException(impossible);
+      }
     }
+    String hash = declared.hash();
     JsonObject content = asset.getAsJsonObject("content");
     content.addProperty("perceptualHash", hash);
-    content.addProperty("perceptualHashQuality", 100);
+    content.addProperty("perceptualHashQuality", declared.quality());
     List<JsonObject> matches = new ArrayList<>();
-    for (JsonObject entry : storage.hashListEntries.values()) {
+    for (JsonObject entry : declared.quality() < HASH_MATCH_MIN_QUALITY ? List.<JsonObject>of() : storage.hashListEntries.values()) {
       JsonObject list = storage.hashLists.get(str(entry, "hashListId"));
       JsonElement quality = entry.get("quality");
-      if (list == null || !projectId.equals(str(entry, "projectId")) || !hash.equals(str(entry, "hash"))
+      if (list == null || !projectId.equals(str(entry, "projectId"))
           || quality != null && !quality.isJsonNull() && quality.getAsDouble() < HASH_MATCH_MIN_QUALITY) continue;
+      int distance = hashDistance(hash, str(entry, "hash"));
+      if (distance > HASH_MATCH_MAX_DISTANCE) continue;
       JsonObject match = new JsonObject();
       match.addProperty("source", "hash-list");
       match.addProperty("hashListId", str(list, "id"));
       match.addProperty("hashListEntryId", str(entry, "id"));
-      match.addProperty("distance", 0);
-      match.addProperty("action", str(list, "action"));
+      match.addProperty("distance", distance);
+      match.addProperty("action", "block".equals(str(list, "action")) && distance <= HASH_BLOCK_MAX_DISTANCE ? "block" : "flag");
       matches.add(match);
     }
-    // A stable sort: blocking matches first, each kind in the order its entries were added.
-    matches.sort(Comparator.comparing(match -> !"block".equals(str(match, "action"))));
+    // A stable sort: blocking matches first, then the closest, then in the order the entries were added.
+    matches.sort(Comparator.<JsonObject, Boolean>comparing(match -> !"block".equals(str(match, "action")))
+        .thenComparingInt(match -> match.get("distance").getAsInt()));
     JsonArray recorded = new JsonArray();
     matches.stream().limit(MAX_RECORDED_HASH_MATCHES).forEach(recorded::add);
     JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
@@ -1039,6 +1066,20 @@ final class MockApi {
       moderation.addProperty("decision", "blocked");
       moderation.addProperty("automatedStatus", "blocked");
       moderation.addProperty("source", "hash-list");
+    }
+  }
+
+  /** How many bits two hex hashes of 64 characters differ by; 256 when either isn't one. */
+  private static int hashDistance(String a, String b) {
+    if (a == null || b == null || a.length() != 64 || b.length() != 64) return 256;
+    try {
+      int distance = 0;
+      for (int i = 0; i < 64; i += 16) {
+        distance += Long.bitCount(Long.parseUnsignedLong(a.substring(i, i + 16), 16) ^ Long.parseUnsignedLong(b.substring(i, i + 16), 16));
+      }
+      return distance;
+    } catch (NumberFormatException invalid) {
+      return 256;
     }
   }
 

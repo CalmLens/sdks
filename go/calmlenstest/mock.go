@@ -18,6 +18,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"math/bits"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -183,6 +184,8 @@ type MockServerClient struct {
 	failures []queuedFailure
 	// servedURLs is each URL ServeURL registered, by its parsed form.
 	servedURLs map[string]servedURL
+	// perceptualHashes is each image's hash SetPerceptualHash declared, by the image's bytes.
+	perceptualHashes map[string]declaredHash
 	// pendingReviews is the review the queue holds for each asset waiting for one.
 	pendingReviews map[string]calmlens.JSON
 	// entryOrder numbers hash list entries in the order they were added, for matches.
@@ -381,6 +384,45 @@ func (m *MockServerClient) ServeURL(rawURL string, content []byte, contentType s
 	defer m.mu.Unlock()
 	m.servedURLs[key] = servedURL{content: bytes.Clone(content), contentType: contentType}
 	return nil
+}
+
+// declaredHash is a perceptual hash SetPerceptualHash declared for an image.
+type declaredHash struct {
+	hash    string
+	quality int
+}
+
+// SetPerceptualHash makes the mock hash an image upload of exactly content as hash, a PDQ hash of
+// 64 hexadecimal characters, with quality (0 to 100), instead of the SHA-256 of its bytes. Hash
+// list entries match hashes up to 31 bits away, as in CalmLens, so a test can make a resized or
+// recompressed copy a near match of a listed image: declare the copy's hash a few bits from the
+// entry's. It returns sdk/invalid-argument for an invalid hash or quality.
+func (m *MockServerClient) SetPerceptualHash(content []byte, hash string, quality int) error {
+	hash = strings.ToLower(strings.TrimSpace(hash))
+	if !pdqHash.MatchString(hash) {
+		return &calmlens.Error{Code: calmlens.CodeSDKInvalidArgument, Message: "The hash must be a PDQ hash of 64 hexadecimal characters"}
+	}
+	if quality < 0 || quality > 100 {
+		return &calmlens.Error{Code: calmlens.CodeSDKInvalidArgument, Message: "The quality must be from 0 to 100"}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.perceptualHashes[string(content)] = declaredHash{hash: hash, quality: quality}
+	return nil
+}
+
+// hashDistance is how many bits two hex hashes of 64 characters differ by.
+func hashDistance(x, y string) int {
+	a, errA := hex.DecodeString(x)
+	b, errB := hex.DecodeString(y)
+	if errA != nil || errB != nil || len(a) != len(b) {
+		return 256
+	}
+	distance := 0
+	for i := range a {
+		distance += bits.OnesCount8(a[i] ^ b[i])
+	}
+	return distance
 }
 
 // servedURLKey is how ServeURL compares URLs: absolute and parsed, as JavaScript's new URL(url).href.
@@ -939,7 +981,7 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	if images.Content == nil {
 		images.Content = map[string]*StoredContent{}
 	}
-	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, pendingReviews: map[string]calmlens.JSON{}, entryOrder: map[string]int{}, sequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
+	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, perceptualHashes: map[string]declaredHash{}, pendingReviews: map[string]calmlens.JSON{}, entryOrder: map[string]int{}, sequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
 	client, err := calmlens.NewServerClient(calmlens.Options{IgnoreEnvironment: true, AppInfo: options.AppInfo, Logger: options.Logger, OnAttempt: options.OnAttempt, APIKey: options.APIKey, ProjectID: options.ProjectID, BaseURL: options.BaseURL, CDNBaseURL: options.CDNBaseURL, Timeout: options.Timeout, UploadTimeout: options.UploadTimeout, MaxRetries: options.MaxRetries, MaxResponseBytes: options.MaxResponseBytes, PartSizeBytes: options.PartSizeBytes, HTTPClient: &http.Client{Transport: transport{mock}}})
 	if err != nil {
 		return nil, err
@@ -2288,45 +2330,69 @@ func (m *MockServerClient) storedBytes(a calmlens.JSON) ([]byte, bool) {
 
 // Hash list matching, as the API's (HashList.ts).
 const (
-	// hashMatchMinQuality is the lowest entry quality that matches.
+	// hashMatchMinQuality is the lowest hash quality that matches.
 	hashMatchMinQuality = 50
+	// hashMatchMaxDistance is the most bits apart a matching hash may be.
+	hashMatchMaxDistance = 31
+	// hashBlockMaxDistance is the most bits apart a match a block list blocks may be; it flags
+	// looser ones.
+	hashBlockMaxDistance = 16
 	// maxRecordedHashMatches is the most matches an asset records.
 	maxRecordedHashMatches = 10
 )
 
 // matchHashLists gives a decided image its hash and the project's hash list matches, as the API
 // records them. The mock computes no PDQ hash: Content.PerceptualHash is the lowercase hex
-// SHA-256 of the image's bytes, with quality 100, so an entry matches an image whose bytes equal
-// those it was taken from, at distance 0. Entries below quality 50 never match. Each match takes
-// its list's action, blocking matches first, then in the order the entries were added; a block
-// raises an allowed, limited or age-restricted decision to blocked, with source hash-list, and a
-// flag only records the match.
+// SHA-256 of the image's bytes, with quality 100, unless SetPerceptualHash declared one for those
+// bytes. An entry matches a hash up to 31 bits away, so different images' SHA-256 stand-ins never
+// match, and an entry taken from an image matches the same bytes at distance 0. Hashes below
+// quality 50 never match. A match takes its list's action, except that a block list only flags
+// matches more than 16 bits away; blocking matches come first, then the closest, then in the order
+// the entries were added. A block raises an allowed, limited or age-restricted decision to
+// blocked, with source hash-list, and a flag only records the match.
 func (m *MockServerClient) matchHashLists(a calmlens.JSON, image []byte) {
-	digest := sha256.Sum256(image)
-	hash := hex.EncodeToString(digest[:])
+	declared, ok := m.perceptualHashes[string(image)]
+	if !ok {
+		digest := sha256.Sum256(image)
+		declared = declaredHash{hash: hex.EncodeToString(digest[:]), quality: 100}
+	}
 	content := section(a, "content")
-	content["perceptualHash"], content["perceptualHashQuality"] = hash, 100
-	entries := []calmlens.JSON{}
+	content["perceptualHash"], content["perceptualHashQuality"] = declared.hash, declared.quality
+	type candidate struct {
+		entry    calmlens.JSON
+		distance int
+		action   string
+	}
+	candidates := []candidate{}
 	for _, entry := range m.DatabaseStorage.HashListEntries {
 		list := m.DatabaseStorage.HashLists[text(entry["hashListId"])]
 		quality, rated := entry["quality"].(float64)
-		if entry["projectId"] == m.options.ProjectID && entry["hash"] == hash && list != nil && (!rated || quality >= hashMatchMinQuality) {
-			entries = append(entries, entry)
+		if entry["projectId"] != m.options.ProjectID || list == nil || declared.quality < hashMatchMinQuality || (rated && quality < hashMatchMinQuality) {
+			continue
 		}
+		distance := hashDistance(declared.hash, text(entry["hash"]))
+		if distance > hashMatchMaxDistance {
+			continue
+		}
+		action := text(list["action"])
+		if action == "block" && distance > hashBlockMaxDistance {
+			action = "flag"
+		}
+		candidates = append(candidates, candidate{entry, distance, action})
 	}
-	slices.SortStableFunc(entries, func(x, y calmlens.JSON) int {
-		return cmp.Or(cmp.Compare(number(x["createdAt"]), number(y["createdAt"])), cmp.Compare(m.entryOrder[text(x["id"])], m.entryOrder[text(y["id"])]))
+	slices.SortStableFunc(candidates, func(x, y candidate) int {
+		return cmp.Or(
+			cmp.Compare(boolOrder(x.action != "block"), boolOrder(y.action != "block")),
+			cmp.Compare(x.distance, y.distance),
+			cmp.Compare(number(x.entry["createdAt"]), number(y.entry["createdAt"])),
+			cmp.Compare(m.entryOrder[text(x.entry["id"])], m.entryOrder[text(y.entry["id"])]),
+		)
 	})
 	matches := []any{}
 	blocked := false
-	for _, block := range []bool{true, false} {
-		for _, entry := range entries {
-			action := text(m.DatabaseStorage.HashLists[text(entry["hashListId"])]["action"])
-			if (action == "block") == block {
-				blocked = blocked || block
-				matches = append(matches, calmlens.JSON{"source": "hash-list", "hashListId": entry["hashListId"], "hashListEntryId": entry["id"], "distance": 0, "action": action})
-			}
-		}
+	for _, match := range candidates {
+		blocked = blocked || match.action == "block"
+		matches = append(matches, calmlens.JSON{"source": "hash-list", "hashListId": match.entry["hashListId"], "hashListEntryId": match.entry["id"], "distance": match.distance, "action": match.action})
 	}
 	if len(matches) > maxRecordedHashMatches {
 		matches = matches[:maxRecordedHashMatches]
@@ -3769,4 +3835,12 @@ func (m *MockServerClient) addHashListEntry(id string, body calmlens.JSON, now i
 	m.entryOrder[text(entry["id"])] = len(m.entryOrder) + 1
 	m.status = http.StatusCreated
 	return entry, nil
+}
+
+// boolOrder sorts false before true.
+func boolOrder(value bool) int {
+	if value {
+		return 1
+	}
+	return 0
 }

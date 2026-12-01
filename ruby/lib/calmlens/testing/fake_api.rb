@@ -115,8 +115,12 @@ module CalmLens
                        'education-support' => 'Learning and support', 'wholesome-community' => 'Teen-safe' }.freeze
       # Like the API: 1 to 255 printable ASCII characters, without a space at either end.
       IDEMPOTENCY_KEY = /\A[\x21-\x7e](?:[\x20-\x7e]{0,253}[\x21-\x7e])?\z/
-      # Entries with a lower PDQ quality never match (HashList.ts, HASH_MATCH_MIN_QUALITY).
+      # Hashes with a lower PDQ quality never match (HashList.ts, HASH_MATCH_MIN_QUALITY).
       HASH_MATCH_MIN_QUALITY = 50
+      # Hashes this many bits apart or fewer match (HASH_MATCH_MAX_DISTANCE); a block list blocks
+      # only matches this close and flags looser ones (HASH_BLOCK_MAX_DISTANCE).
+      HASH_MATCH_MAX_DISTANCE = 31
+      HASH_BLOCK_MAX_DISTANCE = 16
       # The most hash matches an asset records (HashList.ts).
       MAX_RECORDED_HASH_MATCHES = 10
       # Content types a URL upload stores nothing for: the URL is a web page, a `website` asset.
@@ -186,6 +190,8 @@ module CalmLens
         @processing_options = {}
         # Each served URL's content, by its normalized URL (see {#serve_url}).
         @served_urls = {}
+        # Each image's declared perceptual hash and quality, by its bytes (see {#set_perceptual_hash}).
+        @perceptual_hashes = {}
         # The review the queue holds for each asset waiting for one, by asset ID.
         @pending_reviews = {}
       end
@@ -198,6 +204,18 @@ module CalmLens
         raise Internal.invalid('content must be a String of bytes') unless bytes.is_a?(String)
 
         @served_urls[key] = { bytes: bytes.b, type: type.strip }
+      end
+
+      # Makes an image upload of exactly `bytes` hash as `hash` with `quality`, instead of the
+      # SHA-256 of its bytes.
+      def set_perceptual_hash(bytes, hash, quality)
+        raise Internal.invalid('content must be a String of bytes') unless bytes.is_a?(String)
+        unless hash.is_a?(String) && hash.strip.match?(/\A\h{64}\z/)
+          raise Internal.invalid('hash must be a PDQ hash of 64 hexadecimal characters')
+        end
+        raise Internal.invalid('quality must be a whole number from 0 to 100') unless quality.is_a?(Integer) && quality.between?(0, 100)
+
+        @perceptual_hashes[bytes.b] = [hash.strip.downcase, quality]
       end
 
       # A URL as {#serve_url} compares it, parsed and normalized; nil for one that isn't absolute.
@@ -1309,26 +1327,32 @@ module CalmLens
       end
 
       # Gives a decided image its hash and the project's hash list matches, as the API records them
-      # (AssetClassification.ts, Project.ts and HashList.ts). The mock computes no PDQ hash: an
+      # (AssetClassification.ts, HashMatching.ts and HashList.ts). The mock computes no PDQ hash: an
       # image's `content.perceptualHash` is the SHA-256 of its bytes in lowercase hex, with quality
-      # 100, so an entry matches an image whose bytes equal those it was taken from, at distance 0.
-      # Entries below quality 50 never match. Each match takes its list's action, blocking matches
-      # first; a block raises an allowed, limited or age-restricted decision to `blocked`, with
-      # `source: "hash-list"`, and a flag only records the match.
+      # 100, unless {#set_perceptual_hash} declared one for those bytes. An entry matches a hash up to
+      # 31 bits away, so different images' SHA-256 stand-ins never match, and an entry taken from an
+      # image matches the same bytes at distance 0. Hashes below quality 50 never match. A match takes
+      # its list's action, except that a block list only flags matches more than 16 bits away;
+      # blocking matches come first, then the closest. A block raises an allowed, limited or
+      # age-restricted decision to `blocked`, with `source: "hash-list"`, and a flag only records
+      # the match.
       def match_hash_lists(asset, bytes)
-        hash = Digest::SHA256.hexdigest(bytes)
-        asset['content'].merge!('perceptualHash' => hash, 'perceptualHashQuality' => 100)
-        matches = @state.hash_list_entries.values.select do |entry|
-          entry['hash'] == hash && (entry['quality'].nil? || entry['quality'] >= HASH_MATCH_MIN_QUALITY) &&
-            @state.hash_lists.key?(entry['hashListId'])
+        hash, quality = @perceptual_hashes.fetch(bytes.b) { [Digest::SHA256.hexdigest(bytes), 100] }
+        asset['content'].merge!('perceptualHash' => hash, 'perceptualHashQuality' => quality)
+        matches = @state.hash_list_entries.values.filter_map do |entry|
+          list = @state.hash_lists[entry['hashListId']]
+          next unless list && quality >= HASH_MATCH_MIN_QUALITY && (entry['quality'].nil? || entry['quality'] >= HASH_MATCH_MIN_QUALITY)
+
+          distance = (hash.to_i(16) ^ entry['hash'].to_i(16)).to_s(2).count('1')
+          next if distance > HASH_MATCH_MAX_DISTANCE
+
+          action = list['action'] == 'block' && distance <= HASH_BLOCK_MAX_DISTANCE ? 'block' : 'flag'
+          { 'source' => 'hash-list', 'hashListId' => entry['hashListId'], 'hashListEntryId' => entry['id'],
+            'distance' => distance, 'action' => action }
         end
-        matches = matches.map do |entry|
-          { 'source' => 'hash-list', 'hashListId' => entry['hashListId'], 'hashListEntryId' => entry['id'], 'distance' => 0,
-            'action' => @state.hash_lists[entry['hashListId']]['action'] }
-        end
-        # A stable sort: blocking matches first, each kind in the order its entries were added.
-        matches = matches.each_with_index.sort_by { |match, index| [match['action'] == 'block' ? 0 : 1, index] }.map(&:first)
-                         .first(MAX_RECORDED_HASH_MATCHES)
+        # A stable sort: blocking matches first, then the closest, then in the order the entries were added.
+        matches = matches.each_with_index.sort_by { |match, index| [match['action'] == 'block' ? 0 : 1, match['distance'], index] }
+                         .map(&:first).first(MAX_RECORDED_HASH_MATCHES)
         return if matches.empty?
 
         moderation = asset['classification']['moderation']

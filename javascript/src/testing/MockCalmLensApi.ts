@@ -296,8 +296,12 @@ export interface MockEndpoints {
 }
 
 const MAX_PAGE_SIZE = 100;
-/** Entries with a lower PDQ quality never match (HashList.ts, HASH_MATCH_MIN_QUALITY). */
+/** Hashes with a lower PDQ quality never match (HashList.ts, HASH_MATCH_MIN_QUALITY). */
 const HASH_MATCH_MIN_QUALITY = 50;
+/** Hashes this many bits apart or fewer match (HashList.ts, HASH_MATCH_MAX_DISTANCE). */
+const HASH_MATCH_MAX_DISTANCE = 31;
+/** A block list blocks only matches this close; looser ones are flagged (HASH_BLOCK_MAX_DISTANCE). */
+const HASH_BLOCK_MAX_DISTANCE = 16;
 /** The most hash matches an asset records (HashList.ts). */
 const MAX_RECORDED_HASH_MATCHES = 10;
 const MAX_DECISION_NOTE_LENGTH = 1499;
@@ -990,6 +994,8 @@ export class MockCalmLensApi {
   > = [];
   /** Each served URL's content, by its normalized URL (see `serveUrl`). */
   private readonly servedUrls = new Map<string, { bytes: Uint8Array<ArrayBuffer>; type: string }>();
+  /** Perceptual hashes declared with `setPerceptualHash`, with the image bytes they stand for. */
+  private readonly perceptualHashes: { bytes: Uint8Array; hash: string; quality: number }[] = [];
   /** The review the queue holds for each asset waiting for one, by asset ID. */
   private readonly pendingReviews = new Map<string, AssetReviewRequest>();
   private requestCount = 0;
@@ -1065,6 +1071,32 @@ export class MockCalmLensApi {
             : undefined;
     if (!bytes) throw invalidArgument("content must be bytes or a string");
     this.servedUrls.set(key, { bytes: bytes as Uint8Array<ArrayBuffer>, type: type.trim() });
+  }
+
+  /**
+   * Makes an image upload of exactly `content` hash as `hash` (64 hexadecimal characters, a PDQ
+   * hash) with `quality`, instead of the SHA-256 of its bytes.
+   */
+  setPerceptualHash(content: unknown, hash: unknown, quality: unknown = 100): void {
+    const bytes =
+      typeof content === "string"
+        ? new TextEncoder().encode(content)
+        : content instanceof ArrayBuffer
+          ? new Uint8Array(content.slice(0))
+          : content instanceof Uint8Array
+            ? new Uint8Array(content)
+            : undefined;
+    if (!bytes) throw invalidArgument("content must be bytes or a string");
+    if (typeof hash !== "string" || !/^[0-9a-f]{64}$/i.test(hash.trim())) {
+      throw invalidArgument("hash must be a PDQ hash of 64 hexadecimal characters");
+    }
+    if (typeof quality !== "number" || !Number.isInteger(quality) || quality < 0 || quality > 100) {
+      throw invalidArgument("quality must be a whole number from 0 to 100");
+    }
+    const declared = { bytes, hash: hash.trim().toLowerCase(), quality };
+    const index = this.perceptualHashes.findIndex((known) => sameBytes(known.bytes, bytes));
+    if (index === -1) this.perceptualHashes.push(declared);
+    else this.perceptualHashes[index] = declared;
   }
 
   /** A `fetch` that answers a client's requests from memory; app clients pass their session. */
@@ -2875,37 +2907,54 @@ export class MockCalmLensApi {
 
   /**
    * A decided image with its hash and the project's hash list matches, as the API records them
-   * (AssetClassification.ts, Project.ts and HashList.ts). The mock computes no PDQ hash: an
+   * (AssetClassification.ts, HashMatching.ts and HashList.ts). The mock computes no PDQ hash: an
    * image's `content.perceptualHash` is the SHA-256 of its bytes in lowercase hex, with quality
-   * 100, so an entry matches an image whose bytes equal those it was taken from, at distance 0.
-   * Entries below quality 50 never match. Each match takes its list's action, blocking matches
-   * first; a block raises an allowed, limited or age-restricted decision to `blocked`, with
-   * `source: "hash-list"`, and a flag only records the match.
+   * 100, unless `setPerceptualHash` declared one for those bytes. An entry matches a hash up to 31
+   * bits away, so different images' SHA-256 stand-ins never match, and an entry taken from an
+   * image matches the same bytes at distance 0. Hashes below quality 50 never match. A match takes
+   * its list's action, except that a block list only flags matches more than 16 bits away;
+   * blocking matches come first, then the closest. A block raises an allowed, limited or
+   * age-restricted decision to `blocked`, with `source: "hash-list"`, and a flag only records the
+   * match.
    */
   private async withHashMatches(asset: Asset, bytes: Uint8Array): Promise<Asset> {
-    const digest = new Uint8Array(
-      await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>),
-    );
-    const hash = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    const { hash, quality } = this.perceptualHashes.find((known) =>
+      sameBytes(known.bytes, bytes),
+    ) ?? {
+      hash: await sha256Hex(bytes),
+      quality: 100,
+    };
     const matches = [...this.hashListEntries.values()]
-      .filter(
-        (entry) =>
-          entry.hash === hash &&
-          (entry.quality === null || entry.quality >= HASH_MATCH_MIN_QUALITY) &&
-          this.hashLists.has(entry.hashListId),
+      .flatMap((entry) => {
+        const list = this.hashLists.get(entry.hashListId);
+        const distance = hashDistance(hash, entry.hash);
+        if (
+          !list ||
+          quality < HASH_MATCH_MIN_QUALITY ||
+          (entry.quality !== null && entry.quality < HASH_MATCH_MIN_QUALITY) ||
+          distance > HASH_MATCH_MAX_DISTANCE
+        )
+          return [];
+        const action =
+          list.action === "block" && distance <= HASH_BLOCK_MAX_DISTANCE ? "block" : "flag";
+        return [
+          {
+            source: "hash-list" as const,
+            hashListId: entry.hashListId,
+            hashListEntryId: entry.id,
+            distance,
+            action: action as typeof list.action,
+          },
+        ];
+      })
+      .sort(
+        (a, b) =>
+          Number(b.action === "block") - Number(a.action === "block") || a.distance - b.distance,
       )
-      .map((entry) => ({
-        source: "hash-list" as const,
-        hashListId: entry.hashListId,
-        hashListEntryId: entry.id,
-        distance: 0,
-        action: this.hashLists.get(entry.hashListId)!.action,
-      }))
-      .sort((a, b) => Number(b.action === "block") - Number(a.action === "block"))
       .slice(0, MAX_RECORDED_HASH_MATCHES);
     const hashed = {
       ...asset,
-      content: { ...asset.content, perceptualHash: hash, perceptualHashQuality: 100 },
+      content: { ...asset.content, perceptualHash: hash, perceptualHashQuality: quality },
     };
     if (!matches.length) return hashed;
     const { moderation } = asset.classification;
@@ -4065,4 +4114,30 @@ export class MockCalmLensApi {
       "X-Mock-CalmLens-CDN-URL": url,
     });
   }
+}
+
+/** The SHA-256 of `bytes` in lowercase hex. */
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>),
+  );
+  return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** How many bits two 64-character hex hashes differ by. */
+function hashDistance(a: string, b: string): number {
+  let distance = 0;
+  for (let i = 0; i < 64; i += 8) {
+    let bits =
+      (Number.parseInt(a.slice(i, i + 8), 16) ^ Number.parseInt(b.slice(i, i + 8), 16)) >>> 0;
+    while (bits) {
+      bits &= bits - 1;
+      distance++;
+    }
+  }
+  return distance;
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((byte, i) => byte === b[i]);
 }

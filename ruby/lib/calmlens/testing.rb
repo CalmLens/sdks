@@ -288,6 +288,20 @@ module CalmLens
       self
     end
 
+    # Makes the mock hash an image upload of exactly `content` as `hash`, a PDQ hash, with `quality`,
+    # instead of the SHA-256 of its bytes. Hash list entries match hashes up to 31 bits away, as in
+    # CalmLens, so a test can make a resized or recompressed copy a near match of a listed image:
+    # declare the copy's hash a few bits from the entry's.
+    # @param content [String] the image's bytes, or text as UTF-8
+    # @param hash [String] 64 hexadecimal characters
+    # @param quality [Integer] 0 to 100
+    # @return [self]
+    # @raise [InvalidArgumentError] `sdk/invalid-argument` for an invalid hash or quality
+    def set_perceptual_hash(content, hash, quality: 100)
+      @mock_lock.synchronize { @fake.set_perceptual_hash(content, hash, quality) }
+      self
+    end
+
     # Fetches a URL of the mock's CDN as a browser would, with a GET and without the API key: a signed
     # asset URL from {CDN#sign_asset_url}, or a public one from {CDN#get_asset_url}. The request is
     # recorded like any other. Error statuses are returned, not raised. A private asset without a

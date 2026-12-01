@@ -385,6 +385,57 @@ final class MockServerClientTest extends TestCase
         }
     }
 
+    public function testADeclaredPerceptualHashMakesACopyANearMatchOfAListedImage(): void
+    {
+        // The hash with its first `$bits` bits (a multiple of 4) inverted.
+        $flip = static function (string $hash, int $bits): string {
+            for ($i = 0; $i < intdiv($bits, 4); $i++) {
+                $hash[$i] = dechex(15 - hexdec($hash[$i]));
+            }
+            return $hash;
+        };
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $keep = ['retainContent' => true];
+        $original = $client->assets->classify(['name' => 'a.png', 'content' => ['data' => 'original', 'type' => 'image/png'], 'processingOptions' => $keep]);
+        $listed = $original['content']['perceptualHash'];
+        $list = $client->hashLists->create(['name' => 'Removed images', 'action' => 'block']);
+        $entry = $client->hashLists->addEntry(['hashListId' => $list['id'], 'assetId' => $original['id']]);
+        $upload = static fn (): Asset => $client->assets->classify(['name' => 'b.png', 'content' => ['data' => 'resized', 'type' => 'image/png'], 'processingOptions' => $keep]);
+        $matches = static fn (Asset $asset): array => array_map(
+            static fn ($match): array => [$match['distance'], $match['action']],
+            $asset['classification']['moderation']['raw']['hashMatches'],
+        );
+
+        $mock->setPerceptualHash('resized', $flip($listed, 12));
+        $copy = $upload();
+        $moderation = $copy['classification']['moderation'];
+        self::assertSame([$flip($listed, 12), 'blocked', 'hash-list'], [$copy['content']['perceptualHash'], $moderation['decision'], $moderation['source']]);
+        $match = $moderation['raw']['hashMatches'][0];
+        self::assertSame([$list['id'], $entry['id']], [$match['hashListId'], $match['hashListEntryId']]);
+        self::assertSame([[12, 'block']], $matches($copy));
+
+        // A block list only flags a looser match, and ignores one more than 31 bits away.
+        $mock->setPerceptualHash('resized', $flip($listed, 20));
+        $copy = $upload();
+        self::assertSame(['allowed', [[20, 'flag']]], [$copy['classification']['moderation']['decision'], $matches($copy)]);
+        $mock->setPerceptualHash('resized', $flip($listed, 32));
+        self::assertSame([], $matches($upload()));
+
+        // A hash below quality 50 matches nothing.
+        $mock->setPerceptualHash('resized', $listed, 40);
+        $copy = $upload();
+        self::assertSame([40, []], [$copy['content']['perceptualHashQuality'], $matches($copy)]);
+        foreach ([['abc', 100], [str_repeat('0', 64), 101]] as [$hash, $quality]) {
+            try {
+                $mock->setPerceptualHash('resized', $hash, $quality);
+                self::fail('Expected sdk/invalid-argument');
+            } catch (Exception\InvalidArgumentException $error) {
+                self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, $error->errorCode);
+            }
+        }
+    }
+
     public function testHashListEntryFromAnAssetTakesItsPerceptualHashAndGoesWithTheList(): void
     {
         $mock = new MockServerClient();
