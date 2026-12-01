@@ -1,3 +1,13 @@
+## 0.33.0
+
+### Minor Changes
+
+- f913b70: Policy settings, asset classification results, moderation sources, event types and fact keys list only what the API accepts and returns, so a policy update can no longer include a setting the API refuses. Policy `settings` are always complete: an update replaces them, so give every category's settings, starting from the policy you retrieved to change one.
+
+### Patch Changes
+
+- f913b70: `events.list` refuses `types` that aren't an array of event types with `sdk/invalid-argument` before sending, as the other SDKs do. `MockCalmLensAppClient` lets a token signed with `uploadTokens.sign` upload one asset, as CalmLens does: another upload with it fails with `upload-token/used`, and an upload that fails leaves it unused.
+
 ## 0.32.0
 
 ### Minor Changes
