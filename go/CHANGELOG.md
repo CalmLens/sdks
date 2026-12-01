@@ -1,5 +1,11 @@
 # @calmlens/sdk-go
 
+## 0.35.0
+
+### Minor Changes
+
+- 4fb0278: Add `calmlenstest.Operations()`, which lists the operation names `RequestFailure.Operation` accepts, such as `assets.uploadPart` for the parts an upload is split into. The client's `OnAttempt` hook reports those part requests under the calling method, such as `assets.classify`.
+
 ## 0.34.0
 
 ### Minor Changes
