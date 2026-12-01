@@ -96,7 +96,7 @@
     {
       "id": "assets.create",
       "kind": "method",
-      "description": "Upload a new asset to a project. Images up to 10 MiB, audio and video up to 50 MiB and 120 seconds, and other files up to 5,000 MiB can be sent in one request. Images up to 20 MiB, and any file within its limit, can also be sent in sequential parts with a multipart upload, which can resume after a failed part; CalmLens accumulates parts and enforces the final total, and checks `totalSizeInBytes` up front when you send it. Retained multipart image originals are served through CalmLens CDN URLs. Send an `Idempotency-Key` header to retry safely without creating a second asset.",
+      "description": "Upload a new asset to a project. Images up to 10 MiB, audio and video up to 50 MiB and 120 seconds, PDFs up to 2,000 MiB, other documents up to 50 MiB and other files up to 5,000 MiB can be sent in one request. Images up to 20 MiB, and any file within its limit, can also be sent in sequential parts with a multipart upload, which can resume after a failed part; CalmLens accumulates parts and enforces the final total, and checks `totalSizeInBytes` up front when you send it. Retained multipart image originals are served through CalmLens CDN URLs. Send an `Idempotency-Key` header to retry safely without creating a second asset.",
       "names": {
         "javascript": "assets.create",
         "python": "assets.create",
