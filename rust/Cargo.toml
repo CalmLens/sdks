@@ -25,7 +25,8 @@ rustls = ["reqwest?/rustls"]
 native-tls = ["reqwest?/native-tls"]
 ## `tracing` events for every HTTP attempt, with the target `calmlens`.
 tracing = ["async", "dep:tracing"]
-## `calmlens::testing::MockServerClient` for offline tests. Enable it in `[dev-dependencies]` only.
+## `calmlens::testing`: `MockServerClient` for offline tests and the test input generators. Enable it
+## in `[dev-dependencies]`, or in `[dependencies]` for a smoke-test binary; the real client is unchanged.
 testing = ["async"]
 ## Internal: lets the contract tests check that full-model fixtures decode with no untyped fields
 ## or enum values, and read each options and model type's declared shape. Not for applications.

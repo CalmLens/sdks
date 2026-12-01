@@ -63,13 +63,13 @@ func main() {
 }
 ```
 
-| Moderation status   | What to do                                                 |
-| ------------------- | ---------------------------------------------------------- |
-| `allowed`           | Publish normally.                                          |
-| `limited`           | Publish, but keep it out of recommendations and trending.  |
-| `age-restricted`    | Show it only to viewers your app has confirmed may see it. |
-| `pending`           | Wait for the decision before showing it.                   |
-| `blocked`, `purged` | Don't show it.                                             |
+| `Decision`                                                                | What to do                                                 |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `calmlens.ModerationDecisionAllowed`                                      | Publish normally.                                          |
+| `calmlens.ModerationDecisionLimited`                                      | Publish, but keep it out of recommendations and trending.  |
+| `calmlens.ModerationDecisionAgeRestricted`                                | Show it only to viewers your app has confirmed may see it. |
+| `nil`: pending                                                            | Wait for the decision before showing it.                   |
+| `calmlens.ModerationDecisionBlocked`, `calmlens.ModerationDecisionPurged` | Don't show it.                                             |
 
 Treat a status you don't recognise as not allowed. `Assets.Create` queues processing, while `Assets.Classify` and `Text.Classify` wait for the decision; every network method takes a `context.Context` and returns a `*calmlens.Error` on failure.
 

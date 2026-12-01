@@ -38,8 +38,8 @@ const (
 // ModerationStatus is an asset's moderation status, pending until it is decided.
 type ModerationStatus string
 
-// Moderation status values of AssetModeration.Decision: the decision in force, which also
-// decides delivery.
+// Moderation status values, as event facts and filters report them. AssetModeration.Decision
+// holds the matching ModerationDecision, and is nil while the asset is pending.
 const (
 	ModerationStatusPending ModerationStatus = "pending"
 	// ModerationStatusAllowed assets are delivered normally.

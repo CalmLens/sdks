@@ -9,14 +9,15 @@ cargo add calmlens
 cargo add tokio --features macros,rt-multi-thread
 ```
 
-| Feature      | Default | Adds                                                                          |
-| ------------ | ------- | ----------------------------------------------------------------------------- |
-| `async`      | yes     | The async `calmlens::ServerClient`                                            |
-| `rustls`     | yes     | TLS through rustls, verifying certificates with the operating system's store  |
-| `native-tls` |         | TLS through the platform library                                              |
-| `blocking`   |         | `calmlens::blocking::ServerClient`, the same API without `async`              |
-| `tracing`    |         | A `tracing` event, with the target `calmlens`, for every HTTP attempt         |
-| `testing`    |         | `calmlens::testing::MockServerClient`; enable it in `[dev-dependencies]` only |
+| Feature           | Default | Adds                                                                                                             |
+| ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| `async`           | yes     | The async `calmlens::ServerClient`                                                                               |
+| `rustls`          | yes     | TLS through rustls, verifying certificates with the operating system's store                                     |
+| `native-tls`      |         | TLS through the platform library                                                                                 |
+| `blocking`        |         | `calmlens::blocking::ServerClient`, the same API without `async`                                                 |
+| `tracing`         |         | A `tracing` event, with the target `calmlens`, for every HTTP attempt                                            |
+| `testing`         |         | `calmlens::testing`: the offline mock and test input generators, for `[dev-dependencies]` or a smoke-test binary |
+| `strict-contract` |         | For the SDK's own contract tests only; don't enable it in applications                                           |
 
 With `default-features = false` the crate contains only the models and the webhook helpers, with no HTTP stack, for services that only receive webhooks.
 
