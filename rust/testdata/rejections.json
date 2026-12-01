@@ -78,16 +78,6 @@
     "kind": "invalid-argument"
   },
   {
-    "name": "signed URL with a lens but no resource",
-    "operation": "cdn.signAssetUrl",
-    "options": {
-      "assetId": "asset-1",
-      "lens": "thumbnail"
-    },
-    "error": "sdk/invalid-argument",
-    "kind": "invalid-argument"
-  },
-  {
     "name": "signed URL lifetime below 1 second",
     "operation": "cdn.signAssetUrl",
     "options": {

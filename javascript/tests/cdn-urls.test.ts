@@ -43,7 +43,7 @@ describe("cdn.getAssetUrl on the app client", () => {
     const app = new CalmLensAppClient({ uploadPresetId: "preset-1" });
     expect(codeOf(() => app.cdn.getAssetUrl({ assetId: "asset-1" }))).toBe("sdk/invalid-argument");
     expect(app.cdn.getAssetUrl({ projectId: "project-1", assetId: "asset-1" })).toBe(
-      "https://cdn.calmlens.com/v1/assets/project-1/asset-1",
+      "https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered",
     );
   });
 });

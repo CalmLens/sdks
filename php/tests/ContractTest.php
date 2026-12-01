@@ -1037,7 +1037,7 @@ final class ContractTest extends TestCase
         return $value;
     }
 
-    /** Resolves `$ref`, `$concat` and `$base64Repeat` values. */
+    /** Resolves `$ref`, `$concat`, `$withoutSuffix` and `$base64Repeat` values. */
     private static function resolve(mixed $value, array $saved): mixed
     {
         if (is_array($value) && array_key_exists('$ref', $value)) {
@@ -1046,6 +1046,11 @@ final class ContractTest extends TestCase
         }
         if (is_array($value) && array_key_exists('$concat', $value)) {
             return implode('', array_map(fn ($part) => (string) self::resolve($part, $saved), $value['$concat']));
+        }
+        if (is_array($value) && array_key_exists('$withoutSuffix', $value)) {
+            $text = (string) self::resolve($value['$withoutSuffix']['value'], $saved);
+            $suffix = $value['$withoutSuffix']['suffix'];
+            return str_ends_with($text, $suffix) ? substr($text, 0, -strlen($suffix)) : $text;
         }
         if (is_array($value) && array_key_exists('$base64Repeat', $value)) {
             return base64_encode(str_repeat($value['$base64Repeat']['text'], $value['$base64Repeat']['count']));
@@ -1350,8 +1355,8 @@ final class ContractTest extends TestCase
                 // Each option is checked by the URL it builds.
                 return match ($name) {
                     'viewerClaims' => str_ends_with(self::offlineClient()->cdn->getAssetUrl(['assetId' => 'asset-1', $name => ['ageConfirmed' => true]]),
-                        '/asset-1?viewerClaims=%7B%22ageConfirmed%22%3Atrue%7D'),
-                    'externalId' => str_ends_with(self::offlineClient()->cdn->getAssetUrl([$name => 'post/1']), '/ext:post%2F1'),
+                        '/asset-1/rendered?viewerClaims=%7B%22ageConfirmed%22%3Atrue%7D'),
+                    'externalId' => str_ends_with(self::offlineClient()->cdn->getAssetUrl([$name => 'post/1']), '/ext:post%2F1/rendered'),
                     default => self::fail("No check for CDN option $name"),
                 };
             case 'mock-client':

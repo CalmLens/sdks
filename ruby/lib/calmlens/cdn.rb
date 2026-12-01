@@ -42,9 +42,9 @@ module CalmLens
       TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW
     ].freeze
 
-    # Builds an asset's CDN URL without a request: the asset URL, which every resource is a path
-    # beneath, or a resource URL when `resource` is given, with its lens or transform and the viewer
-    # claims. Use it for public assets; private ones need {#sign_asset_url} (or the API key, through
+    # Builds an asset's CDN URL without a request: the URL of `resource` (`rendered` unless one is
+    # given) beneath the asset URL, with its lens or transform and the viewer claims, ready to fetch.
+    # Use it for public assets; private ones need {#sign_asset_url} (or the API key, through
     # {#serve}).
     # @option options [String] :asset_id the asset ID; give it or `external_id`, not both
     # @option options [String] :external_id the external ID the asset was uploaded with, written as
@@ -56,10 +56,9 @@ module CalmLens
     #   once `content.hls.status` is `ready`), `embed` (an HTML page that shows the asset, a viewer for its type, for an
     #   iframe), `placeholder` (a small blurred PNG, without age confirmation; private or blocked assets
     #   require a signed URL or download permission) or `info` (the asset's display info, as
-    #   {#get_asset_info} reads it). Without it, the URL is the asset URL itself. Lenses and transforms
-    #   apply to `preview`, and to `rendered` when it is an image; the CDN refuses them on rendered PDFs,
-    #   video and audio with `transform/invalid`, and the SDK refuses them on the other resources and
-    #   without a resource.
+    #   {#get_asset_info} reads it); `rendered` by default. Lenses and transforms apply to `preview`, and
+    #   to `rendered` when it is an image; the CDN refuses them on rendered PDFs, video and audio with
+    #   `transform/invalid`, and the SDK refuses them on the other resources.
     # @option options [String] :lens a lens identifier
     # @option options [String, Hash] :transform options applied in one pass: a selector such as
     #   `width=200,fit=cover`, or structured options such as `{width: 200, fit: 'cover'}`. With a lens,
@@ -76,15 +75,16 @@ module CalmLens
     end
 
     # Signs a private asset's URL on your server, so browsers and apps can load it without an API key
-    # until it expires. With `resource`, it is signed for that resource and ends in it; only a URL
-    # signed for `original` serves the exact upload, and any other serves every other resource beneath
+    # until it expires. It is signed for `resource` (`rendered` unless one is given) and ends in it;
+    # only a URL signed for `original` serves the exact upload, and any other serves every other resource beneath
     # its grant. Lenses, transforms and viewer claims are appended as {#get_asset_url} appends them and
     # aren't part of the signature.
     # @option options [String] :asset_id give it or `external_id`, not both
     # @option options [String] :external_id
     # @option options [String] :project_id the client's by default
     # @option options [Integer] :expires_in whole seconds from 1 to 86400; 900 by default
-    # @option options [String] :resource the resource the URL is signed for and ends in; see {#get_asset_url}
+    # @option options [String] :resource the resource the URL is signed for and ends in, `rendered` by
+    #   default; see {#get_asset_url}
     # @option options [String] :lens
     # @option options [String, Hash] :transform
     # @option options [Hash] :viewer_claims
@@ -95,7 +95,7 @@ module CalmLens
         project = Internal.segment(api.fetch('projectId', @session.project_id))
         body = api.slice('assetId', 'externalId')
         body['expiresIn'] = api.fetch('expiresIn', DEFAULT_SIGNED_URL_EXPIRES_IN)
-        body['resource'] = api['resource'] if api.key?('resource')
+        body['resource'] = api.fetch('resource', 'rendered')
         signed = request('POST', "/projects/#{project}/signed-asset-urls", body: body, request_options: request)
         unless signed.is_a?(Hash) && signed['url'].is_a?(String) && !signed['url'].empty? && signed['expiresAt'].is_a?(Integer)
           raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE, 'The API returned no signed asset URL')
@@ -135,7 +135,7 @@ module CalmLens
     # @option options [String] :asset_id see {#get_asset_url}
     # @option options [String] :external_id
     # @option options [String] :project_id
-    # @option options [String] :resource `rendered` by default
+    # @option options [String] :resource see {#get_asset_url}; `rendered` by default
     # @option options [String] :lens
     # @option options [String, Hash] :transform
     # @option options [Hash] :viewer_claims see {#get_asset_url}
@@ -157,7 +157,7 @@ module CalmLens
         verb = init.fetch('method', 'GET').to_s.upcase
         raise Internal.invalid('init.method must be GET or HEAD') unless %w[GET HEAD].include?(verb)
 
-        [verb, asset_url({ 'resource' => 'rendered' }.merge(api)), Internal.headers(init.fetch('headers', {})), request_options]
+        [verb, asset_url(api), Internal.headers(init.fetch('headers', {})), request_options]
       end
       @session.cdn(method, url, headers, request, &)
     end
@@ -180,32 +180,27 @@ module CalmLens
       EXTERNAL_ID_PREFIX + Internal.component(external)
     end
 
-    # Appends a resource, its `@lens` and transform selector, and the viewer claims to an asset URL
-    # (public or signed). Without a resource the URL stays the asset URL, which takes no selector.
+    # Appends a resource (`rendered` unless one is given), its `@lens` and transform selector, and the
+    # viewer claims to an asset URL (public or signed).
     def append_location(url, api)
-      resource = api['resource']
-      selected = !api['lens'].nil? || !api['transform'].nil?
-      if resource.nil?
-        raise Internal.invalid('A lens or transform needs a resource, such as rendered') if selected
-      else
-        raise Internal.invalid("resource must be one of #{RESOURCES.join(', ')}") unless RESOURCE_PATHS.key?(resource)
-        if Internal::UNSELECTABLE_CDN_RESOURCES.include?(resource) && selected
-          raise Internal.invalid("The #{resource} resource takes no lens or transform")
-        end
-
-        url = "#{url}/#{RESOURCE_PATHS.fetch(resource)}"
-        transform = api['transform']
-        selector = [("@#{Internal.segment(api['lens'])}" if api['lens']),
-                    (Transforms.path(transform) unless transform.nil? || transform == '')].compact.join(',')
-        url += "/#{selector}" unless selector.empty?
+      resource = api.fetch('resource', 'rendered')
+      raise Internal.invalid("resource must be one of #{RESOURCES.join(', ')}") unless RESOURCE_PATHS.key?(resource)
+      if Internal::UNSELECTABLE_CDN_RESOURCES.include?(resource) && (!api['lens'].nil? || !api['transform'].nil?)
+        raise Internal.invalid("The #{resource} resource takes no lens or transform")
       end
+
+      url = "#{url}/#{RESOURCE_PATHS.fetch(resource)}"
+      transform = api['transform']
+      selector = [("@#{Internal.segment(api['lens'])}" if api['lens']),
+                  (Transforms.path(transform) unless transform.nil? || transform == '')].compact.join(',')
+      url += "/#{selector}" unless selector.empty?
       "#{url}#{viewer_claims_query(api['viewerClaims'])}"
     end
 
-    # The lens, transform and viewer claims added to a URL the API signed for `api['resource']`,
-    # which already ends in that resource.
+    # The lens, transform and viewer claims added to a URL the API signed for `api['resource']`
+    # (`rendered` unless one is given), which already ends in that resource.
     def append_signed_location(url, api)
-      resource_path = api['resource'] ? "/#{RESOURCE_PATHS.fetch(api['resource'])}" : ''
+      resource_path = "/#{RESOURCE_PATHS.fetch(api.fetch('resource', 'rendered'))}"
       unless url.end_with?(resource_path)
         raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE,
                                        "The signed asset URL doesn't end in the resource it was signed for")

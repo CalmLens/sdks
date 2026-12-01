@@ -289,10 +289,10 @@ module CalmLens
     end
 
     # Fetches a URL of the mock's CDN as a browser would, with a GET and without the API key: a signed
-    # asset URL from {CDN#sign_asset_url} (with a resource appended), or a public one from
-    # {CDN#get_asset_url}. The request is recorded like any other. Error statuses are returned, not
-    # raised. A private asset without a grant answers `asset/not-found` (404) whatever its state,
-    # including its placeholder and display info.
+    # asset URL from {CDN#sign_asset_url}, or a public one from {CDN#get_asset_url}. The request is
+    # recorded like any other. Error statuses are returned, not raised. A private asset without a
+    # grant answers `asset/not-found` (404) whatever its state, including its placeholder and display
+    # info.
     # @param url [String]
     # @return [Response] with its body read
     def fetch_cdn(url)

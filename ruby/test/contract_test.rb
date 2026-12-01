@@ -95,13 +95,18 @@ class ContractTest < Minitest::Test
     end
   end
 
-  # Resolves the `$ref`, `$concat` and `$base64Repeat` markers.
+  # Resolves the `$ref`, `$concat`, `$withoutSuffix` and `$base64Repeat` markers.
   def resolve(value, saved)
     if value.is_a?(Hash) && value.key?('$ref')
       name, rest = value['$ref'].split('.', 2)
       return rest ? at(saved.fetch(name), rest) : saved.fetch(name)
     end
     return value['$concat'].map { |part| resolve(part, saved).to_s }.join if value.is_a?(Hash) && value.key?('$concat')
+
+    if value.is_a?(Hash) && value.key?('$withoutSuffix')
+      text = resolve(value['$withoutSuffix']['value'], saved).to_s
+      return text.delete_suffix(value['$withoutSuffix']['suffix'])
+    end
     return [value['$base64Repeat']['text'] * value['$base64Repeat']['count']].pack('m0') if value.is_a?(Hash) && value.key?('$base64Repeat')
 
     case value
@@ -360,8 +365,8 @@ class ContractTest < Minitest::Test
     case name
     when 'viewer_claims'
       client.cdn.get_asset_url(asset_id: 'asset-1', viewer_claims: { age_confirmed: true })
-            .end_with?('/asset-1?viewerClaims=%7B%22ageConfirmed%22%3Atrue%7D')
-    when 'external_id' then client.cdn.get_asset_url(external_id: 'post/1').end_with?('/ext:post%2F1')
+            .end_with?('/asset-1/rendered?viewerClaims=%7B%22ageConfirmed%22%3Atrue%7D')
+    when 'external_id' then client.cdn.get_asset_url(external_id: 'post/1').end_with?('/ext:post%2F1/rendered')
     else flunk "No check for CDN option #{name}"
     end
   end

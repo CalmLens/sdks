@@ -1,4 +1,4 @@
-import { appendAssetLocation } from "../../client/CalmLensCdn";
+import { appendAssetLocation, assetUrlOf } from "../../client/CalmLensCdn";
 import type { CdnTransform } from "../../client/CalmLensTypes";
 import type { ViewerOptions } from "./ViewerAsset";
 
@@ -16,11 +16,11 @@ const responseCode = async (response: Response): Promise<string | undefined> => 
 };
 
 /**
- * The CDN URLs a viewer loads: resource paths beneath the asset URL (`src`), public or signed,
- * with the viewer claims that say something. When a URL stops working (`refresh`), as an expired
- * signed one does, it asks `onExpired` once for a fresh asset URL, and again only after that one
- * has worked (`loaded`), so a URL that keeps failing ends in the viewer's fallback. Without
- * `onExpired` nothing is refreshed.
+ * The CDN URLs a viewer loads: resource paths beneath the asset URL of `src` (a public or signed
+ * asset URL, or a resource URL beneath one), with the viewer claims that say something. When a URL
+ * stops working (`refresh`), as an expired signed one does, it asks `onExpired` once for a fresh
+ * URL, and again only after that one has worked (`loaded`), so a URL that keeps failing ends in the
+ * viewer's fallback. Without `onExpired` nothing is refreshed.
  */
 export class ViewerUrls {
   #options: ViewerOptions;
@@ -51,7 +51,7 @@ export class ViewerUrls {
   /** A resource's URL beneath the asset URL. The placeholder is never age-gated, so it needs no age claim. */
   url(resource: ViewerResource | "placeholder", transform?: CdnTransform): string {
     const { viewerClaims } = this.#options;
-    return appendAssetLocation(this.#src, {
+    return appendAssetLocation(assetUrlOf(this.#src), {
       resource,
       transform,
       viewerClaims:

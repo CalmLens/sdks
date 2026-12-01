@@ -866,9 +866,9 @@ public final class MockCalmLensServerClient implements AutoCloseable {
   public synchronized List<Request> requests() { return requests.stream().map(r -> r.request.withStatus(r.status)).toList(); }
 
   /**
-   * Fetches a URL of the mock's CDN as a browser would, without the API key: a signed asset URL
-   * from {@code cdn.signAssetUrl} (with a resource appended), or a public one from {@code
-   * cdn.getAssetUrl}. Without a grant, a private asset answers 404 {@code asset/not-found}, whatever
+   * Fetches a URL of the mock's CDN as a browser would, without the API key: a signed URL
+   * from {@code cdn.signAssetUrl}, or a public one from {@code cdn.getAssetUrl}, each ending in a
+   * resource. Without a grant, a private asset answers 404 {@code asset/not-found}, whatever
    * its state, including its placeholder and {@code info}. The request is recorded like
    * any other, and queued responses answer it first.
    *

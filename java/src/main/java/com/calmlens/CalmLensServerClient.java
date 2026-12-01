@@ -2019,29 +2019,28 @@ public final class CalmLensServerClient implements AutoCloseable {
     return sent.isEmpty() ? "" : "?viewerClaims=" + encodeComponent(Json.write(sent));
   }
 
+  /** The resource of a location: the one given, or {@code rendered}. */
+  private static String resourceOf(JsonObject o) {
+    return str(o, "resource", "rendered");
+  }
+
   /**
-   * Appends a resource, its {@code @lens} and transform selector, and the viewer claims to an asset
-   * URL, public or signed. Without a resource the URL stays the asset URL, which takes no selector.
+   * Appends a resource ({@code rendered} unless one is given), its {@code @lens} and transform
+   * selector, and the viewer claims to an asset URL, public or signed.
    */
   private static String appendAssetLocation(String assetUrl, JsonObject o, Object transform) {
-    String resource = str(o, "resource", null);
+    String resource = resourceOf(o);
     String lens = str(o, "lens", null);
-    boolean selected = lens != null || transform != null;
-    String url = assetUrl;
-    if (resource == null) {
-      if (selected) throw argument("A lens or transform needs a resource, such as rendered");
-    } else {
-      String path = CDN_RESOURCE_PATHS.get(resource);
-      if (path == null) throw argument("Resource must be one of " + String.join(", ", CDN_RESOURCES));
-      if (selected && !SELECTABLE_CDN_RESOURCES.contains(resource)) throw argument("The " + resource + " resource takes no lens or transform");
-      url += "/" + path;
-      List<String> selector = new ArrayList<>();
-      if (lens != null) selector.add("@" + id(lens));
-      if (transform instanceof String text) { if (!text.isEmpty()) selector.add(transformPath(text)); }
-      // Serialized options are already path-safe: unreserved characters, escapes, "=", "," and ".".
-      else if (transform != null) selector.add(transformSelector(transform));
-      if (!selector.isEmpty()) url += "/" + String.join(",", selector);
-    }
+    String path = CDN_RESOURCE_PATHS.get(resource);
+    if (path == null) throw argument("Resource must be one of " + String.join(", ", CDN_RESOURCES));
+    if ((lens != null || transform != null) && !SELECTABLE_CDN_RESOURCES.contains(resource)) throw argument("The " + resource + " resource takes no lens or transform");
+    String url = assetUrl + "/" + path;
+    List<String> selector = new ArrayList<>();
+    if (lens != null) selector.add("@" + id(lens));
+    if (transform instanceof String text) { if (!text.isEmpty()) selector.add(transformPath(text)); }
+    // Serialized options are already path-safe: unreserved characters, escapes, "=", "," and ".".
+    else if (transform != null) selector.add(transformSelector(transform));
+    if (!selector.isEmpty()) url += "/" + String.join(",", selector);
     return url + viewerClaimsQuery(o.get("viewerClaims"));
   }
 
@@ -3372,14 +3371,13 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
-     * Builds an asset's CDN URL without sending a request: the asset URL, which every resource is a
-     * path beneath, or a resource URL when {@code resource} is set, with its lens or transform and
-     * the viewer claims. Name the asset by exactly one of {@code assetId} and {@code externalId};
-     * {@code projectId} defaults to the client's. Use it for public assets; private ones need
-     * {@link #signAssetUrl}. Lenses and transforms apply to {@code preview}, and to {@code
-     * rendered} when it is an image (the CDN refuses them on rendered PDFs, video and audio with
-     * {@code transform/invalid}); the SDK refuses them without a resource and on the other
-     * resources. Viewer claims are assertions from your app; CalmLens doesn't verify them.
+     * Builds an asset's CDN URL without sending a request: the URL of {@code resource} ({@code
+     * rendered} unless one is set) beneath the asset URL, with its lens or transform and the viewer
+     * claims, ready to fetch. Name the asset by exactly one of {@code assetId} and {@code
+     * externalId}; {@code projectId} defaults to the client's. Use it for public assets; private
+     * ones need {@link #signAssetUrl}. Lenses and transforms apply to {@code preview}, and to
+     * {@code rendered} when it is an image (the CDN refuses them on rendered PDFs, video and audio
+     * with {@code transform/invalid}); the SDK refuses them on the other resources. Viewer claims are assertions from your app; CalmLens doesn't verify them.
      *
      * @param params the asset, resource, selector and viewer claims
      * @return the URL
@@ -3391,8 +3389,9 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * Signs a private asset's URL on your server, so browsers and apps can load it without an API
-     * key until it expires. With a {@code resource}, it is signed for that resource and ends in it,
-     * with the lens, transform and viewer claims appended as {@link #getAssetUrl} appends them; only
+     * key until it expires. It is signed for {@code resource} ({@code rendered} unless one is set)
+     * and ends in it, with the lens, transform and viewer claims appended as {@link #getAssetUrl}
+     * appends them; only
      * a URL signed for {@code original} serves the exact upload, and any other serves every other
      * resource beneath its grant. The params are checked before anything is sent; the lifetime
      * defaults to {@link #DEFAULT_SIGNED_URL_EXPIRES_IN_SECONDS}.
@@ -3424,14 +3423,14 @@ public final class CalmLensServerClient implements AutoCloseable {
       if (o.has("assetId")) body.add("assetId", o.get("assetId"));
       else body.add("externalId", o.get("externalId"));
       body.addProperty("expiresIn", expiresIn);
-      if (o.has("resource")) body.add("resource", o.get("resource"));
+      body.addProperty("resource", resourceOf(o));
       String path = "/projects/" + id(str(o, "projectId", projectId)) + "/signed-asset-urls";
       Reply reply = c.json("POST", path, null, body);
       SignedAssetUrl signed = c.decode(reply, SignedAssetUrl.class);
       if (signed.getUrl().isEmpty())
         throw CalmLensException.of(ErrorCodes.SDK_INVALID_RESPONSE, "The API returned no signed asset URL", null, 200, Map.of(), null, null, null);
       // The API returns the URL ending in its resource; the selector and claims follow it.
-      String resourcePath = o.has("resource") ? "/" + CDN_RESOURCE_PATHS.get(o.get("resource").getAsString()) : "";
+      String resourcePath = "/" + CDN_RESOURCE_PATHS.get(resourceOf(o));
       if (!signed.getUrl().endsWith(resourcePath))
         throw CalmLensException.of(ErrorCodes.SDK_INVALID_RESPONSE, "The signed asset URL doesn't end in the resource it was signed for", null, 200, Map.of(), null, null, null);
       JsonObject located = object(reply).deepCopy();
@@ -3524,7 +3523,6 @@ public final class CalmLensServerClient implements AutoCloseable {
     public CdnResponse serve(CdnRequestParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "cdn.serve");
       JsonObject o = encode(required(params));
-      if (!o.has("resource")) o.addProperty("resource", "rendered");
       String url = assetUrl(o, params.getTransform().orElse(null));
       // No Accept unless the caller sets one: the CDN answers with the content's own type.
       Map<String, String> headers = c.baseHeaders(null);

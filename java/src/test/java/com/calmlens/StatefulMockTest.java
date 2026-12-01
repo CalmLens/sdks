@@ -498,7 +498,7 @@ class StatefulMockTest {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Asset asset = mock.client().assets().classify(kept("private.png").setVisibility(Visibility.PRIVATE).build());
     SignedAssetUrl signed = mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId(asset.getId()).setExpiresIn(1L).build());
-    try (CdnResponse expired = mock.fetchCdn(signed.getUrl() + "/rendered")) {
+    try (CdnResponse expired = mock.fetchCdn(signed.getUrl())) {
       assertEquals(403, expired.status());
       assertEquals(ErrorCodes.SIGNED_URL_EXPIRED, JsonParser.parseString(new String(expired.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
           .getAsJsonObject().get("code").getAsString());

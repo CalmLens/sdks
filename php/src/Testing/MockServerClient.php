@@ -1889,8 +1889,7 @@ final class MockServerClient
 
     /**
      * Fetches a URL of the mock's CDN as a browser would, with a GET and without the API key: a
-     * signed asset URL from `cdn->signAssetUrl` (with a resource appended), or a public one from
-     * `cdn->getAssetUrl`. The request is recorded like any other, and an HTTP error is returned,
+     * signed asset URL from `cdn->signAssetUrl`, or a public one from `cdn->getAssetUrl`. The request is recorded like any other, and an HTTP error is returned,
      * not thrown.
      */
     public function fetchCdn(string $url): ResponseInterface

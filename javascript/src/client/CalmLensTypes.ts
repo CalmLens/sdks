@@ -158,8 +158,8 @@ export type AssetChecksums = NonNullable<SharedAssetContent["checksums"]>;
 /** A signed asset URL from `cdn.signAssetUrl`, and when it expires. */
 export interface SignedAssetUrl {
   /**
-   * The signed asset URL, or the resource URL beneath it when `resource` was given. Append
-   * resources to the asset URL as to a public one; it stops working at `expiresAt`.
+   * The signed URL of the resource it was signed for (`rendered` unless one was given), with any
+   * lens, transform and viewer claims. It stops working at `expiresAt`.
    */
   url: string;
   /** When the URL stops working, in milliseconds since the Unix epoch. */
@@ -562,7 +562,7 @@ export type CdnAssetReference =
 
 /** A resource beneath an asset URL, with its selector and viewer claims. */
 export interface CdnAssetLocation {
-  /** The resource. Left out, the URL is the asset URL, which every resource is a path beneath. */
+  /** The resource. Defaults to `rendered`. */
   resource?: CdnResource;
   /** A named lens, such as `thumbnail`. Needs a resource that takes one. */
   lens?: string;
@@ -582,15 +582,13 @@ export type CdnAssetUrlOptions = CdnAssetReference &
   };
 
 export type CdnServeOptions = CdnAssetUrlOptions & {
-  /** Defaults to `rendered`. */
-  resource?: CdnResource;
   init?: RequestInit;
 };
 
 /**
- * `resource` is the resource the URL is signed for, and it ends in it. Only a URL signed for
- * `original` serves the exact uploaded file; any other, or one without a resource, serves every
- * other resource beneath its grant.
+ * `resource` is the resource the URL is signed for (`rendered` unless one is given), and it ends in
+ * it. Only a URL signed for `original` serves the exact uploaded file; any other serves every other
+ * resource beneath its grant.
  */
 export type SignAssetUrlOptions = CdnAssetUrlOptions & {
   /** How long the URL works, in seconds, from 1 to 86400 (24 hours). Defaults to 900. */

@@ -121,7 +121,7 @@ type Options struct {
 	// ProcessingOptions.RetainContent. Moderate runs while the mock answers a
 	// request, so it must not call the mock.
 	Moderate func(ModerationInput) *Decision
-	// CDNBaseURL defaults to https://mock.calmlens.invalid/v1. CDN.SignAssetURL returns asset URLs
+	// CDNBaseURL defaults to https://mock.calmlens.invalid/v1. CDN.SignAssetURL returns signed URLs
 	// beneath it, which only the mock's CDN accepts.
 	CDNBaseURL string
 }

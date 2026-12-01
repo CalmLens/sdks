@@ -196,7 +196,7 @@ export class MockCalmLensServerClient extends CalmLensServerClient {
 
   /**
    * Fetches a URL of the mock's CDN as a browser would, without the API key: a signed asset URL
-   * from `cdn.signAssetUrl` (with a resource appended), or a public one from `cdn.getAssetUrl`.
+   * from `cdn.signAssetUrl`, or a public one from `cdn.getAssetUrl`.
    * The request is recorded like any other.
    */
   fetchCdn(url: string, init?: RequestInit): Promise<Response> {

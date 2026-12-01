@@ -177,6 +177,28 @@ describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
       ]);
     });
 
+    it("reads the original beneath the asset URL of a resource URL", async () => {
+      const fetched = serve(() => new Response("Hello"));
+      mounted = binding.mount("text", {
+        asset: asset({
+          type: "plaintext-document",
+          content: {
+            rendered: null,
+            preview: null,
+            extractedText: { type: "document", id: "doc_1" },
+          },
+        }),
+        src: publicUrl("rendered"),
+        label: "Notes",
+      });
+      await waitFor(() =>
+        expect(within(mounted!.container).getByRole("region", { name: "Notes" }).textContent).toBe(
+          "Hello",
+        ),
+      );
+      expect(fetched).toEqual([publicUrl("original")]);
+    });
+
     it("shows the failure notice when no text can be read", async () => {
       const onExpired = refresher();
       serve(() => new Response("gone", { status: 404 }));

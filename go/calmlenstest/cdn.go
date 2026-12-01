@@ -157,7 +157,7 @@ func escapeComponent(value string) string {
 }
 
 // FetchCDN fetches a mock CDN URL as a browser would, with a GET and without the API key: a
-// signed asset URL from CDN.SignAssetURL (with a resource appended), or a public one from
+// signed URL from CDN.SignAssetURL, or a public one from
 // CDN.GetAssetURL. Without a grant, a private asset answers 404 asset/not-found whatever its state,
 // including its placeholder and info. The request is recorded like any other. The caller must close the
 // body.

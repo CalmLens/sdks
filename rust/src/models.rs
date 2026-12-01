@@ -2367,8 +2367,9 @@ pub struct SignAssetUrlOptions {
     /// [`DEFAULT_SIGNED_URL_EXPIRES_IN`](crate::DEFAULT_SIGNED_URL_EXPIRES_IN).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_in: Option<u64>,
-    /// The resource the URL is signed for, and ends in. Only a URL signed for the original serves
-    /// the exact upload; any other refuses it with `signed-url/original-not-granted`.
+    /// The resource the URL is signed for, and ends in; defaults to [`CdnResource::Rendered`].
+    /// Only a URL signed for the original serves the exact upload; any other refuses it with
+    /// `signed-url/original-not-granted`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource: Option<CdnResource>,
     /// A lens identifier, for the rendered or preview resource.
@@ -2409,8 +2410,8 @@ impl SignAssetUrlOptions {
         self.expires_in = Some(value);
         self
     }
-    /// The resource the URL is signed for, and ends in. Only a URL signed for the original serves
-    /// the exact upload.
+    /// The resource the URL is signed for, and ends in; defaults to [`CdnResource::Rendered`].
+    /// Only a URL signed for the original serves the exact upload.
     pub fn resource(mut self, value: impl Into<CdnResource>) -> Self {
         self.resource = Some(value.into());
         self
@@ -2967,14 +2968,13 @@ impl EnsureLenses {
     }
 }
 
-/// An asset URL, or a resource beneath it, for
+/// A resource beneath an asset URL, for
 /// [`CdnClient::get_asset_url`](crate::CdnClient::get_asset_url) and
 /// [`CdnClient::serve`](crate::CdnClient::serve). Name the asset by exactly one of `asset_id` and
 /// `external_id`.
 ///
-/// Without a `resource`, `get_asset_url` returns the asset URL itself, which takes no lens or
-/// transform; `serve` fetches the rendered resource. Only the rendered and preview resources take
-/// a `lens` or `transform`.
+/// The resource defaults to [`CdnResource::Rendered`]. Only the rendered and preview resources
+/// take a `lens` or `transform`.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -2992,7 +2992,7 @@ pub struct CdnRequest {
     /// The external ID the asset was uploaded with, sent as `ext:` and the URL-encoded ID.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_id: Option<String>,
-    /// The resource beneath the asset URL.
+    /// The resource beneath the asset URL; defaults to [`CdnResource::Rendered`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource: Option<CdnResource>,
     /// A lens identifier.
@@ -5119,7 +5119,7 @@ impl Responded for Lens {
     }
 }
 
-/// A signed asset URL, or a resource URL beneath it, from
+/// A signed asset URL, ending in the resource it was signed for, from
 /// [`CdnClient::sign_asset_url`](crate::CdnClient::sign_asset_url).
 #[cfg_attr(
     feature = "strict-contract",

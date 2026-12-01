@@ -1165,8 +1165,8 @@ fn at(value: &Value, path: &str) -> Value {
         })
 }
 
-/// `value` with its markers replaced: `$ref` (a saved result or a path in it), `$concat` and
-/// `$base64Repeat`.
+/// `value` with its markers replaced: `$ref` (a saved result or a path in it), `$concat`,
+/// `$withoutSuffix` and `$base64Repeat`.
 fn resolve(value: &Value, saved: &HashMap<String, Value>) -> Value {
     use base64::Engine;
     match value {
@@ -1186,6 +1186,15 @@ fn resolve(value: &Value, saved: &HashMap<String, Value>) -> Value {
                     other => other.to_string(),
                 })
                 .collect::<String>())
+        }
+        Value::Object(map) if map.contains_key("$withoutSuffix") => {
+            let spec = &map["$withoutSuffix"];
+            let text = match resolve(&spec["value"], saved) {
+                Value::String(text) => text,
+                other => other.to_string(),
+            };
+            let suffix = spec["suffix"].as_str().unwrap();
+            json!(text.strip_suffix(suffix).unwrap_or(&text))
         }
         Value::Object(map) if map.contains_key("$base64Repeat") => {
             let spec = &map["$base64Repeat"];

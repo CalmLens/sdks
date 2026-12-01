@@ -78,9 +78,9 @@ final class Cdn extends Resource
     private const VIEWER_COUNTRIES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW';
 
     /**
-     * Builds an asset's CDN URL without sending a request: the asset URL, which every resource is a
-     * path beneath, or a resource URL when `resource` is given, with its lens or transform and the
-     * viewer claims. Use it for public assets; private ones need `signAssetUrl`.
+     * Builds an asset's CDN URL without sending a request: the URL of `resource` (`rendered` unless
+     * one is given) beneath the asset URL, with its lens or transform and the viewer claims, ready to
+     * fetch. Use it for public assets; private ones need `signAssetUrl`.
      *
      * Name the asset by exactly one of `assetId` and `externalId` (the external ID it was uploaded
      * with); `projectId` defaults to the client's project. `resource` is `rendered` (the
@@ -91,7 +91,7 @@ final class Cdn extends Resource
      * page that shows the asset, for an iframe) or `info` (the display info `getAssetInfo` reads).
      * Only `rendered` and `preview` take a `lens` or `transform`, applied in one pass, with transform
      * options replacing the lens's same-named options; the CDN refuses them on rendered PDFs, video
-     * and audio with `transform/invalid`. Without a resource the URL takes neither.
+     * and audio with `transform/invalid`.
      *
      * `viewerClaims` takes `region` (an ISO 3166-1 alpha-2 country, such as `DE`) and
      * `ageConfirmed`, and is added as the `viewerClaims` query, leaving out the defaults: a region
@@ -114,8 +114,8 @@ final class Cdn extends Resource
 
     /**
      * Signs a private asset's URL on your server, so browsers and apps can load it without an API
-     * key until it expires. With a `resource`, it is signed for that resource and ends in it; only
-     * a URL signed for `original` serves the exact upload, and any other serves every other
+     * key until it expires. It is signed for `resource` (`rendered` unless one is given) and ends in
+     * it; only a URL signed for `original` serves the exact upload, and any other serves every other
      * resource beneath its grant.
      *
      * Name the asset by exactly one of `assetId` and `externalId`; `projectId` defaults to the
@@ -145,14 +145,13 @@ final class Cdn extends Resource
         self::appendLocation('', $api);
         $project = Values::segment($api['projectId'] ?? $this->session->projectId);
         $body = (array_key_exists('assetId', $api) ? ['assetId' => $api['assetId']] : ['externalId' => $api['externalId']])
-            + ['expiresIn' => $expiresIn]
-            + (array_key_exists('resource', $api) ? ['resource' => $api['resource']] : []);
+            + ['expiresIn' => $expiresIn, 'resource' => $api['resource'] ?? 'rendered'];
         $signed = $this->session->request('POST', '/projects/' . $project . '/signed-asset-urls', body: $body, options: $request);
         if (!is_string($signed['url'] ?? null) || $signed['url'] === '') {
             throw CalmLensException::create('sdk/invalid-response', 'The API returned no signed asset URL');
         }
         // The API returns the URL ending in its resource; the selector and claims follow it.
-        $resourcePath = array_key_exists('resource', $api) ? '/' . self::RESOURCE_PATHS[$api['resource']] : '';
+        $resourcePath = '/' . self::RESOURCE_PATHS[$api['resource'] ?? 'rendered'];
         if (!str_ends_with($signed['url'], $resourcePath)) {
             throw CalmLensException::create('sdk/invalid-response', "The signed asset URL doesn't end in the resource it was signed for");
         }
@@ -212,7 +211,7 @@ final class Cdn extends Resource
     /**
      * Fetches CDN content with the client's API key and returns a PSR-7 response with a streaming
      * body; HTTP errors are returned, not thrown. It takes `getAssetUrl`'s options, with `resource`
-     * defaulting to `rendered`, and `init` with a `method` (GET or HEAD) and extra `headers`.
+     * defaulting to `rendered` as there, and `init` with a `method` (GET or HEAD) and extra `headers`.
      *
      * @param array{
      *     projectId?: string, assetId?: string, externalId?: string, resource?: string, lens?: string,
@@ -233,7 +232,7 @@ final class Cdn extends Resource
             Values::invalid('CDN method must be GET or HEAD');
         }
         unset($api['init']);
-        $response = $this->session->cdn($method, $this->getAssetUrl($api + ['resource' => 'rendered']), $init['headers'] ?? [], $request);
+        $response = $this->session->cdn($method, $this->getAssetUrl($api), $init['headers'] ?? [], $request);
         return new CdnResponse(
             $response->getStatusCode(),
             $response->getHeaders(),
@@ -263,37 +262,30 @@ final class Cdn extends Resource
     }
 
     /**
-     * Appends a resource, its `@lens` and transform selector, and the viewer claims to an asset URL
-     * (public or signed). Without `resource` the URL stays the asset URL, which takes no selector.
+     * Appends a resource (`rendered` unless one is given), its `@lens` and transform selector, and
+     * the viewer claims to an asset URL (public or signed).
      */
     private static function appendLocation(string $assetUrl, array $options): string
     {
+        $resource = $options['resource'] ?? 'rendered';
+        if (!is_string($resource) || !isset(self::RESOURCE_PATHS[$resource])) {
+            Values::invalid('resource must be one of ' . implode(', ', self::RESOURCES));
+        }
         $selected = array_key_exists('lens', $options) || array_key_exists('transform', $options);
-        $url = $assetUrl;
-        $resource = $options['resource'] ?? null;
-        if ($resource === null) {
-            if ($selected) {
-                Values::invalid('A lens or transform needs a resource, such as rendered');
-            }
-        } else {
-            if (!is_string($resource) || !isset(self::RESOURCE_PATHS[$resource])) {
-                Values::invalid('resource must be one of ' . implode(', ', self::RESOURCES));
-            }
-            if ($selected && !in_array($resource, self::SELECTABLE_RESOURCES, true)) {
-                Values::invalid("The $resource resource takes no lens or transform");
-            }
-            $url .= '/' . self::RESOURCE_PATHS[$resource];
-            // One path segment: the lens, then options that replace the lens's same-named options.
-            $selector = [];
-            if (array_key_exists('lens', $options)) {
-                $selector[] = '@' . Values::segment($options['lens']);
-            }
-            if (array_key_exists('transform', $options) && ($transform = Transforms::path($options['transform'])) !== '') {
-                $selector[] = $transform;
-            }
-            if ($selector !== []) {
-                $url .= '/' . implode(',', $selector);
-            }
+        if ($selected && !in_array($resource, self::SELECTABLE_RESOURCES, true)) {
+            Values::invalid("The $resource resource takes no lens or transform");
+        }
+        $url = $assetUrl . '/' . self::RESOURCE_PATHS[$resource];
+        // One path segment: the lens, then options that replace the lens's same-named options.
+        $selector = [];
+        if (array_key_exists('lens', $options)) {
+            $selector[] = '@' . Values::segment($options['lens']);
+        }
+        if (array_key_exists('transform', $options) && ($transform = Transforms::path($options['transform'])) !== '') {
+            $selector[] = $transform;
+        }
+        if ($selector !== []) {
+            $url .= '/' . implode(',', $selector);
         }
         return $url . self::claimsQuery($options['viewerClaims'] ?? null);
     }

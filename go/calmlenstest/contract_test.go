@@ -279,10 +279,10 @@ func TestSurface(t *testing.T) {
 				switch fieldName {
 				case "ViewerClaims":
 					url, err := client.CDN.GetAssetURL(calmlens.CDNAssetURLOptions{AssetID: "asset-1", ViewerClaims: &calmlens.ViewerClaims{AgeConfirmed: calmlens.Ptr(true)}})
-					present = err == nil && strings.HasSuffix(url, "/asset-1?viewerClaims=%7B%22ageConfirmed%22%3Atrue%7D")
+					present = err == nil && strings.HasSuffix(url, "/asset-1/rendered?viewerClaims=%7B%22ageConfirmed%22%3Atrue%7D")
 				case "ExternalID":
 					url, err := client.CDN.GetAssetURL(calmlens.CDNAssetURLOptions{ExternalID: "post/1"})
-					present = err == nil && strings.HasSuffix(url, "/ext:post%2F1")
+					present = err == nil && strings.HasSuffix(url, "/ext:post%2F1/rendered")
 				default:
 					t.Fatalf("no check for CDN option %s", name)
 				}
@@ -567,7 +567,7 @@ func marker(value any, key string) (any, bool) {
 	return inner, ok
 }
 
-// resolve replaces $ref, $concat and $base64Repeat markers.
+// resolve replaces $ref, $concat, $withoutSuffix and $base64Repeat markers.
 func resolve(value any, saved map[string]any) any {
 	if path, ok := marker(value, "$ref"); ok {
 		name, rest, _ := strings.Cut(path.(string), ".")
@@ -579,6 +579,10 @@ func resolve(value any, saved map[string]any) any {
 			fmt.Fprint(&out, resolve(part, saved))
 		}
 		return out.String()
+	}
+	if spec, ok := marker(value, "$withoutSuffix"); ok {
+		cut := spec.(map[string]any)
+		return strings.TrimSuffix(fmt.Sprint(resolve(cut["value"], saved)), cut["suffix"].(string))
 	}
 	if spec, ok := marker(value, "$base64Repeat"); ok {
 		repeat := spec.(map[string]any)

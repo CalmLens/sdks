@@ -571,7 +571,7 @@ class ContractTest {
     return value;
   }
 
-  /** Resolves {@code $ref}, {@code $concat} and {@code $base64Repeat} markers (packages/sdk-contract/README.md). */
+  /** Resolves {@code $ref}, {@code $concat}, {@code $withoutSuffix} and {@code $base64Repeat} markers (packages/sdk-contract/README.md). */
   static JsonElement resolve(JsonElement value, Map<String, JsonElement> saved) {
     if (value.isJsonObject()) {
       JsonObject object = value.getAsJsonObject();
@@ -584,6 +584,11 @@ class ContractTest {
         StringBuilder joined = new StringBuilder();
         for (JsonElement part : object.getAsJsonArray("$concat")) joined.append(resolve(part, saved).getAsString());
         return new JsonPrimitive(joined.toString());
+      }
+      if (object.has("$withoutSuffix")) {
+        JsonObject marked = object.getAsJsonObject("$withoutSuffix");
+        String text = resolve(marked.get("value"), saved).getAsString(), suffix = marked.get("suffix").getAsString();
+        return new JsonPrimitive(text.endsWith(suffix) ? text.substring(0, text.length() - suffix.length()) : text);
       }
       if (object.has("$base64Repeat")) {
         JsonObject repeat = object.getAsJsonObject("$base64Repeat");

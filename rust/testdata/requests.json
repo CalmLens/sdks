@@ -2771,6 +2771,31 @@
     "operation": "cdn.signAssetUrl",
     "options": {
       "assetId": "asset-1",
+      "lens": "thumb"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/signed-asset-urls",
+      "query": {},
+      "body": {
+        "assetId": "asset-1",
+        "expiresIn": 900,
+        "resource": "rendered"
+      }
+    },
+    "response": {
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ/rendered",
+      "expiresAt": 1760000900000
+    },
+    "result": {
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ/rendered/@thumb",
+      "expiresAt": 1760000900000
+    }
+  },
+  {
+    "operation": "cdn.signAssetUrl",
+    "options": {
+      "assetId": "asset-1",
       "resource": "preview",
       "lens": "thumb",
       "transform": "width=320"
@@ -2832,11 +2857,12 @@
       "query": {},
       "body": {
         "assetId": "asset-1",
-        "expiresIn": 900
+        "expiresIn": 900,
+        "resource": "rendered"
       }
     },
     "response": {
-      "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ",
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ/rendered",
       "expiresAt": 1760000900000
     }
   },
@@ -97164,15 +97190,16 @@
       "query": {},
       "body": {
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "expiresIn": 900
+        "expiresIn": 900,
+        "resource": "rendered"
       }
     },
     "response": {
-      "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ",
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ/rendered",
       "expiresAt": 1760000900000
     },
     "result": {
-      "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ?viewerClaims=%7B%22region%22%3A%22GB%22%7D",
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ/rendered?viewerClaims=%7B%22region%22%3A%22GB%22%7D",
       "expiresAt": 1760000900000
     },
     "inputContract": {

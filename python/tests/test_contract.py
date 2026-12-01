@@ -911,9 +911,9 @@ def _present(capability: dict[str, Any]) -> bool:
         if name not in inspect.signature(get_asset_url).parameters:
             return False
         if name == "external_id":
-            return get_asset_url(external_id="post 1").endswith("/assets/project-1/ext:post%201")
+            return get_asset_url(external_id="post 1").endswith("/assets/project-1/ext:post%201/rendered")
         return get_asset_url(asset_id="asset-1", **{name: {"ageConfirmed": True}}).endswith(
-            "/asset-1?viewerClaims=%7B%22ageConfirmed%22%3Atrue%7D")
+            "/asset-1/rendered?viewerClaims=%7B%22ageConfirmed%22%3Atrue%7D")
     if kind == "mock-method":
         return callable(getattr(testing.MockCalmLensServerClient, name, None))
     if kind == "mock-option":
@@ -1220,12 +1220,16 @@ def _only_listed(actual: Any, wanted: Any) -> Any:
 
 
 def _resolve(value: Any, saved: dict[str, Any]) -> Any:
-    """Resolve ``$ref``, ``$concat`` and ``$base64Repeat`` values (see the README)."""
+    """Resolve ``$ref``, ``$concat``, ``$withoutSuffix`` and ``$base64Repeat`` values (see the README)."""
     if isinstance(value, dict) and "$ref" in value:
         name, _, path = value["$ref"].partition(".")
         return _at(saved[name], path) if path else saved[name]
     if isinstance(value, dict) and "$concat" in value:
         return "".join(str(_resolve(part, saved)) for part in value["$concat"])
+    if isinstance(value, dict) and "$withoutSuffix" in value:
+        spec = value["$withoutSuffix"]
+        text, suffix = str(_resolve(spec["value"], saved)), spec["suffix"]
+        return text[:-len(suffix)] if suffix and text.endswith(suffix) else text
     if isinstance(value, dict) and "$base64Repeat" in value:
         spec = value["$base64Repeat"]
         return base64.b64encode((spec["text"] * spec["count"]).encode("utf-8")).decode()

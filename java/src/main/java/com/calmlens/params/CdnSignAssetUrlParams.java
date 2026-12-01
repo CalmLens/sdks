@@ -44,7 +44,7 @@ public final class CdnSignAssetUrlParams extends ApiParams {
   /** @return the grant's lifetime in whole seconds, from 1 to 86400; 3600 when unset; empty when unset */
   public java.util.Optional<Long> getExpiresIn() { return java.util.Optional.ofNullable(expiresIn); }
 
-  /** @return the resource the URL is signed for and ends in (only a URL signed for {@code original} serves the exact upload); the signed asset URL itself when unset; empty when unset */
+  /** @return the resource the URL is signed for and ends in (only a URL signed for {@code original} serves the exact upload); {@code rendered} when unset; empty when unset */
   public java.util.Optional<CdnResource> getResource() { return java.util.Optional.ofNullable(resource); }
 
   /** @return a lens, for the {@code rendered} or {@code preview} resource; empty when unset */
@@ -94,7 +94,7 @@ public final class CdnSignAssetUrlParams extends ApiParams {
     public Builder setExpiresIn(@Nullable Long value) { this.expiresIn = value; return this; }
 
     /**
-     * @param value the resource the URL is signed for and ends in (only a URL signed for {@code original} serves the exact upload); the signed asset URL itself when unset; null unsets it
+     * @param value the resource the URL is signed for and ends in (only a URL signed for {@code original} serves the exact upload); {@code rendered} when unset; null unsets it
      * @return this builder
      */
     public Builder setResource(@Nullable CdnResource value) { this.resource = value; return this; }

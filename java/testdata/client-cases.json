@@ -9262,13 +9262,13 @@
       ]
     },
     {
-      "name": "cdn.signAssetUrl sends the default lifetime and no resource",
+      "name": "cdn.signAssetUrl sends the default lifetime and the rendered resource",
       "area": "options",
       "responses": [
         {
           "status": 200,
           "body": {
-            "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ",
+            "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ/rendered",
             "expiresAt": 1760000900000
           },
           "headers": {
@@ -9285,7 +9285,7 @@
           },
           "expect": {
             "result": {
-              "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ",
+              "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ/rendered",
               "expiresAt": 1760000900000
             }
           }
@@ -9310,7 +9310,8 @@
           },
           "body": {
             "assetId": "asset-1",
-            "expiresIn": 900
+            "expiresIn": 900,
+            "resource": "rendered"
           }
         }
       ]
@@ -13468,7 +13469,8 @@
           },
           "body": {
             "assetId": "asset-1",
-            "expiresIn": 900
+            "expiresIn": 900,
+            "resource": "rendered"
           }
         }
       ]

@@ -2915,7 +2915,7 @@
       "unit": "seconds",
       "description": "cdn.signAssetUrl's expiresIn when omitted (sent explicitly).",
       "observedBy": [
-        "cdn.signAssetUrl sends the default lifetime and no resource"
+        "cdn.signAssetUrl sends the default lifetime and the rendered resource"
       ]
     },
     {

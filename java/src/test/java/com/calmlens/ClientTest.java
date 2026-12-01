@@ -322,7 +322,7 @@ class ClientTest {
         () -> CalmLensServerClient.builder().apiKey("").projectId("project").build()).getCode());
     assertEquals(ErrorCodes.SDK_INVALID_CONFIG, assertThrows(ConfigurationException.class,
         () -> CalmLensServerClient.builder().apiKey("key").projectId("project").maxRetries(-1).build()).getCode());
-    assertEquals("https://cdn.calmlens.com/v1/assets/project-1/a%2Fb", client.cdn().getAssetUrl(CdnRequestParams.builder().setAssetId("a/b").build()));
+    assertEquals("https://cdn.calmlens.com/v1/assets/project-1/a%2Fb/rendered", client.cdn().getAssetUrl(CdnRequestParams.builder().setAssetId("a/b").build()));
   }
 
   @Test void multipartSizesAreRefusedBeforeSendingWithoutAStatus() {

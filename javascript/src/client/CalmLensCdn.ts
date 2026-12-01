@@ -84,41 +84,33 @@ export const viewerClaimsQuery = (claims: unknown): string => {
 };
 
 /**
- * Appends a resource, its `@lens` and transform selector, and the viewer claims to an asset URL
- * (public or signed). Without `resource` the URL stays the asset URL, which takes no selector.
+ * Appends a resource (`rendered` unless one is given), its `@lens` and transform selector, and the
+ * viewer claims to an asset URL (public or signed).
  */
 export const appendAssetLocation = (assetUrl: string, location: CdnAssetLocation): string => {
-  const { resource, lens, transform, viewerClaims } = location;
-  const selected = lens !== undefined || transform !== undefined;
-  let path = assetUrl;
-  if (resource === undefined) {
-    if (selected) throw invalidArgument("A lens or transform needs a resource, such as rendered");
-  } else {
-    if (typeof resource !== "string" || !Object.hasOwn(ASSET_RESOURCE_PATHS, resource)) {
-      throw invalidArgument(`resource must be one of ${CDN_RESOURCES.join(", ")}`);
-    }
-    if (UNSELECTABLE.has(resource) && selected) {
-      throw invalidArgument(`The ${resource} resource takes no lens or transform`);
-    }
-    path = `${assetUrl}/${ASSET_RESOURCE_PATHS[resource]}`;
-    const selector = transformSelector(transform);
-    const parts = [
-      ...(lens !== undefined ? [`@${encodePathSegment(lens, "Lens")}`] : []),
-      // Structured options are already path-safe: unreserved characters, escapes, `=`, `,`, `.`.
-      ...(selector ? [typeof transform === "string" ? encodeURI(selector) : selector] : []),
-    ];
-    if (parts.length) path = `${path}/${parts.join(",")}`;
+  const { resource = "rendered", lens, transform, viewerClaims } = location;
+  if (typeof resource !== "string" || !Object.hasOwn(ASSET_RESOURCE_PATHS, resource)) {
+    throw invalidArgument(`resource must be one of ${CDN_RESOURCES.join(", ")}`);
   }
-  return `${path}${viewerClaimsQuery(viewerClaims)}`;
+  if (UNSELECTABLE.has(resource) && (lens !== undefined || transform !== undefined)) {
+    throw invalidArgument(`The ${resource} resource takes no lens or transform`);
+  }
+  const selector = transformSelector(transform);
+  const parts = [
+    ...(lens !== undefined ? [`@${encodePathSegment(lens, "Lens")}`] : []),
+    // Structured options are already path-safe: unreserved characters, escapes, `=`, `,`, `.`.
+    ...(selector ? [typeof transform === "string" ? encodeURI(selector) : selector] : []),
+  ];
+  const path = `${assetUrl}/${ASSET_RESOURCE_PATHS[resource]}`;
+  return `${parts.length ? `${path}/${parts.join(",")}` : path}${viewerClaimsQuery(viewerClaims)}`;
 };
 
 /**
- * The lens, transform and viewer claims added to a URL the API signed for `location.resource`,
- * which already ends in that resource.
+ * The lens, transform and viewer claims added to a URL the API signed for `location.resource`
+ * (`rendered` unless one is given), which already ends in that resource.
  */
 export const appendSignedLocation = (signedUrl: string, location: CdnAssetLocation): string => {
-  const resourcePath =
-    location.resource === undefined ? "" : `/${ASSET_RESOURCE_PATHS[location.resource]}`;
+  const resourcePath = `/${ASSET_RESOURCE_PATHS[location.resource ?? "rendered"]}`;
   if (!signedUrl.endsWith(resourcePath)) {
     throw new CalmLensError(SDK_ERROR_CODES.INVALID_RESPONSE, {
       message: "The signed asset URL doesn't end in the resource it was signed for",
@@ -127,7 +119,7 @@ export const appendSignedLocation = (signedUrl: string, location: CdnAssetLocati
   return `${signedUrl}${appendAssetLocation("", location).slice(resourcePath.length)}`;
 };
 
-/** An asset's public URL beneath a CDN base URL, with any resource, selector and claims. */
+/** An asset's public resource URL beneath a CDN base URL, with any selector and claims. */
 export const buildAssetUrl = (
   cdnBaseUrl: string,
   projectId: unknown,

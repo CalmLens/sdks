@@ -47,9 +47,9 @@ class MockTest < Minitest::Test
     asset = mock.assets.classify(name: 'photo.png', content: { data: 'hello', type: 'image/png' }, processing_options: KEEP)
     signed = mock.cdn.sign_asset_url(asset_id: asset['id'], expires_in: 60)
     assert_equal now + 60_000, signed['expiresAt']
-    assert_equal 200, mock.fetch_cdn("#{signed['url']}/rendered").status
+    assert_equal 200, mock.fetch_cdn(signed['url']).status
     now += 60_000
-    expired = mock.fetch_cdn("#{signed['url']}/rendered")
+    expired = mock.fetch_cdn(signed['url'])
     assert_equal [403, 'signed-url/expired'], [expired.status, JSON.parse(expired.body)['code']]
     error = assert_raises(CalmLens::PermissionDeniedError) { mock.cdn.get_asset_info(signed['url']) }
     assert_equal 'signed-url/expired', error.code

@@ -11859,12 +11859,7 @@
           "operation": "mock.fetchCdn",
           "args": {
             "url": {
-              "$concat": [
-                {
-                  "$ref": "signed.url"
-                },
-                "/rendered"
-              ]
+              "$ref": "signed.url"
             }
           },
           "expect": {
@@ -11882,7 +11877,12 @@
             "url": {
               "$concat": [
                 {
-                  "$ref": "signed.url"
+                  "$withoutSuffix": {
+                    "value": {
+                      "$ref": "signed.url"
+                    },
+                    "suffix": "/rendered"
+                  }
                 },
                 "/preview/width=64"
               ]
@@ -11900,7 +11900,12 @@
             "url": {
               "$concat": [
                 {
-                  "$ref": "signed.url"
+                  "$withoutSuffix": {
+                    "value": {
+                      "$ref": "signed.url"
+                    },
+                    "suffix": "/rendered"
+                  }
                 },
                 "/original"
               ]
@@ -11919,7 +11924,12 @@
             "url": {
               "$concat": [
                 {
-                  "$ref": "signed.url"
+                  "$withoutSuffix": {
+                    "value": {
+                      "$ref": "signed.url"
+                    },
+                    "suffix": "/rendered"
+                  }
                 },
                 "ff/rendered"
               ]
@@ -12028,20 +12038,16 @@
           "args": {
             "assetId": {
               "$ref": "kept.id"
-            }
+            },
+            "resource": "original"
           },
-          "save": "keptUrl"
+          "save": "keptOriginal"
         },
         {
           "operation": "mock.fetchCdn",
           "args": {
             "url": {
-              "$concat": [
-                {
-                  "$ref": "keptUrl"
-                },
-                "/original"
-              ]
+              "$ref": "keptOriginal"
             }
           },
           "expect": {
@@ -12052,15 +12058,19 @@
           }
         },
         {
+          "operation": "cdn.getAssetUrl",
+          "args": {
+            "assetId": {
+              "$ref": "kept.id"
+            }
+          },
+          "save": "keptUrl"
+        },
+        {
           "operation": "mock.fetchCdn",
           "args": {
             "url": {
-              "$concat": [
-                {
-                  "$ref": "keptUrl"
-                },
-                "/rendered"
-              ]
+              "$ref": "keptUrl"
             }
           },
           "expect": {
@@ -12083,12 +12093,7 @@
           "operation": "mock.fetchCdn",
           "args": {
             "url": {
-              "$concat": [
-                {
-                  "$ref": "keptUrl"
-                },
-                "/rendered"
-              ]
+              "$ref": "keptUrl"
             }
           },
           "expect": {
@@ -12143,12 +12148,7 @@
           "operation": "mock.fetchCdn",
           "args": {
             "url": {
-              "$concat": [
-                {
-                  "$ref": "removedUrl"
-                },
-                "/rendered"
-              ]
+              "$ref": "removedUrl"
             }
           },
           "expect": {
@@ -12188,12 +12188,7 @@
           "operation": "mock.fetchCdn",
           "args": {
             "url": {
-              "$concat": [
-                {
-                  "$ref": "restrictedUrl"
-                },
-                "/rendered"
-              ]
+              "$ref": "restrictedUrl"
             }
           },
           "expect": {
@@ -12243,12 +12238,7 @@
           "operation": "mock.fetchCdn",
           "args": {
             "url": {
-              "$concat": [
-                {
-                  "$ref": "publicUrl"
-                },
-                "/rendered"
-              ]
+              "$ref": "publicUrl"
             }
           },
           "expect": {

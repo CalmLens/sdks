@@ -139,8 +139,8 @@ export default class CalmLensAppClient {
   get cdn() {
     return {
       /**
-       * Builds a public asset's CDN URL: the asset URL, or a resource URL when `resource` is
-       * given, with its lens or transform and the viewer claims. Private assets need a URL your
+       * Builds a public asset's CDN URL: the URL of `resource` (`rendered` unless one is given),
+       * with its lens or transform and the viewer claims. Private assets need a URL your
        * server signs with `cdn.signAssetUrl`. The project is the client's `projectId` unless the
        * call names one.
        */

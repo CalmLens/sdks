@@ -2942,55 +2942,49 @@ struct AssetLocation<'a> {
     viewer_claims: Option<&'a ViewerClaims>,
 }
 impl AssetLocation<'_> {
-    /// The asset URL (public or signed) with the location appended. Without a resource the URL
-    /// stays the asset URL, which takes no selector.
+    /// The resource, [`CdnResource::Rendered`] unless one is given.
+    fn resource(&self) -> &str {
+        self.resource.map_or("rendered", CdnResource::as_str)
+    }
+    /// The path the resource is served at beneath the asset URL.
+    fn resource_path(&self) -> Result<&'static str> {
+        let resource = self.resource();
+        CDN_RESOURCE_PATHS
+            .iter()
+            .find(|(name, _)| *name == resource)
+            .map(|(_, path)| *path)
+            .ok_or_else(|| {
+                let names: Vec<&str> = CDN_RESOURCE_PATHS.iter().map(|(name, _)| *name).collect();
+                invalid_argument(format!("Resource must be one of {}", names.join(", ")))
+            })
+    }
+    /// The asset URL (public or signed) with the location appended: the resource (`rendered`
+    /// unless one is given), its selector and the viewer claims.
     fn append(&self, asset_url: &str) -> Result<String> {
-        let selected = self.lens.is_some() || self.transform.is_some();
-        let mut url = asset_url.to_owned();
-        match self.resource {
-            None if selected => {
-                return Err(invalid_argument(
-                    "A lens or transform needs a resource, such as rendered",
-                ));
-            }
-            None => {}
-            Some(resource) => {
-                let resource = resource.as_str();
-                let Some((_, path)) = CDN_RESOURCE_PATHS
-                    .iter()
-                    .find(|(name, _)| *name == resource)
-                else {
-                    let names: Vec<&str> =
-                        CDN_RESOURCE_PATHS.iter().map(|(name, _)| *name).collect();
-                    return Err(invalid_argument(format!(
-                        "Resource must be one of {}",
-                        names.join(", ")
-                    )));
-                };
-                if !matches!(resource, "rendered" | "preview") && selected {
-                    return Err(invalid_argument(format!(
-                        "The {resource} resource takes no lens or transform"
-                    )));
-                }
-                url.push('/');
-                url.push_str(path);
-                let mut selector = Vec::new();
-                if let Some(lens) = self.lens {
-                    selector.push(format!("@{}", id(lens)?));
-                }
-                if let Some(value) = self.transform.filter(|value| !value.is_empty()) {
-                    selector.push(match value {
-                        CdnTransform::Selector(_) => encode_selector(&value.selector()?),
-                        // Already path-safe: unreserved characters, percent escapes, `=`, `,`
-                        // and `.`.
-                        CdnTransform::Options(_) => value.selector()?,
-                    });
-                }
-                if !selector.is_empty() {
-                    url.push('/');
-                    url.push_str(&selector.join(","));
-                }
-            }
+        let resource = self.resource();
+        let path = self.resource_path()?;
+        if !matches!(resource, "rendered" | "preview")
+            && (self.lens.is_some() || self.transform.is_some())
+        {
+            return Err(invalid_argument(format!(
+                "The {resource} resource takes no lens or transform"
+            )));
+        }
+        let mut url = format!("{asset_url}/{path}");
+        let mut selector = Vec::new();
+        if let Some(lens) = self.lens {
+            selector.push(format!("@{}", id(lens)?));
+        }
+        if let Some(value) = self.transform.filter(|value| !value.is_empty()) {
+            selector.push(match value {
+                CdnTransform::Selector(_) => encode_selector(&value.selector()?),
+                // Already path-safe: unreserved characters, percent escapes, `=`, `,` and `.`.
+                CdnTransform::Options(_) => value.selector()?,
+            });
+        }
+        if !selector.is_empty() {
+            url.push('/');
+            url.push_str(&selector.join(","));
         }
         url.push_str(&viewer_claims_query(self.viewer_claims)?);
         Ok(url)
@@ -3011,9 +3005,9 @@ impl CdnClient<'_> {
     fn project_segment(&self, project_id: Option<&str>) -> Result<String> {
         id(project_id.unwrap_or(&self.0.inner.config.project_id))
     }
-    /// Builds an asset's CDN URL without sending a request: the asset URL, which every resource
-    /// is a path beneath, or a resource URL when [`CdnRequest::resource`] is set, with its lens
-    /// or transform and the viewer claims. Use it for public assets; private ones need
+    /// Builds an asset's CDN URL without sending a request: the URL of [`CdnRequest::resource`]
+    /// ([`CdnResource::Rendered`] unless one is set) beneath the asset URL, with its lens or
+    /// transform and the viewer claims, ready to fetch. Use it for public assets; private ones need
     /// [`sign_asset_url`](Self::sign_asset_url). Only the rendered and preview resources take a
     /// lens or transform; the CDN refuses them on rendered PDFs, video and audio with
     /// `transform/invalid`. Viewer claims are assertions from your app; CalmLens doesn't
@@ -3034,8 +3028,8 @@ impl CdnClient<'_> {
     }
     /// Signs a private asset's URL on your server (`POST /projects/:projectId/signed-asset-urls`),
     /// so browsers and apps can load it without an API key until it expires (15 minutes by
-    /// default). With a `resource`, it is signed for that resource and ends in it; only a URL
-    /// signed for the original serves the exact upload, and any other serves every other resource
+    /// default). It is signed for `resource` ([`CdnResource::Rendered`] unless one is set) and
+    /// ends in it; only a URL signed for the original serves the exact upload, and any other serves every other resource
     /// beneath its grant. The options are checked before anything is sent. Not retried: it carries
     /// no `Idempotency-Key`.
     pub async fn sign_asset_url(&self, options: SignAssetUrlOptions) -> Result<SignedAssetUrl> {
@@ -3069,9 +3063,7 @@ impl CdnClient<'_> {
                 .unwrap_or(DEFAULT_SIGNED_URL_EXPIRES_IN)
                 .into(),
         );
-        if let Some(resource) = &options.resource {
-            body.insert("resource".into(), resource.as_str().into());
-        }
+        body.insert("resource".into(), location.resource().into());
         let path = format!("/projects/{project}/signed-asset-urls");
         let request = self
             .0
@@ -3085,16 +3077,7 @@ impl CdnClient<'_> {
             ));
         }
         // The API returns the URL ending in its resource; the selector and claims follow it.
-        let resource_path = options
-            .resource
-            .as_ref()
-            .and_then(|resource| {
-                CDN_RESOURCE_PATHS
-                    .iter()
-                    .find(|(name, _)| *name == resource.as_str())
-            })
-            .map(|(_, path)| format!("/{path}"))
-            .unwrap_or_default();
+        let resource_path = format!("/{}", location.resource_path()?);
         if !signed.url.ends_with(&resource_path) {
             return Err(Error::new(
                 ErrorCode::InvalidResponse,
@@ -3173,10 +3156,6 @@ impl CdnClient<'_> {
     /// its status. The resource defaults to [`CdnResource::Rendered`]. The body streams; it is
     /// not subject to the API call timeout.
     pub async fn serve(&self, options: CdnRequest) -> Result<CdnResponse> {
-        let options = CdnRequest {
-            resource: Some(options.resource.clone().unwrap_or(CdnResource::Rendered)),
-            ..options
-        };
         let url = self.get_asset_url(&options)?;
         let init = options.init.unwrap_or_default();
         let method = Method::from_bytes(init.method.as_deref().unwrap_or("GET").as_bytes())

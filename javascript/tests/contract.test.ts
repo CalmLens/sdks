@@ -93,7 +93,7 @@ describe("upload MIME types", () => {
 
 // ---- Shared mock behaviour scenarios ------------------------------------------------------
 // packages/sdk-contract/mockScenarios.ts writes them and every SDK's offline mock replays them.
-// The format (operations, `$ref`/`$concat`/`$base64Repeat` values, `repeat`, and the `result`,
+// The format (operations, `$ref`/`$concat`/`$withoutSuffix`/`$base64Repeat` values, `repeat`, and the `result`,
 // `sameAs`, `error` and `cdn` expectations) is described in packages/sdk-contract/README.md
 // under "Mock behaviour scenarios".
 type ScenarioStep = {
@@ -164,7 +164,7 @@ const at = (value: unknown, path: string): unknown =>
 const isMarker = (value: unknown, key: string): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value) && key in value;
 
-/** Resolves `$ref`, `$concat` and `$base64Repeat` values (see the README). */
+/** Resolves `$ref`, `$concat`, `$withoutSuffix` and `$base64Repeat` values (see the README). */
 const resolveRefs = (value: unknown, saved: Record<string, unknown>): unknown => {
   if (isMarker(value, "$ref")) {
     // `<save>` alone is the whole saved result.
@@ -173,6 +173,11 @@ const resolveRefs = (value: unknown, saved: Record<string, unknown>): unknown =>
   }
   if (isMarker(value, "$concat")) {
     return (value.$concat as unknown[]).map((part) => String(resolveRefs(part, saved))).join("");
+  }
+  if (isMarker(value, "$withoutSuffix")) {
+    const { value: marked, suffix } = value.$withoutSuffix as { value: unknown; suffix: string };
+    const text = String(resolveRefs(marked, saved));
+    return text.endsWith(suffix) ? text.slice(0, -suffix.length) : text;
   }
   if (isMarker(value, "$base64Repeat")) {
     const { text, count } = value.$base64Repeat as { text: string; count: number };
@@ -604,7 +609,7 @@ const present = async (capability: Capability): Promise<boolean> => {
         .endsWith(`/asset-1/${capability.path}`);
     case "cdn-option":
       return name === "externalId"
-        ? client.cdn.getAssetUrl({ externalId: "a/b" }).endsWith("/ext:a%2Fb")
+        ? client.cdn.getAssetUrl({ externalId: "a/b" }).endsWith("/ext:a%2Fb/rendered")
         : client.cdn
             .getAssetUrl({ assetId: "asset-1", [name]: { ageConfirmed: true } })
             .endsWith("?viewerClaims=%7B%22ageConfirmed%22%3Atrue%7D");

@@ -202,13 +202,13 @@
       "options": {
         "assetId": "asset-1"
       },
-      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered"
     },
     {
       "options": {
         "externalId": "post-1"
       },
-      "url": "https://cdn.calmlens.com/v1/assets/project-1/ext:post-1"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/ext:post-1/rendered"
     },
     {
       "options": {
@@ -239,7 +239,7 @@
           "region": "DE"
         }
       },
-      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1?viewerClaims=%7B%22region%22%3A%22DE%22%7D"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered?viewerClaims=%7B%22region%22%3A%22DE%22%7D"
     },
     {
       "options": {
@@ -355,7 +355,7 @@
         "assetId": "asset-1",
         "lens": "thumbnail"
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered/@thumbnail"
     },
     {
       "options": {
@@ -364,7 +364,7 @@
           "width": 10
         }
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered/width=10"
     },
     {
       "options": {

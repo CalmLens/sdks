@@ -384,13 +384,18 @@ describe("MockCalmLensServerClient", () => {
       content: { base64: pngBase64, type: "image/png" },
     });
 
+    // Without a resource, the URL is signed for the rendered file and serves it as it is.
     const signed = await client.cdn.signAssetUrl({ assetId: asset.id, expiresIn: 60 });
     expect(signed.url).toStartWith(`https://mock-cdn.test/v1/assets/${projectId}/sig_`);
+    expect(signed.url).toEndWith("/rendered");
     expect(signed.expiresAt).toBe(now + 60_000);
-    const rendered = await client.fetchCdn(`${signed.url}/rendered/@thumbnail`);
+    const rendered = await client.fetchCdn(signed.url);
     expect(rendered.status).toBe(200);
     expect(rendered.headers.get("content-type")).toBe("image/png");
-    expect((await client.fetchCdn(`${signed.url}/original`)).status).toBe(403);
+    expect((await client.fetchCdn(`${signed.url}/@thumbnail`)).status).toBe(200);
+    expect((await client.fetchCdn(signed.url.replace(/\/rendered$/, "/original"))).status).toBe(
+      403,
+    );
     // Only a URL signed for the original serves it, and each URL ends in its resource.
     const original = await client.cdn.signAssetUrl({ assetId: asset.id, resource: "original" });
     expect(original.url).toEndWith("/original");
@@ -414,7 +419,7 @@ describe("MockCalmLensServerClient", () => {
     expect(await unsigned.json()).toMatchObject({ code: "asset/not-found" });
 
     now += 60_000;
-    const expired = await client.fetchCdn(`${signed.url}/rendered`);
+    const expired = await client.fetchCdn(signed.url);
     expect(expired.status).toBe(403);
     expect(await expired.json()).toMatchObject({ code: "signed-url/expired" });
     await expect(client.cdn.getAssetInfo(signed.url)).rejects.toMatchObject({
@@ -1051,7 +1056,7 @@ describe("MockCalmLensServerClient", () => {
       timeoutMs: 5_000,
     });
     expect(client.cdn.getAssetUrl({ assetId: "a" })).toBe(
-      `https://cdn.test/v1/assets/${projectId}/a`,
+      `https://cdn.test/v1/assets/${projectId}/a/rendered`,
     );
     for (const invalid of [
       { apiKey: "" },

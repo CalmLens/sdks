@@ -80,12 +80,12 @@ func selectableCDNResource(resource CDNResource) bool {
 	return resource == ResourceRendered || resource == ResourcePreview
 }
 
-// CDNAssetURLOptions names an asset and, optionally, one of its resources. Name the asset by
-// exactly one of AssetID and ExternalID (the external ID it was uploaded with); ProjectID defaults
-// to the client's project.
+// CDNAssetURLOptions names an asset and one of its resources. Name the asset by exactly one of
+// AssetID and ExternalID (the external ID it was uploaded with); ProjectID defaults to the
+// client's project.
 //
-// Without a Resource, GetAssetURL returns the asset URL itself, which takes no lens or transform.
-// Resource is one of the Resource constants; only ResourceRendered and ResourcePreview take a
+// Resource is one of the Resource constants, ResourceRendered when empty; only ResourceRendered
+// and ResourcePreview take a
 // Lens, Transform or TransformOptions, applied in one pass, with transform options replacing the
 // lens's same-named options. Supply Transform (options such as "format=png,width=1024") or
 // TransformOptions (ImageTransformOptions, or any value that encodes as a JSON object with the
@@ -106,7 +106,7 @@ type CDNAssetURLOptions struct {
 }
 
 // CDNServeOptions fetches CDN content with an optional method and extra headers (such as
-// Range). The resource defaults to ResourceRendered.
+// Range). The resource defaults to ResourceRendered, as for GetAssetURL.
 type CDNServeOptions struct {
 	CDNAssetURLOptions
 	Method string
@@ -116,9 +116,9 @@ type CDNServeOptions struct {
 // SignAssetURLOptions signs a private asset's URL. Name the asset by exactly one of AssetID and
 // ExternalID; ProjectID defaults to the client's project. ExpiresIn is the lifetime in whole
 // seconds, from 1 to MaxSignedURLExpiresIn (0 for DefaultSignedURLExpiresIn). Resource is the
-// resource the URL is signed for, and it ends in it: only a URL signed for ResourceOriginal serves
-// the exact upload, and any other, or one without a Resource, serves every other resource beneath
-// its grant.
+// resource the URL is signed for (ResourceRendered when empty), and it ends in it: only a URL
+// signed for ResourceOriginal serves the exact upload, and any other serves every other resource
+// beneath its grant.
 //
 // Lens, Transform, TransformOptions and ViewerClaims aren't part of the grant: they are appended
 // to the signed URL exactly as GetAssetURL appends them (see CDNAssetURLOptions), and can be
@@ -136,7 +136,7 @@ type SignAssetURLOptions struct {
 	Params           `json:"-"`
 }
 
-// SignedAssetURL is a signed asset URL (or a resource URL beneath it) and its expiry in unix
+// SignedAssetURL is a signed resource URL beneath an asset URL and its expiry in unix
 // milliseconds.
 type SignedAssetURL struct {
 	responseJSON
@@ -252,45 +252,46 @@ type assetLocation struct {
 	claims           *ViewerClaims
 }
 
-// append adds the location to an asset URL, public or signed. Without a resource the URL stays
-// the asset URL, which takes no selector.
+// orRendered is the resource, ResourceRendered when empty.
+func orRendered(resource CDNResource) CDNResource {
+	if resource == "" {
+		return ResourceRendered
+	}
+	return resource
+}
+
+// append adds the location to an asset URL, public or signed: the resource (ResourceRendered
+// when empty), its selector and the viewer claims.
 func (l assetLocation) append(assetURL string) (string, error) {
-	selected := l.lens != "" || l.transform != "" || l.transformOptions != nil
-	endpoint := assetURL
-	if l.resource == "" {
-		if selected {
-			return "", invalid(CodeSDKInvalidArgument, "A lens or transform needs a resource, such as "+string(ResourceRendered))
-		}
-	} else {
-		path, ok := cdnResourcePaths[l.resource]
-		if !ok {
-			return "", invalid(CodeSDKInvalidArgument, "Resource must be one of "+joinResources(cdnResources))
-		}
-		if !selectableCDNResource(l.resource) && selected {
-			return "", invalid(CodeSDKInvalidArgument, "The "+string(l.resource)+" resource takes no lens or transform")
-		}
-		endpoint += "/" + path
-		transform, _, err := transformSelector(l.transform, l.transformOptions)
+	resource := orRendered(l.resource)
+	path, ok := cdnResourcePaths[resource]
+	if !ok {
+		return "", invalid(CodeSDKInvalidArgument, "Resource must be one of "+joinResources(cdnResources))
+	}
+	if !selectableCDNResource(resource) && (l.lens != "" || l.transform != "" || l.transformOptions != nil) {
+		return "", invalid(CodeSDKInvalidArgument, "The "+string(resource)+" resource takes no lens or transform")
+	}
+	endpoint := assetURL + "/" + path
+	transform, _, err := transformSelector(l.transform, l.transformOptions)
+	if err != nil {
+		return "", err
+	}
+	var selector []string
+	if l.lens != "" {
+		lens, err := segment(l.lens)
 		if err != nil {
 			return "", err
 		}
-		var selector []string
-		if l.lens != "" {
-			lens, err := segment(l.lens)
-			if err != nil {
-				return "", err
-			}
-			selector = append(selector, "@"+lens)
-		}
-		if l.transformOptions != nil {
-			// Serialized options are already path-safe: unreserved characters, escapes, "=", "," and ".".
-			selector = append(selector, transform)
-		} else if transform != "" {
-			selector = append(selector, transformPath(transform))
-		}
-		if len(selector) > 0 {
-			endpoint += "/" + strings.Join(selector, ",")
-		}
+		selector = append(selector, "@"+lens)
+	}
+	if l.transformOptions != nil {
+		// Serialized options are already path-safe: unreserved characters, escapes, "=", "," and ".".
+		selector = append(selector, transform)
+	} else if transform != "" {
+		selector = append(selector, transformPath(transform))
+	}
+	if len(selector) > 0 {
+		endpoint += "/" + strings.Join(selector, ",")
 	}
 	query, err := viewerClaimsQuery(l.claims)
 	if err != nil {
@@ -307,9 +308,9 @@ func (s *CDNService) projectSegment(projectID string) (string, error) {
 	return segment(projectID)
 }
 
-// GetAssetURL builds an asset's CDN URL without sending a request: the asset URL, which every
-// resource is a path beneath, or a resource URL when Resource is set, with its lens or transform
-// and the viewer claims. Use it for public assets; private ones need SignAssetURL. Viewer claims
+// GetAssetURL builds an asset's CDN URL without sending a request: the URL of Resource
+// (ResourceRendered when empty) beneath the asset URL, with its lens or transform and the viewer
+// claims, ready to fetch. Use it for public assets; private ones need SignAssetURL. Viewer claims
 // are assertions from your app; CalmLens doesn't verify them.
 func (s *CDNService) GetAssetURL(options CDNAssetURLOptions) (string, error) {
 	project, err := s.projectSegment(options.ProjectID)
@@ -325,8 +326,8 @@ func (s *CDNService) GetAssetURL(options CDNAssetURLOptions) (string, error) {
 }
 
 // SignAssetURL signs a private asset's URL on your server, so browsers and apps can load it
-// without an API key until it expires. With a Resource, it is signed for that resource and ends
-// in it; only a URL signed for ResourceOriginal serves the exact upload. The options are checked
+// without an API key until it expires. It is signed for Resource (ResourceRendered when empty)
+// and ends in it; only a URL signed for ResourceOriginal serves the exact upload. The options are checked
 // before anything is sent.
 func (s *CDNService) SignAssetURL(ctx context.Context, options SignAssetURLOptions) (*SignedAssetURL, error) {
 	ctx, paramsErr := withCall(ctx, "cdn.signAssetUrl", options.Params)
@@ -356,8 +357,8 @@ func (s *CDNService) SignAssetURL(ctx context.Context, options SignAssetURLOptio
 		AssetID    string      `json:"assetId,omitempty"`
 		ExternalID string      `json:"externalId,omitempty"`
 		ExpiresIn  int         `json:"expiresIn"`
-		Resource   CDNResource `json:"resource,omitempty"`
-	}{options.AssetID, options.ExternalID, expiresIn, options.Resource}
+		Resource   CDNResource `json:"resource"`
+	}{options.AssetID, options.ExternalID, expiresIn, orRendered(options.Resource)}
 	var signed SignedAssetURL
 	if err = s.c.request(ctx, "POST", "/projects/"+project+"/signed-asset-urls", nil, body, &signed); err != nil {
 		return nil, err
@@ -366,10 +367,7 @@ func (s *CDNService) SignAssetURL(ctx context.Context, options SignAssetURLOptio
 		return nil, &Error{Code: CodeSDKInvalidResponse, Message: "The API returned no signed asset URL"}
 	}
 	// The API returns the URL ending in its resource; the selector and claims follow it.
-	resourcePath := ""
-	if options.Resource != "" {
-		resourcePath = "/" + cdnResourcePaths[options.Resource]
-	}
+	resourcePath := "/" + cdnResourcePaths[orRendered(options.Resource)]
 	if !strings.HasSuffix(signed.URL, resourcePath) {
 		return nil, &Error{Code: CodeSDKInvalidResponse, Message: "The signed asset URL doesn't end in the resource it was signed for"}
 	}
@@ -459,11 +457,7 @@ func (s *CDNService) Serve(ctx context.Context, options CDNServeOptions) (*CDNRe
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
-	location := options.CDNAssetURLOptions
-	if location.Resource == "" {
-		location.Resource = ResourceRendered
-	}
-	endpoint, err := s.GetAssetURL(location)
+	endpoint, err := s.GetAssetURL(options.CDNAssetURLOptions)
 	if err != nil {
 		return nil, err
 	}

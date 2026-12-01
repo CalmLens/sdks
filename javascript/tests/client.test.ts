@@ -389,7 +389,7 @@ describe("lastResponse", () => {
   test("signAssetUrl keeps the signing response", async () => {
     const { fetchImpl } = recordingFetch(() =>
       Response.json(
-        { url: "https://cdn.example/a", expiresAt: 1 },
+        { url: "https://cdn.example/a/rendered", expiresAt: 1 },
         { headers: { "x-request-id": "req_sign" } },
       ),
     );

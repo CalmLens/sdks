@@ -1387,7 +1387,8 @@ const (
 	// ResourceOriginal is the asset's original file. It takes no Lens, Transform or TransformOptions.
 	ResourceOriginal CDNResource = "original"
 	// ResourceRendered is the asset's displayable file (an image in the best format
-	// the client accepts, a PDF, or browser-safe video or audio). It takes a Lens, Transform or
+	// the client accepts, a PDF, or browser-safe video or audio), and the resource asset URLs
+	// default to. It takes a Lens, Transform or
 	// TransformOptions only when it is an image; the CDN refuses them otherwise with
 	// transform/invalid.
 	ResourceRendered CDNResource = "rendered"

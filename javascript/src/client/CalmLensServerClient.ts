@@ -423,10 +423,10 @@ export default class CalmLensServerClient {
   get cdn() {
     return {
       /**
-       * Builds an asset's CDN URL without a request: the asset URL, which every resource is a path
-       * beneath, or a resource URL when `resource` is given, with its lens or transform and the
-       * viewer claims. Use it for public assets; private ones need `cdn.signAssetUrl`. Viewer
-       * claims are assertions from your app; CalmLens doesn't verify them.
+       * Builds an asset's CDN URL without a request: the URL of `resource` (`rendered` unless one
+       * is given) beneath the asset URL, with its lens or transform and the viewer claims, ready to
+       * fetch. Use it for public assets; private ones need `cdn.signAssetUrl`. Viewer claims are
+       * assertions from your app; CalmLens doesn't verify them.
        */
       getAssetUrl: (urlOptions: CdnAssetUrlOptions): string => {
         const { projectId, ...options } = checked("cdn.getAssetUrl", urlOptions);
@@ -439,9 +439,9 @@ export default class CalmLensServerClient {
 
       /**
        * Signs a private asset's URL on your server, so browsers and apps can load it without an API
-       * key until it expires. With `resource`, it is signed for that resource and ends in it; only a
-       * URL signed for `original` serves the exact uploaded file, and any other serves every other
-       * resource beneath its grant. Lenses, transforms and viewer claims are appended as
+       * key until it expires. It is signed for `resource` (`rendered` unless one is given) and ends
+       * in it; only a URL signed for `original` serves the exact uploaded file, and any other serves
+       * every other resource beneath its grant. Lenses, transforms and viewer claims are appended as
        * `getAssetUrl` appends them and aren't part of the signature.
        */
       signAssetUrl: async (
@@ -461,7 +461,7 @@ export default class CalmLensServerClient {
             body: {
               ...(assetId !== undefined ? { assetId } : { externalId }),
               expiresIn: expiresIn ?? DEFAULT_SIGNED_URL_EXPIRES_IN,
-              ...(location.resource !== undefined ? { resource: location.resource } : {}),
+              resource: location.resource ?? "rendered",
             },
           },
         );
@@ -499,11 +499,11 @@ export default class CalmLensServerClient {
         options: CdnServeOptions,
         requestOptions?: RequestOptions,
       ): Promise<CdnResponse> => {
-        const { init, resource = "rendered", ...urlOptions } = checked("cdn.serve", options);
+        const { init, ...urlOptions } = checked("cdn.serve", options);
         const connection = this.#connection.forCall("cdn.serve", requestOptions);
         if (requestOptions?.extraBody)
           throw invalidArgument("cdn.serve sends no body: extraBody can't apply");
-        const url = this.cdn.getAssetUrl({ ...urlOptions, resource } as CdnAssetUrlOptions);
+        const url = this.cdn.getAssetUrl(urlOptions as CdnAssetUrlOptions);
         const extraQuery = requestOptions?.extraQuery && stringifyQuery(requestOptions.extraQuery);
         const method = (init?.method?.toUpperCase() ?? "GET") as TransportRequest["method"];
         const { response } = await connection.transport.send(

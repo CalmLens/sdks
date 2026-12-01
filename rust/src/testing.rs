@@ -721,7 +721,7 @@ impl MockServerClient {
         self.client.clone()
     }
     /// Fetches a CDN URL as a browser would, with a GET and without the API key: a signed asset
-    /// URL from `cdn().sign_asset_url` (with a resource appended), or a public one from
+    /// URL from `cdn().sign_asset_url`, or a public one from
     /// `cdn().get_asset_url`. A private asset's plain URL answers `asset/not-found`, whatever the
     /// asset's state, including its placeholder and info. The request is recorded like any other, and the response is returned
     /// whatever its status.

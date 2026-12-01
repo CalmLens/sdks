@@ -1809,25 +1809,19 @@ def _asset_segment(options: Mapping[str, Any]) -> str:
 
 
 def _append_asset_location(asset_url: str, options: Mapping[str, Any]) -> str:
-    """Append a resource, its ``@lens`` and transform selector, and the viewer claims to an asset URL
-    (public or signed). Without a resource the URL stays the asset URL, which takes no selector."""
-    resource, lens, transform = options.get("resource"), options.get("lens"), options.get("transform")
-    selected = lens is not None or transform is not None
-    url = asset_url
-    if resource is None:
-        if selected:
-            raise _invalid("A lens or transform needs a resource, such as rendered")
-    else:
-        if not isinstance(resource, str) or resource not in _CDN_RESOURCE_PATHS:
-            raise _invalid("resource must be one of " + ", ".join(CDN_RESOURCES))
-        if resource not in _SELECTABLE_CDN_RESOURCES and selected:
-            raise _invalid(f"The {resource} resource takes no lens or transform")
-        url += "/" + _CDN_RESOURCE_PATHS[resource]
-        selector = [] if lens is None else ["@" + _id(lens, "lens")]
-        if _has_transform(transform):
-            selector.append(_transform_path(transform))
-        if selector:
-            url += "/" + ",".join(selector)
+    """Append a resource (``rendered`` unless one is given), its ``@lens`` and transform selector,
+    and the viewer claims to an asset URL (public or signed)."""
+    resource, lens, transform = options.get("resource", "rendered"), options.get("lens"), options.get("transform")
+    if not isinstance(resource, str) or resource not in _CDN_RESOURCE_PATHS:
+        raise _invalid("resource must be one of " + ", ".join(CDN_RESOURCES))
+    if resource not in _SELECTABLE_CDN_RESOURCES and (lens is not None or transform is not None):
+        raise _invalid(f"The {resource} resource takes no lens or transform")
+    url = asset_url + "/" + _CDN_RESOURCE_PATHS[resource]
+    selector = [] if lens is None else ["@" + _id(lens, "lens")]
+    if _has_transform(transform):
+        selector.append(_transform_path(transform))
+    if selector:
+        url += "/" + ",".join(selector)
     return url + _viewer_claims_query(options.get("viewerClaims"))
 
 
@@ -2746,9 +2740,9 @@ class CDN:
                       asset_id: str = _UNSET, external_id: str = _UNSET, resource: CdnResource = _UNSET,
                       lens: str = _UNSET, transform: CdnTransform = _UNSET,
                       viewer_claims: ViewerClaims = _UNSET, options: RequestOptions | None = None) -> str:
-        """An asset's CDN URL, built without a request: the asset URL, which every resource is a
-        path beneath, or a resource's URL when ``resource`` is given, with its lens or transform and
-        the viewer claims.
+        """An asset's CDN URL, built without a request: the URL of ``resource`` (``rendered`` unless
+        one is given) beneath the asset URL, with its lens or transform and the viewer claims,
+        ready to fetch.
 
         Name the asset by exactly one of ``asset_id`` and ``external_id``; ``project_id`` defaults
         to the client's. Use it for public assets: private ones need :meth:`sign_asset_url`.
@@ -2776,8 +2770,8 @@ class CDN:
         """Sign a private asset's URL, so browsers and apps can load it without an API key until it
         expires (``expires_in`` seconds, 1 to 86400, default 900).
 
-        With ``resource``, the URL is signed for that resource and ends in it. Only a URL signed for
-        ``original`` serves the exact uploaded file; any other serves every other resource beneath
+        The URL is signed for ``resource`` (``rendered`` unless one is given) and ends in it. Only a
+        URL signed for ``original`` serves the exact uploaded file; any other serves every other resource beneath
         its grant. The lens, transform and viewer claims are appended as :meth:`get_asset_url`
         appends them and are not part of the signature."""
         merged = _merge("cdn.signAssetUrl", project_id=project_id, asset_id=asset_id,
@@ -2794,12 +2788,12 @@ class CDN:
         asset = {"assetId": merged["assetId"]} if "assetId" in merged else {"externalId": merged["externalId"]}
         signed = self._c._request("POST", f"/projects/{project}/signed-asset-urls",
                                   body={**asset, "expiresIn": int(expires),
-                                        **({"resource": merged["resource"]} if "resource" in merged else {})})
+                                        "resource": merged.get("resource", "rendered")})
         if not isinstance(signed, dict) or not isinstance(signed.get("url"), str) or not signed["url"] \
                 or isinstance(signed.get("expiresAt"), bool) or not isinstance(signed.get("expiresAt"), int):
             raise _error(error_codes.SDK_INVALID_RESPONSE, "The API returned no signed asset URL")
         # The API returns the URL ending in its resource; the selector and claims follow it.
-        resource_path = f"/{_CDN_RESOURCE_PATHS[merged['resource']]}" if "resource" in merged else ""
+        resource_path = f"/{_CDN_RESOURCE_PATHS[merged.get('resource', 'rendered')]}"
         if not signed["url"].endswith(resource_path):
             raise _error(error_codes.SDK_INVALID_RESPONSE,
                          "The signed asset URL doesn't end in the resource it was signed for")
@@ -2872,7 +2866,7 @@ class CDN:
         if method not in ("GET", "HEAD"):
             raise _invalid("init.method must be GET or HEAD")
         extra = {k: _header_value(k, v) for k, v in (settings.get("headers") or {}).items() if k.lower() != "x-api-key"}
-        url = self._asset_url({"resource": "rendered", **{k: v for k, v in merged.items() if k != "init"}})
+        url = self._asset_url({k: v for k, v in merged.items() if k != "init"})
         headers = self._c._headers(extra, api=False)
         deadline = _DEADLINE.get()
         attempt = 0
