@@ -27,7 +27,13 @@ describe("one-request upload size limits", () => {
       // A stream can't be split into parts, so it goes in one request.
       { type: "image/png", data: new ReadableStream(), sizeInBytes: 10 * MIB + 1 },
       { type: "video/mp4", data: new ReadableStream(), sizeInBytes: 50 * MIB + 1 },
-      { type: "application/pdf", data: new ReadableStream(), sizeInBytes: 5000 * MIB + 1 },
+      { type: "application/pdf", data: new ReadableStream(), sizeInBytes: 2000 * MIB + 1 },
+      {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        data: new ReadableStream(),
+        sizeInBytes: 50 * MIB + 1,
+      },
+      { type: "text/plain", data: new ReadableStream(), sizeInBytes: 5000 * MIB + 1 },
     ];
     for (const content of uploads) {
       const error = await client(sent)
@@ -38,6 +44,42 @@ describe("one-request upload size limits", () => {
       });
     }
     expect(sent).toEqual([]);
+  });
+
+  test("refuse a document over its limit when sent in parts", async () => {
+    const sent: string[] = [];
+    for (const [type, limit] of [
+      ["application/pdf", 2000 * MIB],
+      ["application/vnd.ms-excel", 50 * MIB],
+    ] as const) {
+      const error = await client(sent)
+        .assets.create({
+          name: "big",
+          part: { type, uint8Array: new Uint8Array(8), partNumber: 1, isFinal: false },
+          totalSizeInBytes: limit + 1,
+        } as never)
+        .catch((error: unknown) => error);
+      expect(error, type).toMatchObject({
+        code: PUBLIC_ERROR_CODES.UPLOAD_TOO_LARGE.getId(),
+        details: { limitBytes: limit },
+      });
+    }
+    expect(sent).toEqual([]);
+  });
+
+  test("send documents and other files at their limits", async () => {
+    const sent: string[] = [];
+    for (const [type, sizeInBytes] of [
+      ["application/pdf; charset=binary", 2000 * MIB],
+      ["application/vnd.oasis.opendocument.text", 50 * MIB],
+      ["text/plain", 50 * MIB + 1],
+    ] as const) {
+      await client(sent).assets.create({
+        name: "doc",
+        content: { type, data: new ReadableStream(), sizeInBytes },
+      } as never);
+    }
+    expect(sent).toHaveLength(3);
   });
 
   test("send content at the limit", async () => {

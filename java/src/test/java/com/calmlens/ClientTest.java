@@ -346,7 +346,8 @@ class ClientTest {
   @Test void oversizedOneRequestUploadsAreRefusedBeforeSending() {
     CalmLensServerClient client = client(request -> fail("A refused upload made an HTTP request"));
     long mib = 1024 * 1024;
-    Map<String, Long> sizes = Map.of("image/png", 10 * mib + 1, "video/mp4", 50 * mib + 1, "application/pdf", 5000 * mib + 1);
+    Map<String, Long> sizes = Map.of("image/png", 10 * mib + 1, "video/mp4", 50 * mib + 1, "application/pdf", 2000 * mib + 1,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 50 * mib + 1, "text/plain", 5000 * mib + 1);
     sizes.forEach((type, size) -> {
       // The stream is never read: its declared size is refused first.
       CalmLensException error = assertThrows(CalmLensException.class, () -> client.assets().create(AssetCreateParams.builder().setName("big")
@@ -354,6 +355,26 @@ class ClientTest {
       assertEquals(ErrorCodes.UPLOAD_TOO_LARGE, error.getCode(), type);
       assertEquals(Map.of("limitBytes", size - 1, "source", "plan"), error.getDetails(), type);
     });
+  }
+
+  @Test void documentTotalsOverTheirLimitsAreRefusedBeforeTheFirstPart() {
+    List<Transport.Request> sent = new ArrayList<>();
+    CalmLensServerClient client = client(request -> {
+      sent.add(request);
+      return json(asset("doc", "processing", "pending"));
+    });
+    int mib = 1024 * 1024;
+    java.util.function.BiFunction<String, Long, AssetCreateParams> firstPart = (type, total) -> AssetCreateParams.builder().setName("doc")
+        .setPart(Content.bytes(new byte[5 * mib], type).withPartNumber(1).withIsFinal(false)).setTotalSizeInBytes(total).build();
+    Map.of("application/pdf", 2000L * mib, "application/vnd.ms-excel", 50L * mib).forEach((type, limit) -> {
+      CalmLensException error = assertThrows(CalmLensException.class, () -> client.assets().create(firstPart.apply(type, limit + 1)), type);
+      assertEquals(ErrorCodes.UPLOAD_TOO_LARGE, error.getCode(), type);
+      assertEquals(Map.of("limitBytes", limit, "source", "plan"), error.getDetails(), type);
+    });
+    assertEquals(0, sent.size());
+    Map.of("Application/PDF; charset=binary", 2000L * mib, "application/vnd.oasis.opendocument.text", 50L * mib, "text/plain", 50L * mib + 1)
+        .forEach((type, total) -> client.assets().create(firstPart.apply(type, total)));
+    assertEquals(3, sent.size());
   }
 
   private static String url(CalmLensServerClient client, ImageTransformOptions transform) {

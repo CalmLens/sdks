@@ -828,7 +828,9 @@ func TestOversizedOneRequestUploadsAreRefusedBeforeSending(t *testing.T) {
 	}{
 		{"image/png", 10*1024*1024 + 1},
 		{"video/mp4", 50*1024*1024 + 1},
-		{"application/pdf", 5000*1024*1024 + 1},
+		{"application/pdf", 2000*1024*1024 + 1},
+		{"application/vnd.openxmlformats-officedocument.wordprocessingml.document", 50*1024*1024 + 1},
+		{"text/plain", 5000*1024*1024 + 1},
 	}
 	for _, tc := range cases {
 		size := tc.size
@@ -849,6 +851,41 @@ func TestOversizedOneRequestUploadsAreRefusedBeforeSending(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(h.calls) != 1 {
+		t.Fatal("not sent", len(h.calls))
+	}
+}
+
+// A document's limit holds however it is sent: a declared total over it is refused before the
+// first part, and one at it (or another file's over 50 MiB) is started.
+func TestDocumentUploadsAreLimitedInParts(t *testing.T) {
+	c, h := setup(t)
+	ctx := context.Background()
+	const mib = 1024 * 1024
+	for _, tc := range []struct {
+		mime  string
+		limit int64
+	}{{"application/pdf", 2000 * mib}, {"application/vnd.ms-excel", 50 * mib}} {
+		total := tc.limit + 1
+		_, err := c.Assets.Create(ctx, SubmitAssetOptions{Name: "big", Part: &Content{Type: tc.mime, Bytes: make([]byte, 5*mib)}, TotalSizeInBytes: &total})
+		var refused *Error
+		if !errors.As(err, &refused) || refused.Code != CodeUploadTooLarge || refused.Details["limitBytes"] != tc.limit {
+			t.Fatal(tc.mime, err)
+		}
+	}
+	if len(h.calls) != 0 {
+		t.Fatal("sent", len(h.calls))
+	}
+	h.result = JSON{"id": "a", "upload": JSON{"status": "completed"}, "classification": JSON{"status": "processing", "moderation": JSON{"decision": nil}}}
+	for _, tc := range []struct {
+		mime  string
+		total int64
+	}{{"Application/PDF; charset=binary", 2000 * mib}, {"application/vnd.oasis.opendocument.text", 50 * mib}, {"text/plain", 50*mib + 1}} {
+		total := tc.total
+		if _, err := c.Assets.Create(ctx, SubmitAssetOptions{Name: "doc", Part: &Content{Type: tc.mime, Bytes: make([]byte, 5*mib)}, TotalSizeInBytes: &total}); err != nil {
+			t.Fatal(tc.mime, err)
+		}
+	}
+	if len(h.calls) != 3 {
 		t.Fatal("not sent", len(h.calls))
 	}
 }

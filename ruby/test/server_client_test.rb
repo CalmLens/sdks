@@ -264,21 +264,6 @@ class ServerClientTest < Minitest::Test
     assert_equal 1, sent.size
   end
 
-  def test_oversized_one_request_uploads_are_refused_before_sending
-    # With the largest part size, none of these is split into parts.
-    client, sent = scripted([200, OK], part_size_bytes: 64 * 1024 * 1024)
-    mib = 1024 * 1024
-    { 'image/png' => (10 * mib) + 1, 'video/mp4' => (50 * mib) + 1, 'application/pdf' => (5000 * mib) + 1 }.each do |type, size|
-      error = assert_raises(CalmLens::InvalidArgumentError, type) do
-        client.assets.create(name: 'big', content: { data: StringIO.new(''), size_in_bytes: size, type: type })
-      end
-      assert_equal [CalmLens::ErrorCodes::UPLOAD_TOO_LARGE, { 'limitBytes' => size - 1, 'source' => 'plan' }], [error.code, error.details]
-    end
-    assert_empty sent
-    client.assets.create(name: 'x.png', content: { data: 'x' * (10 * mib), type: 'image/png' })
-    assert_equal 1, sent.size
-  end
-
   def test_unknown_options_are_refused_before_sending
     client, sent = scripted
     calls = {

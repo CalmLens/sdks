@@ -8,6 +8,7 @@ use CalmLens\Internal\CallDeadline;
 use CalmLens\Internal\Session;
 use CalmLens\Internal\UploadBody;
 use CalmLens\Internal\UploadForm;
+use CalmLens\Internal\UploadMimeTypes;
 use CalmLens\Internal\Values;
 use CalmLens\Model\Asset;
 use CalmLens\Model\AssetBatch;
@@ -63,6 +64,12 @@ final class Assets extends Resource
     public const MAX_DIRECT_IMAGE_BYTES = 10 * 1024 * 1024;
     public const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
     public const MAX_FILE_BYTES = 5000 * 1024 * 1024;
+    /**
+     * The largest PDF and other document (Word, spreadsheet, presentation, OpenDocument or RTF)
+     * uploaded, in bytes, however it is sent.
+     */
+    public const MAX_PDF_BYTES = 2000 * 1024 * 1024;
+    public const MAX_OTHER_DOCUMENT_BYTES = 50 * 1024 * 1024;
     /**
      * The largest audio or video uploaded in parts, in bytes. The API holds free uploads, made
      * before billing is set up, to `MAX_MEDIA_BYTES` itself.
@@ -632,11 +639,14 @@ final class Assets extends Resource
      * Refuses content whose known size is over the API's limit for its type, before any of it is
      * sent. In one request, images can be up to 10 MiB (larger ones are uploaded in parts), audio
      * and video up to 50 MiB and other files up to 5,000 MiB. Sent in parts (`$inParts`), audio and
-     * video can be up to 2 GiB. Images in parts are checked apart.
+     * video can be up to 2 GiB. However it is sent, a PDF can be up to 2,000 MiB and another document
+     * up to 50 MiB. `$mime` is normalized. Images in parts are checked apart.
      */
     private static function checkSize(string $mime, ?int $size, bool $inParts): void
     {
         [$limit, $message] = match (true) {
+            $mime === 'application/pdf' => [self::MAX_PDF_BYTES, 'PDFs can be at most 2,000 MiB'],
+            in_array($mime, UploadMimeTypes::DOCUMENTS, true) => [self::MAX_OTHER_DOCUMENT_BYTES, 'Documents other than PDFs can be at most 50 MiB'],
             str_starts_with($mime, 'image/') => [self::MAX_DIRECT_IMAGE_BYTES, 'Images uploaded in one request can be at most 10 MiB; upload larger images in parts'],
             str_starts_with($mime, 'audio/'), str_starts_with($mime, 'video/') => [
                 $inParts ? self::MAX_LONG_MEDIA_BYTES : self::MAX_MEDIA_BYTES,

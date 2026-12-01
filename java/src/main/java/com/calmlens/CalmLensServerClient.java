@@ -1605,14 +1605,23 @@ public final class CalmLensServerClient implements AutoCloseable {
    * Refuses, before anything is sent, content whose known size is over the API's limit for its
    * type. In one request, images can be up to 10 MiB (larger ones are uploaded in parts), audio and
    * video up to 50 MiB and other files up to 5,000 MiB. Sent in parts ({@code inParts}), audio and
-   * video can be up to 2 GiB; the API holds free uploads, made before billing is set up, to 50 MiB
-   * itself. Images in parts are checked apart. A stream of unknown length is left to the API.
+   * video can be up to 2 GiB. However it is sent, a PDF can be up to 2,000 MiB and another document
+   * (Word, spreadsheet, presentation, OpenDocument or RTF) up to 50 MiB. The API holds free uploads,
+   * made before billing is set up, to 50 MiB itself. {@code mime} is normalized
+   * ({@link #normalizeUploadMimeType}). Images in parts are checked apart. A stream of unknown
+   * length is left to the API.
    */
   private void checkUploadSize(long size, String mime, boolean inParts) {
     if (deferUploadChecks || size < 0) return;
     long limit;
     String message;
-    if (mime.startsWith("image/")) {
+    if (mime.equals("application/pdf")) {
+      limit = 2000L * 1024 * 1024;
+      message = "PDFs can be at most 2,000 MiB";
+    } else if (UploadMimeTypes.DOCUMENTS.contains(mime)) {
+      limit = 50L * 1024 * 1024;
+      message = "Documents other than PDFs can be at most 50 MiB";
+    } else if (mime.startsWith("image/")) {
       limit = 10L * 1024 * 1024;
       message = "Images uploaded in one request can be at most 10 MiB; upload larger images in parts";
     } else if (mime.startsWith("audio/") || mime.startsWith("video/")) {
@@ -1725,7 +1734,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     checkMimeType(type);
     Transport.Body body = payload(content, encoded, multipart);
     boolean text = encoded.has("plainText") && !encoded.get("plainText").isJsonNull();
-    String mime = type.strip().toLowerCase(Locale.ROOT);
+    String mime = normalizeUploadMimeType(type);
     // Content the client can read again is sent in parts when it is larger than one part.
     boolean split = !multipart && !text && body.replayable() && body.length() > partSizeBytes;
     if (split) {

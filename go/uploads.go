@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -86,25 +87,32 @@ func partSize(content Content, size *int64) error {
 
 // The API's upload limits: in one request, images up to 10 MiB (larger ones are uploaded in
 // parts), audio and video up to 50 MiB and other files up to 5,000 MiB. Sent in parts, images
-// can be up to 20 MiB and audio and video up to 2 GiB; the API holds free uploads, made before billing is set up, to 50 MiB
-// itself.
+// can be up to 20 MiB and audio and video up to 2 GiB. However they are sent, PDFs can be up to
+// 2,000 MiB and other documents (Word, spreadsheets, presentations, OpenDocument and RTF) up to
+// 50 MiB. The API holds free uploads, made before billing is set up, to 50 MiB itself.
 const (
 	maxDirectImageBytes    = 10 * 1024 * 1024
 	maxMultipartImageBytes = 20 * 1024 * 1024
 	maxMediaBytes          = 50 * 1024 * 1024
 	maxLongMediaBytes      = 2 * 1024 * 1024 * 1024
 	maxFileBytes           = 5000 * 1024 * 1024
+	maxPDFBytes            = 2000 * 1024 * 1024
+	maxOtherDocumentBytes  = 50 * 1024 * 1024
 )
 
 // uploadSize refuses content whose known size is over the API's limit for its type, before any
-// of it is sent: inParts selects the limits for content sent in parts. Images in parts are
-// checked by imageSize.
+// of it is sent: inParts selects the limits for content sent in parts. mime is normalized
+// (normalizeUploadMimeType). Images in parts are checked by imageSize.
 func uploadSize(mime string, size *int64, inParts bool) error {
 	if size == nil {
 		return nil
 	}
 	limit, message := int64(maxFileBytes), "Files can be at most 5,000 MiB"
 	switch {
+	case mime == "application/pdf":
+		limit, message = maxPDFBytes, "PDFs can be at most 2,000 MiB"
+	case slices.Contains(uploadMimeDocuments, mime):
+		limit, message = maxOtherDocumentBytes, "Documents other than PDFs can be at most 50 MiB"
 	case strings.HasPrefix(mime, "image/"):
 		limit, message = maxDirectImageBytes, "Images uploaded in one request can be at most 10 MiB; upload larger images in parts"
 	case strings.HasPrefix(mime, "audio/") || strings.HasPrefix(mime, "video/"):

@@ -40,7 +40,9 @@ final class ClientTest extends TestCase
         $mock = new MockTransport();
         $client = $mock->client();
         $mib = 1024 * 1024;
-        foreach (['image/png' => 10 * $mib, 'video/mp4' => 50 * $mib, 'application/pdf' => 5000 * $mib] as $type => $limit) {
+        $limits = ['image/png' => 10 * $mib, 'video/mp4' => 50 * $mib, 'application/pdf' => 2000 * $mib,
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 50 * $mib, 'text/plain' => 5000 * $mib];
+        foreach ($limits as $type => $limit) {
             // A one-shot stream goes in one request; an image the client can read again goes in parts.
             $stream = new \GuzzleHttp\Psr7\NoSeekStream(Utils::streamFor(fopen('php://memory', 'r')));
             $error = $this->error(ErrorCodes::UPLOAD_TOO_LARGE, fn () => $client->assets->create(['name' => 'big', 'content' => ['type' => $type, 'data' => $stream, 'sizeInBytes' => $limit + 1]]));
@@ -51,6 +53,26 @@ final class ClientTest extends TestCase
         $client->assets->create(['name' => 'x.png', 'content' => ['type' => 'image/png', 'sizeInBytes' => 10 * $mib,
             'data' => new \GuzzleHttp\Psr7\NoSeekStream(Utils::streamFor(str_repeat('x', 10 * $mib)))]]);
         self::assertCount(1, $mock->requests());
+    }
+
+    public function testDocumentTotalsOverTheirLimitsAreRefusedBeforeTheFirstPart(): void
+    {
+        $mock = new MockTransport();
+        $client = $mock->client();
+        $mib = 1024 * 1024;
+        $firstPart = fn (string $type, int $total) => $client->assets->create(['name' => 'doc',
+            'part' => ['type' => $type, 'data' => str_repeat('x', 5 * $mib)], 'totalSizeInBytes' => $total]);
+        foreach (['application/pdf' => 2000 * $mib, 'application/vnd.ms-excel' => 50 * $mib] as $type => $limit) {
+            $error = $this->error(ErrorCodes::UPLOAD_TOO_LARGE, fn () => $firstPart($type, $limit + 1));
+            self::assertSame(['limitBytes' => $limit, 'source' => 'plan'], $error->details, $type);
+        }
+        self::assertSame([], $mock->requests());
+        foreach (['Application/PDF; charset=binary' => 2000 * $mib, 'application/vnd.oasis.opendocument.text' => 50 * $mib,
+            'text/plain' => 50 * $mib + 1] as $type => $total) {
+            $mock->enqueueJson(self::ASSET);
+            $firstPart($type, $total);
+        }
+        self::assertCount(3, $mock->requests());
     }
 
     public function testUnknownOptionsAreRefusedBeforeSending(): void

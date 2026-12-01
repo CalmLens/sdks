@@ -207,8 +207,15 @@ const MAX_IMAGE_UPLOAD_BYTES = /* @__PURE__ */ (() => 20971520)();
 const MAX_DIRECT_IMAGE_UPLOAD_BYTES = /* @__PURE__ */ (() => 10485760)();
 const MAX_NON_IMAGE_UPLOAD_MB = 5e3;
 const MAX_NON_IMAGE_UPLOAD_BYTES = /* @__PURE__ */ (() => MAX_NON_IMAGE_UPLOAD_MB * 1024 * 1024)();
+/** PDFs: read in ranges of pages past `LONG_DOCUMENT_MIN_BYTES`, below the 4 GiB PDFium reads by range. */
+const MAX_PDF_UPLOAD_BYTES = /* @__PURE__ */ (() => 2097152e3)();
+/**
+* Documents other than PDFs (Word, spreadsheets, presentations, OpenDocument and the formats
+* LibreOffice converts): read whole, as the document processor reads at most this much.
+*/
+const MAX_OTHER_DOCUMENT_UPLOAD_BYTES = /* @__PURE__ */ (() => 52428800)();
 const MIN_MULTIPART_UPLOAD_PART_BYTES = /* @__PURE__ */ (() => 5242880)();
 const normalizeUploadMimeType = (mimeType) => mimeType.toLowerCase().split(";")[0]?.trim() || mimeType.toLowerCase().trim();
 const getRejectedUploadMimeTypeError = (mimeType) => `${normalizeUploadMimeType(mimeType)} is not a valid upload file type. Uploads must use a concrete file MIME type that CalmLens can store and process, such as image/png, image/jpeg, application/pdf, or text/plain.`;
 const DOMAIN = "calmlens.com";
-export { MIN_MULTIPART_UPLOAD_PART_BYTES as a, MAX_NON_IMAGE_UPLOAD_BYTES as i, MAX_DIRECT_IMAGE_UPLOAD_BYTES as n, getRejectedUploadMimeTypeError as o, MAX_IMAGE_UPLOAD_BYTES as r, normalizeUploadMimeType as s, DOMAIN as t };
+export { MAX_OTHER_DOCUMENT_UPLOAD_BYTES as a, getRejectedUploadMimeTypeError as c, MAX_NON_IMAGE_UPLOAD_BYTES as i, normalizeUploadMimeType as l, MAX_DIRECT_IMAGE_UPLOAD_BYTES as n, MAX_PDF_UPLOAD_BYTES as o, MAX_IMAGE_UPLOAD_BYTES as r, MIN_MULTIPART_UPLOAD_PART_BYTES as s, DOMAIN as t };

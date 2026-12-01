@@ -215,7 +215,9 @@ class ClientTests(ClientTestCase):
 
     def test_oversized_one_request_uploads_are_refused_before_sending(self):
         mib = 1024 * 1024
-        for mime, limit in [("image/png", 10 * mib), ("video/mp4", 50 * mib), ("application/pdf", 5000 * mib)]:
+        for mime, limit in [("image/png", 10 * mib), ("video/mp4", 50 * mib), ("application/pdf", 2000 * mib),
+                            ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", 50 * mib),
+                            ("text/plain", 5000 * mib)]:
             size = limit + 1
             # A stream that can't be read again goes in one request; its declared size is refused first.
             content = {"data": Unseekable(b""), "sizeInBytes": size, "type": mime}
@@ -227,6 +229,20 @@ class ClientTests(ClientTestCase):
         self.client.assets.create(name="x.png", content={"data": Unseekable(b"x" * 10 * mib), "sizeInBytes": 10 * mib,
                                                           "type": "image/png"})
         self.assertEqual(len(self.calls), 1)
+
+    def test_documents_over_their_limits_are_refused_in_parts_and_started_at_them(self):
+        mib = 1024 * 1024
+        for mime, limit in [("application/pdf", 2000 * mib), ("application/vnd.ms-excel", 50 * mib)]:
+            part = {"data": b"x" * 8, "type": mime}
+            with self.subTest(mime=mime), self.assertRaises(CalmLensInvalidArgumentError) as raised:
+                self.client.assets.create(name="big", part=part, total_size_in_bytes=limit + 1)
+            self.assertEqual((raised.exception.code, raised.exception.details),
+                             (error_codes.UPLOAD_TOO_LARGE, {"limitBytes": limit, "source": "plan"}))
+        self.assertEqual(self.calls, [])
+        for mime, total in [("Application/PDF; charset=binary", 2000 * mib),
+                            ("application/vnd.oasis.opendocument.text", 50 * mib), ("text/plain", 50 * mib + 1)]:
+            self.client.assets.create(name="doc", part={"data": b"x" * 5 * mib, "type": mime}, total_size_in_bytes=total)
+        self.assertEqual(len(self.calls), 3)
 
     def test_unknown_option_keys_are_refused_before_sending(self):
         calls = [

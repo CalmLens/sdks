@@ -701,7 +701,12 @@ async fn oversized_one_request_uploads_are_refused_before_the_transport() {
     for (mime, limit) in [
         ("image/png", 10 * MIB),
         ("video/mp4", 50 * MIB),
-        ("application/pdf", 5000 * MIB),
+        ("application/pdf", 2000 * MIB),
+        (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            50 * MIB,
+        ),
+        ("text/plain", 5000 * MIB),
     ] {
         let size = limit + 1;
         // The reader is never read: its declared size is refused first.
@@ -730,6 +735,51 @@ async fn oversized_one_request_uploads_are_refused_before_the_transport() {
         );
     }
     assert!(mock.requests().is_empty());
+}
+
+/// A document's limit holds however it is sent: a declared total over it is refused before the
+/// first part, and one at it (or another file's over 50 MiB) is started.
+#[tokio::test]
+async fn document_totals_over_their_limits_are_refused_before_the_transport() {
+    const MIB: u64 = 1024 * 1024;
+    let mock = MockServerClient::new().unwrap();
+    let first_part = |mime: &str, total: u64| {
+        SubmitAsset::multipart(
+            "doc",
+            Content::bytes(vec![0; 5 * MIB as usize], mime).part(1, false),
+        )
+        .total_size_in_bytes(total)
+    };
+    for (mime, limit) in [
+        ("application/pdf", 2000 * MIB),
+        ("application/vnd.ms-excel", 50 * MIB),
+    ] {
+        let error = mock
+            .assets()
+            .create(first_part(mime, limit + 1))
+            .await
+            .unwrap_err();
+        assert_eq!(*error.code(), ErrorCode::UploadTooLarge, "{mime}");
+        assert_eq!(
+            error.details().get("limitBytes"),
+            Some(&json!(limit)),
+            "{mime}"
+        );
+    }
+    assert!(mock.requests().is_empty());
+    for (mime, total) in [
+        ("Application/PDF; charset=binary", 2000 * MIB),
+        ("application/vnd.oasis.opendocument.text", 50 * MIB),
+        ("text/plain", 50 * MIB + 1),
+    ] {
+        mock.enqueue(200, json!({"id": "doc"}));
+        let sent = mock.assets().create(first_part(mime, total)).await;
+        assert!(
+            !matches!(&sent, Err(error) if *error.code() == ErrorCode::UploadTooLarge),
+            "{mime}: {sent:?}"
+        );
+    }
+    assert_eq!(mock.requests().len(), 3);
 }
 
 /// `get_asset_info` reads `{url}/info` without the API key, keeping only the viewer claims of the

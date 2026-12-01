@@ -11,6 +11,9 @@ import {
   MAX_DIRECT_IMAGE_UPLOAD_BYTES,
   MAX_IMAGE_UPLOAD_BYTES,
   MAX_NON_IMAGE_UPLOAD_BYTES,
+  MAX_OTHER_DOCUMENT_UPLOAD_BYTES,
+  MAX_PDF_UPLOAD_BYTES,
+  normalizeUploadMimeType,
 } from "../contract/SharedConstants.js";
 import { CalmLensError, invalidArgument, SDK_ERROR_CODES } from "./CalmLensError";
 import { API_ERROR_CODES } from "./CalmLensErrorCodes";
@@ -30,6 +33,7 @@ import type {
   UploadedAsset,
   UploadPresetSubmitAssetOptions,
 } from "./CalmLensTypes";
+import { UPLOAD_MIME_DOCUMENTS } from "./CalmLensUploadMimeTypes";
 import { isAcceptedUploadMimeType, randomUuid, stringifyQuery } from "./CalmLensUtils";
 
 // Requests, uploads and response checks that `CalmLensServerClient` and `CalmLensAppClient`
@@ -254,23 +258,30 @@ export const assertDeclaredPayloadSize = (
  * Refuses content whose known size is over the API's limit for its type, so nothing is sent and
  * an oversized file fails at once instead of after its upload. In one request, images can be up
  * to 10 MiB (larger ones are uploaded in parts), audio and video up to 50 MiB and other files up
- * to 5,000 MiB. Sent in parts (`inParts`), audio and video can be up to 2 GiB; the API holds free
- * uploads, made before billing is set up, to 50 MiB itself. Images in parts are checked apart.
+ * to 5,000 MiB. Sent in parts (`inParts`), audio and video can be up to 2 GiB. However it is sent,
+ * a PDF can be up to 2,000 MiB and another document (Word, spreadsheet, presentation, OpenDocument
+ * or RTF) up to 50 MiB. The API holds free uploads, made before billing is set up, to 50 MiB
+ * itself. Images in parts are checked apart.
  */
 const assertUploadSize = (type: string, size: number | undefined, inParts: boolean) => {
   if (size === undefined) return;
-  const mime = type.toLowerCase();
-  const [limit, message] = mime.startsWith("image/")
-    ? [
-        MAX_DIRECT_IMAGE_UPLOAD_BYTES,
-        "Images uploaded in one request can be at most 10 MiB; upload larger images in parts",
-      ]
-    : mime.startsWith("audio/") || mime.startsWith("video/")
-      ? [
-          inParts ? MAX_LONG_MEDIA_UPLOAD_BYTES : MAX_MEDIA_UPLOAD_BYTES,
-          "Audio and video files can be at most 50 MiB in one request, or 2 GiB in parts",
-        ]
-      : [MAX_NON_IMAGE_UPLOAD_BYTES, "Files can be at most 5,000 MiB"];
+  const mime = normalizeUploadMimeType(type);
+  const [limit, message] =
+    mime === "application/pdf"
+      ? [MAX_PDF_UPLOAD_BYTES, "PDFs can be at most 2,000 MiB"]
+      : UPLOAD_MIME_DOCUMENTS.includes(mime)
+        ? [MAX_OTHER_DOCUMENT_UPLOAD_BYTES, "Documents other than PDFs can be at most 50 MiB"]
+        : mime.startsWith("image/")
+          ? [
+              MAX_DIRECT_IMAGE_UPLOAD_BYTES,
+              "Images uploaded in one request can be at most 10 MiB; upload larger images in parts",
+            ]
+          : mime.startsWith("audio/") || mime.startsWith("video/")
+            ? [
+                inParts ? MAX_LONG_MEDIA_UPLOAD_BYTES : MAX_MEDIA_UPLOAD_BYTES,
+                "Audio and video files can be at most 50 MiB in one request, or 2 GiB in parts",
+              ]
+            : [MAX_NON_IMAGE_UPLOAD_BYTES, "Files can be at most 5,000 MiB"];
   if (size > limit) {
     throw new CalmLensError(API_ERROR_CODES.UPLOAD_TOO_LARGE, {
       message,

@@ -36,7 +36,8 @@ from urllib.request import getproxies, proxy_bypass
 from . import error_codes
 from ._option_keys import NULLABLE_OPTION_KEYS
 from ._transform_schema import TRANSFORM_OPTIONS_SCHEMA
-from ._upload_mime_types import UPLOAD_MIME_PREFIXES, UPLOAD_MIME_REJECTED, UPLOAD_MIME_SUFFIXES, UPLOAD_MIME_TYPES
+from ._upload_mime_types import (UPLOAD_MIME_DOCUMENTS, UPLOAD_MIME_PREFIXES, UPLOAD_MIME_REJECTED, UPLOAD_MIME_SUFFIXES,
+                                 UPLOAD_MIME_TYPES)
 from ._version import __version__
 from .errors import (CalmLensAPIError, CalmLensCancelledError, CalmLensConfigurationError, CalmLensConnectionError, CalmLensError,
                      CalmLensInvalidArgumentError, CalmLensInvalidResponseError, CalmLensTimeoutError, _error,
@@ -1116,11 +1117,17 @@ def _upload_size(mime: str, size: int | None, in_parts: bool = False) -> None:
     """Refuse content whose known size is over the API's limit for its type, before any of it is
     sent. In one request, images can be up to 10 MiB (larger ones are uploaded in parts), audio and
     video up to 50 MiB and other files up to 5,000 MiB. Sent in parts (``in_parts``), audio and video
-    can be up to 2 GiB; the API holds free uploads, made before billing is set up, to 50 MiB itself.
-    Images in parts are checked by ``_image_size``."""
+    can be up to 2 GiB. However it is sent, a PDF can be up to 2,000 MiB and another document (Word,
+    spreadsheet, presentation, OpenDocument or RTF) up to 50 MiB. The API holds free uploads, made
+    before billing is set up, to 50 MiB itself. Images in parts are checked by ``_image_size``.
+    ``mime`` is normalized (``_normalize_upload_mime_type``)."""
     if size is None:
         return
-    if mime.startswith("image/"):
+    if mime == "application/pdf":
+        limit, message = 2000 * 1024 * 1024, "PDFs can be at most 2,000 MiB"
+    elif mime in UPLOAD_MIME_DOCUMENTS:
+        limit, message = 50 * 1024 * 1024, "Documents other than PDFs can be at most 50 MiB"
+    elif mime.startswith("image/"):
         limit, message = 10 * 1024 * 1024, "Images uploaded in one request can be at most 10 MiB; upload larger images in parts"
     elif mime.startswith(("audio/", "video/")):
         limit = (2 * 1024 if in_parts else 50) * 1024 * 1024

@@ -1454,11 +1454,20 @@ fn check_image_size(size: Option<u64>, _is_final: bool) -> Result<()> {
 /// Refuses content whose known size is over the API's limit for its type, before it is sent. In
 /// one request, images can be up to 10 MiB (larger ones are uploaded in parts), audio and video up
 /// to 50 MiB and other files up to 5,000 MiB. Sent in parts (`in_parts`), audio and video can be
-/// up to 2 GiB; the API holds free uploads, made before billing is set up, to 50 MiB itself.
-/// Images in parts are checked by `check_image_size`.
+/// up to 2 GiB. However it is sent, a PDF can be up to 2,000 MiB and another document (Word,
+/// spreadsheet, presentation, OpenDocument or RTF) up to 50 MiB. The API holds free uploads, made
+/// before billing is set up, to 50 MiB itself. `mime` is normalized
+/// (`normalize_upload_mime_type`); images in parts are checked by `check_image_size`.
 fn check_upload_size(mime: &str, size: Option<u64>, in_parts: bool) -> Result<()> {
     let Some(size) = size else { return Ok(()) };
-    let (limit, message) = if mime.starts_with("image/") {
+    let (limit, message) = if mime == "application/pdf" {
+        (2000 * 1024 * 1024, "PDFs can be at most 2,000 MiB")
+    } else if crate::upload_mime_types::UPLOAD_MIME_DOCUMENTS.contains(&mime) {
+        (
+            50 * 1024 * 1024,
+            "Documents other than PDFs can be at most 50 MiB",
+        )
+    } else if mime.starts_with("image/") {
         (
             10 * 1024 * 1024,
             "Images uploaded in one request can be at most 10 MiB; upload larger images in parts",

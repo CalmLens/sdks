@@ -27,6 +27,10 @@ module CalmLens
     MAX_DIRECT_IMAGE_BYTES = 10 * 1024 * 1024
     MAX_MEDIA_BYTES = 50 * 1024 * 1024
     MAX_FILE_BYTES = 5000 * 1024 * 1024
+    # However they are sent, PDFs can be up to 2,000 MiB and other documents (Word, spreadsheets,
+    # presentations, OpenDocument and RTF) up to 50 MiB.
+    MAX_PDF_BYTES = 2000 * 1024 * 1024
+    MAX_OTHER_DOCUMENT_BYTES = 50 * 1024 * 1024
     # Audio and video sent in parts can be up to 2 GiB; the API holds free uploads, made before
     # billing is set up, to MAX_MEDIA_BYTES itself.
     MAX_LONG_MEDIA_BYTES = 2 * 1024 * 1024 * 1024
@@ -546,12 +550,16 @@ module CalmLens
     end
 
     # Refuses content whose known size is over the API's limit for its type, before any of it is
-    # sent: `in_parts` selects the limits for content sent in parts. Images in parts are checked by
-    # {#check_image_size}.
+    # sent: `in_parts` selects the limits for content sent in parts. `mime` is normalized
+    # ({#check_mime}). Images in parts are checked by {#check_image_size}.
     def check_upload_size(mime, size, in_parts: false)
       return if size.nil?
 
-      limit, message = if mime.start_with?('image/')
+      limit, message = if mime == 'application/pdf'
+                         [MAX_PDF_BYTES, 'PDFs can be at most 2,000 MiB']
+                       elsif Internal::UPLOAD_MIME_DOCUMENTS.include?(mime)
+                         [MAX_OTHER_DOCUMENT_BYTES, 'Documents other than PDFs can be at most 50 MiB']
+                       elsif mime.start_with?('image/')
                          [MAX_DIRECT_IMAGE_BYTES, 'Images uploaded in one request can be at most 10 MiB; upload larger images in parts']
                        elsif mime.start_with?('audio/', 'video/')
                          [in_parts ? MAX_LONG_MEDIA_BYTES : MAX_MEDIA_BYTES,
