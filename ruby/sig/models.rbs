@@ -45,7 +45,7 @@ module CalmLens
     def note: () -> String?
     def created_at: () -> Integer
   end
-  class AssetSearchResult < Model
+  class AssetSearchResult < ItemList[AssetSearchResult::Item]
     def query: () -> String
     def items: () -> Array[AssetSearchResult::Item]
     def semantic_status: () -> ("disabled" | "ready" | "indexing" | "unavailable")

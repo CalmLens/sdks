@@ -94,14 +94,19 @@ module CalmLens
     def hash: () -> Integer
   end
 
-  # One page of a list; enumerating it yields this page's items.
-  class Page[T] < Model
+  # A result holding a list of items; enumerating it yields them.
+  class ItemList[T] < Model
     include Enumerable[T]
-    def initialize: (Hash[String, untyped] values, ?fetch: (^(String cursor) -> Page[T])?, ?cursor: String?,
-                     ?last_response: LastResponse?) -> void
     def each: () { (T) -> void } -> self
             | () -> Enumerator[T, self]
     def empty?: () -> bool
+    private def items_list: () -> Array[T]
+  end
+
+  # One page of a list; enumerating it yields this page's items.
+  class Page[T] < ItemList[T]
+    def initialize: (Hash[String, untyped] values, ?fetch: (^(String cursor) -> Page[T])?, ?cursor: String?,
+                     ?last_response: LastResponse?) -> void
     def next_page?: () -> bool
     def next_page: () -> self
     def each_page: () { (self) -> void } -> nil
