@@ -119,8 +119,8 @@ module CalmLens
   type sort = String
 
   type asset_search_mode = "keyword" | "semantic" | "hybrid"
-  type asset_search_match_field = "name" | "id" | "externalId" | "description" | "tags" | "type" | "content.format" |
-                                  "content.extension" | "classification.moderation.decision" | "visual" | "transcript"
+  type asset_search_match_field = "name" | "id" | "externalId" | "tags" | "type" | "content.format" | "content.extension" |
+                                  "content.extractedText" | "classification.moderation.decision" | "visual" | "transcript"
 
   type asset_batch_operation = "delete" | "remove-content"
   # Whether the viewer an asset URL's claims describe can see the content now.

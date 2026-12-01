@@ -188,7 +188,6 @@ type Asset struct {
 	UploadPresetID *string        `json:"uploadPresetId"`
 	CreatedAt      int64          `json:"createdAt"`
 	UpdatedAt      *int64         `json:"updatedAt"`
-	Description    *string        `json:"description"`
 	ExternalID     *string        `json:"externalId"`
 	ExternalURL    *string        `json:"externalUrl"`
 	Metadata       []MetadataItem `json:"metadata"`
@@ -1261,7 +1260,6 @@ type SubmitAssetOptions struct {
 	Content           *Content           `json:"-"`
 	Part              *Content           `json:"-"`
 	URL               string             `json:"url,omitempty"`
-	Description       *string            `json:"description,omitempty"`
 	ProcessingOptions *ProcessingOptions `json:"processingOptions,omitempty"`
 	// Visibility is VisibilityPrivate (the default) or VisibilityPublic.
 	Visibility Visibility     `json:"visibility,omitempty"`
@@ -1294,11 +1292,10 @@ type SubmitAssetOptions struct {
 
 // UpdateAssetOptions changes an asset. Fields left unset are unchanged: a nil Name keeps
 // the name, and a zero Patch keeps its field. Use Set(value) to change a field and
-// Null[T]() to clear it, such as Description: calmlens.Null[string]().
+// Null[T]() to clear it, such as ExternalID: calmlens.Null[string]().
 type UpdateAssetOptions struct {
 	AssetID     string                `json:"assetId"`
 	Name        *string               `json:"name"`
-	Description Patch[string]         `json:"description"`
 	ExternalID  Patch[string]         `json:"externalId"`
 	ExternalURL Patch[string]         `json:"externalUrl"`
 	Metadata    Patch[[]MetadataItem] `json:"metadata"`
@@ -1314,7 +1311,6 @@ func (o UpdateAssetOptions) MarshalJSON() ([]byte, error) {
 	if o.Name != nil {
 		body["name"] = *o.Name
 	}
-	o.Description.put(body, "description")
 	o.ExternalID.put(body, "externalId")
 	o.ExternalURL.put(body, "externalUrl")
 	o.Metadata.put(body, "metadata")
@@ -1837,9 +1833,8 @@ func Ptr[T any](value T) *T { return &value }
 
 // ClassifyTextOptions moderates plain text. Name defaults to "text".
 type ClassifyTextOptions struct {
-	Text        string
-	Name        string
-	Description *string
+	Text string
+	Name string
 	// Visibility works as in SubmitAssetOptions.
 	Visibility        Visibility
 	ProcessingOptions *ProcessingOptions
@@ -1885,12 +1880,12 @@ const (
 	MatchedFieldName             MatchedField = "name"
 	MatchedFieldID               MatchedField = "id"
 	MatchedFieldExternalID       MatchedField = "externalId"
-	MatchedFieldDescription      MatchedField = "description"
 	MatchedFieldTags             MatchedField = "tags"
 	MatchedFieldType             MatchedField = "type"
 	MatchedFieldContentFormat    MatchedField = "content.format"
 	MatchedFieldContentExtension MatchedField = "content.extension"
 	MatchedFieldModerationStatus MatchedField = "classification.moderation.decision"
+	MatchedFieldExtractedText    MatchedField = "content.extractedText"
 	MatchedFieldVisual           MatchedField = "visual"
 	MatchedFieldTranscript       MatchedField = "transcript"
 )

@@ -50,11 +50,6 @@ export const MOCK_ASSET_FILTER_FIELDS: Readonly<
     nullable: false,
     operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
   },
-  description: {
-    kind: "text",
-    nullable: true,
-    operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
-  },
   externalId: {
     kind: "text",
     nullable: true,

@@ -1,12 +1,12 @@
 import { n as HashListEntry, t as HashList } from "./HashList-B-tYWgXP.js";
-import "./Asset-Ch9_SVPz.js";
+import "./Asset-DfS21cLD.js";
 import "./AssetPayload-BpPkhqVM.js";
 import { r as TypedEvent } from "./Event-Cx9Ngz5W.js";
 import { t as Folder } from "./Folder-D1CVstEY.js";
 import { s as EventType } from "./EventCatalog-MX99pMSP.js";
 import "./Lens-CLZcyVve.js";
 import { t as CursorPage } from "./Page-Bwn9Pb4k.js";
-import { i as PUBLIC_UPLOAD_PRESET_SCHEMA } from "./ProjectConfiguration-C-I7IqYb.js";
+import { i as PUBLIC_UPLOAD_PRESET_SCHEMA } from "./ProjectConfiguration-BQFp7aVi.js";
 import "./RequestInfo-CxeNqYP8.js";
 import * as zod from "zod";
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{
@@ -4083,7 +4083,6 @@ declare const PATCH_LENS_BODY_SCHEMA: zod.ZodObject<{
 type PatchLensBody = zod.infer<typeof PATCH_LENS_BODY_SCHEMA>;
 declare const PATCH_ASSET_BODY_SCHEMA: zod.ZodObject<{
   name: zod.ZodOptional<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
-  description: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>>;
   externalId: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>>;
   externalUrl: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
   metadata: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodObject<{

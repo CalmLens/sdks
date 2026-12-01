@@ -315,7 +315,7 @@ _CONTEXT_MAX_ITEM_CHARACTERS = 2_000
 _INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision"}
 _BOOL_QUERY = {"wait", "isFinal"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
-_UPLOAD_OPTION_KEYS = ("name", "description", "processingOptions", "visibility", "metadata", "tags", "authorId",
+_UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
                        "context", "externalId", "externalUrl", "folderId", "uploadPresetId")
 _MIB = 1024 * 1024
 
@@ -2139,7 +2139,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         asset: dict[str, Any] = {
             "id": self.create_id("asset"), "projectId": self.project_id, "parentId": None, "parentPages": [],
             "folderId": options.get("folderId"), "uploadPresetId": options.get("uploadPresetId"),
-            "createdAt": now, "updatedAt": now, "name": options.get("name"), "description": options.get("description"),
+            "createdAt": now, "updatedAt": now, "name": options.get("name"),
             "externalId": external_id, "externalUrl": options.get("url", options.get("externalUrl")), "type": kind,
             "metadata": options.get("metadata") or [], "authorId": options.get("authorId"),
             # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
@@ -2320,6 +2320,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
         text = data.decode("utf-8", "replace") if data else (
             extracted["content"] if isinstance(extracted, Mapping) and extracted.get("type") == "string" else "")
         return text.strip()[:_CONTEXT_MAX_ITEM_CHARACTERS]
+
+    def _retained_text(self, asset: Mapping[str, Any]) -> str:
+        """The text CalmLens keeps for an asset while its content is stored: a text upload's bytes,
+        or its extracted text (such as OCR); empty once the content is gone or was never kept."""
+        if asset["content"]["status"] != "stored":
+            return ""
+        data = self._stored_bytes(asset) if asset["type"] == "plaintext-document" else None
+        extracted = asset["content"].get("extractedText")
+        return data.decode("utf-8", "replace") if data else (
+            extracted["content"] if isinstance(extracted, Mapping) and extracted.get("type") == "string" else "")
 
     def _stored_bytes(self, asset: Mapping[str, Any]) -> bytes | None:
         """An asset's stored content, its parts in order, or ``None`` once it is removed."""
@@ -3042,11 +3052,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             content = asset.get("content") or {}
             fields = {
                 "name": asset.get("name"), "id": asset.get("id"), "externalId": asset.get("externalId"),
-                "description": asset.get("description"), "tags": " ".join(asset.get("tags") or []),
+                "tags": " ".join(asset.get("tags") or []),
                 "type": asset.get("type"), "content.format": content.get("format"),
                 "content.extension": content.get("extension"),
                 # The API searches the stored moderation status, which is ``pending`` until a decision.
                 "classification.moderation.decision": asset["classification"]["moderation"].get("decision") or "pending",
+                "content.extractedText": self._retained_text(asset),
             }
             values = {name: str(value or "").lower() for name, value in fields.items()}
             if not all(any(token in value for value in values.values()) for token in tokens):

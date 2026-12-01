@@ -169,15 +169,15 @@ class ServerClientTest < Minitest::Test
     end
   end
 
-  # Upload fields such as earlier posts, author IDs and descriptions never reach the URL, which
+  # Upload fields such as earlier posts and author IDs never reach the URL, which
   # proxies and servers log: text sends them in its JSON body, a file in its upload form.
-  PRIVATE_FIELDS = { description: 'Private description', author_id: 'pupil-7',
+  PRIVATE_FIELDS = { author_id: 'pupil-7',
                      context: { items: [{ asset_id: 'asset_pupil8' }] } }.freeze
 
   def refute_private_fields_in_url(url)
     query = URI.decode_www_form(URI(url).query.to_s).to_h
     assert_empty query.keys & CalmLens::Assets::UPLOAD_OPTION_KEYS, url
-    ['Private description', 'pupil-7', 'asset_pupil8'].each do |value|
+    %w[pupil-7 asset_pupil8].each do |value|
       refute_includes URI.decode_www_form_component(url), value
     end
   end
@@ -188,8 +188,7 @@ class ServerClientTest < Minitest::Test
     refute_private_fields_in_url(sent.first.url)
     assert_equal({ 'wait' => 'true' }, URI.decode_www_form(URI(sent.first.url).query).to_h)
     body = JSON.parse(sent.first.body)
-    assert_equal ['Private description', 'pupil-7', [{ 'assetId' => 'asset_pupil8' }]],
-                 [body['description'], body['authorId'], body.dig('context', 'items')]
+    assert_equal ['pupil-7', [{ 'assetId' => 'asset_pupil8' }]], [body['authorId'], body.dig('context', 'items')]
   end
 
   def test_a_file_upload_sends_its_fields_in_the_form_not_the_url
@@ -198,8 +197,8 @@ class ServerClientTest < Minitest::Test
                          **PRIVATE_FIELDS)
     refute_private_fields_in_url(sent.first.url)
     options, file = form_of(sent.first)
-    assert_equal ['photo.png', 'Private description', 'pupil-7', %w[catalogue backpacks], 'hello'],
-                 [options['name'], options['description'], options['authorId'], options['tags'], file]
+    assert_equal ['photo.png', 'pupil-7', %w[catalogue backpacks], 'hello'],
+                 [options['name'], options['authorId'], options['tags'], file]
     assert_equal [{ 'assetId' => 'asset_pupil8' }], options.dig('context', 'items')
   end
 

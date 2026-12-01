@@ -20,8 +20,8 @@ including the text and images it finds there, before anyone can click the link.
    your own age gate; the board has none, so it shows the address as text. `blocked` and
    `purged` pages, and pages whose `classification.status` is `failed`, are never linked.
 4. Once a page is decided, the board lists its parts with `assets.iter_children`. The text
-   part's name and description give the page's title and description, which the board shows
-   for allowed, limited and age-restricted pages (a blocked page shows only its host).
+   part's name gives the page's title, which the board shows for allowed, limited and
+   age-restricted pages (a blocked page shows only its host).
 5. For a page the policy acted on, the board explains the decision from the classification
    results (`classification.moderation`). A website is usually decided by its parts
    (`source` is `children`): its own categories are then not evaluated, and the

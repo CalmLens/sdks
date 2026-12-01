@@ -240,14 +240,14 @@ class ModelsTest {
 
   @Test void hasFieldTellsAnAbsentFieldFromOneSentAsNull() {
     Asset absent = Json.GSON.fromJson(asset(""), Asset.class);
-    Asset sentNull = Json.GSON.fromJson(asset(",\"description\":null"), Asset.class);
-    Asset sent = Json.GSON.fromJson(asset(",\"description\":\"hello\""), Asset.class);
-    assertFalse(absent.hasField("description"));
-    assertTrue(absent.getDescription().isEmpty());
-    assertTrue(sentNull.hasField("description"));
-    assertTrue(sentNull.getDescription().isEmpty());
-    assertTrue(sent.hasField("description"));
-    assertEquals("hello", sent.getDescription().orElseThrow());
+    Asset sentNull = Json.GSON.fromJson(asset(",\"externalId\":null"), Asset.class);
+    Asset sent = Json.GSON.fromJson(asset(",\"externalId\":\"hello\""), Asset.class);
+    assertFalse(absent.hasField("externalId"));
+    assertTrue(absent.getExternalId().isEmpty());
+    assertTrue(sentNull.hasField("externalId"));
+    assertTrue(sentNull.getExternalId().isEmpty());
+    assertTrue(sent.hasField("externalId"));
+    assertEquals("hello", sent.getExternalId().orElseThrow());
     assertNotEquals(absent, sentNull);
   }
 

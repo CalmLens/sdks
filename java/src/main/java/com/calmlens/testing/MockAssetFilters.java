@@ -28,7 +28,6 @@ final class MockAssetFilters {
           Map.entry("updatedAt", new Field("number", false, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
           Map.entry("type", new Field("text", false, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
           Map.entry("name", new Field("text", false, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
-          Map.entry("description", new Field("text", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
           Map.entry("externalId", new Field("text", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
           Map.entry("externalUrl", new Field("text", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
           Map.entry("authorId", new Field("text", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),

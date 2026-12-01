@@ -1833,7 +1833,7 @@ def _is_asset_info(data: Any) -> bool:
 
 #: The asset fields an upload carries in its body (the JSON body or the form's ``options`` part):
 #: the API refuses them in the query string.
-_UPLOAD_OPTION_KEYS = ("name", "description", "processingOptions", "visibility", "metadata", "tags", "authorId",
+_UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
                        "context", "externalId", "externalUrl", "folderId", "uploadPresetId")
 
 
@@ -1932,13 +1932,12 @@ class Assets:
             {"assetId": requested_id, "classificationStatus": classification_status,
              "moderationDecision": moderation_status})
 
-    def update(self, *, asset_id: str, name: str = _UNSET,
-               description: str | None = _UNSET, tags: List[str] | None = _UNSET,
+    def update(self, *, asset_id: str, name: str = _UNSET, tags: List[str] | None = _UNSET,
                metadata: List[MetadataItemParams] | None = _UNSET, external_id: str | None = _UNSET,
                external_url: str | None = _UNSET, visibility: Visibility | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Change asset fields. Omitted fields are unchanged; ``None`` clears a nullable field
         (``name=None`` is left out, as the API takes no ``null`` name)."""
-        merged = _merge("assets.update", asset_id=asset_id, name=name, description=description, tags=tags,
+        merged = _merge("assets.update", asset_id=asset_id, name=name, tags=tags,
                         metadata=metadata, external_id=external_id, external_url=external_url, visibility=visibility)
         return _load(Asset, self._c._request("PATCH", "/assets/" + _id(merged.get("assetId"), "assetId"),
                                             body={k: v for k, v in merged.items() if k != "assetId"}))
@@ -1978,7 +1977,7 @@ class Assets:
         return _lazy(lambda: self.list_timeline(asset_id=asset_id, page_size=page_size).auto_paging_iter())
 
     def create(self, *, name: str, content: Content = _UNSET,
-               part: Content = _UNSET, url: str = _UNSET, description: str = _UNSET,
+               part: Content = _UNSET, url: str = _UNSET,
                processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
@@ -2003,14 +2002,14 @@ class Assets:
         moderates only the content and uses them to read it in context. Only the posts CalmLens
         uses are sent: the most recent 5 that fit in 2,000 characters.
         """
-        merged = _merge("assets.create", name=name, content=content, part=part, url=url, description=description,
+        merged = _merge("assets.create", name=name, content=content, part=part, url=url,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
                         author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
                         upload_preset_id=upload_preset_id, total_size_in_bytes=total_size_in_bytes)
         return self._submit(merged, False, _call_options().get("idempotency_key"))
 
     def classify(self, *, name: str = _UNSET, content: Content = _UNSET,
-                 part: Content = _UNSET, url: str = _UNSET, description: str = _UNSET,
+                 part: Content = _UNSET, url: str = _UNSET,
                  processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                  metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                  context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
@@ -2018,7 +2017,7 @@ class Assets:
                  total_size_in_bytes: int = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`create`, but waits for the decision where supported (audio and video
         are always asynchronous and return before moderation decides them)."""
-        merged = _merge("assets.classify", name=name, content=content, part=part, url=url, description=description,
+        merged = _merge("assets.classify", name=name, content=content, part=part, url=url,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
                         author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
                         upload_preset_id=upload_preset_id, total_size_in_bytes=total_size_in_bytes)
@@ -3009,13 +3008,13 @@ class Text:
         self._c = client
 
     def classify(self, *, text: str = _UNSET, name: str = _UNSET,
-                 description: str = _UNSET, processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
+                 processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                  metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                  context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
                  folder_id: str | None = _UNSET, upload_preset_id: str = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Classify UTF-8 text and wait for the decision (asset name defaults to ``text``).
         ``author_id``, ``context`` and ``upload_preset_id`` work as in :meth:`Assets.create`."""
-        merged = _merge("text.classify", text=text, name=name, description=description, processing_options=processing_options,
+        merged = _merge("text.classify", text=text, name=name, processing_options=processing_options,
                         visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id,
                         external_url=external_url, folder_id=folder_id, upload_preset_id=upload_preset_id)
         value = merged.pop("text", None)

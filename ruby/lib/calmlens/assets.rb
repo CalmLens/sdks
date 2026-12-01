@@ -19,8 +19,8 @@ module CalmLens
     # The asset fields an upload carries in its body: the JSON body for text, the `options` part of
     # an upload form for files. They never go in the URL, which proxies and servers log, and the
     # API refuses them there.
-    UPLOAD_OPTION_KEYS = %w[name description processingOptions visibility metadata tags authorId context externalId
-                            externalUrl folderId uploadPresetId].freeze
+    UPLOAD_OPTION_KEYS = %w[name processingOptions visibility metadata tags authorId context externalId externalUrl
+                            folderId uploadPresetId].freeze
     MAX_MULTIPART_IMAGE_BYTES = 20 * 1024 * 1024
     # The API's limits for one-request uploads: images up to 10 MiB (larger ones are uploaded in
     # parts), audio and video up to 50 MiB and other files up to 5,000 MiB.
@@ -143,7 +143,7 @@ module CalmLens
       end
     end
 
-    # Updates an asset's name, description, tags, visibility, metadata and similar fields.
+    # Updates an asset's name, tags, visibility, metadata and similar fields.
     # @param asset_id [String]
     # @return [Asset] the updated asset
     def update(asset_id, **options)
@@ -264,7 +264,7 @@ module CalmLens
     # memory; pass `size_in_bytes:` when its length is unknown (a pipe or socket).
     #
     # Text is sent as a JSON body. Other content is sent as `multipart/form-data`: the asset's fields
-    # (name, description, metadata, author ID, context and so on) in its `options` part, then the
+    # (name, metadata, author ID, context and so on) in its `options` part, then the
     # file. The URL carries only transport values (`wait`, the content type and sizes), never the
     # asset's fields.
     #

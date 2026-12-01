@@ -51,7 +51,7 @@ try (var client = CalmLensServerClient.fromEnv()) {
       .setVisibility(Visibility.PRIVATE)
       .build());
   Asset decided = client.assets().waitForDecision(queued.getId(), Duration.ofSeconds(30));
-  client.assets().update(decided.getId(), AssetUpdateParams.builder().clearDescription().build());
+  client.assets().update(decided.getId(), AssetUpdateParams.builder().clearExternalId().build());
 }
 ```
 

@@ -13,7 +13,6 @@ module CalmLens
     def updated_at: () -> Integer?
     def type: () -> asset_type
     def name: () -> String
-    def description: () -> String?
     def external_id: () -> String?
     def external_url: () -> String?
     def author_id: () -> String?

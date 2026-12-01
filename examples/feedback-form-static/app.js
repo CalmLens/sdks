@@ -2,7 +2,7 @@ import { CalmLensAppClient } from "calmlens/app";
 // Defines <calmlens-uploader>, the SDK's upload widget, and exports its upload queue.
 import { createProgressFetch, createUploadController } from "calmlens/elements";
 import { API_BASE_URL, UPLOAD_PRESET_ID } from "./config.js";
-import { CATEGORIES, composeDescription, getSubmissionState } from "./feedback.js";
+import { CATEGORIES, composeUploadName, getSubmissionState } from "./feedback.js";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const demo = UPLOAD_PRESET_ID === "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P";
@@ -41,26 +41,25 @@ const createClient = demo
 // any client for the preset can check them.
 const statusClient = createClient();
 
-/** The description of the feedback being sent, set when the form is submitted. */
-let description = "";
+/** The feedback being sent, set when the form is submitted. */
+let feedback = { category: "other", message: "", email: "" };
 
 // The widget's upload queue. Uploads wait until the form is submitted (`autoUpload: false`),
-// so the message can travel with the screenshot as its description.
+// so the message can travel with the screenshot as its name.
 const controller = createUploadController({
   accept: "image/*",
   maxFileSize: MAX_FILE_SIZE,
   autoUpload: false,
-  // Uploads straight to CalmLens with the feedback as the description, reporting the bytes sent
-  // for the widget's progress bar. The browser can only set the name and description; the
-  // preset decides the folder, visibility and everything else.
+  // Uploads straight to CalmLens with the feedback as the name, reporting the bytes sent for the
+  // widget's progress bar. The browser can only set the name; the preset decides the folder,
+  // visibility and everything else.
   upload: async (file, { signal, onProgress }) => {
     const client = createClient({
       signal,
       uploadFetch: createProgressFetch(onProgress, { totalBytes: file.size }),
     });
     const asset = await client.assets.create({
-      name: file.name,
-      description,
+      name: composeUploadName({ ...feedback, fileName: file.name }),
       content: { data: file, type: file.type },
     });
     // The decision is only returned when the preset shows decisions to the uploader.
@@ -111,11 +110,11 @@ form.addEventListener("submit", (event) => {
     showStatus("Choose a different screenshot, then send again.", "error");
     return;
   }
-  description = composeDescription({
+  feedback = {
     category: form.elements.category.value,
     message: form.elements.message.value,
     email: form.elements.email.value,
-  });
+  };
   if (state === "failed") controller.retry(item.key);
   else controller.start();
 });
@@ -186,6 +185,7 @@ function showStatus(message, tone) {
 /**
  * Demo mode: one in-memory mock stands in for CalmLens, so uploads and their checks share it.
  * Screenshots whose file name contains "blocked" break the policy; everything else is accepted.
+ * The file name is the last line of the upload's name (see `composeUploadName`).
  */
 async function createDemoClient() {
   const { MockCalmLensAppClient } = await import("calmlens/testing");
@@ -193,7 +193,8 @@ async function createDemoClient() {
     uploadPresetId: "demo-preset",
     mockOptions: {
       preset: { allowedContentTypes: ["image/*"], maxSizeInBytes: MAX_FILE_SIZE },
-      moderate: ({ asset }) => (/blocked/i.test(asset.name) ? "blocked" : "allowed"),
+      moderate: ({ asset }) =>
+        /blocked/i.test(asset.name.split("\n").at(-1) ?? "") ? "blocked" : "allowed",
     },
   });
   return () => client;

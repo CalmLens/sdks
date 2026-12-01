@@ -10,7 +10,6 @@ import org.jspecify.annotations.Nullable;
 public final class TextClassifyParams extends ApiParams {
   @Required private final @Nullable String text;
   private final @Nullable String name;
-  private final @Nullable String description;
   private final @Nullable Visibility visibility;
   private final @Nullable ProcessingOptionsParams processingOptions;
   private final @Nullable List<MetadataItemParams> metadata;
@@ -26,7 +25,6 @@ public final class TextClassifyParams extends ApiParams {
     super(builder);
     this.text = builder.text;
     this.name = builder.name;
-    this.description = builder.description;
     this.visibility = builder.visibility;
     this.processingOptions = builder.processingOptions;
     this.metadata = builder.metadata;
@@ -47,9 +45,6 @@ public final class TextClassifyParams extends ApiParams {
 
   /** @return the asset name; {@code text} when unset; empty when unset */
   public java.util.Optional<String> getName() { return java.util.Optional.ofNullable(name); }
-
-  /** @return a description; empty when unset */
-  public java.util.Optional<String> getDescription() { return java.util.Optional.ofNullable(description); }
 
   /** @return the CDN visibility; the preset's or the project's default when unset; empty when unset */
   public java.util.Optional<Visibility> getVisibility() { return java.util.Optional.ofNullable(visibility); }
@@ -91,7 +86,6 @@ public final class TextClassifyParams extends ApiParams {
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String text;
     private @Nullable String name;
-    private @Nullable String description;
     private @Nullable Visibility visibility;
     private @Nullable ProcessingOptionsParams processingOptions;
     private @Nullable List<MetadataItemParams> metadata;
@@ -116,12 +110,6 @@ public final class TextClassifyParams extends ApiParams {
      * @return this builder
      */
     public Builder setName(@Nullable String value) { this.name = value; return this; }
-
-    /**
-     * @param value a description; null unsets it
-     * @return this builder
-     */
-    public Builder setDescription(@Nullable String value) { this.description = value; return this; }
 
     /**
      * @param value the CDN visibility; the preset's or the project's default when unset; null unsets it

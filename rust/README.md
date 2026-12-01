@@ -52,7 +52,7 @@ async fn main() -> calmlens::Result<()> {
         .await?;
     client
         .assets()
-        .update(UpdateAsset::new(queued.id).name("Note").clear_description())
+        .update(UpdateAsset::new(queued.id).name("Note").clear_external_id())
         .await?;
     Ok(())
 }

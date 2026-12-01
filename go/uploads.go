@@ -369,7 +369,6 @@ func (s *AssetsService) submit(ctx context.Context, options SubmitAssetOptions, 
 // which proxies and servers log: the JSON body of text, or the options part of an upload form.
 type uploadFields struct {
 	Name              string             `json:"name"`
-	Description       *string            `json:"description,omitempty"`
 	ProcessingOptions *ProcessingOptions `json:"processingOptions,omitempty"`
 	Visibility        Visibility         `json:"visibility,omitempty"`
 	Metadata          []MetadataItem     `json:"metadata,omitempty"`
@@ -383,7 +382,7 @@ type uploadFields struct {
 }
 
 func uploadFieldsOf(o SubmitAssetOptions) uploadFields {
-	return uploadFields{Name: o.Name, Description: o.Description, ProcessingOptions: o.ProcessingOptions, Visibility: o.Visibility, Metadata: o.Metadata, Tags: o.Tags, AuthorID: o.AuthorID, Context: o.Context, ExternalID: o.ExternalID, ExternalURL: o.ExternalURL, FolderID: o.FolderID, UploadPresetID: o.UploadPresetID}
+	return uploadFields{Name: o.Name, ProcessingOptions: o.ProcessingOptions, Visibility: o.Visibility, Metadata: o.Metadata, Tags: o.Tags, AuthorID: o.AuthorID, Context: o.Context, ExternalID: o.ExternalID, ExternalURL: o.ExternalURL, FolderID: o.FolderID, UploadPresetID: o.UploadPresetID}
 }
 
 // textUpload is the JSON body of a plain-text upload: the asset's fields and its text, as the

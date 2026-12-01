@@ -990,7 +990,6 @@ impl ServerClient {
         // never the query, which proxies and servers log. Null and unset values are left out.
         let fields = serde_json::to_value(UploadFields {
             name: &options.name,
-            description: options.description.as_ref(),
             processing_options: options.processing_options.as_ref(),
             visibility: options.visibility.as_ref(),
             metadata: options.metadata.as_ref(),
@@ -1018,8 +1017,6 @@ impl ServerClient {
             struct UrlBody<'a> {
                 name: &'a str,
                 url: &'a str,
-                #[serde(skip_serializing_if = "Option::is_none")]
-                description: Option<&'a String>,
                 #[serde(skip_serializing_if = "Option::is_none")]
                 processing_options: Option<&'a ProcessingOptions>,
                 #[serde(skip_serializing_if = "Option::is_none")]
@@ -1052,7 +1049,6 @@ impl ServerClient {
                 .json(&UrlBody {
                     name: &options.name,
                     url,
-                    description: options.description.as_ref(),
                     processing_options: options.processing_options.as_ref(),
                     visibility: options.visibility.as_ref(),
                     metadata: options.metadata.as_ref(),
@@ -1503,8 +1499,6 @@ fn upload_deadline(payload: &Payload) -> Deadline {
 #[serde(rename_all = "camelCase")]
 struct UploadFields<'a> {
     name: &'a str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    description: Option<&'a String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     processing_options: Option<&'a ProcessingOptions>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2838,7 +2832,6 @@ impl TextClient<'_> {
         let options = SubmitAsset {
             name: options.name.unwrap_or_else(|| "text".into()),
             content: Some(Content::text(options.text)),
-            description: options.description,
             visibility: options.visibility,
             processing_options: options.processing_options,
             metadata: options.metadata,

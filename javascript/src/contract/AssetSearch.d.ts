@@ -2,8 +2,8 @@ import * as zod from "zod";
 declare const ASSET_SEARCH_MATCH_FIELD_SCHEMA: zod.ZodEnum<{
   "classification.moderation.decision": "classification.moderation.decision";
   "content.extension": "content.extension";
+  "content.extractedText": "content.extractedText";
   "content.format": "content.format";
-  description: "description";
   externalId: "externalId";
   id: "id";
   name: "name";
@@ -31,7 +31,6 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
     createdAt: zod.ZodNumber;
     updatedAt: zod.ZodOptional<zod.ZodNumber>;
     name: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
-    description: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
     externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
     externalUrl: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     authorId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -5149,8 +5148,8 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
   matchedFields: zod.ZodArray<zod.ZodEnum<{
     "classification.moderation.decision": "classification.moderation.decision";
     "content.extension": "content.extension";
+    "content.extractedText": "content.extractedText";
     "content.format": "content.format";
-    description: "description";
     externalId: "externalId";
     id: "id";
     name: "name";

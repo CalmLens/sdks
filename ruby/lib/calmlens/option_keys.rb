@@ -8,12 +8,12 @@ module CalmLens
     OPTION_KEYS = {
       'assets.batch' => %w[assetIds operation].freeze,
       'assets.classify' => %w[
-        authorId content context description externalId externalUrl folderId isFinal metadata name part
-        processingOptions sizeInBytes tags totalSizeInBytes uploadPresetId url visibility
+        authorId content context externalId externalUrl folderId isFinal metadata name part processingOptions
+        sizeInBytes tags totalSizeInBytes uploadPresetId url visibility
       ].freeze,
       'assets.create' => %w[
-        authorId content context description externalId externalUrl folderId isFinal metadata name part
-        processingOptions sizeInBytes tags totalSizeInBytes uploadPresetId url visibility
+        authorId content context externalId externalUrl folderId isFinal metadata name part processingOptions
+        sizeInBytes tags totalSizeInBytes uploadPresetId url visibility
       ].freeze,
       'assets.decide' => %w[assetId confirmPurge decision note].freeze,
       'assets.delete' => %w[assetId].freeze,
@@ -30,7 +30,7 @@ module CalmLens
       'assets.retrieveByExternalId' => %w[externalId].freeze,
       'assets.retry' => %w[assetId].freeze,
       'assets.search' => %w[mode pageSize query].freeze,
-      'assets.update' => %w[assetId description externalId externalUrl metadata name tags visibility].freeze,
+      'assets.update' => %w[assetId externalId externalUrl metadata name tags visibility].freeze,
       'assets.uploadPart' => %w[assetId part wait].freeze,
       'cdn.signAssetUrl' => %w[
         assetId expiresIn externalId lens projectId resource resource transform viewerClaims
@@ -80,7 +80,7 @@ module CalmLens
       'projectSettings.get' => %w[].freeze,
       'projectSettings.update' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'text.classify' => %w[
-        authorId context description externalId externalUrl folderId metadata name processingOptions tags text
+        authorId context externalId externalUrl folderId metadata name processingOptions tags text
         uploadPresetId visibility
       ].freeze,
       'uploadPresets.delete' => %w[uploadPresetId].freeze,
@@ -93,17 +93,15 @@ module CalmLens
     # is left out, as the API refuses null for it.
     NULLABLE_OPTION_KEYS = {
       'assets.classify' => %w[
-        authorId context description externalId folderId metadata processingOptions tags uploadPresetId
-        visibility
+        authorId context externalId folderId metadata processingOptions tags uploadPresetId visibility
       ].freeze,
       'assets.create' => %w[
-        authorId context description externalId folderId metadata processingOptions tags uploadPresetId
-        visibility
+        authorId context externalId folderId metadata processingOptions tags uploadPresetId visibility
       ].freeze,
       'assets.each' => %w[filter].freeze,
       'assets.list' => %w[filter].freeze,
       'assets.move' => %w[folderId].freeze,
-      'assets.update' => %w[description externalId externalUrl metadata tags visibility].freeze,
+      'assets.update' => %w[externalId externalUrl metadata tags visibility].freeze,
       'folders.create' => %w[parentId].freeze,
       'folders.move' => %w[parentId].freeze,
       'hashLists.addEntry' => %w[label quality].freeze,
@@ -112,8 +110,7 @@ module CalmLens
       'lenses.create' => %w[description transform].freeze,
       'lenses.update' => %w[description transform].freeze,
       'text.classify' => %w[
-        authorId context description externalId folderId metadata processingOptions tags uploadPresetId
-        visibility
+        authorId context externalId folderId metadata processingOptions tags uploadPresetId visibility
       ].freeze
     }.freeze
 

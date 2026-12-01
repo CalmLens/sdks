@@ -17,7 +17,6 @@ ASSET_FILTER_FIELDS: Dict[str, Tuple[str, bool, Tuple[str, ...]]] = {
     "updatedAt": ("number", False, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "type": ("text", False, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "name": ("text", False, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
-    "description": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "externalId": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "externalUrl": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "authorId": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),

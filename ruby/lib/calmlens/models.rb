@@ -97,7 +97,6 @@ module CalmLens
     updated_at: ["updatedAt", nil],
     type: ["type", nil],
     name: ["name", nil],
-    description: ["description", nil],
     external_id: ["externalId", nil],
     external_url: ["externalUrl", nil],
     author_id: ["authorId", nil],

@@ -898,7 +898,7 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 		{"upload form option the API doesn't know", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","colour":"red"}`), calmlens.CodeInvalidRequest, issue("validation/unknown-field", "colour")},
 		{"upload form with its file first", "POST", assets, "contentType=text%2Fplain", upload("content"), fileFirst, calmlens.CodeInvalidUploadPayload, map[string]any{}},
 		{"raw upload that isn't a form", "POST", assets, "contentType=text%2Fplain", http.Header{"X-Calmlens-Upload": {"content"}, "Content-Type": {"text/plain"}}, "hello", calmlens.CodeUnsupportedContentType, map[string]any{"contentType": "text/plain"}},
-		{"upload form with fields in its query", "POST", assets, "contentType=text%2Fplain&description=d&authorId=u", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadOptionsInQuery, map[string]any{"fields": []any{"description", "authorId"}}},
+		{"upload form with fields in its query", "POST", assets, "contentType=text%2Fplain&tags=d&authorId=u", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadOptionsInQuery, map[string]any{"fields": []any{"tags", "authorId"}}},
 		{"JSON text with fields in its query", "POST", assets, "wait=true&context=" + url.QueryEscape(`{"items":[]}`), jsonHeader, `{"name":"x","content":{"plainText":"hi","type":"text/plain"}}`, calmlens.CodeUploadOptionsInQuery, map[string]any{"fields": []any{"context"}}},
 		{"update metadata object", "PATCH", "/assets/missing", "", jsonHeader, `{"metadata":{"a":1}}`, calmlens.CodeInvalidRequest, issue("validation/invalid-type", "metadata")},
 		{"update null name", "PATCH", "/assets/missing", "", jsonHeader, `{"name":null}`, calmlens.CodeInvalidRequest, issue("validation/invalid-type", "name")},
@@ -985,8 +985,8 @@ func TestMockReplaysAnUploadFormByItsOptionsNotItsBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	upload := func(description string) (*calmlens.Asset, error) {
-		return c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "photo.png", Description: &description, Content: &calmlens.Content{Type: "image/png", Bytes: []byte{1, 2, 3}}, Params: calmlens.Params{IdempotencyKey: "upload-1"}})
+	upload := func(externalID string) (*calmlens.Asset, error) {
+		return c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "photo.png", ExternalID: &externalID, Content: &calmlens.Content{Type: "image/png", Bytes: []byte{1, 2, 3}}, Params: calmlens.Params{IdempotencyKey: "upload-1"}})
 	}
 	first, err := upload("a photo")
 	if err != nil {
@@ -1001,7 +1001,7 @@ func TestMockReplaysAnUploadFormByItsOptionsNotItsBoundary(t *testing.T) {
 	if _, err = upload("another photo"); calmlens.CodeOf(err) != calmlens.CodeIdempotencyKeyReused {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(requests[0].Body, calmlens.JSON{"name": "photo.png", "description": "a photo"}) || !reflect.DeepEqual(requests[0].File, []byte{1, 2, 3}) {
+	if !reflect.DeepEqual(requests[0].Body, calmlens.JSON{"name": "photo.png", "externalId": "a photo"}) || !reflect.DeepEqual(requests[0].File, []byte{1, 2, 3}) {
 		t.Fatalf("captured %v %v", requests[0].Body, requests[0].File)
 	}
 }

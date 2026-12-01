@@ -297,15 +297,6 @@
               "type": "string"
             }
           },
-          "description": {
-            "location": "body",
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
           "visibility": {
             "location": "body",
             "schema": {
@@ -655,12 +646,6 @@
           "name": {
             "type": "string"
           },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "externalId": {
             "type": [
               "string",
@@ -854,12 +839,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "externalId": {
             "type": [
@@ -1080,12 +1059,6 @@
                 },
                 "name": {
                   "type": "string"
-                },
-                "description": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
                 },
                 "externalId": {
                   "type": [
@@ -1325,12 +1298,6 @@
                     "name": {
                       "type": "string"
                     },
-                    "description": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
                     "externalId": {
                       "type": [
                         "string",
@@ -1447,11 +1414,11 @@
                       "name",
                       "id",
                       "externalId",
-                      "description",
                       "tags",
                       "type",
                       "content.format",
                       "content.extension",
+                      "content.extractedText",
                       "classification.moderation.decision",
                       "visual",
                       "transcript"
@@ -1570,12 +1537,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "externalId": {
             "type": [
@@ -1768,12 +1729,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "externalId": {
             "type": [
@@ -1989,12 +1944,6 @@
                 },
                 "name": {
                   "type": "string"
-                },
-                "description": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
                 },
                 "externalId": {
                   "type": [
@@ -2238,15 +2187,6 @@
               "type": "string"
             }
           },
-          "description": {
-            "location": "body",
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
           "externalId": {
             "location": "body",
             "schema": {
@@ -2396,12 +2336,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "externalId": {
             "type": [
@@ -2594,12 +2528,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "externalId": {
             "type": [
@@ -2835,12 +2763,6 @@
           "name": {
             "type": "string"
           },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "externalId": {
             "type": [
               "string",
@@ -3032,12 +2954,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "externalId": {
             "type": [
@@ -3265,12 +3181,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "externalId": {
             "type": [

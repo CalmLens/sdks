@@ -22,7 +22,6 @@ final class AssetFilters
         'updatedAt' => ['kind' => 'number', 'nullable' => false, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
         'type' => ['kind' => 'text', 'nullable' => false, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
         'name' => ['kind' => 'text', 'nullable' => false, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
-        'description' => ['kind' => 'text', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
         'externalId' => ['kind' => 'text', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
         'externalUrl' => ['kind' => 'text', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
         'authorId' => ['kind' => 'text', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],

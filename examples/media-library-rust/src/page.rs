@@ -4,8 +4,8 @@
 use crate::app::{
     catalogue_id, category_label, content_removed, decision, deliverable, flagged_categories, href,
     latest_review, metadata_value, Decision, PageContext, View, LICENCES, MAX_CATALOGUE_ID,
-    MAX_DESCRIPTION, MAX_FOLDER_NAME, MAX_META, MAX_NAME, MAX_QUERY, META_CAMPAIGN, META_LICENCE,
-    META_PHOTOGRAPHER, SEARCH_MODES, STATUS_FILTERS,
+    MAX_FOLDER_NAME, MAX_META, MAX_NAME, MAX_QUERY, META_CAMPAIGN, META_LICENCE, META_PHOTOGRAPHER,
+    SEARCH_MODES, STATUS_FILTERS,
 };
 use crate::demo::DEMO_OUTCOMES;
 use calmlens::models::{
@@ -161,11 +161,11 @@ pub(crate) fn render(app: &PageContext, view: &View) -> String {
             status = h(results.semantic_status.as_str())
         );
         if app.demo {
-            html.push_str(r#"<span class="tag" title="Demo search matches keywords in names, descriptions, tags and metadata.">Simulated</span>"#);
+            html.push_str(r#"<span class="tag" title="Demo search matches keywords in names, tags and metadata.">Simulated</span>"#);
         }
         html.push_str(r#"</div><p class="hint">Blocked, purged, unfinished and removed images never appear in search.</p><div class="grid" style="margin-top:16px">"#);
         if results.items.is_empty() {
-            html.push_str(r#"<p class="empty">No images match that description.</p>"#);
+            html.push_str(r#"<p class="empty">No images match that search.</p>"#);
         }
         for item in &results.items {
             card(
@@ -312,7 +312,7 @@ pub(crate) fn render(app: &PageContext, view: &View) -> String {
     );
     let _ = write!(
         html,
-        r#"<div id="upload-dialog" popover><form action="/assets" method="post" enctype="multipart/form-data">{csrf}<h2>Upload an image</h2><p class="hint">JPEG, PNG, GIF or WebP up to 5MiB. Images stay private and appear once they are checked.</p><label for="file">Image</label><input id="file" name="file" type="file" required accept="image/jpeg,image/png,image/gif,image/webp"><div class="row"><div><label for="upload-name">Name <small>(optional)</small></label><input id="upload-name" name="name" maxlength="{MAX_NAME}"></div><div><label for="external-id">Catalogue ID <small>(optional)</small></label><input id="external-id" name="external_id" class="mono" maxlength="{MAX_CATALOGUE_ID}" pattern="[A-Za-z0-9._:\-]+" placeholder="CAM-2026-014"></div></div><label for="upload-folder">Folder</label>{}<label for="upload-description">Description</label><textarea id="upload-description" name="description" maxlength="{MAX_DESCRIPTION}"></textarea>{}"#,
+        r#"<div id="upload-dialog" popover><form action="/assets" method="post" enctype="multipart/form-data">{csrf}<h2>Upload an image</h2><p class="hint">JPEG, PNG, GIF or WebP up to 5MiB. Images stay private and appear once they are checked.</p><label for="file">Image</label><input id="file" name="file" type="file" required accept="image/jpeg,image/png,image/gif,image/webp"><div class="row"><div><label for="upload-name">Name <small>(optional)</small></label><input id="upload-name" name="name" maxlength="{MAX_NAME}"></div><div><label for="external-id">Catalogue ID <small>(optional)</small></label><input id="external-id" name="external_id" class="mono" maxlength="{MAX_CATALOGUE_ID}" pattern="[A-Za-z0-9._:\-]+" placeholder="CAM-2026-014"></div></div><label for="upload-folder">Folder</label>{}{}"#,
         folder_select(
             "upload-folder",
             "folder",
@@ -543,8 +543,7 @@ fn detail(
     if deliverable(asset) {
         let _ = write!(
             html,
-            r#"<div class="preview has-image"><img src="/assets/{id}/thumb" alt="{}"></div>"#,
-            h(asset.description.as_deref().unwrap_or(""))
+            r#"<div class="preview has-image"><img src="/assets/{id}/thumb" alt=""></div>"#
         );
     } else {
         let _ = write!(
@@ -644,11 +643,7 @@ fn detail(
     for tag in tags {
         let _ = write!(html, r#"<span class="tag">{}</span>"#, h(tag));
     }
-    let _ = write!(
-        html,
-        "</dd><dt>Description</dt><dd>{}</dd>",
-        h(or_dash(asset.description.as_deref().unwrap_or("")))
-    );
+    html.push_str("</dd>");
     if let (Some(width), Some(height)) = (asset.content.width, asset.content.height) {
         let _ = write!(html, "<dt>Dimensions</dt><dd>{width} × {height}</dd>");
     }
@@ -698,8 +693,7 @@ fn detail(
     // Dialogs for this asset.
     let _ = write!(
         html,
-        r#"<div id="edit-dialog" popover><form action="/assets/{id}/edit" method="post">{csrf}<h2>Edit details</h2><label for="edit-description">Description</label><textarea id="edit-description" name="description" maxlength="{MAX_DESCRIPTION}">{}</textarea><label for="edit-tags">Tags <small>(comma-separated)</small></label><input id="edit-tags" name="tags" value="{}">{}<div class="dialog-actions"><button type="button" popovertarget="edit-dialog" popovertargetaction="hide">Cancel</button><button class="primary" type="submit">Save details</button></div></form></div>"#,
-        h(asset.description.as_deref().unwrap_or("")),
+        r#"<div id="edit-dialog" popover><form action="/assets/{id}/edit" method="post">{csrf}<h2>Edit details</h2><label for="edit-tags">Tags <small>(comma-separated)</small></label><input id="edit-tags" name="tags" value="{}">{}<div class="dialog-actions"><button type="button" popovertarget="edit-dialog" popovertargetaction="hide">Cancel</button><button class="primary" type="submit">Save details</button></div></form></div>"#,
         h(&tags.join(", ")),
         metadata_inputs("edit", Some(asset))
     );

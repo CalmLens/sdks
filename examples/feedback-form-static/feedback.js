@@ -9,12 +9,14 @@ export const CATEGORIES = {
 };
 
 /**
- * The upload's description, which is where the feedback travels: the page has no backend, so the
- * screenshot's description carries the category, message and reply address to your project.
+ * The upload's name, which is where the feedback travels: the page has no backend, and a preset
+ * upload can only set its name, so the screenshot's name carries the category, message, reply
+ * address and the screenshot's file name to your project, where keyword search finds them.
  */
-export function composeDescription({ category, message, email }) {
+export function composeUploadName({ category, message, email, fileName }) {
   const lines = [`${CATEGORIES[category] ?? CATEGORIES.other}: ${message.trim()}`];
   if (email?.trim()) lines.push(`Reply to: ${email.trim()}`);
+  lines.push(`Screenshot: ${fileName}`);
   return lines.join("\n\n");
 }
 

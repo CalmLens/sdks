@@ -18,7 +18,6 @@ use CalmLens\CalmLensObject;
  * @property-read null|int $updatedAt
  * @property-read self::TYPE_* $type
  * @property-read string $name
- * @property-read null|string $description
  * @property-read null|string $externalId
  * @property-read null|string $externalUrl
  * @property-read null|string $authorId

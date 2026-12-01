@@ -674,8 +674,6 @@ string_enum! {
         Id = "id",
         /// Your ID for the asset.
         ExternalId = "externalId",
-        /// The description.
-        Description = "description",
         /// The tags.
         Tags = "tags",
         /// The asset type.
@@ -684,6 +682,9 @@ string_enum! {
         ContentFormat = "content.format",
         /// The content's file extension.
         ContentExtension = "content.extension",
+        /// The asset's retained text: a text asset's own words, or text read from an image,
+        /// document, website or recording, while its content is stored.
+        ContentExtractedText = "content.extractedText",
         /// The moderation status.
         ModerationStatus = "classification.moderation.decision",
         /// The visual content.
@@ -1215,9 +1216,6 @@ pub struct SubmitAsset {
     /// A URL CalmLens downloads the file from.
     #[serde(default)]
     pub url: Option<String>,
-    /// A description.
-    #[serde(default)]
-    pub description: Option<String>,
     /// Processing options.
     #[serde(default)]
     pub processing_options: Option<ProcessingOptions>,
@@ -1272,7 +1270,6 @@ impl SubmitAsset {
             content: Default::default(),
             part: Default::default(),
             url: Default::default(),
-            description: Default::default(),
             processing_options: Default::default(),
             visibility: Default::default(),
             metadata: Default::default(),
@@ -1302,11 +1299,6 @@ impl SubmitAsset {
     /// A URL CalmLens downloads the file from.
     pub fn url(mut self, value: impl Into<String>) -> Self {
         self.url = Some(value.into());
-        self
-    }
-    /// A description.
-    pub fn description(mut self, value: impl Into<String>) -> Self {
-        self.description = Some(value.into());
         self
     }
     /// Processing options.
@@ -1825,9 +1817,6 @@ pub struct UpdateAsset {
     /// The new name. An asset always has a name, so it can't be cleared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// The description.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub description: Patch<String>,
     /// The tags.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub tags: Patch<Vec<String>>,
@@ -1851,7 +1840,6 @@ impl UpdateAsset {
         Self {
             asset_id: Default::default(),
             name: Default::default(),
-            description: Default::default(),
             tags: Default::default(),
             metadata: Default::default(),
             external_id: Default::default(),
@@ -1866,7 +1854,6 @@ impl UpdateAsset {
         Self {
             asset_id: asset_id.into(),
             name: Default::default(),
-            description: Default::default(),
             tags: Default::default(),
             metadata: Default::default(),
             external_id: Default::default(),
@@ -1877,16 +1864,6 @@ impl UpdateAsset {
     /// The new name. An asset always has a name, so it can't be cleared.
     pub fn name(mut self, value: impl Into<String>) -> Self {
         self.name = Some(value.into());
-        self
-    }
-    /// The description.
-    pub fn description(mut self, value: impl Into<String>) -> Self {
-        self.description = Patch::Value(value.into());
-        self
-    }
-    /// Clears `description`: sends `null`, where leaving it out keeps the current value.
-    pub fn clear_description(mut self) -> Self {
-        self.description = Patch::Null;
         self
     }
     /// The tags.
@@ -3148,9 +3125,6 @@ pub struct Asset {
     pub asset_type: AssetType,
     /// The name.
     pub name: String,
-    /// The description.
-    #[serde(default)]
-    pub description: Option<String>,
     /// Your ID for the asset.
     #[serde(default)]
     pub external_id: Option<String>,
@@ -6343,9 +6317,6 @@ pub struct ClassifyText {
     /// The asset name; defaults to `text`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// A description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
     /// CDN visibility, as for an asset upload.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visibility: Option<Visibility>,
@@ -6392,7 +6363,6 @@ impl ClassifyText {
         Self {
             text: Default::default(),
             name: Default::default(),
-            description: Default::default(),
             visibility: Default::default(),
             processing_options: Default::default(),
             metadata: Default::default(),
@@ -6411,11 +6381,6 @@ impl ClassifyText {
     /// The asset name; defaults to `text`.
     pub fn name(mut self, value: impl Into<String>) -> Self {
         self.name = Some(value.into());
-        self
-    }
-    /// A description.
-    pub fn description(mut self, value: impl Into<String>) -> Self {
-        self.description = Some(value.into());
         self
     }
     /// CDN visibility, as for an asset upload.

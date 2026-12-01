@@ -1363,7 +1363,7 @@ final class MockServerClient
             'id' => ($this->createId)('asset'), 'projectId' => $this->projectId, 'parentId' => null, 'parentPages' => [],
             'folderId' => $options['folderId'] ?? null, 'uploadPresetId' => $options['uploadPresetId'] ?? null,
             'createdAt' => $now, 'updatedAt' => $now, 'name' => $options['name'] ?? null,
-            'description' => $options['description'] ?? null, 'externalId' => $options['externalId'] ?? null,
+            'externalId' => $options['externalId'] ?? null,
             'externalUrl' => $url ?? ($multipart ? null : ($options['externalUrl'] ?? null)),
             'type' => $type, 'metadata' => $options['metadata'] ?? [],
             'authorId' => $options['authorId'] ?? null, 'context' => $context === [] ? null : ['items' => $context], 'tags' => $options['tags'] ?? [],
@@ -1448,6 +1448,18 @@ final class MockServerClient
             $characters += $length;
         }
         return $selected;
+    }
+
+    /**
+     * The text CalmLens keeps for keyword search: a text upload's bytes while its content is
+     * stored, or else its extracted text (such as OCR); empty once its content is gone.
+     */
+    private function retainedText(array $asset): string
+    {
+        $bytes = $asset['content']['status'] === 'stored' ? ($this->content[$asset['id']]['bytes'] ?? null) : null;
+        $extracted = $asset['content']['extractedText'] ?? null;
+        return $bytes !== null && $asset['type'] === 'plaintext-document' ? mb_scrub($bytes, 'UTF-8')
+            : (($extracted['type'] ?? null) === 'string' ? $extracted['content'] : '');
     }
 
     /** An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone. */
@@ -2399,9 +2411,12 @@ final class MockServerClient
         return is_string($value) ? strcmp((string) $actual, $value) : $actual <=> $value;
     }
 
-    /** Keyword search fields, in the order matches are reported, and where each value sits in the asset. */
+    /**
+     * Keyword search fields, in the order matches are reported, and where each value sits in the
+     * asset. `content.extractedText`, the asset's retained text, comes last.
+     */
     private const SEARCH_FIELDS = ['name' => ['name'], 'id' => ['id'], 'externalId' => ['externalId'],
-        'description' => ['description'], 'tags' => ['tags'], 'type' => ['type'], 'content.format' => ['content', 'format'],
+        'tags' => ['tags'], 'type' => ['type'], 'content.format' => ['content', 'format'],
         'content.extension' => ['content', 'extension'], 'classification.moderation.decision' => ['classification', 'moderation', 'decision']];
 
     /**
@@ -2436,6 +2451,7 @@ final class MockServerClient
                 }
                 $values[$field] = strtolower(implode(' ', array_map('strval', is_array($value) ? $value : ($value === null ? [] : [$value]))));
             }
+            $values['content.extractedText'] = mb_strtolower($this->retainedText($asset), 'UTF-8');
             $contains = fn (string $value) => array_filter($tokens, fn ($token) => str_contains($value, $token)) !== [];
             foreach ($tokens as $token) {
                 if (array_filter($values, fn ($value) => str_contains($value, $token)) === []) {

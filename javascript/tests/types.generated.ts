@@ -1070,7 +1070,6 @@ export function checkTypes(): void {
       {
         externalUrl?: string | null;
         name: string;
-        description?: string | null;
         visibility?: ("public" | "private") | null;
         metadata?: { id: string; value: T_assets_create_metadata_0___schema0 }[] | null;
         tags?: string[] | null;
@@ -1114,7 +1113,6 @@ export function checkTypes(): void {
           | "website"
           | "file";
         name: string;
-        description?: string | null;
         externalId?: string | null;
         externalUrl?: string | null;
         authorId?: string | null;
@@ -1158,7 +1156,6 @@ export function checkTypes(): void {
           | "website"
           | "file";
         name: string;
-        description?: string | null;
         externalId?: string | null;
         externalUrl?: string | null;
         authorId?: string | null;
@@ -1203,7 +1200,6 @@ export function checkTypes(): void {
             | "website"
             | "file";
           name: string;
-          description?: string | null;
           externalId?: string | null;
           externalUrl?: string | null;
           authorId?: string | null;
@@ -1253,7 +1249,6 @@ export function checkTypes(): void {
               | "website"
               | "file";
             name: string;
-            description?: string | null;
             externalId?: string | null;
             externalUrl?: string | null;
             authorId?: string | null;
@@ -1272,11 +1267,11 @@ export function checkTypes(): void {
             | "name"
             | "id"
             | "externalId"
-            | "description"
             | "tags"
             | "type"
             | "content.format"
             | "content.extension"
+            | "content.extractedText"
             | "classification.moderation.decision"
             | "visual"
             | "transcript"
@@ -1314,7 +1309,6 @@ export function checkTypes(): void {
           | "website"
           | "file";
         name: string;
-        description?: string | null;
         externalId?: string | null;
         externalUrl?: string | null;
         authorId?: string | null;
@@ -1358,7 +1352,6 @@ export function checkTypes(): void {
           | "website"
           | "file";
         name: string;
-        description?: string | null;
         externalId?: string | null;
         externalUrl?: string | null;
         authorId?: string | null;
@@ -1403,7 +1396,6 @@ export function checkTypes(): void {
             | "website"
             | "file";
           name: string;
-          description?: string | null;
           externalId?: string | null;
           externalUrl?: string | null;
           authorId?: string | null;
@@ -1452,7 +1444,6 @@ export function checkTypes(): void {
       {
         assetId: string;
         name?: string;
-        description?: string | null;
         externalId?: string | null;
         externalUrl?: string | null;
         metadata?: { id: string; value: T_assets_update_metadata_0___schema0 }[] | null;
@@ -1482,7 +1473,6 @@ export function checkTypes(): void {
           | "website"
           | "file";
         name: string;
-        description?: string | null;
         externalId?: string | null;
         externalUrl?: string | null;
         authorId?: string | null;
@@ -1526,7 +1516,6 @@ export function checkTypes(): void {
           | "website"
           | "file";
         name: string;
-        description?: string | null;
         externalId?: string | null;
         externalUrl?: string | null;
         authorId?: string | null;
@@ -1577,7 +1566,6 @@ export function checkTypes(): void {
           | "website"
           | "file";
         name: string;
-        description?: string | null;
         externalId?: string | null;
         externalUrl?: string | null;
         authorId?: string | null;
@@ -1621,7 +1609,6 @@ export function checkTypes(): void {
           | "website"
           | "file";
         name: string;
-        description?: string | null;
         externalId?: string | null;
         externalUrl?: string | null;
         authorId?: string | null;
@@ -1670,7 +1657,6 @@ export function checkTypes(): void {
           | "website"
           | "file";
         name: string;
-        description?: string | null;
         externalId?: string | null;
         externalUrl?: string | null;
         authorId?: string | null;

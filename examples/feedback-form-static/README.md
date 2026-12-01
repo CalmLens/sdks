@@ -2,14 +2,14 @@
 
 A feedback form on a static page. Visitors pick a type, describe the problem, attach a screenshot
 and, if they want a reply, leave an email address. The page uploads the screenshot straight to
-CalmLens through an upload preset open to anyone, with the feedback as its description, and shows
+CalmLens through an upload preset open to anyone, with the feedback as its name, and shows
 the moderation decision in the form. There's no backend and no API key: the page only knows the
 preset ID.
 
 The attachment is the JavaScript SDK's upload widget, `<calmlens-uploader>` from
 `calmlens/elements`, which shows the preview, upload progress, the check and the decision.
 [`app.js`](app.js) gives it an upload queue that waits for the form (`autoUpload: false`) and
-uploads with the feedback as the description:
+uploads with the feedback as the name:
 
 ```js
 const controller = createUploadController({
@@ -23,8 +23,8 @@ const controller = createUploadController({
       uploadFetch: createProgressFetch(onProgress, { totalBytes: file.size }),
     });
     const asset = await client.assets.create({
-      name: file.name,
-      description, // The category, message and reply address
+      // The category, message, reply address and the screenshot's file name
+      name: composeUploadName({ ...feedback, fileName: file.name }),
       content: { data: file, type: file.type },
     });
     return { assetId: asset.id, status: asset.classification.moderation?.decision };
@@ -120,7 +120,7 @@ connect Slack or email in
   checks, but a script or command-line tool can send any header it likes. Keep the daily limit
   even when allowed sites are set.
 - **The browser can't change the rules.** The folder, visibility, metadata and processing
-  options come from the preset. The page can only set the upload's name and description.
+  options come from the preset. The page can only set the upload's name.
 - **Visitors only see their own decision**, and only when the preset shows decisions. Reports,
   metadata and URLs are never returned to the browser.
 

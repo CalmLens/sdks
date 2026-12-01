@@ -1,31 +1,46 @@
 import { describe, expect, test } from "bun:test";
-import { CATEGORIES, composeDescription, getSubmissionState } from "./feedback.js";
+import { CATEGORIES, composeUploadName, getSubmissionState } from "./feedback.js";
 
-describe("composeDescription", () => {
-  test("carries the category, the trimmed message and the reply address", () => {
-    const description = composeDescription({
+describe("composeUploadName", () => {
+  test("carries the category, the trimmed message, the reply address and the file name", () => {
+    const name = composeUploadName({
       category: "idea",
       message: "  Dark mode for the dashboard  ",
       email: " sam@example.com ",
+      fileName: "dashboard.png",
     });
-    expect(description.startsWith(CATEGORIES.idea)).toBe(true);
-    expect(description).toContain("Dark mode for the dashboard");
-    expect(description).not.toContain("  Dark mode");
-    expect(description).toContain("sam@example.com");
-    expect(description).not.toContain(" sam@example.com ");
+    expect(name.startsWith(CATEGORIES.idea)).toBe(true);
+    expect(name).toContain("Dark mode for the dashboard");
+    expect(name).not.toContain("  Dark mode");
+    expect(name).toContain("sam@example.com");
+    expect(name).not.toContain(" sam@example.com ");
+    expect(name.split("\n").at(-1)).toContain("dashboard.png");
   });
 
   test("leaves the reply address out when none was given", () => {
-    const withEmail = composeDescription({ category: "bug", message: "Broken", email: "a@b.co" });
-    const withoutEmail = composeDescription({ category: "bug", message: "Broken", email: "  " });
+    const fileName = "broken.png";
+    const withEmail = composeUploadName({
+      category: "bug",
+      message: "Broken",
+      email: "a@b.co",
+      fileName,
+    });
+    const withoutEmail = composeUploadName({
+      category: "bug",
+      message: "Broken",
+      email: "  ",
+      fileName,
+    });
+    expect(withEmail).toContain("a@b.co");
     expect(withoutEmail).not.toContain("a@b.co");
-    expect(withEmail.startsWith(withoutEmail)).toBe(true);
     expect(withoutEmail.length).toBeLessThan(withEmail.length);
   });
 
   test("files an unknown category as other", () => {
     expect(
-      composeDescription({ category: "spam", message: "Hi" }).startsWith(CATEGORIES.other),
+      composeUploadName({ category: "spam", message: "Hi", fileName: "a.png" }).startsWith(
+        CATEGORIES.other,
+      ),
     ).toBe(true);
   });
 });

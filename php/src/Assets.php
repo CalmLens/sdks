@@ -19,7 +19,7 @@ use Psr\Http\Message\StreamInterface;
 
 /**
  * @phpstan-type CreateAssetOptions array{
- *     externalUrl?: ?string, name: string, description?: ?string, visibility?: 'public'|'private'|null,
+ *     externalUrl?: ?string, name: string, visibility?: 'public'|'private'|null,
  *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
  *     externalId?: ?string, folderId?: ?string, authorId?: ?string, context?: ?AssetContextParams,
  *     uploadPresetId?: ?string,
@@ -196,7 +196,7 @@ final class Assets extends Resource
 
     /**
      * @param array{
-     *     assetId: string, name?: string, description?: ?string, externalId?: ?string, externalUrl?: ?string,
+     *     assetId: string, name?: string, externalId?: ?string, externalUrl?: ?string,
      *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
      *     visibility?: 'public'|'private'|null,
      * } $params

@@ -228,6 +228,10 @@ async fn failed_attempt_log_levels(hook: bool) -> Vec<String> {
     mock.enqueue_api_error("server/internal-error", "down");
     let logs = common::CapturedLogs::new(tracing::Level::DEBUG);
     let lines = logs.lines.clone();
+    // While only one subscriber exists, `tracing` caches a callsite's interest from whichever
+    // thread reaches it first, so a test running at once without one would switch the SDK's
+    // events off here. A second live subscriber makes it ask every subscriber instead.
+    let _second = tracing::Dispatch::new(common::CapturedLogs::new(tracing::Level::DEBUG));
     let _logging = tracing::subscriber::set_default(logs);
     let error = mock
         .folders()

@@ -21,7 +21,6 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.text.classify({});
   void client.text.classify({"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"externalUrl":"https://example.com/resource"});
   void client.text.classify({"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"name":"example"});
-  void client.text.classify({"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"description":"example"});
   void client.text.classify({"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"visibility":"public"});
   void client.text.classify({"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"visibility":"private"});
   void client.text.classify({"text":"héllo 🌍","metadata":[{"id":"example","value":{"example":"example"}}]});
@@ -37,7 +36,6 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.assets.classify({"content":{"plainText":"Same to you","type":"text/plain"}});
   void client.assets.classify({"name":"reply.txt","content":{"plainText":"Same to you","type":"text/plain"},"authorId":"ünï/9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]},"externalUrl":"https://example.com/resource"});
   void client.assets.classify({"name":"example","content":{"plainText":"Same to you","type":"text/plain"},"authorId":"ünï/9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]}});
-  void client.assets.classify({"name":"reply.txt","content":{"plainText":"Same to you","type":"text/plain"},"authorId":"ünï/9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]},"description":"example"});
   void client.assets.classify({"name":"reply.txt","content":{"plainText":"Same to you","type":"text/plain"},"authorId":"ünï/9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]},"visibility":"public"});
   void client.assets.classify({"name":"reply.txt","content":{"plainText":"Same to you","type":"text/plain"},"authorId":"ünï/9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]},"visibility":"private"});
   void client.assets.classify({"name":"reply.txt","content":{"plainText":"Same to you","type":"text/plain"},"authorId":"ünï/9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]},"metadata":[{"id":"example","value":{"example":"example"}}]});
@@ -53,7 +51,6 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.assets.create({"url":"https://example.com/posts/9"});
   void client.assets.create({"name":"reply","url":"https://example.com/posts/9","authorId":"user-9","context":{"items":[{"assetId":"asset_11111111111111111111"},{"assetId":"asset_22222222222222222222"},{"assetId":"asset_33333333333333333333"},{"assetId":"asset_44444444444444444444"},{"assetId":"asset_55555555555555555555"},{"assetId":"asset_66666666666666666666"},{"assetId":"asset_77777777777777777777"}]},"externalUrl":"https://example.com/resource"});
   void client.assets.create({"name":"example","url":"https://example.com/posts/9","authorId":"user-9","context":{"items":[{"assetId":"asset_11111111111111111111"},{"assetId":"asset_22222222222222222222"},{"assetId":"asset_33333333333333333333"},{"assetId":"asset_44444444444444444444"},{"assetId":"asset_55555555555555555555"},{"assetId":"asset_66666666666666666666"},{"assetId":"asset_77777777777777777777"}]}});
-  void client.assets.create({"name":"reply","url":"https://example.com/posts/9","authorId":"user-9","context":{"items":[{"assetId":"asset_11111111111111111111"},{"assetId":"asset_22222222222222222222"},{"assetId":"asset_33333333333333333333"},{"assetId":"asset_44444444444444444444"},{"assetId":"asset_55555555555555555555"},{"assetId":"asset_66666666666666666666"},{"assetId":"asset_77777777777777777777"}]},"description":"example"});
   void client.assets.create({"name":"reply","url":"https://example.com/posts/9","authorId":"user-9","context":{"items":[{"assetId":"asset_11111111111111111111"},{"assetId":"asset_22222222222222222222"},{"assetId":"asset_33333333333333333333"},{"assetId":"asset_44444444444444444444"},{"assetId":"asset_55555555555555555555"},{"assetId":"asset_66666666666666666666"},{"assetId":"asset_77777777777777777777"}]},"visibility":"public"});
   void client.assets.create({"name":"reply","url":"https://example.com/posts/9","authorId":"user-9","context":{"items":[{"assetId":"asset_11111111111111111111"},{"assetId":"asset_22222222222222222222"},{"assetId":"asset_33333333333333333333"},{"assetId":"asset_44444444444444444444"},{"assetId":"asset_55555555555555555555"},{"assetId":"asset_66666666666666666666"},{"assetId":"asset_77777777777777777777"}]},"visibility":"private"});
   void client.assets.create({"name":"reply","url":"https://example.com/posts/9","authorId":"user-9","context":{"items":[{"assetId":"asset_11111111111111111111"},{"assetId":"asset_22222222222222222222"},{"assetId":"asset_33333333333333333333"},{"assetId":"asset_44444444444444444444"},{"assetId":"asset_55555555555555555555"},{"assetId":"asset_66666666666666666666"},{"assetId":"asset_77777777777777777777"}]},"metadata":[{"id":"example","value":{"example":"example"}}]});
@@ -95,15 +92,14 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
   // @ts-expect-error assets.update requires assetId
   void client.assets.update({});
-  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","description":null,"tags":[]});
-  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","description":null,"tags":[],"name":"example"});
-  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","description":"example","tags":[]});
-  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","description":null,"tags":[],"externalId":"example"});
-  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","description":null,"tags":[],"externalUrl":"https://example.com/resource"});
-  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","description":null,"tags":[],"metadata":[{"id":"example","value":{"example":"example"}}]});
-  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","description":null,"tags":["example"]});
-  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","description":null,"tags":[],"visibility":"public"});
-  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","description":null,"tags":[],"visibility":"private"});
+  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","externalId":null,"tags":[]});
+  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","externalId":null,"tags":[],"name":"example"});
+  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","externalId":"example","tags":[]});
+  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","externalId":null,"tags":[],"externalUrl":"https://example.com/resource"});
+  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","externalId":null,"tags":[],"metadata":[{"id":"example","value":{"example":"example"}}]});
+  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","externalId":null,"tags":["example"]});
+  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","externalId":null,"tags":[],"visibility":"public"});
+  void client.assets.update({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","externalId":null,"tags":[],"visibility":"private"});
   void client.assets.listTimeline({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
   // @ts-expect-error assets.listTimeline requires assetId
   void client.assets.listTimeline({});

@@ -8,12 +8,12 @@ from typing import Dict, FrozenSet
 #: The camelCase option keys each method sends as ``null`` when given ``None``; any other option
 #: given as ``None`` is left out, as the API refuses ``null`` for it.
 NULLABLE_OPTION_KEYS: Dict[str, FrozenSet[str]] = {
-    "assets.classify": frozenset({"authorId", "context", "description", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"}),
-    "assets.create": frozenset({"authorId", "context", "description", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"}),
+    "assets.classify": frozenset({"authorId", "context", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"}),
+    "assets.create": frozenset({"authorId", "context", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"}),
     "assets.each": frozenset({"filter"}),
     "assets.list": frozenset({"filter"}),
     "assets.move": frozenset({"folderId"}),
-    "assets.update": frozenset({"description", "externalId", "externalUrl", "metadata", "tags", "visibility"}),
+    "assets.update": frozenset({"externalId", "externalUrl", "metadata", "tags", "visibility"}),
     "folders.create": frozenset({"parentId"}),
     "folders.move": frozenset({"parentId"}),
     "hashLists.addEntry": frozenset({"label", "quality"}),
@@ -21,5 +21,5 @@ NULLABLE_OPTION_KEYS: Dict[str, FrozenSet[str]] = {
     "hashLists.update": frozenset({"description"}),
     "lenses.create": frozenset({"description", "transform"}),
     "lenses.update": frozenset({"description", "transform"}),
-    "text.classify": frozenset({"authorId", "context", "description", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"}),
+    "text.classify": frozenset({"authorId", "context", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"}),
 }

@@ -45,9 +45,10 @@ module CalmLens
     # @api private
     class FakeAPI
       JSON_QUERY = %w[wait isFinal sizeInBytes totalSizeInBytes partNumber pageSize].freeze
-      # Keyword search fields, in the order matches are reported, and where each value sits in the asset.
+      # Keyword search fields, in the order matches are reported, and where each value sits in the
+      # asset; `content.extractedText` follows them, from the asset's retained text.
       SEARCH_FIELDS = { 'name' => %w[name], 'id' => %w[id], 'externalId' => %w[externalId],
-                        'description' => %w[description], 'tags' => %w[tags], 'type' => %w[type],
+                        'tags' => %w[tags], 'type' => %w[type],
                         'content.format' => %w[content format], 'content.extension' => %w[content extension],
                         'classification.moderation.decision' => %w[classification moderation decision] }.freeze
       MAX_SEARCH_TOKENS = 8
@@ -910,7 +911,8 @@ module CalmLens
       end
 
       # Keyword search like the API: every whitespace-separated token (case-insensitive, at most 8
-      # distinct) must appear in some field. Results rank by the API's score, then newest first.
+      # distinct) must appear in some field, including the asset's own text while its content is
+      # stored. Results rank by the API's score, then newest first.
       def search(query)
         text = query['query'].to_s.strip
         invalid!('validation/too-small', 'query') if text.empty?
@@ -925,6 +927,7 @@ module CalmLens
             value = 'pending' if value.nil? && field == 'classification.moderation.decision'
             [field, Array(value).join(' ').downcase]
           end
+          values['content.extractedText'] = retained_text(item).downcase
           next unless tokens.all? { |token| values.each_value.any? { |value| value.include?(token) } }
 
           fields = values.filter_map { |field, value| field if tokens.any? { |token| value.include?(token) } }
@@ -993,7 +996,7 @@ module CalmLens
         # Fields the API returns as null when they are not set.
         asset = { 'id' => @create_id.call('asset'), 'projectId' => @project_id, 'parentId' => nil, 'parentPages' => [],
                   'folderId' => options['folderId'], 'uploadPresetId' => options['uploadPresetId'],
-                  'createdAt' => now, 'updatedAt' => now, 'name' => options['name'], 'description' => options['description'],
+                  'createdAt' => now, 'updatedAt' => now, 'name' => options['name'],
                   'externalId' => options['externalId'], 'externalUrl' => url || options['externalUrl'],
                   'type' => type || kind(mime, url), 'metadata' => options['metadata'] || [], 'authorId' => options['authorId'],
                   # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
@@ -1308,16 +1311,26 @@ module CalmLens
 
       # An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone.
       def context_text(asset)
+        asset_text(asset).strip[0, CONTEXT_MAX_ITEM_CHARACTERS]
+      end
+
+      # The text keyword search matches as `content.extractedText`: only while the content is stored.
+      def retained_text(asset)
+        asset['content']['status'] == 'stored' ? asset_text(asset) : ''
+      end
+
+      # A text asset's stored bytes as UTF-8, or else its inline extracted text (such as OCR); empty
+      # once its content is gone.
+      def asset_text(asset)
         bytes = asset['type'] == 'plaintext-document' ? stored_bytes(asset) : nil
         extracted = asset['content']['extractedText']
-        text = if bytes && !bytes.empty?
-                 bytes.dup.force_encoding(Encoding::UTF_8).scrub
-               elsif extracted.is_a?(Hash) && extracted['type'] == 'string'
-                 extracted['content'].to_s
-               else
-                 ''
-               end
-        text.strip[0, CONTEXT_MAX_ITEM_CHARACTERS]
+        if bytes && !bytes.empty?
+          bytes.dup.force_encoding(Encoding::UTF_8).scrub
+        elsif extracted.is_a?(Hash) && extracted['type'] == 'string'
+          extracted['content'].to_s
+        else
+          ''
+        end
       end
 
       # An asset's stored content, its parts in order, or nil once it is removed.

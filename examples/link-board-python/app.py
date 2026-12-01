@@ -44,10 +44,8 @@ DECIDED_STATUSES = ("allowed", "limited", "age-restricted", "blocked", "purged")
 SHOWN_STATUSES = ("allowed", "limited")
 # Decisions a moderator can still change; purged content is gone, so it is not read again.
 RECHECKED_STATUSES = ("limited", "age-restricted", "blocked")
-# CalmLens names a page's extracted text "<page title> - Text Content", with a default
-# description when the page has none.
+# CalmLens names a page's extracted text "<page title> - Text Content".
 TEXT_PART_SUFFIX = " - Text Content"
-DEFAULT_TEXT_DESCRIPTION = "Extracted text content from website"
 CATEGORY_LABELS = {
     "sexual": "Sexual content", "violence": "Violence", "self-harm": "Self-harm", "harassment": "Harassment",
     "hate": "Hate", "criminal-activity": "Criminal activity", "personal-information": "Personal information",
@@ -145,14 +143,12 @@ def latest_review(report: AssetModeration | None) -> str | None:
 
 
 def page_preview(children: list[Asset]) -> dict:
-    """The page's title and description, read from the text part CalmLens extracted."""
+    """The page's title, read from the name of the text part CalmLens extracted."""
     for child in children:
         name = child.name or ""
         if child.type == "plaintext-document" and name.endswith(TEXT_PART_SUFFIX):
-            description = child.description or ""
-            return {"title": name[: -len(TEXT_PART_SUFFIX)].strip(),
-                    "description": "" if description == DEFAULT_TEXT_DESCRIPTION else description}
-    return {"title": "", "description": ""}
+            return {"title": name[: -len(TEXT_PART_SUFFIX)].strip()}
+    return {"title": ""}
 
 
 def category_label(category: str) -> str:
@@ -414,7 +410,7 @@ h1{{font-size:20px;margin:0}}h2{{font-size:16px;margin:0 0 4px}}.counts{{color:v
 article{{padding:16px 20px;border-top:1px solid var(--line)}}article:first-child{{border-top:0}}
 .row{{display:flex;gap:16px;align-items:flex-start;justify-content:space-between}}
 .title{{font-size:16px;font-weight:600;margin:0;overflow-wrap:anywhere}}.title a{{color:var(--ink);text-decoration:none}}.title a:hover{{text-decoration:underline}}
-.meta{{color:var(--muted);font-size:13px;margin:2px 0 0;overflow-wrap:anywhere}}.desc{{color:var(--muted);font-size:14px;margin:6px 0 0}}
+.meta{{color:var(--muted);font-size:13px;margin:2px 0 0;overflow-wrap:anywhere}}
 .note{{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}}.note.hidden{{color:var(--muted);font-style:italic}}
 .badge{{flex:none;font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px}}
 .ok{{background:var(--ok-bg);color:var(--ok)}}.warn{{background:var(--warn-bg);color:var(--warn)}}.stop{{background:var(--stop-bg);color:var(--stop)}}.wait{{background:var(--wait-bg);color:var(--wait)}}
@@ -449,7 +445,7 @@ textarea{{min-height:96px;resize:vertical}}
         status = link["status"]
         label, tone = STATES.get(status, STATES["pending"])
         url, preview = link["url"], link.get("preview") or {}
-        # Titles and descriptions come from the page, so they're shown only for pages that weren't blocked.
+        # Titles come from the page, so they're shown only for pages that weren't blocked.
         disclosed = status in ("allowed", "limited", "age-restricted")
         title = escape(preview.get("title") if disclosed and preview.get("title") else
                        short_url(url, host_only=status in ("blocked", "purged")))
@@ -464,8 +460,6 @@ textarea{{min-height:96px;resize:vertical}}
         body = [f'<p class="meta">{" · ".join(meta)}</p>']
         if status == "limited":
             body.append(f'<details><summary>Show link</summary>{link_html}{escape(short_url(url))}</a></details>')
-        if disclosed and preview.get("description"):
-            body.append(f'<p class="desc">{escape(preview["description"])}</p>')
         # A note that didn't pass moderation is never shown.
         body.append('<p class="note hidden">Note hidden</p>' if status == "note-not-allowed"
                     else f'<p class="note">{escape(link["note"])}</p>')

@@ -304,10 +304,10 @@ final class MockServerClientTest extends TestCase
     public function testFiltersSupportOrWildcardsAndValueLists(): void
     {
         $time = 1;
-        $mock = new MockServerClient(moderate: fn (MockModerationInput $input) => $input->asset->description, now: function () use (&$time) { return $time++; });
+        $mock = new MockServerClient(moderate: fn (MockModerationInput $input) => $input->asset->tags[0], now: function () use (&$time) { return $time++; });
         $client = $mock->client();
         foreach (['allowed' => 'note-a.txt', 'blocked' => 'photo.png', 'purged' => 'note-b.txt'] as $status => $name) {
-            $client->text->classify(['name' => $name, 'description' => $status, 'text' => 'x']);
+            $client->text->classify(['name' => $name, 'tags' => [$status], 'text' => 'x']);
         }
         $names = fn (string $filter) => array_column($client->assets->list(['filter' => $filter])['items'], 'name');
         self::assertSame(['note-b.txt', 'note-a.txt'], $names('name==note-*'));
@@ -555,8 +555,8 @@ final class MockServerClientTest extends TestCase
     {
         $mock = new MockServerClient();
         $http = self::http($mock);
-        $form = self::sendForm($http, '?contentType=image%2Fpng&description=d&context=%7B%7D&authorId=a', '{"name":"x"}', 'png', 'image/png');
-        self::assertSame([400, ErrorCodes::UPLOAD_OPTIONS_IN_QUERY, ['fields' => ['description', 'authorId', 'context']]], self::outcome($form));
+        $form = self::sendForm($http, '?contentType=image%2Fpng&tags=d&context=%7B%7D&authorId=a', '{"name":"x"}', 'png', 'image/png');
+        self::assertSame([400, ErrorCodes::UPLOAD_OPTIONS_IN_QUERY, ['fields' => ['tags', 'authorId', 'context']]], self::outcome($form));
         $text = $http->request('POST', 'https://api.calmlens.invalid/v1/projects/project-1/assets?name=x', ['http_errors' => false,
             'headers' => ['Content-Type' => 'application/json'], 'json' => ['name' => 'x', 'content' => ['plainText' => 'hi', 'type' => 'text/plain']]]);
         self::assertSame([400, ErrorCodes::UPLOAD_OPTIONS_IN_QUERY, ['fields' => ['name']]], self::outcome($text));
@@ -592,10 +592,10 @@ final class MockServerClientTest extends TestCase
     {
         $mock = new MockServerClient(moderate: fn (MockModerationInput $input) => $input->content->bytes === 'hello there' ? 'blocked' : 'allowed');
         $asset = $mock->client()->assets->classify(['name' => 'note.txt', 'content' => ['plainText' => 'hello there', 'type' => 'text/plain'],
-            'description' => 'A note', 'authorId' => 'pupil-7']);
-        self::assertSame(['blocked', 'A note', 'pupil-7'], [$asset['classification']['moderation']['decision'], $asset['description'], $asset['authorId']]);
+            'externalId' => 'note-1', 'authorId' => 'pupil-7']);
+        self::assertSame(['blocked', 'note-1', 'pupil-7'], [$asset['classification']['moderation']['decision'], $asset['externalId'], $asset['authorId']]);
         self::assertSame(['wait' => 'true'], $mock->requests()[0]->query);
-        self::assertSame(['name' => 'note.txt', 'description' => 'A note', 'authorId' => 'pupil-7',
+        self::assertSame(['name' => 'note.txt', 'externalId' => 'note-1', 'authorId' => 'pupil-7',
             'content' => ['plainText' => 'hello there', 'type' => 'text/plain']], $mock->requests()[0]->body());
     }
 

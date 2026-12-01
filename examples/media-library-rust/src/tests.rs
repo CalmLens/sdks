@@ -505,7 +505,7 @@ async fn sdk_error_text_is_never_reflected() {
 
     // Any other failure is generic: neither its code nor its message is shown.
     mock.enqueue_api_error(ErrorCode::AssetUpdateFailed, "INTERNAL-TRACE-42");
-    let generic = app.post("/assets/asset-1/edit", "description=&tags=").await;
+    let generic = app.post("/assets/asset-1/edit", "tags=").await;
     assert_eq!(generic.status, StatusCode::BAD_GATEWAY);
     assert!(!generic.html().contains("INTERNAL-TRACE-42"));
     assert!(!generic.html().contains("asset/update-failed"));
@@ -550,7 +550,6 @@ async fn live_upload_sends_folder_metadata_catalogue_id_and_keeps_content() {
             &[
                 ("folder", "folder-1"),
                 ("name", "Harbour at dawn"),
-                ("description", "Boats leaving the harbour"),
                 ("external_id", "CAM-2026-014"),
                 ("photographer", "Ana Ruiz"),
                 ("licence", "cc-by-4.0"),
@@ -575,7 +574,6 @@ async fn live_upload_sends_folder_metadata_catalogue_id_and_keeps_content() {
     let (options, file) = upload_form(&sent);
     assert_eq!(file, PNG);
     assert_eq!(options["name"], json!("Harbour at dawn"));
-    assert_eq!(options["description"], json!("Boats leaving the harbour"));
     assert_eq!(options["folderId"], json!("folder-1"));
     assert_eq!(options["externalId"], json!("calmlibrary:CAM-2026-014"));
     assert_eq!(options["visibility"], json!("private"));
@@ -945,7 +943,7 @@ async fn live_edit_and_move_send_the_asset_changes() {
     let response = app
         .post(
             "/assets/asset-1/edit",
-            "description=&tags=Boats,+Harbour&photographer=Ana&licence=staff&campaign=",
+            "tags=Boats,+Harbour&photographer=Ana&licence=staff&campaign=",
         )
         .await;
     assert_eq!(response.status, StatusCode::SEE_OTHER);
@@ -957,7 +955,6 @@ async fn live_edit_and_move_send_the_asset_changes() {
     assert_eq!(
         request.json(),
         Some(json!({
-            "description": null,
             "tags": ["boats", "harbour"],
             "metadata": [{"id": "photographer", "value": "Ana"}, {"id": "licence", "value": "staff"}]
         }))

@@ -29,28 +29,25 @@ FINDINGS = {
     "image-blocked": ("violence", 0.91),
     "purged": ("criminal-activity", 0.97),
 }
-# Sample pages on reserved example domains: (title, description, image names).
+# Sample pages on reserved example domains: (title, image names).
 PAGES = {
     "https://news.example.org/2026/street-trees-cool-cities": (
         "Street trees cool city blocks by up to 4°C",
-        "A two-year study of 40 neighbourhoods finds which species shade pavements best.",
         ["canopy-map.png", "figure-2.png"]),
     "https://recipes.example.net/one-pan-lentil-dal": (
-        "One-pan lentil dal in 25 minutes", "A weeknight dal with pantry spices and no special kit.",
-        ["dal-bowl.jpg"]),
+        "One-pan lentil dal in 25 minutes", ["dal-bowl.jpg"]),
     "https://forum.example.com/threads/worst-referee-calls": (
-        "The worst referee calls of the season", "", ["thread-banner.jpg"]),
+        "The worst referee calls of the season", ["thread-banner.jpg"]),
     "https://blog.example.com/new-cycle-lanes": (
-        "Riding the new cross-town cycle lanes", "What changed on the four main routes, and what's still missing.",
-        ["route-map.png"]),
+        "Riding the new cross-town cycle lanes", ["route-map.png"]),
     "https://blog.example.com/fixing-a-bike-chain": (
-        "Fixing a slipped bike chain at the roadside", "", ["chain-diagram.png", "hero.jpg"]),
+        "Fixing a slipped bike chain at the roadside", ["chain-diagram.png", "hero.jpg"]),
     "https://video.example.net/watch/street-fight-compilation": (
-        "Street fight compilation", "", ["thumbnail.jpg"]),
+        "Street fight compilation", ["thumbnail.jpg"]),
     "https://library.example.org/archive/darkroom-guide": (
-        "A beginner's guide to the home darkroom", "", []),
+        "A beginner's guide to the home darkroom", []),
     "https://gallery.example.com/collections/figure-studies": (
-        "Figure studies: a life-drawing collection", "", ["study-01.jpg", "study-02.jpg"]),
+        "Figure studies: a life-drawing collection", ["study-01.jpg", "study-02.jpg"]),
 }
 # Seeded on start, oldest first: (url, note, outcome, minutes ago). The newest stays pending for
 # SEED_PENDING_SECONDS, so the board shows a page being checked.
@@ -69,9 +66,9 @@ SAMPLE_LINKS = [
 SEED_PENDING_SECONDS = 15.0
 
 
-def page_details(url: str) -> tuple[str, str, list[str]]:
+def page_details(url: str) -> tuple[str, list[str]]:
     host = (urlsplit(url).hostname or "").removeprefix("www.")
-    return PAGES.get(url, (host or "Shared page", "", ["header.jpg"]))
+    return PAGES.get(url, (host or "Shared page", ["header.jpg"]))
 
 
 def demo_report(category: str | None = None, score: float = 0.0) -> dict:
@@ -145,19 +142,18 @@ class DemoModerator(Moderator):
             asset["classification"]["status"] = "failed"
             return
         status = "blocked" if result == "image-blocked" else result
-        title, description, images = page_details(url)
+        title, images = page_details(url)
         finding = FINDINGS.get(result)
-        parts = [("plaintext-document", f"{title} - Text Content", description or "Extracted text content from website",
-                  finding if result != "image-blocked" else None)]
+        parts = [("plaintext-document", f"{title} - Text Content", finding if result != "image-blocked" else None)]
         # An image-blocked page has its finding on the first image; the others are clear.
         if result == "image-blocked" and not images:
             images = ["header.jpg"]
-        parts += [("image", name, f"Extracted from website: {url}", finding if result == "image-blocked" and index == 0 else None)
+        parts += [("image", name, finding if result == "image-blocked" and index == 0 else None)
                   for index, name in enumerate(images)]
-        for kind, name, part_description, part_finding in parts:
+        for kind, name, part_finding in parts:
             child_id = "asset_" + "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(20))
             assets[child_id] = {"id": child_id, "projectId": asset["projectId"], "parentId": asset_id, "name": name,
-                                "description": part_description, "type": kind, "createdAt": asset["createdAt"],
+                                "type": kind, "createdAt": asset["createdAt"],
                                 "upload": {"status": "completed"}, "classification": {"status": "processing", "moderation": {}},
                                 "content": {"status": "stored"}}
             decide(assets[child_id], status if part_finding else "allowed", demo_report(*(part_finding or (None,))))

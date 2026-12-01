@@ -34,7 +34,6 @@ pub struct NewUpload {
     pub folder: Option<String>,
     /// The catalogue ID with the app's prefix; see [`crate::app::catalogue_id`].
     pub external_id: String,
-    pub description: Option<String>,
     pub metadata: Vec<MetadataItem>,
     /// Demo mode only: the outcome the user selected. Ignored in live mode.
     pub demo_outcome: Decision,
@@ -258,7 +257,6 @@ impl Library {
                             .metadata(upload.metadata)
                             .processing_options(ProcessingOptions::new().retain_content(true));
                     options.folder_id = upload.folder.map_or(Patch::Missing, Patch::Value);
-                    options.description = upload.description;
                     options
                 };
                 Ok(client.assets().create(options).await?)
@@ -270,21 +268,16 @@ impl Library {
     pub async fn update(
         &self,
         id: &str,
-        description: Option<String>,
         tags: Vec<String>,
         metadata: Vec<MetadataItem>,
     ) -> Result<Asset, Failure> {
         match self {
             Library::Live(client) => Ok(client
                 .assets()
-                .update({
-                    let mut options = UpdateAsset::new(id).tags(tags).metadata(metadata);
-                    options.description = description.map_or(Patch::Null, Patch::Value);
-                    options
-                })
+                .update(UpdateAsset::new(id).tags(tags).metadata(metadata))
                 .await?),
             Library::Demo(store) => {
-                Self::with_store(store, |store| store.update(id, description, tags, metadata))
+                Self::with_store(store, |store| store.update(id, tags, metadata))
             }
         }
     }

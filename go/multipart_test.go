@@ -79,7 +79,7 @@ func checkAndRemoveResumeProbe(t *testing.T, h *harness) {
 func TestContentLargerThanPartSizeIsSentInPartsWithDerivedKeys(t *testing.T) {
 	c, h := splitClient(t, 5*mib, reply{status: 204}, uploadReply("uploading", 1), uploadReply("uploading", 2), uploadReply("completed", nil))
 	file := fileOf(11 * mib)
-	asset, err := c.Assets.Classify(context.Background(), SubmitAssetOptions{Name: "clip.mp4", Description: Ptr("a clip"), AuthorID: Ptr("user-2"), Context: &ModerationContext{Items: []ModerationContextItem{{AssetID: "asset-earlier"}}}, Content: &Content{Type: "video/mp4", Bytes: file}, Params: Params{IdempotencyKey: "upload-1"}})
+	asset, err := c.Assets.Classify(context.Background(), SubmitAssetOptions{Name: "clip.mp4", ExternalID: Ptr("a clip"), AuthorID: Ptr("user-2"), Context: &ModerationContext{Items: []ModerationContextItem{{AssetID: "asset-earlier"}}}, Content: &Content{Type: "video/mp4", Bytes: file}, Params: Params{IdempotencyKey: "upload-1"}})
 	if err != nil || asset.Upload.Status != "completed" {
 		t.Fatal(asset, err)
 	}
@@ -98,7 +98,7 @@ func TestContentLargerThanPartSizeIsSentInPartsWithDerivedKeys(t *testing.T) {
 	equal(t, "wait", sentQuery(h, "wait"), []string{"true", "", ""})
 	// The first part is a form carrying the asset's fields; later parts are the raw bytes.
 	options, fileType, first := h.form(t, 0)
-	if h.calls[0].Header.Get("X-CalmLens-Upload") != "part" || fileType != "video/mp4" || !reflect.DeepEqual(options, JSON{"name": "clip.mp4", "description": "a clip", "authorId": "user-2", "context": map[string]any{"items": []any{map[string]any{"assetId": "asset-earlier"}}}}) {
+	if h.calls[0].Header.Get("X-CalmLens-Upload") != "part" || fileType != "video/mp4" || !reflect.DeepEqual(options, JSON{"name": "clip.mp4", "externalId": "a clip", "authorId": "user-2", "context": map[string]any{"items": []any{map[string]any{"assetId": "asset-earlier"}}}}) {
 		t.Fatal(h.calls[0].Header, options, fileType)
 	}
 	for i := range h.calls {

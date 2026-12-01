@@ -55,12 +55,6 @@ pub(crate) const ASSET_FILTER_FIELDS: &[(&str, &str, bool, &[&str])] = &[
         &["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
     ),
     (
-        "description",
-        "text",
-        true,
-        &["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
-    ),
-    (
         "externalId",
         "text",
         true,

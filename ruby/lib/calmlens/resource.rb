@@ -29,7 +29,7 @@ module CalmLens
     # `method` names the public method: an option it doesn't take, such as a misspelt one, raises
     # `sdk/invalid-argument` instead of being silently dropped.
     # An option given as nil is left out, as if omitted, unless the API takes null for it
-    # (Internal::NULLABLE_OPTION_KEYS), such as `description: nil` to clear a description;
+    # (Internal::NULLABLE_OPTION_KEYS), such as `external_id: nil` to clear an external ID;
     # `keep_nil: true` sends every option as given, as for a lens definition. `prefix` names the
     # operation's resource, the resource's own unless the method belongs to the client itself.
     def call(options, method, keep_nil: false, prefix: self.class::OPERATIONS)

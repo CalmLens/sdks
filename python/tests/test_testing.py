@@ -461,9 +461,9 @@ class MockTests(unittest.TestCase):
         assets = f"{self.client.base_url}/projects/{self.client.project_id}/assets"
         form = {"Content-Type": "multipart/form-data; boundary=" + _BOUNDARY, "X-CalmLens-Upload": "content"}
         cases = [
-            (urlencode({"wait": "false", "contentType": "application/pdf", "authorId": "pupil-7", "description": "d"}),
+            (urlencode({"wait": "false", "contentType": "application/pdf", "authorId": "pupil-7", "visibility": "public"}),
              _upload_form({"name": "x.pdf"}, "application/pdf", b"%PDF"), form,
-             400, error_codes.UPLOAD_OPTIONS_IN_QUERY, {"fields": ["description", "authorId"]}),
+             400, error_codes.UPLOAD_OPTIONS_IN_QUERY, {"fields": ["visibility", "authorId"]}),
             (urlencode({"wait": "false", "context": '{"items":[{"text":"hi"}]}'}),
              json.dumps({"name": "x.txt", "content": {"plainText": "hi", "type": "text/plain"}}).encode(),
              {"Content-Type": "application/json"}, 400, error_codes.UPLOAD_OPTIONS_IN_QUERY, {"fields": ["context"]}),

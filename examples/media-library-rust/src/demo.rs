@@ -6,8 +6,8 @@
 //! fails returns the API's error code, so the app explains it exactly as in live mode.
 //!
 //! Nothing is classified. Each upload takes the outcome the user selected after a short review
-//! delay. Search is local keyword matching over names, descriptions, tags and metadata; there
-//! is no semantic matching offline. This module does not use the SDK's test mock.
+//! delay. Search is local keyword matching over names, tags and metadata; there is
+//! no semantic matching offline. This module does not use the SDK's test mock.
 use crate::app::{content_removed, decision, random_hex, Decision};
 use crate::library::{NewUpload, DEMO_PROJECT_ID};
 use crate::messages::{rejected, Failure};
@@ -62,7 +62,7 @@ fn demo_category(outcome: Decision) -> Option<ClassificationCategory> {
 }
 
 /// Search scope for local keyword matching.
-const SEARCH_FIELDS: [&str; 4] = ["name", "description", "tags", "metadata"];
+const SEARCH_FIELDS: [&str; 3] = ["name", "tags", "metadata"];
 
 struct DemoAsset {
     asset: Asset,
@@ -150,12 +150,11 @@ impl DemoStore {
         let editorial = folder(self, "Editorial", None);
         let food = folder(self, "Food", editorial.as_deref());
         let brand = folder(self, "Brand", None);
-        // (name, folder, catalogue ID, photographer, licence, campaign, description, tags,
+        // (name, folder, catalogue ID, photographer, licence, campaign, tags,
         //  photo, outcome, hours ago)
         type Sample<'a> = (
             &'a str,
             &'a Option<String>,
-            &'a str,
             &'a str,
             &'a str,
             &'a str,
@@ -173,7 +172,6 @@ impl DemoStore {
                 "Mara Lind",
                 "licensed-stock",
                 "Spring launch",
-                "Still lake with a snow-capped peak and pine forest reflected in the water.",
                 &["landscape", "hero"],
                 Some((LAKE, (1000, 667))),
                 Decision::Allowed,
@@ -186,7 +184,6 @@ impl DemoStore {
                 "Tomás Berg",
                 "staff",
                 "Grow your own",
-                "Ripening tomatoes on the vine in a raised garden bed.",
                 &["garden", "food"],
                 Some((GARDEN, (1000, 883))),
                 Decision::Allowed,
@@ -199,7 +196,6 @@ impl DemoStore {
                 "Tomás Berg",
                 "staff",
                 "Weekend baking",
-                "Sourdough loaf cooling on a wire rack.",
                 &["bread", "food"],
                 Some((BREAD, (1000, 926))),
                 Decision::Allowed,
@@ -212,7 +208,6 @@ impl DemoStore {
                 "Priya Shah",
                 "cc-by-4.0",
                 "Adoption week",
-                "Grey kitten looking up at the camera.",
                 &["animals"],
                 Some((KITTEN, (1000, 672))),
                 Decision::Allowed,
@@ -225,7 +220,6 @@ impl DemoStore {
                 "Priya Shah",
                 "licensed-stock",
                 "Adoption week",
-                "Puppy resting its head on a blanket.",
                 &["animals"],
                 Some((PUPPY, (1000, 667))),
                 Decision::Limited,
@@ -238,7 +232,6 @@ impl DemoStore {
                 "Mara Lind",
                 "staff",
                 "Spring launch",
-                "",
                 &[],
                 None,
                 Decision::Blocked,
@@ -251,7 +244,6 @@ impl DemoStore {
                 "Jonah Reed",
                 "licensed-stock",
                 "Summer preview",
-                "",
                 &[],
                 None,
                 Decision::AgeRestricted,
@@ -261,7 +253,6 @@ impl DemoStore {
                 "scan-0042.png",
                 &editorial,
                 "ED-0420",
-                "",
                 "",
                 "",
                 "",
@@ -277,7 +268,6 @@ impl DemoStore {
                 "Jonah Reed",
                 "editorial-only",
                 "",
-                "Shopfront before the refit.",
                 &["archive"],
                 None,
                 Decision::Allowed,
@@ -289,7 +279,6 @@ impl DemoStore {
                 "ED-0431",
                 "Jonah Reed",
                 "licensed-stock",
-                "",
                 "",
                 &[],
                 None,
@@ -305,7 +294,6 @@ impl DemoStore {
             photographer,
             licence,
             campaign,
-            description,
             tags,
             photo,
             outcome,
@@ -331,7 +319,6 @@ impl DemoStore {
                 mime,
                 folder: folder.clone(),
                 external_id: format!("calmlibrary:{catalogue}"),
-                description: Some(description.to_string()).filter(|text| !text.is_empty()),
                 metadata,
                 demo_outcome: outcome,
             }) else {
@@ -553,7 +540,6 @@ impl DemoStore {
         asset.content.status = AssetContentStatus::Stored;
         asset.content.size_in_bytes = Some(upload.bytes.len() as u64);
         asset.external_id = Some(upload.external_id);
-        asset.description = upload.description;
         asset.metadata = upload.metadata;
         asset.tags = Vec::new();
         asset.visibility = Visibility::Private;
@@ -627,12 +613,10 @@ impl DemoStore {
     pub fn update(
         &mut self,
         id: &str,
-        description: Option<String>,
         tags: Vec<String>,
         metadata: Vec<MetadataItem>,
     ) -> Result<Asset, Failure> {
         let asset = &mut self.entry_mut(id)?.asset;
-        asset.description = description;
         asset.tags = tags;
         asset.metadata = metadata;
         asset.updated_at = Some(now_ms());
@@ -693,8 +677,8 @@ impl DemoStore {
         }
     }
 
-    /// Simulated search: local, case-insensitive keyword matching over names, descriptions,
-    /// tags and metadata values. There is no semantic matching offline, so `semantic` mode finds
+    /// Simulated search: local, case-insensitive keyword matching over names, tags and
+    /// metadata values. There is no semantic matching offline, so `semantic` mode finds
     /// nothing and `semanticStatus` is always `disabled`. Like CalmLens, results exclude blocked,
     /// purged and removed content; the demo also leaves out unfinished uploads.
     pub fn search(&self, query: &str, mode: &str, limit: usize) -> AssetSearchResponse {
@@ -746,7 +730,6 @@ impl DemoStore {
 fn searchable(field: &str, asset: &Asset) -> String {
     match field {
         "name" => asset.name.clone(),
-        "description" => asset.description.clone().unwrap_or_default(),
         "tags" => asset.tags.join(" "),
         _ => asset
             .metadata

@@ -10089,7 +10089,6 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
   createdAt: zod.ZodNumber;
   updatedAt: zod.ZodOptional<zod.ZodNumber>;
   name: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
-  description: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
   externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
   externalUrl: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   authorId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;

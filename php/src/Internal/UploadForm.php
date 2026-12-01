@@ -18,7 +18,7 @@ use Psr\Http\Message\StreamInterface;
 final class UploadForm
 {
     /** The asset fields an upload carries in its body (the form's options, or the JSON of plain text): the API refuses them in the query. */
-    public const FIELDS = ['name', 'description', 'processingOptions', 'visibility', 'metadata', 'tags', 'authorId',
+    public const FIELDS = ['name', 'processingOptions', 'visibility', 'metadata', 'tags', 'authorId',
         'context', 'externalId', 'externalUrl', 'folderId', 'uploadPresetId'];
 
     /**

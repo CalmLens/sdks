@@ -478,7 +478,6 @@ export interface SignedUploadToken {
 export type UploadPresetSubmitAssetOptions = IdempotencyOptions & {
   /** Required, except with a `File`, whose name it defaults to. */
   name?: string;
-  description?: string;
 } & (
     | { content: AssetContentInput }
     | {
@@ -805,7 +804,6 @@ export type CreateMultipartUploadPartOptions = AssetContentOptions & {
 
 export interface SubmitAssetCommonOptions extends IdempotencyOptions {
   name: string;
-  description?: string;
   processingOptions?: SharedProcessingOptions;
   visibility?: "public" | "private";
   metadata?: SharedAsset["metadata"];

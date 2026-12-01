@@ -60,7 +60,7 @@ children = client.assets.list_children(uploaded.id, sort: 'createdAt').auto_pagi
 segments = client.assets.list_timeline(uploaded.id).auto_paging_each.map(&:start_seconds)
 results = client.assets.search(query: 'cat', mode: 'semantic', page_size: 5)
 matched = results.map { |result| [result.asset.id, result.score, result.matched_fields] }
-updated = client.assets.update(uploaded.id, tags: %w[a b], description: nil)
+updated = client.assets.update(uploaded.id, tags: %w[a b], external_id: nil)
 client.assets.move(updated.id, folder_id: nil)
 client.assets.retry(updated.id)
 client.assets.decide(updated.id, decision: 'blocked', note: 'Spam')

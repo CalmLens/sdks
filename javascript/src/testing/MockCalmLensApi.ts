@@ -580,7 +580,6 @@ const invalidField = (code: string, path: string) =>
 /** The asset fields an upload carries in its body; the API refuses them in the query string. */
 const UPLOAD_OPTION_KEYS = [
   "name",
-  "description",
   "processingOptions",
   "visibility",
   "metadata",
@@ -932,7 +931,6 @@ const decodeSegment = (segment: string) => {
 /** The upload fields of a create request, from its JSON body or its upload form's options. */
 interface UploadFields {
   name: string;
-  description?: string;
   processingOptions?: ProcessingOptions;
   visibility?: Asset["visibility"];
   metadata?: Asset["metadata"];
@@ -2188,8 +2186,9 @@ export class MockCalmLensApi {
 
   /**
    * Keyword search like the API's: every whitespace-separated token must appear,
-   * case-insensitively, in the asset's name, ID, external ID, description, tags, type, content
-   * format or extension, or moderation status. There is no semantic search.
+   * case-insensitively, in the asset's name, ID, external ID, tags, type, content format or
+   * extension, moderation status, or retained text while its content is stored. There is no
+   * semantic search.
    */
   private async searchAssets(params: URLSearchParams) {
     // Like the API's query schema: a trimmed query of 1 to 200 characters, 1 to 20 results.
@@ -2199,11 +2198,13 @@ export class MockCalmLensApi {
     const pageSize = this.integer(params, "pageSize", 10);
     if (pageSize < 1) throw invalidField("validation/too-small", "pageSize");
     if (pageSize > MAX_SEARCH_PAGE_SIZE) throw invalidField("validation/too-big", "pageSize");
-    const items = searchAssets(
-      await this.databaseStorage.listAssets(this.projectId),
-      query,
-      pageSize,
+    const assets = await this.databaseStorage.listAssets(this.projectId);
+    const extractedTexts = new Map(
+      await Promise.all(
+        assets.map(async (asset) => [asset.id, await this.searchText(asset)] as const),
+      ),
     );
+    const items = searchAssets(assets, extractedTexts, query, pageSize);
     return { query, items, semanticStatus: "disabled" };
   }
 
@@ -2665,7 +2666,6 @@ export class MockCalmLensApi {
       createdAt: now,
       updatedAt: now,
       name: fields.name,
-      description: fields.description ?? null,
       externalId: fields.externalId ?? null,
       externalUrl: fields.url ?? fields.externalUrl ?? null,
       type,
@@ -2885,16 +2885,21 @@ export class MockCalmLensApi {
 
   /** An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone. */
   private async contextText(asset: Asset): Promise<string> {
+    const text = (await this.retainedText(asset)).trim();
+    return Array.from(text).slice(0, MODERATION_CONTEXT_MAX_ITEM_CHARACTERS).join("");
+  }
+
+  /** The text keyword search reads, like the API: the retained text, only while content is stored. */
+  private async searchText(asset: Asset): Promise<string> {
+    return asset.content.status === "stored" ? this.retainedText(asset) : "";
+  }
+
+  /** A text upload's stored bytes, or the text extracted from its content (such as OCR). */
+  private async retainedText(asset: Asset): Promise<string> {
     const extracted = asset.content.extractedText;
     const bytes = asset.type === "plaintext-document" && (await this.storedBytes(asset));
-    const text = (
-      bytes
-        ? new TextDecoder().decode(bytes)
-        : extracted?.type === "string"
-          ? extracted.content
-          : ""
-    ).trim();
-    return Array.from(text).slice(0, MODERATION_CONTEXT_MAX_ITEM_CHARACTERS).join("");
+    if (bytes) return new TextDecoder().decode(bytes);
+    return extracted?.type === "string" ? extracted.content : "";
   }
 
   private async storedBytes(asset: Asset): Promise<Uint8Array | null> {

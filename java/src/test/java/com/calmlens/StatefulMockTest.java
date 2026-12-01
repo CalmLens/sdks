@@ -357,10 +357,10 @@ class StatefulMockTest {
     MockApi api = new MockApi("project-1", "https://api.calmlens.com/v1", "https://cdn.calmlens.com/v1", deterministic());
     String assets = "/projects/project-1/assets";
     // Asset fields in the query are refused, for an upload form and a JSON body alike, before anything is stored.
-    JsonObject form = raw(api, "POST", assets, java.util.Map.of("contentType", "text/plain", "authorId", "user-1", "description", "d"), "content", null);
+    JsonObject form = raw(api, "POST", assets, java.util.Map.of("contentType", "text/plain", "authorId", "user-1", "externalId", "e"), "content", null);
     assertEquals(400, form.get("status").getAsInt());
     assertEquals(ErrorCodes.UPLOAD_OPTIONS_IN_QUERY, form.get("code").getAsString());
-    assertEquals(JsonParser.parseString("[\"description\",\"authorId\"]"), form.getAsJsonObject("details").get("fields"));
+    assertEquals(JsonParser.parseString("[\"authorId\",\"externalId\"]"), form.getAsJsonObject("details").get("fields"));
     JsonObject json = raw(api, "POST", assets, java.util.Map.of("wait", "false", "context", "{}"), null,
         "{\"name\":\"x\",\"content\":{\"plainText\":\"hi\",\"type\":\"text/plain\"}}");
     assertEquals(ErrorCodes.UPLOAD_OPTIONS_IN_QUERY, json.get("code").getAsString());
@@ -383,8 +383,8 @@ class StatefulMockTest {
     assertEquals(5, stored.getAsJsonObject("content").get("sizeInBytes").getAsLong());
     // Plain text in a JSON body is stored as its UTF-8 bytes.
     JsonObject text = raw(api, "POST", assets, java.util.Map.of(), null,
-        "{\"name\":\"t.txt\",\"description\":\"d\",\"content\":{\"plainText\":\"h\u00e9\",\"type\":\"text/plain\"}}");
-    assertEquals("d", text.get("description").getAsString());
+        "{\"name\":\"t.txt\",\"externalId\":\"e\",\"content\":{\"plainText\":\"h\u00e9\",\"type\":\"text/plain\"}}");
+    assertEquals("e", text.get("externalId").getAsString());
     assertEquals(3, text.getAsJsonObject("content").get("sizeInBytes").getAsLong());
   }
 

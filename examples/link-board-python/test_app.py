@@ -89,15 +89,14 @@ class DemoFlowTests(unittest.TestCase):
         self.assertEqual(link["parts"][0]["found"], [("sexual", 0.88)])
         self.assertEqual(clickable(board), [])
 
-    def test_page_title_and_description_come_from_the_text_part_and_stay_hidden_when_blocked(self):
+    def test_page_title_comes_from_the_text_part_and_stays_hidden_when_blocked(self):
         board, clock = demo_board()
         board.submit("https://recipes.example.net/one-pan-lentil-dal", "Tasty", "allowed")
         board.submit("https://news.example.org/2026/street-trees-cool-cities", "Look", "blocked")
         clock.now = 5
         board.refresh()
         blocked, allowed = board.links
-        self.assertEqual(allowed["preview"], {"title": "One-pan lentil dal in 25 minutes",
-                                              "description": "A weeknight dal with pantry spices and no special kit."})
+        self.assertEqual(allowed["preview"], {"title": "One-pan lentil dal in 25 minutes"})
         self.assertEqual(blocked["preview"]["title"], "Street trees cool city blocks by up to 4°C")
         page = board.render().decode()
         self.assertIn("One-pan lentil dal in 25 minutes", page)

@@ -20,9 +20,9 @@ class MockTest < Minitest::Test
 
   def test_typed_responses_fetch_fields_as_a_hash_does
     mock = CalmLens::MockServerClient.new
-    asset = mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' }, description: nil)
+    asset = mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' }, external_id: nil)
     # By reader name or API key, including a field sent as null.
-    assert_equal [asset.id, asset.id, nil], [asset.fetch(:id), asset.fetch('id'), asset.fetch(:description)]
+    assert_equal [asset.id, asset.id, nil], [asset.fetch(:id), asset.fetch('id'), asset.fetch(:external_id)]
     assert_equal ['fallback', 'missing nothing_here'],
                  [asset.fetch(:nothing_here, 'fallback'), asset.fetch(:nothing_here) { |key| "missing #{key}" }]
     error = assert_raises(KeyError) { asset.fetch(:nothing_here) }
@@ -325,12 +325,12 @@ class MockTest < Minitest::Test
     assert_empty CalmLens::MockServerClient.new.requests
   end
 
-  # Upload fields such as earlier posts, author IDs and descriptions travel in the body, so a
+  # Upload fields such as earlier posts and author IDs travel in the body, so a
   # request's recorded query (and URL) holds only transport values.
   def test_uploads_send_their_fields_in_the_body_and_only_transport_values_in_the_query
     mock = CalmLens::MockServerClient.new
     earlier = mock.text.classify(text: 'Another pupil wrote this', author_id: 'pupil-8').id
-    fields = { description: 'Private description', author_id: 'pupil-7', context: { items: [{ asset_id: earlier }] } }
+    fields = { author_id: 'pupil-7', context: { items: [{ asset_id: earlier }] } }
     earlier_posts = { 'items' => [{ 'assetId' => earlier }] }
     text = mock.text.classify(text: 'Same to you', **fields)
     file = mock.assets.create(name: 'photo.png', content: { data: 'hello', type: 'image/png' }, **fields)
@@ -339,17 +339,17 @@ class MockTest < Minitest::Test
     assert_equal [{ 'wait' => 'true' }, { 'wait' => 'false', 'contentType' => 'image/png', 'sizeInBytes' => '5' }],
                  [sent_text.query, sent_file.query]
     [sent_text, sent_file].each do |request|
-      ['Private description', 'pupil-7', earlier].each do |value|
+      ['pupil-7', earlier].each do |value|
         refute_includes URI.decode_www_form_component(request.url), value
       end
     end
     assert_equal [{ 'plainText' => 'Same to you', 'type' => 'text/plain' }, 'pupil-7', earlier_posts],
                  sent_text.json.values_at('content', 'authorId', 'context')
     assert_nil sent_text.form
-    assert_equal({ 'options' => { 'name' => 'photo.png', 'description' => 'Private description', 'authorId' => 'pupil-7',
+    assert_equal({ 'options' => { 'name' => 'photo.png', 'authorId' => 'pupil-7',
                                   'context' => earlier_posts },
                    'file' => 'hello' }, sent_file.form)
-    [text, file].each { |asset| assert_equal ['Private description', 'pupil-7'], asset.values_at('description', 'authorId') }
+    [text, file].each { |asset| assert_equal 'pupil-7', asset['authorId'] }
   end
 
   # The newest two posts' text fills 2,000 characters, so a reply's context leaves out the oldest.

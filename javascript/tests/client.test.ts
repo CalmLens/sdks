@@ -172,7 +172,7 @@ describe("responses", () => {
     const { fetchImpl } = recordingFetch(() =>
       Response.json({
         id: "a",
-        description: "x".repeat(1000),
+        name: "x".repeat(1000),
         upload: { status: "completed" },
         classification: { status: "completed", moderation: { decision: "allowed" } },
       }),

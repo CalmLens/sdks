@@ -201,7 +201,6 @@ const uploadFields = (options: Record<string, unknown>) =>
 /** The asset fields an upload carries in its body: the API refuses them in the query string. */
 const UPLOAD_OPTION_KEYS = [
   "name",
-  "description",
   "processingOptions",
   "visibility",
   "metadata",

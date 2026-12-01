@@ -147,9 +147,9 @@ class RobustnessTest {
 
   @Test void clearAndOmitHaveDifferentWireRepresentations() throws Exception {
     var transport = new Scripted(reply(200, ALLOWED));
-    transport.client().assets().update("asset", AssetUpdateParams.builder().clearDescription().setTags(List.of()).build());
+    transport.client().assets().update("asset", AssetUpdateParams.builder().clearExternalId().setTags(List.of()).build());
     var patch = JsonParser.parseString(new String(transport.bodies.get(0), StandardCharsets.UTF_8)).getAsJsonObject();
-    assertTrue(patch.get("description").isJsonNull());
+    assertTrue(patch.get("externalId").isJsonNull());
     assertFalse(patch.has("name"));
     assertEquals(0, patch.getAsJsonArray("tags").size());
   }

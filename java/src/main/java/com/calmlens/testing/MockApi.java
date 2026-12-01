@@ -781,7 +781,6 @@ final class MockApi {
     asset.addProperty("createdAt", now);
     asset.addProperty("updatedAt", now);
     asset.add("name", nullable(str(o, "name")));
-    asset.add("description", nullable(str(o, "description")));
     asset.add("externalId", nullable(externalId));
     asset.add("externalUrl", nullable(url != null ? url : str(o, "externalUrl")));
     asset.add("authorId", nullable(str(o, "authorId")));
@@ -2143,8 +2142,8 @@ final class MockApi {
   }
 
   /** Keyword search fields, in the order matches are reported. */
-  private static final List<String> SEARCH_FIELDS = List.of("name", "id", "externalId", "description", "tags", "type",
-      "content.format", "content.extension", "classification.moderation.decision");
+  private static final List<String> SEARCH_FIELDS = List.of("name", "id", "externalId", "tags", "type",
+      "content.format", "content.extension", "classification.moderation.decision", "content.extractedText");
   private static final int MAX_SEARCH_TOKENS = 8, MAX_SEARCH_PAGE_SIZE = 20, MAX_SEARCH_QUERY_LENGTH = 200;
 
   /**
@@ -2163,7 +2162,9 @@ final class MockApi {
     for (JsonObject asset : projectAssets()) {
       Map<String, String> values = new LinkedHashMap<>();
       for (String field : SEARCH_FIELDS) {
-        JsonElement value = path(asset, field);
+        // Like the API, retained text (a text upload's words, or OCR, document, website or
+        // transcript text) searches only while the content is held.
+        JsonElement value = field.equals("content.extractedText") ? new JsonPrimitive(retainedText(asset)) : path(asset, field);
         // An undecided asset searches as pending, as the API indexes it.
         if (field.equals("classification.moderation.decision") && (value == null || value.isJsonNull())) value = new com.google.gson.JsonPrimitive("pending");
         List<String> texts = new ArrayList<>();
@@ -2190,6 +2191,16 @@ final class MockApi {
     // The mock has no semantic index, so every search mode is keyword matching.
     result.addProperty("semanticStatus", "disabled");
     return result;
+  }
+
+  /** An asset's retained text: a stored text upload's words, else its inline extracted text; empty once its content is gone. */
+  private String retainedText(JsonObject asset) {
+    JsonObject content = asset.getAsJsonObject("content");
+    byte[] bytes = "plaintext-document".equals(str(asset, "type")) && "stored".equals(str(content, "status")) ? storedBytes(asset) : null;
+    if (bytes != null) return new String(bytes, StandardCharsets.UTF_8);
+    JsonElement extracted = content.get("extractedText");
+    return extracted != null && extracted.isJsonObject() && "string".equals(str(extracted.getAsJsonObject(), "type"))
+        ? Objects.requireNonNullElse(str(extracted.getAsJsonObject(), "content"), "") : "";
   }
 
   /** The API's keyword score for the whole normalized query. */

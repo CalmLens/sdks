@@ -482,7 +482,7 @@ async fn update_patches_and_search_matches_keywords() {
     let mock = MockServerClient::in_memory(options()).unwrap();
     let asset = mock
         .assets()
-        .create(named("holiday photo").description("old"))
+        .create(named("holiday photo").external_id("old"))
         .await
         .unwrap();
     mock.assets().create(named("other")).await.unwrap();
@@ -490,12 +490,12 @@ async fn update_patches_and_search_matches_keywords() {
         .assets()
         .update(
             UpdateAsset::new(asset.id.clone())
-                .clear_description()
+                .clear_external_id()
                 .tags(vec!["beach".into()]),
         )
         .await
         .unwrap();
-    assert_eq!(updated.description, None);
+    assert_eq!(updated.external_id, None);
     assert_eq!(updated.name, "holiday photo");
     assert_eq!(updated.tags, vec!["beach".to_string()]);
 
@@ -508,7 +508,11 @@ async fn update_patches_and_search_matches_keywords() {
     assert_eq!(results.items[0].asset.id, asset.id);
     assert_eq!(
         results.items[0].matched_fields,
-        vec![SearchMatchField::Name, SearchMatchField::Tags]
+        vec![
+            SearchMatchField::Name,
+            SearchMatchField::Tags,
+            SearchMatchField::ContentExtractedText
+        ]
     );
     assert_eq!(results.semantic_status, SemanticStatus::Disabled);
 }

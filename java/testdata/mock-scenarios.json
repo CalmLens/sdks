@@ -4144,8 +4144,7 @@
               "base64": "aGVsbG8=",
               "type": "image/png"
             },
-            "externalId": "order-17",
-            "description": "Golden hour at the pier"
+            "externalId": "order-17"
           },
           "save": "beach",
           "expect": {
@@ -4177,6 +4176,23 @@
             }
           },
           "save": "form",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "Sunset post.txt",
+            "content": {
+              "plainText": "Golden hour at the Pier",
+              "type": "text/plain"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "post",
           "expect": {
             "httpStatus": 200
           }
@@ -4296,11 +4312,11 @@
               "query": "golden PIER",
               "items.length": 1,
               "items.0.asset.id": {
-                "$ref": "beach.id"
+                "$ref": "post.id"
               },
               "items.0.score": 100,
               "items.0.matchedFields": [
-                "description"
+                "content.extractedText"
               ]
             }
           }
@@ -4315,12 +4331,12 @@
             "result": {
               "items.length": 1,
               "items.0.asset.id": {
-                "$ref": "beach.id"
+                "$ref": "post.id"
               },
               "items.0.score": 100,
               "items.0.matchedFields": [
                 "name",
-                "description"
+                "content.extractedText"
               ]
             }
           }
@@ -4422,6 +4438,47 @@
               "items.1.asset.id": {
                 "$ref": "invoice.id"
               }
+            }
+          }
+        },
+        {
+          "operation": "assets.removeContent",
+          "args": {
+            "assetId": {
+              "$ref": "post.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.search",
+          "args": {
+            "query": "golden"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 0
+            }
+          }
+        },
+        {
+          "operation": "assets.search",
+          "args": {
+            "query": "sunset post"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.asset.id": {
+                "$ref": "post.id"
+              },
+              "items.0.matchedFields": [
+                "name"
+              ]
             }
           }
         }
@@ -4651,7 +4708,7 @@
         {
           "operation": "assets.list",
           "args": {
-            "filter": "createdAt>0;description==null;name=in=(\"100%_off.png\",\"Summer Photo.png\")"
+            "filter": "createdAt>0;externalId==null;name=in=(\"100%_off.png\",\"Summer Photo.png\")"
           },
           "expect": {
             "httpStatus": 200,
@@ -4669,7 +4726,7 @@
         {
           "operation": "assets.list",
           "args": {
-            "filter": "description!=anything"
+            "filter": "externalId!=anything"
           },
           "expect": {
             "httpStatus": 200,
@@ -5321,14 +5378,12 @@
               "base64": "aGVsbG8=",
               "type": "image/png"
             },
-            "externalId": "order-1",
-            "description": "first"
+            "externalId": "order-1"
           },
           "save": "a",
           "expect": {
             "httpStatus": 200,
             "result": {
-              "description": "first",
               "tags": [],
               "metadata": [],
               "folderId": null
@@ -5348,8 +5403,7 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "externalId": null,
-              "description": null
+              "externalId": null
             }
           }
         },
@@ -5369,7 +5423,6 @@
             "httpStatus": 200,
             "result": {
               "name": "renamed.png",
-              "description": "first",
               "externalId": "order-1",
               "tags": [
                 "beach",
@@ -5403,14 +5456,13 @@
             "assetId": {
               "$ref": "a.id"
             },
-            "description": null,
             "tags": []
           },
           "expect": {
             "httpStatus": 200,
             "result": {
               "name": "renamed.png",
-              "description": null,
+              "externalId": "order-1",
               "tags": []
             }
           }
@@ -5474,7 +5526,6 @@
             "httpStatus": 200,
             "result": {
               "name": "renamed.png",
-              "description": null,
               "tags": [],
               "externalId": null
             }
@@ -11734,7 +11785,7 @@
             "processingOptions": {
               "retainContent": true
             },
-            "description": "kept"
+            "externalId": "kept"
           },
           "save": "a",
           "expect": {
@@ -11762,13 +11813,13 @@
               "$ref": "a.id"
             },
             "name": null,
-            "description": null
+            "externalId": null
           },
           "expect": {
             "httpStatus": 200,
             "result": {
               "name": "a.png",
-              "description": null
+              "externalId": null
             }
           }
         }

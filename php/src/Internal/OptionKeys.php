@@ -15,8 +15,8 @@ final class OptionKeys
 {
     public const KEYS = [
         'assets.batch' => ['assetIds', 'operation'],
-        'assets.classify' => ['authorId', 'content', 'context', 'description', 'externalId', 'externalUrl', 'folderId', 'isFinal', 'metadata', 'name', 'part', 'processingOptions', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'uploadPresetId', 'url', 'visibility'],
-        'assets.create' => ['authorId', 'content', 'context', 'description', 'externalId', 'externalUrl', 'folderId', 'isFinal', 'metadata', 'name', 'part', 'processingOptions', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'uploadPresetId', 'url', 'visibility'],
+        'assets.classify' => ['authorId', 'content', 'context', 'externalId', 'externalUrl', 'folderId', 'isFinal', 'metadata', 'name', 'part', 'processingOptions', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'uploadPresetId', 'url', 'visibility'],
+        'assets.create' => ['authorId', 'content', 'context', 'externalId', 'externalUrl', 'folderId', 'isFinal', 'metadata', 'name', 'part', 'processingOptions', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'uploadPresetId', 'url', 'visibility'],
         'assets.decide' => ['assetId', 'confirmPurge', 'decision', 'note'],
         'assets.delete' => ['assetId'],
         'assets.each' => ['cursor', 'filter', 'pageSize', 'sort'],
@@ -32,7 +32,7 @@ final class OptionKeys
         'assets.retrieveByExternalId' => ['externalId'],
         'assets.retry' => ['assetId'],
         'assets.search' => ['mode', 'pageSize', 'query'],
-        'assets.update' => ['assetId', 'description', 'externalId', 'externalUrl', 'metadata', 'name', 'tags', 'visibility'],
+        'assets.update' => ['assetId', 'externalId', 'externalUrl', 'metadata', 'name', 'tags', 'visibility'],
         'assets.uploadPart' => ['assetId', 'part', 'wait'],
         'cdn.signAssetUrl' => ['assetId', 'expiresIn', 'externalId', 'lens', 'projectId', 'resource', 'resource', 'transform', 'viewerClaims'],
         'ensureLens' => ['active', 'description', 'identifier', 'name', 'transform', 'type'],
@@ -79,7 +79,7 @@ final class OptionKeys
         'policies.upgrade' => ['policyId', 'presetVersion', 'revision'],
         'projectSettings.get' => [],
         'projectSettings.update' => ['revision', 'searchIndexingBudgetUnits', 'settings'],
-        'text.classify' => ['authorId', 'context', 'description', 'externalId', 'externalUrl', 'folderId', 'metadata', 'name', 'processingOptions', 'tags', 'text', 'uploadPresetId', 'visibility'],
+        'text.classify' => ['authorId', 'context', 'externalId', 'externalUrl', 'folderId', 'metadata', 'name', 'processingOptions', 'tags', 'text', 'uploadPresetId', 'visibility'],
         'uploadPresets.delete' => ['uploadPresetId'],
         'uploadPresets.each' => ['cursor', 'pageSize', 'sort'],
         'uploadPresets.ensure' => ['uploadPresets'],
@@ -91,12 +91,12 @@ final class OptionKeys
      * null is left out, as the API refuses null for it.
      */
     public const NULLABLE = [
-        'assets.classify' => ['authorId', 'context', 'description', 'externalId', 'folderId', 'metadata', 'processingOptions', 'tags', 'uploadPresetId', 'visibility'],
-        'assets.create' => ['authorId', 'context', 'description', 'externalId', 'folderId', 'metadata', 'processingOptions', 'tags', 'uploadPresetId', 'visibility'],
+        'assets.classify' => ['authorId', 'context', 'externalId', 'folderId', 'metadata', 'processingOptions', 'tags', 'uploadPresetId', 'visibility'],
+        'assets.create' => ['authorId', 'context', 'externalId', 'folderId', 'metadata', 'processingOptions', 'tags', 'uploadPresetId', 'visibility'],
         'assets.each' => ['filter'],
         'assets.list' => ['filter'],
         'assets.move' => ['folderId'],
-        'assets.update' => ['description', 'externalId', 'externalUrl', 'metadata', 'tags', 'visibility'],
+        'assets.update' => ['externalId', 'externalUrl', 'metadata', 'tags', 'visibility'],
         'folders.create' => ['parentId'],
         'folders.move' => ['parentId'],
         'hashLists.addEntry' => ['label', 'quality'],
@@ -104,7 +104,7 @@ final class OptionKeys
         'hashLists.update' => ['description'],
         'lenses.create' => ['description', 'transform'],
         'lenses.update' => ['description', 'transform'],
-        'text.classify' => ['authorId', 'context', 'description', 'externalId', 'folderId', 'metadata', 'processingOptions', 'tags', 'uploadPresetId', 'visibility'],
+        'text.classify' => ['authorId', 'context', 'externalId', 'folderId', 'metadata', 'processingOptions', 'tags', 'uploadPresetId', 'visibility'],
     ];
 
     /** The camelCase request options every method takes in `requestOptions`. */

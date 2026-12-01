@@ -52,7 +52,7 @@ public abstract class CalmLensObject {
    * cases apart: the field was left out ({@code hasField} is false), sent as null (true, and the
    * getter is empty) or sent with a value.
    *
-   * @param name the field's API name, such as {@code "description"}
+   * @param name the field's API name, such as {@code "externalId"}
    * @return whether the JSON has the field
    */
   public boolean hasField(String name) { return raw().has(name); }

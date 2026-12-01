@@ -132,8 +132,9 @@ CdnResource = Literal["original", "rendered", "preview", "placeholder", "hls", "
 #: How ``assets.search`` matches.
 SearchMode = Literal["keyword", "semantic", "hybrid"]
 #: Fields a search result matched on. New fields may be added.
-AssetSearchMatchField = Union[Literal["name", "id", "externalId", "description", "tags", "type", "content.format",
-                                      "content.extension", "classification.moderation.decision", "visual", "transcript"], str]
+AssetSearchMatchField = Union[Literal["name", "id", "externalId", "tags", "type", "content.format", "content.extension",
+                                      "classification.moderation.decision", "content.extractedText", "visual",
+                                      "transcript"], str]
 #: The built-in policy presets this SDK version knows (request values).
 KnownPolicyPresetId = Literal["general-community", "children-platform", "education-support", "wholesome-community"]
 #: A built-in policy preset. New presets may be added.
@@ -1056,7 +1057,6 @@ class Asset(CalmLensObject):
     folder_id: Optional[str]
     upload_preset_id: Optional[str]
     updated_at: Optional[int]
-    description: Optional[str]
     external_id: Optional[str]
     external_url: Optional[str]
     #: Your label for who wrote the content, or ``None`` when none was given.

@@ -4,8 +4,8 @@
 /** The option keys each `CalmLensServerClient` method sends to the API. */
 export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "assets.batch": ["assetIds", "operation"],
-  "assets.classify": ["authorId", "content", "context", "description", "externalId", "externalUrl", "folderId", "isFinal", "metadata", "name", "part", "processingOptions", "sizeInBytes", "tags", "totalSizeInBytes", "uploadPresetId", "url", "visibility"],
-  "assets.create": ["authorId", "content", "context", "description", "externalId", "externalUrl", "folderId", "isFinal", "metadata", "name", "part", "processingOptions", "sizeInBytes", "tags", "totalSizeInBytes", "uploadPresetId", "url", "visibility"],
+  "assets.classify": ["authorId", "content", "context", "externalId", "externalUrl", "folderId", "isFinal", "metadata", "name", "part", "processingOptions", "sizeInBytes", "tags", "totalSizeInBytes", "uploadPresetId", "url", "visibility"],
+  "assets.create": ["authorId", "content", "context", "externalId", "externalUrl", "folderId", "isFinal", "metadata", "name", "part", "processingOptions", "sizeInBytes", "tags", "totalSizeInBytes", "uploadPresetId", "url", "visibility"],
   "assets.decide": ["assetId", "confirmPurge", "decision", "note"],
   "assets.delete": ["assetId"],
   "assets.list": ["cursor", "filter", "pageSize", "sort"],
@@ -18,7 +18,7 @@ export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "assets.retrieveByExternalId": ["externalId"],
   "assets.retry": ["assetId"],
   "assets.search": ["mode", "pageSize", "query"],
-  "assets.update": ["assetId", "description", "externalId", "externalUrl", "metadata", "name", "tags", "visibility"],
+  "assets.update": ["assetId", "externalId", "externalUrl", "metadata", "name", "tags", "visibility"],
   "assets.uploadPart": ["assetId", "part", "wait"],
   "cdn.signAssetUrl": ["assetId", "expiresIn", "externalId", "lens", "projectId", "resource", "resource", "transform", "viewerClaims"],
   "ensureLens": ["active", "description", "identifier", "name", "transform", "type"],
@@ -58,7 +58,7 @@ export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "policies.upgrade": ["policyId", "presetVersion", "revision"],
   "projectSettings.get": [],
   "projectSettings.update": ["revision", "searchIndexingBudgetUnits", "settings"],
-  "text.classify": ["authorId", "context", "description", "externalId", "externalUrl", "folderId", "metadata", "name", "processingOptions", "tags", "text", "uploadPresetId", "visibility"],
+  "text.classify": ["authorId", "context", "externalId", "externalUrl", "folderId", "metadata", "name", "processingOptions", "tags", "text", "uploadPresetId", "visibility"],
   "uploadPresets.delete": ["uploadPresetId"],
   "uploadPresets.ensure": ["uploadPresets"],
   "uploadPresets.list": ["cursor", "pageSize", "sort"],
@@ -66,8 +66,8 @@ export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
 
 /** The option keys each `CalmLensAppClient` method sends to the API. */
 export const APP_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
-  "assets.classify": ["content", "description", "externalUrl", "name", "part", "sizeInBytes", "totalSizeInBytes"],
-  "assets.create": ["content", "description", "externalUrl", "name", "part", "sizeInBytes", "totalSizeInBytes"],
+  "assets.classify": ["content", "externalUrl", "name", "part", "sizeInBytes", "totalSizeInBytes"],
+  "assets.create": ["content", "externalUrl", "name", "part", "sizeInBytes", "totalSizeInBytes"],
   "assets.retrieve": ["assetId"],
   "assets.uploadPart": ["assetId", "part", "wait"],
 };
@@ -77,11 +77,11 @@ export const APP_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
  * other option given as `null` is left out, as the API refuses `null` for it.
  */
 export const NULLABLE_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
-  "assets.classify": ["authorId", "context", "description", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"],
-  "assets.create": ["authorId", "context", "description", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"],
+  "assets.classify": ["authorId", "context", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"],
+  "assets.create": ["authorId", "context", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"],
   "assets.list": ["filter"],
   "assets.move": ["folderId"],
-  "assets.update": ["description", "externalId", "externalUrl", "metadata", "tags", "visibility"],
+  "assets.update": ["externalId", "externalUrl", "metadata", "tags", "visibility"],
   "folders.create": ["parentId"],
   "folders.move": ["parentId"],
   "hashLists.addEntry": ["label", "quality"],
@@ -89,7 +89,7 @@ export const NULLABLE_OPTION_KEYS: Readonly<Record<string, readonly string[]>> =
   "hashLists.update": ["description"],
   "lenses.create": ["description", "transform"],
   "lenses.update": ["description", "transform"],
-  "text.classify": ["authorId", "context", "description", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"],
+  "text.classify": ["authorId", "context", "externalId", "folderId", "metadata", "processingOptions", "tags", "uploadPresetId", "visibility"],
 };
 
 /** The request options every method takes as its last argument (`RequestOptions`). */

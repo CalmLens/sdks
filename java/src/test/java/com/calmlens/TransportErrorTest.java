@@ -193,14 +193,14 @@ class TransportErrorTest {
     });
     CalmLensServerClient client = CalmLensServerClient.builder().apiKey("key").projectId("project").baseUrl(url).timeout(Duration.ofSeconds(1)).uploadTimeout(Duration.ofSeconds(30)).build();
     AssetCreateParams upload = AssetCreateParams.builder().setName("document.pdf").setContent(Content.file(file, "application/pdf"))
-        .setDescription("Homework").setAuthorId("pupil-7").setContext(ModerationContextParams.of(List.of(ModerationContextItemParams.of("asset_e5Gm2Rk8XqT3wLp9VbN4")))).build();
+        .setAuthorId("pupil-7").setContext(ModerationContextParams.of(List.of(ModerationContextItemParams.of("asset_e5Gm2Rk8XqT3wLp9VbN4")))).build();
     assertEquals("asset-1", client.assets().create(upload).getId());
     String head = heads.get(0);
     // The asset's fields travel in the form's options part; the URL holds only transport values.
     String target = head.substring(0, head.indexOf("\r\n"));
     assertEquals("POST /v1/projects/project/assets?wait=false&contentType=application%2Fpdf&sizeInBytes=" + data.length + " HTTP/1.1", target);
     UploadForm.Parsed form = UploadForm.read(received[0], header(head, "content-type"));
-    assertEquals(com.google.gson.JsonParser.parseString("{\"name\":\"document.pdf\",\"description\":\"Homework\",\"authorId\":\"pupil-7\","
+    assertEquals(com.google.gson.JsonParser.parseString("{\"name\":\"document.pdf\",\"authorId\":\"pupil-7\","
         + "\"context\":{\"items\":[{\"assetId\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\"}]}}"), com.google.gson.JsonParser.parseString(form.options()));
     assertEquals("application/pdf", form.fileType());
     assertArrayEquals(data, form.file());

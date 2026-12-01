@@ -2067,7 +2067,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		"id": id, "projectId": m.options.ProjectID, "parentId": nil, "parentPages": []any{},
 		"folderId": orNull("folderId"), "uploadPresetId": orNull("uploadPresetId"),
 		"createdAt": now, "updatedAt": now, "name": options["name"],
-		"description": orNull("description"), "externalId": orNull("externalId"), "externalUrl": externalURL,
+		"externalId": orNull("externalId"), "externalUrl": externalURL,
 		"type": kind, "metadata": orEmpty("metadata"), "authorId": orNull("authorId"), "context": used, "tags": orEmpty("tags"),
 		"visibility": visibility,
 	}
@@ -3218,11 +3218,12 @@ func keysetPage(items []calmlens.JSON, ordering []sortRule, encoded, scope strin
 const maxSearchTokens = 8
 
 // searchFields are the keyword fields the API searches, in the order it reports matches.
-var searchFields = []string{"name", "id", "externalId", "description", "tags", "type", "content.format", "content.extension", "classification.moderation.decision"}
+var searchFields = []string{"name", "id", "externalId", "tags", "type", "content.format", "content.extension", "classification.moderation.decision", "content.extractedText"}
 
 // search runs keyword search as the API does: the trimmed, lowercased query is split on
 // whitespace into at most 8 distinct words, and an asset matches when every word appears in
-// one of searchFields. Results are ranked by the API's score for the whole query (exact ID,
+// one of searchFields; content.extractedText is the asset's retained text (searchableText).
+// Results are ranked by the API's score for the whole query (exact ID,
 // external ID or name first, then prefixes, then name and tag substrings), then newest first.
 // Semantic search is not simulated, so semanticStatus is "disabled".
 func (m *MockServerClient) search(q url.Values) (any, error) {
@@ -3261,6 +3262,9 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 			// The API searches an undecided asset's decision as "pending".
 			if field == "classification.moderation.decision" && value == nil {
 				value = "pending"
+			}
+			if field == "content.extractedText" {
+				value = m.searchableText(a)
 			}
 			if field == "tags" {
 				tags := []string{}
@@ -3315,6 +3319,22 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 		items = append(items, calmlens.JSON{"asset": found.asset, "score": found.score, "matchedFields": found.fields})
 	}
 	return calmlens.JSON{"query": queryText, "items": items, "semanticStatus": "disabled"}, nil
+}
+
+// searchableText is the text keyword search matches as content.extractedText: a text asset's
+// own words or the text found in it, while CalmLens stores its content, and empty otherwise.
+func (m *MockServerClient) searchableText(a calmlens.JSON) string {
+	content := section(a, "content")
+	if text(content["status"]) != string(calmlens.ContentStatusStored) {
+		return ""
+	}
+	if data, ok := m.storedBytes(a); ok && text(a["type"]) == string(calmlens.AssetTypePlaintextDocument) {
+		return string(data)
+	}
+	if extracted := asJSON(content["extractedText"]); text(extracted["type"]) == "string" {
+		return text(extracted["content"])
+	}
+	return ""
 }
 
 // searchScore is the API's keyword score of lowercased field values for the whole lowercased query.

@@ -45,7 +45,6 @@ pub const MAX_WEBHOOK_BYTES: usize = 1024 * 1024;
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 pub const MAX_NAME: usize = 100;
 pub const MAX_FOLDER_NAME: usize = 60;
-pub const MAX_DESCRIPTION: usize = 500;
 pub const MAX_META: usize = 80;
 pub const MAX_TAGS: usize = 10;
 pub const MAX_QUERY: usize = 200;
@@ -833,7 +832,6 @@ async fn delete_folder(
 #[serde(default)]
 struct AssetForm {
     csrf: String,
-    description: String,
     tags: String,
     photographer: String,
     licence: String,
@@ -853,7 +851,6 @@ async fn edit_asset(
     }
     state
         .submit(&form.csrf, async {
-            let description = description(&form.description)?;
             let tags: Vec<String> = form
                 .tags
                 .split(',')
@@ -871,10 +868,7 @@ async fn edit_asset(
                 ));
             }
             let metadata = metadata_items(&form.photographer, &form.licence, &form.campaign)?;
-            let asset = state
-                .library
-                .update(&id, description, tags, metadata)
-                .await?;
+            let asset = state.library.update(&id, tags, metadata).await?;
             Ok(location(
                 asset.folder_id.as_deref(),
                 Some(&id),
@@ -991,7 +985,6 @@ async fn download(State(state): State<SharedState>, Path(id): Path<String>) -> R
 pub(crate) struct UploadFields {
     csrf: String,
     name: String,
-    description: String,
     folder: String,
     external_id: String,
     photographer: String,
@@ -1028,7 +1021,6 @@ async fn read_upload(mut multipart: Multipart) -> Result<UploadFields, Response>
         let slot = match name.as_str() {
             "csrf" => &mut fields.csrf,
             "name" => &mut fields.name,
-            "description" => &mut fields.description,
             "folder" => &mut fields.folder,
             "external_id" => &mut fields.external_id,
             "photographer" => &mut fields.photographer,
@@ -1140,7 +1132,6 @@ fn prepare_upload(fields: UploadFields, demo: bool) -> Result<NewUpload, Failure
         mime,
         folder: optional_id(&fields.folder)?,
         external_id: format!("{EXTERNAL_ID_PREFIX}{catalogue}"),
-        description: description(&fields.description)?,
         metadata: metadata_items(&fields.photographer, &fields.licence, &fields.campaign)?,
         demo_outcome,
     })
@@ -1359,17 +1350,6 @@ fn metadata_items(
         }
     }
     Ok(items)
-}
-
-fn description(value: &str) -> Result<Option<String>, Failure> {
-    let value = value.trim();
-    if value.chars().count() > MAX_DESCRIPTION {
-        return Err(rejected(
-            StatusCode::BAD_REQUEST,
-            format!("Keep the description to {MAX_DESCRIPTION} characters."),
-        ));
-    }
-    Ok(Some(value.to_string()).filter(|value| !value.is_empty()))
 }
 
 fn folder_name(name: &str) -> Result<String, Failure> {

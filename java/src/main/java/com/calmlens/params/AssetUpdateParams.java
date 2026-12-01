@@ -9,7 +9,6 @@ import org.jspecify.annotations.Nullable;
 /** Options for {@code assets().update}; unset options keep their value, and {@code clearX()} clears one. */
 public final class AssetUpdateParams extends ApiParams {
   private final @Nullable String name;
-  private final @Nullable Patch<String> description;
   private final @Nullable Patch<String> externalId;
   private final @Nullable Patch<String> externalUrl;
   private final @Nullable Patch<List<MetadataItemParams>> metadata;
@@ -19,7 +18,6 @@ public final class AssetUpdateParams extends ApiParams {
   private AssetUpdateParams(Builder builder) {
     super(builder);
     this.name = builder.name;
-    this.description = builder.description;
     this.externalId = builder.externalId;
     this.externalUrl = builder.externalUrl;
     this.metadata = builder.metadata;
@@ -32,9 +30,6 @@ public final class AssetUpdateParams extends ApiParams {
 
   /** @return the new name; an asset always has one, so it can't be cleared; empty when unset */
   public java.util.Optional<String> getName() { return java.util.Optional.ofNullable(name); }
-
-  /** @return the description: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
-  public java.util.Optional<String> getDescription() { return java.util.Optional.ofNullable(description == null ? null : description.get()); }
 
   /** @return your identifier for the asset: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getExternalId() { return java.util.Optional.ofNullable(externalId == null ? null : externalId.get()); }
@@ -55,12 +50,11 @@ public final class AssetUpdateParams extends ApiParams {
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return (name.equals("description") && description != null && description.isClear()) || (name.equals("externalId") && externalId != null && externalId.isClear()) || (name.equals("externalUrl") && externalUrl != null && externalUrl.isClear()) || (name.equals("metadata") && metadata != null && metadata.isClear()) || (name.equals("tags") && tags != null && tags.isClear()) || (name.equals("visibility") && visibility != null && visibility.isClear()); }
+  public boolean isCleared(String name) { return (name.equals("externalId") && externalId != null && externalId.isClear()) || (name.equals("externalUrl") && externalUrl != null && externalUrl.isClear()) || (name.equals("metadata") && metadata != null && metadata.isClear()) || (name.equals("tags") && tags != null && tags.isClear()) || (name.equals("visibility") && visibility != null && visibility.isClear()); }
 
   /** Builds {@link AssetUpdateParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String name;
-    private @Nullable Patch<String> description;
     private @Nullable Patch<String> externalId;
     private @Nullable Patch<String> externalUrl;
     private @Nullable Patch<List<MetadataItemParams>> metadata;
@@ -74,19 +68,6 @@ public final class AssetUpdateParams extends ApiParams {
      * @return this builder
      */
     public Builder setName(@Nullable String value) { this.name = value; return this; }
-
-    /**
-     * @param value the description; null unsets it
-     * @return this builder
-     */
-    public Builder setDescription(@Nullable String value) { this.description = value == null ? null : Patch.value(value); return this; }
-
-    /**
-     * Sends null for description, clearing it.
-     *
-     * @return this builder
-     */
-    public Builder clearDescription() { this.description = Patch.clear(); return this; }
 
     /**
      * @param value your identifier for the asset; null unsets it

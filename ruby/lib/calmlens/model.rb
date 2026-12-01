@@ -112,7 +112,7 @@ module CalmLens
 
     # The value of a field, as Hash#fetch reads one: a field the API didn't send returns the block's
     # value or `default`, or raises KeyError. A field sent as null returns nil.
-    #   asset.fetch(:description, '') # => '' when the API sent no description
+    #   asset.fetch(:external_id, '') # => '' when the API sent no external ID
     def fetch(key, *default)
       raise ArgumentError, "wrong number of arguments (given #{default.size + 1}, expected 1..2)" if default.size > 1
 

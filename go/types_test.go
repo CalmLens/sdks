@@ -156,17 +156,17 @@ func TestClassifyTextSendsEveryContextReference(t *testing.T) {
 func TestUpdateAssetSendsOnlySetFields(t *testing.T) {
 	c, h := setup(t)
 	_, err := c.Assets.Update(context.Background(), UpdateAssetOptions{
-		AssetID:     "a",
-		Name:        Ptr("renamed"),
-		Description: Null[string](),
-		Tags:        Set([]string{}),
-		Metadata:    Set([]MetadataItem{{ID: "k", Value: 1}}),
-		Visibility:  Set(VisibilityPublic),
+		AssetID:    "a",
+		Name:       Ptr("renamed"),
+		ExternalID: Null[string](),
+		Tags:       Set([]string{}),
+		Metadata:   Set([]MetadataItem{{ID: "k", Value: 1}}),
+		Visibility: Set(VisibilityPublic),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"description":null,"metadata":[{"id":"k","value":1}],"name":"renamed","tags":[],"visibility":"public"}`
+	want := `{"externalId":null,"metadata":[{"id":"k","value":1}],"name":"renamed","tags":[],"visibility":"public"}`
 	if got := string(h.bodies[0]); got != want || h.last().Method != "PATCH" || h.last().URL.EscapedPath() != "/v1/assets/a" {
 		t.Fatalf("got %s %s %s", h.last().Method, h.last().URL.EscapedPath(), got)
 	}
@@ -181,7 +181,7 @@ func TestPatchDecodesAbsentNullAndValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	tags, ok := options.Tags.Value()
-	if options.AssetID != "a" || !options.ExternalID.IsNull() || !ok || !reflect.DeepEqual(tags, []string{"x"}) || options.Description.IsSet() || options.Name != nil {
+	if options.AssetID != "a" || !options.ExternalID.IsNull() || !ok || !reflect.DeepEqual(tags, []string{"x"}) || options.ExternalURL.IsSet() || options.Name != nil {
 		t.Fatalf("%+v", options)
 	}
 	if _, ok = options.ExternalID.Value(); ok {

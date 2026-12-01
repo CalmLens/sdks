@@ -1,5 +1,5 @@
 import "./Classification-C3pkrGYS.js";
-import "./Asset-Ch9_SVPz.js";
+import "./Asset-DfS21cLD.js";
 import * as zod from "zod";
 /**
  * What the CDN's `/info` resource returns: an allowlist of the public `Asset`, with its field names

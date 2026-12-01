@@ -131,13 +131,13 @@ func TestTextAndRawUploads(t *testing.T) {
 	forms := []Content{{Base64: Ptr("data:text/plain;base64,YWJj")}, {Bytes: []byte("abc")}, {Data: strings.NewReader("abc"), SizeInBytes: Ptr(int64(3))}, {Data: io.MultiReader(strings.NewReader("abc"))}}
 	for _, content := range forms {
 		content.Type = "text/csv"
-		_, err = c.Assets.Create(ctx, SubmitAssetOptions{Name: "x", Description: Ptr("rows"), Content: &content})
+		_, err = c.Assets.Create(ctx, SubmitAssetOptions{Name: "x", ExternalID: Ptr("rows"), Content: &content})
 		if err != nil {
 			t.Fatal(err)
 		}
 		last := len(h.calls) - 1
 		options, fileType, file := h.form(t, last)
-		if !reflect.DeepEqual(options, JSON{"name": "x", "description": "rows"}) || fileType != "text/csv" || string(file) != "abc" || h.last().Header.Get("X-CalmLens-Upload") != "content" {
+		if !reflect.DeepEqual(options, JSON{"name": "x", "externalId": "rows"}) || fileType != "text/csv" || string(file) != "abc" || h.last().Header.Get("X-CalmLens-Upload") != "content" {
 			t.Fatalf("form %v %q %q", options, fileType, file)
 		}
 		h.transportQuery(t, last)
@@ -167,14 +167,14 @@ func TestFirstPartsCarryTheAssetFieldsInTheirBody(t *testing.T) {
 	ctx := context.Background()
 	thread := &ModerationContext{Items: []ModerationContextItem{{AssetID: "asset-earlier"}}}
 	total := int64(6 * mib)
-	fields := SubmitAssetOptions{Name: "clip.mp4", Description: Ptr("a clip"), AuthorID: Ptr("user-2"), Context: thread, TotalSizeInBytes: &total}
+	fields := SubmitAssetOptions{Name: "clip.mp4", ExternalID: Ptr("a clip"), AuthorID: Ptr("user-2"), Context: thread, TotalSizeInBytes: &total}
 	binary := fields
 	binary.Part = &Content{Type: "video/mp4", Bytes: fileOf(5 * mib)}
 	if _, err := c.Assets.Create(ctx, binary); err != nil {
 		t.Fatal(err)
 	}
 	options, fileType, file := h.form(t, 0)
-	wantFields := JSON{"name": "clip.mp4", "description": "a clip", "authorId": "user-2", "context": map[string]any{"items": []any{map[string]any{"assetId": "asset-earlier"}}}}
+	wantFields := JSON{"name": "clip.mp4", "externalId": "a clip", "authorId": "user-2", "context": map[string]any{"items": []any{map[string]any{"assetId": "asset-earlier"}}}}
 	if !reflect.DeepEqual(options, wantFields) || fileType != "video/mp4" || !bytes.Equal(file, fileOf(5*mib)) || h.last().Header.Get("X-CalmLens-Upload") != "part" {
 		t.Fatalf("first part form %v %q", options, fileType)
 	}
@@ -189,7 +189,7 @@ func TestFirstPartsCarryTheAssetFieldsInTheirBody(t *testing.T) {
 	if _, err := c.Assets.Create(ctx, text); err != nil {
 		t.Fatal(err)
 	}
-	wantText := JSON{"name": "notes.txt", "description": "a clip", "authorId": "user-2", "context": wantFields["context"], "part": map[string]any{"plainText": "hi", "type": "text/plain", "partNumber": json.Number("1"), "isFinal": true}, "totalSizeInBytes": json.Number("2")}
+	wantText := JSON{"name": "notes.txt", "externalId": "a clip", "authorId": "user-2", "context": wantFields["context"], "part": map[string]any{"plainText": "hi", "type": "text/plain", "partNumber": json.Number("1"), "isFinal": true}, "totalSizeInBytes": json.Number("2")}
 	var sent JSON
 	if err := decodeJSON(h.bodies[1], &sent); err != nil || !reflect.DeepEqual(sent, wantText) || h.last().URL.RawQuery != "wait=false" || h.last().Header.Get("X-CalmLens-Upload") != "" {
 		t.Fatalf("text part %s %s", h.bodies[1], h.last().URL)

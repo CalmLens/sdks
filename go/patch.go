@@ -13,7 +13,7 @@ const (
 // Patch is one field of a partial update. The zero value leaves the field unchanged, Set
 // changes it and Null clears it:
 //
-//	calmlens.UpdateAssetOptions{AssetID: id, Description: calmlens.Null[string](), Tags: calmlens.Set([]string{"reviewed"})}
+//	calmlens.UpdateAssetOptions{AssetID: id, ExternalID: calmlens.Null[string](), Tags: calmlens.Set([]string{"reviewed"})}
 type Patch[T any] struct {
 	value T
 	state patchState

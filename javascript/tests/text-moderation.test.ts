@@ -44,7 +44,6 @@ describe("assets.classify", () => {
 
     const asset = await client.assets.classify({
       name: "text",
-      description: "A reply",
       externalId: "comment-42",
       authorId: "pupil-7",
       context,
@@ -63,7 +62,6 @@ describe("assets.classify", () => {
     expect(headers.get("X-Api-Key")).toBe("test-api-key");
     expect(JSON.parse(String(init?.body))).toEqual({
       name: "text",
-      description: "A reply",
       externalId: "comment-42",
       authorId: "pupil-7",
       context,

@@ -793,9 +793,8 @@ pub(super) fn under<'a>(url: &'a reqwest::Url, base: &str) -> Option<&'a str> {
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 /// The asset fields an upload carries in its body: the API refuses them in the query string.
-const UPLOAD_OPTION_KEYS: [&str; 12] = [
+const UPLOAD_OPTION_KEYS: [&str; 11] = [
     "name",
-    "description",
     "processingOptions",
     "visibility",
     "metadata",
@@ -2034,6 +2033,22 @@ impl Backend {
             .collect()
     }
 
+    /// The text keyword search reads from an asset, like the API: a text asset's own words while
+    /// its content is stored, or the text found in it, and empty once its content is gone.
+    fn retained_text(&self, asset: &Value) -> String {
+        match self.stored_bytes(asset).filter(|_| {
+            asset["type"] == "plaintext-document" && asset["content"]["status"] == "stored"
+        }) {
+            Some(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+            None => match &asset["content"]["extractedText"] {
+                extracted if extracted["type"] == "string" => {
+                    extracted["content"].as_str().unwrap_or_default().to_owned()
+                }
+                _ => String::new(),
+            },
+        }
+    }
+
     /// An asset's stored content, its parts in order, or `None` once it is removed.
     fn stored_bytes(&self, asset: &Value) -> Option<Vec<u8>> {
         if asset["content"]["status"] == "removed" {
@@ -2908,7 +2923,7 @@ impl Backend {
         let mut asset = json!({
             "id": id, "projectId": self.options.project_id, "parentId": null, "parentPages": [],
             "folderId": null, "uploadPresetId": null, "createdAt": now, "updatedAt": now,
-            "name": null, "description": null, "externalId": null, "externalUrl": null,
+            "name": null, "externalId": null, "externalUrl": null,
             "type": kind, "metadata": [], "authorId": null, "context": null, "tags": [],
             "visibility": "private",
             // Set as the asset leaves the mock (`publish`).
@@ -2951,7 +2966,6 @@ impl Backend {
         self.processing_options.insert(id.clone(), processing);
         for key in [
             "name",
-            "description",
             "metadata",
             "tags",
             "authorId",
@@ -3233,6 +3247,7 @@ impl Backend {
             }
             let values = SEARCH_FIELDS.map(|field| {
                 match lookup(asset, field) {
+                    _ if field == "content.extractedText" => self.retained_text(asset),
                     Value::Array(tags) => tags.iter().map(display).collect::<Vec<_>>().join(" "),
                     // Like the API, an undecided asset is found by its internal status.
                     Value::Null if field == "classification.moderation.decision" => {
@@ -3254,7 +3269,7 @@ impl Backend {
                 .filter(|(_, value)| tokens.iter().any(|token| value.contains(token)))
                 .map(|(field, _)| *field)
                 .collect();
-            let [name, id, external_id, _, tags, ..] = &values;
+            let [name, id, external_id, tags, ..] = &values;
             let score = if *id == normalized {
                 1000
             } else if *external_id == normalized {
@@ -3883,12 +3898,12 @@ const SEARCH_FIELDS: [&str; 9] = [
     "name",
     "id",
     "externalId",
-    "description",
     "tags",
     "type",
     "content.format",
     "content.extension",
     "classification.moderation.decision",
+    "content.extractedText",
 ];
 /// The most distinct query tokens a keyword search uses.
 const SEARCH_TOKENS: usize = 8;
@@ -4468,7 +4483,7 @@ mod tests {
         let text = br#"{"name":"note.txt","content":{"plainText":"hello","type":"text/plain"}}"#;
         let (status, body, _) = upload(
             &mut backend,
-            "wait=false&description=d&authorId=pupil-7&context=%7B%7D",
+            "wait=false&externalId=d&authorId=pupil-7&context=%7B%7D",
             &[("content-type", "application/json")],
             text,
         );
@@ -4478,7 +4493,7 @@ mod tests {
         );
         assert_eq!(
             body["details"]["fields"],
-            serde_json::json!(["description", "authorId", "context"])
+            serde_json::json!(["authorId", "context", "externalId"])
         );
         let (status, body, _) = upload(
             &mut backend,

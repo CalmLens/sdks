@@ -548,12 +548,12 @@ async fn patch_clear_is_distinct_from_omission() {
         ),
     );
     mock.assets()
-        .update(UpdateAsset::new("asset").clear_description().tags(vec![]))
+        .update(UpdateAsset::new("asset").clear_external_id().tags(vec![]))
         .await
         .unwrap();
     assert_eq!(
         mock.last_request().unwrap().json(),
-        Some(json!({"description": null, "tags": []}))
+        Some(json!({"tags": [], "externalId": null}))
     );
 }
 

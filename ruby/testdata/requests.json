@@ -1933,7 +1933,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -1941,7 +1941,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -2871,7 +2871,7 @@
     "options": {
       "assetId": "asset-1",
       "name": null,
-      "description": null,
+      "externalId": null,
       "visibility": null
     },
     "request": {
@@ -2879,7 +2879,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "visibility": null
       }
     },
@@ -5505,7 +5505,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -5911,7 +5910,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -6317,7 +6315,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -6723,7 +6720,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -7129,7 +7125,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -7535,7 +7530,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -7941,7 +7935,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -8347,7 +8340,6 @@
       "updatedAt": 1767225900000,
       "type": "file",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -8753,7 +8745,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -9159,7 +9150,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -9565,7 +9555,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -9971,7 +9960,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -10377,7 +10365,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -10783,7 +10770,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -11238,7 +11224,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -11664,7 +11649,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -12090,7 +12074,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -12516,7 +12499,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -12942,7 +12924,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -13368,7 +13349,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -13794,7 +13774,6 @@
       "updatedAt": 1767225900000,
       "type": "file",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -14220,7 +14199,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -14646,7 +14624,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -15072,7 +15049,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -15498,7 +15474,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -15924,7 +15899,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -16350,7 +16324,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -16784,7 +16757,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -17218,7 +17190,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -17652,7 +17623,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -18086,7 +18056,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -18520,7 +18489,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -18954,7 +18922,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -19388,7 +19355,6 @@
       "updatedAt": 1767225900000,
       "type": "file",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -19822,7 +19788,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -20256,7 +20221,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -20690,7 +20654,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -21124,7 +21087,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -21558,7 +21520,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -21992,7 +21953,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -22456,7 +22416,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -22920,7 +22879,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -23384,7 +23342,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -23848,7 +23805,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -24312,7 +24268,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -24776,7 +24731,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -25240,7 +25194,6 @@
       "updatedAt": 1767225900000,
       "type": "file",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -25704,7 +25657,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -26168,7 +26120,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -26632,7 +26583,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -27096,7 +27046,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -27560,7 +27509,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -28024,7 +27972,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -28440,7 +28387,6 @@
             "updatedAt": 1767225900000,
             "type": "image",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -28864,7 +28810,6 @@
             "updatedAt": 1767225900000,
             "type": "video",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -29288,7 +29233,6 @@
             "updatedAt": 1767225900000,
             "type": "audio",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -29712,7 +29656,6 @@
             "updatedAt": 1767225900000,
             "type": "plaintext-document",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -30097,7 +30040,7 @@
           },
           "score": 1.5,
           "matchedFields": [
-            "description"
+            "tags"
           ]
         }
       ],
@@ -30136,7 +30079,6 @@
             "updatedAt": 1767225900000,
             "type": "multimedia-document",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -30521,7 +30463,7 @@
           },
           "score": 1.5,
           "matchedFields": [
-            "tags"
+            "type"
           ]
         }
       ],
@@ -30560,7 +30502,6 @@
             "updatedAt": 1767225900000,
             "type": "website",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -30945,7 +30886,7 @@
           },
           "score": 1.5,
           "matchedFields": [
-            "type"
+            "content.format"
           ]
         }
       ],
@@ -30984,7 +30925,6 @@
             "updatedAt": 1767225900000,
             "type": "file",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -31369,7 +31309,7 @@
           },
           "score": 1.5,
           "matchedFields": [
-            "content.format"
+            "content.extension"
           ]
         }
       ],
@@ -31408,7 +31348,6 @@
             "updatedAt": 1767225900000,
             "type": "image",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -31793,7 +31732,7 @@
           },
           "score": 1.5,
           "matchedFields": [
-            "content.extension"
+            "content.extractedText"
           ]
         }
       ],
@@ -31832,7 +31771,6 @@
             "updatedAt": 1767225900000,
             "type": "video",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -32256,7 +32194,6 @@
             "updatedAt": 1767225900000,
             "type": "audio",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -32680,7 +32617,6 @@
             "updatedAt": 1767225900000,
             "type": "plaintext-document",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -33104,7 +33040,6 @@
             "updatedAt": 1767225900000,
             "type": "multimedia-document",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -33528,7 +33463,6 @@
             "updatedAt": 1767225900000,
             "type": "website",
             "name": "example",
-            "description": "example",
             "externalId": "example",
             "externalUrl": "https://example.com/resource",
             "authorId": "example",
@@ -33948,7 +33882,6 @@
           "updatedAt": 1767225900000,
           "type": "image",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -34364,7 +34297,6 @@
           "updatedAt": 1767225900000,
           "type": "video",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -34780,7 +34712,6 @@
           "updatedAt": 1767225900000,
           "type": "audio",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -35196,7 +35127,6 @@
           "updatedAt": 1767225900000,
           "type": "plaintext-document",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -35612,7 +35542,6 @@
           "updatedAt": 1767225900000,
           "type": "multimedia-document",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -36028,7 +35957,6 @@
           "updatedAt": 1767225900000,
           "type": "website",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -36444,7 +36372,6 @@
           "updatedAt": 1767225900000,
           "type": "file",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -36860,7 +36787,6 @@
           "updatedAt": 1767225900000,
           "type": "image",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -37276,7 +37202,6 @@
           "updatedAt": 1767225900000,
           "type": "video",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -37692,7 +37617,6 @@
           "updatedAt": 1767225900000,
           "type": "audio",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -38108,7 +38032,6 @@
           "updatedAt": 1767225900000,
           "type": "plaintext-document",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -38524,7 +38447,6 @@
           "updatedAt": 1767225900000,
           "type": "multimedia-document",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -38940,7 +38862,6 @@
           "updatedAt": 1767225900000,
           "type": "website",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -39355,7 +39276,6 @@
           "updatedAt": 1767225900000,
           "type": "image",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -39770,7 +39690,6 @@
           "updatedAt": 1767225900000,
           "type": "video",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -40185,7 +40104,6 @@
           "updatedAt": 1767225900000,
           "type": "audio",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -40600,7 +40518,6 @@
           "updatedAt": 1767225900000,
           "type": "plaintext-document",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -41015,7 +40932,6 @@
           "updatedAt": 1767225900000,
           "type": "multimedia-document",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -41430,7 +41346,6 @@
           "updatedAt": 1767225900000,
           "type": "website",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -41845,7 +41760,6 @@
           "updatedAt": 1767225900000,
           "type": "file",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -42260,7 +42174,6 @@
           "updatedAt": 1767225900000,
           "type": "image",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -42675,7 +42588,6 @@
           "updatedAt": 1767225900000,
           "type": "video",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -43090,7 +43002,6 @@
           "updatedAt": 1767225900000,
           "type": "audio",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -43505,7 +43416,6 @@
           "updatedAt": 1767225900000,
           "type": "plaintext-document",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -43920,7 +43830,6 @@
           "updatedAt": 1767225900000,
           "type": "multimedia-document",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -44335,7 +44244,6 @@
           "updatedAt": 1767225900000,
           "type": "website",
           "name": "example",
-          "description": "example",
           "externalId": "example",
           "externalUrl": "https://example.com/resource",
           "authorId": "example",
@@ -44745,7 +44653,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -45151,7 +45058,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -45557,7 +45463,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -45963,7 +45868,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -46369,7 +46273,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -46775,7 +46678,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -47181,7 +47083,6 @@
       "updatedAt": 1767225900000,
       "type": "file",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -47587,7 +47488,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -47993,7 +47893,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -48399,7 +48298,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -48805,7 +48703,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -49211,7 +49108,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -49617,7 +49513,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -50006,7 +49901,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -50014,7 +49909,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -50028,7 +49923,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -50417,7 +50311,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -50425,7 +50319,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -50439,7 +50333,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -50828,7 +50721,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -50836,7 +50729,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -50850,7 +50743,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -51239,7 +51131,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -51247,7 +51139,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -51261,7 +51153,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -51650,7 +51541,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -51658,7 +51549,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -51672,7 +51563,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -52061,7 +51951,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -52069,7 +51959,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -52083,7 +51973,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -52472,7 +52361,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -52480,7 +52369,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -52494,7 +52383,6 @@
       "updatedAt": 1767225900000,
       "type": "file",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -52883,7 +52771,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -52891,7 +52779,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -52905,7 +52793,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -53294,7 +53181,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -53302,7 +53189,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -53316,7 +53203,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -53705,7 +53591,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -53713,7 +53599,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -53727,7 +53613,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -54116,7 +54001,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -54124,7 +54009,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -54138,7 +54023,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -54527,7 +54411,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -54535,7 +54419,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -54549,7 +54433,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -54938,7 +54821,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset-1",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -54946,7 +54829,7 @@
       "path": "/v1/assets/asset-1",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -54960,7 +54843,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -56016,7 +55898,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -56422,7 +56303,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -56828,7 +56708,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -57234,7 +57113,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -57640,7 +57518,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -58046,7 +57923,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -58452,7 +58328,6 @@
       "updatedAt": 1767225900000,
       "type": "file",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -58858,7 +58733,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -59264,7 +59138,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -59670,7 +59543,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -60076,7 +59948,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -60482,7 +60353,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -60888,7 +60758,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -61299,7 +61168,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -61710,7 +61578,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -62121,7 +61988,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -62532,7 +62398,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -62943,7 +62808,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -63354,7 +63218,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -63765,7 +63628,6 @@
       "updatedAt": 1767225900000,
       "type": "file",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -64176,7 +64038,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -64587,7 +64448,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -64998,7 +64858,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -65409,7 +65268,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -65820,7 +65678,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -66231,7 +66088,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -66709,7 +66565,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -67115,7 +66970,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -67521,7 +67375,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -67927,7 +67780,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -68333,7 +68185,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -68739,7 +68590,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -69145,7 +68995,6 @@
       "updatedAt": 1767225900000,
       "type": "file",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -69551,7 +69400,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -69957,7 +69805,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -70363,7 +70210,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -70769,7 +70615,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -71175,7 +71020,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -71581,7 +71425,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -71990,7 +71833,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -72399,7 +72241,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -72808,7 +72649,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -73217,7 +73057,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -73626,7 +73465,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -74035,7 +73873,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -74444,7 +74281,6 @@
       "updatedAt": 1767225900000,
       "type": "file",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -74853,7 +74689,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -75262,7 +75097,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -75671,7 +75505,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -76080,7 +75913,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -76489,7 +76321,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -76898,7 +76729,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -77341,7 +77171,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -77756,7 +77585,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -78171,7 +77999,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -78586,7 +78413,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -79001,7 +78827,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -79416,7 +79241,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -79831,7 +79655,6 @@
       "updatedAt": 1767225900000,
       "type": "file",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -80246,7 +80069,6 @@
       "updatedAt": 1767225900000,
       "type": "image",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -80661,7 +80483,6 @@
       "updatedAt": 1767225900000,
       "type": "video",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -81076,7 +80897,6 @@
       "updatedAt": 1767225900000,
       "type": "audio",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -81491,7 +81311,6 @@
       "updatedAt": 1767225900000,
       "type": "plaintext-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -81906,7 +81725,6 @@
       "updatedAt": 1767225900000,
       "type": "multimedia-document",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -82321,7 +82139,6 @@
       "updatedAt": 1767225900000,
       "type": "website",
       "name": "example",
-      "description": "example",
       "externalId": "example",
       "externalUrl": "https://example.com/resource",
       "authorId": "example",
@@ -97834,109 +97651,6 @@
           "value": "comment"
         }
       ],
-      "description": "example"
-    },
-    "request": {
-      "method": "POST",
-      "path": "/v1/projects/project-1/assets",
-      "query": {
-        "wait": "true"
-      },
-      "body": {
-        "name": "text",
-        "description": "example",
-        "metadata": [
-          {
-            "id": "source",
-            "value": "comment"
-          }
-        ],
-        "content": {
-          "plainText": "héllo 🌍",
-          "type": "text/plain"
-        }
-      }
-    },
-    "response": {
-      "id": "asset-1",
-      "content": {
-        "status": "removed",
-        "removalReason": "retention",
-        "updatedAt": null,
-        "safetyHold": null,
-        "format": null,
-        "extension": null,
-        "sizeInBytes": null,
-        "checksums": null,
-        "width": null,
-        "height": null,
-        "durationSeconds": null,
-        "pageCount": null,
-        "perceptualHash": null,
-        "perceptualHashQuality": null,
-        "metadata": null,
-        "extractedText": null,
-        "rendered": null,
-        "hls": null,
-        "preview": null
-      },
-      "upload": {
-        "status": "completed",
-        "updatedAt": null,
-        "partsReceived": null
-      },
-      "classification": {
-        "status": "completed",
-        "moderation": {
-          "decision": "allowed",
-          "flaggedCategories": [],
-          "regions": [],
-          "manualReviews": [],
-          "automatedStatus": null,
-          "source": null,
-          "policy": null,
-          "pendingReview": null,
-          "rule": null,
-          "explanationComplete": null,
-          "categories": null,
-          "raw": null,
-          "timeline": null
-        },
-        "failureReason": null,
-        "updatedAt": null,
-        "completedAt": null,
-        "progress": null,
-        "testInput": false,
-        "ocr": null,
-        "personDetection": null,
-        "faceDetection": null,
-        "linkDetection": null
-      },
-      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "createdAt": 0,
-      "type": "image",
-      "name": "example",
-      "parentPages": [],
-      "metadata": [],
-      "tags": [],
-      "visibility": "public",
-      "sequence": 0
-    },
-    "inputContract": {
-      "field": "description",
-      "location": "body"
-    }
-  },
-  {
-    "operation": "text.classify",
-    "options": {
-      "text": "héllo 🌍",
-      "metadata": [
-        {
-          "id": "source",
-          "value": "comment"
-        }
-      ],
       "visibility": "public"
     },
     "request": {
@@ -99329,117 +99043,6 @@
     },
     "inputContract": {
       "field": "name",
-      "location": "body"
-    }
-  },
-  {
-    "operation": "assets.classify",
-    "options": {
-      "name": "reply.txt",
-      "content": {
-        "plainText": "Same to you",
-        "type": "text/plain"
-      },
-      "authorId": "ünï/9",
-      "context": {
-        "items": [
-          {
-            "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
-          }
-        ]
-      },
-      "description": "example"
-    },
-    "request": {
-      "method": "POST",
-      "path": "/v1/projects/project-1/assets",
-      "query": {
-        "wait": "true"
-      },
-      "body": {
-        "name": "reply.txt",
-        "description": "example",
-        "authorId": "ünï/9",
-        "context": {
-          "items": [
-            {
-              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
-            }
-          ]
-        },
-        "content": {
-          "plainText": "Same to you",
-          "type": "text/plain"
-        }
-      }
-    },
-    "response": {
-      "id": "asset-1",
-      "content": {
-        "status": "removed",
-        "removalReason": "retention",
-        "updatedAt": null,
-        "safetyHold": null,
-        "format": null,
-        "extension": null,
-        "sizeInBytes": null,
-        "checksums": null,
-        "width": null,
-        "height": null,
-        "durationSeconds": null,
-        "pageCount": null,
-        "perceptualHash": null,
-        "perceptualHashQuality": null,
-        "metadata": null,
-        "extractedText": null,
-        "rendered": null,
-        "hls": null,
-        "preview": null
-      },
-      "upload": {
-        "status": "completed",
-        "updatedAt": null,
-        "partsReceived": null
-      },
-      "classification": {
-        "status": "completed",
-        "moderation": {
-          "decision": "allowed",
-          "flaggedCategories": [],
-          "regions": [],
-          "manualReviews": [],
-          "automatedStatus": null,
-          "source": null,
-          "policy": null,
-          "pendingReview": null,
-          "rule": null,
-          "explanationComplete": null,
-          "categories": null,
-          "raw": null,
-          "timeline": null
-        },
-        "failureReason": null,
-        "updatedAt": null,
-        "completedAt": null,
-        "progress": null,
-        "testInput": false,
-        "ocr": null,
-        "personDetection": null,
-        "faceDetection": null,
-        "linkDetection": null
-      },
-      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "createdAt": 0,
-      "type": "image",
-      "name": "example",
-      "parentPages": [],
-      "metadata": [],
-      "tags": [],
-      "visibility": "public",
-      "sequence": 0
-    },
-    "inputContract": {
-      "field": "description",
       "location": "body"
     }
   },
@@ -100975,147 +100578,6 @@
     },
     "inputContract": {
       "field": "name",
-      "location": "body"
-    }
-  },
-  {
-    "operation": "assets.create",
-    "options": {
-      "name": "reply",
-      "url": "https://example.com/posts/9",
-      "authorId": "user-9",
-      "context": {
-        "items": [
-          {
-            "assetId": "asset_11111111111111111111"
-          },
-          {
-            "assetId": "asset_22222222222222222222"
-          },
-          {
-            "assetId": "asset_33333333333333333333"
-          },
-          {
-            "assetId": "asset_44444444444444444444"
-          },
-          {
-            "assetId": "asset_55555555555555555555"
-          },
-          {
-            "assetId": "asset_66666666666666666666"
-          },
-          {
-            "assetId": "asset_77777777777777777777"
-          }
-        ]
-      },
-      "description": "example"
-    },
-    "request": {
-      "method": "POST",
-      "path": "/v1/projects/project-1/assets",
-      "query": {
-        "wait": "false"
-      },
-      "body": {
-        "name": "reply",
-        "url": "https://example.com/posts/9",
-        "authorId": "user-9",
-        "context": {
-          "items": [
-            {
-              "assetId": "asset_11111111111111111111"
-            },
-            {
-              "assetId": "asset_22222222222222222222"
-            },
-            {
-              "assetId": "asset_33333333333333333333"
-            },
-            {
-              "assetId": "asset_44444444444444444444"
-            },
-            {
-              "assetId": "asset_55555555555555555555"
-            },
-            {
-              "assetId": "asset_66666666666666666666"
-            },
-            {
-              "assetId": "asset_77777777777777777777"
-            }
-          ]
-        },
-        "description": "example"
-      }
-    },
-    "response": {
-      "id": "asset-1",
-      "content": {
-        "status": "removed",
-        "removalReason": "retention",
-        "updatedAt": null,
-        "safetyHold": null,
-        "format": null,
-        "extension": null,
-        "sizeInBytes": null,
-        "checksums": null,
-        "width": null,
-        "height": null,
-        "durationSeconds": null,
-        "pageCount": null,
-        "perceptualHash": null,
-        "perceptualHashQuality": null,
-        "metadata": null,
-        "extractedText": null,
-        "rendered": null,
-        "hls": null,
-        "preview": null
-      },
-      "upload": {
-        "status": "completed",
-        "updatedAt": null,
-        "partsReceived": null
-      },
-      "classification": {
-        "status": "completed",
-        "moderation": {
-          "decision": "allowed",
-          "flaggedCategories": [],
-          "regions": [],
-          "manualReviews": [],
-          "automatedStatus": null,
-          "source": null,
-          "policy": null,
-          "pendingReview": null,
-          "rule": null,
-          "explanationComplete": null,
-          "categories": null,
-          "raw": null,
-          "timeline": null
-        },
-        "failureReason": null,
-        "updatedAt": null,
-        "completedAt": null,
-        "progress": null,
-        "testInput": false,
-        "ocr": null,
-        "personDetection": null,
-        "faceDetection": null,
-        "linkDetection": null
-      },
-      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "createdAt": 0,
-      "type": "image",
-      "name": "example",
-      "parentPages": [],
-      "metadata": [],
-      "tags": [],
-      "visibility": "public",
-      "sequence": 0
-    },
-    "inputContract": {
-      "field": "description",
       "location": "body"
     }
   },
@@ -104342,7 +103804,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-      "description": null,
+      "externalId": null,
       "tags": []
     },
     "request": {
@@ -104350,7 +103812,7 @@
       "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": []
       }
     },
@@ -104428,7 +103890,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-      "description": null,
+      "externalId": null,
       "tags": [],
       "name": "example"
     },
@@ -104437,7 +103899,7 @@
       "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": [],
         "name": "example"
       }
@@ -104516,7 +103978,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-      "description": "example",
+      "externalId": "example",
       "tags": []
     },
     "request": {
@@ -104524,96 +103986,8 @@
       "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4",
       "query": {},
       "body": {
-        "description": "example",
+        "externalId": "example",
         "tags": []
-      }
-    },
-    "response": {
-      "id": "asset-1",
-      "content": {
-        "status": "removed",
-        "removalReason": "retention",
-        "updatedAt": null,
-        "safetyHold": null,
-        "format": null,
-        "extension": null,
-        "sizeInBytes": null,
-        "checksums": null,
-        "width": null,
-        "height": null,
-        "durationSeconds": null,
-        "pageCount": null,
-        "perceptualHash": null,
-        "perceptualHashQuality": null,
-        "metadata": null,
-        "extractedText": null,
-        "rendered": null,
-        "hls": null,
-        "preview": null
-      },
-      "upload": {
-        "status": "completed",
-        "updatedAt": null,
-        "partsReceived": null
-      },
-      "classification": {
-        "status": "completed",
-        "moderation": {
-          "decision": "allowed",
-          "flaggedCategories": [],
-          "regions": [],
-          "manualReviews": [],
-          "automatedStatus": null,
-          "source": null,
-          "policy": null,
-          "pendingReview": null,
-          "rule": null,
-          "explanationComplete": null,
-          "categories": null,
-          "raw": null,
-          "timeline": null
-        },
-        "failureReason": null,
-        "updatedAt": null,
-        "completedAt": null,
-        "progress": null,
-        "testInput": false,
-        "ocr": null,
-        "personDetection": null,
-        "faceDetection": null,
-        "linkDetection": null
-      },
-      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "createdAt": 0,
-      "type": "image",
-      "name": "example",
-      "parentPages": [],
-      "metadata": [],
-      "tags": [],
-      "visibility": "public",
-      "sequence": 0
-    },
-    "inputContract": {
-      "field": "description",
-      "location": "body"
-    }
-  },
-  {
-    "operation": "assets.update",
-    "options": {
-      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-      "description": null,
-      "tags": [],
-      "externalId": "example"
-    },
-    "request": {
-      "method": "PATCH",
-      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4",
-      "query": {},
-      "body": {
-        "description": null,
-        "tags": [],
-        "externalId": "example"
       }
     },
     "response": {
@@ -104690,7 +104064,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-      "description": null,
+      "externalId": null,
       "tags": [],
       "externalUrl": "https://example.com/resource"
     },
@@ -104699,7 +104073,7 @@
       "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": [],
         "externalUrl": "https://example.com/resource"
       }
@@ -104778,7 +104152,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-      "description": null,
+      "externalId": null,
       "tags": [],
       "metadata": [
         {
@@ -104794,7 +104168,7 @@
       "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": [],
         "metadata": [
           {
@@ -104880,7 +104254,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-      "description": null,
+      "externalId": null,
       "tags": [
         "example"
       ]
@@ -104890,7 +104264,7 @@
       "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": [
           "example"
         ]
@@ -104970,7 +104344,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-      "description": null,
+      "externalId": null,
       "tags": [],
       "visibility": "public"
     },
@@ -104979,7 +104353,7 @@
       "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": [],
         "visibility": "public"
       }
@@ -105058,7 +104432,7 @@
     "operation": "assets.update",
     "options": {
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-      "description": null,
+      "externalId": null,
       "tags": [],
       "visibility": "private"
     },
@@ -105067,7 +104441,7 @@
       "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4",
       "query": {},
       "body": {
-        "description": null,
+        "externalId": null,
         "tags": [],
         "visibility": "private"
       }

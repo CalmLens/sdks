@@ -438,7 +438,7 @@
           "operation": "assets.update",
           "args": {
             "assetId": "asset-1",
-            "description": "Updated"
+            "name": "updated.png"
           },
           "requestOptions": {
             "headers": {
@@ -614,7 +614,7 @@
             "content-type": "application/json"
           },
           "body": {
-            "description": "Updated",
+            "name": "updated.png",
             "futureField": "on"
           }
         },
@@ -3489,7 +3489,6 @@
           "operation": "assets.create",
           "args": {
             "name": "note.txt",
-            "description": "A note",
             "content": {
               "plainText": "hello",
               "type": "text/plain"
@@ -3612,7 +3611,6 @@
           },
           "body": {
             "name": "note.txt",
-            "description": "A note",
             "processingOptions": {
               "retainContent": false
             },
@@ -3916,7 +3914,6 @@
           "operation": "assets.create",
           "args": {
             "name": "doc.pdf",
-            "description": "A worksheet",
             "content": {
               "uint8Array": {
                 "$bytes": "JVBERi0xLjQKJWNhbG1sZW5zCg=="
@@ -4055,7 +4052,6 @@
           "form": {
             "options": {
               "name": "doc.pdf",
-              "description": "A worksheet",
               "processingOptions": {
                 "retainContent": true
               },
@@ -5172,7 +5168,6 @@
           "args": {
             "name": "page",
             "url": "https://example.test/page",
-            "description": "A page",
             "processingOptions": {
               "retainContent": true
             },
@@ -5286,7 +5281,6 @@
           "body": {
             "name": "page",
             "url": "https://example.test/page",
-            "description": "A page",
             "processingOptions": {
               "retainContent": true
             },
@@ -5574,7 +5568,6 @@
           "operation": "assets.create",
           "args": {
             "name": "clip.mp4",
-            "description": "A recorded lesson",
             "authorId": "teacher-1",
             "part": {
               "uint8Array": {
@@ -5701,7 +5694,6 @@
           "form": {
             "options": {
               "name": "clip.mp4",
-              "description": "A recorded lesson",
               "authorId": "teacher-1"
             },
             "file": {
@@ -7972,7 +7964,6 @@
           "args": {
             "text": "héllo 🌍",
             "name": "comment-1",
-            "description": "A comment",
             "authorId": "pupil-7",
             "context": {
               "items": [
@@ -8082,7 +8073,6 @@
           },
           "body": {
             "name": "comment-1",
-            "description": "A comment",
             "metadata": [
               {
                 "id": "source",
@@ -8964,7 +8954,6 @@
           "args": {
             "assetId": "asset-1",
             "name": "renamed.txt",
-            "description": "Updated",
             "externalId": null,
             "externalUrl": "https://example.test/posts/2",
             "metadata": [
@@ -9067,7 +9056,6 @@
           },
           "body": {
             "name": "renamed.txt",
-            "description": "Updated",
             "externalId": null,
             "externalUrl": "https://example.test/posts/2",
             "metadata": [
@@ -14322,7 +14310,7 @@
           "status": 200,
           "body": {
             "id": "asset-1",
-            "name": "asset-1.txt",
+            "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
             "createdAt": 1760000000000,
             "content": {
               "status": "stored"
@@ -14337,8 +14325,7 @@
                 "flaggedCategories": [],
                 "regions": []
               }
-            },
-            "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
           },
           "headers": {
             "x-request-id": "req-1",

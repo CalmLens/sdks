@@ -392,17 +392,20 @@ const MAX_SEARCH_TOKENS = 8;
 type AssetSearchResult = AssetSearchResponse["items"][number];
 type SearchField = AssetSearchResult["matchedFields"][number];
 
-/** The keyword fields the API searches, in the order it reports matches. */
-const searchFieldValues = (asset: Asset): Array<[SearchField, string]> => [
+/**
+ * The keyword fields the API searches, in the order it reports matches. `extractedText` is the
+ * asset's retained text: empty unless its content is stored.
+ */
+const searchFieldValues = (asset: Asset, extractedText: string): Array<[SearchField, string]> => [
   ["name", asset.name],
   ["id", asset.id],
   ["externalId", asset.externalId ?? ""],
-  ["description", asset.description ?? ""],
   ["tags", asset.tags?.join(" ") ?? ""],
   ["type", asset.type],
   ["content.format", asset.content?.format ?? ""],
   ["content.extension", asset.content?.extension ?? ""],
   ["classification.moderation.decision", asset.classification.moderation.decision ?? "pending"],
+  ["content.extractedText", extractedText],
 ];
 
 /** The API's keyword score for the whole lowercased query. */
@@ -423,11 +426,12 @@ const keywordScore = (values: Map<SearchField, string>, query: string): number =
 
 /**
  * Keyword search as the API runs it: every whitespace-separated token (case-insensitive, at
- * most 8) must appear in some searchable field. Results are ranked by the API's score, then
- * newest first.
+ * most 8) must appear in some searchable field, including the asset's retained text, which
+ * `extractedTexts` maps by asset ID. Results are ranked by the API's score, then newest first.
  */
 export const searchAssets = (
   assets: Asset[],
+  extractedTexts: ReadonlyMap<string, string>,
   query: string,
   limit: number,
 ): AssetSearchResult[] => {
@@ -436,7 +440,7 @@ export const searchAssets = (
   if (tokens.length === 0) return [];
   return assets
     .map((asset) => {
-      const fields = searchFieldValues(asset).map(
+      const fields = searchFieldValues(asset, extractedTexts.get(asset.id) ?? "").map(
         ([field, value]) => [field, value.toLowerCase()] as [SearchField, string],
       );
       const matches = tokens.every((token) => fields.some(([, value]) => value.includes(token)));

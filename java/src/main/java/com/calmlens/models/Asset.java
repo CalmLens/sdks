@@ -22,7 +22,6 @@ public final class Asset extends CalmLensObject {
   private String uploadPresetId;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
-  private String description;
   private String externalId;
   private String externalUrl;
   private String authorId;
@@ -68,9 +67,6 @@ public final class Asset extends CalmLensObject {
 
   /** @return last update time; empty when the API sends none */
   public Optional<Instant> getUpdatedAt() { return Optional.ofNullable(updatedAt); }
-
-  /** @return description; empty when the API sends none */
-  public Optional<String> getDescription() { return Optional.ofNullable(description); }
 
   /** @return your identifier for the asset; empty when the API sends none */
   public Optional<String> getExternalId() { return Optional.ofNullable(externalId); }

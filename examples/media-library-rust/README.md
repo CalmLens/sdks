@@ -18,7 +18,7 @@ moderation:
   the reviewer and note from its latest applied review (`manualReviews`), or why its file was
   removed (`content.removalReason`). The details panel also lists its upload, automatic decision
   and review history.
-- **Details.** Edit an asset's description, tags and metadata with `assets().update`, and move
+- **Details.** Edit an asset's tags and metadata with `assets().update`, and move
   it between folders with `assets().move_asset`.
 - **Listing.** Each folder lists 12 images a page with `assets().list`, using `cursor`,
   `folder_id` and a `filter` built only from fixed values: `parentId==null`, optionally with
@@ -87,7 +87,7 @@ the app kept. An allowed or limited image offers **Demo: simulate a reviewer blo
 `asset.blocked` event through the same code as a webhook.
 
 Demo search results are **simulated** and labelled as such: local keyword matching over names,
-descriptions, tags and metadata, with `semanticStatus: "disabled"`. There is no semantic
+tags and metadata, with `semanticStatus: "disabled"`. There is no semantic
 matching offline, so `semantic` mode finds nothing in demo mode. Like CalmLens, simulated
 search skips blocked and purged images and removed files; it also skips unfinished uploads.
 

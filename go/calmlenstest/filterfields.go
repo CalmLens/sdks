@@ -23,7 +23,6 @@ var filterFields = map[string]filterField{
 	"updatedAt":                          {"number", false, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 	"type":                               {"text", false, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 	"name":                               {"text", false, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
-	"description":                        {"text", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 	"externalId":                         {"text", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 	"externalUrl":                        {"text", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 	"authorId":                           {"text", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
