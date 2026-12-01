@@ -1,5 +1,15 @@
 # @calmlens/sdk-java
 
+## 0.34.0
+
+### Minor Changes
+
+- c0e1734: Project settings no longer include `linkCheckingEnabled`, which the API no longer accepts or returns.
+
+### Patch Changes
+
+- cbb1388: `RequestOptions.Builder.setIdempotencyKey`'s documentation says that spaces at either end of a key are trimmed in transit, so `" order-17 "` is the same key as `"order-17"`.
+
 ## 0.33.0
 
 ### Minor Changes

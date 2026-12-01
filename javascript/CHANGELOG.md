@@ -1,3 +1,9 @@
+## 0.34.0
+
+### Minor Changes
+
+- c0e1734: Project settings no longer include `linkCheckingEnabled`, which the API no longer accepts or returns.
+
 ## 0.33.0
 
 ### Minor Changes
