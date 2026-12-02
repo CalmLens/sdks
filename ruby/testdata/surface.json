@@ -2369,6 +2369,13 @@
       "kind": "not-found"
     },
     {
+      "code": "asset/not-available",
+      "status": 403,
+      "retryable": false,
+      "local": false,
+      "kind": "permission-denied"
+    },
+    {
       "code": "project/not-found",
       "status": 404,
       "retryable": false,

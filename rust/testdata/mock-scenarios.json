@@ -16829,7 +16829,7 @@
       ]
     },
     {
-      "name": "decisions, hash list entries and review requests replay their Idempotency-Key, as uploads do",
+      "name": "every write replays its Idempotency-Key, as uploads do",
       "mock": {},
       "steps": [
         {
@@ -17023,6 +17023,7 @@
           "requestOptions": {
             "idempotencyKey": "folder-1"
           },
+          "save": "folder",
           "expect": {
             "httpStatus": 201
           }
@@ -17034,6 +17035,16 @@
           },
           "requestOptions": {
             "idempotencyKey": "folder-1"
+          },
+          "expect": {
+            "httpStatus": 201,
+            "sameAs": "folder"
+          }
+        },
+        {
+          "operation": "folders.create",
+          "args": {
+            "name": "Inbox"
           },
           "expect": {
             "error": {

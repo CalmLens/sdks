@@ -555,6 +555,11 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Asset not found",
 		status: 404
 	}),
+	ASSET_NOT_AVAILABLE: new ErrorCode({
+		id: "asset/not-available",
+		defaultMessage: "This asset isn't available to this viewer: it may still be uploading or awaiting moderation, or its delivery is blocked or restricted.",
+		status: 403
+	}),
 	PROJECT_NOT_FOUND: new ErrorCode({
 		id: "project/not-found",
 		defaultMessage: "Project not found",

@@ -56,6 +56,7 @@ export const API_ERROR_CODES = {
   IDEMPOTENT_REQUEST_IN_PROGRESS: "idempotency/request-in-progress",
   NO_RENDERED_VERSION: "asset/no-rendered-version",
   ASSET_NOT_FOUND: "asset/not-found",
+  ASSET_NOT_AVAILABLE: "asset/not-available",
   PROJECT_NOT_FOUND: "project/not-found",
   ASSET_CHILD_NOT_DELETABLE: "asset/child-not-deletable",
   ASSET_REVIEW_CHANGED: "asset/review-changed",
@@ -349,6 +350,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "asset/not-found": {
     status: 404,
     message: "Asset not found",
+  },
+  "asset/not-available": {
+    status: 403,
+    message: "This asset isn't available to this viewer: it may still be uploading or awaiting moderation, or its delivery is blocked or restricted.",
   },
   "project/not-found": {
     status: 404,

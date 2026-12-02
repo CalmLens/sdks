@@ -1783,6 +1783,39 @@
     }
   },
   {
+    "code": "asset/not-available",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-asset-not-available"
+      },
+      "body": {
+        "code": "asset/not-available",
+        "message": "This asset isn't available to this viewer: it may still be uploading or awaiting moderation, or its delivery is blocked or restricted.",
+        "requestId": "req-asset-not-available",
+        "details": {
+          "reason": "asset_not_available"
+        }
+      }
+    },
+    "expected": {
+      "code": "asset/not-available",
+      "status": 403,
+      "requestId": "req-asset-not-available",
+      "retryAfter": null,
+      "details": {
+        "reason": "asset_not_available"
+      }
+    }
+  },
+  {
     "code": "project/not-found",
     "status": 404,
     "kind": "not-found",

@@ -108,6 +108,8 @@ error_codes! {
     NoRenderedVersion = "asset/no-rendered-version", 404;
     /// `asset/not-found` (HTTP 404): Asset not found
     AssetNotFound = "asset/not-found", 404;
+    /// `asset/not-available` (HTTP 403): This asset isn't available to this viewer: it may still be uploading or awaiting moderation, or its delivery is blocked or restricted.
+    AssetNotAvailable = "asset/not-available", 403;
     /// `project/not-found` (HTTP 404): Project not found
     ProjectNotFound = "project/not-found", 404;
     /// `asset/child-not-deletable` (HTTP 409): This asset was extracted from another asset (its `parentId`), so it can't be deleted on its own. Delete the asset it was extracted from instead, which deletes it too.

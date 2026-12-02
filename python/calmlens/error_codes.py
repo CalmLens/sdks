@@ -54,6 +54,7 @@ IDEMPOTENCY_KEY_REUSED = "idempotency/key-reused"
 IDEMPOTENT_REQUEST_IN_PROGRESS = "idempotency/request-in-progress"
 NO_RENDERED_VERSION = "asset/no-rendered-version"
 ASSET_NOT_FOUND = "asset/not-found"
+ASSET_NOT_AVAILABLE = "asset/not-available"
 PROJECT_NOT_FOUND = "project/not-found"
 ASSET_CHILD_NOT_DELETABLE = "asset/child-not-deletable"
 ASSET_REVIEW_CHANGED = "asset/review-changed"
@@ -190,6 +191,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "idempotency/request-in-progress": 409,
     "asset/no-rendered-version": 404,
     "asset/not-found": 404,
+    "asset/not-available": 403,
     "project/not-found": 404,
     "asset/child-not-deletable": 409,
     "asset/review-changed": 409,

@@ -113,6 +113,8 @@ const (
 	CodeNoRenderedVersion ErrorCode = "asset/no-rendered-version"
 	// CodeAssetNotFound is returned with HTTP 404.
 	CodeAssetNotFound ErrorCode = "asset/not-found"
+	// CodeAssetNotAvailable is returned with HTTP 403.
+	CodeAssetNotAvailable ErrorCode = "asset/not-available"
 	// CodeProjectNotFound is returned with HTTP 404.
 	CodeProjectNotFound ErrorCode = "project/not-found"
 	// CodeAssetChildNotDeletable is returned with HTTP 409.
@@ -304,6 +306,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeIdempotentRequestInProgress:       409,
 	CodeNoRenderedVersion:                 404,
 	CodeAssetNotFound:                     404,
+	CodeAssetNotAvailable:                 403,
 	CodeProjectNotFound:                   404,
 	CodeAssetChildNotDeletable:            409,
 	CodeAssetReviewChanged:                409,
