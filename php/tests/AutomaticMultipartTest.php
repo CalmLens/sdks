@@ -39,21 +39,29 @@ final class AutomaticMultipartTest extends TestCase
     /**
      * A client whose requests are recorded in `$sent` (path, query, Idempotency-Key, and as body
      * the bytes sent: the file part of an upload form, or a later part's raw body) and answered
-     * by `$respond`, or like the API: uploading until the final part.
+     * by `$respond`, or like the API: uploading until the final part. Resume checks
+     * (`Idempotency-Replay-Only`) are recorded and answered by `$replayOnly`; without it they find no
+     * earlier upload and aren't recorded.
      *
-     * @param list<array{path: string, query: array, key: string, body: string}> $sent
+     * @param list<array{path: string, query: array, key: string, body: string, replayOnly: bool}> $sent
      */
-    private static function scripted(array &$sent, ?callable $respond = null, int $maxRetries = 0, int $partSizeBytes = 5 * self::MIB): ServerClient
+    private static function scripted(array &$sent, ?callable $respond = null, int $maxRetries = 0, int $partSizeBytes = 5 * self::MIB,
+        ?callable $replayOnly = null): ServerClient
     {
-        $handler = function (RequestInterface $request) use (&$sent, $respond) {
+        $handler = function (RequestInterface $request) use (&$sent, $respond, $replayOnly) {
+            $check = $request->getHeaderLine('Idempotency-Replay-Only') === 'true';
+            if ($check && $replayOnly === null) {
+                return Create::promiseFor(new Response(204));
+            }
             parse_str($request->getUri()->getQuery(), $query);
             $entry = ['path' => $request->getUri()->getPath(), 'query' => $query,
-                'key' => $request->getHeaderLine('Idempotency-Key'), 'body' => RecordedRequest::of($request, null)->body()];
+                'key' => $request->getHeaderLine('Idempotency-Key'), 'body' => RecordedRequest::of($request, null)->body(),
+                'replayOnly' => $check];
             if (is_array($entry['body'])) {
                 $entry['body'] = $entry['body']['file'];
             }
             $sent[] = $entry;
-            $response = $respond === null ? null : $respond($entry);
+            $response = $check ? $replayOnly($entry) : ($respond === null ? null : $respond($entry));
             $response ??= new Response(200, ['Content-Type' => 'application/json'], json_encode(($query['isFinal'] ?? null) === 'true'
                 ? self::asset('completed', null) : self::asset('uploading', (int) ($query['partNumber'] ?? 1))));
             return Create::promiseFor($response);
@@ -91,7 +99,10 @@ final class AutomaticMultipartTest extends TestCase
 
         self::assertSame('completed', $asset['upload']['status']);
         self::assertSame(11 * self::MIB, $asset['content']['sizeInBytes']);
+        // The resume check that goes first finds no upload with the key.
         $requests = $mock->requests();
+        $check = array_shift($requests);
+        self::assertSame(['true', 204], [$check->request->getHeaderLine('Idempotency-Replay-Only'), $check->status]);
         self::assertSame(['/projects/project-1/assets', "/assets/{$asset['id']}/part", "/assets/{$asset['id']}/part"],
             array_map(fn (RecordedRequest $request) => $request->path, $requests));
         self::assertSame(['upload-1', 'upload-1:part-2', 'upload-1:part-3'],
@@ -127,11 +138,44 @@ final class AutomaticMultipartTest extends TestCase
         $mock->failNextRequest('transport-error', 'assets.uploadPart');
         self::assertSame('sdk/transport-error', self::errorCode(fn () => $mock->client()->assets->classify($options, ['idempotencyKey' => 'upload-3'])));
 
+        $before = count($mock->requests());
         $finished = $mock->client()->assets->classify($options, ['idempotencyKey' => 'upload-3']);
         self::assertSame('completed', $finished['upload']['status']);
+        // The resume asks what upload-3 stored, with an empty file, then sends parts 2 and 3: part 1
+        // isn't sent again.
+        $resumed = array_slice($mock->requests(), $before);
+        self::assertSame([['true', '1', 200], ['', '2', 200], ['', '3', 200]], array_map(fn (RecordedRequest $request) => [
+            $request->request->getHeaderLine('Idempotency-Replay-Only'), $request->query['partNumber'], $request->status], $resumed));
+        self::assertSame('', $resumed[0]->body()['file']);
         self::assertSame(12 * self::MIB, $finished['content']['sizeInBytes']);
         self::assertSame([$finished['id']], array_column($mock->client()->assets->list()['items'], 'id'));
         self::assertSame([12 * self::MIB], $moderated);
+    }
+
+    public function testARepeatedCallWithTheSameKeySendsOnlyTheMissingParts(): void
+    {
+        $sent = [];
+        $client = self::scripted($sent, replayOnly: fn () => new Response(200, ['Content-Type' => 'application/json'],
+            json_encode(self::asset('uploading', 2))));
+        $file = self::fileOf(16 * self::MIB);
+        $asset = $client->assets->create(['name' => 'report.pdf', 'content' => ['bytes' => $file, 'type' => 'application/pdf']],
+            ['idempotencyKey' => 'upload-4']);
+        self::assertSame('completed', $asset['upload']['status']);
+        // The check declares the first part with its options but sends none of its bytes.
+        self::assertSame([true, 'upload-4', '1', (string) (5 * self::MIB), ''],
+            [$sent[0]['replayOnly'], $sent[0]['key'], $sent[0]['query']['partNumber'], $sent[0]['query']['sizeInBytes'], $sent[0]['body']]);
+        self::assertSame(['upload-4:part-3', 'upload-4:part-4'], array_column(array_slice($sent, 1), 'key'));
+        self::assertSame(hash('sha256', substr($file, 10 * self::MIB)), hash('sha256', implode('', array_column(array_slice($sent, 1), 'body'))));
+    }
+
+    public function testARepeatedCallWhoseUploadCompletedSendsNoPart(): void
+    {
+        $sent = [];
+        $client = self::scripted($sent, replayOnly: fn () => new Response(200, ['Content-Type' => 'application/json'],
+            json_encode(self::asset('completed', null))));
+        $asset = $client->assets->create(['name' => 'clip.mp4', 'content' => ['bytes' => self::fileOf(9 * self::MIB), 'type' => 'video/mp4']],
+            ['idempotencyKey' => 'upload-5']);
+        self::assertSame(['asset-1', [true]], [$asset['id'], array_column($sent, 'replayOnly')]);
     }
 
     public function testAFailedPartIsRetriedWithItsOwnKeyAndAPartTheApiHasIsSkipped(): void

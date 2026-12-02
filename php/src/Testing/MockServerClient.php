@@ -804,7 +804,8 @@ final class MockServerClient
         if ($key !== null && (strlen($key) > 255 || !preg_match('/^[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?$/D', $key))) {
             return $this->error(ErrorCodes::INVALID_IDEMPOTENCY_KEY, 'Invalid idempotency key');
         }
-        // Like the API, an upload form is told apart by its options and file, not its boundary.
+        // Like the API, an upload form is told apart by its options and query (which declares its
+        // size), not its file or boundary.
         $form = null;
         if ($request->hasHeader('X-CalmLens-Upload') && end($parts) !== 'part') {
             try {
@@ -814,12 +815,29 @@ final class MockServerClient
             }
         }
         $fingerprint = hash('sha256', Values::json([$request->getMethod(), $path, $request->getUri()->getQuery(),
-            $form === null ? hash('sha256', $body) : ['multipart/form-data', $form['options'], hash('sha256', $form['file'])]]));
+            $form === null ? hash('sha256', $body) : ['multipart/form-data', $form['options']]]));
+        // A first part's replay-only check sends the original options with an empty file: it reads
+        // the asset that key started, as it is now, and never starts an upload.
+        $replayOnly = $request->getHeaderLine('Idempotency-Replay-Only') === 'true';
+        if ($replayOnly && ($key === null || $request->getHeaderLine('X-CalmLens-Upload') !== 'part' || $form === null
+            || (string) ($query['partNumber'] ?? '') !== '1')) {
+            return $this->error(ErrorCodes::INVALID_REQUEST, "A replay-only check must be an upload's first part");
+        }
         if ($key !== null && isset($this->idempotent[$key])) {
             [$saved, $status, $bytes] = $this->idempotent[$key];
-            return $saved !== $fingerprint
-                ? $this->error(ErrorCodes::IDEMPOTENCY_KEY_REUSED, 'Idempotency key reused with a different request')
-                : new Response($status, ['Content-Type' => 'application/json', 'Idempotent-Replayed' => 'true', 'X-Request-Id' => $this->requestId()], $bytes);
+            if ($saved !== $fingerprint) {
+                return $this->error(ErrorCodes::IDEMPOTENCY_KEY_REUSED, 'Idempotency key reused with a different request');
+            }
+            if ($replayOnly) {
+                $stored = $this->assets[json_decode($bytes, true)['id'] ?? ''] ?? null;
+                return $stored === null
+                    ? new Response(204, ['X-Request-Id' => $this->requestId()])
+                    : $this->json(200, $this->published($stored), ['Idempotent-Replayed' => 'true']);
+            }
+            return new Response($status, ['Content-Type' => 'application/json', 'Idempotent-Replayed' => 'true', 'X-Request-Id' => $this->requestId()], $bytes);
+        }
+        if ($replayOnly) {
+            return new Response(204, ['X-Request-Id' => $this->requestId()]);
         }
         try {
             $json = $request->getHeaderLine('Content-Type') === 'application/json' ? json_decode($body, true) : [];

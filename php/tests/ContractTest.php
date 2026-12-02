@@ -499,6 +499,11 @@ final class ContractTest extends TestCase
         }
         $received = [];
         $handler = function (RequestInterface $request, array $options) use ($case, &$received) {
+            // The fixtures describe the upload itself, which starts fresh: a resume check finds no
+            // earlier upload. AutomaticMultipartTest covers the check and what it finds.
+            if ($request->getHeaderLine('Idempotency-Replay-Only') === 'true') {
+                return Create::promiseFor(new Response(204));
+            }
             // A large raw body is kept as its length and hash, all its check reads, so a file sent
             // in many parts isn't held in memory once for each.
             $content = (string) $request->getBody();

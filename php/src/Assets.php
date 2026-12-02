@@ -16,6 +16,7 @@ use CalmLens\Model\AssetReviewRequest;
 use CalmLens\Model\AssetSearchResults;
 use CalmLens\Model\TimelineSegment;
 use GuzzleHttp\Psr7\LimitStream;
+use GuzzleHttp\Psr7\Utils;
 use Psr\Http\Message\StreamInterface;
 
 /**
@@ -473,6 +474,20 @@ final class Assets extends Resource
             options: $request, upload: true));
     }
 
+    /**
+     * The upload an earlier call started under the first part's key, as it is now, or null (204)
+     * when none did: the first part's form and query with an empty file, from which the API never
+     * starts an upload.
+     */
+    private function existingUpload(array $fields, array $query, string $mime, array $request): ?array
+    {
+        [$form, $type] = UploadForm::build($fields, $mime, Utils::streamFor(''));
+        $found = $this->session->request('POST', $this->session->project('assets'), query: $query, raw: $form,
+            headers: ['Content-Type' => $type, 'X-CalmLens-Upload' => 'part', 'Idempotency-Replay-Only' => 'true'],
+            idempotent: true, options: $request, upload: true);
+        return $found === null ? null : self::asset($found);
+    }
+
     /** Refuses a first part's declared total the API would refuse, before anything is sent. */
     private function checkFirstPart(bool $multipart, string $baseMime, mixed $total, ?int $size): void
     {
@@ -495,9 +510,10 @@ final class Assets extends Resource
     /**
      * Uploads `$body` in parts of `partSizeBytes` and returns the final part's asset. Part 1 goes
      * with the upload's fields; part n after it carries the Idempotency-Key `<key>:part-<n>`, so
-     * each part is retried on its own and repeating the call with the same key replays the parts
-     * the API already has and sends the rest. A part the API already has is skipped, and a final
-     * part that finds the upload completed reads the asset back.
+     * each part is retried on its own. With a caller's key, the call first asks which parts an
+     * earlier call with that key stored, with the first part's options and an empty file
+     * (`Idempotency-Replay-Only`), and sends only the missing parts. A part the API already has is
+     * skipped, and a final part that finds the upload completed reads the asset back.
      */
     private function submitInParts(array $fields, array $query, string $mime, StreamInterface $body, array $request): array
     {
@@ -510,12 +526,17 @@ final class Assets extends Resource
             $offset = ($number - 1) * $partSize;
             return new LimitStream($body, min($partSize, $total - $offset), $offset);
         };
-        $first = $piece(1);
-        $query['sizeInBytes'] = $first->getSize();
+        $query['sizeInBytes'] = min($partSize, $total);
         $query += ['partNumber' => 1, 'isFinal' => false, 'totalSizeInBytes' => $total];
-        $asset = $this->sendForm($fields, $query, $mime, $first, true, ['idempotencyKey' => $key] + $request);
+        $existing = isset($request['idempotencyKey']) ? $this->existingUpload($fields, $query, $mime, $request) : null;
+        if ($existing !== null && $existing['upload']['status'] === 'completed') {
+            return $existing;
+        }
+        $asset = $existing ?? $this->sendForm($fields, $query, $mime, $piece(1), true, ['idempotencyKey' => $key] + $request);
         $path = '/assets/' . Values::segment($asset['id']) . '/part';
-        for ($number = 2; $number <= $count;) {
+        // Part 1 is stored by now: carry on after the last part the API has.
+        $received = $asset['upload']['partsReceived'] ?? null;
+        for ($number = is_int($received) && $received >= 2 && $received < $count ? $received + 1 : 2; $number <= $count;) {
             $final = $number === $count;
             $part = $piece($number);
             try {
