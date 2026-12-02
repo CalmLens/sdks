@@ -54,6 +54,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly IDEMPOTENT_REQUEST_IN_PROGRESS: RequestErrorCode;
   readonly NO_RENDERED_VERSION: RequestErrorCode;
   readonly ASSET_NOT_FOUND: RequestErrorCode;
+  readonly ASSET_NOT_AVAILABLE: RequestErrorCode;
   readonly PROJECT_NOT_FOUND: RequestErrorCode;
   readonly ASSET_CHILD_NOT_DELETABLE: RequestErrorCode;
   readonly ASSET_REVIEW_CHANGED: RequestErrorCode;
