@@ -498,39 +498,24 @@ module CalmLens
         # HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
         key = header(headers, 'Idempotency-Key')&.to_s&.gsub(/\A[ \t\r\n]+|[ \t\r\n]+\z/, '')
         request = { query: query, json: json, body: body, upload: upload, content_type: content_type }
-        replay_only = header(headers, 'Idempotency-Replay-Only') == 'true'
         # Only the API's idempotent endpoints read the header.
-        return dispatch(method, parts, request) unless (key || replay_only) && method == 'POST' && idempotent_route?(parts)
+        return dispatch(method, parts, request) unless key && method == 'POST' && idempotent_route?(parts)
 
-        fail!(ErrorCodes::INVALID_IDEMPOTENCY_KEY) unless key&.match?(IDEMPOTENCY_KEY)
+        fail!(ErrorCodes::INVALID_IDEMPOTENCY_KEY) unless key.match?(IDEMPOTENCY_KEY)
         # Like the API: a successful response is saved and replayed for the same key and request;
-        # a failed one frees the key. An upload form counts by its options and query (which declares
-        # its size), not its file or boundary.
+        # a failed one frees the key. An upload form counts by its options and file, not its boundary.
         form = upload && FakeAPI.upload_form(body, content_type)
         fingerprint = if form
-                        [method, relative, 'multipart/form-data', form[0]]
+                        [method, relative, 'multipart/form-data', form[0], Digest::SHA256.hexdigest(form[1])]
                       else
                         [method, relative, content_type, Digest::SHA256.hexdigest(body.to_s)]
                       end
-        # A first part's replay-only check sends the original options with an empty file: it reads
-        # the asset that key started, as it is now, and never starts an upload.
-        if replay_only && (upload != 'part' || !form || parts.last == 'part' || query['partNumber'].to_s != '1')
-          raise Failure.new(ErrorCodes::INVALID_REQUEST, 'A replay-only check must be an upload\'s first part')
-        end
         saved = @state.idempotency[key]
         if saved
           fail!(ErrorCodes::IDEMPOTENCY_KEY_REUSED) unless saved[:fingerprint] == fingerprint
-          if replay_only
-            stored = @state.assets[JSON.parse(saved[:body])['id']]
-            return no_upload unless stored
-
-            return respond(200, deep_copy(stored), { 'idempotent-replayed' => 'true' })
-          end
           return Response.new(status: saved[:status], body: saved[:body],
                               headers: saved[:headers].merge('idempotent-replayed' => 'true', 'x-request-id' => request_id))
         end
-        return no_upload if replay_only
-
         response = dispatch(method, parts, request)
         if response.success?
           @state.idempotency[key] = { fingerprint: fingerprint, status: response.status, body: response.body,
@@ -538,9 +523,6 @@ module CalmLens
         end
         response
       end
-
-      # A replay-only check's answer when no upload has its key.
-      def no_upload = Response.new(status: 204, body: '', headers: { 'x-request-id' => request_id })
 
       def header(headers, name) = headers.find { |key, _| key.to_s.casecmp?(name) }&.last
 
