@@ -50,8 +50,13 @@ class ClientTestCase(unittest.TestCase):
         self.headers = {}
         self.script = []
         self.sleeps = []
+        #: What a resume check (``Idempotency-Replay-Only``) finds. By default no earlier upload has
+        #: its key: it is answered 204 and not recorded.
+        self.replay_only = None
 
         def transport(request, timeout):
+            if request.get_header("Idempotency-Replay-Only") == "true" and self.replay_only is None:
+                return Response(b"", 204)
             self.calls.append(request)
             data = request.body
             self.bodies.append(data.read() if hasattr(data, "read") else data)
@@ -576,6 +581,28 @@ class AutomaticMultipartTests(ClientTestCase):
         self.client.assets.create(name="v.mp4", content={"data": data, "type": "video/mp4"}, options={"idempotency_key": "K"})
         self.assertEqual([sent[1]["partNumber"] for sent in self.sent()], ["1", "2", "4"])
         self.assertEqual(self.sent()[-1][1]["isFinal"], "true")
+
+    def test_a_repeated_call_with_the_same_key_sends_only_the_missing_parts(self):
+        data = bytes(range(256)) * (3 * 5 * MIB // 256) + b"end"
+        self.replay_only = {**self.result, "upload": {"status": "uploading", "partsReceived": 2}}
+        self.script = [(self.replay_only,), (self.result,), (self.result,)]
+        self.client.assets.create(name="v.mp4", content={"data": data, "type": "video/mp4"},
+                                  options={"idempotency_key": "K"})
+        # The check declares the first part with its options but sends none of its bytes.
+        self.assertEqual(self.calls[0].get_header("Idempotency-Replay-Only"), "true")
+        self.assertEqual(self.sent()[0][1:], ({"wait": "false", "partNumber": "1", "isFinal": "false",
+                                               "sizeInBytes": str(5 * MIB), "totalSizeInBytes": str(len(data))},
+                                              "K", "part"))
+        self.assertEqual((self.form(0)["options"], self.form(0)["bytes"]), ({"name": "v.mp4"}, b""))
+        self.assertEqual([sent[2] for sent in self.sent()[1:]], ["K:part-3", "K:part-4"])
+        self.assertEqual(b"".join(self.bodies[1:]), data[10 * MIB:])
+
+    def test_a_repeated_call_whose_upload_completed_sends_no_part(self):
+        self.replay_only = {**self.result, "upload": {"status": "completed"}}
+        self.script = [(self.replay_only,)]
+        asset = self.client.assets.create(name="v.mp4", content={"data": b"x" * (5 * MIB + 1), "type": "video/mp4"},
+                                          options={"idempotency_key": "K"})
+        self.assertEqual((asset["id"], len(self.calls)), ("a1", 1))
 
     def test_an_expected_part_outside_the_upload_is_raised(self):
         wrong = {"code": error_codes.INVALID_UPLOAD_PART_NUMBER, "details": {"expectedPartNumber": 3}}

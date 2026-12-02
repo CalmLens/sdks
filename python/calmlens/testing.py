@@ -1854,7 +1854,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
             key = key.strip(" \t\r\n")
         # Like the API: raw uploads are told apart by their query, type and length, not their bytes,
-        # and an upload form by its options too, but not its boundary.
+        # and an upload form by its options and query (which declares its size), not its body.
         form = bool(upload) and content_type.lower().startswith("multipart/form-data")
         options_text: str | None = None
         if form and parts[-1] != "part":
@@ -1864,7 +1864,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 pass  # The route refuses it below.
         fingerprint = _json([request.method, path, sorted(([k, v] for k, v in query.items()), key=str),
                              "multipart/form-data" if form else content_type, upload,
-                             len(raw or b"") if upload else body, options_text])
+                             None if form else len(raw or b"") if upload else body, options_text])
+        # A first part's replay-only check sends the original options with an empty file: it reads
+        # the asset that key started, as it is now, and never starts an upload.
+        replay_only = next((v for k, v in headers.items() if k.lower() == "idempotency-replay-only"), "") == "true"
+        if replay_only and (key is None or upload != "part" or not form or parts[-1] == "part"
+                            or str(query.get("partNumber")) != "1"):
+            return self._failure_response(_Failure(error_codes.INVALID_REQUEST))
         with self._state_lock:
             if key is not None:
                 if not _IDEMPOTENCY_KEY.fullmatch(key):
@@ -1873,8 +1879,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 if saved is not None:
                     if saved[0] != fingerprint:
                         return self._failure_response(_Failure(error_codes.IDEMPOTENCY_KEY_REUSED))
+                    if replay_only:
+                        stored = self.database_storage.assets.get(json.loads(saved[2])["id"])
+                        if stored is None:
+                            return self._respond(204)
+                        current = copy.deepcopy(stored)
+                        self._publish_assets(current)
+                        return self._respond(200, current, headers={"Idempotent-Replayed": "true"})
                     return self._respond(saved[1], body=saved[2], headers={
                         "Idempotent-Replayed": "true", "Content-Type": "application/json"})
+            if replay_only:
+                return self._respond(204)
             try:
                 result = copy.deepcopy(self._dispatch(request.method, parts, query,
                                                       body if isinstance(body, dict) and not form else {}, raw,

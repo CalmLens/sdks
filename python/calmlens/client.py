@@ -2086,7 +2086,7 @@ class Assets:
                 _image_size(body.size)
             elif checked:
                 _upload_size(normalized, body.size, in_parts=True)
-            return self._upload_in_parts(fields, query, mime, body, key)
+            return self._upload_in_parts(fields, query, mime, body, key, resume=idempotency_key is not None)
         if checked and not multipart:
             _upload_size(normalized, body.size)
         if "plainText" in payload:
@@ -2116,10 +2116,12 @@ class Assets:
             timeout=self._c.upload_timeout))
 
     def _upload_in_parts(self, fields: dict[str, Any], query: dict[str, Any], mime: str, body: _Body,
-                         key: str) -> Asset:
+                         key: str, *, resume: bool) -> Asset:
         """Upload ``body`` as a multipart upload of ``part_size_bytes`` parts and return the final
-        part's asset. Part ``n`` after the first carries the key ``<key>:part-<n>``, so repeating
-        the call with the same key replays the parts the API already has and sends the rest."""
+        part's asset. Part ``n`` after the first carries the key ``<key>:part-<n>``. With ``resume``
+        (the caller chose the key), the call first asks which parts an earlier call with that key
+        stored, with the first part's options and an empty file (``Idempotency-Replay-Only``), and
+        sends only the missing parts."""
         total, part_size = cast(int, body.size), self._c.part_size_bytes
         count = -(-total // part_size)
 
@@ -2129,13 +2131,24 @@ class Assets:
 
         first = piece(1)
         query = {**query, "sizeInBytes": first.size, "partNumber": 1, "isFinal": False, "totalSizeInBytes": total}
-        form = _FormBody(fields, mime, first)
-        headers = {"Content-Type": form.content_type, "X-CalmLens-Upload": "part",
-                   "Content-Length": str(form.size)}
-        asset = _expect_asset(self._c._request("POST", self._c._project("assets"), query=query, raw=form,
-                                               headers=headers, idempotency_key=key, timeout=self._c.upload_timeout))
+
+        def send_first(file: _Body, extra: dict[str, str]) -> Any:
+            form = _FormBody(fields, mime, file)
+            headers = {"Content-Type": form.content_type, "X-CalmLens-Upload": "part",
+                       "Content-Length": str(form.size), **extra}
+            return self._c._request("POST", self._c._project("assets"), query=query, raw=form, headers=headers,
+                                    idempotency_key=key, timeout=self._c.upload_timeout)
+
+        # The check declares the first part's size but sends none of it; a 204 means no upload
+        # has that key yet.
+        existing = send_first(_Body(b"", size=0), {"Idempotency-Replay-Only": "true"}) if resume else None
+        asset = _expect_asset(existing if existing is not None else send_first(first, {}))
         asset_id = asset["id"]
-        number = 2
+        if existing is not None and asset.upload.status == "completed":
+            return asset
+        received = asset.upload.parts_received
+        # Part 1 is stored by now: carry on after the last part the API has.
+        number = received + 1 if type(received) is int and 2 <= received < count else 2
         while number <= count:
             final = number == count
             try:

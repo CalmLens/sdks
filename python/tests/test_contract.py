@@ -648,6 +648,10 @@ class _Scripted:
         self.released = threading.Event()
 
     def __call__(self, request: Any, timeout: float) -> _Response:
+        # The fixtures describe the upload itself, which starts fresh: a resume check finds no
+        # earlier upload. test_client.py covers the check and what it finds.
+        if request.get_header("Idempotency-Replay-Only") == "true":
+            return _Response(204, {})
         self.received.append({"method": request.method, "url": request.url,
                               "headers": {name.lower(): value for name, value in request.headers.items()},
                               "body": _body_bytes(request.body)})

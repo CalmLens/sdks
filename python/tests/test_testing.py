@@ -627,8 +627,8 @@ class MockConfigurationAndCaptureTests(unittest.TestCase):
 
         def losing_the_second_part(request, timeout):
             response = serve(request, timeout)
-            answered.append(response.status)
-            if len(answered) == 2:
+            answered.append(request.get_header("Idempotency-Key"))
+            if answered[-1] == "K:part-2":
                 raise ConnectionResetError("the response was lost")
             return response
         c.transport = losing_the_second_part
@@ -640,9 +640,13 @@ class MockConfigurationAndCaptureTests(unittest.TestCase):
                          ("image", "completed", len(data)))
         self.assertEqual(len(c.database_storage.assets), 1)
         self.assertEqual(moderated, [data])
-        resumed = c.requests[2:]
-        self.assertEqual([(r.query.get("partNumber"), r.get_header("Idempotency-key"), r.status) for r in resumed],
-                         [(1, "K", 200), (2, "K:part-2", 200), (3, "K:part-3", 200)])
+        # The resume asks what K stored, with an empty file, then sends only part 3: parts 1 and 2
+        # (whose response was lost) aren't sent again.
+        resumed = c.requests[len(answered):]
+        self.assertEqual([(r.query.get("partNumber"), r.get_header("Idempotency-key"),
+                           r.get_header("Idempotency-Replay-Only"), r.status) for r in resumed],
+                         [(1, "K", "true", 200), (3, "K:part-3", None, 200)])
+        self.assertEqual(resumed[0].body["file"], b"")
         self.assertEqual(c.assets.retrieve(asset_id=asset["id"]), asset)
 
 class MockProjectConfigurationTests(unittest.TestCase):
