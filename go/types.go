@@ -355,7 +355,8 @@ type AssetPendingReview struct {
 	responseJSON
 	// RequestedAt is when the asset joined the queue, in Unix milliseconds.
 	RequestedAt int64 `json:"requestedAt"`
-	// Reason is "sampled" or "uncertain".
+	// Reason is why the asset joined the queue: a PendingReviewReason constant,
+	// PendingReviewReasonSampled, PendingReviewReasonUncertain or PendingReviewReasonReported.
 	Reason PendingReviewReason `json:"reason"`
 	// UncertainCategories are the categories that made the decision uncertain.
 	UncertainCategories []Category `json:"uncertainCategories"`
@@ -1067,7 +1068,7 @@ const (
 )
 
 // DecideAssetOptions records a reviewer's decision with AssetsService.Decide. Decision is
-// ModerationStatusAllowed, ...Limited, ...AgeRestricted, ...Blocked or ...Purged; Note (1 to
+// ModerationDecisionAllowed, ...Limited, ...AgeRestricted, ...Blocked or ...Purged; Note (1 to
 // 1499 characters after trimming) says why and joins the asset's review history. Purging
 // permanently deletes the stored content, so it needs ConfirmPurge.
 type DecideAssetOptions struct {
