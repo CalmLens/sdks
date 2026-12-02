@@ -330,14 +330,28 @@ final class MockApi {
       try { form = UploadForm.read(Objects.requireNonNullElse(request.body(), new byte[0]), type); }
       catch (IllegalArgumentException invalid) { /* The route refuses it below. */ }
     }
-    // Like the API, an upload form is told apart by its options and file, not its boundary.
+    // Like the API, an upload form is told apart by its options and query (which declares its
+    // size), not its file or boundary.
     String fingerprint = request.method() + " " + request.url() + " "
-        + (form != null ? "multipart/form-data " + form.options() + " " + digest(form.file()) : digest(request.body()));
+        + (form != null ? "multipart/form-data " + form.options() : digest(request.body()));
+    // A first part's replay-only check sends the original options with an empty file: it reads the
+    // asset that key started, as it is now, and never starts an upload.
+    boolean replayOnly = "true".equals(request.header("Idempotency-Replay-Only"));
+    if (replayOnly && (key == null || !upload.equals("part") || form == null || !"1".equals(request.query().get("partNumber"))))
+      return error(new Failure(ErrorCodes.INVALID_REQUEST, "A replay-only check must be an upload's first part"));
     if (key != null && idempotent.containsKey(key)) {
       Saved saved = idempotent.get(key);
       if (!saved.fingerprint().equals(fingerprint)) return error(new Failure(ErrorCodes.IDEMPOTENCY_KEY_REUSED));
+      if (replayOnly) {
+        String id = JsonParser.parseString(new String(saved.body(), StandardCharsets.UTF_8)).getAsJsonObject().get("id").getAsString();
+        JsonObject stored = storage.assets.get(id);
+        if (stored == null) return respond(204, null, new byte[0]);
+        byte[] current = Json.write(publish(stored)).getBytes(StandardCharsets.UTF_8);
+        return respond(200, "application/json", current, "Idempotent-Replayed", "true");
+      }
       return respond(saved.status(), "application/json", saved.body(), "Idempotent-Replayed", "true");
     }
+    if (replayOnly) return respond(204, null, new byte[0]);
     JsonObject body = new JsonObject();
     if (request.body() != null && type != null && type.startsWith("application/json")) {
       JsonElement parsed = JsonParser.parseString(request.bodyText());

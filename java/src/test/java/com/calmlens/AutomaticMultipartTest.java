@@ -33,7 +33,7 @@ class AutomaticMultipartTest {
   private static final int MIB = 1024 * 1024;
 
   /** One request as the transport received it, with its body read. */
-  private record Sent(String path, Map<String, String> query, String key, byte[] body) {}
+  private record Sent(String path, Map<String, String> query, String key, byte[] body, boolean replayOnly) {}
 
   /** Distinct bytes, so a part sent at the wrong offset shows. */
   private static byte[] fileOf(int length) {
@@ -51,24 +51,45 @@ class AutomaticMultipartTest {
     return query;
   }
 
-  /** A transport that records each request and answers with {@code respond(request, index)}. */
+  /**
+   * A transport that records each request and answers with {@code respond(request, index)}. Resume
+   * checks ({@code Idempotency-Replay-Only}) find no earlier upload and aren't recorded.
+   */
   private static Transport scripted(List<Sent> sent, BiFunction<Sent, Integer, Transport.Response> respond) {
+    return scripted(sent, respond, null);
+  }
+
+  /** {@link #scripted(List, BiFunction)}, answering resume checks with {@code replayOnly} and recording them. */
+  private static Transport scripted(List<Sent> sent, BiFunction<Sent, Integer, Transport.Response> respond, Transport.Response replayOnly) {
     return request -> {
+      boolean check = "true".equals(request.headers().get("Idempotency-Replay-Only"));
+      if (check && replayOnly == null) return new Transport.Response(204, Map.of(), new byte[0]);
       byte[] body;
       if (request.body() == null) body = new byte[0];
       else try (InputStream in = request.body().open()) { body = in.readAllBytes(); }
       // A first part travels in an upload form; keep its file part.
       String type = request.headers().get("Content-Type");
       if (UploadForm.isForm(type)) body = UploadForm.read(body, type).file();
-      Sent recorded = new Sent(request.uri().getRawPath(), query(request.uri().getRawQuery()), request.headers().get("Idempotency-Key"), body);
+      Sent recorded = new Sent(request.uri().getRawPath(), query(request.uri().getRawQuery()), request.headers().get("Idempotency-Key"), body, check);
       sent.add(recorded);
-      return respond.apply(recorded, sent.size() - 1);
+      return check ? replayOnly : respond.apply(recorded, sent.size() - 1);
     };
   }
 
   /** Answers each part like the API: the asset, completed by the final part. */
   private static Transport.Response uploadResponse(Sent request) {
     return Fixtures.json(200, Fixtures.assetJson("asset-1", "true".equals(request.query().get("isFinal")) ? "completed" : "pending", "allowed"));
+  }
+
+  /** An asset whose multipart upload has received {@code parts} parts, or completed when null. */
+  private static Transport.Response upload(Integer parts) {
+    Map<String, Object> asset = Fixtures.asset("asset-1", "pending", "pending");
+    Map<String, Object> upload = new HashMap<>();
+    upload.put("status", parts == null ? "completed" : "uploading");
+    upload.put("updatedAt", null);
+    upload.put("partsReceived", parts);
+    asset.put("upload", upload);
+    return Fixtures.json(200, new com.google.gson.GsonBuilder().serializeNulls().create().toJson(asset));
   }
 
   private static Transport.Response apiError(String code, int status, String details) {
@@ -184,6 +205,30 @@ class AutomaticMultipartTest {
     assertEquals(List.of("1", "2"), each(sent, r -> r.query().get("partNumber")));
   }
 
+  @Test void aRepeatedCallWithTheSameKeySendsOnlyTheMissingParts() {
+    List<Sent> sent = new ArrayList<>();
+    CalmLensServerClient client = CalmLensServerClient.builder().apiKey("key").projectId("project-1").partSizeBytes(5L * MIB)
+        .transport(scripted(sent, (request, index) -> uploadResponse(request), upload(2))).build();
+    byte[] file = fileOf(16 * MIB);
+    client.assets().create(upload("report.pdf", Content.bytes(file, "application/pdf")), key("upload-4"));
+    // The check declares the first part but sends none of its bytes.
+    Sent check = sent.get(0);
+    assertEquals(List.of(true, "upload-4", "1", String.valueOf(5 * MIB), 0),
+        List.of(check.replayOnly(), check.key(), check.query().get("partNumber"), check.query().get("sizeInBytes"), check.body().length));
+    List<Sent> parts = sent.subList(1, sent.size());
+    assertEquals(List.of("upload-4:part-3", "upload-4:part-4"), each(parts, Sent::key));
+    assertArrayEquals(java.util.Arrays.copyOfRange(file, 10 * MIB, file.length), joined(parts));
+  }
+
+  @Test void aRepeatedCallWhoseUploadCompletedSendsNoPart() {
+    List<Sent> sent = new ArrayList<>();
+    CalmLensServerClient client = CalmLensServerClient.builder().apiKey("key").projectId("project-1")
+        .transport(scripted(sent, (request, index) -> uploadResponse(request), upload(null))).build();
+    Asset asset = client.assets().create(upload("clip.mp4", Content.bytes(fileOf(9 * MIB), "video/mp4")), key("upload-5"));
+    assertEquals("asset-1", asset.getId());
+    assertEquals(List.of(true), each(sent, Sent::replayOnly));
+  }
+
   @Test void theMockJoinsThePartsAndResumesAnUploadWithTheSameKeyAfterAFailedPart() {
     List<Integer> moderated = new ArrayList<>();
     MockCalmLensServerClient mock = new MockCalmLensServerClient(CalmLensServerClient.builder().apiKey(MockCalmLensServerClient.createMockApiKey()).projectId("project-1")
@@ -197,8 +242,15 @@ class AutomaticMultipartTest {
     RequestOptions key = key("upload-3");
     mock.failNextRequest("transport-error", new MockCalmLensServerClient.FailureOptions().operation("assets.uploadPart"));
     assertEquals(ErrorCodes.SDK_TRANSPORT_ERROR, assertThrows(CalmLensException.class, () -> mock.client().assets().classify(options, key)).getCode());
+    int before = mock.requests().size();
     Asset finished = mock.client().assets().classify(options, key);
     assertEquals(AssetClassificationStatus.COMPLETED, finished.getClassification().getStatus());
+    // The resume asks what upload-3 stored, with an empty file, then sends parts 2 and 3: part 1
+    // isn't sent again.
+    List<MockCalmLensServerClient.Request> resumed = mock.requests().subList(before, mock.requests().size());
+    assertEquals(List.of(List.of("true", "1", 200), List.of("-", "2", 200), List.of("-", "3", 200)), resumed.stream()
+        .map(r -> List.<Object>of(r.headers().getOrDefault("Idempotency-Replay-Only", "-"), r.query().get("partNumber"), r.status())).toList());
+    assertEquals(0, UploadForm.read(resumed.get(0).body(), resumed.get(0).headers().get("Content-Type")).file().length);
     assertEquals(List.of(finished.getId()), mock.client().assets().list().getItems().stream().map(Asset::getId).toList());
     assertEquals(List.of(1), moderated);
     mock.withStorage(storage -> {

@@ -1699,11 +1699,16 @@ public final class CalmLensServerClient implements AutoCloseable {
    * {@code mode} is a JSON body, without {@code X-CalmLens-Upload}.
    */
   private Reply upload(String path, JsonObject query, Transport.Body body, @Nullable String contentType, @Nullable String mode, @Nullable String key, boolean text) {
+    return upload(path, query, body, contentType, mode, key, text, Map.of());
+  }
+
+  private Reply upload(String path, JsonObject query, Transport.Body body, @Nullable String contentType, @Nullable String mode, @Nullable String key, boolean text, Map<String, String> extraHeaders) {
     query = withExtras(query, extraQuery);
     Map<String, String> headers = baseHeaders("application/json");
     if (contentType != null) headers.put("Content-Type", contentType);
     if (mode != null) headers.put("X-CalmLens-Upload", mode);
     headers.put("Idempotency-Key", idempotencyKey(key));
+    headers.putAll(extraHeaders);
     return execute(new Call("POST", baseUrl + path + query(query), headers, body, text ? timeout : uploadTimeout, true));
   }
 
@@ -1780,10 +1785,11 @@ public final class CalmLensServerClient implements AutoCloseable {
   /**
    * Uploads {@code body} as a multipart upload of {@code partSizeBytes} parts and returns the final
    * part's asset. Part 1 carries the upload's fields and {@code key}; part {@code n} after it
-   * carries {@code <key>:part-<n>}, so each is retried on its own and repeating the call with the
-   * same key replays the parts the API already has and sends the rest.
+   * carries {@code <key>:part-<n>}, so each is retried on its own. With a caller's {@code key}, the
+   * call first asks which parts an earlier call with that key stored, with the first part's options
+   * and an empty file ({@code Idempotency-Replay-Only}), and sends only the missing parts.
    */
-  private Asset uploadInParts(JsonObject fields, JsonObject query, Transport.Body body, String type, String key) {
+  private Asset uploadInParts(JsonObject fields, JsonObject query, Transport.Body body, String type, @Nullable String key) {
     String base = idempotencyKey(key);
     long total = body.length();
     long count = (total + partSizeBytes - 1) / partSizeBytes;
@@ -1792,10 +1798,17 @@ public final class CalmLensServerClient implements AutoCloseable {
     query.addProperty("partNumber", 1);
     query.addProperty("isFinal", false);
     query.addProperty("totalSizeInBytes", total);
-    UploadForm.Built form = UploadForm.build(fields, type, first);
-    Asset asset = decode(upload(project("assets"), query, form.body(), form.contentType(), "part", base, false), Asset.class);
+    Asset existing = key == null ? null : existingUpload(fields, query, type, base);
+    if (existing != null && existing.getUpload().getStatus() == UploadStatus.COMPLETED) return existing;
+    Asset asset = existing;
+    if (asset == null) {
+      UploadForm.Built form = UploadForm.build(fields, type, first);
+      asset = decode(upload(project("assets"), query, form.body(), form.contentType(), "part", base, false), Asset.class);
+    }
     String path = "/assets/" + id(asset.getId()) + "/part";
-    for (long number = 2; number <= count; ) {
+    // Part 1 is stored by now: carry on after the last part the API has.
+    int received = asset.getUpload().getPartsReceived().orElse(0);
+    for (long number = received >= 2 && received < count ? received + 1 : 2; number <= count; ) {
       boolean last = number == count;
       long offset = (number - 1) * partSizeBytes;
       Transport.Body part = body.slice(offset, Math.min(partSizeBytes, total - offset));
@@ -1821,6 +1834,18 @@ public final class CalmLensServerClient implements AutoCloseable {
       number++;
     }
     return asset;
+  }
+
+  /**
+   * The upload an earlier call started under {@code key}, as it is now, or null (204) when none did:
+   * the first part's form and {@code query} with an empty file, which the API never starts an upload
+   * from.
+   */
+  private @Nullable Asset existingUpload(JsonObject fields, JsonObject query, String type, String key) {
+    UploadForm.Built form = UploadForm.build(fields, type, Transport.Body.ofBytes(new byte[0]));
+    Reply reply = upload(project("assets"), query, form.body(), form.contentType(), "part", key, false,
+        Map.of("Idempotency-Replay-Only", "true"));
+    return reply.status() == 204 ? null : decode(reply, Asset.class);
   }
 
   // ------------------------------------------------------------------ Resources

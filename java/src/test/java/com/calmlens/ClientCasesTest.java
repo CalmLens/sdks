@@ -158,6 +158,9 @@ class ClientCasesTest {
     List<Long> sleeps = new ArrayList<>();
     long[] slept = {0};
     Transport transport = request -> {
+      // The fixtures describe the upload itself, which starts fresh: a resume check finds no
+      // earlier upload. AutomaticMultipartTest covers the check and what it finds.
+      if ("true".equals(request.headers().get("Idempotency-Replay-Only"))) return new Transport.Response(204, Map.of(), new byte[0]);
       byte[] body;
       if (request.body() == null) body = new byte[0];
       else try (InputStream in = request.body().open()) { body = in.readAllBytes(); }
