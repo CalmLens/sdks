@@ -247,6 +247,7 @@ final class TestInputsTest extends TestCase
         yield 'unknown in the category' => ['harassment', ['harassment-insult'], 'unknown', 'harassment-insult'];
         yield 'from another category' => ['harassment', ['harassment-abuse', 'hate-symbol'], 'unknown', 'hate-symbol'];
         yield 'set by the input type' => ['sexual', ['sexual-text'], 'automatic', 'sexual-text'];
+        yield 'set by the input type, from another category' => ['harassment', ['sexual-text'], 'automatic', 'sexual-text'];
         yield 'repeated' => ['harassment', ['harassment-threat', 'harassment-threat'], 'repeated', 'harassment-threat'];
     }
 

@@ -22,7 +22,7 @@ module CalmLens
       # each with its own `details['reason']` ({ERRORS}).
       def check(category, qualifier, earlier)
         details = { 'category' => category, 'qualifier' => qualifier }
-        if MockClassification::INPUT_QUALIFIERS.include?(qualifier) && MockClassification::QUALIFIERS[category].include?(qualifier)
+        if MockClassification::INPUT_QUALIFIERS.include?(qualifier)
           refuse("#{qualifier.inspect} is set by the input type: leave it out", details, :automatic)
         elsif !ALLOWED[category].include?(qualifier)
           refuse("Unknown #{category} qualifier #{qualifier.inspect}: choose from #{ALLOWED[category].join(', ')}",

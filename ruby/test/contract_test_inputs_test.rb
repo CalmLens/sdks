@@ -62,6 +62,7 @@ class ContractTestInputsTest < Minitest::Test
     cases = [['harassment', %w[harassment-insult], :unknown, 'harassment-insult'],
              ['harassment', %w[harassment-abuse hate-symbol], :unknown, 'hate-symbol'],
              ['sexual', %w[sexual-text], :automatic, 'sexual-text'],
+             ['harassment', %w[sexual-text], :automatic, 'sexual-text'],
              ['harassment', %w[harassment-threat harassment-threat], :repeated, 'harassment-threat']]
     cases.each do |category, qualifiers, reason, qualifier|
       error = assert_raises(CalmLens::InvalidArgumentError) do

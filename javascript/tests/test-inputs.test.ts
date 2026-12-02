@@ -97,25 +97,37 @@ test("rejects each qualifier mistake with its own reason, naming the qualifier",
       key,
     ).catch((caught) => caught);
     expect(error).toBeInstanceOf(CalmLensError);
-    return { code: error.code, path: error.details?.path, reason: error.details?.reason };
+    const { allowed: _allowed, ...details } = error.details ?? {};
+    return { code: error.code, ...details };
   };
-  const at = (index: number, reason: string) => ({
+  const at = (index: number, category: string, qualifier: string, reason: string) => ({
     code: SDK_ERROR_CODES.INVALID_ARGUMENT,
     path: ["instances", 0, "qualifiers", index],
+    category,
+    qualifier,
     reason,
   });
+  const { unknown, automatic, repeated } = TEST_INPUT_QUALIFIER_ERRORS;
   expect(await refusal("harassment", ["harassment-insult"])).toEqual(
-    at(0, TEST_INPUT_QUALIFIER_ERRORS.unknown),
+    at(0, "harassment", "harassment-insult", unknown),
   );
   expect(await refusal("harassment", ["harassment-abuse", "hate-symbol"])).toEqual(
-    at(1, TEST_INPUT_QUALIFIER_ERRORS.unknown),
+    at(1, "harassment", "hate-symbol", unknown),
   );
   expect(await refusal("sexual", ["sexual-text"])).toEqual(
-    at(0, TEST_INPUT_QUALIFIER_ERRORS.automatic),
+    at(0, "sexual", "sexual-text", automatic),
+  );
+  expect(await refusal("harassment", ["sexual-text"])).toEqual(
+    at(0, "harassment", "sexual-text", automatic),
   );
   expect(await refusal("harassment", ["harassment-threat", "harassment-threat"])).toEqual(
-    at(1, TEST_INPUT_QUALIFIER_ERRORS.repeated),
+    at(1, "harassment", "harassment-threat", repeated),
   );
+  const unknownError = await generateTestTextCode(
+    { instances: [{ category: "sexual", qualifiers: ["sexual-unknown"] }] } as unknown as TestInput,
+    key,
+  ).catch((caught) => caught);
+  expect(unknownError.details.allowed).toEqual(getTestInputQualifiers("sexual"));
 });
 
 test("lists the qualifiers a test input may give for a category", () => {

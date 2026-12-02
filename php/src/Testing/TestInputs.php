@@ -447,8 +447,7 @@ final class TestInputs
         foreach ($qualifiers as $qualifier) {
             $label = is_string($qualifier) ? "\"$qualifier\"" : get_debug_type($qualifier);
             $details = ['category' => $category, 'qualifier' => $qualifier];
-            if (is_string($qualifier) && in_array($qualifier, Classification::INPUT_QUALIFIERS, true)
-                && in_array($qualifier, Classification::QUALIFIERS[$category], true)) {
+            if (in_array($qualifier, Classification::INPUT_QUALIFIERS, true)) {
                 throw self::invalidQualifier("$label is set by the input type: leave it out", $details, 'automatic');
             }
             if (!in_array($qualifier, Classification::QUALIFIERS[$category], true)) {

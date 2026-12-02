@@ -479,14 +479,14 @@ def _check_qualifiers(category: str, qualifiers: list[Any]) -> None:
     seen: set[Any] = set()
     for qualifier in qualifiers:
         details = {"category": category, "qualifier": qualifier}
+        if qualifier in INPUT_QUALIFIERS:
+            raise _qualifier_error(f"{qualifier!r} is set by the input type: leave it out",
+                                   {**details, "reason": TEST_INPUT_QUALIFIER_ERRORS["automatic"]})
         if not isinstance(qualifier, str) or qualifier not in QUALIFIERS[category]:
             raise _qualifier_error(f"Unknown {category} qualifier {qualifier!r}: choose from "
                                    f"{', '.join(allowed_test_input_qualifiers(category))}",
                                    {**details, "reason": TEST_INPUT_QUALIFIER_ERRORS["unknown"],
                                     "allowed": allowed_test_input_qualifiers(category)})
-        if qualifier in INPUT_QUALIFIERS:
-            raise _qualifier_error(f"{qualifier!r} is set by the input type: leave it out",
-                                   {**details, "reason": TEST_INPUT_QUALIFIER_ERRORS["automatic"]})
         if qualifier in seen:
             raise _qualifier_error(f"{qualifier!r} is repeated: give each qualifier once",
                                    {**details, "reason": TEST_INPUT_QUALIFIER_ERRORS["repeated"]})

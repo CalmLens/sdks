@@ -1,7 +1,7 @@
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CHFRoeWV.js";
 import { r as timingSafeEqual, t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
-import { a as msg, i as isInputQualifier, r as getModerationQualifiers, t as TEST_REGIONAL_ACTIONS_SCHEMA } from "./TestRegionalActions-BAzqFJfV.js";
+import { a as msg, i as isInputQualifier, n as MODERATION_QUALIFIERS, r as getModerationQualifiers, t as TEST_REGIONAL_ACTIONS_SCHEMA } from "./TestRegionalActions-BAzqFJfV.js";
 import * as z from "zod";
 // packages/shared/src/TestImageGrid.ts
 /**
@@ -490,7 +490,10 @@ const TEST_DETECTIONS_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 	people: z.union([z.array(TEST_DETECTED_PERSON_SCHEMA).max(32), z.literal("unavailable")]).optional(),
 	faces: z.union([z.array(TEST_DETECTED_FACE_SCHEMA).max(32), z.literal("unavailable")]).optional()
 }).strict());
-/** Why a test input's qualifier is refused: each zod issue carries one as `params.reason`. */
+/**
+* Why a test input's qualifier is refused: each zod issue's `params` carry the `category`,
+* `qualifier` and `reason`, and `allowed` (the category's qualifiers) for an unknown one.
+*/
 const TEST_INPUT_QUALIFIER_ERRORS = {
 	/** Not a qualifier of the instance's category. */
 	unknown: "unknown-qualifier",
@@ -499,6 +502,7 @@ const TEST_INPUT_QUALIFIER_ERRORS = {
 	/** Given more than once in one instance. */
 	repeated: "repeated-qualifier"
 };
+const isKnownQualifier = (qualifier) => MODERATION_QUALIFIERS.includes(qualifier);
 const isCategoryQualifier = (category, qualifier) => getModerationQualifiers(category).includes(qualifier);
 /** The qualifiers a test input may give for `category`: its own, less those the input type sets. */
 const getTestInputQualifiers = (category) => getModerationQualifiers(category).filter((qualifier) => !isInputQualifier(qualifier));
@@ -519,22 +523,38 @@ const TEST_INPUT_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 		const seen = /* @__PURE__ */ new Set();
 		instance.qualifiers.forEach((qualifier, index) => {
 			const path = ["qualifiers", index];
-			if (!isCategoryQualifier(instance.category, qualifier)) context.addIssue({
+			const details = {
+				category: instance.category,
+				qualifier
+			};
+			if (isKnownQualifier(qualifier) && isInputQualifier(qualifier)) context.addIssue({
 				code: "custom",
 				path,
-				params: { reason: TEST_INPUT_QUALIFIER_ERRORS.unknown },
-				message: `Unknown ${instance.category} qualifier "${qualifier}": choose from ${getTestInputQualifiers(instance.category).join(", ")}.`
-			});
-			else if (isInputQualifier(qualifier)) context.addIssue({
-				code: "custom",
-				path,
-				params: { reason: TEST_INPUT_QUALIFIER_ERRORS.automatic },
+				params: {
+					...details,
+					reason: TEST_INPUT_QUALIFIER_ERRORS.automatic
+				},
 				message: `"${qualifier}" is set by the input type: leave it out.`
 			});
-			else if (seen.has(qualifier)) context.addIssue({
+			else if (!isCategoryQualifier(instance.category, qualifier)) {
+				const allowed = getTestInputQualifiers(instance.category);
+				context.addIssue({
+					code: "custom",
+					path,
+					params: {
+						...details,
+						reason: TEST_INPUT_QUALIFIER_ERRORS.unknown,
+						allowed
+					},
+					message: `Unknown ${instance.category} qualifier "${qualifier}": choose from ${allowed.join(", ")}.`
+				});
+			} else if (seen.has(qualifier)) context.addIssue({
 				code: "custom",
 				path,
-				params: { reason: TEST_INPUT_QUALIFIER_ERRORS.repeated },
+				params: {
+					...details,
+					reason: TEST_INPUT_QUALIFIER_ERRORS.repeated
+				},
 				message: `"${qualifier}" is repeated: give each qualifier once.`
 			});
 			seen.add(qualifier);

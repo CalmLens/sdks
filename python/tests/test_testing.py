@@ -58,6 +58,7 @@ class MockTests(unittest.TestCase):
         cases = [("harassment", ["harassment-insult"], "unknown-qualifier", "harassment-insult"),
                  ("harassment", ["harassment-abuse", "hate-symbol"], "unknown-qualifier", "hate-symbol"),
                  ("sexual", ["sexual-text"], "input-type-qualifier", "sexual-text"),
+                 ("harassment", ["sexual-text"], "input-type-qualifier", "sexual-text"),
                  ("harassment", ["harassment-threat", "harassment-threat"], "repeated-qualifier", "harassment-threat")]
         for category, qualifiers, reason, qualifier in cases:
             with self.subTest(qualifiers=qualifiers), self.assertRaises(CalmLensError) as raised:

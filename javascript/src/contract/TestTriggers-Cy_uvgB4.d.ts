@@ -46,7 +46,10 @@ declare const TEST_DETECTIONS_SCHEMA: z.ZodObject<{
   }, z.core.$strict>>, z.ZodLiteral<"unavailable">]>>;
 }, z.core.$strict>;
 type TestDetections = z.infer<typeof TEST_DETECTIONS_SCHEMA>;
-/** Why a test input's qualifier is refused: each zod issue carries one as `params.reason`. */
+/**
+ * Why a test input's qualifier is refused: each zod issue's `params` carry the `category`,
+ * `qualifier` and `reason`, and `allowed` (the category's qualifiers) for an unknown one.
+ */
 declare const TEST_INPUT_QUALIFIER_ERRORS: {
   /** Not a qualifier of the instance's category. */
   readonly unknown: "unknown-qualifier";
