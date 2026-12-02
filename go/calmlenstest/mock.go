@@ -2228,6 +2228,19 @@ func totalSizeError(total *int64, received int64, final bool) error {
 	return nil
 }
 
+// classifiesInBackground reports, like the API, whether an asset is always moderated in the
+// background, even when the caller waits: audio, video, documents, websites and plain text over
+// 4 MiB.
+func classifiesInBackground(asset *calmlens.Asset) bool {
+	switch asset.Type {
+	case calmlens.AssetTypeAudio, calmlens.AssetTypeVideo, calmlens.AssetTypeMultimediaDocument, calmlens.AssetTypeWebsite:
+		return true
+	case calmlens.AssetTypePlaintextDocument:
+		return asset.Content.SizeInBytes != nil && *asset.Content.SizeInBytes > 4*1024*1024
+	}
+	return false
+}
+
 // decisionFor asks Options.Moderate how to decide a, with its content: data when the caller
 // has it, otherwise the stored parts in order (none once the content is removed). It returns
 // the decision's error when the decision is invalid.
@@ -2249,7 +2262,10 @@ func (m *MockServerClient) decisionFor(a calmlens.JSON, trigger string, queued b
 	if err != nil {
 		return nil, err
 	}
-	input := ModerationInput{Asset: asset, Trigger: trigger, Queued: queued}
+	// Like the API, an upload that is always moderated in the background is queued even when the
+	// caller waits.
+	background := trigger == TriggerUpload && classifiesInBackground(asset)
+	input := ModerationInput{Asset: asset, Trigger: trigger, Queued: queued || background}
 	if data != nil {
 		input.Content.Bytes = slices.Clone(data)
 		if text(a["type"]) == string(calmlens.AssetTypePlaintextDocument) {

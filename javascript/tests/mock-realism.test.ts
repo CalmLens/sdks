@@ -264,8 +264,8 @@ describe("MockCalmLensServerClient multipart and idempotency", () => {
   it("applies the queue mode saved at the start and enforces part order", async () => {
     const client = createClient();
     const started = await client.assets.classify({
-      name: "doc.pdf",
-      part: { uint8Array: firstPart, type: "application/pdf" },
+      name: "photo.png",
+      part: { uint8Array: firstPart, type: "image/png" },
     });
     expect(started.upload.status).toBe("uploading");
     expect(
@@ -303,11 +303,13 @@ describe("MockCalmLensServerClient CDN", () => {
     expect(missing.headers.get("content-type")).toBe("application/json");
     expect(await missing.json()).toMatchObject({ code: "asset/not-found" });
 
-    const asset = await client.assets.classify({
+    const uploaded = await client.assets.classify({
       name: "a.pdf",
       visibility: "public",
       content: { uint8Array: [1, 2, 3], type: "application/pdf" },
     });
+    // Documents are moderated in the background; once allowed, the CDN delivers them.
+    const asset = await client.completeProcessing(uploaded.id);
     const served = await client.cdn.serve({ assetId: asset.id });
     expect(served.headers.get("content-length")).toBe("3");
     // Like the CDN, only images carry an ETag (their bytes never change).

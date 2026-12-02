@@ -77,7 +77,8 @@ class MockTest < Minitest::Test
   end
 
   def test_decided_audio_renders_as_m4a_with_a_waveform_preview_until_its_content_is_removed
-    mock = CalmLens::MockServerClient.new(api_key: DOWNLOAD)
+    # Audio is moderated in the background; `moderate` allows it at once.
+    mock = CalmLens::MockServerClient.new(api_key: DOWNLOAD, moderate: ->(_) { 'allowed' })
     asset = mock.assets.classify(name: 'take.wav', content: { data: 'hello', type: 'audio/wav' }, processing_options: KEEP)
     assert_equal({ 'kind' => 'audio', 'format' => 'audio/mp4', 'width' => nil, 'height' => nil, 'peaks' => [] },
                  asset.dig('content', 'rendered').to_h)
@@ -107,7 +108,8 @@ class MockTest < Minitest::Test
   end
 
   def test_the_mock_prepares_no_hls_stream_and_the_embed_page_takes_no_selector_and_shows_any_asset
-    mock = CalmLens::MockServerClient.new
+    # Video is moderated in the background; `moderate` allows it at once, so the CDN may deliver it.
+    mock = CalmLens::MockServerClient.new(moderate: ->(_) { 'allowed' })
     video = mock.assets.classify(name: 'clip.mp4', content: { data: 'hello', type: 'video/mp4' }, processing_options: KEEP,
                                  visibility: 'public')
     assert_nil video['content']['hls']

@@ -281,6 +281,8 @@ final class MockServerClientTest extends TestCase
         $keep = ['retainContent' => true];
         $video = $client->assets->classify(['name' => 'clip.mp4', 'visibility' => 'public',
             'content' => ['data' => 'mp4-bytes', 'type' => 'video/mp4'], 'processingOptions' => $keep]);
+        // Video is moderated in the background; once allowed, the CDN may deliver it.
+        $mock->completeProcessing($video['id']);
         self::assertNull($video['content']['hls']);
         $http = (fn () => $this->http)->call((fn () => $this->session)->call($client));
         $base = 'https://cdn.calmlens.invalid/v1/assets/project-1';

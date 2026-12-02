@@ -691,6 +691,18 @@ fn asset_type(mime: &str) -> &'static str {
     }
 }
 const MIB: u64 = 1024 * 1024;
+
+/// Like the API: audio, video, documents, websites and plain text over 4 MiB are always moderated
+/// in the background, even when the caller waits.
+fn classifies_in_background(asset: &Value) -> bool {
+    match asset["type"].as_str() {
+        Some("audio" | "video" | "multimedia-document" | "website") => true,
+        Some("plaintext-document") => asset["content"]["sizeInBytes"]
+            .as_u64()
+            .is_some_and(|size| size > 4 * MIB),
+        _ => false,
+    }
+}
 /// Hashes with a lower PDQ quality never match (HashList.ts, `HASH_MATCH_MIN_QUALITY`).
 const HASH_MATCH_MIN_QUALITY: f64 = 50.0;
 /// Hashes this many bits apart or fewer match (HashList.ts, `HASH_MATCH_MAX_DISTANCE`).
@@ -2193,6 +2205,7 @@ impl Backend {
 
     /// Moderates a completed upload (`asset`, still processing and not yet stored), stores it and records `asset.uploaded` and the processing events.
     fn finish_upload(&mut self, mut asset: Value, queued: bool, now: u64) -> Outcome<Value> {
+        let queued = queued || classifies_in_background(&asset);
         let decision = self.decision_for(&asset, MockModerationTrigger::Upload, queued)?;
         let uploaded = asset.clone();
         if decision.status() != MockOutcome::Pending {

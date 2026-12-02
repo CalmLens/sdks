@@ -522,6 +522,13 @@ func TestMockRendersEachTypeAtUploadAndAtDecision(t *testing.T) {
 		{file("b.bin", "application/json"), nil},
 	} {
 		a := submit(false, tc.options)
+		// Audio, video, documents and websites are moderated in the background.
+		if a.Classification.Status != calmlens.ClassificationStatusCompleted {
+			var err error
+			if a, err = c.CompleteProcessing(a.ID, nil); err != nil {
+				t.Fatal(tc.options.Name, err)
+			}
+		}
 		check(a, tc.want, true)
 		if a.Type == calmlens.AssetTypeAudio && (*a.Content.Preview.Width != waveformWidth || *a.Content.Preview.Height != waveformHeight) {
 			t.Fatalf("waveform preview: %+v", a.Content.Preview)
@@ -536,6 +543,10 @@ func TestMockServesStandInBytesForRenderedFilesAndPreviews(t *testing.T) {
 		ProcessingOptions: &calmlens.ProcessingOptions{RetainContent: calmlens.Ptr(true)},
 		Content:           &calmlens.Content{Type: "audio/wav", Bytes: []byte("hello")}})
 	if err != nil {
+		t.Fatal(err)
+	}
+	// Audio is moderated in the background; once allowed, the CDN may deliver it.
+	if _, err := c.CompleteProcessing(a.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	placeholder, err := placeholderPNG(mockThumbHash)
@@ -588,7 +599,11 @@ func TestMockServesTheEmbedPageOfAnyAssetButNoHLSStream(t *testing.T) {
 		ProcessingOptions: &calmlens.ProcessingOptions{RetainContent: calmlens.Ptr(true),
 			Features: &calmlens.ProcessingFeatures{Streaming: &calmlens.StreamingFeatureOptions{Enabled: true}}},
 		Content: &calmlens.Content{Type: "audio/wav", Bytes: []byte("hello")}})
-	if err != nil || audio.Content.Rendered == nil || audio.Content.Rendered.Kind != calmlens.AssetRenderedKindAudio || audio.Content.HLS != nil {
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Audio is moderated in the background; once allowed, the CDN may deliver it.
+	if audio, err = c.CompleteProcessing(audio.ID, nil); err != nil || audio.Content.Rendered == nil || audio.Content.Rendered.Kind != calmlens.AssetRenderedKindAudio || audio.Content.HLS != nil {
 		t.Fatal(audio, err)
 	}
 	m := c

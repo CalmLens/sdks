@@ -250,6 +250,8 @@ class MockTests(unittest.TestCase):
         keep = {"retainContent": True}
         video = c.assets.classify(name="clip.mp4", content={"data": b"mp4", "type": "video/mp4"},
                                   processing_options=keep, visibility="public")
+        # Video is moderated in the background; once allowed, the CDN may deliver it.
+        c.complete_processing(video["id"])
         self.assertIsNone(video["content"]["hls"])
         base = f"{c.cdn_base_url}/assets/{c.project_id}"
         # The client builds only the master playlist's URL and refuses a selector on the embed page,

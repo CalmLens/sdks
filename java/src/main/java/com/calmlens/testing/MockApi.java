@@ -943,7 +943,23 @@ final class MockApi {
     byte[] bytes = stored == null ? null : stored.bytes();
     String text = bytes != null && "plaintext-document".equals(str(asset, "type")) ? new String(bytes, StandardCharsets.UTF_8) : null;
     Asset copy = Json.GSON.fromJson(publish(asset), Asset.class);
-    return options.decide(new MockCalmLensServerClient.ModerationInput(copy, new MockCalmLensServerClient.Content(bytes, text), trigger, queued));
+    // Like the API, an upload that is always moderated in the background is queued even when the
+    // caller waits.
+    boolean background = trigger == MockCalmLensServerClient.Trigger.UPLOAD && classifiesInBackground(asset);
+    return options.decide(new MockCalmLensServerClient.ModerationInput(copy, new MockCalmLensServerClient.Content(bytes, text), trigger, queued || background));
+  }
+
+  /**
+   * Like the API: audio, video, documents, websites and plain text over 4 MiB are always
+   * moderated in the background, even when the caller waits.
+   */
+  private static boolean classifiesInBackground(JsonObject asset) {
+    String type = str(asset, "type");
+    if ("plaintext-document".equals(type)) {
+      JsonElement size = asset.getAsJsonObject("content").get("sizeInBytes");
+      return size != null && !size.isJsonNull() && size.getAsLong() > 4 * MIB;
+    }
+    return List.of("audio", "video", "multimedia-document", "website").contains(type);
   }
 
   /**

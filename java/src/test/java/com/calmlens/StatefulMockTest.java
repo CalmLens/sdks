@@ -491,11 +491,13 @@ class StatefulMockTest {
    */
   @Test void theMockServesTheEmbedPageOfAnyAssetButNoHlsStream() throws Exception {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
-    Asset audio = mock.client().assets().classify(AssetCreateParams.builder().setName("song.wav")
+    Asset uploaded = mock.client().assets().classify(AssetCreateParams.builder().setName("song.wav")
         .setContent(Content.bytes("wav".getBytes(java.nio.charset.StandardCharsets.UTF_8), "audio/wav"))
         .setProcessingOptions(ProcessingOptionsParams.builder().setRetainContent(true)
             .setFeatures(ProcessingFeaturesParams.builder().setStreaming(FeatureOptionsParams.of(true)).build()).build())
         .setVisibility(Visibility.PUBLIC).build());
+    // Audio is moderated in the background; once allowed, the CDN may deliver it.
+    Asset audio = mock.completeProcessing(uploaded.getId());
     assertSame(AssetRenderedKind.AUDIO, audio.getContent().getRendered().orElseThrow().getKind());
     assertEquals(Optional.empty(), audio.getContent().getHls());
     Asset note = mock.client().assets().classify(AssetCreateParams.builder().setName("note.txt")

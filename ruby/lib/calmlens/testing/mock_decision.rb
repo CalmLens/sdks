@@ -297,7 +297,9 @@ module CalmLens
   #   `text.classify` or a final part), `retry` (`assets.retry`) or `complete`
   #   ({MockServerClient#complete_processing} without a decision).
   # - `queued` [Boolean] true when the API would queue the work rather than answer with the
-  #   decision: queued uploads, retries and `complete`.
+  #   decision: queued uploads, uploads of audio, video, documents, websites and plain text over
+  #   4 MiB (always moderated in the background, even when the caller waits), retries and
+  #   `complete`.
   MockModerationInput = Struct.new(:asset, :content, :trigger, :queued, keyword_init: true) do
     # @return [Boolean]
     def queued? = queued

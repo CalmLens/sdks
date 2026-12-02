@@ -928,6 +928,17 @@ const isTextUpload = (request: MockRequest) => {
   }
 };
 
+/**
+ * Like the API (`classifiesInBackground`): audio, video, documents, websites and plain text over
+ * 4 MiB are always moderated in the background, even when the caller waits.
+ */
+const classifiesInBackground = (asset: Asset): boolean =>
+  asset.type === "audio" ||
+  asset.type === "video" ||
+  asset.type === "multimedia-document" ||
+  asset.type === "website" ||
+  (asset.type === "plaintext-document" && (asset.content.sizeInBytes ?? 0) > 4 * 1024 * 1024);
+
 /** Like the API: a new folder is 201 Created, a queued batch 202 Accepted, everything else 200. */
 const SUCCESS_STATUS: Partial<Record<MockCalmLensOperation, number>> = {
   "folders.create": 201,
@@ -3037,8 +3048,16 @@ export class MockCalmLensApi {
       bytes: data,
       text: data && asset.type === "plaintext-document" ? new TextDecoder().decode(data) : null,
     };
+    // Like the API, an upload that is always moderated in the background is queued even when the
+    // caller waits.
+    const background = trigger === "upload" && classifiesInBackground(asset);
     return toDecision(
-      await this.options.moderate({ asset: this.toPublished(asset), content, trigger, queued }),
+      await this.options.moderate({
+        asset: this.toPublished(asset),
+        content,
+        trigger,
+        queued: queued || background,
+      }),
     );
   }
 

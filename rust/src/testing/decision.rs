@@ -579,7 +579,8 @@ pub struct MockModerationInput {
     /// Why it is being moderated.
     pub trigger: MockModerationTrigger,
     /// `true` when the API would queue the work rather than answer with the decision: queued
-    /// uploads, retries and `complete`.
+    /// uploads, uploads of audio, video, documents, websites and plain text over 4 MiB (always
+    /// moderated in the background, even when the caller waits), retries and `complete`.
     pub queued: bool,
 }
 impl MockModerationInput {

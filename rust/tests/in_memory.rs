@@ -229,7 +229,7 @@ async fn a_safety_hold_withholds_the_timeline_resources_and_rendering() {
 #[tokio::test]
 async fn serves_the_embed_page_of_any_asset_and_no_hls_stream_until_it_is_blocked() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    let asset = mock
+    let uploaded = mock
         .assets()
         .classify(
             SubmitAsset::new("song.wav", Content::bytes(&b"wav"[..], "audio/wav"))
@@ -242,6 +242,8 @@ async fn serves_the_embed_page_of_any_asset_and_no_hls_stream_until_it_is_blocke
         )
         .await
         .unwrap();
+    // Audio is moderated in the background; once allowed, the CDN may deliver it.
+    let asset = mock.complete_processing(&uploaded.id, None).unwrap();
     assert_eq!(
         (
             &asset.content.rendered.as_ref().unwrap().kind,

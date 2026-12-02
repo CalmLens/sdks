@@ -8547,7 +8547,7 @@
         {
           "operation": "assets.classify",
           "args": {
-            "name": "analyzed.txt",
+            "name": "analyzed.png",
             "part": {
               "base64": {
                 "$base64Repeat": {
@@ -8555,7 +8555,7 @@
                   "count": 5242880
                 }
               },
-              "type": "text/plain",
+              "type": "image/png",
               "partNumber": 1,
               "isFinal": false
             }
@@ -8587,7 +8587,7 @@
         {
           "operation": "assets.create",
           "args": {
-            "name": "override.txt",
+            "name": "override.png",
             "part": {
               "base64": {
                 "$base64Repeat": {
@@ -8595,7 +8595,7 @@
                   "count": 5242880
                 }
               },
-              "type": "text/plain",
+              "type": "image/png",
               "partNumber": 1,
               "isFinal": false
             }
@@ -10797,7 +10797,11 @@
     },
     {
       "name": "each asset type's rendered file and preview, and the CDN serves only the resources an asset has",
-      "mock": {},
+      "mock": {
+        "moderate": {
+          "queued": "allowed"
+        }
+      },
       "steps": [
         {
           "operation": "assets.classify",
@@ -11038,7 +11042,11 @@
     },
     {
       "name": "audio and video have no stream until one is prepared, and the embed page serves every asset",
-      "mock": {},
+      "mock": {
+        "moderate": {
+          "queued": "allowed"
+        }
+      },
       "steps": [
         {
           "operation": "assets.classify",
@@ -11517,6 +11525,453 @@
                   "value": "processing-error"
                 }
               ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "audio, video, documents, websites and long text are moderated in the background even when waiting",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "doc.pdf",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "application/pdf"
+            }
+          },
+          "save": "doc",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "type": "multimedia-document",
+              "classification.status": "processing",
+              "classification.moderation.decision": null
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "clip.mp4",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "video/mp4"
+            }
+          },
+          "save": "clip",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "type": "video",
+              "classification.status": "processing",
+              "classification.moderation.decision": null
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "song.mp3",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "audio/mpeg"
+            }
+          },
+          "save": "song",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "type": "audio",
+              "classification.status": "processing",
+              "classification.moderation.decision": null
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "page",
+            "url": "https://example.com/page"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "type": "website",
+              "classification.status": "processing",
+              "classification.moderation.decision": null
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "long.txt",
+            "part": {
+              "base64": {
+                "$base64Repeat": {
+                  "text": "a",
+                  "count": 5242880
+                }
+              },
+              "type": "text/plain",
+              "partNumber": 1,
+              "isFinal": false
+            }
+          },
+          "save": "long",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.uploadPart",
+          "args": {
+            "assetId": {
+              "$ref": "long.id"
+            },
+            "part": {
+              "base64": "aGVsbG8=",
+              "partNumber": 2,
+              "isFinal": true
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "upload.status": "completed",
+              "classification.status": "processing",
+              "classification.moderation.decision": null
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "image.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.status": "completed",
+              "classification.moderation.decision": "allowed",
+              "classification.moderation.categories": {
+                "sexual": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "violence": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "self-harm": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "harassment": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "hate": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "criminal-activity": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "personal-information": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "profanity": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                }
+              },
+              "classification.moderation.raw": {
+                "categories": {
+                  "sexual": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "violence": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "self-harm": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "harassment": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "hate": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "criminal-activity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "personal-information": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  }
+                },
+                "hashMatches": []
+              },
+              "classification.moderation.automatedStatus": "allowed",
+              "classification.moderation.flaggedCategories": [],
+              "classification.moderation.regions": [],
+              "classification.moderation.source": "policy",
+              "classification.moderation.explanationComplete": true
+            }
+          }
+        },
+        {
+          "operation": "mock.completeProcessing",
+          "args": {
+            "assetId": {
+              "$ref": "doc.id"
+            }
+          },
+          "expect": {
+            "result": {
+              "classification.status": "completed",
+              "classification.moderation.decision": "allowed",
+              "classification.moderation.categories": {
+                "sexual": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "violence": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "self-harm": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "harassment": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "hate": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "criminal-activity": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "personal-information": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "profanity": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                }
+              },
+              "classification.moderation.raw": {
+                "categories": {
+                  "sexual": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "violence": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "self-harm": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "harassment": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "hate": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "criminal-activity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "personal-information": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  }
+                },
+                "hashMatches": []
+              },
+              "classification.moderation.automatedStatus": "allowed",
+              "classification.moderation.flaggedCategories": [],
+              "classification.moderation.regions": [],
+              "classification.moderation.source": "policy",
+              "classification.moderation.explanationComplete": true
             }
           }
         }

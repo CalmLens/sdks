@@ -77,7 +77,9 @@ type ModerationInput struct {
 	// Trigger is TriggerUpload, TriggerRetry or TriggerComplete.
 	Trigger string
 	// Queued is true when the API would queue the work rather than answer with the decision:
-	// queued uploads, retries and CompleteProcessing.
+	// queued uploads, uploads of audio, video, documents, websites and plain text over 4 MiB
+	// (always moderated in the background, even when the caller waits), retries and
+	// CompleteProcessing.
 	Queued bool
 }
 

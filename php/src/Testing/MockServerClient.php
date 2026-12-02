@@ -232,7 +232,8 @@ final class MockServerClient
      * @param ?callable(MockModerationInput): (string|MockDecision) $moderate decides each asset the
      *   mock moderates: uploads (`assets->create`, `assets->classify`, `text->classify` and final
      *   parts), retries and `completeProcessing` without a decision. It receives the stored
-     *   asset with its content, the trigger and whether the work is queued, and returns a status
+     *   asset with its content, the trigger and whether the work is queued (`wait=false`, and always
+     *   for audio, video, documents, websites and plain text over 4 MiB), and returns a status
      *   from `MockDecision::STATUSES` or a `MockDecision`. `pending` leaves the asset processing and
      *   `failed` fails it with `failureReason` `processing-error`, retryable. By default queued work
      *   stays `pending` until `completeProcessing`, which allows it, and everything else is `allowed`.
@@ -1544,11 +1545,22 @@ final class MockServerClient
      */
     private function finish(array $asset, bool $queue): array
     {
+        $queue = $queue || self::classifiesInBackground($asset);
         $decision = $this->decisionFor($asset, MockModerationInput::UPLOAD, $queue);
         $stored = $decision->status === 'pending' ? $asset : $this->decided($asset, $decision);
         $this->recordUploaded($asset);
         $this->recordProcessingEvents($stored, $decision);
         return $stored;
+    }
+
+    /**
+     * Like the API, audio, video, documents, websites and plain text over 4 MiB are always
+     * moderated in the background, even when the caller waits.
+     */
+    private static function classifiesInBackground(array $asset): bool
+    {
+        return in_array($asset['type'], ['audio', 'video', 'multimedia-document', 'website'], true)
+            || ($asset['type'] === 'plaintext-document' && ($asset['content']['sizeInBytes'] ?? 0) > 4 * self::MIB);
     }
 
     /** Asks `moderate` how to decide a processing asset, with its stored content (none once removed). */

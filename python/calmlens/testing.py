@@ -314,7 +314,9 @@ class MockModerationInput:
     content: MockModerationContent
     trigger: MockModerationTrigger
     #: True when the API would queue the work rather than answer with the decision: queued
-    #: uploads, retries and ``complete_processing``.
+    #: uploads, uploads of audio, video, documents, websites and plain text over 4 MiB (always
+    #: moderated in the background, even when the caller waits), retries and
+    #: ``complete_processing``.
     queued: bool
 
 
@@ -350,6 +352,13 @@ _BOOL_QUERY = {"wait", "isFinal"}
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
                        "context", "externalId", "externalUrl", "folderId", "uploadPresetId")
 _MIB = 1024 * 1024
+
+
+def _classifies_in_background(asset: Mapping[str, Any]) -> bool:
+    """Like the API: audio, video, documents, websites and plain text over 4 MiB are always
+    moderated in the background, even when the caller waits."""
+    return asset["type"] in ("audio", "video", "multimedia-document", "website") or (
+        asset["type"] == "plaintext-document" and (asset["content"]["sizeInBytes"] or 0) > 4 * _MIB)
 
 
 class MockApiKeyGrant(TypedDict):
@@ -2293,9 +2302,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             stored = None if asset["content"]["status"] == "removed" else self.image_storage.content.get(asset["id"])
             data = b"".join(part for _, part in sorted(stored["parts"].items())) if stored else None
         text = data.decode("utf-8", "replace") if data is not None and asset["type"] == "plaintext-document" else None
+        # Like the API, an upload that is always moderated in the background is queued even when
+        # the caller waits.
+        background = trigger == "upload" and _classifies_in_background(asset)
         moderation = MockModerationInput(asset=Asset(self._published(asset)),
                                          content=MockModerationContent(bytes=data, text=text),
-                                         trigger=trigger, queued=queued)
+                                         trigger=trigger, queued=queued or background)
         return _to_decision(self.moderate(moderation))
 
     def _decided(self, asset: dict[str, Any], decision: MockDecision) -> None:
