@@ -579,6 +579,134 @@
         ],
         "createdAt": 1760000000000
       }
+    },
+    {
+      "event": {
+        "id": "event-3",
+        "projectId": "project-1",
+        "type": "asset.blocked",
+        "severity": "high",
+        "title": "page-2.png blocked",
+        "description": "Decided by a reviewer.",
+        "resource": {
+          "kind": "asset",
+          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "sequence": 3
+        },
+        "facts": [
+          {
+            "key": "asset-name",
+            "value": "page-2.png"
+          },
+          {
+            "key": "parent-asset",
+            "value": "asset_9Wq4Lm7Rt2Xk8Vb3Np6C",
+            "url": "https://calmlens.com/go/asset/asset_9Wq4Lm7Rt2Xk8Vb3Np6C"
+          },
+          {
+            "key": "child-asset",
+            "value": "asset_3Kd8Rm2Xq7Lt9Vb4Wn5P",
+            "url": "https://calmlens.com/go/asset/asset_3Kd8Rm2Xq7Lt9Vb4Wn5P"
+          },
+          {
+            "key": "child-status",
+            "value": "blocked"
+          }
+        ],
+        "createdAt": 1760000000000,
+        "actor": {
+          "type": "user",
+          "id": "user_4Rk9Xm2Lq7Vt3Wb8Np6C"
+        }
+      },
+      "payload": {
+        "id": "event-3",
+        "projectId": "project-1",
+        "actor": {
+          "type": "user",
+          "id": "user_4Rk9Xm2Lq7Vt3Wb8Np6C"
+        },
+        "type": "asset.blocked",
+        "severity": "high",
+        "title": "page-2.png blocked",
+        "description": "Decided by a reviewer.",
+        "resource": {
+          "kind": "asset",
+          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "sequence": 3
+        },
+        "facts": [
+          {
+            "key": "asset-name",
+            "value": "page-2.png"
+          },
+          {
+            "key": "parent-asset",
+            "value": "asset_9Wq4Lm7Rt2Xk8Vb3Np6C",
+            "url": "https://calmlens.com/go/asset/asset_9Wq4Lm7Rt2Xk8Vb3Np6C"
+          },
+          {
+            "key": "child-asset",
+            "value": "asset_3Kd8Rm2Xq7Lt9Vb4Wn5P",
+            "url": "https://calmlens.com/go/asset/asset_3Kd8Rm2Xq7Lt9Vb4Wn5P"
+          },
+          {
+            "key": "child-status",
+            "value": "blocked"
+          }
+        ],
+        "createdAt": 1760000000000
+      }
+    },
+    {
+      "event": {
+        "id": "event-4",
+        "projectId": "project-1",
+        "type": "asset.deleted",
+        "severity": "low",
+        "title": "Asset uploaded",
+        "description": null,
+        "resource": {
+          "kind": "asset",
+          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "sequence": 4
+        },
+        "facts": [
+          {
+            "key": "asset-name",
+            "value": "beach.jpg"
+          },
+          {
+            "key": "batch-id",
+            "value": "batch_5Rt8Xm3Lq9Vk2Wb7Np4C"
+          }
+        ],
+        "createdAt": 1760000000000
+      },
+      "payload": {
+        "id": "event-4",
+        "projectId": "project-1",
+        "type": "asset.deleted",
+        "severity": "low",
+        "title": "Asset uploaded",
+        "description": null,
+        "resource": {
+          "kind": "asset",
+          "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "sequence": 4
+        },
+        "facts": [
+          {
+            "key": "asset-name",
+            "value": "beach.jpg"
+          },
+          {
+            "key": "batch-id",
+            "value": "batch_5Rt8Xm3Lq9Vk2Wb7Np4C"
+          }
+        ],
+        "createdAt": 1760000000000
+      }
     }
   ],
   "headerCases": [

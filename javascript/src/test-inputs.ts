@@ -5,6 +5,7 @@
  */
 import { withValidTestInputArguments } from "./client/CalmLensTestInputArguments";
 import { encodeTestImagePng } from "./client/TestImagePng";
+import { generateMediaTestCode as generateContractMediaTestCode } from "./contract/MediaTestTriggers.js";
 import {
   type ClassificationTestSignal,
   generateTestTextCode as generateContractTestTextCode,
@@ -12,6 +13,7 @@ import {
   type TestInput,
 } from "./contract/TestTriggers.js";
 
+export { MEDIA_TEST_SIGNALS } from "./contract/MediaTestTriggers.js";
 export {
   type ClassificationTestSignal,
   detectTestImage,
@@ -27,6 +29,13 @@ export {
   type TestInput,
   testInputForSignal,
 } from "./contract/TestTriggers.js";
+
+/** A spoken media test phrase for `signal`, signed with the project's test input key. */
+export const generateMediaTestCode = (
+  signal: ClassificationTestSignal,
+  key: string,
+): Promise<string> =>
+  withValidTestInputArguments(key, () => generateContractMediaTestCode(signal, key));
 
 /** A text code for `scenario`, signed with the project's test input key. */
 export const generateTestTextCode = (

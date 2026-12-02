@@ -322,8 +322,8 @@ export interface ClientRequestDefaults {
   uploadTimeoutMs?: number;
   /**
    * How many times to retry a request that failed before a response arrived or returned 429,
-   * 500, 502, 503, 504 or `idempotency/request-in-progress`. Only reads and requests carrying an
-   * `Idempotency-Key` (creates and uploads) are retried, with jittered backoff that honours
+   * 500, 502, 503, 504 or `idempotency/request-in-progress`. Only reads and writes carrying an
+   * `Idempotency-Key` (uploads always do) are retried, with jittered backoff that honours
    * `Retry-After`. Streamed bodies are never retried. Defaults to 2; 0 disables retries.
    */
   maxRetries?: number;
@@ -349,8 +349,8 @@ export interface RequestOptions {
   /** How many times to retry this call's requests; 0 turns retries off. */
   maxRetries?: number;
   /**
-   * Sent as `Idempotency-Key`, which also makes a create, upload or other POST safe to retry.
-   * Uploads generate one when you pass none.
+   * Sent as `Idempotency-Key`, which makes any write (POST, PUT, PATCH or DELETE) safe to retry:
+   * CalmLens runs it once and replays its response. Uploads generate one when you pass none.
    */
   idempotencyKey?: string;
   /** Extra headers. The SDK's own (`X-Api-Key`, `User-Agent`, `Idempotency-Key`) win. */

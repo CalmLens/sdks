@@ -5,13 +5,13 @@ import {
   type ClassificationTestSignal,
   detectTestImage,
   detectTestTrigger,
+  generateMediaTestCode,
   generateTestTextCode,
   paintTestImage,
   TEST_INPUT_PRESETS,
   type TestInput,
   testInputForSignal,
 } from "../src/test-inputs";
-import { generateMediaTestCode } from "../src/testing";
 import { testdata } from "./testdata";
 
 const key = "01234567012345670123456701234567";

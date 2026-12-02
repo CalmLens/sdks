@@ -261,8 +261,8 @@ export class CalmLensError extends Error {
   /**
    * Whether repeating the same request may succeed: transport failures, timeouts (a request's
    * `timeoutMs` or `waitForDecision`'s deadline), throttling (429), internal and gateway errors (500, 502, 503, 504)
-   * and idempotent requests still in progress. Only repeat a create or upload with the same
-   * `idempotencyKey`.
+   * and idempotent requests still in progress. Only repeat a write (a create, upload, change or
+   * delete) with the same `idempotencyKey`.
    */
   isRetryable(): boolean {
     return (

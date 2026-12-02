@@ -904,18 +904,10 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
 };
 
 /**
- * The methods whose requests the API runs under an `Idempotency-Key` (`idempotent` in its request
- * definitions): a retry with the same key replays the first response. Others ignore the header.
+ * Like the API, every write (POST, PUT, PATCH and DELETE) runs under its `Idempotency-Key`: a retry
+ * with the same key replays the first response. Reads ignore the header.
  */
-const IDEMPOTENT_OPERATIONS: readonly MockCalmLensOperation[] = [
-  "assets.create",
-  "assets.classify",
-  "text.classify",
-  "assets.uploadPart",
-  "assets.decide",
-  "assets.requestReview",
-  "hashLists.addEntry",
-];
+const IDEMPOTENT_METHODS: readonly string[] = ["POST", "PUT", "PATCH", "DELETE"];
 
 /** A plain-text upload: the SDKs send text as a JSON body with `content.plainText`. */
 const isTextUpload = (request: MockRequest) => {
@@ -1503,11 +1495,10 @@ export class MockCalmLensApi {
       return this.failureResponse(fail(API_ERROR_CODES.INVALID_API_KEY), url);
     }
     // HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
-    // Only the API's idempotent endpoints read it.
-    const key =
-      operation && IDEMPOTENT_OPERATIONS.includes(operation)
-        ? headers.get("idempotency-key")?.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "")
-        : undefined;
+    // Only writes read it.
+    const key = IDEMPOTENT_METHODS.includes(request.method)
+      ? headers.get("idempotency-key")?.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "")
+      : undefined;
     // Like the API, raw uploads are told apart by their query, type and length, not their bytes,
     // and an upload form by its options and query (which declares its size), not its body.
     const upload = headers.get("x-calmlens-upload");
@@ -3480,7 +3471,7 @@ export class MockCalmLensApi {
    * `search`, by name unless `ordering` says otherwise, with the folders above them.
    */
   private async listFolders(query: URLSearchParams) {
-    const all = (await this.databaseStorage.listFolders?.(this.projectId)) ?? [];
+    const all = await this.databaseStorage.listFolders(this.projectId);
     const parentId = query.get("parentId");
     const search = query.get("search")?.trim() || null;
     // The folder list sorts by one field, `name` or `createdAt`.
@@ -3537,9 +3528,7 @@ export class MockCalmLensApi {
       createdAt: now,
       updatedAt: now,
     };
-    return this.databaseStorage.createFolder
-      ? await this.databaseStorage.createFolder(folder)
-      : folder;
+    return this.databaseStorage.createFolder(folder);
   }
 
   private async updateFolder(folderId: string, body: Record<string, unknown>): Promise<Folder> {
@@ -3553,21 +3542,19 @@ export class MockCalmLensApi {
       ...(name !== undefined ? { name } : {}),
       updatedAt: this.now(),
     };
-    return this.databaseStorage.updateFolder
-      ? await this.databaseStorage.updateFolder(updated)
-      : updated;
+    return this.databaseStorage.updateFolder(updated);
   }
 
   private async deleteFolder(folderId: string): Promise<undefined> {
     await this.findOwnFolder(folderId);
     const assets = await this.databaseStorage.listAssets(this.projectId);
     const hasAssets = assets.some((asset) => asset.folderId === folderId);
-    const folders = (await this.databaseStorage.listFolders?.(this.projectId)) ?? [];
+    const folders = await this.databaseStorage.listFolders(this.projectId);
     const hasChildren = folders.some((folder) => folder.parentId === folderId);
     if (hasAssets || hasChildren) {
       throw fail(API_ERROR_CODES.FOLDER_NOT_EMPTY, { details: { hasAssets, hasChildren } });
     }
-    await this.databaseStorage.deleteFolder?.(folderId);
+    await this.databaseStorage.deleteFolder(folderId);
     return undefined;
   }
 
@@ -3589,13 +3576,11 @@ export class MockCalmLensApi {
       await this.assertUniqueFolderName(folder.name, targetParentId, folderId);
     }
     const updated: Folder = { ...folder, parentId: targetParentId, updatedAt: this.now() };
-    return this.databaseStorage.updateFolder
-      ? await this.databaseStorage.updateFolder(updated)
-      : updated;
+    return this.databaseStorage.updateFolder(updated);
   }
 
   private async resolveFolder(folderId: string): Promise<Folder | undefined> {
-    const folder = await this.databaseStorage.getFolder?.(folderId);
+    const folder = await this.databaseStorage.getFolder(folderId);
     return folder && folder.projectId === this.projectId ? folder : undefined;
   }
 
@@ -3610,7 +3595,7 @@ export class MockCalmLensApi {
     parentId: string | null,
     excludeFolderId?: string,
   ): Promise<void> {
-    const folders = (await this.databaseStorage.listFolders?.(this.projectId)) ?? [];
+    const folders = await this.databaseStorage.listFolders(this.projectId);
     const duplicate = folders.find(
       (folder) =>
         folder.id !== excludeFolderId &&
@@ -3962,7 +3947,7 @@ export class MockCalmLensApi {
       );
     const hasApiKey = request.headers.get("x-api-key") === this.apiKey;
     const grants = hasApiKey ? this.grants : [];
-    const folders = (await this.databaseStorage.listFolders?.(this.projectId)) ?? [];
+    const folders = await this.databaseStorage.listFolders(this.projectId);
     const canDownload = () => permits(grants, "assets:download", asset.folderId ?? null, folders);
     const status = asset.classification.moderation.decision;
     const isHead = request.method === "HEAD";

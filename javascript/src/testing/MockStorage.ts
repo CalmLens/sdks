@@ -79,11 +79,11 @@ export interface MockDatabaseStorage {
   getAsset(assetId: string): Promise<Asset | undefined>;
   listAssets(projectId: string): Promise<Asset[]>;
   deleteAsset(assetId: string): Promise<void>;
-  createFolder?(folder: Folder): Promise<Folder>;
-  updateFolder?(folder: Folder): Promise<Folder>;
-  getFolder?(folderId: string): Promise<Folder | undefined>;
-  listFolders?(projectId: string): Promise<Folder[]>;
-  deleteFolder?(folderId: string): Promise<void>;
+  createFolder(folder: Folder): Promise<Folder>;
+  updateFolder(folder: Folder): Promise<Folder>;
+  getFolder(folderId: string): Promise<Folder | undefined>;
+  listFolders(projectId: string): Promise<Folder[]>;
+  deleteFolder(folderId: string): Promise<void>;
 }
 
 export class InMemoryMockDatabaseStorage implements MockDatabaseStorage {

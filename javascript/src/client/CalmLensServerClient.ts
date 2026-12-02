@@ -14,6 +14,7 @@ import {
   expectAsset,
   getMockHooks,
   invalidPayload,
+  MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH,
   newIdempotencyKey,
   prepareSubmitAssetOptions,
   resolveConnectionOptions,
@@ -877,8 +878,8 @@ export default class CalmLensServerClient {
        * another (`asset/child-not-deletable`), or nothing is queued. Resolves with
        * `{ batchId, status: "queued", assetCount }` once queued; the work runs in the background
        * and records `asset.deleted` or `asset.content-removed` for each asset, with a `batch-id`
-       * fact naming `batchId`. Assets under a safety hold are skipped. Not retried: it carries no
-       * `Idempotency-Key`.
+       * fact naming `batchId`. Assets under a safety hold are skipped. Retried only with an
+       * `idempotencyKey` request option.
        */
       batch: async (
         options: BatchAssetsOptions,
@@ -1552,11 +1553,22 @@ export default class CalmLensServerClient {
     options: EnsureLensOptions[],
     requestOptions: RequestOptions | undefined,
   ): Promise<void> {
-    // Chunks are sent in order; each chunk is cached before the next is sent.
+    // Chunks are sent in order; each chunk is cached before the next is sent. When there are
+    // several, each sends its own key, `<key>:chunk-<n>`, as a key belongs to one request.
+    const key = requestOptions?.idempotencyKey;
+    const chunked = options.length > ENSURE_LENSES_MAX_PER_REQUEST;
+    if (chunked && (key?.length ?? 0) > MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH) {
+      throw invalidArgument(
+        `idempotencyKey can be at most ${MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters for lenses sent in several requests`,
+      );
+    }
     for (let start = 0; start < options.length; start += ENSURE_LENSES_MAX_PER_REQUEST) {
+      const chunk = start / ENSURE_LENSES_MAX_PER_REQUEST + 1;
       await this.#submitEnsureLensesChunk(
         options.slice(start, start + ENSURE_LENSES_MAX_PER_REQUEST),
-        requestOptions,
+        key && chunked
+          ? { ...requestOptions, idempotencyKey: `${key}:chunk-${chunk}` }
+          : requestOptions,
       );
     }
   }

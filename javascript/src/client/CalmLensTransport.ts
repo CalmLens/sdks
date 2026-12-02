@@ -38,7 +38,7 @@ export interface TransportRequest {
   url: string;
   headers?: Record<string, string>;
   body?: BodyInit | null;
-  /** Sent as `Idempotency-Key`; it also makes a POST safe to retry. */
+  /** Sent as `Idempotency-Key`; it also makes a write safe to retry. */
   idempotencyKey?: string;
   /** Deadline per attempt in milliseconds, or undefined for none. */
   timeoutMs?: number;

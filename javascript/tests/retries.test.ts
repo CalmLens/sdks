@@ -185,6 +185,29 @@ describe("retries", () => {
     expect(new URL(requests[2]!.url).searchParams.has("idempotencyKey")).toBe(false);
   });
 
+  test("retries any write that carries an idempotency key, with the same key", async () => {
+    const { fetchImpl, requests } = scriptedFetch([
+      apiError(503, "unavailable", { "Retry-After": "0" }),
+      () => Response.json({ id: "folder-1", name: "Renamed" }),
+      apiError(503, "unavailable", { "Retry-After": "0" }),
+      () => new Response(null, { status: 200 }),
+    ]);
+    const client = new CalmLensServerClient({ apiKey: "key", projectId, fetch: fetchImpl });
+    await client.folders.update(
+      { folderId: "folder-1", name: "Renamed" },
+      { idempotencyKey: "rename-1" },
+    );
+    await client.folders.delete({ folderId: "folder-1" }, { idempotencyKey: "delete-1" });
+    expect(
+      requests.map((request) => [request.method, request.headers.get("idempotency-key")]),
+    ).toEqual([
+      ["PATCH", "rename-1"],
+      ["PATCH", "rename-1"],
+      ["DELETE", "delete-1"],
+      ["DELETE", "delete-1"],
+    ]);
+  });
+
   test("does not retry writes without an idempotency key", async () => {
     const { fetchImpl, requests } = scriptedFetch([apiError(503, "unavailable")]);
     const client = new CalmLensServerClient({ apiKey: "key", projectId, fetch: fetchImpl });

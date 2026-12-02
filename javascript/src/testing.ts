@@ -1,17 +1,6 @@
 export { signUploadTokenWithApiKey as signUploadToken } from "./client/CalmLensUploadTokens";
 
-import { withValidTestInputArguments } from "./client/CalmLensTestInputArguments";
-import { generateMediaTestCode as generateContractMediaTestCode } from "./contract/MediaTestTriggers.js";
-import type { ClassificationTestSignal } from "./contract/TestTriggers.js";
-
-export { MEDIA_TEST_SIGNALS } from "./contract/MediaTestTriggers.js";
-
-/** A spoken media test phrase for `signal`, signed with the project's test input key. */
-export const generateMediaTestCode = (
-  signal: ClassificationTestSignal,
-  key: string,
-): Promise<string> =>
-  withValidTestInputArguments(key, () => generateContractMediaTestCode(signal, key));
+export { generateMediaTestCode, MEDIA_TEST_SIGNALS } from "./test-inputs";
 export { createMockApiKey, MOCK_API_KEY_ID, MOCK_API_KEY_PREFIX } from "./testing/MockApiKey";
 export type {
   MockCalmLensAppClientOptions,

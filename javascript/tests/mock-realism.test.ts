@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { MIN_MULTIPART_UPLOAD_PART_BYTES } from "../src/contract/SharedConstants.js";
-import type { CalmLensError } from "../src/server";
+import { type CalmLensError, CalmLensServerClient } from "../src/server";
 import {
   createMockApiKey,
   MOCK_API_KEY_ID,
@@ -292,6 +292,65 @@ describe("MockCalmLensServerClient multipart and idempotency", () => {
         }),
       ),
     ).toMatchObject({ code: "upload/not-open", status: 409 });
+  });
+});
+
+describe("MockCalmLensServerClient idempotency keys on every write", () => {
+  it("runs a keyed folders.create once when it is retried after its response was lost", async () => {
+    const apiKey = createMockApiKey();
+    const mock = new MockCalmLensServerClient({ apiKey, projectId });
+    let lost = 0;
+    // A real client whose first response is lost after the mock ran the request.
+    const client = new CalmLensServerClient({
+      apiKey,
+      projectId,
+      baseUrl: mock.toJSON().baseUrl,
+      maxRetries: 1,
+      fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const response = await mock.fetchCdn(String(input), init);
+        if (lost++ === 0) throw new TypeError("fetch failed: connection reset");
+        return response;
+      }) as typeof fetch,
+    });
+    const folder = await client.folders.create({ name: "Uploads" }, { idempotencyKey: "folder-1" });
+    expect(mock.callsTo("folders.create")).toHaveLength(2);
+    expect(folder.lastResponse.headers.get("idempotent-replayed")).toBe("true");
+    expect((await mock.folders.list()).items.map(({ id }) => id)).toEqual([folder.id]);
+  });
+
+  it("replays a keyed delete instead of running it again", async () => {
+    const client = createClient();
+    const folder = await client.folders.create({ name: "Old" });
+    await client.folders.delete({ folderId: folder.id }, { idempotencyKey: "delete-1" });
+    await client.folders.delete({ folderId: folder.id }, { idempotencyKey: "delete-1" });
+    expect(client.callsTo("folders.delete").map(({ status }) => status)).toEqual([200, 200]);
+    expect(
+      await caught(client.folders.delete({ folderId: folder.id }, { idempotencyKey: "delete-2" })),
+    ).toMatchObject({ code: "folder/not-found", status: 404 });
+  });
+
+  it("gives each request of a split ensureLenses its own key", async () => {
+    const client = createClient();
+    const lenses = Array.from({ length: 101 }, (_, i) => ({
+      identifier: `lens-${i}`,
+      name: `Lens ${i}`,
+      type: "image" as const,
+      transform: { width: 100 + i },
+    }));
+    const ensured = await client.ensureLenses({ lenses }, { idempotencyKey: "lenses-1" });
+    expect(ensured.map(({ identifier }) => identifier)).toEqual(lenses.map((l) => l.identifier));
+    expect(client.callsTo("ensureLenses").map(({ headers }) => headers["idempotency-key"])).toEqual(
+      ["lenses-1:chunk-1", "lenses-1:chunk-2"],
+    );
+  });
+
+  it("refuses a key reused for a different write", async () => {
+    const client = createClient();
+    await client.folders.create({ name: "Uploads" }, { idempotencyKey: "folder-1" });
+    expect(
+      await caught(client.folders.create({ name: "Archive" }, { idempotencyKey: "folder-1" })),
+    ).toMatchObject({ code: "idempotency/key-reused", status: 409 });
+    expect((await client.folders.list()).items.map(({ name }) => name)).toEqual(["Uploads"]);
   });
 });
 
