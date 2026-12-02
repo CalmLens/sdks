@@ -380,7 +380,8 @@ class ContractTest < Minitest::Test
       assert_equal entry['local'], error.local?, "#{error.class} #{label}"
     end
     built = CalmLens::Error.build(entry['code'], status: entry['status'])
-    ERROR_KINDS.fetch(entry['kind']).each { |kind| assert_kind_of kind, built, "#{label} is #{entry['kind']}" }
+    # A kind Ruby never raises, such as `cancelled`, is built as a plain CalmLens::Error.
+    ERROR_KINDS.fetch(entry['kind']) { [CalmLens::Error] }.each { |kind| assert_kind_of kind, built, "#{label} is #{entry['kind']}" }
   end
   each_case('retryable', SURFACE['retryable']) { |entry| "#{entry['code']} #{entry['status']}" }
 
@@ -425,9 +426,9 @@ class ContractTest < Minitest::Test
 
   ERROR_KINDS = error_kind_classes
 
-  # Every error kind has its class, a subclass of its parent kind's.
+  # Every error kind Ruby raises has its class, a subclass of its parent kind's.
   def test_every_error_kind_has_its_class_under_its_parents
-    SURFACE['errorKinds'].each do |kind|
+    SURFACE['errorKinds'].select { |kind| kind['names']['ruby'] }.each do |kind|
       klass, *ancestors = ERROR_KINDS.fetch(kind['id'])
       assert_operator klass, :<=, CalmLens::Error, kind['id']
       ancestors.each { |ancestor| assert_operator klass, :<, ancestor, kind['id'] }

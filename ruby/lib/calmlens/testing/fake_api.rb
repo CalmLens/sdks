@@ -499,8 +499,8 @@ module CalmLens
         key = header(headers, 'Idempotency-Key')&.to_s&.gsub(/\A[ \t\r\n]+|[ \t\r\n]+\z/, '')
         request = { query: query, json: json, body: body, upload: upload, content_type: content_type }
         replay_only = header(headers, 'Idempotency-Replay-Only') == 'true'
-        # Only the API's idempotent endpoints read the header.
-        return dispatch(method, parts, request) unless (key || replay_only) && method == 'POST' && idempotent_route?(parts)
+        # Like the API, every write (POST, PUT, PATCH, DELETE) runs under its key; reads ignore it.
+        return dispatch(method, parts, request) unless (key || replay_only) && !%w[GET HEAD].include?(method)
 
         fail!(ErrorCodes::INVALID_IDEMPOTENCY_KEY) unless key&.match?(IDEMPOTENCY_KEY)
         idempotent(method, relative, parts, request, key, replay_only:)
@@ -553,17 +553,6 @@ module CalmLens
       def no_upload = Response.new(status: 204, body: '', headers: { 'x-request-id' => request_id })
 
       def header(headers, name) = headers.find { |key, _| key.to_s.casecmp?(name) }&.last
-
-      # The POST routes the API runs under an `Idempotency-Key` (`idempotent` in its request
-      # definitions): uploads and their parts, decisions, review requests and hash list entries.
-      # Others ignore the header, so a repeat runs again.
-      def idempotent_route?(parts)
-        case parts
-        in ['projects', String, 'assets'] | ['assets', String, 'part' | 'decision' | 'review-requests'] |
-           ['hash-lists', String, 'entries'] then true
-        else false
-        end
-      end
 
       def query_value(key, value)
         return value unless JSON_QUERY.include?(key)

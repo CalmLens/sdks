@@ -13,10 +13,11 @@ module ContractFixtures
   def fixture(name) = JSON.parse(File.read("#{DIR}/#{name}.json", encoding: 'UTF-8'), allow_duplicate_key: false)
 
   # The Ruby class of each error kind (surface.json `errorKinds`) with its ancestors' classes,
-  # nearest first: `not-found` → [NotFoundError, APIError, Error].
+  # nearest first: `not-found` → [NotFoundError, APIError, Error]. Kinds Ruby never raises (no Ruby
+  # name, such as `cancelled`) are left out.
   def error_kind_classes
     kinds = fixture('surface')['errorKinds'].to_h { |kind| [kind['id'], kind] }
-    kinds.transform_values do |kind|
+    kinds.select { |_, kind| kind['names']['ruby'] }.transform_values do |kind|
       chain = []
       while kind
         chain << Object.const_get(kind['names']['ruby'])

@@ -169,8 +169,8 @@ module CalmLens
     # becomes the decision, the decision and note join `classification.moderation.manualReviews` and
     # the matching `asset.<status>` event is sent with the API key as its `actor`. An asset still pending
     # moderation can only be blocked or purged. Purging needs `confirm_purge: true` and the
-    # `assets:delete` permission, and permanently deletes the stored content. Not retried: it carries
-    # no `Idempotency-Key`.
+    # `assets:delete` permission, and permanently deletes the stored content. Retried only with
+    # `request_options: {idempotency_key:}`, which makes a repeat safe.
     # @param asset_id [String]
     # @option options [String] :decision `allowed`, `limited`, `age-restricted`, `blocked` or `purged`
     # @option options [String] :note why, 1 to 1499 characters
@@ -298,8 +298,9 @@ module CalmLens
     end
 
     # Uploads content and waits for the moderation decision where the content type supports it.
-    # Documents, websites, audio, video and files over 20 MiB sent in parts always finish in the
-    # background and return `pending`. Takes the options of {#create}.
+    # Documents, websites, audio, video, plain text over 4 MiB and files over 20 MiB sent in parts
+    # always finish in the background: they return with `classification.status` `queued` or
+    # `processing` and no `classification.moderation.decision` yet. Takes the options of {#create}.
     # @return [Asset] show it to everyone only when `classification.moderation.decision` is
     #   `allowed` or `limited` (reduce the reach of `limited` assets). Serve `age-restricted` assets
     #   only behind your own age check, through signed URLs.
@@ -321,7 +322,8 @@ module CalmLens
     # @option options [Hash] :part `{data:, part_number:, is_final:}`; part numbers start at 2.
     # @option options [Boolean] :wait `true` to wait for the decision, `false` to return with the
     #   asset `queued`
-    # @return [Asset] `classification.status` stays `uploading` until the final part.
+    # @return [Asset] `upload.status` stays `uploading`, and `classification.status` `queued`, until
+    #   the final part.
     def upload_part(asset_id, **options)
       call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
         Internal.segment(api['assetId'])

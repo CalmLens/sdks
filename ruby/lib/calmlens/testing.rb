@@ -44,8 +44,8 @@ module CalmLens
   # @example
   #   mock = CalmLens::MockServerClient.new(moderate: ->(input) { input.content.text&.include?('spam') ? 'blocked' : 'allowed' })
   #   asset = mock.assets.classify(name: 'note', content: {plain_text: 'hi', type: 'text/plain'})
-  #   mock.assets.retrieve(asset_id: asset['id']).dig('classification', 'moderation', 'decision') # => "allowed"
-  #   mock.enqueue(status: 503, body: {code: 'server/unavailable', message: 'Try again'})
+  #   mock.assets.retrieve(asset['id']).dig('classification', 'moderation', 'decision') # => "allowed"
+  #   mock.enqueue(status: 503, body: {code: 'search/unavailable', message: 'Try again'})
   class MockServerClient < ServerClient
     # A request the mock received.
     #
@@ -162,9 +162,10 @@ module CalmLens
     # @param now [#call] returns the current time in epoch milliseconds. The default clock reads the
     #   system time but advances at least 1 ms per reading, so records made in a row have strictly
     #   increasing `createdAt` and order predictably. A clock you pass is used as is.
-    # @param create_id [#call] receives the prefix of the kind of object (`asset`, `fldr`, `hl`, `hle`, `lens`,
-    #   `evt` or `rev`) and returns a new ID. The default is like the API's: the prefix, `_` and 20 random base62
-    #   characters, such as `asset_e5Gm2Rk8XqT3wLp9VbN4`.
+    # @param create_id [#call] receives the prefix of the kind of object (`asset`, `batch`, `evt`,
+    #   `fldr`, `hl`, `hle`, `lens`, `pol`, `preset` or `rev`) and returns a new ID. The default is
+    #   like the API's: the prefix, `_` and 20 random base62 characters, such as
+    #   `asset_e5Gm2Rk8XqT3wLp9VbN4`.
     # @param moderate [#call, nil] decides each asset the mock moderates. It receives a
     #   {MockModerationInput} (the stored asset, its content, the trigger and whether the API would
     #   queue the work) and returns a status from {MockDecision::STATUSES} or a {MockDecision}. It is

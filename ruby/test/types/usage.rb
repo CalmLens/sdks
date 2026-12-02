@@ -178,7 +178,7 @@ begin
   client.assets.retrieve('missing')
 rescue CalmLens::NotFoundError => e
   [e.code == CalmLens::ErrorCodes::ASSET_NOT_FOUND, e.status, e.request_id, e.details&.dig('issues'), e.body, e.url]
-rescue CalmLens::UnprocessableEntityError, CalmLens::PayloadTooLargeError, CalmLens::CancelledError => e
+rescue CalmLens::UnprocessableEntityError, CalmLens::PayloadTooLargeError => e
   e.http_method
 end
 

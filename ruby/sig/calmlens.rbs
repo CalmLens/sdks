@@ -16,7 +16,6 @@ module CalmLens
     INVALID_RESPONSE: String
     HTTP_ERROR: String
     RESPONSE_TOO_LARGE: String
-    CANCELLED: String
     INVALID_WEBHOOK_SIGNATURE: String
     INVALID_WEBHOOK_PAYLOAD: String
   end
@@ -57,7 +56,6 @@ module CalmLens
   class ServerError < APIError end
   class ConnectionError < Error end
   class TimeoutError < Error end
-  class CancelledError < Error end
   class InvalidResponseError < Error end
   class InvalidArgumentError < Error end
   class ConfigurationError < InvalidArgumentError end

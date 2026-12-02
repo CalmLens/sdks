@@ -161,10 +161,17 @@ module CalmLens
       @lens_lock.synchronize do
         keys = lenses.map { |lens| lens_key(lens) }
         missing = keys.zip(lenses).to_h.reject { |key, _| @lenses.key?(key) }
-        missing.each_slice(ServerClient::ENSURE_LENSES_MAX_PER_REQUEST) do |slice|
+        # A key belongs to one request: when the lenses take several, request n carries `<key>:chunk-<n>`.
+        key = request_options[:idempotency_key]
+        split = missing.size > ServerClient::ENSURE_LENSES_MAX_PER_REQUEST
+        if split && key && key.length > Assets::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH
+          raise Internal.invalid("idempotency_key can have at most #{Assets::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters " \
+                                 'for lenses sent in several requests')
+        end
+        missing.each_slice(ServerClient::ENSURE_LENSES_MAX_PER_REQUEST).with_index(1) do |slice, number|
           chunk = slice.to_h
-          returned = request('PUT', project('lenses'), body: { 'lenses' => chunk.values },
-                                                       request_options: request_options)
+          options = split && key ? request_options.merge(idempotency_key: "#{key}:chunk-#{number}") : request_options
+          returned = request('PUT', project('lenses'), body: { 'lenses' => chunk.values }, request_options: options)
           returned = returned['lenses'] if returned.is_a?(Hash)
           unless lenses_match?(returned, chunk.values)
             raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE, 'Unexpected lens response')

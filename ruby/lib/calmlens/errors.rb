@@ -20,8 +20,6 @@ module CalmLens
     # An error response did not carry a CalmLens error code, or the API answered with a redirect,
     # which the SDK never follows.
     HTTP_ERROR = 'sdk/http-error'
-    # The caller cancelled the call before it finished.
-    CANCELLED = 'sdk/cancelled'
     # A webhook signature or timestamp did not verify.
     INVALID_WEBHOOK_SIGNATURE = 'sdk/invalid-webhook-signature'
     # A verified webhook body was not a CalmLens event payload.
@@ -114,7 +112,6 @@ module CalmLens
               elsif code == SdkErrorCodes::HTTP_ERROR then APIError
               elsif code == SdkErrorCodes::TIMEOUT then TimeoutError
               elsif code == SdkErrorCodes::TRANSPORT_ERROR then ConnectionError
-              elsif code == SdkErrorCodes::CANCELLED then CancelledError
               elsif [SdkErrorCodes::INVALID_RESPONSE, SdkErrorCodes::RESPONSE_TOO_LARGE].include?(code) then InvalidResponseError
               elsif [SdkErrorCodes::INVALID_WEBHOOK_SIGNATURE, SdkErrorCodes::INVALID_WEBHOOK_PAYLOAD].include?(code)
                 WebhookVerificationError
@@ -182,11 +179,6 @@ module CalmLens
   # Connecting, sending or receiving exceeded its timeout, or {Assets#wait_for_decision} had no
   # decision in time (`sdk/timeout`).
   class TimeoutError < Error; end
-
-  # The caller cancelled the call (`sdk/cancelled`): an exception raised into the calling thread,
-  # such as `Thread#raise` or a `Timeout.timeout` around the call, stopped it before it finished.
-  # The original exception is in `cause`.
-  class CancelledError < Error; end
 
   # A successful response could not be read (`sdk/invalid-response`) or was too large
   # (`sdk/response-too-large`).

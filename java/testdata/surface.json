@@ -3339,7 +3339,7 @@
         "go": "ErrCancelled",
         "rust": "ErrorKind::Cancelled",
         "java": "CancelledException",
-        "ruby": "CalmLens::CancelledError",
+        "ruby": null,
         "php": "CalmLens\\Exception\\CancelledException"
       }
     },

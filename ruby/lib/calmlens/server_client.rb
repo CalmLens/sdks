@@ -156,7 +156,9 @@ module CalmLens
     # Creates named lenses (saved transforms), or changes them to these definitions, and returns
     # them. Definitions this client already saved are not sent again, and sending the same
     # definition again returns the lens unchanged. More than 100 new definitions are sent in
-    # consecutive requests, in order. {#lenses} manages lenses one by one.
+    # consecutive requests, in order; with an `idempotency_key`, request n of those carries
+    # `<idempotency_key>:chunk-<n>`, so the key can be at most 240 characters. {#lenses} manages
+    # lenses one by one.
     # @option options [Array<Hash>] :lenses `[{identifier:, name:, type:, transform:, ...}]`, each served unless `active: false`
     # @return [Array<Lens>] the saved lenses, in the given order.
     def ensure_lenses(**) = @lenses.__send__(:ensure_lenses, **)
