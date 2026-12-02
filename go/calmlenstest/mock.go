@@ -1149,9 +1149,9 @@ func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response
 	if req.Header.Get("X-Api-Key") != m.options.APIKey {
 		return m.jsonResponse(req, header, nil, fail(calmlens.CodeInvalidAPIKey)), nil
 	}
-	// HTTP stacks trim header values, so the API sees the key without surrounding whitespace. Only
-	// the API's idempotent endpoints read it; the others ignore it.
-	idempotent := slices.ContainsFunc(operations, func(operation string) bool { return slices.Contains(idempotentOperations, operation) })
+	// HTTP stacks trim header values, so the API sees the key without surrounding whitespace. Every
+	// write (POST, PUT, PATCH or DELETE) reads it, as the API's do; reads ignore it.
+	idempotent := isWrite(req.Method)
 	key := ""
 	if idempotent {
 		key = strings.Trim(req.Header.Get("Idempotency-Key"), " \t\r\n")
@@ -1213,11 +1213,14 @@ func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response
 	return res, nil
 }
 
-// idempotentOperations are the methods whose requests the API runs under their Idempotency-Key
-// (idempotent in its request definitions): a repeat with the same key replays the first response.
-var idempotentOperations = []string{
-	"assets.create", "assets.classify", "text.classify", "assets.uploadPart", "assets.decide",
-	"assets.requestReview", "hashLists.addEntry",
+// isWrite reports whether method is one the API runs under its Idempotency-Key: a repeat with the
+// same key replays the first response.
+func isWrite(method string) bool {
+	switch method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	}
+	return false
 }
 
 // validIdempotencyKey is the API's rule for a key once HTTP has trimmed the header value: 1 to

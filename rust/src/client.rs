@@ -214,8 +214,8 @@ impl ServerClientBuilder {
     }
     /// How many times to retry a repeatable request (2 by default; 0 disables retries).
     ///
-    /// GET and HEAD requests and POSTs carrying an `Idempotency-Key` (uploads and parts) are
-    /// retried after transport failures and timeouts, `429`, `500`, `502`, `503`, `504` and
+    /// GET and HEAD requests and writes carrying an `Idempotency-Key` (uploads, parts, and any
+    /// write sent with [`RequestOptions::idempotency_key`]) are retried after transport failures and timeouts, `429`, `500`, `502`, `503`, `504` and
     /// `idempotency/request-in-progress`, waiting for `Retry-After` when the server sends one
     /// and otherwise for a jittered exponential backoff. Uploads from readers and streams are
     /// sent once.
@@ -444,8 +444,11 @@ pub struct RequestOptions {
     pub deadline: Option<Duration>,
     /// How many times to retry a repeatable request, replacing the client's `max_retries`.
     pub max_retries: Option<u32>,
-    /// The `Idempotency-Key` of POST requests that have none of their own, which also makes them
-    /// retryable. Uploads use their `idempotency_key` option first.
+    /// The `Idempotency-Key` of writes (POST, PUT, PATCH and DELETE requests) that have none of
+    /// their own, which also makes them retryable: every write honours the key, and CalmLens runs
+    /// a repeated key once and returns the first response. Uploads use their `idempotency_key`
+    /// option first. When [`ServerClient::ensure_lenses`] sends several requests, request `n`
+    /// carries `<key>:chunk-<n>`, so the key can be at most 240 characters.
     pub idempotency_key: Option<String>,
     /// Extra request headers. The SDK's `X-Api-Key`, `User-Agent` and `Authorization` can't be
     /// replaced.
@@ -668,7 +671,8 @@ impl ServerClient {
     /// their lenses every time they start. Definitions this client has already ensured are
     /// answered from its cache without a request, and
     /// concurrent calls wait for each other, so one definition is sent once. More than
-    /// [`ENSURE_LENSES_MAX_PER_REQUEST`] new definitions are sent in consecutive requests, in order.
+    /// [`ENSURE_LENSES_MAX_PER_REQUEST`] new definitions are sent in consecutive requests, in order;
+    /// with [`RequestOptions::idempotency_key`], request `n` of those carries `<key>:chunk-<n>`.
     /// A response that does not return each definition's lens at its position fails with
     /// `sdk/invalid-response`.
     pub async fn ensure_lenses(&self, options: EnsureLenses) -> Result<Vec<Lens>> {
@@ -713,13 +717,33 @@ impl ServerClient {
             lenses: Vec<Lens>,
         }
         impl crate::models::Responded for Response {}
-        for chunk in missing.chunks(ENSURE_LENSES_MAX_PER_REQUEST) {
-            let request = self.prepare_for(
+        // A key belongs to one request: when the lenses take several, request n carries
+        // `<key>:chunk-<n>`.
+        let base_key = self.call_idempotency_key();
+        let split = missing.len() > ENSURE_LENSES_MAX_PER_REQUEST;
+        if split
+            && base_key
+                .as_ref()
+                .is_some_and(|key| key.chars().count() > MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH)
+        {
+            return Err(invalid_argument(format!(
+                "idempotency_key can be at most {MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters for lenses sent in several requests"
+            )));
+        }
+        for (index, chunk) in missing.chunks(ENSURE_LENSES_MAX_PER_REQUEST).enumerate() {
+            let mut request = self.prepare_for(
                 "ensureLenses",
                 Method::PUT,
                 &self.project_path("lenses")?,
                 &[],
             )?;
+            if let Some(key) = &base_key {
+                let key = match split {
+                    true => format!("{key}:chunk-{}", index + 1),
+                    false => key.clone(),
+                };
+                request = request.header("idempotency-key", &key)?;
+            }
             let request = request.json(&Body {
                 lenses: chunk.iter().map(|(_, lens)| *lens).collect(),
             })?;
@@ -856,7 +880,8 @@ impl ServerClient {
                 .extend_pairs(&options.extra_query);
         }
         if let Some(key) = &options.idempotency_key {
-            if request.method == Method::POST && !request.headers.contains_key("idempotency-key") {
+            let write = !matches!(request.method, Method::GET | Method::HEAD);
+            if write && !request.headers.contains_key("idempotency-key") {
                 request = request.header("idempotency-key", key)?;
             }
         }

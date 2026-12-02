@@ -397,7 +397,7 @@ type call struct {
 	raw     io.Reader
 	size    int64
 	headers http.Header
-	// idempotencyKey makes a POST safe to retry.
+	// idempotencyKey makes a write safe to retry.
 	idempotencyKey string
 	// binary uploads are bounded by Options.UploadTimeout rather than Options.Timeout.
 	binary bool
@@ -768,14 +768,16 @@ const EnsureLensesMaxPerRequest = 100
 // start. Definitions are cached per client: repeated and concurrent calls with the same
 // definitions are sent once, until Lenses.Create, Lenses.Update or Lenses.Delete changes the
 // lens. More than EnsureLensesMaxPerRequest new definitions are sent in consecutive requests, in
-// order.
+// order; with Params.IdempotencyKey, request n of those carries "<key>:chunk-<n>", so the key can
+// have at most 240 characters.
 func (c *ServerClient) EnsureLenses(ctx context.Context, options EnsureLensesOptions) ([]Lens, error) {
 	ctx, paramsErr := withCall(ctx, "ensureLenses", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
-	// Each of the consecutive requests is a PUT of its own definitions; one key would replay the
-	// first.
+	// A key belongs to one request: when the lenses take several, request n carries
+	// "<key>:chunk-<n>".
+	baseKey := paramsOf(ctx).IdempotencyKey
 	ctx = withoutIdempotencyKey(ctx)
 	if len(options.Lenses) == 0 {
 		return nil, invalid(CodeSDKInvalidArgument, "At least one lens is required")
@@ -816,13 +818,21 @@ func (c *ServerClient) EnsureLenses(ctx context.Context, options EnsureLensesOpt
 	for key, lens := range cache.lenses {
 		resolved[key] = lens
 	}
+	split := len(missing) > EnsureLensesMaxPerRequest
+	if split && len(baseKey) > maxSplitIdempotencyKeyLength {
+		return nil, invalid(CodeSDKInvalidArgument, fmt.Sprintf("IdempotencyKey can have at most %d characters for lenses sent in several requests", maxSplitIdempotencyKeyLength))
+	}
 	for start := 0; start < len(missing); start += EnsureLensesMaxPerRequest {
 		end := min(start+EnsureLensesMaxPerRequest, len(missing))
 		chunk, chunkKeys := missing[start:end], missingKeys[start:end]
 		var response struct {
 			Lenses []Lens `json:"lenses"`
 		}
-		err := c.request(ctx, "PUT", c.project("lenses"), nil, EnsureLensesOptions{Lenses: chunk}, &response)
+		key := baseKey
+		if key != "" && split {
+			key = fmt.Sprintf("%s:chunk-%d", baseKey, start/EnsureLensesMaxPerRequest+1)
+		}
+		err := c.send(ctx, call{method: "PUT", path: c.project("lenses"), body: EnsureLensesOptions{Lenses: chunk}, idempotencyKey: key}, &response)
 		if err != nil {
 			return nil, err
 		}

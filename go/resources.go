@@ -269,7 +269,8 @@ func (s *AssetsService) Delete(ctx context.Context, options AssetIDOptions) erro
 // another (CodeAssetChildNotDeletable), or nothing is queued. It returns once the
 // operation is queued, with the batch's BatchID; the work runs in the background and records
 // asset.deleted or asset.content-removed for each asset, with a FactBatchID fact naming BatchID.
-// Assets under a safety hold are skipped. It is not retried: it carries no Idempotency-Key.
+// Assets under a safety hold are skipped. It is retried only with Params.IdempotencyKey, which
+// makes repeating it safe.
 func (s *AssetsService) Batch(ctx context.Context, options BatchAssetsOptions) (*BatchAssetsResponse, error) {
 	ctx, paramsErr := withCall(ctx, "assets.batch", options.Params)
 	if paramsErr != nil {

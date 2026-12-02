@@ -102,7 +102,7 @@ impl Prepared {
         }
         self.json(&Value::Object(object))
     }
-    /// GET and HEAD, and POSTs carrying an `Idempotency-Key`, can be repeated safely.
+    /// GET and HEAD, and writes carrying an `Idempotency-Key`, can be repeated safely.
     fn retryable(&self) -> bool {
         !matches!(self.body, RequestBody::Stream(..))
             && (matches!(self.method, Method::GET | Method::HEAD)

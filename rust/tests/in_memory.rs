@@ -1346,3 +1346,120 @@ async fn a_declared_perceptual_hash_makes_a_copy_a_near_match_of_a_listed_image(
         assert_eq!(error.code(), &ErrorCode::InvalidArgument);
     }
 }
+
+/// Like the API, every write honours an `Idempotency-Key`: a repeat replays the first response,
+/// the same key on a different request is refused, and a keyed DELETE runs once.
+#[tokio::test]
+async fn every_keyed_write_replays_its_first_response() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let keyed = |key: &str| mock.with_options(calmlens::RequestOptions::new().idempotency_key(key));
+    let first = keyed("folder-1")
+        .folders()
+        .create(CreateFolder::new("Photos"))
+        .await
+        .unwrap();
+    let again = keyed("folder-1")
+        .folders()
+        .create(CreateFolder::new("Photos"))
+        .await
+        .unwrap();
+    let response = again.last_response().unwrap();
+    assert_eq!(again.id, first.id);
+    assert_eq!(response.status.as_u16(), 201);
+    assert_eq!(response.headers.get("idempotent-replayed").unwrap(), "true");
+    let page = mock.folders().list(ListFolders::default()).await.unwrap();
+    assert_eq!(page.items.len(), 1);
+    let error = keyed("folder-1")
+        .folders()
+        .create(CreateFolder::new("Videos"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::IdempotencyKeyReused);
+
+    let remove = keyed("remove-1");
+    remove
+        .folders()
+        .delete(FolderId::new(&first.id))
+        .await
+        .unwrap();
+    remove
+        .folders()
+        .delete(FolderId::new(&first.id))
+        .await
+        .unwrap();
+    let error = mock
+        .folders()
+        .delete(FolderId::new(&first.id))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::FolderNotFound);
+}
+
+/// A keyed write that fails transiently, such as a folder rename (a PATCH), is retried with the
+/// same key; without a key it is sent once.
+#[tokio::test]
+async fn retries_a_keyed_folder_rename() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let folder = mock
+        .folders()
+        .create(CreateFolder::new("Photos"))
+        .await
+        .unwrap();
+    let fail = || {
+        mock.fail_next_request(
+            MockFailure::Api(ErrorCode::InternalError),
+            MockFailureOptions::new().operation("folders.update"),
+        )
+        .unwrap()
+    };
+    fail();
+    let renamed = mock
+        .with_options(
+            calmlens::RequestOptions::new()
+                .idempotency_key("rename-1")
+                .max_retries(1),
+        )
+        .folders()
+        .update(UpdateFolder::new(&folder.id).name("Pictures"))
+        .await
+        .unwrap();
+    assert_eq!(renamed.name, "Pictures");
+    assert_eq!(
+        renamed.last_response().unwrap().idempotency_key.as_deref(),
+        Some("rename-1")
+    );
+    fail();
+    let error = mock
+        .with_options(calmlens::RequestOptions::new().max_retries(1))
+        .folders()
+        .update(UpdateFolder::new(&folder.id).name("Images"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::InternalError);
+}
+
+/// `ensure_lenses` sends more lenses than one request takes in several, each with a key of its
+/// own.
+#[tokio::test]
+async fn ensure_lenses_keys_each_request() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let lenses: Vec<_> = (0..=calmlens::ENSURE_LENSES_MAX_PER_REQUEST)
+        .map(|index| LensDefinition::new(format!("lens-{index}"), "Lens", "image"))
+        .collect();
+    mock.with_options(calmlens::RequestOptions::new().idempotency_key("lenses-1"))
+        .ensure_lenses(EnsureLenses::new(lenses))
+        .await
+        .unwrap();
+    let keys: Vec<_> = mock
+        .requests()
+        .iter()
+        .map(|request| request.headers.get("idempotency-key").cloned())
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            Some("lenses-1:chunk-1".to_owned()),
+            Some("lenses-1:chunk-2".to_owned())
+        ]
+    );
+}

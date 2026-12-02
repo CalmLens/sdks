@@ -911,7 +911,7 @@ type MediaClassificationSegment struct {
 // Category is a moderation category.
 type Category string
 
-// Moderation categories, the keys of ClassificationReport.Categories.
+// Moderation categories, the keys of ModerationRaw.Categories.
 const (
 	CategoryPersonalInformation Category = "personal-information"
 	CategoryProfanity           Category = "profanity"

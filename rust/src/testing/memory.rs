@@ -152,18 +152,6 @@ pub(super) struct QueuedFailure {
     pub(super) remaining: Option<u32>,
 }
 
-/// The operations the API runs under an `Idempotency-Key` (`idempotent` in its request
-/// definitions): a repeat with the same key replays the first response. Others ignore the header.
-const IDEMPOTENT_OPERATIONS: [&str; 7] = [
-    "assets.create",
-    "assets.classify",
-    "text.classify",
-    "assets.uploadPart",
-    "assets.decide",
-    "assets.requestReview",
-    "hashLists.addEntry",
-];
-
 /// The operation names [`MockServerClient::fail_next_request`](super::MockServerClient::fail_next_request)
 /// takes: the API operation names, as [`on_attempt`](crate::ServerClientBuilder::on_attempt)
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
@@ -1640,10 +1628,11 @@ impl Backend {
         let content_type = header(headers, "content-type");
         let is_json = content_type == "application/json";
         let operation = self.operation(method, url, headers, raw);
-        // Only the API's idempotent endpoints read the header; others ignore it entirely.
-        let raw_key = headers.get("idempotency-key").filter(|_| {
-            operation.is_some_and(|operation| IDEMPOTENT_OPERATIONS.contains(&operation))
-        });
+        // Every write (POST, PUT, PATCH or DELETE) reads the header, as the API's do; reads
+        // ignore it entirely.
+        let raw_key = headers
+            .get("idempotency-key")
+            .filter(|_| *method != Method::GET && *method != Method::HEAD);
         // A key that is not ASCII text reads as invalid, not as missing. HTTP stacks trim header
         // values, so the API sees the key without surrounding whitespace.
         let key = raw_key.map_or("", |value| {
