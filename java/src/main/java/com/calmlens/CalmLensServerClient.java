@@ -73,8 +73,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Every method takes a {@link RequestOptions} as its last argument for one call's deadlines,
  * retries, idempotency key and headers. Failures are {@link CalmLensException}s, one subclass per
- * kind of failure. Reads ({@code GET}) and uploads, which carry an
- * {@code Idempotency-Key}, are retried with jittered backoff on network failures, HTTP 429, 500, 502,
+ * kind of failure. Reads ({@code GET}), uploads and any other write with an {@code Idempotency-Key},
+ * which every write honours, are retried with jittered backoff on network failures, HTTP 429, 500, 502,
  * 503 and 504 and {@link ErrorCodes#IDEMPOTENT_REQUEST_IN_PROGRESS}, honouring {@code Retry-After}.
  * Requests never follow redirects.
  */
@@ -151,7 +151,10 @@ public final class CalmLensServerClient implements AutoCloseable {
   public static final long MIN_PART_SIZE_BYTES = 5L * 1024 * 1024;
   /** The largest {@link Builder#partSizeBytes(long)}: 64 MiB. */
   public static final long MAX_PART_SIZE_BYTES = 64L * 1024 * 1024;
-  /** The longest idempotency key of an upload sent in parts: each part's key adds {@code :part-<n>}. */
+  /**
+   * The longest idempotency key of an upload sent in parts, or of lenses sent in more than one
+   * request: each part's key adds {@code :part-<n>}, and each request's {@code :chunk-<n>}.
+   */
   static final int MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240;
   /** The backoff before the first retry is up to this long; it doubles per retry. */
   public static final Duration RETRY_BASE_DELAY = Duration.ofMillis(500);
@@ -632,7 +635,8 @@ public final class CalmLensServerClient implements AutoCloseable {
     public Builder uploadTimeout(Duration value) { uploadTimeout = value; return this; }
 
     /**
-     * Automatic retries for reads and idempotent uploads (2 by default; 0 disables them).
+     * Automatic retries for reads, uploads and writes with an idempotency key (2 by default; 0
+     * disables them).
      *
      * @param value 0 to 10
      * @return this builder
@@ -817,7 +821,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   /** @return the deadline of each binary upload attempt; empty for none */
   public java.util.Optional<Duration> getUploadTimeout() { return java.util.Optional.ofNullable(uploadTimeout); }
 
-  /** @return how many times a failed read or idempotent upload is retried */
+  /** @return how many times a failed read, upload or write with an idempotency key is retried */
   public int getMaxRetries() { return maxRetries; }
 
   /** @return the largest API response body the client reads */
@@ -1468,6 +1472,11 @@ public final class CalmLensServerClient implements AutoCloseable {
 
 
   private Reply json(String method, String path, @Nullable JsonObject query, @Nullable JsonElement body) {
+    return json(method, path, query, body, callIdempotencyKey);
+  }
+
+  /** A JSON request carrying {@code key}, the call's idempotency key or one derived from it, or none. */
+  private Reply json(String method, String path, @Nullable JsonObject query, @Nullable JsonElement body, @Nullable String key) {
     query = withExtras(query, extraQuery);
     if (!extraBody.isEmpty() && (body == null || body.isJsonObject())) body = withExtras(body == null ? null : body.getAsJsonObject(), extraBody);
     Map<String, String> headers = baseHeaders("application/json");
@@ -1476,9 +1485,9 @@ public final class CalmLensServerClient implements AutoCloseable {
       headers.put("Content-Type", "application/json");
       payload = Transport.Body.ofBytes(Json.write(body).getBytes(StandardCharsets.UTF_8));
     }
-    // A call's idempotency key makes it safe to retry, as for uploads.
-    if (callIdempotencyKey != null) headers.put("Idempotency-Key", idempotencyKey(callIdempotencyKey));
-    boolean retryable = method.equals("GET") || method.equals("HEAD") || callIdempotencyKey != null;
+    // CalmLens honours a key on every write, so a keyed write is as safe to retry as a read.
+    if (key != null) headers.put("Idempotency-Key", idempotencyKey(key));
+    boolean retryable = method.equals("GET") || method.equals("HEAD") || key != null;
     return execute(new Call(method, baseUrl + path + query(query), headers, payload, timeout, retryable));
   }
 
@@ -2279,7 +2288,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param assetId the asset
      * @param params the fields to change
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the updated asset
      */
     public Asset update(String assetId, AssetUpdateParams params, @Nullable RequestOptions requestOptions) {
@@ -2298,7 +2307,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * @param assetId the asset
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the asset, processing again
      */
     public Asset retry(String assetId, @Nullable RequestOptions requestOptions) {
@@ -2322,7 +2331,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param assetId the asset
      * @param params the decision and note
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the asset
      */
     public Asset decide(String assetId, AssetDecideParams params, @Nullable RequestOptions requestOptions) {
@@ -2380,7 +2389,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * @param assetId the asset
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the asset
      */
     public Asset removeContent(String assetId, @Nullable RequestOptions requestOptions) {
@@ -2399,7 +2408,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * @param assetId the asset
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      */
     public void delete(String assetId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "assets.delete");
@@ -2413,7 +2422,8 @@ public final class CalmLensServerClient implements AutoCloseable {
      * asset extracted from another ({@code asset/child-not-deletable}), or nothing is queued. The
      * work runs in the background and records {@code asset.deleted} or {@code asset.content-removed}
      * for each asset, with a {@code batch-id} fact naming the response's {@code batchId}; assets
-     * under a safety hold are skipped. Not retried: it carries no {@code Idempotency-Key}.
+     * under a safety hold are skipped. Retried only with an idempotency key
+     * ({@link RequestOptions.Builder#setIdempotencyKey(String)}).
      *
      * @param params the asset IDs and the operation
      * @return the batch's ID, status and asset count
@@ -2422,7 +2432,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * @param params the asset IDs and the operation
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the batch's ID, status and asset count
      */
     public BatchAssetsResponse batch(AssetBatchParams params, @Nullable RequestOptions requestOptions) {
@@ -2437,7 +2447,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param assetId the asset
      * @param params the target folder, or cleared for the root
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the moved asset
      */
     public Asset move(String assetId, AssetMoveParams params, @Nullable RequestOptions requestOptions) {
@@ -2656,7 +2666,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * @param params name and parent
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the new folder
      */
     public Folder create(FolderCreateParams params, @Nullable RequestOptions requestOptions) {
@@ -2670,7 +2680,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param folderId the folder
      * @param params the fields to change
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the folder
      */
     public Folder update(String folderId, FolderUpdateParams params, @Nullable RequestOptions requestOptions) {
@@ -2684,7 +2694,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param folderId the folder
      * @param params the new parent, or cleared for the root
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the folder
      */
     public Folder move(String folderId, FolderMoveParams params, @Nullable RequestOptions requestOptions) {
@@ -2699,7 +2709,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Deletes an empty folder.
      *
      * @param folderId the folder
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      */
     public void delete(String folderId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "folders.delete");
@@ -2763,7 +2773,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * @param params name, action and description
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the new hash list
      */
     public HashList create(HashListCreateParams params, @Nullable RequestOptions requestOptions) {
@@ -2783,7 +2793,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param hashListId the hash list
      * @param params the fields to change
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the hash list
      */
     public HashList update(String hashListId, HashListUpdateParams params, @Nullable RequestOptions requestOptions) {
@@ -2798,7 +2808,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Deletes the list and every entry in it.
      *
      * @param hashListId the hash list
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      */
     public void delete(String hashListId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "hashLists.delete");
@@ -2850,7 +2860,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param hashListId the hash list
      * @param params either a hash or an asset
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the entry
      */
     public HashListEntry addEntry(String hashListId, HashListAddEntryParams params, @Nullable RequestOptions requestOptions) {
@@ -2865,7 +2875,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Removes a hash from its list; later uploads no longer match it.
      *
      * @param entryId the entry
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      */
     public void removeEntry(String entryId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "hashLists.removeEntry");
@@ -2942,7 +2952,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * @param params settings and a name, or a preset
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the new policy
      */
     public Policy create(PolicyCreateParams params, @Nullable RequestOptions requestOptions) {
@@ -2963,7 +2973,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param policyId the policy
      * @param params its revision and the fields to change
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the saved policy
      */
     public Policy update(String policyId, PolicyUpdateParams params, @Nullable RequestOptions requestOptions) {
@@ -2984,7 +2994,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param policyId the policy
      * @param params its revision and the {@code preset.version} you reviewed
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the saved policy
      */
     public Policy reset(String policyId, PolicyResetParams params, @Nullable RequestOptions requestOptions) {
@@ -3005,7 +3015,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param policyId the policy
      * @param params its revision and the {@code preset.latestVersion} you reviewed
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the saved policy
      */
     public Policy upgrade(String policyId, PolicyUpgradeParams params, @Nullable RequestOptions requestOptions) {
@@ -3026,7 +3036,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param policyId the policy
      * @param params whether it follows the preset, its revision and the preset version
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the saved policy
      */
     public Policy setAutomaticUpdates(String policyId, PolicySetAutomaticUpdatesParams params, @Nullable RequestOptions requestOptions) {
@@ -3041,7 +3051,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Deletes a policy that no project or upload preset uses.
      *
      * @param policyId the policy
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      */
     public void delete(String policyId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "policies.delete");
@@ -3067,7 +3077,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Chooses the policy the project moderates with.
      *
      * @param policyId the policy
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the policy
      */
     public Policy assign(String policyId, @Nullable RequestOptions requestOptions) {
@@ -3128,7 +3138,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * @param uploadPresets the preset definitions
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the stored presets, in the order sent
      */
     public EnsureUploadPresetsResponse ensure(List<UploadPresetParams> uploadPresets, @Nullable RequestOptions requestOptions) {
@@ -3146,7 +3156,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Deletes an upload preset; assets already uploaded through it stay.
      *
      * @param uploadPresetId the upload preset
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      */
     public void delete(String uploadPresetId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "uploadPresets.delete");
@@ -3179,7 +3189,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * @param params the complete settings and, optionally, the revision you read
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the saved settings
      */
     public ProjectSettingsResource update(ProjectSettingsUpdateParams params, @Nullable RequestOptions requestOptions) {
@@ -3213,7 +3223,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * @param params the fields to create or replace and, optionally, the revision you read
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return every field after the change
      */
     public MetadataFieldsResource ensure(MetadataFieldsEnsureParams params, @Nullable RequestOptions requestOptions) {
@@ -3235,7 +3245,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param fieldId the field
      * @param params the revision you read, or null
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      */
     public void delete(String fieldId, @Nullable MetadataFieldsDeleteParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "metadataFields.delete");
@@ -3438,7 +3448,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * @param params the asset, lifetime, resource and the location beneath the grant
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the signed URL and its expiry
      */
     public SignedAssetUrl signAssetUrl(CdnSignAssetUrlParams params, @Nullable RequestOptions requestOptions) {
@@ -3650,7 +3660,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * @param params the lens definition
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the new lens
      */
     public Lens create(LensCreateParams params, @Nullable RequestOptions requestOptions) {
@@ -3685,7 +3695,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * @param lensId the lens
      * @param params the fields to change
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the saved lens
      */
     public Lens update(String lensId, LensUpdateParams params, @Nullable RequestOptions requestOptions) {
@@ -3702,7 +3712,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Deletes a lens; URLs that select it stop being served.
      *
      * @param lensId the lens
-     * @param requestOptions deadlines, retries and headers for this call
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      */
     public void delete(String lensId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "lenses.delete");
@@ -3737,10 +3747,11 @@ public final class CalmLensServerClient implements AutoCloseable {
    * ensured by this client (or a client derived from it with {@link #withRequestOptions}) are not
    * sent again, and concurrent calls for the same new definitions share one request. More than
    * {@link #ENSURE_LENSES_MAX_PER_REQUEST} new definitions are sent in consecutive requests, in
-   * order.
+   * order; with an idempotency key, request {@code n} of those carries {@code <key>:chunk-<n>}, so
+   * the key can be at most 240 characters.
    *
    * @param lenses the lens definitions
-   * @param requestOptions deadlines, retries and headers for each request
+   * @param requestOptions deadlines, retries, headers and an idempotency key for each request
    * @return the lenses, in the order given
    */
   public List<Lens> ensureLenses(List<LensCreateParams> lenses, @Nullable RequestOptions requestOptions) {
@@ -3815,15 +3826,24 @@ public final class CalmLensServerClient implements AutoCloseable {
     return value;
   }
 
-  /** Sends new definitions in chunks, in order, caching each chunk before sending the next. */
+  /**
+   * Sends new definitions in chunks, in order, caching each chunk before sending the next. With an
+   * idempotency key and more than one chunk, chunk {@code n} carries {@code <key>:chunk-<n>}, as a
+   * key belongs to one request.
+   */
   private void submitLenses(List<JsonObject> definitions) {
+    boolean split = definitions.size() > ENSURE_LENSES_MAX_PER_REQUEST;
+    if (split && callIdempotencyKey != null && callIdempotencyKey.length() > MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH)
+      throw argument("An idempotency key can be at most " + MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH + " characters for lenses sent in more than one request");
     for (int start = 0; start < definitions.size(); start += ENSURE_LENSES_MAX_PER_REQUEST) {
+      int number = start / ENSURE_LENSES_MAX_PER_REQUEST + 1;
+      String key = callIdempotencyKey != null && split ? callIdempotencyKey + ":chunk-" + number : callIdempotencyKey;
       List<JsonObject> chunk = definitions.subList(start, Math.min(start + ENSURE_LENSES_MAX_PER_REQUEST, definitions.size()));
       JsonArray pending = new JsonArray();
       chunk.forEach(pending::add);
       JsonObject body = new JsonObject();
       body.add("lenses", pending);
-      Reply reply = json("PUT", project("lenses"), null, body);
+      Reply reply = json("PUT", project("lenses"), null, body, key);
       JsonElement returned = object(reply).get("lenses");
       int count = returned != null && returned.isJsonArray() ? returned.getAsJsonArray().size() : 0;
       if (count != chunk.size())

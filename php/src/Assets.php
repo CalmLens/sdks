@@ -78,7 +78,10 @@ final class Assets extends Resource
     public const MAX_LONG_MEDIA_BYTES = 2 * 1024 * 1024 * 1024;
     /** The largest image uploaded in parts, in bytes. */
     public const MAX_MULTIPART_IMAGE_BYTES = 20 * 1024 * 1024;
-    /** The longest `idempotencyKey` of an upload sent in parts: each part's key adds `:part-<n>`. */
+    /**
+     * The longest `idempotencyKey` of an upload sent in parts, or of lenses `ensureLenses` sends in
+     * more than one request: each part's key adds `:part-<n>`, and each request's `:chunk-<n>`.
+     */
     public const MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240;
 
     /**
@@ -306,8 +309,8 @@ final class Assets extends Resource
      * (`asset/child-not-deletable`), or nothing is queued. Returns
      * `['batchId' => ..., 'status' => 'queued', 'assetCount' => ...]` once queued; the work runs in
      * the background and records `asset.deleted` or `asset.content-removed` for each asset, with a
-     * `batch-id` fact naming `batchId`. Assets under a safety hold are skipped. Not retried: it
-     * carries no `Idempotency-Key`.
+     * `batch-id` fact naming `batchId`. Assets under a safety hold are skipped. Retried only
+     * with an `idempotencyKey` request option.
      *
      * @param array{assetIds: list<string>, operation: 'delete'|'remove-content'} $params
      * @param RequestOptions $requestOptions

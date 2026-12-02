@@ -202,6 +202,32 @@ final class ClientTest extends TestCase
         self::assertSame('Lens', $calls[3][0]['name']);
     }
 
+    /** A key belongs to one request, so lenses sent in several requests give each its own. */
+    public function testEnsureLensesSentInSeveralRequestsGivesEachItsOwnIdempotencyKey(): void
+    {
+        $keys = [];
+        $handler = function ($request) use (&$keys) {
+            $keys[] = $request->getHeaderLine('Idempotency-Key');
+            return Create::promiseFor(new Response(200, [], (string) $request->getBody()));
+        };
+        $lenses = array_map(fn ($i) => ['identifier' => 'lens-' . $i, 'name' => 'Lens', 'type' => 'image'], range(1, 101));
+        (new ServerClient('key', 'p', httpClient: new Client(['handler' => $handler])))->ensureLenses(['lenses' => $lenses], ['idempotencyKey' => 'lenses-1']);
+        self::assertSame(['lenses-1:chunk-1', 'lenses-1:chunk-2'], $keys);
+        // One request keeps the key as given.
+        $keys = [];
+        (new ServerClient('key', 'p', httpClient: new Client(['handler' => $handler])))->ensureLenses(['lenses' => [$lenses[0]]], ['idempotencyKey' => 'lenses-2']);
+        self::assertSame(['lenses-2'], $keys);
+        // A key too long to take the suffix is refused before anything is sent.
+        $keys = [];
+        try {
+            (new ServerClient('key', 'p', httpClient: new Client(['handler' => $handler])))->ensureLenses(['lenses' => $lenses], ['idempotencyKey' => str_repeat('k', 241)]);
+            self::fail('Expected sdk/invalid-argument');
+        } catch (CalmLensException $error) {
+            self::assertSame('sdk/invalid-argument', $error->errorCode);
+        }
+        self::assertSame([], $keys);
+    }
+
     /** The API serves a lens sent without `active`, so that definition and an explicit `active: true` are the same to the cache. */
     public function testEnsureCacheTreatsAnAbsentActiveAsTrue(): void
     {

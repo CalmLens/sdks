@@ -207,6 +207,26 @@ class StatefulMockTest {
     mock.withStorage(storage -> assertFalse(storage.content.containsKey(asset.getId())));
   }
 
+  @Test void everyWriteHonoursAnIdempotencyKeyAsTheApiDoes() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(builder().maxRetries(0), deterministic());
+    RequestOptions create = RequestOptions.builder().setIdempotencyKey("folder-1").build();
+    Folder first = mock.client().folders().create(FolderCreateParams.builder().setName("Uploads").build(), create);
+    Folder again = mock.client().folders().create(FolderCreateParams.builder().setName("Uploads").build(), create);
+    // The repeat replays the first response: no second folder.
+    assertEquals(first.getId(), again.getId());
+    assertEquals(Optional.of("true"), again.getLastResponse().orElseThrow().getHeader("Idempotent-Replayed"));
+    assertEquals(1, mock.client().folders().list().getItems().size());
+    // The same key on a different request is refused.
+    CalmLensException reused = assertThrows(CalmLensException.class,
+        () -> mock.client().folders().create(FolderCreateParams.builder().setName("Other").build(), create));
+    assertEquals(ErrorCodes.IDEMPOTENCY_KEY_REUSED, reused.getCode());
+    // A repeated keyed delete replays its success instead of failing as not found.
+    RequestOptions delete = RequestOptions.builder().setIdempotencyKey("delete-1").build();
+    mock.client().folders().delete(first.getId(), delete);
+    mock.client().folders().delete(first.getId(), delete);
+    assertEquals(ErrorCodes.FOLDER_NOT_FOUND, assertThrows(CalmLensException.class, () -> mock.client().folders().delete(first.getId())).getCode());
+  }
+
   @Test void listPagesWithinAFolderAndErrorsCarryMockRequestIds() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(builder().maxRetries(0), deterministic());
     Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Uploads").build());

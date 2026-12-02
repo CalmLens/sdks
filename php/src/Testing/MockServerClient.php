@@ -240,7 +240,7 @@ final class MockServerClient
      * @param ?string $apiKey the client's API key. Its grants, from `createApiKey()`, decide CDN
      *   downloads of private and age-restricted content; the default key has none.
      * @param ?callable $createId receives the prefix of the new object's ID (`asset`, `fldr`, `hl`,
-     *   `hle`, `pol`, `lens`, `preset`, `evt`, `rev` or `batch`) and returns the ID; by default, like the API, the prefix, `_`
+     *   `hle`, `pol`, `lens`, `preset`, `evt`, `rev`, `batch` or `dlv` for a webhook delivery) and returns the ID; by default, like the API, the prefix, `_`
      *   and 20 random base62 characters, such as `asset_e5Gm2Rk8XqT3wLp9VbN4`.
      * @param int $maxRetries retries for the mock's client; 0 by default so enqueued failures surface.
      * @param int $maxResponseBytes the largest response body the mock's client reads, as for `ServerClient`.
@@ -798,8 +798,8 @@ final class MockServerClient
             return $this->serve($request->getMethod(), $this->cdnSegments($request), $query, $request->getHeaderLine('X-Api-Key') === $this->apiKey);
         }
         // The HTTP library trims header values, as every HTTP stack does before the API sees them.
-        // Only the API's idempotent endpoints read the header: others ignore it, so a repeat runs again.
-        $key = $request->hasHeader('Idempotency-Key') && self::idempotentRoute($request->getMethod(), $parts)
+        // Every write honours the header, as the API does; reads ignore it.
+        $key = $request->hasHeader('Idempotency-Key') && in_array($request->getMethod(), ['POST', 'PUT', 'PATCH', 'DELETE'], true)
             ? $request->getHeaderLine('Idempotency-Key') : null;
         if ($key !== null && (strlen($key) > 255 || !preg_match('/^[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?$/D', $key))) {
             return $this->error(ErrorCodes::INVALID_IDEMPOTENCY_KEY, 'Invalid idempotency key');
@@ -858,23 +858,6 @@ final class MockServerClient
             $response->getBody()->rewind();
         }
         return $response;
-    }
-
-    /**
-     * Whether the API runs a route under an `Idempotency-Key` (`idempotent` in its request
-     * definitions): uploads and their parts, decisions, review requests and hash list entries.
-     */
-    private static function idempotentRoute(string $method, array $parts): bool
-    {
-        if ($method !== 'POST') {
-            return false;
-        }
-        return match (true) {
-            count($parts) === 3 && $parts[0] === 'projects' && $parts[2] === 'assets' => true,
-            count($parts) === 3 && $parts[0] === 'assets' && in_array($parts[2], ['part', 'decision', 'review-requests'], true) => true,
-            count($parts) === 3 && $parts[0] === 'hash-lists' && $parts[2] === 'entries' => true,
-            default => false,
-        };
     }
 
     /** @param array{failure: string|\Throwable, details: array, retryAfter: ?int} $failure */

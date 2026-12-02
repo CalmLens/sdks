@@ -8,8 +8,7 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Per-call options: an idempotency key for uploads, deadlines, retries and extra headers for one
- * call. Every client method takes them as its last argument, and {@link
+ * Per-call options: an idempotency key, deadlines, retries and extra headers for one call. Every client method takes them as its last argument, and {@link
  * CalmLensServerClient#withRequestOptions} makes a client whose every call uses them. They are
  * immutable; build them with {@link #builder()}.
  *
@@ -57,7 +56,7 @@ public final class RequestOptions {
     return builder;
   }
 
-  /** @return the {@code Idempotency-Key} for an upload */
+  /** @return the call's {@code Idempotency-Key} */
   public Optional<String> getIdempotencyKey() { return Optional.ofNullable(idempotencyKey); }
 
   /** @return the deadline of each request attempt */
@@ -103,8 +102,10 @@ public final class RequestOptions {
     private Builder() {}
 
     /**
-     * Sets the {@code Idempotency-Key} for an upload. Without one, the client generates a key for
-     * each call and reuses it for that call's automatic retries. Pass your own (1 to 255 printable
+     * Sets the call's {@code Idempotency-Key}. CalmLens honours a key on every write: a repeat with
+     * the same key and request replays the first response, so a write with a key is retried like a
+     * read. Without one, an upload gets a key the client generates for each call and reuses for
+     * that call's automatic retries, and other writes are not retried. Pass your own (1 to 255 printable
      * ASCII characters, such as a UUID stored with your record) to retry safely across processes;
      * the API refuses other keys with {@link ErrorCodes#INVALID_IDEMPOTENCY_KEY}. Spaces at either
      * end are trimmed in transit, so {@code " order-17 "} is the same key as {@code "order-17"}.

@@ -95,7 +95,7 @@ namespace CalmLens;
  * }
  * @phpstan-type UploadPart array{
  *     plainText?: string, base64?: string, data?: string|open-resource|\Psr\Http\Message\StreamInterface,
- *     bytes?: string|open-resource|\Psr\Http\Message\StreamInterface, type: string, sizeInBytes?: int,
+ *     bytes?: string|open-resource|\Psr\Http\Message\StreamInterface, type?: string, sizeInBytes?: int,
  *     partNumber?: int, isFinal?: bool,
  * }
  * @phpstan-type CdnResource 'original'|'rendered'|'preview'|'placeholder'|'hls'|'embed'|'info'

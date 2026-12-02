@@ -300,13 +300,8 @@ final class MockApi {
     };
   }
 
-  /**
-   * The methods whose requests the API runs under an {@code Idempotency-Key} ({@code idempotent} in
-   * its request definitions): a retry with the same key replays the first response. Others ignore
-   * the header.
-   */
-  private static final Set<String> IDEMPOTENT_OPERATIONS = Set.of(
-      "assets.create", "assets.classify", "text.classify", "assets.uploadPart", "assets.decide", "assets.requestReview", "hashLists.addEntry");
+  /** The methods a request can change state with: the API runs each under its {@code Idempotency-Key}. */
+  private static final Set<String> WRITE_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
   Transport.Response answer(MockCalmLensServerClient.Request request) throws IOException {
     String url = request.url().split("\\?", 2)[0];
@@ -317,8 +312,8 @@ final class MockApi {
     if (!url.startsWith(apiBase + "/")) throw unsupported(request.method(), request.url());
     List<String> parts = segments(url.substring(apiBase.length()));
     Set<String> operations = operations(request);
-    // Only the API's idempotent endpoints read the key.
-    String key = operations.stream().anyMatch(IDEMPOTENT_OPERATIONS::contains) ? request.header("Idempotency-Key") : null;
+    // Every write honours a key, as the API does; reads ignore it.
+    String key = WRITE_METHODS.contains(request.method()) ? request.header("Idempotency-Key") : null;
     // HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
     if (key != null) key = key.replaceAll("^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "");
     if (key != null && !IDEMPOTENCY_KEY.matcher(key).matches()) return error(new Failure(ErrorCodes.INVALID_IDEMPOTENCY_KEY));

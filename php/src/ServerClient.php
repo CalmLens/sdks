@@ -20,6 +20,8 @@ final class ServerClient
     public const DEFAULT_CDN_BASE_URL = 'https://cdn.calmlens.com/v1';
     /** Seconds each API request attempt may take, reading the response included. */
     public const DEFAULT_TIMEOUT = 120;
+    /** Seconds each attempt may take to connect. */
+    public const DEFAULT_CONNECT_TIMEOUT = 10;
     /** Seconds each binary upload attempt may take: none unless set. */
     public const DEFAULT_UPLOAD_TIMEOUT = null;
     public const DEFAULT_MAX_RETRIES = 2;
@@ -82,7 +84,7 @@ final class ServerClient
         ?string $baseUrl = null,
         string $cdnBaseUrl = self::DEFAULT_CDN_BASE_URL,
         int|float $timeout = self::DEFAULT_TIMEOUT,
-        int|float $connectTimeout = 10,
+        int|float $connectTimeout = self::DEFAULT_CONNECT_TIMEOUT,
         int|float $maxRetries = self::DEFAULT_MAX_RETRIES,
         ?ClientInterface $httpClient = null,
         int|float $maxResponseBytes = self::DEFAULT_MAX_RESPONSE_BYTES,
@@ -192,7 +194,9 @@ final class ServerClient
 
     /**
      * Creates or changes several named lenses, as `ensureLens` does. New definitions are sent in
-     * one request, or in consecutive requests of at most `ENSURE_LENSES_BATCH_SIZE`, in order.
+     * one request, or in consecutive requests of at most `ENSURE_LENSES_BATCH_SIZE`, in order; with
+     * an `idempotencyKey`, request n of those carries `<idempotencyKey>:chunk-<n>`, so the key can
+     * be at most 240 characters.
      *
      * @param array{
      *     lenses: list<array{
@@ -225,9 +229,17 @@ final class ServerClient
             }
         }
         $resolved = $this->session->ensuredLenses;
-        foreach (array_chunk($missing, self::ENSURE_LENSES_BATCH_SIZE, true) as $chunk) {
+        // A key belongs to one request: when the lenses take several, request n carries `<key>:chunk-<n>`.
+        $chunks = array_chunk($missing, self::ENSURE_LENSES_BATCH_SIZE, true);
+        $idempotencyKey = $requestOptions['idempotencyKey'] ?? null;
+        $split = is_string($idempotencyKey) && count($chunks) > 1;
+        if ($split && strlen($idempotencyKey) > Assets::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH) {
+            Values::invalid('idempotencyKey can be at most ' . Assets::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH . ' characters for lenses sent in more than one request');
+        }
+        foreach ($chunks as $position => $chunk) {
             $sent = array_values($chunk);
-            $response = $this->session->request('PUT', $this->session->project('lenses'), body: ['lenses' => $sent], options: $requestOptions);
+            $options = $split ? ['idempotencyKey' => $idempotencyKey . ':chunk-' . ($position + 1)] + $requestOptions : $requestOptions;
+            $response = $this->session->request('PUT', $this->session->project('lenses'), body: ['lenses' => $sent], options: $options);
             $returned = is_array($response['lenses'] ?? null) && array_is_list($response['lenses']) ? $response['lenses'] : [];
             if (count($returned) !== count($sent)) {
                 throw CalmLensException::create('sdk/invalid-response', 'Unexpected lens response');

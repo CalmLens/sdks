@@ -444,6 +444,24 @@ class ClientTest {
     return (active == null ? builder : builder.setActive(active)).build();
   }
 
+  @Test void ensureLensesSentInSeveralRequestsGivesEachItsOwnIdempotencyKey() {
+    List<String> keys = new java.util.concurrent.CopyOnWriteArrayList<>();
+    Transport transport = request -> { keys.add(request.headers().get("Idempotency-Key")); return lensReply(request); };
+    List<LensCreateParams> many = java.util.stream.IntStream.rangeClosed(1, CalmLensServerClient.ENSURE_LENSES_MAX_PER_REQUEST + 1)
+        .mapToObj(i -> LensCreateParams.builder().setIdentifier("lens-" + i).setName("Lens " + i).setType(LensType.IMAGE).build()).toList();
+    client(transport).ensureLenses(many, RequestOptions.builder().setIdempotencyKey("lenses-1").build());
+    assertEquals(List.of("lenses-1:chunk-1", "lenses-1:chunk-2"), keys);
+    // One request keeps the key as given.
+    keys.clear();
+    client(transport).ensureLenses(List.of(thumb(true)), RequestOptions.builder().setIdempotencyKey("lenses-2").build());
+    assertEquals(List.of("lenses-2"), keys);
+    // A key too long to take the suffix is refused before anything is sent.
+    keys.clear();
+    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(InvalidArgumentException.class,
+        () -> client(transport).ensureLenses(many, RequestOptions.builder().setIdempotencyKey("k".repeat(241)).build())).getCode());
+    assertEquals(List.of(), keys);
+  }
+
   @Test void concurrentEnsuresOfTheSameNewLensShareOneRequest() throws Exception {
     java.util.concurrent.CountDownLatch inRequest = new java.util.concurrent.CountDownLatch(1), release = new java.util.concurrent.CountDownLatch(1);
     java.util.concurrent.atomic.AtomicInteger sent = new java.util.concurrent.atomic.AtomicInteger();

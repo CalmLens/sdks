@@ -590,6 +590,24 @@ final class MockServerClientTest extends TestCase
         self::assertCount(1, $mock->assets);
     }
 
+    public function testEveryWriteHonoursAnIdempotencyKeyAsTheApiDoes(): void
+    {
+        $mock = new MockServerClient();
+        $folders = $mock->client()->folders;
+        $first = $folders->create(['name' => 'Uploads'], ['idempotencyKey' => 'folder-1']);
+        $again = $folders->create(['name' => 'Uploads'], ['idempotencyKey' => 'folder-1']);
+        // The repeat replays the first response: no second folder.
+        self::assertSame($first->id, $again->id);
+        self::assertSame('true', $again->getLastResponse()?->header('Idempotent-Replayed'));
+        self::assertCount(1, $folders->list()['items']);
+        // The same key on a different request is refused.
+        self::assertSame(ErrorCodes::IDEMPOTENCY_KEY_REUSED, self::code(fn () => $folders->create(['name' => 'Other'], ['idempotencyKey' => 'folder-1'])));
+        // A repeated keyed delete replays its success instead of failing as not found.
+        $folders->delete(['folderId' => $first->id], ['idempotencyKey' => 'delete-1']);
+        $folders->delete(['folderId' => $first->id], ['idempotencyKey' => 'delete-1']);
+        self::assertSame(ErrorCodes::FOLDER_NOT_FOUND, self::code(fn () => $folders->delete(['folderId' => $first->id])));
+    }
+
     public function testTheMockStoresPlainTextSentAsJson(): void
     {
         $mock = new MockServerClient(moderate: fn (MockModerationInput $input) => $input->content->bytes === 'hello there' ? 'blocked' : 'allowed');
