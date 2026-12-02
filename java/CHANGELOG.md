@@ -1,5 +1,15 @@
 # @calmlens/sdk-java
 
+## 0.38.0
+
+### Minor Changes
+
+- b3fc268: Every write honours an idempotency key: the Java and PHP mocks now replay a keyed request's first response, marked `Idempotent-Replayed`, for every POST, PUT, PATCH and DELETE, and refuse the same key on a different request with `idempotency/key-reused`, as CalmLens does; before, only uploads, decisions, review requests and hash list entries did. A write with a key is retried like a read. `ensureLenses` sends each of several requests with its own key, `<key>:chunk-<n>`, so its key can be at most 240 characters when it sends more than 100 new lenses.
+
+### Patch Changes
+
+- b3fc268: Java drops the unused `OffPlatformLinks` model and `OffPlatformLinksParams` params, which no method took or returned. PHP adds `ServerClient::DEFAULT_CONNECT_TIMEOUT`, and its `UploadPart` type no longer requires `type`, which only an upload's first part sends.
+
 ## 0.37.1
 
 ### Patch Changes
