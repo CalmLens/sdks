@@ -1641,7 +1641,7 @@ impl Backend {
                 .trim_matches([' ', '\t', '\r', '\n'])
         });
         // Like the API, raw uploads are compared by query, content type and length, not bytes,
-        // and an upload form by its options and file length too, but not its boundary.
+        // and an upload form by its options and query (which declares its size), not its body.
         let form = (!header(headers, "x-calmlens-upload").is_empty()
             && !url.path().ends_with("/part"))
         .then(|| read_upload_form(content_type, raw).ok())
@@ -1655,13 +1655,24 @@ impl Backend {
             } else {
                 content_type
             },
-            form.as_ref().map_or(raw.len(), |form| form.file.len()),
+            if form.is_some() { 0 } else { raw.len() },
             match &form {
                 Some(form) => form.options.as_str().into(),
                 None if is_json => String::from_utf8_lossy(raw),
                 None => "".into(),
             }
         );
+        // A first part's replay-only check sends the original options with an empty file: it
+        // reads the asset that key started, as it is now, and never starts an upload.
+        let replay_only = header(headers, "idempotency-replay-only") == "true";
+        if replay_only
+            && (raw_key.is_none()
+                || header(headers, "x-calmlens-upload") != "part"
+                || form.is_none()
+                || query.get("partNumber").map(String::as_str) != Some("1"))
+        {
+            return Ok(invalid("A replay-only check must be an upload's first part").response());
+        }
         if raw_key.is_some() {
             if !valid_idempotency_key(key) {
                 return Ok(
@@ -1676,8 +1687,21 @@ impl Backend {
                     )
                     .response());
                 }
+                if replay_only {
+                    let id = serde_json::from_slice::<Value>(&response.body)
+                        .ok()
+                        .and_then(|saved| saved["id"].as_str().map(str::to_owned));
+                    return Ok(match id.and_then(|id| self.storage.assets.get(&id)) {
+                        Some(asset) => MockResponse::json(200, self.publish(asset.clone()))
+                            .header("idempotent-replayed", "true"),
+                        None => MockResponse::new(204),
+                    });
+                }
                 return Ok(response.clone().header("idempotent-replayed", "true"));
             }
+        }
+        if replay_only {
+            return Ok(MockResponse::new(204));
         }
         // Raw uploads carry their content's own type, which may be JSON: only other requests
         // have a JSON body.

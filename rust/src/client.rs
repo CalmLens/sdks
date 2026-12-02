@@ -940,24 +940,16 @@ impl ServerClient {
     /// An upload's response, which must be an asset with an ID.
     async fn call_upload(&self, request: Prepared) -> Result<Asset> {
         let (status, headers, body, key) = self.send_keyed(request).await?;
-        let value: serde_json::Value = decode(status, &headers, &body)?;
-        if value["id"].as_str().is_none_or(|id| id.is_empty()) {
-            return Err(Error::new(
-                ErrorCode::InvalidResponse,
-                "Expected an uploaded asset response",
-            )
-            .with_http_status(status));
+        uploaded_asset(status, &headers, &body, key)
+    }
+
+    /// A resume check's response: the asset its key started, or `None` (`204`) when none did.
+    async fn call_replay_only(&self, request: Prepared) -> Result<Option<Asset>> {
+        let (status, headers, body, key) = self.send_keyed(request).await?;
+        if status == 204 {
+            return Ok(None);
         }
-        let mut asset: Asset = serde_json::from_value(value).map_err(|cause| {
-            Error::new(
-                ErrorCode::InvalidResponse,
-                format!("Invalid asset response: {cause}"),
-            )
-            .with_http_status(status)
-            .with_source(cause)
-        })?;
-        asset.set_last_response(crate::transport::last_response(status, &headers, key));
-        Ok(asset)
+        uploaded_asset(status, &headers, &body, key).map(Some)
     }
 
     /// Uploads an asset, reporting its attempts under `operation`: `assets.create`,
@@ -981,11 +973,13 @@ impl ServerClient {
                 "Supply exactly one of content, part, or url; isFinal belongs in part",
             ));
         }
-        let idempotency_key = options
+        let explicit_key = options
             .idempotency_key
             .clone()
-            .or_else(|| self.call_idempotency_key())
-            .unwrap_or_else(uuid);
+            .or_else(|| self.call_idempotency_key());
+        // Only a key the caller chose can have started an upload an earlier call can resume.
+        let resumes = explicit_key.is_some();
+        let idempotency_key = explicit_key.unwrap_or_else(uuid);
         // The asset's fields go in the body (the JSON body, or an upload form's options part),
         // never the query, which proxies and servers log. Null and unset values are left out.
         let fields = serde_json::to_value(UploadFields {
@@ -1142,7 +1136,7 @@ impl ServerClient {
                     (query, &fields),
                     &content.mime_type,
                     (source, total),
-                    idempotency_key,
+                    (idempotency_key, resumes),
                 )
                 .await;
         }
@@ -1274,17 +1268,18 @@ impl ServerClient {
 
     /// Uploads `bytes` as a multipart upload in `part_size_bytes` parts and returns the final
     /// part's asset. The first part goes as an upload form with the upload's `fields` and the
-    /// transport values in `query`; part `n` after it
-    /// carries the key `<key>:part-<n>`, so each is retried safely and repeating the call with
-    /// the same key replays the parts the API already has and sends the rest. A part the API
-    /// already has is skipped, and a final part that finds the upload completed reads it back.
+    /// transport values in `query`; part `n` after it carries the key `<key>:part-<n>`, so each
+    /// is retried safely. With `resumes` (the caller chose the key), it first asks which parts an
+    /// earlier call with that key stored, with the first part's options and an empty file
+    /// (`Idempotency-Replay-Only`), and sends only the missing parts. A part the API already has
+    /// is skipped, and a final part that finds the upload completed reads it back.
     async fn submit_in_parts(
         &self,
         operation: &'static str,
         (mut query, fields): (Query, &serde_json::Map<String, serde_json::Value>),
         mime_type: &str,
         (source, total): (PartSource, u64),
-        key: String,
+        (key, resumes): (String, bool),
     ) -> Result<Asset> {
         let part_size = self.inner.config.part_size_bytes;
         let count = u32::try_from(total.div_ceil(part_size))
@@ -1294,28 +1289,48 @@ impl ServerClient {
             let end = (u64::from(number) * part_size).min(total);
             source.read(start, (end - start) as usize)
         };
-        let first = piece(1).await?;
         query.push("contentType", mime_type);
-        query.push("sizeInBytes", first.len());
+        query.push("sizeInBytes", part_size.min(total));
         query.push("partNumber", 1);
         query.push("isFinal", false);
         query.push("totalSizeInBytes", total);
-        let (form_type, body) = upload_form(fields, mime_type, RequestBody::Bytes(first))?;
-        let mut request = self
-            .prepare_for(
-                operation,
-                Method::POST,
-                &self.project_path("assets")?,
-                &query.0,
-            )?
-            .header("content-type", &form_type)?
-            .header("x-calmlens-upload", "part")?
-            .header("idempotency-key", &key)?;
-        request.body = body;
-        request.deadline = Deadline::Upload;
-        let mut asset = self.call_upload(request).await?;
+        let first_part = |file: Bytes| -> Result<Prepared> {
+            let (form_type, body) = upload_form(fields, mime_type, RequestBody::Bytes(file))?;
+            let mut request = self
+                .prepare_for(
+                    operation,
+                    Method::POST,
+                    &self.project_path("assets")?,
+                    &query.0,
+                )?
+                .header("content-type", &form_type)?
+                .header("x-calmlens-upload", "part")?
+                .header("idempotency-key", &key)?;
+            request.body = body;
+            request.deadline = Deadline::Upload;
+            Ok(request)
+        };
+        // The check declares the first part's size but sends none of its bytes.
+        let existing = if resumes {
+            let check = first_part(Bytes::new())?.header("idempotency-replay-only", "true")?;
+            self.call_replay_only(check).await?
+        } else {
+            None
+        };
+        let resumed = existing.is_some();
+        let mut asset = match existing {
+            Some(asset) => asset,
+            None => self.call_upload(first_part(piece(1).await?)?).await?,
+        };
+        if resumed && asset.upload.status == AssetUploadStatus::Completed {
+            return Ok(asset);
+        }
         let path = format!("/assets/{}/part", id(&asset.id)?);
-        let mut number = 2;
+        // Part 1 is stored by now: carry on after the last part the API has.
+        let mut number = match asset.upload.parts_received {
+            Some(received) if (2..count).contains(&received) => received + 1,
+            _ => 2,
+        };
         while number <= count {
             let is_final = number == count;
             let part = piece(number).await?;
@@ -1411,6 +1426,33 @@ impl ServerClient {
         )?)
         .await
     }
+}
+
+/// An upload's response, which must be an asset with an ID.
+fn uploaded_asset(
+    status: u16,
+    headers: &HeaderMap,
+    body: &[u8],
+    key: Option<String>,
+) -> Result<Asset> {
+    let value: serde_json::Value = decode(status, headers, body)?;
+    if value["id"].as_str().is_none_or(|id| id.is_empty()) {
+        return Err(Error::new(
+            ErrorCode::InvalidResponse,
+            "Expected an uploaded asset response",
+        )
+        .with_http_status(status));
+    }
+    let mut asset: Asset = serde_json::from_value(value).map_err(|cause| {
+        Error::new(
+            ErrorCode::InvalidResponse,
+            format!("Invalid asset response: {cause}"),
+        )
+        .with_http_status(status)
+        .with_source(cause)
+    })?;
+    asset.set_last_response(crate::transport::last_response(status, headers, key));
+    Ok(asset)
 }
 
 /// Content an upload in parts reads each part from, so a part can be sent again.

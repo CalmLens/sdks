@@ -20,18 +20,46 @@ fn stored(mock: &MockServerClient, asset_id: &str) -> Vec<u8> {
     mock.with_storage(|storage| storage.content[asset_id].bytes())
 }
 
-fn keys(mock: &MockServerClient) -> Vec<String> {
+/// The requests that sent content, without resume checks (`Idempotency-Replay-Only`).
+fn sent(mock: &MockServerClient) -> Vec<Request> {
     mock.requests()
+        .into_iter()
+        .filter(|request| request.header("idempotency-replay-only").is_none())
+        .collect()
+}
+
+fn keys(mock: &MockServerClient) -> Vec<String> {
+    sent(mock)
         .iter()
         .map(|request| request.header("idempotency-key").unwrap_or("").to_owned())
         .collect()
 }
 
 fn params(mock: &MockServerClient, name: &str) -> Vec<Option<String>> {
-    mock.requests()
+    sent(mock)
         .iter()
         .map(|request| request.query_param(name).map(str::to_owned))
         .collect()
+}
+
+/// The file part of an upload form `request` sent.
+fn upload_form_file(request: &Request) -> Vec<u8> {
+    let boundary = request
+        .header("content-type")
+        .unwrap()
+        .split("boundary=")
+        .nth(1)
+        .unwrap();
+    let body = &request.body;
+    let start = body
+        .windows(4)
+        .enumerate()
+        .filter(|(_, window)| *window == b"\r\n\r\n")
+        .map(|(index, _)| index + 4)
+        .nth(1)
+        .unwrap();
+    let end = body.len() - format!("\r\n--{boundary}--\r\n").len();
+    body[start..end].to_vec()
 }
 
 fn uploading(parts: u32) -> Asset {
@@ -78,7 +106,7 @@ async fn content_over_the_part_size_is_split_and_joined_in_order() {
         .unwrap();
     assert_eq!(asset.upload.status, "completed");
     assert_eq!(stored(&mock, &asset.id), file);
-    let paths: Vec<String> = mock.requests().iter().map(|r| r.path.clone()).collect();
+    let paths: Vec<String> = sent(&mock).iter().map(|r| r.path.clone()).collect();
     let part_path = format!("/assets/{}/part", asset.id);
     assert_eq!(
         paths,
@@ -118,7 +146,7 @@ async fn a_file_over_the_part_size_is_read_part_by_part() {
         .await
         .unwrap();
     std::fs::remove_file(&path).unwrap();
-    assert_eq!(mock.requests().len(), 2);
+    assert_eq!(sent(&mock).len(), 2);
     assert_eq!(stored(&mock, &asset.id), file);
 }
 
@@ -151,22 +179,88 @@ async fn a_failed_part_resumes_with_the_same_key() {
     .unwrap();
     let error = mock.assets().classify(options()).await.unwrap_err();
     assert_eq!(error.code(), &ErrorCode::TransportError);
+    let before = mock.requests().len();
     let finished = mock.assets().classify(options()).await.unwrap();
     assert_eq!(finished.upload.status, "completed");
     assert_eq!(stored(&mock, &finished.id), file);
     let page = mock.assets().list(ListAssets::default()).await.unwrap();
     assert_eq!(page.items.len(), 1);
     assert_eq!(*moderated.lock().unwrap(), [12 * MIB]);
-    // The second call replays part 1 and sends parts 2 and 3 with their own keys.
+    // The second call asks what upload-2 stored, with an empty file, then sends parts 2 and 3:
+    // part 1 isn't sent again.
+    let resumed = &mock.requests()[before..];
+    let check = &resumed[0];
+    assert_eq!(check.header("idempotency-replay-only"), Some("true"));
+    assert_eq!(check.header("idempotency-key"), Some("upload-2"));
+    assert_eq!(check.response_status, Some(200));
     assert_eq!(
-        keys(&mock)[2..5],
-        ["upload-2", "upload-2:part-2", "upload-2:part-3"]
+        upload_form_file(check),
+        Vec::<u8>::new(),
+        "the check sent first-part bytes"
     );
+    let parts: Vec<_> = resumed[1..]
+        .iter()
+        .filter(|request| request.method == "POST")
+        .map(|request| request.header("idempotency-key").unwrap_or(""))
+        .collect();
+    assert_eq!(parts, ["upload-2:part-2", "upload-2:part-3"]);
+}
+
+#[tokio::test]
+async fn a_repeated_call_with_the_same_key_sends_only_the_missing_parts() {
+    let mock = scripted(5 * MIB as u64);
+    mock.enqueue(200, uploading(2));
+    mock.enqueue(200, uploading(3));
+    mock.enqueue(200, completed());
+    let file = file_of(16 * MIB);
+    let asset = mock
+        .assets()
+        .create(kept(
+            "report.pdf",
+            Content::bytes(file.clone(), "application/pdf"),
+            "upload-4",
+        ))
+        .await
+        .unwrap();
+    assert_eq!(asset.upload.status, "completed");
+    let requests = mock.requests();
+    // The check declares the first part with its options but sends none of its bytes.
+    assert_eq!(requests[0].header("idempotency-replay-only"), Some("true"));
+    assert_eq!(
+        requests[0].query_param("sizeInBytes"),
+        Some((5 * MIB).to_string().as_str())
+    );
+    assert_eq!(upload_form_file(&requests[0]), Vec::<u8>::new());
+    assert_eq!(keys(&mock), ["upload-4:part-3", "upload-4:part-4"]);
+    let bodies: Vec<u8> = requests[1..]
+        .iter()
+        .flat_map(|request| request.body.clone())
+        .collect();
+    assert_eq!(bodies, file[10 * MIB..]);
+}
+
+#[tokio::test]
+async fn a_repeated_call_whose_upload_completed_sends_no_part() {
+    let mock = scripted(calmlens::DEFAULT_PART_SIZE_BYTES);
+    mock.enqueue(200, completed());
+    let asset = mock
+        .assets()
+        .create(kept(
+            "clip.mp4",
+            Content::bytes(file_of(9 * MIB), "video/mp4"),
+            "upload-5",
+        ))
+        .await
+        .unwrap();
+    assert_eq!(asset.upload.status, "completed");
+    assert_eq!(mock.requests().len(), 1);
 }
 
 #[tokio::test]
 async fn a_part_the_api_already_has_is_skipped() {
     let mock = scripted(5 * MIB as u64);
+    // No earlier upload has the key.
+    mock.enqueue_response(MockResponse::new(204));
     mock.enqueue(200, uploading(1));
     mock.enqueue(200, uploading(2));
     mock.enqueue_response(MockResponse::json(
@@ -203,7 +297,7 @@ async fn a_part_the_api_already_has_is_skipped() {
             "upload-3:part-4"
         ]
     );
-    assert_eq!(mock.requests()[3].body, file[15 * MIB..]);
+    assert_eq!(sent(&mock)[3].body, file[15 * MIB..]);
 }
 
 #[tokio::test]
@@ -306,6 +400,7 @@ async fn a_split_upload_refuses_a_long_key_and_an_image_over_20_mib_before_sendi
     assert_eq!(huge.details().get("limitBytes"), Some(&json!(20 * MIB)));
     assert!(mock.requests().is_empty());
     // A 240-character key fits, and an image up to 20 MiB goes in parts.
+    mock.enqueue_response(MockResponse::new(204));
     mock.enqueue(200, uploading(1));
     mock.enqueue(200, uploading(2));
     mock.enqueue(200, completed());
@@ -317,7 +412,7 @@ async fn a_split_upload_refuses_a_long_key_and_an_image_over_20_mib_before_sendi
         ))
         .await
         .unwrap();
-    assert_eq!(mock.requests().len(), 3);
+    assert_eq!(sent(&mock).len(), 3);
 }
 
 #[tokio::test]
