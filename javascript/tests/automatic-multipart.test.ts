@@ -16,6 +16,8 @@ interface Sent {
   body: Uint8Array;
   /** An upload form's options, for the request that starts an upload. */
   options?: unknown;
+  /** Whether it only asks what an earlier upload with its key stored (`Idempotency-Replay-Only`). */
+  replayOnly: boolean;
 }
 
 /** Distinct bytes, so a part sent at the wrong offset shows. */
@@ -30,8 +32,14 @@ const asset = (id: string, status: "uploading" | "completed", partsReceived: num
 const apiError = (code: string, status: number, details: Record<string, unknown> = {}) =>
   Response.json({ code, message: code, requestId: "req", details }, { status });
 
-/** A fetch that records each request and answers with `respond(request, index)`. */
-const scripted = (respond: (sent: Sent, index: number) => Response | Promise<Response>) => {
+/**
+ * A fetch that records each request and answers with `respond(request, index)`. Unless
+ * `replayOnly` answers them, resume checks find no earlier upload and aren't recorded.
+ */
+const scripted = (
+  respond: (sent: Sent, index: number) => Response | Promise<Response>,
+  replayOnly?: (sent: Sent) => Response,
+) => {
   const sent: Sent[] = [];
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -42,14 +50,16 @@ const scripted = (respond: (sent: Sent, index: number) => Response | Promise<Res
       key: headers.get("idempotency-key"),
       authorization: headers.get("authorization"),
       body: new Uint8Array(await new Response(init?.body).arrayBuffer()),
+      replayOnly: headers.get("idempotency-replay-only") === "true",
     };
     if (headers.get("content-type")?.startsWith("multipart/form-data")) {
       const form = readUploadForm(request.body, headers.get("content-type"));
       request.body = form.file.bytes;
       request.options = form.options;
     }
+    if (request.replayOnly && !replayOnly) return new Response(null, { status: 204 });
     sent.push(request);
-    return respond(request, sent.length - 1);
+    return request.replayOnly ? replayOnly!(request) : respond(request, sent.length - 1);
   }) as typeof fetch;
   return { sent, fetch };
 };
@@ -162,6 +172,52 @@ describe("automatic multipart uploads", () => {
     expect(sent[4]!.query.get("isFinal")).toBe("true");
   });
 
+  test("a repeated call with the same key asks what the API has and sends only the missing parts", async () => {
+    const { sent, fetch } = scripted(uploadResponse, () =>
+      Response.json(asset("asset-1", "uploading", 2)),
+    );
+    const client = new CalmLensServerClient({
+      apiKey: "key",
+      projectId,
+      fetch,
+      partSizeBytes: 5 * MiB,
+    });
+    const file = fileOf(16 * MiB);
+    const result = await client.assets.create({
+      name: "report.pdf",
+      content: { uint8Array: file, type: "application/pdf" },
+      idempotencyKey: "upload-4",
+    });
+    expect(result.upload.status).toBe("completed");
+    // The check carries the first part's options and declared size, but none of its bytes.
+    expect(sent[0]).toMatchObject({
+      replayOnly: true,
+      key: "upload-4",
+      options: { name: "report.pdf" },
+      body: new Uint8Array(0),
+    });
+    expect(sent[0]!.query.get("partNumber")).toBe("1");
+    expect(sent[0]!.query.get("sizeInBytes")).toBe(String(5 * MiB));
+    expect(sent.slice(1).map(({ key }) => key)).toEqual(["upload-4:part-3", "upload-4:part-4"]);
+    expect(Buffer.concat(sent.slice(1).map(({ body }) => body))).toEqual(
+      Buffer.from(file.subarray(10 * MiB)),
+    );
+  });
+
+  test("a repeated call whose upload completed sends no part", async () => {
+    const { sent, fetch } = scripted(uploadResponse, () =>
+      Response.json(asset("asset-1", "completed", null)),
+    );
+    const client = new CalmLensServerClient({ apiKey: "key", projectId, fetch });
+    const result = await client.assets.create({
+      name: "clip.mp4",
+      content: { uint8Array: fileOf(9 * MiB), type: "video/mp4" },
+      idempotencyKey: "upload-5",
+    });
+    expect(result.id).toBe("asset-1");
+    expect(sent.map(({ replayOnly }) => replayOnly)).toEqual([true]);
+  });
+
   test("a final part that finds the upload completed reads the asset back", async () => {
     const { sent, fetch } = scripted((request) =>
       request.path.endsWith("/part")
@@ -255,8 +311,23 @@ describe("automatic multipart uploads", () => {
     await expect(client.assets.classify(options)).rejects.toMatchObject({
       code: "sdk/transport-error",
     });
+    const before = client.calls.length;
     const finished = await client.assets.classify(options);
     expect(finished.upload.status).toBe("completed");
+    // The resume asks with an empty file, then sends parts 2 and 3: part 1 isn't sent again.
+    const resumed = client.calls.slice(before);
+    expect(
+      resumed.map(({ headers, query }) => [
+        headers["idempotency-replay-only"] ?? null,
+        query.partNumber,
+      ]),
+    ).toEqual([
+      ["true", "1"],
+      [null, "2"],
+      [null, "3"],
+    ]);
+    expect((resumed[0]!.body as { file: Uint8Array }).file.byteLength).toBe(0);
+    expect(resumed[0]!.status).toBe(200);
     expect(finished.content.sizeInBytes).toBe(12 * MiB);
     expect((await client.assets.list()).items.map(({ id }) => id)).toEqual([finished.id]);
     expect(moderated).toEqual([12 * MiB]);

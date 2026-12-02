@@ -774,9 +774,11 @@ export class CalmLensConnection {
   /**
    * Uploads content larger than `partSizeBytes` in parts: the first to `uploadsPath` with the
    * upload's fields, the rest to `partPath(assetId)`. Each part carries its own Idempotency-Key
-   * (`<key>:part-<n>`), so it is retried safely and a repeated call with the same key resumes the
-   * upload. A part the API already has is skipped, and a final part that finds the upload already
-   * completed reads it back with `retrieve`.
+   * (`<key>:part-<n>`), so it is retried safely. With `resumes`, a repeated call with the same
+   * explicit key resumes the upload: it first asks which parts the API has, with the first part's
+   * options and an empty file (`Idempotency-Replay-Only`), and sends only the missing parts. A
+   * part the API already has is skipped, and a final part that finds the upload already completed
+   * reads it back with `retrieve`.
    */
   async submitInParts(
     uploadsPath: string,
@@ -786,11 +788,17 @@ export class CalmLensConnection {
       authHeaders = {},
       partPath,
       onStarted,
+      resumes = false,
       retrieve,
     }: {
       authHeaders?: Record<string, string>;
       partPath: (assetId: string) => string;
       onStarted?: (assetId: string) => void;
+      /**
+       * Whether a key the caller chose can find an upload an earlier call started: true for API
+       * keys. A preset upload's keys belong to its new upload token, so none can.
+       */
+      resumes?: boolean;
       /** Reads the asset back with `read`, this call's connection for a plain read. */
       retrieve: (assetId: string, read: CalmLensConnection) => Promise<unknown>;
     },
@@ -799,26 +807,49 @@ export class CalmLensConnection {
     const source = getSplittableContent(content)!;
     const partSize = this.partSizeBytes;
     const count = Math.ceil(source.size / partSize);
-    const key = idempotencyKey ?? this.call.idempotencyKey ?? newIdempotencyKey();
+    const explicitKey = idempotencyKey ?? this.call.idempotencyKey;
+    const key = explicitKey ?? newIdempotencyKey();
     const part = (partNumber: number) =>
       source.slice((partNumber - 1) * partSize, Math.min(partNumber * partSize, source.size));
-    const first = (await this.submitUpload(
-      uploadsPath,
-      {
-        ...fields,
-        part: { ...part(1), type: content.type, partNumber: 1, isFinal: false },
-        totalSizeInBytes: source.size,
-        idempotencyKey: key,
-      } as PreparedSubmitAssetOptions as Exclude<PreparedSubmitAssetOptions, { url: string }>,
-      wait,
-      authHeaders,
-    )) as { id?: unknown };
-    const assetId = expectUploadedAsset(first).id;
+    const sendFirst = (payload: AssetBinaryPayloadInput, headers: Record<string, string>) =>
+      this.submitUpload(
+        uploadsPath,
+        {
+          ...fields,
+          part: {
+            ...payload,
+            type: content.type,
+            sizeInBytes: Math.min(partSize, source.size),
+            partNumber: 1,
+            isFinal: false,
+          },
+          totalSizeInBytes: source.size,
+          idempotencyKey: key,
+        } as PreparedSubmitAssetOptions as Exclude<PreparedSubmitAssetOptions, { url: string }>,
+        wait,
+        headers,
+      );
+    // Only a key the caller chose can have started an upload already; a 204 means none did.
+    const existing =
+      resumes && explicitKey
+        ? await sendFirst(
+            { uint8Array: new Uint8Array(0) },
+            { ...authHeaders, "Idempotency-Replay-Only": "true" },
+          )
+        : undefined;
+    const first = existing ?? (await sendFirst(part(1), authHeaders));
+    const uploaded = expectUploadedAsset(first);
+    const assetId = uploaded.id;
     onStarted?.(assetId);
+    if (existing && uploaded.upload.status === "completed") return first;
     // The call's extraBody went with the first part's fields; later parts' bodies are their bytes.
     const laterParts = this.withCall({ extraBody: undefined });
     let result: unknown = first;
-    for (let partNumber = 2; partNumber <= count; ) {
+    // Part 1 is always stored by now: carry on after the last part the API has.
+    const received = uploaded.upload.partsReceived;
+    const nextPart =
+      typeof received === "number" && received >= 2 && received < count ? received + 1 : 2;
+    for (let partNumber = nextPart; partNumber <= count; ) {
       const isFinal = partNumber === count;
       try {
         result = await laterParts.uploadPart(

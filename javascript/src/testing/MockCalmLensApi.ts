@@ -1498,7 +1498,7 @@ export class MockCalmLensApi {
         ? headers.get("idempotency-key")?.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "")
         : undefined;
     // Like the API, raw uploads are told apart by their query, type and length, not their bytes,
-    // and an upload form by its options too, but not its boundary.
+    // and an upload form by its options and query (which declares its size), not its body.
     const upload = headers.get("x-calmlens-upload");
     const contentType = headers.get("content-type");
     const isForm = !!upload && /^multipart\/form-data\b/i.test(contentType ?? "");
@@ -1516,9 +1516,22 @@ export class MockCalmLensApi {
       [...request.query].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
       isForm ? "multipart/form-data" : contentType,
       upload,
-      upload ? request.bytes.byteLength : new TextDecoder().decode(request.bytes),
+      isForm ? null : upload ? request.bytes.byteLength : new TextDecoder().decode(request.bytes),
       formOptions ?? null,
     ]);
+    // A first part's replay-only check sends the original options with an empty file: it reads
+    // the asset that key started, as it is now, and never starts an upload.
+    const replayOnly = headers.get("idempotency-replay-only") === "true";
+    if (
+      replayOnly &&
+      (key === undefined ||
+        upload !== "part" ||
+        !isForm ||
+        request.segments.at(-1) === "part" ||
+        request.query.get("partNumber") !== "1")
+    ) {
+      return this.failureResponse(fail(API_ERROR_CODES.INVALID_REQUEST), url);
+    }
     if (key !== undefined) {
       if (!isValidIdempotencyKey(key)) {
         return this.failureResponse(fail(API_ERROR_CODES.INVALID_IDEMPOTENCY_KEY), url);
@@ -1528,12 +1541,22 @@ export class MockCalmLensApi {
         if (saved.fingerprint !== fingerprint) {
           return this.failureResponse(fail(API_ERROR_CODES.IDEMPOTENCY_KEY_REUSED), url);
         }
+        if (replayOnly) {
+          const { id } = JSON.parse(saved.body) as { id: string };
+          const asset = await this.databaseStorage.getAsset(id);
+          if (!asset) return this.response(204, null, url, {});
+          return this.response(200, JSON.stringify(asset, this.publishAssets), url, {
+            "Content-Type": "application/json",
+            "Idempotent-Replayed": "true",
+          });
+        }
         return this.response(saved.status, saved.body, url, {
           "Content-Type": "application/json",
           "Idempotent-Replayed": "true",
         });
       }
     }
+    if (replayOnly) return this.response(204, null, url, {});
     let answer: Answer;
     try {
       answer = await this.route(request, session);

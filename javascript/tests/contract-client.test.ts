@@ -383,6 +383,11 @@ describe("scripted client cases", () => {
       const received: { url: URL; headers: Headers; body: Uint8Array; method: string }[] = [];
       const abort = new AbortController();
       const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        // The fixtures describe the upload itself, which starts fresh: a resume check finds no
+        // earlier upload. automatic-multipart.test.ts covers the check and what it finds.
+        if (new Headers(init?.headers).get("idempotency-replay-only") === "true") {
+          return new Response(null, { status: 204 });
+        }
         received.push({
           url: new URL(String(input)),
           method: init?.method ?? "GET",
