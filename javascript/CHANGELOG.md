@@ -1,3 +1,9 @@
+## 0.36.0
+
+### Patch Changes
+
+- f94ea36: `createMockApiKey` throws `sdk/invalid-argument`, naming the grant, for a grant the API doesn't accept, such as an unknown action. `MockCalmLensServerClient` and `MockCalmLensAppClient` keep `maxRetries` at 0 when it is passed as `undefined`.
+
 ## 0.35.0
 
 No changes in this release.
