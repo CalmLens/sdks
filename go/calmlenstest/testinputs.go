@@ -241,8 +241,8 @@ func validateTestInput(input TestInput) error {
 			withAction++
 		}
 		for i, qualifier := range instance.Qualifiers {
-			if !slices.Contains(qualifiers, qualifier) || slices.Contains(instance.Qualifiers[:i], qualifier) {
-				return invalidTestInput("Choose unique %s qualifiers; input-type qualifiers are automatic, not %q", instance.Category, qualifier)
+			if err := checkTestQualifier(instance.Category, qualifier, qualifiers, instance.Qualifiers[:i]); err != nil {
+				return err
 			}
 		}
 	}
@@ -344,6 +344,28 @@ func testInputTag(key, message string) string {
 	mac := hmac.New(sha256.New, []byte(key))
 	mac.Write([]byte(message))
 	return hex.EncodeToString(mac.Sum(nil))[:32]
+}
+
+// checkTestQualifier refuses a qualifier of the category that the input type sets, one that isn't among the
+// category's allowed qualifiers, or one already listed in earlier. Its details' reason is
+// input-type-qualifier, unknown-qualifier (with the allowed list) or repeated-qualifier.
+func checkTestQualifier(category, qualifier string, allowed, earlier []string) error {
+	fail := func(reason, message string) error {
+		details := calmlens.JSON{"category": category, "qualifier": qualifier, "reason": reason}
+		if reason == "unknown-qualifier" {
+			details["allowed"] = allowed
+		}
+		return &calmlens.Error{Code: calmlens.CodeSDKInvalidArgument, Message: message, Details: details}
+	}
+	switch {
+	case slices.Contains(inputQualifiers, qualifier) && slices.Contains(mockQualifiers[category], qualifier):
+		return fail("input-type-qualifier", fmt.Sprintf("%q is set automatically by the input type; leave it out", qualifier))
+	case !slices.Contains(allowed, qualifier):
+		return fail("unknown-qualifier", fmt.Sprintf("Unknown %s qualifier %q; choose from %s", category, qualifier, strings.Join(allowed, ", ")))
+	case slices.Contains(earlier, qualifier):
+		return fail("repeated-qualifier", fmt.Sprintf("%s qualifier %q is repeated", category, qualifier))
+	}
+	return nil
 }
 
 func invalidTestInput(format string, args ...any) error {

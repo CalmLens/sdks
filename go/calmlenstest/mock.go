@@ -1936,6 +1936,10 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		text := asJSON(body[field])
 		plainText, isText := text["plainText"].(string)
 		textType, isType := text["type"].(string)
+		if !multipart && text["type"] == nil {
+			// The API defaults content's type to text/plain; a part needs one.
+			textType, isType = "text/plain", true
+		}
 		if !isText || !isType {
 			return nil, validation("validation/invalid-type", field)
 		}

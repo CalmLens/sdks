@@ -1041,7 +1041,8 @@ impl fmt::Debug for Payload {
 /// Upload content (`content`) or a multipart part (`part`): a concrete MIME type and the bytes.
 #[derive(Debug, Default)]
 pub struct Content {
-    /// The file's MIME type, such as `image/png` (`type` on the wire). A multipart part sent
+    /// The file's MIME type, such as `image/png` (`type` on the wire). Text content
+    /// ([`Payload::Text`], not a part) left empty is `text/plain`, and a multipart part sent
     /// with [`AssetsClient::upload_part`](crate::AssetsClient::upload_part) may leave it empty.
     pub mime_type: String,
     /// The bytes.

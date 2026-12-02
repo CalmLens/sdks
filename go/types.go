@@ -1116,6 +1116,8 @@ type AssetTimelinePage struct {
 }
 
 // Content accepts exactly one representation. Use pointer strings to distinguish empty text/base64.
+// Type is the MIME type or file extension; PlainText content without one is text/plain, and
+// every other representation, and a multipart Part, needs one.
 // Data is streamed without buffering; supply SizeInBytes for multipart streams. A Data
 // reader that implements io.Seeker (such as *os.File) can be rewound, so the upload can be
 // retried; other readers are sent once.

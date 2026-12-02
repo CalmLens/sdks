@@ -2837,9 +2837,12 @@ impl Backend {
                 }
                 Some(text) => {
                     let field = if multipart { "part" } else { "content" };
-                    let (Some(plain_text), Some(kind)) =
-                        (text["plainText"].as_str(), text["type"].as_str())
-                    else {
+                    // The API defaults content's type to text/plain; a part needs one.
+                    let kind = match &text["type"] {
+                        Value::Null if !multipart => Some("text/plain"),
+                        kind => kind.as_str(),
+                    };
+                    let (Some(plain_text), Some(kind)) = (text["plainText"].as_str(), kind) else {
                         return Err(validation("invalid-type", field));
                     };
                     mime = kind.to_owned();

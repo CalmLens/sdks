@@ -258,6 +258,28 @@ class TestInputsTest {
     });
   }
 
+  /** Each kind of qualifier mistake has its own reason, and an unknown one lists the allowed qualifiers. */
+  @Test
+  void qualifierMistakesHaveDistinctReasons() {
+    record Mistake(String category, List<String> qualifiers, String reason) {}
+    for (Mistake m : List.of(
+        new Mistake("harassment", List.of("harassment-insult"), "unknown-qualifier"),
+        new Mistake("violence", List.of("harassment-abuse"), "unknown-qualifier"),
+        new Mistake("harassment", List.of("sexual-text"), "unknown-qualifier"),
+        new Mistake("sexual", List.of("sexual-text"), "input-type-qualifier"),
+        new Mistake("harassment", List.of("harassment-abuse", "harassment-abuse"), "repeated-qualifier"))) {
+      TestInput input = new TestInput(null, null, List.of(new TestInput.Instance(m.category(), null, null, m.qualifiers())), null);
+      CalmLensException error = assertThrows(CalmLensException.class, () -> TestInputs.generateTestTextCode(input, "0123456789abcdef0123456789abcdef"));
+      assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, error.getCode(), m.toString());
+      Map<String, Object> expected = new LinkedHashMap<>();
+      expected.put("category", m.category());
+      expected.put("qualifier", m.qualifiers().get(m.qualifiers().size() - 1));
+      expected.put("reason", m.reason());
+      if (m.reason().equals("unknown-qualifier")) expected.put("allowed", TestInputs.QUALIFIERS.get(m.category()));
+      assertEquals(expected, error.getDetails(), m.toString());
+    }
+  }
+
   @Test
   void scoresPrintAsJavaScriptNumbers() {
     Map<Double, String> expected = new LinkedHashMap<>();

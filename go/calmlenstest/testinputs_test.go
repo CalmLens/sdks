@@ -307,3 +307,35 @@ func TestTestDetectionsNilListsAreSentEmpty(t *testing.T) {
 		t.Errorf("nil lists sign %s, want the empty lists' %s", nilLists, empty)
 	}
 }
+
+// TestTestInputQualifierErrors checks that each kind of qualifier mistake gets its own reason.
+func TestTestInputQualifierErrors(t *testing.T) {
+	const key = "0123456789abcdef0123456789abcdef"
+	for _, c := range []struct {
+		name, category string
+		qualifiers     []string
+		reason, wrong  string
+	}{
+		{"unknown", "harassment", []string{"harassment-insult"}, "unknown-qualifier", "harassment-insult"},
+		{"another category's", "violence", []string{"harassment-abuse"}, "unknown-qualifier", "harassment-abuse"},
+		{"another category's input-type", "harassment", []string{"sexual-text"}, "unknown-qualifier", "sexual-text"},
+		{"input-type", "sexual", []string{"sexual-text"}, "input-type-qualifier", "sexual-text"},
+		{"repeated", "harassment", []string{"harassment-abuse", "harassment-abuse"}, "repeated-qualifier", "harassment-abuse"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			input := TestInput{Instances: []TestInstance{{Category: c.category, Qualifiers: c.qualifiers}}}
+			_, err := GenerateTestTextCode(input, key)
+			var sdkError *calmlens.Error
+			if !errors.As(err, &sdkError) || sdkError.Code != calmlens.CodeSDKInvalidArgument {
+				t.Fatalf("error = %v, want %s", err, calmlens.CodeSDKInvalidArgument)
+			}
+			if sdkError.Details["reason"] != c.reason || sdkError.Details["qualifier"] != c.wrong || sdkError.Details["category"] != c.category {
+				t.Errorf("details = %v, want reason %s for %s %s", sdkError.Details, c.reason, c.category, c.wrong)
+			}
+			allowed, listed := sdkError.Details["allowed"].([]string)
+			if want := testInputQualifiers()[c.category]; (c.reason == "unknown-qualifier") != listed || listed && !reflect.DeepEqual(allowed, want) {
+				t.Errorf("allowed = %v, want %v only for an unknown qualifier", sdkError.Details["allowed"], want)
+			}
+		})
+	}
+}

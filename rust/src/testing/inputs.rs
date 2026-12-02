@@ -695,14 +695,11 @@ fn validate(input: &TestInput) -> Result<()> {
             return fail("Unknown test input action");
         }
         let qualifiers = &instance.qualifiers;
-        if qualifiers.len() > 64
-            || qualifiers.iter().enumerate().any(|(index, qualifier)| {
-                !allowed.contains(&qualifier.as_str())
-                    || INPUT_QUALIFIERS.contains(&qualifier.as_str())
-                    || qualifiers[..index].contains(qualifier)
-            })
-        {
-            return fail("Choose unique content qualifiers from the instance's category");
+        if qualifiers.len() > 64 {
+            return fail("An instance has at most 64 qualifiers");
+        }
+        for (index, qualifier) in qualifiers.iter().enumerate() {
+            check_qualifier(&instance.category, allowed, qualifier, &qualifiers[..index])?;
         }
     }
     let with_action = input
@@ -878,6 +875,53 @@ fn js_number(value: f64) -> String {
     } else {
         format!("{value}")
     }
+}
+
+/// Refuses a qualifier of the category that the input type sets, one the category doesn't
+/// have, or one already listed in `earlier`. The error's details name the `category` and
+/// `qualifier`, and their `reason` is `input-type-qualifier`, `unknown-qualifier` (with the
+/// `allowed` list) or `repeated-qualifier`.
+fn check_qualifier(
+    category: &str,
+    category_qualifiers: &[&str],
+    qualifier: &str,
+    earlier: &[String],
+) -> Result<()> {
+    let allowed: Vec<&str> = category_qualifiers
+        .iter()
+        .copied()
+        .filter(|q| !INPUT_QUALIFIERS.contains(q))
+        .collect();
+    let (reason, message) =
+        if category_qualifiers.contains(&qualifier) && INPUT_QUALIFIERS.contains(&qualifier) {
+            (
+                "input-type-qualifier",
+                format!("\"{qualifier}\" is set automatically by the input type; leave it out"),
+            )
+        } else if !allowed.contains(&qualifier) {
+            (
+                "unknown-qualifier",
+                format!(
+                    "Unknown {category} qualifier \"{qualifier}\"; choose from {}",
+                    allowed.join(", ")
+                ),
+            )
+        } else if earlier.iter().any(|q| q == qualifier) {
+            (
+                "repeated-qualifier",
+                format!("{category} qualifier \"{qualifier}\" is repeated"),
+            )
+        } else {
+            return Ok(());
+        };
+    let mut details = serde_json::Map::new();
+    details.insert("category".into(), category.into());
+    details.insert("qualifier".into(), qualifier.into());
+    details.insert("reason".into(), reason.into());
+    if reason == "unknown-qualifier" {
+        details.insert("allowed".into(), allowed.into());
+    }
+    Err(invalid_argument(&message).with_details(details))
 }
 
 fn invalid_argument(message: &str) -> Error {

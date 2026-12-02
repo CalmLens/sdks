@@ -653,4 +653,16 @@ class StatefulMockTest {
     assertEquals(ErrorCodes.UPLOAD_TOO_LARGE, refused.getCode());
     assertEquals("preset", refused.getDetails().get("source"));
   }
+
+  /** Like the API, plain text content without a type is text/plain, from the client and in a raw JSON body. */
+  @Test void plainTextWithoutATypeIsTextPlain() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Asset asset = mock.client().assets().classify(AssetCreateParams.builder().setName("note").setContent(Content.text("hi").withMimeType(null)).build());
+    assertEquals(Optional.of("text/plain"), asset.getContent().getFormat());
+    JsonObject sent = JsonParser.parseString(new String(mock.requests().get(0).body(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+    assertEquals(JsonParser.parseString("{\"plainText\":\"hi\",\"type\":\"text/plain\"}"), sent.get("content"));
+    RawResponse raw = mock.client().request("POST", "/projects/project-1/assets", java.util.Map.of("wait", "true"),
+        JsonParser.parseString("{\"name\":\"raw\",\"content\":{\"plainText\":\"hello\"}}"), null);
+    assertEquals("text/plain", raw.getBody().getAsJsonObject().getAsJsonObject("content").get("format").getAsString());
+  }
 }

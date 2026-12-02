@@ -101,7 +101,7 @@ public final class Content {
   }
 
   /**
-   * @param value the MIME type
+   * @param value the MIME type; text content (not a multipart part) without one is {@code text/plain}
    * @return a copy with this MIME type
    */
   public Content withMimeType(@Nullable String value) {

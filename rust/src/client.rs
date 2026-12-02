@@ -1082,10 +1082,15 @@ impl ServerClient {
             return self.call_upload(request).await;
         }
         let multipart = options.part.is_some();
-        let content = match (options.content, options.part) {
+        let mut content = match (options.content, options.part) {
             (Some(content), _) | (None, Some(content)) => content,
             (None, None) => return Err(invalid_payload("Content is required")),
         };
+        if !multipart && content.mime_type.is_empty() && matches!(content.payload, Payload::Text(_))
+        {
+            // Like the API, plain text content without a type is text/plain.
+            content.mime_type = "text/plain".into();
+        }
         let mime = crate::contract_checks::normalize_upload_mime_type(&content.mime_type);
         if !crate::contract_checks::is_accepted_upload_mime_type(&content.mime_type) {
             return Err(crate::contract_checks::invalid_upload_mime_type(

@@ -983,6 +983,39 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 	}
 }
 
+// Like the API, plain text content without a type is text/plain: the client sends it as
+// text/plain, and the mock accepts a JSON body that leaves the type out.
+func TestPlainTextWithoutTypeIsTextPlain(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := c.Assets.Classify(context.Background(), calmlens.SubmitAssetOptions{Name: "note", Content: &calmlens.Content{PlainText: calmlens.Ptr("hi")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *a.Content.Format != "text/plain" || !reflect.DeepEqual(c.Requests()[0].Body["content"], map[string]any{"plainText": "hi", "type": "text/plain"}) {
+		t.Fatalf("format %s, request %v", *a.Content.Format, c.Requests()[0].Body)
+	}
+	req, err := http.NewRequest("POST", "https://api.calmlens.com/v1/projects/project-1/assets?wait=true", strings.NewReader(`{"name":"raw","content":{"plainText":"hello"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header = http.Header{"Content-Type": {"application/json"}, "X-Api-Key": {c.options.APIKey}}
+	res, err := transport{c}.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var raw calmlens.Asset
+	if err = json.NewDecoder(res.Body).Decode(&raw); err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusOK || raw.Content.Format == nil || *raw.Content.Format != "text/plain" {
+		t.Fatalf("status %d, format %v", res.StatusCode, raw.Content.Format)
+	}
+}
+
 func TestMockStoresUploadTagsAndKeepsProcessingOptionsOutOfTheAsset(t *testing.T) {
 	c, err := NewServerClient(Options{})
 	if err != nil {

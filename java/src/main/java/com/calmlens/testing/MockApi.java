@@ -718,12 +718,14 @@ final class MockApi {
     boolean multipart = upload.equals("part");
     if (!form && (o.has("content") || o.has("part"))) {
       String field = o.has("content") ? "content" : "part";
-      if (!(o.get(field) instanceof JsonObject text) || str(text, "plainText") == null || str(text, "type") == null)
+      // The API defaults content's type to text/plain; a part needs one.
+      boolean untyped = field.equals("content") && o.get(field) instanceof JsonObject given && (!given.has("type") || given.get("type").isJsonNull());
+      if (!(o.get(field) instanceof JsonObject text) || str(text, "plainText") == null || (str(text, "type") == null && !untyped))
         throw Failure.validation("validation/invalid-type", field);
       multipart = field.equals("part");
       raw = text.get("plainText").getAsString().getBytes(StandardCharsets.UTF_8);
       t = new JsonObject();
-      t.addProperty("contentType", str(text, "type"));
+      t.addProperty("contentType", untyped ? "text/plain" : str(text, "type"));
       if (multipart) {
         t.addProperty("isFinal", bool(text, "isFinal"));
         if (o.has("totalSizeInBytes") && !o.get("totalSizeInBytes").isJsonNull()) t.add("totalSizeInBytes", o.get("totalSizeInBytes"));

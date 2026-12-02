@@ -20,6 +20,7 @@ import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -279,9 +280,8 @@ public final class TestInputs {
         throw invalid("Score must be a number from 0 to 1");
       if (instance.action() != null && !in(ACTIONS, instance.action())) throw invalid("Action must be one of " + String.join(", ", ACTIONS));
       if (instance.qualifiers() == null || instance.qualifiers().size() > 64) throw invalid("An instance needs at most 64 qualifiers");
-      List<String> allowed = QUALIFIERS.get(instance.category());
-      if (!instance.qualifiers().stream().allMatch(qualifier -> in(allowed, qualifier)) || new HashSet<>(instance.qualifiers()).size() != instance.qualifiers().size())
-        throw invalid("Choose unique " + instance.category() + " qualifiers; input-type qualifiers are automatic");
+      for (int i = 0; i < instance.qualifiers().size(); i++)
+        checkQualifier(instance.category(), instance.qualifiers().get(i), instance.qualifiers().subList(0, i));
       if (instance.action() != null) withAction++;
     }
     if (withAction != 0 && withAction != input.instances().size()) throw invalid("Set an action for every instance or omit all actions");
@@ -425,6 +425,34 @@ public final class TestInputs {
 
   /** Whether {@code value} is non-null and in {@code values}, which rejects null lookups. */
   private static boolean in(List<String> values, String value) { return value != null && values.contains(value); }
+
+  /**
+   * Refuses a qualifier of the category that the input type sets, one the category doesn't have,
+   * or one already listed in {@code earlier}. The error's details name the {@code category} and
+   * {@code qualifier}, and their {@code reason} is {@code input-type-qualifier}, {@code
+   * unknown-qualifier} (with the {@code allowed} list) or {@code repeated-qualifier}.
+   */
+  private static void checkQualifier(String category, String qualifier, List<String> earlier) {
+    List<String> allowed = QUALIFIERS.get(category);
+    String reason;
+    String message;
+    if (in(MockClassification.INPUT_QUALIFIERS, qualifier) && in(MockClassification.QUALIFIERS.get(category), qualifier)) {
+      reason = "input-type-qualifier";
+      message = "\"" + qualifier + "\" is set automatically by the input type; leave it out";
+    } else if (!in(allowed, qualifier)) {
+      reason = "unknown-qualifier";
+      message = "Unknown " + category + " qualifier \"" + qualifier + "\"; choose from " + String.join(", ", allowed);
+    } else if (earlier.contains(qualifier)) {
+      reason = "repeated-qualifier";
+      message = category + " qualifier \"" + qualifier + "\" is repeated";
+    } else return;
+    Map<String, Object> details = new LinkedHashMap<>();
+    details.put("category", category);
+    details.put("qualifier", qualifier);
+    details.put("reason", reason);
+    if (reason.equals("unknown-qualifier")) details.put("allowed", allowed);
+    throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, message, details, 0, Map.of(), null, null, null);
+  }
 
   private static CalmLensException invalid(String message) { return CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, message); }
 }

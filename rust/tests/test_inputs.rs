@@ -233,6 +233,43 @@ fn invalid_test_inputs_are_invalid_arguments() {
     }
 }
 
+/// Each kind of qualifier mistake gets its own `reason` in the error's details, and an unknown
+/// qualifier lists the category's allowed qualifiers.
+#[test]
+fn qualifier_mistakes_have_distinct_reasons() {
+    let allowed = &fixture("test-inputs")["qualifiers"];
+    let cases = [
+        ("harassment", vec!["harassment-insult"], "unknown-qualifier"),
+        ("violence", vec!["harassment-abuse"], "unknown-qualifier"),
+        ("harassment", vec!["sexual-text"], "unknown-qualifier"),
+        ("sexual", vec!["sexual-text"], "input-type-qualifier"),
+        (
+            "harassment",
+            vec!["harassment-abuse", "harassment-abuse"],
+            "repeated-qualifier",
+        ),
+    ];
+    for (category, qualifiers, reason) in cases {
+        let input: TestInput = typed(serde_json::json!({
+            "instances": [{ "category": category, "qualifiers": qualifiers }]
+        }));
+        let error =
+            generate_test_text_code(&input, "0123456789abcdef0123456789abcdef").unwrap_err();
+        let details = error.details();
+        let name = format!("{category} {qualifiers:?}");
+        assert_eq!(error.code(), &ErrorCode::InvalidArgument, "{name}");
+        assert_eq!(details["reason"], reason, "{name}");
+        assert_eq!(details["category"], category, "{name}");
+        assert_eq!(
+            details["qualifier"],
+            qualifiers[qualifiers.len() - 1],
+            "{name}"
+        );
+        let expected_allowed = (reason == "unknown-qualifier").then(|| &allowed[category]);
+        assert_eq!(details.get("allowed"), expected_allowed, "{name}");
+    }
+}
+
 /// Detection scenarios the typed fields cannot express (fractional, missing or unknown values,
 /// other spellings, `null`) are refused when decoding.
 #[test]

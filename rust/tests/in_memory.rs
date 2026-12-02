@@ -1463,3 +1463,33 @@ async fn ensure_lenses_keys_each_request() {
         ]
     );
 }
+
+/// Like the API, plain text content without a type is `text/plain`: the client sends it as
+/// `text/plain`, and the mock stores a JSON body that leaves the type out as `text/plain`.
+#[tokio::test]
+async fn plain_text_without_a_type_is_text_plain() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let untyped = Content {
+        mime_type: String::new(),
+        ..Content::text("hi")
+    };
+    let asset = mock
+        .assets()
+        .classify(SubmitAsset::new("note", untyped))
+        .await
+        .unwrap();
+    assert_eq!(asset.content.format.as_deref(), Some("text/plain"));
+    assert_eq!(
+        mock.last_request().unwrap().json().unwrap()["content"],
+        json!({"plainText": "hi", "type": "text/plain"})
+    );
+    let raw = mock
+        .request(
+            http::Method::POST,
+            "/projects/project-1/assets?wait=true",
+            Some(&json!({"name": "raw", "content": {"plainText": "hello"}})),
+        )
+        .await
+        .unwrap();
+    assert_eq!(raw["content"]["format"], "text/plain");
+}

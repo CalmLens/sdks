@@ -1744,10 +1744,11 @@ public final class CalmLensServerClient implements AutoCloseable {
     JsonObject encoded = o.getAsJsonObject(multipart ? "part" : "content");
     if (multipart && encoded.has("partNumber") && encoded.get("partNumber").getAsLong() > 1)
       throw CalmLensException.of(ErrorCodes.USE_UPLOAD_PART, "Use uploadPart for multipart upload parts after the first part");
-    String type = str(encoded, "type", "");
+    boolean text = encoded.has("plainText") && !encoded.get("plainText").isJsonNull();
+    // Like the API, plain text content without a type is text/plain; a part needs one.
+    String type = str(encoded, "type", text && !multipart ? "text/plain" : "");
     checkMimeType(type);
     Transport.Body body = payload(content, encoded, multipart);
-    boolean text = encoded.has("plainText") && !encoded.get("plainText").isJsonNull();
     String mime = normalizeUploadMimeType(type);
     // Content the client can read again is sent in parts when it is larger than one part.
     boolean split = !multipart && !text && body.replayable() && body.length() > partSizeBytes;

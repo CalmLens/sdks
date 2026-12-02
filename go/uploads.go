@@ -267,6 +267,12 @@ func (s *AssetsService) submit(ctx context.Context, options SubmitAssetOptions, 
 	if multipart {
 		content = options.Part
 	}
+	if !multipart && content.PlainText != nil && content.Type == "" {
+		// Like the API, plain text content without a type is text/plain.
+		text := *content
+		text.Type = "text/plain"
+		content = &text
+	}
 	mime := normalizeUploadMimeType(content.Type)
 	if !acceptedUploadMimeType(content.Type) {
 		return nil, &Error{
