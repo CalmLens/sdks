@@ -435,11 +435,23 @@ module CalmLens
 
     # Sends file content, or a first part, as an upload form: the fields in its `options` part and
     # the bytes in its `file` part. The query holds only transport values.
-    def send_form(query, fields, type, body, multipart, request_options)
+    def send_form(query, fields, type, body, multipart, request_options, headers: {})
       form, form_type = body.to_form(JSON.generate(fields), type)
       expect_asset(request('POST', project('assets'),
                            query: query, raw: form, idempotent: true, request_options: request_options, upload: true,
-                           headers: { 'Content-Type' => form_type, 'X-CalmLens-Upload' => multipart ? 'part' : 'content' }))
+                           headers: { 'Content-Type' => form_type, 'X-CalmLens-Upload' => multipart ? 'part' : 'content',
+                                      **headers }))
+    end
+
+    # Asks which parts the upload an earlier call started under the first part's key (in
+    # `request_options`) holds: the first part's form and query with an empty file. Returns that
+    # asset, or nil (204) when no upload has the key.
+    def existing_upload(query, fields, type, request_options)
+      form, form_type = UploadBody.new(''.b).to_form(JSON.generate(fields), type)
+      found = request('POST', project('assets'),
+                      query: query, raw: form, idempotent: true, request_options: request_options, upload: true,
+                      headers: { 'Content-Type' => form_type, 'X-CalmLens-Upload' => 'part', 'Idempotency-Replay-Only' => 'true' })
+      found.nil? ? nil : expect_asset(found)
     end
 
     # Whether content goes in parts: not text, of known size, readable again and larger than a part.
@@ -448,9 +460,11 @@ module CalmLens
     end
 
     # Uploads `body` as a multipart upload of `part_size_bytes` parts and returns the final part's
-    # asset. Part `n` after the first carries the key `<key>:part-<n>`, so repeating the call with
-    # the same key replays the parts the API already has and sends the rest.
+    # asset. Part `n` after the first carries the key `<key>:part-<n>`. With a caller's key, the call
+    # first asks which parts an earlier call with that key stored, with the first part's options and
+    # an empty file (`Idempotency-Replay-Only`), and sends only the missing parts.
     def upload_in_parts(options, request_options, wait, mime, body)
+      resumes = !request_options[:idempotency_key].nil?
       key = request_options[:idempotency_key] || SecureRandom.uuid
       if key.length > MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH
         raise Internal.invalid("idempotency_key can have at most #{MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters " \
@@ -464,19 +478,25 @@ module CalmLens
       part_size = @session.part_size_bytes
       count = (total + part_size - 1) / part_size
       piece = ->(number) { body.slice((number - 1) * part_size, [part_size, total - ((number - 1) * part_size)].min) }
-      first = piece.call(1)
       type = options.dig('content', 'type')
-      query = { 'wait' => wait, 'contentType' => type, 'sizeInBytes' => first.size, 'partNumber' => 1, 'isFinal' => false,
-                'totalSizeInBytes' => total }
-      asset = send_form(query, upload_fields(options), type, first, true, request_options.merge(idempotency_key: key))
+      query = { 'wait' => wait, 'contentType' => type, 'sizeInBytes' => [part_size, total].min, 'partNumber' => 1,
+                'isFinal' => false, 'totalSizeInBytes' => total }
+      first_options = request_options.merge(idempotency_key: key)
+      existing = existing_upload(query, upload_fields(options), type, first_options) if resumes
+      return existing if existing&.upload&.status == 'completed'
+
+      asset = existing || send_form(query, upload_fields(options), type, piece.call(1), true, first_options)
       send_remaining_parts(asset, count, piece, key, request_options)
     end
 
-    # Sends parts 2 to `count`. A part the API already has (its response was lost) is skipped, and a
-    # final part that finds the upload completed reads the asset back.
+    # Sends the parts after the last one the API has, to `count`. A part the API already has (its
+    # response was lost) is skipped, and a final part that finds the upload completed reads the asset
+    # back.
     def send_remaining_parts(asset, count, piece, key, request_options)
       id = asset.id
-      number = 2
+      received = asset.upload&.parts_received
+      # Part 1 is stored by now: carry on after the last part the API has.
+      number = received.is_a?(Integer) && received >= 2 && received < count ? received + 1 : 2
       while number <= count
         final = number == count
         begin

@@ -243,6 +243,10 @@ class ContractClientTest < Minitest::Test
   # A transport that records each request and answers it with the case's next scripted response.
   def scripted_transport(clientcase, received)
     lambda do |request|
+      # The fixtures describe the upload itself, which starts fresh: a resume check finds no
+      # earlier upload. automatic_multipart_test.rb covers the check and what it finds.
+      next CalmLens::Response.new(status: 204, body: '', headers: {}) if request.headers['Idempotency-Replay-Only'] == 'true'
+
       received << { method: request.method, url: request.url, headers: request.headers, body: drain(request.body) }
       scripted = clientcase['responses'][received.size - 1]
       flunk "request #{received.size} has no scripted response" unless scripted

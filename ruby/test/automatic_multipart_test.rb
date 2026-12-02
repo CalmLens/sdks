@@ -12,7 +12,7 @@ class AutomaticMultipartTest < Minitest::Test
   MIB = 1024 * 1024
 
   # `body` is the file's bytes: an upload form's file part, a text upload's text or a later part.
-  Sent = Struct.new(:verb, :path, :query, :key, :options, :body, keyword_init: true)
+  Sent = Struct.new(:verb, :path, :query, :key, :options, :body, :replay_only, keyword_init: true)
 
   # Distinct bytes, so a part sent from the wrong offset shows.
   PERIOD = Array.new(251) { |index| (index * 7) % 251 }.pack('C*').freeze
@@ -31,10 +31,15 @@ class AutomaticMultipartTest < Minitest::Test
     [200, final ? asset('completed', nil) : asset('uploading', sent.query['partNumber'].to_i)]
   end
 
-  # A transport that records each request and answers with `respond.call(sent, index)`.
-  def scripted(respond = method(:upload_response).to_proc, **)
+  # A transport that records each request and answers with `respond.call(sent, index)`. Unless
+  # `replay_only` answers them, resume checks (`Idempotency-Replay-Only`) find no earlier upload and
+  # aren't recorded.
+  def scripted(respond = method(:upload_response).to_proc, replay_only: nil, **)
     sent = []
     transport = lambda do |request|
+      checks = request.headers['Idempotency-Replay-Only'] == 'true'
+      next CalmLens::Response.new(status: 204, body: '', headers: {}) if checks && !replay_only
+
       uri = URI(request.url)
       body = request.body.respond_to?(:read) ? request.body.read.to_s : request.body.to_s
       type = request.headers['Content-Type'].to_s
@@ -47,9 +52,12 @@ class AutomaticMultipartTest < Minitest::Test
         body = fields.delete('content')['plainText']
       end
       record = Sent.new(verb: request.method, path: uri.path, query: URI.decode_www_form(uri.query.to_s).to_h,
-                        key: request.headers['Idempotency-Key'], options: fields, body: body.b)
+                        key: request.headers['Idempotency-Key'], options: fields, body: body.b, replay_only: checks)
       sent << record
-      answer = respond.arity == 1 ? respond.call(record) : respond.call(record, sent.size - 1)
+      answer = if checks then replay_only.call(record)
+               elsif respond.arity == 1 then respond.call(record)
+               else respond.call(record, sent.size - 1)
+               end
       raise answer if answer.is_a?(Exception)
 
       CalmLens::Response.new(status: answer[0], body: answer[1], headers: {})
@@ -158,6 +166,27 @@ class AutomaticMultipartTest < Minitest::Test
     assert_empty sent
   end
 
+  def test_a_repeated_call_with_the_same_key_sends_only_the_missing_parts
+    client, sent = scripted(replay_only: ->(_) { [200, asset('uploading', 2)] }, part_size_bytes: 5 * MIB)
+    file = file_of(16 * MIB)
+    asset = client.assets.create(name: 'report.pdf', content: { data: file, type: 'application/pdf' },
+                                 request_options: { idempotency_key: 'upload-4' })
+    assert_equal 'completed', asset.to_h.dig('upload', 'status')
+    # The check declares the first part with its options but sends none of its bytes.
+    check = sent.first
+    assert_equal [true, 'upload-4', { 'name' => 'report.pdf' }, '', '1', (5 * MIB).to_s],
+                 [check.replay_only, check.key, check.options, check.body, check.query['partNumber'], check.query['sizeInBytes']]
+    assert_equal %w[upload-4:part-3 upload-4:part-4], sent.drop(1).map(&:key)
+    assert_equal file.byteslice((10 * MIB)..), sent.drop(1).map(&:body).join
+  end
+
+  def test_a_repeated_call_whose_upload_completed_sends_no_part
+    client, sent = scripted(replay_only: ->(_) { [200, asset('completed', nil)] })
+    asset = client.assets.create(name: 'clip.mp4', content: { data: file_of(9 * MIB), type: 'video/mp4' },
+                                 request_options: { idempotency_key: 'upload-5' })
+    assert_equal ['asset-1', [true]], [asset['id'], sent.map(&:replay_only)]
+  end
+
   def test_the_mock_joins_the_parts_and_resumes_with_the_same_key_after_a_failed_part
     moderated = []
     client = CalmLens::MockServerClient.new(part_size_bytes: 5 * MIB, moderate: lambda do |input|
@@ -171,8 +200,16 @@ class AutomaticMultipartTest < Minitest::Test
     error = assert_raises(CalmLens::ConnectionError) { client.assets.classify(**options) }
     assert_equal CalmLens::SdkErrorCodes::TRANSPORT_ERROR, error.code
 
+    before = client.requests.size
     finished = client.assets.classify(**options)
     assert_equal 'completed', finished.to_h.dig('upload', 'status')
+    # The resume asks what upload-3 stored, with an empty file, then sends parts 2 and 3: part 1
+    # isn't sent again.
+    resumed = client.requests.drop(before).select { |request| request.method == 'POST' }
+    replay_only = ->(request) { request.headers.find { |name, _| name.casecmp?('Idempotency-Replay-Only') }&.last }
+    sent = resumed.map { |request| [replay_only.call(request), request.query['partNumber'].to_s, request.status] }
+    assert_equal [['true', '1', 200], [nil, '2', 200], [nil, '3', 200]], sent
+    assert_equal '', resumed.first.form['file']
     assert_equal 12 * MIB, finished.to_h.dig('content', 'sizeInBytes')
     assert_equal([finished['id']], client.assets.list['items'].map { |item| item['id'] })
     assert_equal file, client.state.content[finished['id']]['parts'].sort.map(&:last).join
