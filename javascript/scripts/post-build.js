@@ -156,7 +156,7 @@ function runMockClientSanityCheck(targetDir) {
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
   return client.assets
-    .create({
+    .classify({
       name: "sanity.png",
       content: {
         base64: pngBase64,
