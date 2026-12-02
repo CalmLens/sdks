@@ -8,7 +8,7 @@ A thread-safe Java 17+ client for [CalmLens](https://calmlens.com) moderation, s
 <dependency>
   <groupId>com.calmlens</groupId>
   <artifactId>calmlens-sdk</artifactId>
-  <version>0.37.0</version>
+  <version>0.37.1</version>
 </dependency>
 ```
 
