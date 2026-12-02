@@ -1119,29 +1119,45 @@ async fn duplicate_external_ids_name_the_asset_holding_them() {
 }
 
 #[tokio::test]
-async fn failures_name_operations_as_rust_calls_spell_them() {
+async fn failures_take_rust_method_paths_and_on_attempt_api_names() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    // The JavaScript spelling is not a Rust method path.
+    // Neither a Rust method path nor an API name.
     let error = mock
         .fail_next_request(
             MockFailure::TransportError,
-            MockFailureOptions::new().operation("assets.retrieve"),
+            MockFailureOptions::new().operation("assets.upload_part"),
         )
         .unwrap_err();
     assert_eq!(error.code(), &ErrorCode::InvalidArgument);
-    mock.fail_next_request(
-        MockFailure::TransportError,
-        MockFailureOptions::new().operation("assets().retrieve"),
-    )
-    .unwrap();
-    // Another method's request passes; the retrieve takes the failure.
-    mock.folders().list(ListFolders::default()).await.unwrap();
-    let error = mock
-        .assets()
-        .retrieve(AssetId::new("asset-1"))
-        .await
-        .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::TransportError);
+    for operation in ["assets().retrieve", "assets.retrieve"] {
+        mock.fail_next_request(
+            MockFailure::TransportError,
+            MockFailureOptions::new().operation(operation),
+        )
+        .unwrap();
+        // Another method's request passes; the retrieve takes the failure.
+        mock.folders().list(ListFolders::default()).await.unwrap();
+        let error = mock
+            .assets()
+            .retrieve(AssetId::new("asset-1"))
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), &ErrorCode::TransportError, "{operation}");
+    }
+    // The API names on_attempt reports for methods whose Rust spelling differs.
+    for operation in [
+        "assets.uploadPart",
+        "hashLists.addEntry",
+        "ensureLenses",
+        "assets.move",
+    ] {
+        mock.fail_next_request(
+            MockFailure::TransportError,
+            MockFailureOptions::new().operation(operation),
+        )
+        .unwrap();
+        mock.clear_failures();
+    }
 }
 
 /// A reply's references to earlier posts, each the asset ID of a text post kept with

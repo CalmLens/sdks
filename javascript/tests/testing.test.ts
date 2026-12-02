@@ -1121,6 +1121,36 @@ describe("MockCalmLensServerClient", () => {
     ]);
   });
 
+  it("keeps maxRetries at 0 when it is passed as undefined", async () => {
+    const client = new MockCalmLensServerClient({ apiKey, projectId, maxRetries: undefined });
+    const asset = await client.text.classify({ text: "hello" });
+    client.failNextRequest("timeout");
+    await expect(client.assets.retrieve({ assetId: asset.id })).rejects.toMatchObject({
+      code: "sdk/timeout",
+    });
+    expect(client.callsTo("assets.retrieve")).toHaveLength(1);
+  });
+
+  it("refuses a mock API key grant the API doesn't accept, naming it", () => {
+    let error: unknown;
+    try {
+      createMockApiKey([
+        {
+          actions: ["assets:read", "assets:fly" as "assets:read"],
+          folderId: null,
+          includeSubfolders: true,
+        },
+      ]);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(CalmLensError);
+    expect(error).toMatchObject({
+      code: "sdk/invalid-argument",
+      details: { path: [0, "actions", 1] },
+    });
+  });
+
   it("records each request with the method that sent it and the status it got", async () => {
     const client = createClient();
     const moderated = await client.text.classify({ text: "hello", externalId: "comment-1" });
@@ -1191,6 +1221,15 @@ describe("MockCalmLensAppClient", () => {
       () => undefined,
       (error: CalmLensError) => error.code,
     );
+
+  it("keeps maxRetries at 0 when it is passed as undefined", async () => {
+    const app = new MockCalmLensAppClient({ uploadPresetId: PRESET, maxRetries: undefined });
+    const upload = await app.assets.create({ name: "photo.png", content: photo });
+    app.server.failNextRequest("timeout");
+    await expect(app.assets.retrieve({ assetId: upload.id })).rejects.toMatchObject({
+      code: "sdk/timeout",
+    });
+  });
 
   it("stores uploads in its server mock, which serves them from the CDN", async () => {
     const app = new MockCalmLensAppClient({

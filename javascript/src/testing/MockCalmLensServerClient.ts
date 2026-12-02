@@ -155,8 +155,8 @@ export class MockCalmLensServerClient extends CalmLensServerClient {
     api.useTimers = mockOptions.useTimers ?? false;
     let endpoints: MockEndpoints | undefined;
     super({
-      maxRetries: 0,
       ...clientOptions,
+      maxRetries: clientOptions.maxRetries ?? 0,
       dangerouslyAllowBrowser: true,
       ...mockClientOptions(api, () => endpoints!),
     } as CalmLensServerClientOptions);

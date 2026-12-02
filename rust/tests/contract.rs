@@ -1225,32 +1225,11 @@ async fn collect<T: serde::Serialize>(
     Ok(serde_json::to_value(items).unwrap())
 }
 
-/// A scenario's `operation` (a JavaScript method path, such as `assets.uploadPart`) as the Rust
-/// mock's failure options name it: the method as a Rust call spells it (`assets().upload_part`).
-fn rust_operation(operation: &str) -> String {
-    fn snake(name: &str) -> String {
-        name.chars()
-            .flat_map(|c| match c.is_ascii_uppercase() {
-                true => vec!['_', c.to_ascii_lowercase()],
-                false => vec![c],
-            })
-            .collect()
-    }
-    match operation {
-        "assets.move" => "assets().move_asset".into(),
-        "folders.move" => "folders().move_folder".into(),
-        _ => match operation.split_once('.') {
-            Some((group, method)) => format!("{}().{}", snake(group), snake(method)),
-            None => snake(operation),
-        },
-    }
-}
-
 /// `mock.failNext` and `mock.failRequests` arguments as failure options.
 fn failure_options(args: &Value) -> testing::MockFailureOptions {
     let mut options = testing::MockFailureOptions::new();
     if let Some(operation) = args["operation"].as_str() {
-        options = options.operation(rust_operation(operation));
+        options = options.operation(operation);
     }
     if let Some(times) = args["times"].as_u64() {
         options = options.times(times as u32);

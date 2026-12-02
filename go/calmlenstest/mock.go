@@ -293,7 +293,8 @@ type RequestFailure struct {
 	Operation string
 	// Details are the API error's details.
 	Details calmlens.JSON
-	// RetryAfter, a whole number of seconds, is sent as the API error's Retry-After header.
+	// RetryAfter, a duration of whole seconds such as calmlens.Ptr(30 * time.Second), is sent
+	// as the API error's Retry-After header.
 	RetryAfter *time.Duration
 	// Times is how many requests FailNextRequest fails with it; zero fails one, as 1 does.
 	// FailRequests refuses it, as it fails every request.

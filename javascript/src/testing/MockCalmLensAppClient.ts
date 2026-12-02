@@ -65,7 +65,11 @@ export class MockCalmLensAppClient extends CalmLensAppClient {
       () => endpoints!,
       { preset: mockOptions.preset ?? {}, uploads: new Set() },
     );
-    super({ maxRetries: 0, ...clientOptions, ...requestOptions } as CalmLensAppClientOptions);
+    super({
+      ...clientOptions,
+      maxRetries: clientOptions.maxRetries ?? 0,
+      ...requestOptions,
+    } as CalmLensAppClientOptions);
     endpoints = { baseUrl: this.toJSON().baseUrl, cdnBaseUrl: server.toJSON().cdnBaseUrl };
     this.server = server;
     this.#uploadPresetId = options.uploadPresetId;

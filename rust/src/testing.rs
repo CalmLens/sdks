@@ -655,13 +655,15 @@ impl MockServerClient {
         options: MockFailureOptions,
         remaining: Option<u32>,
     ) -> Result<()> {
+        let mut options = options;
         if let Some(operation) = &options.operation {
-            if !memory::OPERATIONS.contains(&operation.as_str()) {
+            let Some(path) = memory::method_path(operation) else {
                 return Err(Error::new(
                     ErrorCode::InvalidArgument,
                     format!("{operation:?} is not a client method that sends requests"),
                 ));
-            }
+            };
+            options.operation = Some(path.to_owned());
         }
         if !matches!(failure, MockFailure::Api(_))
             && (options.details.is_some() || options.retry_after.is_some())

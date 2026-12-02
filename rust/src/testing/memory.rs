@@ -102,7 +102,9 @@ impl MockFailureOptions {
         Self::default()
     }
     /// Fails only requests of `operation`: the client method as a call spells it, such as
-    /// `assets().create`, `assets().upload_part`, `cdn().serve` or `ensure_lenses`.
+    /// `assets().create`, `assets().upload_part`, `cdn().serve` or `ensure_lenses`, or the API
+    /// name [`ClientOptions::on_attempt`](crate::ServerClientBuilder::on_attempt) reports for its
+    /// requests, such as `assets.create`, `assets.uploadPart` or `ensureLenses`.
     pub fn operation(mut self, operation: impl Into<String>) -> Self {
         self.operation = Some(operation.into());
         self
@@ -166,6 +168,8 @@ const IDEMPOTENT_OPERATIONS: [&str; 7] = [
 
 /// The operation names [`MockServerClient::fail_next_request`](super::MockServerClient::fail_next_request)
 /// takes: the client's method paths, as a call spells them (`assets().create`, `ensure_lenses`).
+/// It also takes the API names [`ClientOptions::on_attempt`](crate::ServerClientBuilder::on_attempt)
+/// reports, which [`method_path`] converts.
 pub(super) const OPERATIONS: [&str; 73] = [
     "assets().create",
     "assets().classify",
@@ -3834,6 +3838,31 @@ fn is_text_upload(headers: &HeaderMap, body: &[u8]) -> bool {
 
 /// Whether a failure queued for operation `target` applies to a request of `operation`:
 /// conveniences fail with the request they send.
+/// The method path in [`OPERATIONS`] that `operation` names: itself, or the method an API name
+/// (as [`ClientOptions::on_attempt`](crate::ServerClientBuilder::on_attempt) reports it, such as
+/// `assets.uploadPart` or `ensureLenses`) belongs to. `None` for any other name.
+pub(super) fn method_path(operation: &str) -> Option<&'static str> {
+    fn snake(name: &str) -> String {
+        name.chars().fold(String::new(), |mut snake, c| {
+            if c.is_ascii_uppercase() {
+                snake.push('_');
+            }
+            snake.push(c.to_ascii_lowercase());
+            snake
+        })
+    }
+    let path = match operation {
+        "assets.move" => "assets().move_asset".to_owned(),
+        "folders.move" => "folders().move_folder".to_owned(),
+        _ if operation.contains("()") || operation.contains('_') => operation.to_owned(),
+        _ => match operation.split_once('.') {
+            Some((resource, method)) => format!("{}().{}", snake(resource), snake(method)),
+            None => snake(operation),
+        },
+    };
+    OPERATIONS.into_iter().find(|known| *known == path)
+}
+
 fn covers(target: &str, operation: &str) -> bool {
     target == operation
         || matches!(
