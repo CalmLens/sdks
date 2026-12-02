@@ -9,6 +9,7 @@ from calmlens.client import TransportRequest
 
 from calmlens import CalmLensAPIError, CalmLensError, CalmLensTimeoutError, CalmLensConnectionError, error_codes
 from calmlens.testing import MOCK_API_KEY_ID, MockCalmLensServerClient, create_mock_api_key, default_moderate, mock_decision
+from calmlens.testing import generate_test_text_code, allowed_test_input_qualifiers
 from wire import to_json
 
 DOWNLOAD = create_mock_api_key([{"actions": ["assets:download"], "folder_id": None, "include_subfolders": True}])
@@ -47,6 +48,27 @@ class MockTests(unittest.TestCase):
             with self.subTest(qualifiers=qualifiers), self.assertRaises(CalmLensError) as raised:
                 mock_decision("blocked").flag("violence", 0.9, qualifiers)
             self.assertEqual(raised.exception.code, error_codes.SDK_INVALID_ARGUMENT)
+
+    def test_plain_text_without_a_type_is_stored_as_a_text_document(self):
+        asset = self.client.assets.create(name="comment", content={"plain_text": "Hello"})
+        self.assertEqual(asset["type"], "plaintext-document")
+
+    def test_each_qualifier_mistake_in_a_test_input_has_its_own_reason(self):
+        key = "01234567012345670123456701234567"
+        cases = [("harassment", ["harassment-insult"], "unknown-qualifier", "harassment-insult"),
+                 ("harassment", ["harassment-abuse", "hate-symbol"], "unknown-qualifier", "hate-symbol"),
+                 ("sexual", ["sexual-text"], "input-type-qualifier", "sexual-text"),
+                 ("harassment", ["harassment-threat", "harassment-threat"], "repeated-qualifier", "harassment-threat")]
+        for category, qualifiers, reason, qualifier in cases:
+            with self.subTest(qualifiers=qualifiers), self.assertRaises(CalmLensError) as raised:
+                generate_test_text_code({"instances": [{"category": category, "qualifiers": qualifiers}]}, key)
+            self.assertEqual((raised.exception.code, raised.exception.details["reason"],
+                              raised.exception.details["qualifier"]),
+                             (error_codes.SDK_INVALID_ARGUMENT, reason, qualifier))
+        with self.assertRaises(CalmLensError) as raised:
+            generate_test_text_code({"instances": [{"category": "harassment", "qualifiers": ["harassment-insult"]}]}, key)
+        self.assertIn("harassment-abuse", raised.exception.details["allowed"])
+        self.assertNotIn("sexual-text", allowed_test_input_qualifiers("sexual"))
 
     def test_each_page_of_an_iterator_gets_the_calls_deadline(self):
         c = MockCalmLensServerClient()

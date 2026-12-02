@@ -70,6 +70,52 @@ describe("assets.classify", () => {
     });
   });
 
+  test("sends plain text without a type as text/plain, as the API defaults it", async () => {
+    let body: unknown;
+    const client = new CalmLensServerClient({
+      apiKey: "test-api-key",
+      projectId,
+      uploadFetch: async (_input, init) => {
+        body = JSON.parse(String(init?.body));
+        return Response.json({
+          id: "asset-id",
+          upload: { status: "queued" },
+          classification: { status: "queued", moderation: { decision: null } },
+        });
+      },
+    });
+
+    await client.assets.create({ name: "comment", content: { plainText: "Lovely photo!" } });
+
+    expect(body).toEqual({
+      name: "comment",
+      content: { plainText: "Lovely photo!", type: "text/plain" },
+    });
+  });
+
+  test("keeps the type given with plain text", async () => {
+    let body: { content?: unknown } | undefined;
+    const client = new CalmLensServerClient({
+      apiKey: "test-api-key",
+      projectId,
+      uploadFetch: async (_input, init) => {
+        body = JSON.parse(String(init?.body));
+        return Response.json({
+          id: "asset-id",
+          upload: { status: "completed" },
+          classification: { status: "completed", moderation: { decision: "allowed" } },
+        });
+      },
+    });
+
+    await client.assets.classify({
+      name: "page",
+      content: { plainText: "<p>Hi</p>", type: "text/html" },
+    });
+
+    expect(body?.content).toEqual({ plainText: "<p>Hi</p>", type: "text/html" });
+  });
+
   test("uses a custom asset name when provided", async () => {
     let name: unknown = null;
     const client = new CalmLensServerClient({
@@ -126,5 +172,13 @@ describe("assets.classify", () => {
     expect(asset.type).toBe("plaintext-document");
     expect(asset.classification.moderation.decision).toBe("blocked");
     expect(asset.externalId).toBe("c-1");
+  });
+
+  test("the mock client stores plain text without a type as a text document", async () => {
+    const client = new MockCalmLensServerClient({ apiKey: createMockApiKey(), projectId });
+
+    const asset = await client.assets.create({ name: "comment", content: { plainText: "Hello" } });
+
+    expect(asset.type).toBe("plaintext-document");
   });
 });

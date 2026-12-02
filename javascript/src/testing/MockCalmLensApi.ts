@@ -2513,12 +2513,14 @@ export class MockCalmLensApi {
       };
       const text = content ?? part;
       if (text === undefined) return fields as unknown as UploadFields;
-      if (typeof text.plainText !== "string" || typeof text.type !== "string") {
+      // As the API does, `content` text without a type is `text/plain`; a part needs its type.
+      const type = content && text.type === undefined ? "text/plain" : text.type;
+      if (typeof text.plainText !== "string" || typeof type !== "string") {
         throw invalidField("validation/invalid-type", content ? "content" : "part");
       }
       return {
         ...(fields as unknown as UploadFields),
-        contentType: text.type,
+        contentType: type,
         bytes: new TextEncoder().encode(text.plainText) as Uint8Array<ArrayBuffer>,
         part: part
           ? {

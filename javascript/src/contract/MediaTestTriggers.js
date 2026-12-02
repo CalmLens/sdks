@@ -1,6 +1,6 @@
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CHFRoeWV.js";
 import "./CryptoUtils-BLCa-oZe.js";
-import { d as getTestInputTag } from "./TestTriggers-uL2Ec8Vt.js";
+import { p as getTestInputTag } from "./TestTriggers-CARLgDcM.js";
 // packages/shared/src/MediaTestTriggers.ts
 const MEDIA_TEST_SIGNALS = [...CLASSIFICATION_CATEGORIES, "violence.graphic"];
 const HEX_WORDS = [

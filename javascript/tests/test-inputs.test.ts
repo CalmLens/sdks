@@ -7,8 +7,10 @@ import {
   detectTestTrigger,
   generateMediaTestCode,
   generateTestTextCode,
+  getTestInputQualifiers,
   paintTestImage,
   TEST_INPUT_PRESETS,
+  TEST_INPUT_QUALIFIER_ERRORS,
   type TestInput,
   testInputForSignal,
 } from "../src/test-inputs";
@@ -86,6 +88,39 @@ test("rejects an invalid test image scenario as an invalid argument naming the f
     code: SDK_ERROR_CODES.INVALID_ARGUMENT,
     path: ["instances", 0, "qualifiers"],
   });
+});
+
+test("rejects each qualifier mistake with its own reason, naming the qualifier", async () => {
+  const refusal = async (category: string, qualifiers: string[]) => {
+    const error = await generateTestTextCode(
+      { instances: [{ category, qualifiers }] } as unknown as TestInput,
+      key,
+    ).catch((caught) => caught);
+    expect(error).toBeInstanceOf(CalmLensError);
+    return { code: error.code, path: error.details?.path, reason: error.details?.reason };
+  };
+  const at = (index: number, reason: string) => ({
+    code: SDK_ERROR_CODES.INVALID_ARGUMENT,
+    path: ["instances", 0, "qualifiers", index],
+    reason,
+  });
+  expect(await refusal("harassment", ["harassment-insult"])).toEqual(
+    at(0, TEST_INPUT_QUALIFIER_ERRORS.unknown),
+  );
+  expect(await refusal("harassment", ["harassment-abuse", "hate-symbol"])).toEqual(
+    at(1, TEST_INPUT_QUALIFIER_ERRORS.unknown),
+  );
+  expect(await refusal("sexual", ["sexual-text"])).toEqual(
+    at(0, TEST_INPUT_QUALIFIER_ERRORS.automatic),
+  );
+  expect(await refusal("harassment", ["harassment-threat", "harassment-threat"])).toEqual(
+    at(1, TEST_INPUT_QUALIFIER_ERRORS.repeated),
+  );
+});
+
+test("lists the qualifiers a test input may give for a category", () => {
+  expect(getTestInputQualifiers("harassment")).toContain("harassment-abuse");
+  expect(getTestInputQualifiers("sexual")).not.toContain("sexual-text");
 });
 
 /** A PNG's size and RGBA pixels, checking its chunks' CRCs and the zlib stream's checksum. */

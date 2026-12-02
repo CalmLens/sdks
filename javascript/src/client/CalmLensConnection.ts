@@ -294,13 +294,24 @@ const assertUploadSize = (type: string, size: number | undefined, inParts: boole
 const isBlob = (value: unknown): value is Blob =>
   typeof Blob !== "undefined" && value instanceof Blob;
 
+/** Plain text given without a type, which is `text/plain`, as the API defaults it. */
+const isUntypedText = (content: unknown): content is { plainText: string; type?: undefined } =>
+  !!content &&
+  typeof content === "object" &&
+  "plainText" in content &&
+  (content as { type?: unknown }).type === undefined;
+
 /**
- * `content` given as a `Blob` or `File`, as the `{ data, type }` the rest of the client reads: the
- * content type is the Blob's own, and a File's name is the asset's when the options give none.
+ * `content` as the `{ data, type }` or `{ plainText, type }` the rest of the client reads: a `Blob`
+ * or `File` has its own type (and a File's name is the asset's when the options give none), and
+ * plain text without a type is `text/plain`.
  */
 export const withContentObject = <T extends object>(options: T): T => {
   if (!options || typeof options !== "object" || !("content" in options)) return options;
   const content = (options as { content: unknown }).content;
+  if (isUntypedText(content)) {
+    return { ...options, content: { ...content, type: "text/plain" } } as T;
+  }
   if (!isBlob(content)) return options;
   if (!content.type) {
     throw invalidPayload(

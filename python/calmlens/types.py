@@ -185,18 +185,16 @@ BinaryData = Union[bytes, bytearray, memoryview, BinaryIO]
 # ---- Upload payloads --------------------------------------------------------------------------
 
 
-class _ContentRequired(TypedDict):
-    type: str
-
-
-class Content(_ContentRequired, total=False):
+class Content(TypedDict, total=False):
     """One payload: exactly one of ``plainText``, ``base64`` or ``data``.
 
-    ``type`` is the file's MIME type (required on the first request). ``data`` is
-    bytes-like or a binary file object, which is streamed; ``sizeInBytes`` is computed for
-    bytes and seekable files and is required for other streams. ``partNumber`` and
-    ``isFinal`` apply to multipart parts.
+    ``type`` is the file's MIME type or extension, required on the first request except with
+    ``plainText``, where it defaults to ``text/plain`` (give ``text/html`` to moderate the text as
+    a web page). ``data`` is bytes-like or a binary file object, which is streamed;
+    ``sizeInBytes`` is computed for bytes and seekable files and is required for other streams.
+    ``partNumber`` and ``isFinal`` apply to multipart parts.
     """
+    type: str
     plain_text: str
     base64: str
     data: BinaryData

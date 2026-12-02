@@ -407,7 +407,18 @@ final class Assets extends Resource
         }
         $multipart = array_key_exists('part', $api);
         $content = $api[$multipart ? 'part' : 'content'];
-        $mime = is_array($content) ? ($content['type'] ?? null) : null;
+        if (!is_array($content)) {
+            Values::invalid(($multipart ? 'part' : 'content') . ' must be an array', ErrorCodes::INVALID_UPLOAD_PAYLOAD);
+        }
+        // As the API does, `content` text without a type is `text/plain`.
+        if (!$multipart && array_key_exists('plainText', $content) && !isset($content['type'])) {
+            $content['type'] = 'text/plain';
+        }
+        $mime = $content['type'] ?? null;
+        if ($mime === null) {
+            Values::invalid('The content type is missing: give its MIME type, such as image/png, as type',
+                ErrorCodes::UNSUPPORTED_UPLOAD_TYPE, ['source' => 'calmlens']);
+        }
         if (!is_string($mime) || preg_match('/[\r\n]/', $mime)) {
             Values::invalid('Invalid content type', ErrorCodes::UNSUPPORTED_UPLOAD_TYPE, ['source' => 'calmlens']);
         }

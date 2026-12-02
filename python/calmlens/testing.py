@@ -44,14 +44,14 @@ from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_
                      _HEX_COLOUR, _UNSET, _check_transform_options, _invalid, _invalid_upload_mime_type,
                      _is_accepted_upload_mime_type, _json, _merge, _normalize_upload_mime_type,
                      _sign_upload_token)
-from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEXT_TEST_SIGNALS,
+from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_INPUT_QUALIFIER_ERRORS, TEXT_TEST_SIGNALS,
                                   ClassificationTestSignal,
                                   PaintedTestImage, SignedTestAction, SignedTestDetectedFace,
                                   SignedTestDetectedPerson, SignedTestDetections, SignedTestFaceAge,
                                   SignedTestFaceAgePreset, SignedTestFaceAgeRange, SignedTestInput, SignedTestInstance,
                                   SignedTestRegion, SignedTestRegionalAction, SignedTestRegionalActionName,
                                   generate_media_test_code, generate_test_text_code, paint_test_image,
-                                  signal_test_input)
+                                  signal_test_input, allowed_test_input_qualifiers)
 from .errors import CalmLensError, _error
 from .types import IMAGE_TRANSFORM_COLOUR_KEYS, Asset, Event, EventSeverity, EventType, SignedUploadToken
 
@@ -64,6 +64,7 @@ __all__ = ["MockCalmLensServerClient", "MOCK_PROJECT_ID", "MockRequest", "MockOp
            "SignedTestRegionalAction", "SignedTestRegion", "SignedTestRegionalActionName",
            "SignedTestDetections", "SignedTestDetectedPerson", "SignedTestDetectedFace", "SignedTestFaceAge",
            "SignedTestFaceAgePreset", "SignedTestFaceAgeRange", "TEST_INPUT_PRESETS",
+           "TEST_INPUT_QUALIFIER_ERRORS", "allowed_test_input_qualifiers",
            "TEXT_TEST_SIGNALS", "MEDIA_TEST_SIGNALS", "generate_test_text_code",
            "generate_media_test_code", "signal_test_input", "paint_test_image", "PaintedTestImage"]
 
@@ -2119,12 +2120,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
             text = body.get("content", body.get("part"))
             if text is None:
                 return fields, None, False, True, None
-            if not isinstance(text, dict) or not isinstance(text.get("plainText"), str) \
-                    or not isinstance(text.get("type"), str):
+            # As the API does, ``content`` text without a type is ``text/plain``; a part needs its type.
+            mime = text.get("type", "text/plain" if "content" in body else None) if isinstance(text, dict) else None
+            if not isinstance(text, dict) or not isinstance(text.get("plainText"), str) or not isinstance(mime, str):
                 raise _invalid_field("validation/invalid-type", "content" if "content" in body else "part")
             part = body.get("part")
             final = not isinstance(part, dict) or part.get("isFinal") is True
-            return ({**fields, "contentType": text["type"]}, text["plainText"].encode("utf-8"), part is not None,
+            return ({**fields, "contentType": mime}, text["plainText"].encode("utf-8"), part is not None,
                     final, body.get("totalSizeInBytes"))
         options_text, file = _upload_form(raw, content_type)
         try:

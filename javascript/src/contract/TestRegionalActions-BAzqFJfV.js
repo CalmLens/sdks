@@ -1017,13 +1017,15 @@ const MODERATION_QUALIFIER_INFO = {
 	}
 };
 const MODERATION_QUALIFIERS = Object.keys(MODERATION_QUALIFIER_INFO);
-MODERATION_QUALIFIERS.reduce((groups, qualifier) => {
+const MODERATION_QUALIFIERS_BY_CATEGORY = MODERATION_QUALIFIERS.reduce((groups, qualifier) => {
 	(groups[MODERATION_QUALIFIER_INFO[qualifier].category] ??= []).push(qualifier);
 	return groups;
 }, {});
-function getModerationQualifierInfo(qualifier) {
-	return MODERATION_QUALIFIER_INFO[qualifier];
+/** A qualifier the input type sets (`fromInput`), which no model is asked about. */
+function isInputQualifier(qualifier) {
+	return MODERATION_QUALIFIER_INFO[qualifier].fromInput === true;
 }
+const getModerationQualifiers = (category) => MODERATION_QUALIFIERS_BY_CATEGORY[category] ?? [];
 // packages/shared/src/TestRegionalActions.ts
 /** Authenticated test inputs can add regional delivery restrictions without inventing evidence. */
 const TEST_REGIONAL_ACTIONS_SCHEMA = /* @__PURE__ */ lazySchema(() => z.array(z.object({
@@ -1034,4 +1036,4 @@ const TEST_REGIONAL_ACTIONS_SCHEMA = /* @__PURE__ */ lazySchema(() => z.array(z.
 		"block"
 	])
 }).strict()).max(7).refine((entries) => new Set(entries.map((entry) => entry.region)).size === entries.length, "Choose each region once"));
-export { msg as i, MODERATION_QUALIFIERS as n, getModerationQualifierInfo as r, TEST_REGIONAL_ACTIONS_SCHEMA as t };
+export { msg as a, isInputQualifier as i, MODERATION_QUALIFIERS as n, getModerationQualifiers as r, TEST_REGIONAL_ACTIONS_SCHEMA as t };

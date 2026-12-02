@@ -649,6 +649,8 @@ module CalmLens
     REGIONS: Array[region]
     SIGNALS: Array[signal]
     MEDIA_SIGNALS: Array[media_signal]
+    # Why a qualifier is refused (the error's details['reason']): unknown, automatic and repeated.
+    QUALIFIER_ERRORS: Hash[Symbol, String]
     # clean, limited, adult_image, adult_text, regional_delivery, germany, mixed, one_face, no_face,
     # adult_face, minor_face and group (deeply frozen).
     PRESETS: Hash[Symbol, scenario]

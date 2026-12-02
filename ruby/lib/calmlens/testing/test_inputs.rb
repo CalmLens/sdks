@@ -46,6 +46,10 @@ module CalmLens
                %w[sexual.involving-minors harassment.insult sexual.adult hate.regional-symbol violence.graphic]).freeze
     # The signals {generate_media_code} accepts.
     MEDIA_SIGNALS = (MockClassification::CATEGORIES + %w[violence.graphic]).freeze
+    # Why a scenario's qualifier is refused, as the `sdk/invalid-argument` error's `details['reason']`:
+    # not one of the instance's category (`details['allowed']` lists those it may give), one the input
+    # type sets, such as `sexual-text`, or one given twice.
+    QUALIFIER_ERRORS = ScenarioQualifiers::ERRORS
 
     one = ->(category, *qualifiers) { { 'instances' => [{ 'category' => category, 'qualifiers' => qualifiers }] } }
     deep_freeze = lambda do |value|

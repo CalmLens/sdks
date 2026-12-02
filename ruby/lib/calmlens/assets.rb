@@ -402,6 +402,8 @@ module CalmLens
       content = options.fetch(multipart ? 'part' : 'content')
       raise Internal.invalid('Upload content must be a Hash', ErrorCodes::INVALID_UPLOAD_PAYLOAD) unless content.is_a?(Hash)
 
+      # As the API does, `content` text without a type is `text/plain`.
+      content = content.merge('type' => 'text/plain') if !multipart && content.key?('plainText') && content['type'].nil?
       mime = check_mime(content['type'])
       if multipart && content.fetch('partNumber', 1) != 1
         raise Internal.invalid('Use uploadPart for multipart upload parts after the first part', ErrorCodes::USE_UPLOAD_PART)

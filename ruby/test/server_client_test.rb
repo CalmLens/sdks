@@ -191,6 +191,15 @@ class ServerClientTest < Minitest::Test
     assert_equal ['pupil-7', [{ 'assetId' => 'asset_pupil8' }]], [body['authorId'], body.dig('context', 'items')]
   end
 
+  def test_plain_text_without_a_type_is_sent_as_text_plain
+    client, sent = scripted([200, OK], [200, OK])
+    client.assets.create(name: 'comment', content: { plain_text: 'Lovely photo!' })
+    client.assets.classify(name: 'page', content: { plain_text: '<p>Hi</p>', type: 'text/html' })
+    sent_content = sent.map { |request| JSON.parse(request.body)['content'] }
+    assert_equal [{ 'plainText' => 'Lovely photo!', 'type' => 'text/plain' }, { 'plainText' => '<p>Hi</p>', 'type' => 'text/html' }],
+                 sent_content
+  end
+
   def test_a_file_upload_sends_its_fields_in_the_form_not_the_url
     client, sent = scripted([200, OK])
     client.assets.create(name: 'photo.png', content: { data: 'hello', type: 'image/png' }, tags: %w[catalogue backpacks],

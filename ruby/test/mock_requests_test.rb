@@ -3,12 +3,17 @@
 require 'minitest/autorun'
 require 'calmlens/testing'
 
-# How the mock answers review requests, URL uploads of served URLs and requests it was told to fail,
+# How the mock answers plain text without a type, review requests, URL uploads of served URLs and requests it was told to fail,
 # beyond what mock-scenarios.json checks.
 class MockRequestsTest < Minitest::Test
   KEEP = { retain_content: true }.freeze
   # A key that may read private content from the CDN; the default key may not.
   DOWNLOAD = CalmLens::MockServerClient.create_api_key([{ actions: ['assets:download'], folder_id: nil, include_subfolders: true }])
+
+  def test_plain_text_without_a_type_is_stored_as_a_text_document
+    asset = CalmLens::MockServerClient.new.assets.create(name: 'comment', content: { plain_text: 'Hello' })
+    assert_equal 'plaintext-document', asset['type']
+  end
 
   def test_review_requests_refuse_held_and_child_assets
     mock = CalmLens::MockServerClient.new

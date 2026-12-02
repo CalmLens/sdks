@@ -1,7 +1,7 @@
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CHFRoeWV.js";
 import { r as timingSafeEqual, t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
-import { i as msg, n as MODERATION_QUALIFIERS, r as getModerationQualifierInfo, t as TEST_REGIONAL_ACTIONS_SCHEMA } from "./TestRegionalActions-Ce8EVv4q.js";
+import { a as msg, i as isInputQualifier, r as getModerationQualifiers, t as TEST_REGIONAL_ACTIONS_SCHEMA } from "./TestRegionalActions-BAzqFJfV.js";
 import * as z from "zod";
 // packages/shared/src/TestImageGrid.ts
 /**
@@ -490,6 +490,18 @@ const TEST_DETECTIONS_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 	people: z.union([z.array(TEST_DETECTED_PERSON_SCHEMA).max(32), z.literal("unavailable")]).optional(),
 	faces: z.union([z.array(TEST_DETECTED_FACE_SCHEMA).max(32), z.literal("unavailable")]).optional()
 }).strict());
+/** Why a test input's qualifier is refused: each zod issue carries one as `params.reason`. */
+const TEST_INPUT_QUALIFIER_ERRORS = {
+	/** Not a qualifier of the instance's category. */
+	unknown: "unknown-qualifier",
+	/** A qualifier the input type sets, such as `sexual-text`. */
+	automatic: "input-type-qualifier",
+	/** Given more than once in one instance. */
+	repeated: "repeated-qualifier"
+};
+const isCategoryQualifier = (category, qualifier) => getModerationQualifiers(category).includes(qualifier);
+/** The qualifiers a test input may give for `category`: its own, less those the input type sets. */
+const getTestInputQualifiers = (category) => getModerationQualifiers(category).filter((qualifier) => !isInputQualifier(qualifier));
 /** Each row is one qualifying instance. Unselected qualifiers are explicitly absent. */
 const TEST_INPUT_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 	regionalActions: TEST_REGIONAL_ACTIONS_SCHEMA.optional(),
@@ -502,11 +514,30 @@ const TEST_INPUT_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 			"age-restrict",
 			"block"
 		]).optional(),
-		qualifiers: z.array(z.enum(MODERATION_QUALIFIERS)).max(64)
+		qualifiers: z.array(z.custom((value) => typeof value === "string", { message: "A qualifier is a string, such as harassment-abuse." })).max(64)
 	}).strict().superRefine((instance, context) => {
-		if (new Set(instance.qualifiers).size !== instance.qualifiers.length || instance.qualifiers.some((q) => getModerationQualifierInfo(q).category !== instance.category || "fromInput" in getModerationQualifierInfo(q))) context.addIssue({
-			code: "custom",
-			message: "Choose unique content qualifiers from this category; input-type facts are automatic."
+		const seen = /* @__PURE__ */ new Set();
+		instance.qualifiers.forEach((qualifier, index) => {
+			const path = ["qualifiers", index];
+			if (!isCategoryQualifier(instance.category, qualifier)) context.addIssue({
+				code: "custom",
+				path,
+				params: { reason: TEST_INPUT_QUALIFIER_ERRORS.unknown },
+				message: `Unknown ${instance.category} qualifier "${qualifier}": choose from ${getTestInputQualifiers(instance.category).join(", ")}.`
+			});
+			else if (isInputQualifier(qualifier)) context.addIssue({
+				code: "custom",
+				path,
+				params: { reason: TEST_INPUT_QUALIFIER_ERRORS.automatic },
+				message: `"${qualifier}" is set by the input type: leave it out.`
+			});
+			else if (seen.has(qualifier)) context.addIssue({
+				code: "custom",
+				path,
+				params: { reason: TEST_INPUT_QUALIFIER_ERRORS.repeated },
+				message: `"${qualifier}" is repeated: give each qualifier once.`
+			});
+			seen.add(qualifier);
 		});
 	})).max(128),
 	detections: TEST_DETECTIONS_SCHEMA.optional()
@@ -796,4 +827,4 @@ async function detectTestImage(image, key, { whole = true } = {}) {
 	if (!scenario || !whole) return scenario;
 	return matchesTestImageGrid(image, grid, paintTestImageGrid(data.subarray(0, 18 + length), testImagePalette(scenario))) ? scenario : void 0;
 }
-export { TEST_INPUT_KEY_PATTERN as a, detectTestTrigger as c, getTestInputTag as d, paintTestImage as f, TEST_FACE_AGE_PRESETS as i, generateTestTextCode as l, TEST_DETECTION_BOX_MAX as n, TEST_INPUT_PRESETS as o, testInputForSignal as p, TEST_FACE_AGE_MAX as r, detectTestImage as s, TEST_DETECTIONS_MAX as t, getImageTestCategories as u };
+export { TEST_INPUT_KEY_PATTERN as a, detectTestImage as c, getImageTestCategories as d, getTestInputQualifiers as f, testInputForSignal as h, TEST_FACE_AGE_PRESETS as i, detectTestTrigger as l, paintTestImage as m, TEST_DETECTION_BOX_MAX as n, TEST_INPUT_PRESETS as o, getTestInputTag as p, TEST_FACE_AGE_MAX as r, TEST_INPUT_QUALIFIER_ERRORS as s, TEST_DETECTIONS_MAX as t, generateTestTextCode as u };

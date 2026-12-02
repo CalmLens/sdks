@@ -823,7 +823,19 @@ export type ListAssetTimelineOptions = Partial<GetAssetTimelineQuery> & {
   assetId: string;
 };
 
-export type AssetContentOptions = AssetBinaryPayloadInput & {
+/**
+ * Content and its MIME type or file extension. `type` defaults to `text/plain` for `plainText`;
+ * give `text/html` to moderate the text as a web page. Other content needs its type.
+ */
+export type AssetContentOptions = (
+  | (Extract<AssetBinaryPayloadInput, { plainText: string }> & { type?: string })
+  | (Exclude<AssetBinaryPayloadInput, { plainText: string }> & { type: string })
+) & {
+  sizeInBytes?: number;
+};
+
+/** Content as the client sends it, with its type resolved. */
+export type PreparedAssetContentOptions = AssetBinaryPayloadInput & {
   type: string;
   sizeInBytes?: number;
 };
@@ -845,7 +857,7 @@ export interface UploadAssetPartOptions extends IdempotencyOptions {
   wait?: boolean;
 }
 
-export type CreateMultipartUploadPartOptions = AssetContentOptions & {
+export type CreateMultipartUploadPartOptions = PreparedAssetContentOptions & {
   partNumber?: number;
   isFinal?: boolean;
   sizeInBytes?: number;
@@ -887,10 +899,13 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
  */
 export type AssetContentInput = AssetContentOptions | Blob;
 
-/** Options as the client sends them, once a `Blob` or `File` is read as `{ data, type }`. */
+/**
+ * Options as the client sends them, once a `Blob` or `File` is read as `{ data, type }` and plain
+ * text without a type is `text/plain`.
+ */
 export type PreparedSubmitAssetOptions =
   | (SubmitAssetCommonOptions & {
-      content: AssetContentOptions;
+      content: PreparedAssetContentOptions;
     })
   | (SubmitAssetCommonOptions & {
       url: string;
@@ -909,7 +924,7 @@ export type PreparedSubmitAssetOptions =
 /** What `assets.create` and `assets.classify` take: content, a URL or a multipart part. */
 export type SubmitAssetOptions =
   | PreparedSubmitAssetOptions
-  | (SubmitAssetCommonOptions & { content: Blob });
+  | (SubmitAssetCommonOptions & { content: AssetContentInput });
 
 export interface MultipartUploadOptions extends SubmitAssetCommonOptions {
   part: CreateMultipartUploadPartOptions;

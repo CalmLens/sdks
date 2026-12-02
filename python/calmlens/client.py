@@ -2062,7 +2062,8 @@ class Assets:
         payload = options["part" if multipart else "content"]
         if not isinstance(payload, Mapping):
             raise _invalid("content must be a dict")
-        mime = payload.get("type", "")
+        # As the API does, ``content`` text without a type is ``text/plain``.
+        mime = payload.get("type", "text/plain" if not multipart and "plainText" in payload else "")
         if not isinstance(mime, str) or not _is_accepted_upload_mime_type(mime):
             raise _invalid_upload_mime_type(mime)
         normalized = _normalize_upload_mime_type(mime)

@@ -237,8 +237,32 @@ final class TestInputsTest extends TestCase
 
     public function testScenarioQualifierVocabularyMatchesTheFixture(): void
     {
-        $allowed = array_map(static fn (array $qualifiers): array => array_values(array_diff($qualifiers, Classification::INPUT_QUALIFIERS)), Classification::QUALIFIERS);
+        $allowed = array_map(TestInputs::qualifiersFor(...), array_combine(Classification::CATEGORIES, Classification::CATEGORIES));
         self::assertSame(self::fixture()['qualifiers'], $allowed);
+    }
+
+    /** @return iterable<string, array{string, list<string>, string, string}> */
+    public static function qualifierMistakes(): iterable
+    {
+        yield 'unknown in the category' => ['harassment', ['harassment-insult'], 'unknown', 'harassment-insult'];
+        yield 'from another category' => ['harassment', ['harassment-abuse', 'hate-symbol'], 'unknown', 'hate-symbol'];
+        yield 'set by the input type' => ['sexual', ['sexual-text'], 'automatic', 'sexual-text'];
+        yield 'repeated' => ['harassment', ['harassment-threat', 'harassment-threat'], 'repeated', 'harassment-threat'];
+    }
+
+    #[DataProvider('qualifierMistakes')]
+    public function testEachQualifierMistakeHasItsOwnReason(string $category, array $qualifiers, string $reason, string $qualifier): void
+    {
+        try {
+            TestInputs::generateTestTextCode(['instances' => [['category' => $category, 'qualifiers' => $qualifiers]]], str_repeat('a', 32));
+            self::fail('the qualifiers were accepted');
+        } catch (InvalidArgumentException $error) {
+            self::assertSame([SdkErrorCodes::INVALID_ARGUMENT, TestInputs::QUALIFIER_ERRORS[$reason], $qualifier],
+                [$error->errorCode, $error->details['reason'], $error->details['qualifier']]);
+            if ($reason === 'unknown') {
+                self::assertSame(TestInputs::qualifiersFor($category), $error->details['allowed']);
+            }
+        }
     }
 
     #[DataProvider('rejections')]

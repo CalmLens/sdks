@@ -21,9 +21,15 @@ export async function withValidTestInputArguments<Result>(
       const path = (issue?.path ?? []).map((segment) =>
         typeof segment === "number" ? segment : String(segment),
       );
+      // A refused qualifier says why: `unknown-qualifier`, `input-type-qualifier` or
+      // `repeated-qualifier` (TEST_INPUT_QUALIFIER_ERRORS).
+      const reason =
+        issue?.code === "custom" && typeof issue.params?.reason === "string"
+          ? issue.params.reason
+          : undefined;
       throw invalidArgument(
         `Invalid test scenario at ${path.length ? path.join(".") : "scenario"}: ${issue?.message ?? error.message}`,
-        { path },
+        reason ? { path, reason } : { path },
       );
     }
     // The contract's generators throw RangeError only for an argument they can't encode: an

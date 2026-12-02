@@ -113,6 +113,13 @@ class ClientTests(ClientTestCase):
             self.assertEqual(raised.exception.code, error_codes.SDK_INVALID_ARGUMENT)
         self.assertEqual(self.calls, [])
 
+    def test_plain_text_without_a_type_is_sent_as_text_plain(self):
+        self.client.assets.create(name='comment', content={'plain_text': 'Lovely photo!'})
+        self.assertEqual(self.json_body(), {"name": "comment",
+                                            "content": {"plainText": "Lovely photo!", "type": "text/plain"}})
+        self.client.assets.classify(name='page', content={'plain_text': '<p>Hi</p>', 'type': 'text/html'})
+        self.assertEqual(self.json_body()["content"], {"plainText": "<p>Hi</p>", "type": "text/html"})
+
     def test_payload_forms_and_url(self):
         self.client.assets.create(name='x', content={'type': 'text/plain', 'plain_text': 'abc'})
         self.assertEqual(self.json_body(), {"name": "x", "content": {"plainText": "abc", "type": "text/plain"}})

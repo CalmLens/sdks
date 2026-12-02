@@ -619,6 +619,21 @@ final class MockServerClientTest extends TestCase
             'content' => ['plainText' => 'hello there', 'type' => 'text/plain']], $mock->requests()[0]->body());
     }
 
+    public function testPlainTextWithoutATypeIsTextPlainAsTheApiDefaultsIt(): void
+    {
+        $mock = new MockServerClient();
+        $asset = $mock->client()->assets->create(['name' => 'comment', 'content' => ['plainText' => 'Lovely photo!']]);
+        self::assertSame('plaintext-document', $asset['type']);
+        self::assertSame(['name' => 'comment', 'content' => ['plainText' => 'Lovely photo!', 'type' => 'text/plain']], $mock->requests()[0]->body());
+        // The mock itself defaults the type too, for a request sent without the SDK.
+        $raw = self::http($mock)->request('POST', 'https://api.calmlens.invalid/v1/projects/project-1/assets?wait=false',
+            ['headers' => ['Content-Type' => 'application/json'], 'json' => ['name' => 'raw', 'content' => ['plainText' => 'hi']]]);
+        self::assertSame('plaintext-document', json_decode((string) $raw->getBody(), true)['type']);
+        // Other content still needs its type.
+        $error = self::code(fn () => $mock->client()->assets->create(['name' => 'photo', 'content' => ['base64' => 'cG5n']]));
+        self::assertSame(ErrorCodes::UNSUPPORTED_UPLOAD_TYPE, $error);
+    }
+
     /** Like the API, a reply keeps the references whose text fits the characters CalmLens reads, each post read up to its own cap. */
     public function testTheMockKeepsTheContextReferencesWhoseTextFits(): void
     {

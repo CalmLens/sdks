@@ -443,9 +443,7 @@ def _validate(scenario: object) -> dict[str, Any]:
                 raise _invalid(f"An instance's action must be one of {', '.join(_ACTIONS)}")
             instance["action"] = entry["action"]
         qualifiers = list(_list(entry["qualifiers"], "qualifiers", 64))
-        if any(qualifier not in QUALIFIERS[category] or qualifier in INPUT_QUALIFIERS for qualifier in qualifiers) \
-                or len(set(qualifiers)) != len(qualifiers):
-            raise _invalid(f"Choose unique content qualifiers of {category}; input-type qualifiers are automatic")
+        _check_qualifiers(category, qualifiers)
         instance["qualifiers"] = qualifiers
         instances.append(instance)
     if len({"action" in instance for instance in instances}) > 1:
@@ -460,6 +458,45 @@ def _validate(scenario: object) -> dict[str, Any]:
     if "detections" in fields:
         result["detections"] = _validate_detections(fields["detections"])
     return result
+
+
+#: Why a test input's qualifier is refused, as the error's ``details["reason"]``.
+TEST_INPUT_QUALIFIER_ERRORS = {
+    "unknown": "unknown-qualifier",
+    "automatic": "input-type-qualifier",
+    "repeated": "repeated-qualifier",
+}
+
+
+def allowed_test_input_qualifiers(category: str) -> list[str]:
+    """The qualifiers a test input may give for ``category``: its own, less those the input type sets."""
+    return [qualifier for qualifier in QUALIFIERS.get(category, ()) if qualifier not in INPUT_QUALIFIERS]
+
+
+def _check_qualifiers(category: str, qualifiers: list[Any]) -> None:
+    """Refuses a qualifier that isn't the category's, one the input type sets and a repeated one, each
+    with its own reason."""
+    seen: set[Any] = set()
+    for qualifier in qualifiers:
+        details = {"category": category, "qualifier": qualifier}
+        if not isinstance(qualifier, str) or qualifier not in QUALIFIERS[category]:
+            raise _qualifier_error(f"Unknown {category} qualifier {qualifier!r}: choose from "
+                                   f"{', '.join(allowed_test_input_qualifiers(category))}",
+                                   {**details, "reason": TEST_INPUT_QUALIFIER_ERRORS["unknown"],
+                                    "allowed": allowed_test_input_qualifiers(category)})
+        if qualifier in INPUT_QUALIFIERS:
+            raise _qualifier_error(f"{qualifier!r} is set by the input type: leave it out",
+                                   {**details, "reason": TEST_INPUT_QUALIFIER_ERRORS["automatic"]})
+        if qualifier in seen:
+            raise _qualifier_error(f"{qualifier!r} is repeated: give each qualifier once",
+                                   {**details, "reason": TEST_INPUT_QUALIFIER_ERRORS["repeated"]})
+        seen.add(qualifier)
+
+
+def _qualifier_error(message: str, details: dict[str, Any]) -> Exception:
+    error = _invalid(message)
+    error.details.update(details)
+    return error
 
 
 def _whole(value: object, low: int, high: int) -> bool:

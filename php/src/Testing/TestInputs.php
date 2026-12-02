@@ -85,6 +85,13 @@ final class TestInputs
     /** The signals `generateMediaTestCode` accepts. */
     public const MEDIA_SIGNALS = [...Classification::CATEGORIES, 'violence.graphic'];
 
+    /**
+     * Why a scenario's qualifier is refused, as the `sdk/invalid-argument` error's `details['reason']`:
+     * not one of the instance's category (`details['allowed']` lists those it may give), one the
+     * input type sets, such as `sexual-text`, or one given twice.
+     */
+    public const QUALIFIER_ERRORS = ['unknown' => 'unknown-qualifier', 'automatic' => 'input-type-qualifier', 'repeated' => 'repeated-qualifier'];
+
     private const ACTIONS = ['limit', 'age-restrict', 'block'];
     private const REGIONS = ['DE', 'AT', 'FR', 'GB', 'EU', 'AU', 'BR'];
     private const REGIONAL_ACTIONS = ['limit', 'age-restrict', 'block'];
@@ -318,14 +325,7 @@ final class TestInputs
                 $instance['action'] = $entry['action'];
             }
             $qualifiers = self::list($entry['qualifiers'], 'qualifiers', 64);
-            foreach ($qualifiers as $qualifier) {
-                if (!in_array($qualifier, Classification::QUALIFIERS[$category], true) || in_array($qualifier, Classification::INPUT_QUALIFIERS, true)) {
-                    throw self::invalid("Choose content qualifiers of $category; input-type qualifiers are automatic");
-                }
-            }
-            if (!self::unique($qualifiers)) {
-                throw self::invalid('Each qualifier may be listed once');
-            }
+            self::checkQualifiers($category, $qualifiers);
             $instance['qualifiers'] = $qualifiers;
             $instances[] = $instance;
         }
@@ -423,6 +423,51 @@ final class TestInputs
     private static function whole(mixed $value, int $max): bool
     {
         return is_int($value) && $value >= 0 && $value <= $max;
+    }
+
+    /**
+     * The qualifiers a test input may give for `$category`: its own, less those the input type sets.
+     *
+     * @return list<string>
+     */
+    public static function qualifiersFor(string $category): array
+    {
+        return array_values(array_diff(Classification::QUALIFIERS[$category] ?? [], Classification::INPUT_QUALIFIERS));
+    }
+
+    /**
+     * Refuses a qualifier that isn't the category's, one the input type sets and a repeated one,
+     * each with its own `details['reason']` ({@see self::QUALIFIER_ERRORS}).
+     *
+     * @param list<mixed> $qualifiers
+     */
+    private static function checkQualifiers(string $category, array $qualifiers): void
+    {
+        $seen = [];
+        foreach ($qualifiers as $qualifier) {
+            $label = is_string($qualifier) ? "\"$qualifier\"" : get_debug_type($qualifier);
+            $details = ['category' => $category, 'qualifier' => $qualifier];
+            if (is_string($qualifier) && in_array($qualifier, Classification::INPUT_QUALIFIERS, true)
+                && in_array($qualifier, Classification::QUALIFIERS[$category], true)) {
+                throw self::invalidQualifier("$label is set by the input type: leave it out", $details, 'automatic');
+            }
+            if (!in_array($qualifier, Classification::QUALIFIERS[$category], true)) {
+                $allowed = self::qualifiersFor($category);
+                throw self::invalidQualifier("Unknown $category qualifier $label: choose from " . implode(', ', $allowed),
+                    $details + ['allowed' => $allowed], 'unknown');
+            }
+            if (in_array($qualifier, $seen, true)) {
+                throw self::invalidQualifier("$label is repeated: give each qualifier once", $details, 'repeated');
+            }
+            $seen[] = $qualifier;
+        }
+    }
+
+    /** @param array<string, mixed> $details */
+    private static function invalidQualifier(string $message, array $details, string $reason): InvalidArgumentException
+    {
+        return new InvalidArgumentException(SdkErrorCodes::INVALID_ARGUMENT, $message,
+            details: $details + ['reason' => self::QUALIFIER_ERRORS[$reason]]);
     }
 
     private static function invalid(string $message): InvalidArgumentException

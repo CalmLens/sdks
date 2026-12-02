@@ -1161,6 +1161,8 @@ module CalmLens
         return create_from_url(apply_upload_preset(json), queue) unless key
 
         text = json[key]
+        # As the API does, `content` text without a type is `text/plain`; a part needs its type.
+        text = text.merge('type' => 'text/plain') if key == 'content' && text.is_a?(Hash) && !text.key?('type')
         invalid!('validation/invalid-type', key) unless text.is_a?(Hash) && text['plainText'].is_a?(String) && text['type'].is_a?(String)
         fields = json.except('content', 'part', 'sizeInBytes', 'totalSizeInBytes').merge('contentType' => text['type'])
         data = text['plainText'].encode(Encoding::UTF_8).b

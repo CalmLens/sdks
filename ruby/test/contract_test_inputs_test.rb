@@ -57,6 +57,26 @@ class ContractTestInputsTest < Minitest::Test
     assert_equal FIXTURE['signals']['media'], TestInputs::MEDIA_SIGNALS
   end
 
+  # Each qualifier mistake is refused with its own reason, naming the qualifier.
+  def test_each_qualifier_mistake_has_its_own_reason
+    cases = [['harassment', %w[harassment-insult], :unknown, 'harassment-insult'],
+             ['harassment', %w[harassment-abuse hate-symbol], :unknown, 'hate-symbol'],
+             ['sexual', %w[sexual-text], :automatic, 'sexual-text'],
+             ['harassment', %w[harassment-threat harassment-threat], :repeated, 'harassment-threat']]
+    cases.each do |category, qualifiers, reason, qualifier|
+      error = assert_raises(CalmLens::InvalidArgumentError) do
+        TestInputs.generate_text_code({ 'instances' => [{ 'category' => category, 'qualifiers' => qualifiers }] }, KEY)
+      end
+      assert_equal [CalmLens::SdkErrorCodes::INVALID_ARGUMENT, TestInputs::QUALIFIER_ERRORS.fetch(reason), qualifier],
+                   [error.code, error.details['reason'], error.details['qualifier']]
+    end
+    error = assert_raises(CalmLens::InvalidArgumentError) do
+      TestInputs.generate_text_code({ 'instances' => [{ 'category' => 'sexual', 'qualifiers' => %w[sexual-unknown] }] }, KEY)
+    end
+    assert_includes error.details['allowed'], 'sexual-explicit-language'
+    refute_includes error.details['allowed'], 'sexual-text'
+  end
+
   # A scenario accepts exactly the fixture's qualifiers of each category.
   def test_allowed_qualifiers_match_the_fixture
     assert_equal FIXTURE['qualifiers'].keys, CalmLens::MockClassification::CATEGORIES

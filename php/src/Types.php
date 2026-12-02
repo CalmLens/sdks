@@ -90,7 +90,9 @@ namespace CalmLens;
  *     deadlineMs?: positive-int, maxRetries?: int, maxResponseBytes?: int,
  * }
  * @phpstan-type UploadContent array{
- *     plainText?: string, base64?: string, data?: string|open-resource|\Psr\Http\Message\StreamInterface,
+ *     plainText: string, type?: string, sizeInBytes?: int,
+ * }|array{
+ *     base64?: string, data?: string|open-resource|\Psr\Http\Message\StreamInterface,
  *     bytes?: string|open-resource|\Psr\Http\Message\StreamInterface, type: string, sizeInBytes?: int,
  * }
  * @phpstan-type UploadPart array{

@@ -1266,6 +1266,10 @@ final class MockServerClient
                 return $this->createFromUrl($fields, $queue);
             }
             $text = $json[$multipart ? 'part' : 'content'];
+            // As the API does, `content` text without a type is `text/plain`; a part needs its type.
+            if (!$multipart && is_array($text) && !array_key_exists('type', $text)) {
+                $text['type'] = 'text/plain';
+            }
             if (!is_array($text) || !is_string($text['plainText'] ?? null) || !is_string($text['type'] ?? null)) {
                 self::invalid('validation/invalid-type', $multipart ? 'part' : 'content');
             }

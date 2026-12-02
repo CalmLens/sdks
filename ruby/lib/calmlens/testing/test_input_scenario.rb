@@ -6,15 +6,43 @@ require_relative 'test_input_detections'
 module CalmLens
   # The scenario checks behind the signed test inputs (test_inputs.rb).
   module TestInputs
+    # Checks a test input instance's qualifiers.
+    # @api private
+    module ScenarioQualifiers
+      # The qualifiers a scenario may list for each category: all but those the input type sets.
+      ALLOWED = MockClassification::QUALIFIERS.transform_values do |list|
+        (list - MockClassification::INPUT_QUALIFIERS).freeze
+      end.freeze
+      # Why a scenario's qualifier is refused, as the error's `details['reason']`.
+      ERRORS = { unknown: 'unknown-qualifier', automatic: 'input-type-qualifier', repeated: 'repeated-qualifier' }.freeze
+
+      module_function
+
+      # Refuses a qualifier that isn't the category's, one the input type sets and a repeated one,
+      # each with its own `details['reason']` ({ERRORS}).
+      def check(category, qualifier, earlier)
+        details = { 'category' => category, 'qualifier' => qualifier }
+        if MockClassification::INPUT_QUALIFIERS.include?(qualifier) && MockClassification::QUALIFIERS[category].include?(qualifier)
+          refuse("#{qualifier.inspect} is set by the input type: leave it out", details, :automatic)
+        elsif !ALLOWED[category].include?(qualifier)
+          refuse("Unknown #{category} qualifier #{qualifier.inspect}: choose from #{ALLOWED[category].join(', ')}",
+                 details.merge('allowed' => ALLOWED[category]), :unknown)
+        elsif earlier.include?(qualifier)
+          refuse("#{qualifier.inspect} is repeated: give each qualifier once", details, :repeated)
+        end
+      end
+
+      def refuse(message, details, reason)
+        raise InvalidArgumentError.new(SdkErrorCodes::INVALID_ARGUMENT, message,
+                                       details: details.merge('reason' => ERRORS.fetch(reason)))
+      end
+    end
+
     # Checks test input scenarios and writes them as the backend's canonical JSON.
     # @api private
     module Scenario
       ACTIONS = %w[limit age-restrict block].freeze
       REGIONAL_ACTIONS = %w[limit age-restrict block].freeze
-      # The qualifiers a scenario may list for each category: all but those the input type sets.
-      ALLOWED_QUALIFIERS = MockClassification::QUALIFIERS.transform_values do |list|
-        (list - MockClassification::INPUT_QUALIFIERS).freeze
-      end.freeze
 
       module_function
 
@@ -82,7 +110,7 @@ module CalmLens
       def check_instance(instance)
         instance = fields(instance, 'instance', %w[category score action qualifiers], %w[category qualifiers])
         category = instance['category']
-        allowed = ALLOWED_QUALIFIERS[category] if category.is_a?(String)
+        allowed = ScenarioQualifiers::ALLOWED[category] if category.is_a?(String)
         check(allowed, "Unknown category #{category.inspect}")
         checked = { 'category' => category }
         if instance.key?('score')
@@ -95,10 +123,7 @@ module CalmLens
           checked['action'] = instance['action']
         end
         qualifiers = array(instance['qualifiers'], 'qualifiers', 64)
-        qualifiers.each_with_index do |qualifier, index|
-          check(allowed.include?(qualifier) && !qualifiers[0, index].include?(qualifier),
-                "Choose unique #{category} qualifiers; input-type qualifiers are automatic (got #{qualifier.inspect})")
-        end
+        qualifiers.each_with_index { |qualifier, index| ScenarioQualifiers.check(category, qualifier, qualifiers[0, index]) }
         checked.merge('qualifiers' => qualifiers)
       end
 
@@ -126,6 +151,6 @@ module CalmLens
       def check(condition, message) = condition || raise(Internal.invalid(message))
     end
 
-    private_constant :Scenario
+    private_constant :Scenario, :ScenarioQualifiers
   end
 end

@@ -294,7 +294,8 @@ module CalmLens
 
   # Upload content: exactly one of `plain_text`, `base64` (optionally a data URL) or `data` (a
   # binary String or an IO, which streams). `size_in_bytes` is required for an IO of unknown length.
-  type upload_content = { type: String, plain_text: String, ?size_in_bytes: Integer }
+  # `type` defaults to `text/plain` for `plain_text`; other content needs it.
+  type upload_content = { ?type: String, plain_text: String, ?size_in_bytes: Integer }
                       | { type: String, base64: String, ?size_in_bytes: Integer }
                       | { type: String, data: String | Transport::_Reader, ?size_in_bytes: Integer }
   # The first part of a multipart upload.
