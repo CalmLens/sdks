@@ -83,7 +83,7 @@ final class MockServerClientTest extends TestCase
     {
         $now = 1000;
         $mock = new MockServerClient(now: function () use (&$now): int { return $now; });
-        $asset = self::image($mock, 'private');
+        $asset = $mock->decide(self::image($mock, 'private')['id'], 'allowed');
         $signed = $mock->client()->cdn->signAssetUrl(['assetId' => $asset['id'], 'expiresIn' => 60, 'resource' => 'original']);
         self::assertSame(61000, $signed['expiresAt']);
         $now = $signed['expiresAt'] - 1;
@@ -104,7 +104,7 @@ final class MockServerClientTest extends TestCase
     public function testOnlyAUrlSignedForTheOriginalServesIt(): void
     {
         $mock = new MockServerClient();
-        $asset = self::image($mock, 'private');
+        $asset = $mock->decide(self::image($mock, 'private')['id'], 'allowed');
         $original = $mock->client()->cdn->signAssetUrl(['assetId' => $asset['id'], 'resource' => 'original'])['url'];
         self::assertStringEndsWith('/original', $original);
         self::assertSame(200, $mock->fetchCdn($original)->getStatusCode());

@@ -3509,17 +3509,27 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 		return http.StatusOK, png, "image/png"
 	}
 	// Like the CDN, delivery checks come first and refuse everyone: content still uploading,
-	// blocked or purged, failed processing, and an original with no bytes.
+	// blocked or purged, failed processing, still being moderated while blockUnmoderatedAssets is
+	// on, and an original with no bytes.
 	stored := m.ImageStorage.Content[text(asset["id"])]
 	if resource == string(calmlens.ResourceOriginal) && stored == nil || section(asset, "upload")["status"] == "uploading" ||
 		moderation == string(calmlens.ModerationStatusBlocked) || moderation == string(calmlens.ModerationStatusPurged) ||
-		text(section(asset, "classification")["status"]) == string(calmlens.ClassificationStatusFailed) {
+		text(section(asset, "classification")["status"]) == string(calmlens.ClassificationStatusFailed) || m.withheldUnmoderated(asset) {
+		return notAvailable()
+	}
+	// Then the decision's regional outcomes for the viewer's region claim: a block refuses
+	// everyone there, and an age restriction applies as the asset's own would.
+	claims := map[string]any{}
+	_ = json.Unmarshal([]byte(req.URL.Query().Get("viewerClaims")), &claims)
+	moderation, regionRequired := m.regionalModeration(asset, moderation, claims)
+	if regionRequired {
+		return errorBody(http.StatusForbidden, "viewer/region-required", "A region claim is required")
+	}
+	if moderation == string(calmlens.ModerationStatusBlocked) || moderation == string(calmlens.ModerationStatusPurged) {
 		return notAvailable()
 	}
 	// Then access: an age-restricted asset needs viewerClaims.ageConfirmed=true whatever the key,
 	// and a private asset needs the download permission for its folder.
-	claims := map[string]any{}
-	_ = json.Unmarshal([]byte(req.URL.Query().Get("viewerClaims")), &claims)
 	if moderation == string(calmlens.ModerationStatusAgeRestricted) && claims["ageConfirmed"] != true {
 		return errorBody(403, "viewer/age-confirmation-required", "Age confirmation required")
 	}
@@ -3642,12 +3652,15 @@ func (m *MockServerClient) serveInfo(req *http.Request, asset calmlens.JSON, aut
 		return errorBody(http.StatusForbidden, "asset/not-available", "Asset is not available")
 	}
 	availability := string(calmlens.AssetAvailabilityAvailable)
+	regional, regionRequired := m.regionalModeration(asset, moderation, claims)
 	switch {
 	case content["safetyHold"] != nil, section(asset, "upload")["status"] == "uploading",
 		moderation == string(calmlens.ModerationStatusBlocked), moderation == string(calmlens.ModerationStatusPurged),
-		text(classification["status"]) == string(calmlens.ClassificationStatusFailed), text(content["status"]) == string(calmlens.ContentStatusRemoved):
+		text(classification["status"]) == string(calmlens.ClassificationStatusFailed), text(content["status"]) == string(calmlens.ContentStatusRemoved),
+		m.withheldUnmoderated(asset), regionRequired,
+		regional == string(calmlens.ModerationStatusBlocked), regional == string(calmlens.ModerationStatusPurged):
 		availability = string(calmlens.AssetAvailabilityUnavailable)
-	case moderation == string(calmlens.ModerationStatusAgeRestricted) && claims["ageConfirmed"] != true:
+	case regional == string(calmlens.ModerationStatusAgeRestricted) && claims["ageConfirmed"] != true:
 		availability = string(calmlens.AssetAvailabilityAgeRestricted)
 	}
 	info := calmlens.JSON{
@@ -3666,6 +3679,49 @@ func (m *MockServerClient) serveInfo(req *http.Request, asset calmlens.JSON, aut
 	}
 	header.Set("Cache-Tag", "asset-"+text(asset["id"]))
 	return http.StatusOK, data, "application/json"
+}
+
+// withheldUnmoderated reports an asset still being moderated (queued or processing) while the
+// project's blockUnmoderatedAssets is on, which the CDN withholds like AssetAvailability.ts.
+func (m *MockServerClient) withheldUnmoderated(asset calmlens.JSON) bool {
+	status := text(section(asset, "classification")["status"])
+	return asJSON(m.projectSettings()["settings"])["blockUnmoderatedAssets"] == true &&
+		(status == string(calmlens.ClassificationStatusQueued) || status == string(calmlens.ClassificationStatusProcessing))
+}
+
+// regionalRank orders moderation statuses from least to most strict.
+var regionalRank = map[string]int{
+	OutcomeAllowed: 0, OutcomeLimited: 1, OutcomeAgeRestricted: 2, OutcomeBlocked: 3, OutcomePurged: 4,
+}
+
+// regionalModeration is the asset's moderation status for the viewer the claims describe, like the
+// CDN: the strictest regional outcome stricter than moderation whose jurisdiction the project
+// serves (every one but those in settings.optOutJurisdictions) and covers the claimed region (its
+// own, or EU for an EU member country), or else moderation. regionRequired reports an asset
+// with such an outcome somewhere and no region claim.
+func (m *MockServerClient) regionalModeration(asset calmlens.JSON, moderation string, claims map[string]any) (status string, regionRequired bool) {
+	optedOut := map[string]bool{}
+	optOut, _ := asJSON(m.projectSettings()["settings"])["optOutJurisdictions"].([]any)
+	for _, jurisdiction := range optOut {
+		optedOut[text(jurisdiction)] = true
+	}
+	region := text(claims["region"])
+	regions, _ := section(section(asset, "classification"), "moderation")["regions"].([]any)
+	status = moderation
+	stricter := false
+	for _, value := range regions {
+		entry := asJSON(value)
+		jurisdiction, entryStatus := text(entry["region"]), text(entry["status"])
+		if optedOut[jurisdiction] || regionalRank[entryStatus] <= regionalRank[moderation] {
+			continue
+		}
+		stricter = true
+		applies := jurisdiction == region || jurisdiction == "EU" && euCountries[region]
+		if region != "" && applies && regionalRank[entryStatus] > regionalRank[status] {
+			status = entryStatus
+		}
+	}
+	return status, stricter && region == ""
 }
 
 // activeContentType reports content a browser could run as a document, which the CDN serves as

@@ -140,7 +140,7 @@ describe("MockCalmLensServerClient", () => {
         createId: () => `base64-${basename(fixture.fileName).replaceAll(/[^a-zA-Z0-9]/g, "-")}`,
       });
 
-      const asset = await client.assets.create({
+      const asset = await client.assets.classify({
         name: fixture.fileName,
         content: {
           base64: Buffer.from(bytes).toString("base64"),
@@ -159,7 +159,7 @@ describe("MockCalmLensServerClient", () => {
         createId: () => `uint8-${basename(fixture.fileName).replaceAll(/[^a-zA-Z0-9]/g, "-")}`,
       });
 
-      const asset = await client.assets.create({
+      const asset = await client.assets.classify({
         name: fixture.fileName,
         content: {
           uint8Array: bytes,
@@ -198,6 +198,8 @@ describe("MockCalmLensServerClient", () => {
         },
       });
 
+      // The CDN withholds an asset until it is moderated.
+      await client.completeProcessing(completed.id);
       await expectServedBytesToEqual(client, completed.id, bytes);
     }
   });
@@ -229,6 +231,8 @@ describe("MockCalmLensServerClient", () => {
         },
       });
 
+      // The CDN withholds an asset until it is moderated.
+      await client.completeProcessing(completed.id);
       await expectServedBytesToEqual(client, completed.id, bytes);
     }
   });
@@ -378,7 +382,7 @@ describe("MockCalmLensServerClient", () => {
     const client = createClient({ now: () => now }, apiKey, {
       cdnBaseUrl: "https://mock-cdn.test/v1",
     });
-    const asset = await client.assets.create({
+    const asset = await client.assets.classify({
       name: "private.png",
       visibility: "private",
       content: { base64: pngBase64, type: "image/png" },
@@ -556,7 +560,7 @@ describe("MockCalmLensServerClient", () => {
 
   it("serves in-memory asset content from the mock CDN", async () => {
     const client = createClient({}, apiKey, { cdnBaseUrl: "https://mock-cdn.test/v1" });
-    const asset = await client.assets.create({
+    const asset = await client.assets.classify({
       name: "test-image.png",
       content: {
         base64: pngBase64,
@@ -580,7 +584,7 @@ describe("MockCalmLensServerClient", () => {
   it("serves in-memory asset content from the mock CDN by externalId", async () => {
     const client = createClient({}, apiKey, { cdnBaseUrl: "https://mock-cdn.test/v1" });
     const externalId = "UP-test-upload-id";
-    const asset = await client.assets.create({
+    const asset = await client.assets.classify({
       name: "test-image.png",
       externalId,
       content: {

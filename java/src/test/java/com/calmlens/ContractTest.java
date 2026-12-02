@@ -634,7 +634,7 @@ class ContractTest {
     return Arrays.stream(Outcome.values()).filter(outcome -> outcome.value().equals(value)).findFirst().orElseThrow();
   }
 
-  /** Builds a decision with the builder, in the order the fixture lists its calls: a status, or a status with flags, notEvaluated, OCR, link, person and face findings and pendingReview. */
+  /** Builds a decision with the builder, in the order the fixture lists its calls: a status, or a status with flags, notEvaluated, regions, OCR, link, person and face findings and pendingReview. */
   static MockDecision buildDecision(JsonElement spec) {
     if (spec.isJsonPrimitive()) return MockDecision.of(spec.getAsString());
     JsonObject object = spec.getAsJsonObject();
@@ -647,6 +647,12 @@ class ContractTest {
         decision.flag(flag.get("category").getAsString(), flag.get("score").getAsDouble(), qualifiers);
       }
     if (object.has("notEvaluated")) for (JsonElement category : object.getAsJsonArray("notEvaluated")) decision.notEvaluated(category.getAsString());
+    if (object.has("regions"))
+      for (JsonElement item : object.getAsJsonArray("regions")) {
+        JsonObject entry = item.getAsJsonObject();
+        decision.region(entry.get("region").getAsString(), entry.get("status").getAsString(), entry.get("rule").getAsString(),
+            entry.has("category") ? entry.get("category").getAsString() : null);
+      }
     if (object.has("ocr")) {
       JsonObject ocr = object.getAsJsonObject("ocr");
       List<MockDecision.TextRegion> regions = new ArrayList<>();

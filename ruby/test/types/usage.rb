@@ -200,6 +200,8 @@ end
 mock = CalmLens::MockServerClient.new(moderate: moderate)
 completed = mock.complete_processing('asset-1', CalmLens::MockDecision.of('age-restricted').not_evaluated('profanity'))
 mock.complete_processing('asset-2')
+mock.complete_processing('asset-3', CalmLens::MockDecision.of('allowed').region('DE', 'blocked', 'de-unconstitutional-symbols', 'hate')
+                                                         .region('GB', 'age-restricted', 'gb-adult-content'))
 mock.fail_next_request('upload/rate-limit-reached', operation: 'assets.create', details: { 'reason' => 'busy' }, retry_after: 30)
 mock.fail_next_request('transport-error', operation: 'assets.retrieve', times: 3)
 mock.fail_requests('timeout', operation: 'assets.list').clear_failures

@@ -129,6 +129,7 @@ type DecisionSpec =
       status: string;
       flags?: { category: string; score: number; qualifiers?: Record<string, number> }[];
       notEvaluated?: string[];
+      regions?: { region: string; status: string; rule: string; category?: string }[];
       pendingReview?: { reason: string; uncertainCategories?: string[] };
       ocr?: { text: string | null; textRegions?: unknown[] };
       linkDetection?: { qrCodes?: unknown[]; links?: unknown[] };
@@ -200,6 +201,9 @@ const buildDecision = (spec: DecisionSpec) => {
     decision.flag(category as never, score, qualifiers);
   }
   for (const category of spec.notEvaluated ?? []) decision.notEvaluated(category as never);
+  for (const { region, status, rule, category } of spec.regions ?? []) {
+    decision.region(region as never, status as never, rule, category as never);
+  }
   if (spec.pendingReview) {
     const { reason, uncertainCategories } = spec.pendingReview;
     decision.pendingReview(reason as never, uncertainCategories as never);

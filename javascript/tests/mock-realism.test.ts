@@ -303,7 +303,7 @@ describe("MockCalmLensServerClient CDN", () => {
     expect(missing.headers.get("content-type")).toBe("application/json");
     expect(await missing.json()).toMatchObject({ code: "asset/not-found" });
 
-    const asset = await client.assets.create({
+    const asset = await client.assets.classify({
       name: "a.pdf",
       visibility: "public",
       content: { uint8Array: [1, 2, 3], type: "application/pdf" },

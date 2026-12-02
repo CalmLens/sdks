@@ -34,6 +34,7 @@ import type { TypedEvent } from "../contract/Event.js";
 import type { Folder } from "../contract/Folder.js";
 import { type IdPrefix, isId } from "../contract/Ids.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
+import { EU_COUNTRIES } from "../contract/Jurisdiction.js";
 import { CLASSIFICATION_CATEGORIES } from "../contract/ModerationCategories.js";
 import {
   MODERATION_CONTEXT_MAX_ITEM_CHARACTERS,
@@ -293,6 +294,21 @@ type LensDefinition = Omit<Lens, "id" | "projectId" | "createdAt" | "updatedAt">
 export interface MockEndpoints {
   baseUrl: string;
   cdnBaseUrl: string;
+}
+
+/** How strict each status a regional outcome can set is, above an allowed asset's. */
+const REGIONAL_STATUS_RANK = {
+  allowed: 0,
+  limited: 1,
+  "age-restricted": 2,
+  blocked: 3,
+  purged: 4,
+} as const;
+
+/** The viewer claims the mock CDN reads. */
+interface MockViewerClaims {
+  region?: unknown;
+  ageConfirmed?: boolean;
 }
 
 const MAX_PAGE_SIZE = 100;
@@ -3947,9 +3963,10 @@ export class MockCalmLensApi {
     ) {
       return notAvailable();
     }
-    // Then access: age-restricted assets need `viewerClaims.ageConfirmed` whatever the key, and
-    // private assets need an API key with `assets:download` for the asset's folder.
-    let claims: { ageConfirmed?: boolean } = {};
+    // Then the viewer: content still being moderated, regional outcomes for the viewer's region,
+    // and age-restricted content, which needs `viewerClaims.ageConfirmed` whatever the key. Then
+    // access: private assets need an API key with `assets:download` for the asset's folder.
+    let claims: MockViewerClaims = {};
     try {
       claims = JSON.parse(
         query.get("viewerClaims") ?? request.headers.get("X-CalmLens-Viewer-Claims") ?? "{}",
@@ -3957,7 +3974,12 @@ export class MockCalmLensApi {
     } catch {
       return this.jsonResponse(400, { code: "viewer-claims/invalid" }, url);
     }
-    if (status === "age-restricted" && claims.ageConfirmed !== true)
+    const gate = this.viewerAvailability(asset, claims);
+    if (gate.availability === "unavailable")
+      return gate.code === "asset/not-available"
+        ? notAvailable()
+        : this.jsonResponse(403, { code: gate.code }, url);
+    if (gate.availability === "age-restricted")
       return this.jsonResponse(403, { code: "viewer/age-confirmation-required" }, url);
     const isPrivate = asset.visibility !== "public";
     if (isPrivate && !grant && !canDownload()) {
@@ -4057,6 +4079,52 @@ export class MockCalmLensApi {
   }
 
   /**
+   * Whether the viewer the claims describe may see an asset that no unconditional check refused,
+   * as the CDN decides (AssetAvailability.ts, decideAssetAvailability): while the project blocks
+   * unmoderated assets, one still queued or processing is unavailable. Then the strictest of the
+   * decision's regional outcomes that is stricter than its own status applies, among the viewer's
+   * country and, in an EU member state, the EU, while the project serves that jurisdiction:
+   * blocked or purged is unavailable and age-restricted needs `ageConfirmed`. An asset with such an
+   * outcome needs the viewer's region, which the CDN reads from the connection when the claims
+   * leave it out; the mock has no connection, so it needs the claim.
+   */
+  private viewerAvailability(
+    asset: Asset,
+    claims: MockViewerClaims,
+  ):
+    | { availability: "unavailable"; code: "asset/not-available" | "viewer/region-required" }
+    | { availability: "age-restricted" | "available" } {
+    const settings = this.toProjectSettings().settings;
+    const processing =
+      asset.classification.status === "queued" || asset.classification.status === "processing";
+    if (settings.blockUnmoderatedAssets && processing)
+      return { availability: "unavailable", code: "asset/not-available" };
+    const status = asset.classification.moderation.decision;
+    const base = REGIONAL_STATUS_RANK[status as keyof typeof REGIONAL_STATUS_RANK] ?? 0;
+    const optedOut: readonly string[] = settings.optOutJurisdictions ?? [];
+    const stricter = (asset.classification.moderation.regions ?? []).filter(
+      (entry) => !optedOut.includes(entry.region) && REGIONAL_STATUS_RANK[entry.status] > base,
+    );
+    let delivered = status;
+    if (stricter.length) {
+      const region = claims.region;
+      if (typeof region !== "string" || !region)
+        return { availability: "unavailable", code: "viewer/region-required" };
+      const applied = stricter
+        .filter(
+          (entry) => entry.region === region || (entry.region === "EU" && EU_COUNTRIES.has(region)),
+        )
+        .sort((a, b) => REGIONAL_STATUS_RANK[b.status] - REGIONAL_STATUS_RANK[a.status])[0];
+      if (applied?.status === "blocked" || applied?.status === "purged")
+        return { availability: "unavailable", code: "asset/not-available" };
+      if (applied?.status === "age-restricted") delivered = "age-restricted";
+    }
+    return delivered === "age-restricted" && claims.ageConfirmed !== true
+      ? { availability: "age-restricted" }
+      : { availability: "available" };
+  }
+
+  /**
    * The display info at `/info`, like the CDN's (AssetInfo.ts): the allowlisted fields and whether
    * the viewer the claims describe can see the content, decided as the other resources decide it.
    * A private asset's needs a grant or an API key with `assets:download`.
@@ -4067,7 +4135,7 @@ export class MockCalmLensApi {
     if (isPrivate && !authorised) {
       return this.jsonResponse(404, { code: "asset/not-found", message: "Asset not found" }, url);
     }
-    let claims: { ageConfirmed?: boolean } = {};
+    let claims: MockViewerClaims = {};
     try {
       claims = JSON.parse(
         query.get("viewerClaims") ?? request.headers.get("X-CalmLens-Viewer-Claims") ?? "{}",
@@ -4087,9 +4155,7 @@ export class MockCalmLensApi {
       asset.classification.status === "failed" ||
       asset.content.status === "removed"
         ? "unavailable"
-        : status === "age-restricted" && claims.ageConfirmed !== true
-          ? "age-restricted"
-          : "available";
+        : this.viewerAvailability(asset, claims).availability;
     const { content } = asset;
     const info = {
       id: asset.id,

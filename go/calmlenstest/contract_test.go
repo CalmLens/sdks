@@ -381,7 +381,7 @@ func toAny[T any](values map[string]T) map[string]any {
 // packages/sdk-contract/mockScenarios.ts writes them and every SDK's offline mock replays them.
 
 // decisionSpec is a decision as the builder makes it: a status, or a status with Flag,
-// NotEvaluated, PendingReview, WithOCR, WithLinkDetection, WithPersonDetection and
+// NotEvaluated, Region, PendingReview, WithOCR, WithLinkDetection, WithPersonDetection and
 // WithFaceDetection calls.
 type decisionSpec struct {
 	Status string
@@ -390,7 +390,13 @@ type decisionSpec struct {
 		Score      float64
 		Qualifiers map[string]float64
 	}
-	NotEvaluated  []string
+	NotEvaluated []string
+	Regions      []struct {
+		Region   string
+		Status   string
+		Rule     string
+		Category *string
+	}
 	PendingReview *struct {
 		Reason              string
 		UncertainCategories []string
@@ -433,6 +439,13 @@ func (spec decisionSpec) build() *Decision {
 	}
 	for _, category := range spec.NotEvaluated {
 		decision.NotEvaluated(category)
+	}
+	for _, region := range spec.Regions {
+		if region.Category != nil {
+			decision.Region(region.Region, region.Status, region.Rule, *region.Category)
+		} else {
+			decision.Region(region.Region, region.Status, region.Rule)
+		}
 	}
 	if review := spec.PendingReview; review != nil {
 		decision.PendingReview(review.Reason, review.UncertainCategories...)

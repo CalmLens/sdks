@@ -69,7 +69,7 @@ declare const DETECTED_FACE_SCHEMA: zod.ZodObject<{
   }, zod.core.$strict>>;
 }, zod.core.$strict>;
 type DetectedFace = zod.infer<typeof DETECTED_FACE_SCHEMA>;
-declare const PROCESSING_FEATURE_RESULTS_SCHEMA: zod.ZodObject<{
+declare const ALL_FEATURE_RESULTS_SCHEMA: zod.ZodObject<{
   ocr: zod.ZodOptional<zod.ZodDiscriminatedUnion<[zod.ZodObject<{
     status: zod.ZodLiteral<"evaluated">;
     textRegions: zod.ZodArray<zod.ZodObject<{
@@ -219,5 +219,5 @@ declare const PROCESSING_FEATURE_RESULTS_SCHEMA: zod.ZodObject<{
     }>;
   }, zod.core.$strict>], "status">>;
 }, zod.core.$strict>;
-type ProcessingFeatureResults = zod.infer<typeof PROCESSING_FEATURE_RESULTS_SCHEMA>;
+type ProcessingFeatureResults = Omit<zod.infer<typeof ALL_FEATURE_RESULTS_SCHEMA>, "linkSafety">;
 export type { AgeRange, BoundingBox, DetectedFace, DetectedPerson, ProcessingFeatureId, ProcessingFeatureResults, ProcessingFeatureStage, ProcessingFeatures };

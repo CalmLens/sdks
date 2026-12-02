@@ -35,6 +35,7 @@ from urllib.parse import parse_qsl, quote, unquote, urlsplit
 
 from . import error_codes
 from ._asset_filters import ASSET_FILTER_FIELDS
+from ._jurisdictions import EU_COUNTRIES, JURISDICTIONS
 from ._mock_classification import CATEGORIES, QUALIFIERS
 from ._mock_url_asset_types import MOCK_URL_EXTENSION_TYPES
 from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_TIMEOUT, DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_PART_SIZE_BYTES,
@@ -55,7 +56,7 @@ from .errors import CalmLensError, _error
 from .types import IMAGE_TRANSFORM_COLOUR_KEYS, Asset, Event, EventSeverity, EventType, SignedUploadToken
 
 __all__ = ["MockCalmLensServerClient", "MOCK_PROJECT_ID", "MockRequest", "MockOptions", "MockAssetOutcome",
-           "MockDecision", "MockPendingReviewReason", "MockModerationContent", "MockModerationInput", "MockModerationTrigger", "MockModerate",
+           "MockDecision", "MockPendingReviewReason", "MockRegionalStatus", "MockModerationContent", "MockModerationInput", "MockModerationTrigger", "MockModerate",
            "MockApiKeyGrant", "MockFailure", "StoredContent", "MOCK_API_KEY_ID",
            "InMemoryMockDatabaseStorage", "InMemoryMockImageStorage", "create_mock_api_key", "default_moderate",
            "mock_decision", "sign_upload_token",
@@ -77,6 +78,12 @@ MockAssetOutcome = Literal["pending", "failed", "allowed", "limited", "age-restr
 #: ``text.classify`` or a final multipart part), ``retry`` (``assets.retry``) or ``complete``
 #: (``complete_processing`` without a decision of its own).
 MockModerationTrigger = Literal["upload", "retry", "complete"]
+
+#: The status a regional rule puts in force in its region, stricter than the decision.
+MockRegionalStatus = Literal["limited", "age-restricted", "blocked", "purged"]
+
+#: How strict each status is: a regional status applies only where it is stricter than the decision.
+_STATUS_RANK = {"allowed": 0, "limited": 1, "age-restricted": 2, "blocked": 3, "purged": 4}
 
 #: Why a decision waits for human review: ``sampled``, or ``uncertain`` about some categories.
 MockPendingReviewReason = Literal["sampled", "uncertain"]
@@ -117,6 +124,7 @@ class MockDecision:
         self.status: MockAssetOutcome = status
         self._flags: dict[str, tuple[float, list[tuple[str, float]]]] = {}
         self._not_evaluated: set[str] = set()
+        self._regions: list[dict[str, Any]] = []
         self._pending_review: tuple[str, list[str]] | None = None
         self._ocr: dict[str, Any] | None = None
         self._link_detection: dict[str, Any] | None = None
@@ -155,6 +163,30 @@ class MockDecision:
         """Mark ``category`` as not assessed (``not-evaluated`` for reason ``not-supported``)."""
         self._check_finding(category)
         self._not_evaluated.add(category)
+        return self
+
+    def region(self, region: str, status: MockRegionalStatus, rule: str, category: str | None = None) -> MockDecision:
+        """Add a regional outcome, as ``classification.moderation.regions`` reports it: in
+        ``region`` (a jurisdiction such as ``DE`` or ``EU``), the mandatory ``rule`` puts
+        ``status`` (``limited``, ``age-restricted``, ``blocked`` or ``purged``) in force, optionally
+        for ``category``'s findings. Entries are reported in call order. The mock CDN applies them
+        for the viewer's ``region`` claim. Raises ``sdk/invalid-argument`` for an unknown
+        jurisdiction or ``global``, another status, an unknown category, and on a ``pending`` or
+        ``failed`` decision."""
+        if self.status in ("pending", "failed"):
+            raise _invalid(f"a {self.status} decision has no regional outcomes")
+        if region == "global" or region not in JURISDICTIONS:
+            raise _invalid(f"region must be one of {', '.join(j for j in JURISDICTIONS if j != 'global')}")
+        if status not in ("limited", "age-restricted", "blocked", "purged"):
+            raise _invalid("status must be limited, age-restricted, blocked or purged")
+        if not isinstance(rule, str) or not rule:
+            raise _invalid("rule must be a non-empty string")
+        if category is not None and category not in CATEGORIES:
+            raise _invalid(f"{category} is not a CalmLens category")
+        entry: dict[str, Any] = {"region": region, "status": status, "rule": rule}
+        if category is not None:
+            entry["category"] = category
+        self._regions.append(entry)
         return self
 
     def pending_review(self, reason: MockPendingReviewReason, uncertain_categories: Sequence[str] = ()) -> MockDecision:
@@ -255,7 +287,7 @@ class MockDecision:
                 "uncertainCategories": list(self._pending_review[1])},
             "automatedStatus": status,
             # The mock analyses no audio or video, so a decision has no findings timeline.
-            "regions": [], "timeline": None,
+            "regions": copy.deepcopy(self._regions), "timeline": None,
             "flaggedCategories": [category for category, value in evaluated if action(value) != "allow"]}
 
 
@@ -3209,10 +3241,22 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     or asset["classification"]["status"] == "failed"
                     or (resource == "original" and stored is None)):
                 return self._failure_response(not_available)
+            # Like the CDN (AssetAvailability.ts), an asset still being moderated is withheld while
+            # the project blocks unmoderated assets.
+            if self._withholds_unmoderated(asset):
+                return self._failure_response(not_available)
+            # Then the regional outcomes for the viewer's region: one stricter than the decision
+            # needs a region claim, a regional block withholds the asset, and a regional age
+            # restriction makes it age-restricted for this viewer.
+            claims = json.loads(query.get("viewerClaims", "{}"))
+            effective = self._viewer_status(asset, status, claims)
+            if effective == "region-required":
+                return self._failure_response(_Failure(error_codes.VIEWER_REGION_REQUIRED, "Viewer region required", 403))
+            if effective in ("blocked", "purged"):
+                return self._failure_response(not_available)
             # Then access: age-restricted assets need ``viewerClaims.ageConfirmed=true`` whatever
             # the key, and private assets need the download permission for the asset's folder.
-            claims = json.loads(query.get("viewerClaims", "{}"))
-            if status == "age-restricted" and claims.get("ageConfirmed") is not True:
+            if effective == "age-restricted" and claims.get("ageConfirmed") is not True:
                 return self._failure_response(_Failure("viewer/age-confirmation-required", "Age confirmation required", 403))
             private = asset["visibility"] != "public"
             if private and not authorised:
@@ -3290,12 +3334,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if restricted and not authorised:
             return self._failure_response(_Failure("asset/not-available", "Asset is not available", 403))
         if (content.get("safetyHold") or asset["upload"]["status"] == "uploading" or status in ("blocked", "purged")
-                or classification["status"] == "failed" or content["status"] == "removed"):
+                or classification["status"] == "failed" or content["status"] == "removed"
+                or self._withholds_unmoderated(asset)):
             availability = "unavailable"
-        elif status == "age-restricted" and not (isinstance(claims, dict) and claims.get("ageConfirmed") is True):
-            availability = "age-restricted"
         else:
-            availability = "available"
+            effective = self._viewer_status(asset, status, claims if isinstance(claims, dict) else {})
+            if effective in ("region-required", "blocked", "purged"):
+                availability = "unavailable"
+            elif effective == "age-restricted" and not (isinstance(claims, dict) and claims.get("ageConfirmed") is True):
+                availability = "age-restricted"
+            else:
+                availability = "available"
         info = {"id": asset["id"], "projectId": asset["projectId"], "type": asset["type"],
                 "externalUrl": asset.get("externalUrl"),
                 "content": {key: content.get(key) for key in (
@@ -3304,6 +3353,35 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return self._cdn_response(method, _json(info).encode("utf-8"), {
             "Content-Type": "application/json", "Cache-Control": "private, no-store" if restricted else "public, no-cache",
             "Cache-Tag": f"asset-{asset['id']}"})
+
+    def _withholds_unmoderated(self, asset: dict[str, Any]) -> bool:
+        """Whether the CDN withholds ``asset`` because it is still being moderated: queued or
+        processing while the project's ``blockUnmoderatedAssets`` is on."""
+        return (asset["classification"]["status"] in ("queued", "processing")
+                and self._project_settings_view()["settings"]["blockUnmoderatedAssets"] is True)
+
+    def _viewer_status(self, asset: dict[str, Any], status: str | None, claims: Mapping[str, Any]) -> str | None:
+        """The status in force for the viewer ``claims`` describe, like the CDN: the decision, or
+        the strictest regional status stricter than it in a jurisdiction the project serves that
+        covers the viewer's region (its own, or ``EU`` for an EU member country).
+        ``region-required`` when a regional status is stricter than the decision and the claims
+        have no region."""
+        regions = asset["classification"]["moderation"].get("regions") or []
+        if status not in ("allowed", "limited", "age-restricted") or not regions:
+            return status
+        opted_out = self._project_settings_view()["settings"].get("optOutJurisdictions") or []
+        base = _STATUS_RANK[status]
+        stricter = [entry for entry in regions
+                    if entry["region"] in JURISDICTIONS and entry["region"] not in opted_out
+                    and _STATUS_RANK[entry["status"]] > base]
+        if not stricter:
+            return status
+        viewer = claims.get("region")
+        if not isinstance(viewer, str) or not viewer:
+            return "region-required"
+        applicable = [entry["status"] for entry in stricter
+                      if entry["region"] == viewer or (entry["region"] == "EU" and viewer in EU_COUNTRIES)]
+        return max(applicable, key=_STATUS_RANK.__getitem__, default=status)
 
     def _cdn_response(self, method: str, content: bytes, headers: dict[str, str]) -> _Response:
         return self._respond(200, headers={**headers, "Content-Length": str(len(content))},

@@ -1271,6 +1271,14 @@ fn build_decision(spec: &Value) -> calmlens::Result<MockDecision> {
     for category in spec["notEvaluated"].as_array().into_iter().flatten() {
         decision = decision.not_evaluated(category.as_str().unwrap())?;
     }
+    for region in spec["regions"].as_array().into_iter().flatten() {
+        decision = decision.region(
+            region["region"].as_str().unwrap(),
+            region["status"].as_str().unwrap(),
+            region["rule"].as_str().unwrap(),
+            region["category"].as_str(),
+        )?;
+    }
     if let Some(review) = spec.get("pendingReview") {
         let categories: Vec<&str> = review["uncertainCategories"]
             .as_array()

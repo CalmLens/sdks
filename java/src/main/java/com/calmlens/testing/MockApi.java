@@ -3100,11 +3100,16 @@ final class MockApi {
         || "failed".equals(str(asset.getAsJsonObject("classification"), "status"))
         || resource.equals("original") && stored == null)
       return error(notAvailable);
-    // Then access: age-restricted assets need viewerClaims.ageConfirmed whatever the key, and
-    // private assets need an API key with assets:download for the asset's folder.
+    // Then the viewer: content still being moderated, regional outcomes for the viewer's region,
+    // and age-restricted content, which needs viewerClaims.ageConfirmed whatever the key. Then
+    // access: private assets need an API key with assets:download for the asset's folder.
     JsonObject claims = JsonParser.parseString(request.query().getOrDefault("viewerClaims", "{}")).getAsJsonObject();
-    if ("age-restricted".equals(status) && !(claims.has("ageConfirmed") && claims.get("ageConfirmed").getAsBoolean()))
-      return error(new Failure("viewer/age-confirmation-required", 403, "Age confirmation required"));
+    switch (viewerAvailability(asset, claims)) {
+      case NOT_AVAILABLE -> { return error(notAvailable); }
+      case REGION_REQUIRED -> { return error(new Failure("viewer/region-required", 403, "The viewer's region is required")); }
+      case AGE_RESTRICTED -> { return error(new Failure("viewer/age-confirmation-required", 403, "Age confirmation required")); }
+      case AVAILABLE -> {}
+    }
     boolean isPrivate = !isPublic;
     if (isPrivate && grant == null && !canDownload(str(asset, "folderId"), apiKey))
       return error(new Failure(ErrorCodes.PERMISSION_DENIED, 403, "This API key needs assets:download permission for this asset’s folder."));
@@ -3184,8 +3189,11 @@ final class MockApi {
     String availability = held(asset) || "uploading".equals(str(asset.getAsJsonObject("upload"), "status"))
         || "blocked".equals(status) || "purged".equals(status) || "failed".equals(str(asset.getAsJsonObject("classification"), "status"))
         || "removed".equals(str(content, "status")) ? "unavailable"
-        : "age-restricted".equals(status) && !(claims.get("ageConfirmed") instanceof JsonPrimitive confirmed && confirmed.isBoolean() && confirmed.getAsBoolean())
-        ? "age-restricted" : "available";
+        : switch (viewerAvailability(asset, claims)) {
+          case NOT_AVAILABLE, REGION_REQUIRED -> "unavailable";
+          case AGE_RESTRICTED -> "age-restricted";
+          case AVAILABLE -> "available";
+        };
     JsonObject shown = new JsonObject();
     for (String key : List.of("format", "width", "height", "durationSeconds", "pageCount", "rendered", "preview", "hls"))
       shown.add(key, Objects.requireNonNullElse(content.get(key), JsonNull.INSTANCE));
@@ -3199,6 +3207,56 @@ final class MockApi {
     return served(request, Json.write(info).getBytes(StandardCharsets.UTF_8), "application/json",
         "Cache-Control", restricted ? "private, no-store" : "public, no-cache",
         "Cache-Tag", "asset-" + str(asset, "id"));
+  }
+
+  /** What the viewer the claims describe may see of an asset that passed the delivery checks. */
+  private enum ViewerAvailability { AVAILABLE, AGE_RESTRICTED, NOT_AVAILABLE, REGION_REQUIRED }
+
+  /** How strict each status a regional outcome can raise an asset to is. */
+  private static final Map<String, Integer> REGIONAL_STATUS_RANK = Map.of(
+      "allowed", 0, "limited", 1, "age-restricted", 2, "blocked", 3, "purged", 4);
+
+  /**
+   * Like the CDN (AssetAvailability.ts): content still being moderated is unavailable while the
+   * project blocks unmoderated assets. Then the strictest of the decision's regional outcomes that
+   * is stricter than its own status applies, among the viewer's country and, in an EU member
+   * state, the EU, while the project serves that jurisdiction: blocked or purged is unavailable and
+   * age-restricted needs {@code ageConfirmed}. An asset with such an outcome needs the viewer's
+   * region, which the CDN reads from the connection when the claims leave it out; the mock has no
+   * connection, so it needs the claim.
+   */
+  private ViewerAvailability viewerAvailability(JsonObject asset, JsonObject claims) {
+    JsonObject settings = toProjectSettings().getAsJsonObject("settings");
+    JsonObject classification = asset.getAsJsonObject("classification");
+    String processing = str(classification, "status");
+    if (bool(settings, "blockUnmoderatedAssets") && ("queued".equals(processing) || "processing".equals(processing)))
+      return ViewerAvailability.NOT_AVAILABLE;
+    JsonObject moderation = classification.getAsJsonObject("moderation");
+    String status = str(moderation, "decision");
+    int base = REGIONAL_STATUS_RANK.getOrDefault(status == null ? "allowed" : status, 0);
+    Set<String> optedOut = new HashSet<>();
+    if (settings.get("optOutJurisdictions") instanceof JsonArray jurisdictions)
+      jurisdictions.forEach(jurisdiction -> optedOut.add(jurisdiction.getAsString()));
+    List<JsonObject> stricter = new ArrayList<>();
+    if (moderation.get("regions") instanceof JsonArray regions)
+      for (JsonElement element : regions) {
+        JsonObject entry = element.getAsJsonObject();
+        if (!optedOut.contains(str(entry, "region")) && REGIONAL_STATUS_RANK.getOrDefault(str(entry, "status"), 0) > base) stricter.add(entry);
+      }
+    String delivered = status;
+    if (!stricter.isEmpty()) {
+      if (!(claims.get("region") instanceof JsonPrimitive claimed && claimed.isString() && !claimed.getAsString().isEmpty()))
+        return ViewerAvailability.REGION_REQUIRED;
+      String region = claimed.getAsString();
+      String applied = stricter.stream()
+          .filter(entry -> region.equals(str(entry, "region")) || "EU".equals(str(entry, "region")) && MockJurisdictions.EU_COUNTRIES.contains(region))
+          .map(entry -> str(entry, "status"))
+          .max(Comparator.comparingInt(REGIONAL_STATUS_RANK::get)).orElse(null);
+      if ("blocked".equals(applied) || "purged".equals(applied)) return ViewerAvailability.NOT_AVAILABLE;
+      if ("age-restricted".equals(applied)) delivered = "age-restricted";
+    }
+    boolean ageConfirmed = claims.get("ageConfirmed") instanceof JsonPrimitive confirmed && confirmed.isBoolean() && confirmed.getAsBoolean();
+    return "age-restricted".equals(delivered) && !ageConfirmed ? ViewerAvailability.AGE_RESTRICTED : ViewerAvailability.AVAILABLE;
   }
 
   /** A 200 CDN response with its length and request ID; {@code HEAD} gets no body. */

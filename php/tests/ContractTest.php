@@ -1071,6 +1071,9 @@ final class ContractTest extends TestCase
         foreach ($spec['notEvaluated'] ?? [] as $category) {
             $decision->notEvaluated($category);
         }
+        foreach ($spec['regions'] ?? [] as $region) {
+            $decision->region($region['region'], $region['status'], $region['rule'], $region['category'] ?? null);
+        }
         if (isset($spec['pendingReview'])) {
             $decision->pendingReview($spec['pendingReview']['reason'], $spec['pendingReview']['uncertainCategories'] ?? []);
         }

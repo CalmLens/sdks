@@ -554,6 +554,9 @@ module CalmLens
     # Flags `category` with a score from 0 to 1 and optional qualifier scores.
     def flag: (String | Symbol category, Numeric score, ?Hash[String | Symbol, Numeric] qualifiers) -> self
     def not_evaluated: (String | Symbol category) -> self
+    # A regional outcome: viewers under the `region` jurisdiction get `status` because of `rule`.
+    def region: (String | Symbol region, "limited" | "age-restricted" | "blocked" | "purged" | :limited | :"age-restricted" | :blocked | :purged status,
+                 String rule, ?(String | Symbol)? category) -> self
     # Leaves the decision waiting for human review: `sampled`, or `uncertain` with the categories that made it so.
     def pending_review: ("sampled" | "uncertain" | :sampled | :uncertain reason, ?Array[String | Symbol] uncertain_categories) -> self
     # The text OCR finds in an image: `classification.ocr` reports `text_regions`, and

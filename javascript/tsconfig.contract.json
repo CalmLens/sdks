@@ -1,5 +1,9 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["tests/signatures.generated.ts", "tests/types.generated.ts"],
+  "include": [
+    "tests/signatures.generated.ts",
+    "tests/types.generated.ts",
+    "tests/exportedTypes.ts"
+  ],
   "compilerOptions": { "noEmit": true }
 }

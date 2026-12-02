@@ -98,6 +98,9 @@ final class MockServerClient
     private const WAVEFORM_SIZE = ['width' => 1200, 'height' => 300];
     /** The resources an asset's CDN path names. */
     private const PATH_RESOURCES = ['original', 'rendered', 'preview', 'hls', 'embed', 'placeholder', 'info'];
+    /** How strict each decision status is, for regional outcomes. */
+    private const STATUS_RANK = ['allowed' => 0, 'limited' => 1, 'age-restricted' => 2, 'blocked' => 3, 'purged' => 4];
+
     /** Where the API's signed URL for each resource ends. */
     private const SIGNED_RESOURCE_PATHS = ['original' => 'original', 'rendered' => 'rendered', 'preview' => 'preview',
         'placeholder' => 'placeholder', 'hls' => 'hls/index.m3u8', 'embed' => 'embed', 'info' => 'info'];
@@ -3289,13 +3292,23 @@ final class MockServerClient
         // Delivery checks come first and refuse everyone, like the CDN.
         $stored = $this->content[$asset['id']] ?? null;
         if ($asset['upload']['status'] === 'uploading' || in_array($status, ['blocked', 'purged'], true)
-            || $asset['classification']['status'] === 'failed'
+            || $asset['classification']['status'] === 'failed' || $this->moderationPending($asset)
             || ($resource === 'original' && $stored === null)) {
             return $notAvailable();
         }
-        // Age-restricted assets need `viewerClaims.ageConfirmed=true` whatever the key.
         $claims = json_decode($query['viewerClaims'] ?? '{}', true);
-        if ($status === 'age-restricted' && ($claims['ageConfirmed'] ?? false) !== true) return $this->json(403, ['code' => 'viewer/age-confirmation-required']);
+        $claims = is_array($claims) ? $claims : [];
+        // Then the decision's regional outcomes for the viewer's region, like the CDN.
+        $regional = $this->regionalOutcome($asset, $status, $claims);
+        if ($regional === 'region-required') {
+            return $this->json(403, ['code' => ErrorCodes::VIEWER_REGION_REQUIRED, 'message' => 'Supply the viewer region when regional delivery controls apply.']);
+        }
+        if ($regional === 'blocked' || $regional === 'purged') {
+            return $notAvailable();
+        }
+        // Age-restricted assets, and those a regional outcome age-restricts, need
+        // `viewerClaims.ageConfirmed=true` whatever the key.
+        if (($status === 'age-restricted' || $regional === 'age-restricted') && ($claims['ageConfirmed'] ?? false) !== true) return $this->json(403, ['code' => 'viewer/age-confirmation-required']);
         $private = $asset['visibility'] !== 'public';
         if ($private && !$canDownload()) {
             return $this->json(403, ['code' => ErrorCodes::PERMISSION_DENIED, 'message' => 'This API key needs assets:download permission for this asset’s folder.',
@@ -3376,10 +3389,12 @@ final class MockServerClient
         if ($restricted && !$authorised) {
             return $this->json(403, ['code' => 'asset/not-available', 'message' => 'Asset is not available']);
         }
+        $blocked = ($content['safetyHold'] ?? null) !== null || $asset['upload']['status'] === 'uploading' || in_array($status, ['blocked', 'purged'], true)
+            || $asset['classification']['status'] === 'failed' || $this->moderationPending($asset) || $content['status'] === 'removed';
+        $regional = $blocked ? null : $this->regionalOutcome($asset, $status, $claims);
         $availability = match (true) {
-            ($content['safetyHold'] ?? null) !== null, $asset['upload']['status'] === 'uploading', in_array($status, ['blocked', 'purged'], true),
-            $asset['classification']['status'] === 'failed', $content['status'] === 'removed' => Cdn::AVAILABILITY_UNAVAILABLE,
-            $status === 'age-restricted' && ($claims['ageConfirmed'] ?? null) !== true => Cdn::AVAILABILITY_AGE_RESTRICTED,
+            $blocked, in_array($regional, ['region-required', 'blocked', 'purged'], true) => Cdn::AVAILABILITY_UNAVAILABLE,
+            ($status === 'age-restricted' || $regional === 'age-restricted') && ($claims['ageConfirmed'] ?? null) !== true => Cdn::AVAILABILITY_AGE_RESTRICTED,
             default => Cdn::AVAILABILITY_AVAILABLE,
         };
         $info = ['id' => $asset['id'], 'projectId' => $asset['projectId'], 'type' => $asset['type'], 'externalUrl' => $asset['externalUrl'] ?? null,
@@ -3389,6 +3404,47 @@ final class MockServerClient
             'availability' => $availability];
         return $this->cdnResponse($method, json_encode($info, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             ['Content-Type' => 'application/json', 'Cache-Control' => $restricted ? 'private, no-store' : 'public, no-cache', 'Cache-Tag' => 'asset-' . $asset['id']]);
+    }
+
+    /**
+     * Like the CDN (AssetAvailability.ts), an asset still queued or processing is withheld from
+     * everyone while the project's `blockUnmoderatedAssets` is on.
+     */
+    private function moderationPending(array $asset): bool
+    {
+        return in_array($asset['classification']['status'], ['queued', 'processing'], true)
+            && $this->toProjectSettings()['settings']['blockUnmoderatedAssets'] === true;
+    }
+
+    /**
+     * The regional outcome that applies to this viewer, like the CDN: `region-required` when an
+     * outcome in a jurisdiction the project serves is stricter than the asset's own decision and
+     * the claims have no `region`, else the strictest stricter action for the viewer's region (its
+     * own jurisdiction or, in an EU member country, EU) as its status, or null when none applies.
+     *
+     * @param array<mixed> $claims
+     */
+    private function regionalOutcome(array $asset, ?string $status, array $claims): ?string
+    {
+        $base = $status === null ? 0 : self::STATUS_RANK[$status] ?? 0;
+        $served = array_diff(Jurisdictions::ALL, (array) ($this->toProjectSettings()['settings']['optOutJurisdictions'] ?? []));
+        $stricter = array_filter($asset['classification']['moderation']['regions'] ?? [],
+            fn (array $entry): bool => in_array($entry['region'], $served, true) && self::STATUS_RANK[$entry['status']] > $base);
+        if ($stricter === []) {
+            return null;
+        }
+        $region = $claims['region'] ?? null;
+        if (!is_string($region) || $region === '') {
+            return 'region-required';
+        }
+        $outcome = null;
+        foreach ($stricter as $entry) {
+            $applies = $entry['region'] === $region || ($entry['region'] === 'EU' && in_array($region, Jurisdictions::EU_COUNTRIES, true));
+            if ($applies && ($outcome === null || self::STATUS_RANK[$entry['status']] > self::STATUS_RANK[$outcome])) {
+                $outcome = $entry['status'];
+            }
+        }
+        return $outcome;
     }
 
     private function cdnResponse(string $method, string $bytes, array $headers): Response

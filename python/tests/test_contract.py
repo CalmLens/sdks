@@ -1249,6 +1249,8 @@ def _build_decision(spec: Any) -> testing.MockDecision:
         decision.flag(flag["category"], flag["score"], flag.get("qualifiers"))
     for category in spec.get("notEvaluated", []):
         decision.not_evaluated(category)
+    for entry in spec.get("regions", []):
+        decision.region(entry["region"], entry["status"], entry["rule"], entry.get("category"))
     review = spec.get("pendingReview")
     if review is not None:
         decision.pending_review(review["reason"], review.get("uncertainCategories", []))

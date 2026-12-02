@@ -89,6 +89,10 @@ func TestMockLifecycle(t *testing.T) {
 	if res.StatusCode != 403 {
 		t.Fatal(res.StatusCode)
 	}
+	// The retried asset is still being moderated, which the CDN withholds; finish it first.
+	if _, err = c.CompleteProcessing(a.ID, nil); err != nil {
+		t.Fatal(err)
+	}
 	c.DatabaseStorage.Assets[a.ID]["visibility"] = "public"
 	res, err = c.CDN.Serve(ctx, calmlens.CDNServeOptions{CDNAssetURLOptions: calmlens.CDNAssetURLOptions{AssetID: a.ID, Resource: calmlens.ResourceOriginal}})
 	if err != nil {

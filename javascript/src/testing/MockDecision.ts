@@ -50,6 +50,18 @@ export type MockDetectedPerson = EvaluatedFeature<"personDetection">["people"][n
 /** A face that face detection found, as `classification.faceDetection.faces` reports one. */
 export type MockDetectedFace = EvaluatedFeature<"faceDetection">["faces"][number];
 
+/** A stricter status in one jurisdiction, as `classification.moderation.regions` reports one. */
+export type MockRegionalDecision = AssetModeration["regions"][number];
+type Region = MockRegionalDecision["region"];
+type RegionalStatus = MockRegionalDecision["status"];
+const REGIONS: readonly Region[] = ["DE", "AT", "FR", "GB", "EU", "AU", "BR"];
+const REGIONAL_STATUSES: readonly RegionalStatus[] = [
+  "limited",
+  "age-restricted",
+  "blocked",
+  "purged",
+];
+
 /** Why a decision waits for human review: `sampled`, or `uncertain` about some categories. */
 export type MockPendingReviewReason = "sampled" | "uncertain";
 
@@ -81,6 +93,7 @@ export class MockDecision {
     { score: number; qualifiers: Array<[qualifier: string, score: number]> }
   >();
   readonly #notEvaluated = new Set<Category>();
+  readonly #regions: MockRegionalDecision[] = [];
   #pendingReview?: { reason: MockPendingReviewReason; uncertainCategories: Category[] };
   #ocr?: { text: string | null; textRegions: MockTextRegion[] };
   #linkDetection?: { qrCodes: MockQrCode[]; links: MockDetectedLink[] };
@@ -132,6 +145,33 @@ export class MockDecision {
     }
     this.#notEvaluated.add(category);
     return this;
+  }
+
+  /**
+   * Adds a stricter `status` for viewers under the jurisdiction `region` (`DE`, `AT`, `FR`, `GB`,
+   * `EU`, `AU` or `BR`), set by the mandatory `rule`, optionally acting on `category`, as
+   * `classification.moderation.regions` reports it. The mock CDN applies it for a viewer whose
+   * `region` claim falls under that jurisdiction, while the project serves it.
+   */
+  region(region: Region, status: RegionalStatus, rule: string, category?: Category): this {
+    if (this.status === "pending" || this.status === "failed") {
+      throw invalidArgument(`a ${this.status} decision has no regional outcomes`);
+    }
+    if (!REGIONS.includes(region)) {
+      throw invalidArgument(`region must be one of ${REGIONS.join(", ")}`);
+    }
+    if (!REGIONAL_STATUSES.includes(status)) {
+      throw invalidArgument(`a regional status must be one of ${REGIONAL_STATUSES.join(", ")}`);
+    }
+    if (typeof rule !== "string" || !rule) throw invalidArgument("rule must be a non-empty string");
+    if (category !== undefined) this.#checkCategory(category);
+    this.#regions.push({ region, status, rule, ...(category !== undefined && { category }) });
+    return this;
+  }
+
+  /** @internal The regional outcomes `region` added. */
+  get regionalDecisions(): MockRegionalDecision[] {
+    return structuredClone(this.#regions);
   }
 
   /**
@@ -280,7 +320,7 @@ export class MockDecision {
       source: "policy",
       rule: null,
       automatedStatus: status,
-      regions: [],
+      regions: structuredClone(this.#regions),
       // The mock analyses no audio or video, so a decision has no findings timeline.
       timeline: null,
       flaggedCategories: evaluated

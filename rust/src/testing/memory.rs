@@ -27,7 +27,7 @@ mod cdn;
 mod configuration;
 mod policies;
 
-use cdn::{serve_info, MockGrant, EXTERNAL_ID_PREFIX};
+use cdn::{serve_info, viewer_status, withheld_unmoderated, MockGrant, EXTERNAL_ID_PREFIX};
 
 pub(super) const API_BASE_URL: &str = "https://api.calmlens.invalid/v1";
 pub(super) const CDN_BASE_URL: &str = "https://cdn.calmlens.invalid/v1";
@@ -3449,7 +3449,7 @@ impl Backend {
             return not_found();
         }
         if resource == "info" {
-            return serve_info(asset, can_download(), q);
+            return serve_info(asset, can_download(), q, &self.full_settings());
         }
         let rendered = &asset["content"]["rendered"];
         let preview = &asset["content"]["preview"];
@@ -3490,10 +3490,12 @@ impl Backend {
             );
         }
         let stored = self.storage.content.get(id);
+        let settings = self.full_settings();
         if asset["upload"]["status"] == "uploading"
             || status == "blocked"
             || status == "purged"
             || asset["classification"]["status"] == "failed"
+            || withheld_unmoderated(asset, &settings)
             || (resource == "original" && stored.is_none())
         {
             return not_available();
@@ -3501,6 +3503,12 @@ impl Backend {
         let claims: Value =
             serde_json::from_str(q.get("viewerClaims").map(String::as_str).unwrap_or("{}"))
                 .unwrap_or(Value::Null);
+        // Then the decision's regional outcomes for the viewer's region, which may block the asset
+        // or age-restrict it for this viewer.
+        let status = match viewer_status(asset, &settings, &claims) {
+            Ok(status) => status,
+            Err(refusal) => return refusal.response(),
+        };
         if status == "age-restricted" && claims["ageConfirmed"] != true {
             return custom(
                 "viewer/age-confirmation-required",

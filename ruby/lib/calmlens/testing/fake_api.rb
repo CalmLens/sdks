@@ -6,6 +6,7 @@ require 'securerandom'
 require 'uri'
 require_relative 'placeholder'
 require_relative 'mock_decision'
+require_relative 'jurisdictions'
 require_relative 'rsql'
 require_relative 'url_asset_types'
 
@@ -63,6 +64,8 @@ module CalmLens
       DEFAULT_PAGE_SIZE = 50
       MAX_PAGE_SIZE = 100
       REVIEW_DECISIONS = %w[allowed limited age-restricted blocked purged].freeze
+      # How strict each moderation status is, for regional outcomes (Jurisdiction.ts).
+      REGIONAL_RANK = { 'allowed' => 0, 'limited' => 1, 'age-restricted' => 2, 'blocked' => 3, 'purged' => 4 }.freeze
       # Where the API's signed URL for each resource ends.
       SIGNED_RESOURCE_PATHS = {
         'original' => 'original', 'rendered' => 'rendered', 'preview' => 'preview',
@@ -2053,9 +2056,11 @@ module CalmLens
       # describes; `hls` the adaptive stream's files, which the mock never prepares; `embed` a small
       # page standing in for the embed page of any asset; and `placeholder` the preview's ThumbHash as a PNG.
       # A safety hold refuses every resource. Other resources pass delivery checks first,
-      # which refuse everyone (content still uploading, blocked or purged, failed processing, removed
-      # content), then an age-restricted asset needs `viewerClaims.ageConfirmed=true` whatever the key,
-      # and a private asset needs an API key with `assets:download` for its folder. The mock converts
+      # which refuse everyone (content still uploading, blocked or purged, failed processing, still
+      # being moderated while `blockUnmoderatedAssets` is on, removed content), then the decision's
+      # regional outcomes for the viewer's `region` claim (an asset whose outcome depends on the region
+      # needs one), then an age-restricted asset needs `viewerClaims.ageConfirmed=true` whatever the
+      # key, and a private asset needs an API key with `assets:download` for its folder. The mock converts
       # nothing: an upload stands in for its rendered file, an image for its own preview, and the
       # placeholder PNG for a screenshot, page or waveform.
       def serve(method, relative, headers)
@@ -2143,7 +2148,7 @@ module CalmLens
         claims = JSON.parse(params.fetch('viewerClaims', '{}'))
         body = { 'id' => item['id'], 'projectId' => item['projectId'], 'type' => item['type'], 'externalUrl' => item['externalUrl'],
                  'content' => item['content'].slice(*%w[format width height durationSeconds pageCount rendered preview hls]),
-                 'availability' => availability(item, claims.is_a?(Hash) && claims['ageConfirmed'] == true) }
+                 'availability' => availability(item, claims.is_a?(Hash) ? claims : {}) }
         cdn_response(method, JSON.generate(body), { 'content-type' => 'application/json',
                                                     'cache-control' => restricted ? 'private, no-store' : 'public, no-cache',
                                                     'cache-tag' => "asset-#{item['id']}" })
@@ -2152,16 +2157,48 @@ module CalmLens
       end
 
       # Whether a viewer can see an asset's content now, decided as the other resources decide it.
-      def availability(item, age_confirmed)
+      def availability(item, claims)
         moderation = item['classification']['moderation']['decision']
         if item['content']['safetyHold'] || item['upload']['status'] == 'uploading' || %w[blocked purged].include?(moderation) ||
-           item['classification']['status'] == 'failed' || item['content']['status'] == 'removed'
-          'unavailable'
-        elsif moderation == 'age-restricted' && !age_confirmed
-          'age-restricted'
-        else
-          'available'
+           item['classification']['status'] == 'failed' || moderation_pending?(item) || item['content']['status'] == 'removed'
+          return 'unavailable'
         end
+
+        status = regional_status(item, claims)
+        if status == :region_required || %w[blocked purged].include?(status) then 'unavailable'
+        elsif status == 'age-restricted' && claims['ageConfirmed'] != true then 'age-restricted'
+        else 'available'
+        end
+      end
+
+      # Like the CDN (AssetAvailability.ts), an asset still being moderated is withheld while the
+      # project's `blockUnmoderatedAssets` is on.
+      def moderation_pending?(item)
+        %w[queued processing].include?(item['classification']['status']) &&
+          show_project_settings['settings']['blockUnmoderatedAssets'] == true
+      end
+
+      # The moderation status that applies to the viewer the claims describe (Jurisdiction.ts,
+      # resolveRegionalDecision): the asset's own, or the strictest stricter regional outcome among
+      # the jurisdictions the project serves that the viewer's `region` is under (its own and, for an
+      # EU member country, EU), or `:region_required` when a stricter outcome applies somewhere but
+      # the claims have no region.
+      def regional_status(item, claims)
+        moderation = item['classification']['moderation']
+        own = REGIONAL_RANK.fetch(moderation['decision'], 0)
+        served = MockJurisdictions::ALL - Array(show_project_settings['settings']['optOutJurisdictions'])
+        stricter = Array(moderation['regions']).select do |entry|
+          served.include?(entry['region']) && REGIONAL_RANK.fetch(entry['status'], 0) > own
+        end
+        return moderation['decision'] if stricter.empty?
+
+        region = claims['region']
+        return :region_required unless region.is_a?(String)
+
+        applicable = stricter.select do |entry|
+          entry['region'] == region || (entry['region'] == 'EU' && MockJurisdictions::EU_COUNTRIES.include?(region))
+        end
+        applicable.max_by { |entry| REGIONAL_RANK[entry['status']] }&.fetch('status') || moderation['decision']
       end
 
       # Serves a found asset's resource after the delivery, age and access checks, then whether it
@@ -2196,15 +2233,22 @@ module CalmLens
         cdn_response(method, bytes, delivery_headers(item, type, image_response, cache))
       end
 
-      # The delivery checks, which refuse everyone, then age and access, as an error response, or nil.
+      # The delivery checks, which refuse everyone, then regional outcomes, age and access, as an error
+      # response, or nil.
       # Only the original needs the upload still stored.
       def refuse_delivery(item, resource, stored, params, authorised)
         moderation = item['classification']['moderation']['decision']
         if (resource == 'original' && stored.nil?) || item['upload']['status'] == 'uploading' ||
-           %w[blocked purged].include?(moderation) || item['classification']['status'] == 'failed'
+           %w[blocked purged].include?(moderation) || item['classification']['status'] == 'failed' || moderation_pending?(item)
           return not_available
         end
-        if moderation == 'age-restricted' && !viewer_age_confirmed?(params)
+
+        claims = viewer_claims(params)
+        status = regional_status(item, claims)
+        return error(ErrorCodes::VIEWER_REGION_REQUIRED, 'Viewer region required', status: 403) if status == :region_required
+        return not_available if %w[blocked purged].include?(status)
+
+        if status == 'age-restricted' && claims['ageConfirmed'] != true
           return error('viewer/age-confirmation-required', 'Age confirmation required', status: 403)
         end
         return if item['visibility'] == 'public' || authorised
@@ -2228,8 +2272,9 @@ module CalmLens
         [stored['parts'].sort.map(&:last).join.b, type]
       end
 
-      def viewer_age_confirmed?(params)
-        JSON.parse(params.fetch('viewerClaims', '{}'))['ageConfirmed'] == true
+      def viewer_claims(params)
+        claims = JSON.parse(params.fetch('viewerClaims', '{}'))
+        claims.is_a?(Hash) ? claims : {}
       end
 
       def delivery_cache_control(restricted, grant, params)

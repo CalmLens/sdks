@@ -38,6 +38,7 @@ export type {
   MockModerationInput,
   MockModerationTrigger,
   MockQrCode,
+  MockRegionalDecision,
   MockTextRegion,
 } from "./testing/MockDecision";
 export { MockDecision, mockDecision } from "./testing/MockDecision";

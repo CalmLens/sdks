@@ -10,8 +10,8 @@ use CalmLens\SdkErrorCodes;
 /**
  * A moderation decision for `MockServerClient`'s `moderate` callable or `completeProcessing`,
  * started with `MockDecision::of($status)`: flag the categories it found, with their scores and
- * qualifiers, mark the categories it couldn't assess, and optionally leave it waiting for human
- * review. Each call checks its names and scores and throws `InvalidArgumentException` (`sdk/invalid-argument`) for one CalmLens doesn't have.
+ * qualifiers, mark the categories it couldn't assess, add regional outcomes, and optionally leave
+ * it waiting for human review. Each call checks its names and scores and throws `InvalidArgumentException` (`sdk/invalid-argument`) for one CalmLens doesn't have.
  */
 final class MockDecision
 {
@@ -22,11 +22,15 @@ final class MockDecision
     public const STATUSES = ['pending', 'failed', 'allowed', 'limited', 'age-restricted', 'blocked', 'purged'];
     /** The policy action that gives each decided status. */
     private const ACTIONS = ['allowed' => 'allow', 'limited' => 'limit', 'age-restricted' => 'age-restrict', 'blocked' => 'block', 'purged' => 'purge'];
+    /** The statuses a regional outcome can give. */
+    private const REGIONAL_STATUSES = ['limited', 'age-restricted', 'blocked', 'purged'];
 
     /** @var array<string, array{score: int|float, qualifiers: array<string, int|float>}> */
     private array $flags = [];
     /** @var array<string, true> */
     private array $notEvaluated = [];
+    /** @var list<array{region: string, status: string, rule: string, category?: string}> */
+    private array $regions = [];
     /** @var ?array{reason: string, uncertainCategories: list<string>} */
     private ?array $pendingReview = null;
 
@@ -82,6 +86,31 @@ final class MockDecision
     {
         $this->checkFinding($category);
         $this->notEvaluated[$category] = true;
+        return $this;
+    }
+
+    /**
+     * Adds a regional outcome, as `classification.moderation.regions` reports it: in `$region` (a
+     * jurisdiction other than `global`: DE, AT, FR, GB, EU, AU or BR), the asset is `$status`
+     * (`limited`, `age-restricted`, `blocked` or `purged`) by the regional `$rule`, optionally for
+     * `$category`. The mock CDN applies it to viewers whose `region` claim is in that jurisdiction.
+     * Outcomes are reported in the order they are added.
+     */
+    public function region(string $region, string $status, string $rule, ?string $category = null): self
+    {
+        if (!isset(self::ACTIONS[$this->status])) {
+            throw self::invalid("a {$this->status} decision has no regional outcomes");
+        }
+        if ($region === 'global' || !in_array($region, Jurisdictions::ALL, true)) {
+            throw self::invalid("$region is not a regional jurisdiction");
+        }
+        if (!in_array($status, self::REGIONAL_STATUSES, true)) {
+            throw self::invalid('a regional status must be one of ' . implode(', ', self::REGIONAL_STATUSES) . " (got $status)");
+        }
+        if ($category !== null && !in_array($category, Classification::CATEGORIES, true)) {
+            throw self::invalid("$category is not a CalmLens category");
+        }
+        $this->regions[] = ['region' => $region, 'status' => $status, 'rule' => $rule] + ($category === null ? [] : ['category' => $category]);
         return $this;
     }
 
@@ -226,7 +255,7 @@ final class MockDecision
             'pendingReview' => $this->pendingReview === null ? null : ['requestedAt' => $requestedAt] + $this->pendingReview,
             'source' => 'policy', 'rule' => null, 'automatedStatus' => $status,
             // The mock analyses no audio or video, so a decision has no findings timeline.
-            'regions' => [], 'timeline' => null, 'flaggedCategories' => $flagged];
+            'regions' => $this->regions, 'timeline' => null, 'flaggedCategories' => $flagged];
     }
 
     /** The likelihood the API reports for a score. */

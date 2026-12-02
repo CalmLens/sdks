@@ -2,6 +2,7 @@ package calmlenstest
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -96,10 +97,11 @@ type flag struct {
 
 // Decision is a moderation decision for Options.Moderate or CompleteProcessing, started with
 // NewDecision: Flag the categories it found, with their scores and qualifiers, mark the
-// categories it couldn't assess with NotEvaluated, and leave it waiting for human review with
-// PendingReview. The calls chain. A call with a status, category, qualifier or score CalmLens
-// doesn't have, a category already in the decision, findings or a pending review on a pending or
-// failed decision, or a review PendingReview refuses makes Err return an sdk/invalid-argument
+// categories it couldn't assess with NotEvaluated, add stricter outcomes for viewers in a region
+// with Region, and leave it waiting for human review with PendingReview. The calls chain. A call
+// with a status, category, qualifier or score CalmLens doesn't have, a category already in the
+// decision, findings, regional outcomes or a pending review on a pending or failed decision, a
+// regional outcome Region refuses, or a review PendingReview refuses makes Err return an sdk/invalid-argument
 // *calmlens.Error, and the mock returns that error from the call that uses the decision.
 type Decision struct {
 	status        string
@@ -110,6 +112,7 @@ type Decision struct {
 	linkDetection calmlens.JSON
 	people        []any
 	faces         []any
+	regions       []any
 	err           error
 }
 
@@ -174,6 +177,42 @@ func (d *Decision) WithFaceDetection(faces ...calmlens.DetectedFace) *Decision {
 		}
 		d.faces = append(d.faces, found)
 	}
+	return d
+}
+
+// Region records a stricter outcome for viewers in region, as classification.moderation.regions
+// reports it: status is OutcomeLimited, OutcomeAgeRestricted, OutcomeBlocked or OutcomePurged,
+// rule names the regional rule and category, when given, is the category it acts on. region is a
+// jurisdiction other than global: "DE", "AT", "FR", "GB", "EU", "AU" or "BR". Each call adds one
+// outcome, in call order. The mock CDN applies them for the viewer's region claim. A pending or
+// failed decision, another region or status, an unknown category or more than one category makes
+// Err return an error.
+func (d *Decision) Region(region, status, rule string, category ...string) *Decision {
+	switch {
+	case d.err != nil:
+		return d
+	case !decided(d.status):
+		d.fail("a %s decision has no regional outcomes", d.status)
+		return d
+	case region == "global" || !slices.Contains(jurisdictions, region):
+		d.fail("%q is not a regional jurisdiction", region)
+		return d
+	case !decided(status) || status == OutcomeAllowed || !slices.Contains(outcomes, status):
+		d.fail("a regional status must be %s, %s, %s or %s, not %q", OutcomeLimited, OutcomeAgeRestricted, OutcomeBlocked, OutcomePurged, status)
+		return d
+	case len(category) > 1:
+		d.fail("a regional outcome has at most one category")
+		return d
+	}
+	entry := calmlens.JSON{"region": region, "status": status, "rule": rule}
+	if len(category) == 1 {
+		if !slices.Contains(mockCategories, category[0]) {
+			d.fail("%s is not a CalmLens category", category[0])
+			return d
+		}
+		entry["category"] = category[0]
+	}
+	d.regions = append(d.regions, entry)
 	return d
 }
 
@@ -372,8 +411,17 @@ func (d *Decision) report(requestedAt int64) calmlens.JSON {
 		"explanationComplete": true,
 		// The mock keeps no policies, so no policy is named.
 		"policy": nil,
-		"source": "policy", "rule": nil, "automatedStatus": d.status, "regions": []any{}, "flaggedCategories": flagged,
+		"source": "policy", "rule": nil, "automatedStatus": d.status, "regions": d.regionsJSON(), "flaggedCategories": flagged,
 	}
+}
+
+// regionsJSON is the report's regions: a copy of the Region entries, empty without any.
+func (d *Decision) regionsJSON() []any {
+	regions := []any{}
+	for _, entry := range d.regions {
+		regions = append(regions, maps.Clone(entry.(calmlens.JSON)))
+	}
+	return regions
 }
 
 // flaggedCategories is the report's flaggedCategories, empty when undecided.

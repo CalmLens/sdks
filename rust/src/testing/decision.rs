@@ -1,6 +1,7 @@
 //! Moderation decisions for [`MockOptions::moderate`](super::MockOptions::moderate) and
 //! [`MockServerClient::complete_processing`](super::MockServerClient::complete_processing).
 use super::classification::{CATEGORIES, QUALIFIERS};
+use super::jurisdictions::JURISDICTIONS;
 use crate::error::ErrorCode;
 use crate::models::{
     Asset, DetectedFace, DetectedLink, DetectedPerson, DetectedQrCode, TextRegion,
@@ -129,6 +130,18 @@ struct PendingReview {
     uncertain_categories: Vec<&'static str>,
 }
 
+/// A stricter outcome in one jurisdiction, as `classification.moderation.regions` reports it.
+#[derive(Clone, Debug, PartialEq)]
+struct Region {
+    region: &'static str,
+    status: &'static str,
+    rule: String,
+    category: Option<&'static str>,
+}
+
+/// The statuses a regional outcome can set, from least to most strict after `allowed`.
+pub(super) const REGIONAL_STATUSES: [&str; 4] = ["limited", "age-restricted", "blocked", "purged"];
+
 #[derive(Clone, Debug, PartialEq)]
 struct Flag {
     category: &'static str,
@@ -151,7 +164,8 @@ struct Flag {
 /// use calmlens::testing::{MockDecision, MockOutcome};
 /// let decision = MockDecision::new(MockOutcome::Blocked)
 ///     .flag("violence", 0.92, &[("violence-threat", 0.9)])?
-///     .not_evaluated("sexual")?;
+///     .not_evaluated("sexual")?
+///     .region("DE", "purged", "de-unconstitutional-symbols", Some("violence"))?;
 /// assert_eq!(decision.status(), MockOutcome::Blocked);
 /// # Ok(()) }
 /// ```
@@ -160,6 +174,7 @@ pub struct MockDecision {
     status: MockOutcome,
     flags: Vec<Flag>,
     not_evaluated: Vec<&'static str>,
+    regions: Vec<Region>,
     pending_review: Option<PendingReview>,
     ocr: Option<(Option<String>, Value)>,
     link_detection: Option<Value>,
@@ -178,6 +193,7 @@ impl MockDecision {
             status,
             flags: Vec::new(),
             not_evaluated: Vec::new(),
+            regions: Vec::new(),
             pending_review: None,
             ocr: None,
             link_detection: None,
@@ -236,6 +252,58 @@ impl MockDecision {
     pub fn not_evaluated(mut self, category: &str) -> Result<Self> {
         let category = self.check_new(category)?;
         self.not_evaluated.push(category);
+        Ok(self)
+    }
+    /// Adds a stricter outcome in one jurisdiction, as `classification.moderation.regions`
+    /// reports it: `status` (`limited`, `age-restricted`, `blocked` or `purged`) in `region`
+    /// (`DE`, `AT`, `FR`, `GB`, `EU`, `AU` or `BR`) under mandatory rule `rule`, optionally acting
+    /// on `category`'s findings. Each call adds one entry, in call order. The mock CDN applies an
+    /// entry stricter than the decision's own status to viewers whose `region` claim falls under
+    /// a jurisdiction the project serves, and refuses an asset with one to a viewer without a
+    /// `region` claim (`viewer/region-required`).
+    ///
+    /// Fails with `sdk/invalid-argument` for any other region or status, an unknown category, or
+    /// a `pending` or `failed` decision.
+    pub fn region(
+        mut self,
+        region: &str,
+        status: &str,
+        rule: &str,
+        category: Option<&str>,
+    ) -> Result<Self> {
+        if !self.status.is_decided() {
+            return Err(invalid_argument(format!(
+                "a {} decision has no regional outcomes",
+                self.status
+            )));
+        }
+        let Some(&region) = JURISDICTIONS
+            .iter()
+            .find(|known| **known != "global" && **known == region)
+        else {
+            let known: Vec<&str> = JURISDICTIONS
+                .iter()
+                .copied()
+                .filter(|known| *known != "global")
+                .collect();
+            return Err(invalid_argument(format!(
+                "region must be one of {}",
+                known.join(", ")
+            )));
+        };
+        let Some(&status) = REGIONAL_STATUSES.iter().find(|known| **known == status) else {
+            return Err(invalid_argument(format!(
+                "a regional status must be one of {}",
+                REGIONAL_STATUSES.join(", ")
+            )));
+        };
+        let category = category.map(known_category).transpose()?;
+        self.regions.push(Region {
+            region,
+            status,
+            rule: rule.to_owned(),
+            category,
+        });
         Ok(self)
     }
     /// Leaves the decision waiting for human review, as `classification.moderation.pendingReview`
@@ -443,7 +511,20 @@ impl MockDecision {
         report.insert("source".into(), "policy".into());
         report.insert("rule".into(), Value::Null);
         report.insert("automatedStatus".into(), self.status.as_str().into());
-        report.insert("regions".into(), json!([]));
+        let regions: Vec<Value> = self
+            .regions
+            .iter()
+            .map(|entry| {
+                let mut region = json!({
+                    "region": entry.region, "status": entry.status, "rule": entry.rule,
+                });
+                if let Some(category) = entry.category {
+                    region["category"] = category.into();
+                }
+                region
+            })
+            .collect();
+        report.insert("regions".into(), regions.into());
         // The mock analyses no audio or video, so a decision has no findings timeline.
         report.insert("timeline".into(), Value::Null);
         report.insert("flaggedCategories".into(), json!(self.flagged_categories()));

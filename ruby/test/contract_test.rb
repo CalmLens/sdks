@@ -125,8 +125,8 @@ class ContractTest < Minitest::Test
     decision = CalmLens::MockDecision.of(spec['status'])
     spec.fetch('flags', []).each { |flag| decision.flag(flag['category'], flag['score'], flag.fetch('qualifiers', {})) }
     spec.fetch('notEvaluated', []).each { |category| decision.not_evaluated(category) }
-    review = spec['pendingReview']
-    decision.pending_review(review['reason'], review.fetch('uncertainCategories', [])) if review
+    spec.fetch('regions', []).each { |region| decision.region(region['region'], region['status'], region['rule'], region['category']) }
+    spec['pendingReview']&.then { |review| decision.pending_review(review['reason'], review.fetch('uncertainCategories', [])) }
     decision.with_ocr(spec['ocr']['text'], spec['ocr'].fetch('textRegions', [])) if spec['ocr']
     links = spec['linkDetection']
     decision.with_link_detection(links.fetch('qrCodes', []), links.fetch('links', [])) if links

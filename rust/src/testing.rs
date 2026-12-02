@@ -22,6 +22,8 @@ mod classification;
 mod decision;
 mod image_grid;
 mod inputs;
+// Generated (packages/sdk-contract/mockJurisdictions.ts).
+mod jurisdictions;
 mod memory;
 mod placeholder;
 mod url_asset_types;

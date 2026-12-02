@@ -153,6 +153,20 @@ const MODERATION_CATEGORY_DEFINITIONS = {
 		docsHref: "/docs/guides/moderation-categories#criminal-and-dangerous-activity"
 	}
 };
+/** The built-in policies (`BUILT_IN_MODERATION_PROFILES`), in the order the portal offers them. */
+const POLICY_PRESET_IDS = [
+	"general-community",
+	"children-platform",
+	"education-support",
+	"wholesome-community"
+];
+const POLICY_PRESET_NAMES = {
+	"general-community": "General",
+	"children-platform": "Kids",
+	"education-support": "Learning and support",
+	"wholesome-community": "Teen-safe"
+};
+POLICY_PRESET_IDS.map((id) => `\`${id}\` (${POLICY_PRESET_NAMES[id]})`).join(", ");
 // packages/shared/src/Subscriptions.ts
 /**
 * Product IDs are chosen by the repo (Stripe accepts an `id` on product creation) so the admin Stripe

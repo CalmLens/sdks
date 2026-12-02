@@ -2,6 +2,7 @@
 
 require 'json'
 require_relative 'classification'
+require_relative 'jurisdictions'
 
 module CalmLens
   # A moderation decision for {MockServerClient}'s `moderate:` option or
@@ -13,6 +14,7 @@ module CalmLens
   # @example
   #   CalmLens::MockDecision.of('blocked').flag('violence', 0.9, 'violence-threat' => 0.9).not_evaluated('profanity')
   #   CalmLens::MockDecision.of('limited').flag('violence', 0.5).pending_review('uncertain', ['violence'])
+  #   CalmLens::MockDecision.of('allowed').region('DE', 'blocked', 'de-unconstitutional-symbols', 'hate')
   class MockDecision
     # Where the mock's moderation leaves an upload: `pending` (still processing), `failed`
     # (processing failed, retryable), or a decision with that moderation status (`purged` also
@@ -25,6 +27,9 @@ module CalmLens
     # Why a decision waits for human review.
     PENDING_REVIEW_REASONS = %w[sampled uncertain].freeze
     private_constant :PENDING_REVIEW_REASONS
+    # The statuses a regional outcome can give: stricter than allowed.
+    REGION_STATUSES = %w[limited age-restricted blocked purged].freeze
+    private_constant :REGION_STATUSES
 
     # @return [String]
     attr_reader :status
@@ -51,6 +56,7 @@ module CalmLens
       @status = status
       @flags = {}
       @not_evaluated = []
+      @regions = []
     end
 
     # Records findings in `category` with its `score` (0 to 1) and, optionally, scores for its
@@ -84,6 +90,35 @@ module CalmLens
     # @raise [InvalidArgumentError] like {#flag}
     def not_evaluated(category)
       @not_evaluated << check_category(category)
+      self
+    end
+
+    # Adds a regional outcome, as `classification.moderation.regions` reports it: viewers under the
+    # `region` jurisdiction get `status` because of the mandatory `rule`, optionally for findings in
+    # `category`. The mock CDN applies it for a viewer whose `region` claim is under that
+    # jurisdiction, while the project serves it. Outcomes are reported in call order.
+    # @param region [String] a jurisdiction other than `global`, such as `DE` or `EU`
+    # @param status [String] `limited`, `age-restricted`, `blocked` or `purged`
+    # @param rule [String]
+    # @param category [String, nil]
+    # @return [self]
+    # @raise [InvalidArgumentError] for another region or status, an unknown category, or a
+    #   `pending` or `failed` decision
+    def region(region, status, rule, category = nil)
+      raise Internal.invalid("a #{@status} decision has no regional outcomes") if undecided?
+
+      region = region.to_s
+      status = status.to_s
+      regions = MockJurisdictions::ALL - ['global']
+      raise Internal.invalid("region must be one of #{regions.join(', ')} (got #{region.inspect})") unless regions.include?(region)
+      unless REGION_STATUSES.include?(status)
+        raise Internal.invalid("status must be one of #{REGION_STATUSES.join(', ')} (got #{status.inspect})")
+      end
+      raise Internal.invalid('rule must be a non-empty String') unless rule.is_a?(String) && !rule.empty?
+
+      entry = { 'region' => region, 'status' => status, 'rule' => rule }
+      entry['category'] = known_category(category) unless category.nil?
+      @regions << entry
       self
     end
 
@@ -194,7 +229,8 @@ module CalmLens
         # The mock keeps no policies, so no policy is named.
         'explanationComplete' => true, 'policy' => nil, 'source' => 'policy', 'rule' => nil, 'automatedStatus' => @status,
         'pendingReview' => @pending_review && { 'requestedAt' => requested_at, **@pending_review },
-        'regions' => [], 'flaggedCategories' => evaluated.reject { |_, value| action(value) == 'allow' }.map(&:first) }
+        'regions' => MockDecision.json_copy(@regions),
+        'flaggedCategories' => evaluated.reject { |_, value| action(value) == 'allow' }.map(&:first) }
     end
 
     def inspect = "#<#{self.class.name} #{@status}>"

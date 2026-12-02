@@ -34,6 +34,9 @@ import java.util.Set;
  * MockDecision.of("blocked").flag("violence", 0.92, Map.of("violence-threat", 0.9)).notEvaluated("sexual");
  * }</pre>
  *
+ * <p>{@link #region(String, String, String, String)} adds a regional outcome, which the mock CDN
+ * applies for the viewer's {@code region} claim.
+ *
  * <p>A decided status fills the asset's {@code classification.moderation} report as the API does:
  * every category (unflagged ones evaluated with score 0), the policy's
  * actions and {@code flaggedCategories}. {@link #pendingReview(String, List)} leaves it waiting for
@@ -49,11 +52,17 @@ public final class MockDecision {
       MockCalmLensServerClient.Outcome.BLOCKED, "block",
       MockCalmLensServerClient.Outcome.PURGED, "purge");
 
+  /** The statuses a regional outcome can have. */
+  private static final List<String> REGIONAL_STATUSES = List.of("limited", "age-restricted", "blocked", "purged");
+
   private record Flag(double score, Map<String, Double> qualifiers) {}
+
+  private record RegionalOutcome(String region, String status, String rule, String category) {}
 
   private final MockCalmLensServerClient.Outcome status;
   private final Map<String, Flag> flags = new LinkedHashMap<>();
   private final Set<String> notEvaluated = new LinkedHashSet<>();
+  private final List<RegionalOutcome> regions = new ArrayList<>();
   private String pendingReviewReason;
   private List<String> uncertainCategories = List.of();
   private String ocrText;
@@ -169,6 +178,43 @@ public final class MockDecision {
   public MockDecision notEvaluated(String category) {
     checkFinding(category);
     notEvaluated.add(category);
+    return this;
+  }
+
+  /**
+   * Adds a regional outcome without a category. See {@link #region(String, String, String, String)}.
+   *
+   * @param region a jurisdiction: {@code DE}, {@code AT}, {@code FR}, {@code GB}, {@code EU},
+   *     {@code AU} or {@code BR}
+   * @param status {@code limited}, {@code age-restricted}, {@code blocked} or {@code purged}
+   * @param rule the regional rule that applies, such as {@code de-unconstitutional-symbols}
+   * @return this decision
+   */
+  public MockDecision region(String region, String status, String rule) { return region(region, status, rule, null); }
+
+  /**
+   * Adds a regional outcome, as {@code classification.moderation.regions} reports one: where a
+   * jurisdiction's rule gives the asset a stricter status than its own. Each call adds one entry, in
+   * call order. The mock CDN applies the strictest one for the viewer's {@code region} claim, and an
+   * EU entry in every EU member country, while the project serves that jurisdiction.
+   *
+   * @param region a jurisdiction: {@code DE}, {@code AT}, {@code FR}, {@code GB}, {@code EU},
+   *     {@code AU} or {@code BR}
+   * @param status {@code limited}, {@code age-restricted}, {@code blocked} or {@code purged}
+   * @param rule the regional rule that applies, such as {@code de-unconstitutional-symbols}
+   * @param category the CalmLens category the rule applies to, or null for none
+   * @return this decision
+   * @throws CalmLensException {@link ErrorCodes#SDK_INVALID_ARGUMENT} on a {@code pending} or {@code
+   *     failed} decision, or for another region, status or category
+   */
+  public MockDecision region(String region, String status, String rule, String category) {
+    Objects.requireNonNull(rule, "rule");
+    if (!decided()) throw invalid("a " + this.status.value() + " decision has no regional outcomes");
+    List<String> known = MockJurisdictions.ALL.stream().filter(jurisdiction -> !jurisdiction.equals("global")).toList();
+    if (!known.contains(region)) throw invalid(region + " is not a region: use one of " + String.join(", ", known));
+    if (!REGIONAL_STATUSES.contains(status)) throw invalid("a regional status must be one of " + String.join(", ", REGIONAL_STATUSES));
+    if (category != null && !MockClassification.CATEGORIES.contains(category)) throw invalid(category + " is not a CalmLens category");
+    regions.add(new RegionalOutcome(region, status, rule, category));
     return this;
   }
 
@@ -415,7 +461,16 @@ public final class MockDecision {
     report.addProperty("source", "policy");
     report.add("rule", JsonNull.INSTANCE);
     report.addProperty("automatedStatus", status.value());
-    report.add("regions", new JsonArray());
+    JsonArray regional = new JsonArray();
+    for (RegionalOutcome outcome : regions) {
+      JsonObject entry = new JsonObject();
+      entry.addProperty("region", outcome.region());
+      entry.addProperty("status", outcome.status());
+      entry.addProperty("rule", outcome.rule());
+      if (outcome.category() != null) entry.addProperty("category", outcome.category());
+      regional.add(entry);
+    }
+    report.add("regions", regional);
     // The mock analyses no audio or video, so a decision has no findings timeline.
     report.add("timeline", JsonNull.INSTANCE);
     report.add("flaggedCategories", flagged);
@@ -448,5 +503,5 @@ public final class MockDecision {
     return flagged;
   }
 
-  @Override public String toString() { return "MockDecision[status=" + status.value() + ", flags=" + flags.keySet() + ", notEvaluated=" + notEvaluated + ", pendingReview=" + pendingReviewReason + "]"; }
+  @Override public String toString() { return "MockDecision[status=" + status.value() + ", flags=" + flags.keySet() + ", notEvaluated=" + notEvaluated + ", regions=" + regions + ", pendingReview=" + pendingReviewReason + "]"; }
 }
