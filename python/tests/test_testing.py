@@ -610,6 +610,52 @@ class MockConfigurationAndCaptureTests(unittest.TestCase):
         self.assertEqual([r.get_header("Idempotency-key") for r in c.requests], ["key-1", "key-1"])
         self.assertEqual(len(c.database_storage.assets), 1)
 
+    def test_every_write_replays_a_repeated_key(self):
+        c = MockCalmLensServerClient()
+        first = c.folders.create(name="Uploads", options={"idempotency_key": "folder-1"})
+        again = c.folders.create(name="Uploads", options={"idempotency_key": "folder-1"})
+        self.assertEqual(again["id"], first["id"])
+        self.assertEqual(again.last_response.headers.get("idempotent-replayed"), "true")
+        self.assertIsNone(first.last_response.headers.get("idempotent-replayed"))
+        self.assertEqual(list(c.database_storage.folders), [first["id"]])
+        with self.assertRaises(CalmLensAPIError) as raised:
+            c.folders.create(name="Other", options={"idempotency_key": "folder-1"})
+        self.assertEqual(raised.exception.code, error_codes.IDEMPOTENCY_KEY_REUSED)
+        c.folders.delete(folder_id=first["id"], options={"idempotency_key": "delete-1"})
+        # The repeated delete replays its first answer instead of finding no folder.
+        c.folders.delete(folder_id=first["id"], options={"idempotency_key": "delete-1"})
+        self.assertEqual(c.requests[-1].status, 200)
+        self.assertEqual(c.database_storage.folders, {})
+        # Reads ignore the key, as the API's do.
+        with self.assertRaises(CalmLensAPIError) as missing:
+            c.folders.retrieve(folder_id=first["id"], options={"idempotency_key": "delete-1"})
+        self.assertEqual(missing.exception.code, error_codes.FOLDER_NOT_FOUND)
+
+    def test_a_keyed_write_is_retried(self):
+        c = MockCalmLensServerClient(max_retries=1)
+        c.enqueue_error(CalmLensError("search/unavailable", status=503))
+        c.hash_lists.create(name="Known", action="flag", options={"idempotency_key": "list-1"})
+        self.assertEqual([(r.get_header("Idempotency-Key"), r.status) for r in c.requests],
+                         [("list-1", 503), ("list-1", 201)])
+        self.assertEqual(len(c.database_storage.hash_lists), 1)
+        c.enqueue_error(CalmLensError("search/unavailable", status=503))
+        with self.assertRaises(CalmLensAPIError):
+            c.hash_lists.create(name="Unkeyed", action="flag")
+        self.assertEqual(len(c.requests), 3)
+
+    def test_ensure_lenses_gives_each_request_of_a_keyed_call_its_own_key(self):
+        c = MockCalmLensServerClient()
+        lenses = [{"identifier": f"lens-{n}", "name": f"Lens {n}", "type": "image",
+                   "transform": {"width": 100 + n}} for n in range(101)]
+        ensured = c.ensure_lenses(lenses=lenses, options={"idempotency_key": "lenses-1"})
+        self.assertEqual(len(ensured), 101)
+        self.assertEqual([r.get_header("Idempotency-Key") for r in c.requests], ["lenses-1:chunk-1", "lenses-1:chunk-2"])
+        more = [{**lens, "identifier": f"other-{n}"} for n, lens in enumerate(lenses)]
+        with self.assertRaises(CalmLensError) as raised:
+            c.ensure_lenses(lenses=more, options={"idempotency_key": "k" * 241})
+        self.assertEqual(raised.exception.code, error_codes.SDK_INVALID_ARGUMENT)
+        self.assertEqual(len(c.requests), 2)
+
     def test_small_images_complete_as_one_final_part(self):
         c = MockCalmLensServerClient()
         asset = c.assets.classify(name="a.png", part={"data": b"png", "isFinal": True, "type": "image/png"})

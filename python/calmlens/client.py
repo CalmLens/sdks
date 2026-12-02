@@ -113,8 +113,8 @@ class RequestOptions(TypedDict, total=False):
     deadline_ms: int
     #: Retries instead of the client's ``max_retries``.
     max_retries: int
-    #: Makes a write safe to retry: the API answers a repeat with the first result. Uploads
-    #: generate one when it is left out.
+    #: Makes a write safe to retry: every write (POST, PUT, PATCH, DELETE) honours it, and the
+    #: API answers a repeat with the first result. Uploads generate one when it is left out.
     idempotency_key: str
     #: Extra request headers. The API key header can't be replaced.
     headers: Mapping[str, str]
@@ -1673,7 +1673,8 @@ class CalmLensServerClient:
 
         Identical concurrent calls share one request; a changed definition replaces the cached one
         for that identifier. More than ``ENSURE_LENSES_MAX_PER_REQUEST`` new definitions are sent in
-        consecutive requests, in order.
+        consecutive requests, in order; with an ``idempotency_key``, request ``n`` of those carries
+        ``<key>:chunk-<n>``, so the key can be at most 240 characters.
         """
         merged = _merge("ensureLenses", lenses=lenses)
         definitions = merged.get("lenses")
@@ -1691,9 +1692,19 @@ class CalmLensServerClient:
             missing = {k: lens for k, lens in zip(keys, definitions) if k not in self._lenses}
             pending = list(missing.items())
             resolved = dict(self._lenses)
+            # A key belongs to one request: when the lenses take several, request n carries
+            # ``<key>:chunk-<n>``.
+            call_key = _call_options().get("idempotency_key")
+            split = len(pending) > ENSURE_LENSES_MAX_PER_REQUEST
+            if split and call_key is not None and len(call_key) > _MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH:
+                raise _invalid(f"idempotency_key can have at most {_MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters "
+                               "for lenses sent in several requests")
             for start in range(0, len(pending), ENSURE_LENSES_MAX_PER_REQUEST):
                 chunk = dict(pending[start:start + ENSURE_LENSES_MAX_PER_REQUEST])
-                result = self._request("PUT", self._project("lenses"), body={"lenses": list(chunk.values())})
+                key = f"{call_key}:chunk-{start // ENSURE_LENSES_MAX_PER_REQUEST + 1}" \
+                    if split and call_key is not None else call_key
+                result = self._request("PUT", self._project("lenses"), body={"lenses": list(chunk.values())},
+                                       idempotency_key=key)
                 returned = result.get("lenses", []) if isinstance(result, dict) else []
                 if len(returned) != len(chunk):
                     raise _error(error_codes.SDK_INVALID_RESPONSE, "Unexpected lens response")
@@ -2220,8 +2231,8 @@ class Assets:
         becomes ``decision``, the decision and ``note`` join ``classification.moderation.manualReviews``
         and the matching ``asset.<status>`` event is sent with the API key as its ``actor``. An asset still
         pending moderation can only be ``blocked`` or ``purged``. Purging needs ``confirm_purge=True``
-        and the ``assets:delete`` permission, and permanently deletes the stored content. Not
-        retried: it carries no ``Idempotency-Key``."""
+        and the ``assets:delete`` permission, and permanently deletes the stored content. Retried
+        safely with ``options={"idempotency_key": ...}``; not retried without one."""
         merged = _merge("assets.decide", asset_id=asset_id, decision=decision, note=note, confirm_purge=confirm_purge)
         path = "/assets/" + _id(merged.get("assetId"), "assetId") + "/decision"
         _require(merged, "decision")
@@ -2268,7 +2279,8 @@ class Assets:
         (``asset/child-not-deletable``), or nothing is queued. Returns ``{"batchId", "status": "queued",
         "assetCount"}`` once queued; the work runs in the background and records ``asset.deleted`` or
         ``asset.content-removed`` for each asset, with a ``batch-id`` fact naming ``batchId``. Assets
-        under a safety hold are skipped. Not retried: it carries no ``Idempotency-Key``."""
+        under a safety hold are skipped. Retried safely with ``options={"idempotency_key": ...}``; not
+        retried without one."""
         merged = _merge("assets.batch", asset_ids=asset_ids, operation=operation)
         _validate_batch(merged)
         return _load(BatchAssetsResponse, self._c._request(

@@ -830,10 +830,6 @@ _OPERATIONS = frozenset({
     "uploadPresets.iterate", "uploadPresets.ensure", "uploadPresets.delete", "projectSettings.get",
     "projectSettings.update", "metadataFields.list", "metadataFields.ensure", "metadataFields.delete"})
 
-#: The methods whose requests the API runs under an ``Idempotency-Key``: a retry with the same key
-#: replays the first response. Every other endpoint ignores the header.
-_IDEMPOTENT_OPERATIONS = frozenset({"assets.create", "assets.classify", "text.classify", "assets.uploadPart",
-                                    "assets.decide", "assets.requestReview", "hashLists.addEntry"})
 
 #: The built-in presets the mock knows, by display name.
 _MOCK_PRESET_NAMES = {"general-community": "General", "children-platform": "Kids",
@@ -1856,9 +1852,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         """Answer an API request: idempotency, then the route."""
         content_type = next((v for k, v in headers.items() if k.lower() == "content-type"), "")
         upload = next((v for k, v in headers.items() if k.lower() == "x-calmlens-upload"), "")
-        # Only the API's idempotent endpoints read the key.
+        # Like the API, every write (POST, PUT, PATCH, DELETE) runs under its key; reads ignore it.
         key = next((v for k, v in headers.items() if k.lower() == "idempotency-key"), None) \
-            if operation in _IDEMPOTENT_OPERATIONS else None
+            if request.method not in ("GET", "HEAD") else None
         if key is not None:
             # HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
             key = key.strip(" \t\r\n")
