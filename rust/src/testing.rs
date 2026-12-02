@@ -544,12 +544,12 @@ impl MockServerClient {
     /// times, so a client retry takes the same failure again until it is used up, then the next
     /// queued failure or the API.
     ///
-    /// The operation is the client method as a call spells it, such as `assets().create`,
-    /// `assets().upload_part`, `cdn().serve` or `ensure_lenses`; a convenience fails with the
-    /// request it sends (`assets().wait_for_decision` and `events().retrieve_asset` with
-    /// `assets().retrieve`, `ensure_lens` with `ensure_lenses`, iterators and
-    /// `events().pages` with their list). A text upload is `text().classify`'s request alone,
-    /// and a file or URL upload `assets().classify`'s. Fails with `sdk/invalid-argument`,
+    /// The operation is its API name, as [`on_attempt`](crate::ServerClientBuilder::on_attempt)
+    /// reports it, such as `assets.create`, `assets.uploadPart`, `cdn.serve` or `ensureLenses`;
+    /// a helper fails with the request it sends (`assets.waitForDecision` and
+    /// `events.retrieveAsset` with `assets.retrieve`, `ensureLens` with `ensureLenses`,
+    /// iterators and `events.pages` with their list). A text upload is `text.classify`'s
+    /// request alone, and a file or URL upload `assets.classify`'s. Fails with `sdk/invalid-argument`,
     /// queueing nothing, for an unknown operation, `times` of 0, or `details` or `retry_after`
     /// with a transport error or timeout.
     ///
@@ -560,7 +560,7 @@ impl MockServerClient {
     /// use calmlens::ErrorCode;
     /// mock.fail_next_request(
     ///     MockFailure::TransportError,
-    ///     MockFailureOptions::new().operation("assets().retrieve").times(2),
+    ///     MockFailureOptions::new().operation("assets.retrieve").times(2),
     /// )?;
     /// for _ in 0..2 {
     ///     let error = mock.assets().retrieve(AssetId::new("asset-1")).await.unwrap_err();
@@ -655,15 +655,13 @@ impl MockServerClient {
         options: MockFailureOptions,
         remaining: Option<u32>,
     ) -> Result<()> {
-        let mut options = options;
         if let Some(operation) = &options.operation {
-            let Some(path) = memory::method_path(operation) else {
+            if !memory::OPERATIONS.contains(&operation.as_str()) {
                 return Err(Error::new(
                     ErrorCode::InvalidArgument,
-                    format!("{operation:?} is not a client method that sends requests"),
+                    format!("{operation:?} is not an operation that sends requests"),
                 ));
-            };
-            options.operation = Some(path.to_owned());
+            }
         }
         if !matches!(failure, MockFailure::Api(_))
             && (options.details.is_some() || options.retry_after.is_some())

@@ -86,8 +86,7 @@ pub enum MockFailure {
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct MockFailureOptions {
-    /// Fail requests of this client method only, named as a call spells it, such as
-    /// `assets().create`.
+    /// Fail requests of this operation only, by its API name, such as `assets.create`.
     pub operation: Option<String>,
     /// How many requests `fail_next_request` fails, at least 1; 1 when `None`.
     pub times: Option<u32>,
@@ -101,10 +100,9 @@ impl MockFailureOptions {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Fails only requests of `operation`: the client method as a call spells it, such as
-    /// `assets().create`, `assets().upload_part`, `cdn().serve` or `ensure_lenses`, or the API
-    /// name [`ClientOptions::on_attempt`](crate::ServerClientBuilder::on_attempt) reports for its
-    /// requests, such as `assets.create`, `assets.uploadPart` or `ensureLenses`.
+    /// Fails only requests of `operation`: its API operation name, as
+    /// [`on_attempt`](crate::ServerClientBuilder::on_attempt) reports it, such as
+    /// `assets.create`, `assets.uploadPart`, `cdn.serve` or `ensureLenses`.
     pub fn operation(mut self, operation: impl Into<String>) -> Self {
         self.operation = Some(operation.into());
         self
@@ -157,93 +155,94 @@ pub(super) struct QueuedFailure {
 /// The operations the API runs under an `Idempotency-Key` (`idempotent` in its request
 /// definitions): a repeat with the same key replays the first response. Others ignore the header.
 const IDEMPOTENT_OPERATIONS: [&str; 7] = [
-    "assets().create",
-    "assets().classify",
-    "text().classify",
-    "assets().upload_part",
-    "assets().decide",
-    "assets().request_review",
-    "hash_lists().add_entry",
+    "assets.create",
+    "assets.classify",
+    "text.classify",
+    "assets.uploadPart",
+    "assets.decide",
+    "assets.requestReview",
+    "hashLists.addEntry",
 ];
 
 /// The operation names [`MockServerClient::fail_next_request`](super::MockServerClient::fail_next_request)
-/// takes: the client's method paths, as a call spells them (`assets().create`, `ensure_lenses`).
-/// It also takes the API names [`ClientOptions::on_attempt`](crate::ServerClientBuilder::on_attempt)
-/// reports, which [`method_path`] converts.
+/// takes: the API operation names, as [`on_attempt`](crate::ServerClientBuilder::on_attempt)
+/// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
+/// names them, plus the helpers that send their requests (`assets.waitForDecision`,
+/// `assets.iterate`).
 pub(super) const OPERATIONS: [&str; 73] = [
-    "assets().create",
-    "assets().classify",
-    "text().classify",
-    "assets().upload_part",
-    "assets().list",
-    "assets().iterate",
-    "assets().search",
-    "assets().retrieve",
-    "assets().retrieve_by_external_id",
-    "assets().wait_for_decision",
-    "assets().update",
-    "assets().delete",
-    "assets().list_children",
-    "assets().iterate_children",
-    "assets().list_timeline",
-    "assets().iterate_timeline",
-    "assets().remove_content",
-    "assets().retry",
-    "assets().move_asset",
-    "assets().decide",
-    "assets().request_review",
-    "assets().batch",
-    "folders().list",
-    "folders().iterate",
-    "folders().create",
-    "folders().retrieve",
-    "folders().update",
-    "folders().delete",
-    "folders().move_folder",
-    "hash_lists().list",
-    "hash_lists().iterate",
-    "hash_lists().retrieve",
-    "hash_lists().create",
-    "hash_lists().update",
-    "hash_lists().delete",
-    "hash_lists().list_entries",
-    "hash_lists().iterate_entries",
-    "hash_lists().add_entry",
-    "hash_lists().remove_entry",
-    "policies().list",
-    "policies().iterate",
-    "policies().retrieve",
-    "policies().create",
-    "policies().update",
-    "policies().reset",
-    "policies().upgrade",
-    "policies().set_automatic_updates",
-    "policies().delete",
-    "policies().retrieve_assigned",
-    "policies().assign",
-    "lenses().list",
-    "lenses().iterate",
-    "lenses().create",
-    "lenses().retrieve",
-    "lenses().update",
-    "lenses().delete",
-    "upload_presets().list",
-    "upload_presets().iterate",
-    "upload_presets().ensure",
-    "upload_presets().delete",
-    "project_settings().get",
-    "project_settings().update",
-    "metadata_fields().list",
-    "metadata_fields().ensure",
-    "metadata_fields().delete",
-    "events().list",
-    "events().pages",
-    "events().retrieve_asset",
-    "ensure_lens",
-    "ensure_lenses",
-    "cdn().serve",
-    "cdn().get_asset_info",
-    "cdn().sign_asset_url",
+    "assets.create",
+    "assets.classify",
+    "text.classify",
+    "assets.uploadPart",
+    "assets.list",
+    "assets.iterate",
+    "assets.search",
+    "assets.retrieve",
+    "assets.retrieveByExternalId",
+    "assets.waitForDecision",
+    "assets.update",
+    "assets.delete",
+    "assets.listChildren",
+    "assets.iterateChildren",
+    "assets.listTimeline",
+    "assets.iterateTimeline",
+    "assets.removeContent",
+    "assets.retry",
+    "assets.move",
+    "assets.decide",
+    "assets.requestReview",
+    "assets.batch",
+    "folders.list",
+    "folders.iterate",
+    "folders.create",
+    "folders.retrieve",
+    "folders.update",
+    "folders.delete",
+    "folders.move",
+    "hashLists.list",
+    "hashLists.iterate",
+    "hashLists.retrieve",
+    "hashLists.create",
+    "hashLists.update",
+    "hashLists.delete",
+    "hashLists.listEntries",
+    "hashLists.iterateEntries",
+    "hashLists.addEntry",
+    "hashLists.removeEntry",
+    "policies.list",
+    "policies.iterate",
+    "policies.retrieve",
+    "policies.create",
+    "policies.update",
+    "policies.reset",
+    "policies.upgrade",
+    "policies.setAutomaticUpdates",
+    "policies.delete",
+    "policies.retrieveAssigned",
+    "policies.assign",
+    "lenses.list",
+    "lenses.iterate",
+    "lenses.create",
+    "lenses.retrieve",
+    "lenses.update",
+    "lenses.delete",
+    "uploadPresets.list",
+    "uploadPresets.iterate",
+    "uploadPresets.ensure",
+    "uploadPresets.delete",
+    "projectSettings.get",
+    "projectSettings.update",
+    "metadataFields.list",
+    "metadataFields.ensure",
+    "metadataFields.delete",
+    "events.list",
+    "events.pages",
+    "events.retrieveAsset",
+    "ensureLens",
+    "ensureLenses",
+    "cdn.serve",
+    "cdn.getAssetInfo",
+    "cdn.signAssetUrl",
 ];
 
 /// Options for [`MockServerClient::in_memory`](super::MockServerClient::in_memory).
@@ -1697,16 +1696,13 @@ impl Backend {
         self.created_review = false;
         let outcome = self.dispatch(method, &parts, &query, body, raw, headers);
         let status = match operation {
-            Some(
-                "folders().create"
-                | "hash_lists().create"
-                | "policies().create"
-                | "lenses().create",
-            ) => 201,
-            Some("hash_lists().add_entry") if self.storage.hash_list_entries.len() > entries => 201,
+            Some("folders.create" | "hashLists.create" | "policies.create" | "lenses.create") => {
+                201
+            }
+            Some("hashLists.addEntry") if self.storage.hash_list_entries.len() > entries => 201,
             // A new review; the one already waiting is 200.
-            Some("assets().request_review") if self.created_review => 201,
-            Some("assets().batch") => 202,
+            Some("assets.requestReview") if self.created_review => 201,
+            Some("assets.batch") => 202,
             _ => 200,
         };
         match outcome {
@@ -3750,9 +3746,9 @@ impl Backend {
         if let Some(rest) = under(url, &self.options.cdn_base_url) {
             let info = rest.split('/').filter(|part| !part.is_empty()).nth(3) == Some("info");
             return Some(if info {
-                "cdn().get_asset_info"
+                "cdn.getAssetInfo"
             } else {
-                "cdn().serve"
+                "cdn.serve"
             });
         }
         let rest = under(url, &self.options.api_base_url)?;
@@ -3761,68 +3757,66 @@ impl Backend {
             .query_pairs()
             .any(|(key, value)| key == "wait" && value == "false");
         Some(match (method.as_str(), parts.as_slice()) {
-            ("GET", ["projects", _, "events"]) => "events().list",
-            ("PUT", ["projects", _, "lenses"]) => "ensure_lenses",
-            ("GET", ["projects", _, "lenses"]) => "lenses().list",
-            ("POST", ["projects", _, "lenses"]) => "lenses().create",
-            ("GET", ["lenses", _]) => "lenses().retrieve",
-            ("PATCH", ["lenses", _]) => "lenses().update",
-            ("DELETE", ["lenses", _]) => "lenses().delete",
-            ("GET", ["projects", _, "folders"]) => "folders().list",
-            ("POST", ["projects", _, "folders"]) => "folders().create",
-            ("GET", ["projects", _, "assets"]) => "assets().list",
-            ("GET", ["projects", _, "assets", "search"]) => "assets().search",
+            ("GET", ["projects", _, "events"]) => "events.list",
+            ("PUT", ["projects", _, "lenses"]) => "ensureLenses",
+            ("GET", ["projects", _, "lenses"]) => "lenses.list",
+            ("POST", ["projects", _, "lenses"]) => "lenses.create",
+            ("GET", ["lenses", _]) => "lenses.retrieve",
+            ("PATCH", ["lenses", _]) => "lenses.update",
+            ("DELETE", ["lenses", _]) => "lenses.delete",
+            ("GET", ["projects", _, "folders"]) => "folders.list",
+            ("POST", ["projects", _, "folders"]) => "folders.create",
+            ("GET", ["projects", _, "assets"]) => "assets.list",
+            ("GET", ["projects", _, "assets", "search"]) => "assets.search",
             ("GET", ["projects", _, "assets", "by-external-id", _]) => {
-                "assets().retrieve_by_external_id"
+                "assets.retrieveByExternalId"
             }
-            ("GET", ["projects", _, "assets", _, "timeline"]) => "assets().list_timeline",
-            ("POST", ["projects", _, "assets", "batch"]) => "assets().batch",
-            ("POST", ["projects", _, "signed-asset-urls"]) => "cdn().sign_asset_url",
-            ("POST", ["projects", _, "assets"]) if no_wait => "assets().create",
-            ("POST", ["projects", _, "assets"]) if is_text_upload(headers, body) => {
-                "text().classify"
-            }
-            ("POST", ["projects", _, "assets"]) => "assets().classify",
-            ("GET", ["assets", _]) => "assets().retrieve",
-            ("PATCH", ["assets", _]) => "assets().update",
-            ("DELETE", ["assets", _]) => "assets().delete",
-            ("GET", ["assets", _, "children"]) => "assets().list_children",
-            ("DELETE", ["assets", _, "content"]) => "assets().remove_content",
-            ("POST", ["assets", _, "retry"]) => "assets().retry",
-            ("POST", ["assets", _, "decision"]) => "assets().decide",
-            ("POST", ["assets", _, "review-requests"]) => "assets().request_review",
-            ("POST", ["assets", _, "move"]) => "assets().move_asset",
-            ("POST", ["assets", _, "part"]) => "assets().upload_part",
-            ("GET", ["folders", _]) => "folders().retrieve",
-            ("PATCH", ["folders", _]) => "folders().update",
-            ("DELETE", ["folders", _]) => "folders().delete",
-            ("POST", ["folders", _, "move"]) => "folders().move_folder",
-            ("GET", ["projects", _, "hash-lists"]) => "hash_lists().list",
-            ("POST", ["projects", _, "hash-lists"]) => "hash_lists().create",
-            ("GET", ["hash-lists", _]) => "hash_lists().retrieve",
-            ("PATCH", ["hash-lists", _]) => "hash_lists().update",
-            ("DELETE", ["hash-lists", _]) => "hash_lists().delete",
-            ("GET", ["hash-lists", _, "entries"]) => "hash_lists().list_entries",
-            ("POST", ["hash-lists", _, "entries"]) => "hash_lists().add_entry",
-            ("DELETE", ["hash-list-entries", _]) => "hash_lists().remove_entry",
-            ("GET", ["policies"]) => "policies().list",
-            ("POST", ["policies"]) => "policies().create",
-            ("GET", ["policies", _]) => "policies().retrieve",
-            ("PATCH", ["policies", _]) => "policies().update",
-            ("DELETE", ["policies", _]) => "policies().delete",
-            ("POST", ["policies", _, "reset"]) => "policies().reset",
-            ("POST", ["policies", _, "upgrade"]) => "policies().upgrade",
-            ("PUT", ["policies", _, "automatic-updates"]) => "policies().set_automatic_updates",
-            ("GET", ["projects", _, "policy"]) => "policies().retrieve_assigned",
-            ("PUT", ["projects", _, "policy"]) => "policies().assign",
-            ("GET", ["projects", _, "upload-presets"]) => "upload_presets().list",
-            ("PUT", ["projects", _, "upload-presets"]) => "upload_presets().ensure",
-            ("DELETE", ["upload-presets", _]) => "upload_presets().delete",
-            ("GET", ["projects", _, "settings"]) => "project_settings().get",
-            ("PUT", ["projects", _, "settings"]) => "project_settings().update",
-            ("GET", ["projects", _, "metadata-fields"]) => "metadata_fields().list",
-            ("PUT", ["projects", _, "metadata-fields"]) => "metadata_fields().ensure",
-            ("DELETE", ["projects", _, "metadata-fields", _]) => "metadata_fields().delete",
+            ("GET", ["projects", _, "assets", _, "timeline"]) => "assets.listTimeline",
+            ("POST", ["projects", _, "assets", "batch"]) => "assets.batch",
+            ("POST", ["projects", _, "signed-asset-urls"]) => "cdn.signAssetUrl",
+            ("POST", ["projects", _, "assets"]) if no_wait => "assets.create",
+            ("POST", ["projects", _, "assets"]) if is_text_upload(headers, body) => "text.classify",
+            ("POST", ["projects", _, "assets"]) => "assets.classify",
+            ("GET", ["assets", _]) => "assets.retrieve",
+            ("PATCH", ["assets", _]) => "assets.update",
+            ("DELETE", ["assets", _]) => "assets.delete",
+            ("GET", ["assets", _, "children"]) => "assets.listChildren",
+            ("DELETE", ["assets", _, "content"]) => "assets.removeContent",
+            ("POST", ["assets", _, "retry"]) => "assets.retry",
+            ("POST", ["assets", _, "decision"]) => "assets.decide",
+            ("POST", ["assets", _, "review-requests"]) => "assets.requestReview",
+            ("POST", ["assets", _, "move"]) => "assets.move",
+            ("POST", ["assets", _, "part"]) => "assets.uploadPart",
+            ("GET", ["folders", _]) => "folders.retrieve",
+            ("PATCH", ["folders", _]) => "folders.update",
+            ("DELETE", ["folders", _]) => "folders.delete",
+            ("POST", ["folders", _, "move"]) => "folders.move",
+            ("GET", ["projects", _, "hash-lists"]) => "hashLists.list",
+            ("POST", ["projects", _, "hash-lists"]) => "hashLists.create",
+            ("GET", ["hash-lists", _]) => "hashLists.retrieve",
+            ("PATCH", ["hash-lists", _]) => "hashLists.update",
+            ("DELETE", ["hash-lists", _]) => "hashLists.delete",
+            ("GET", ["hash-lists", _, "entries"]) => "hashLists.listEntries",
+            ("POST", ["hash-lists", _, "entries"]) => "hashLists.addEntry",
+            ("DELETE", ["hash-list-entries", _]) => "hashLists.removeEntry",
+            ("GET", ["policies"]) => "policies.list",
+            ("POST", ["policies"]) => "policies.create",
+            ("GET", ["policies", _]) => "policies.retrieve",
+            ("PATCH", ["policies", _]) => "policies.update",
+            ("DELETE", ["policies", _]) => "policies.delete",
+            ("POST", ["policies", _, "reset"]) => "policies.reset",
+            ("POST", ["policies", _, "upgrade"]) => "policies.upgrade",
+            ("PUT", ["policies", _, "automatic-updates"]) => "policies.setAutomaticUpdates",
+            ("GET", ["projects", _, "policy"]) => "policies.retrieveAssigned",
+            ("PUT", ["projects", _, "policy"]) => "policies.assign",
+            ("GET", ["projects", _, "upload-presets"]) => "uploadPresets.list",
+            ("PUT", ["projects", _, "upload-presets"]) => "uploadPresets.ensure",
+            ("DELETE", ["upload-presets", _]) => "uploadPresets.delete",
+            ("GET", ["projects", _, "settings"]) => "projectSettings.get",
+            ("PUT", ["projects", _, "settings"]) => "projectSettings.update",
+            ("GET", ["projects", _, "metadata-fields"]) => "metadataFields.list",
+            ("PUT", ["projects", _, "metadata-fields"]) => "metadataFields.ensure",
+            ("DELETE", ["projects", _, "metadata-fields", _]) => "metadataFields.delete",
             _ => return None,
         })
     }
@@ -3838,49 +3832,24 @@ fn is_text_upload(headers: &HeaderMap, body: &[u8]) -> bool {
 
 /// Whether a failure queued for operation `target` applies to a request of `operation`:
 /// conveniences fail with the request they send.
-/// The method path in [`OPERATIONS`] that `operation` names: itself, or the method an API name
-/// (as [`ClientOptions::on_attempt`](crate::ServerClientBuilder::on_attempt) reports it, such as
-/// `assets.uploadPart` or `ensureLenses`) belongs to. `None` for any other name.
-pub(super) fn method_path(operation: &str) -> Option<&'static str> {
-    fn snake(name: &str) -> String {
-        name.chars().fold(String::new(), |mut snake, c| {
-            if c.is_ascii_uppercase() {
-                snake.push('_');
-            }
-            snake.push(c.to_ascii_lowercase());
-            snake
-        })
-    }
-    let path = match operation {
-        "assets.move" => "assets().move_asset".to_owned(),
-        "folders.move" => "folders().move_folder".to_owned(),
-        _ if operation.contains("()") || operation.contains('_') => operation.to_owned(),
-        _ => match operation.split_once('.') {
-            Some((resource, method)) => format!("{}().{}", snake(resource), snake(method)),
-            None => snake(operation),
-        },
-    };
-    OPERATIONS.into_iter().find(|known| *known == path)
-}
-
 fn covers(target: &str, operation: &str) -> bool {
     target == operation
         || matches!(
             (target, operation),
             (
-                "assets().wait_for_decision" | "events().retrieve_asset",
-                "assets().retrieve"
-            ) | ("assets().iterate", "assets().list")
-                | ("assets().iterate_children", "assets().list_children")
-                | ("assets().iterate_timeline", "assets().list_timeline")
-                | ("folders().iterate", "folders().list")
-                | ("hash_lists().iterate", "hash_lists().list")
-                | ("hash_lists().iterate_entries", "hash_lists().list_entries")
-                | ("policies().iterate", "policies().list")
-                | ("lenses().iterate", "lenses().list")
-                | ("upload_presets().iterate", "upload_presets().list")
-                | ("events().pages", "events().list")
-                | ("ensure_lens", "ensure_lenses")
+                "assets.waitForDecision" | "events.retrieveAsset",
+                "assets.retrieve"
+            ) | ("assets.iterate", "assets.list")
+                | ("assets.iterateChildren", "assets.listChildren")
+                | ("assets.iterateTimeline", "assets.listTimeline")
+                | ("folders.iterate", "folders.list")
+                | ("hashLists.iterate", "hashLists.list")
+                | ("hashLists.iterateEntries", "hashLists.listEntries")
+                | ("policies.iterate", "policies.list")
+                | ("lenses.iterate", "lenses.list")
+                | ("uploadPresets.iterate", "uploadPresets.list")
+                | ("events.pages", "events.list")
+                | ("ensureLens", "ensureLenses")
         )
 }
 

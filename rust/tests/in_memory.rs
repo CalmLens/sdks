@@ -5,7 +5,7 @@ use futures_util::TryStreamExt;
 use serde_json::json;
 use std::sync::{
     atomic::{AtomicU64, Ordering},
-    Arc,
+    Arc, Mutex,
 };
 
 /// Deterministic IDs (`asset_00000000000000000001`, `rev_00000000000000000002`, ...) and a clock that advances 1 ms per call.
@@ -851,7 +851,7 @@ async fn iterating_presets_pages_oldest_first_and_fails_with_the_listing() {
 
     mock.fail_next_request(
         MockFailure::Api(ErrorCode::InternalError),
-        MockFailureOptions::new().operation("upload_presets().iterate"),
+        MockFailureOptions::new().operation("uploadPresets.iterate"),
     )
     .unwrap();
     let error = mock
@@ -1119,45 +1119,39 @@ async fn duplicate_external_ids_name_the_asset_holding_them() {
 }
 
 #[tokio::test]
-async fn failures_take_rust_method_paths_and_on_attempt_api_names() {
-    let mock = MockServerClient::in_memory(options()).unwrap();
-    // Neither a Rust method path nor an API name.
+async fn failures_name_operations_as_on_attempt_reports_them() {
+    let reported = Arc::new(Mutex::new(Vec::new()));
+    let hook = reported.clone();
+    let mock = MockServerClient::in_memory(options().on_attempt(move |event| {
+        hook.lock().unwrap().push(event.operation);
+    }))
+    .unwrap();
+    // A Rust method path is not an operation name.
     let error = mock
         .fail_next_request(
             MockFailure::TransportError,
-            MockFailureOptions::new().operation("assets.upload_part"),
+            MockFailureOptions::new().operation("assets().retrieve"),
         )
         .unwrap_err();
     assert_eq!(error.code(), &ErrorCode::InvalidArgument);
-    for operation in ["assets().retrieve", "assets.retrieve"] {
-        mock.fail_next_request(
-            MockFailure::TransportError,
-            MockFailureOptions::new().operation(operation),
-        )
-        .unwrap();
-        // Another method's request passes; the retrieve takes the failure.
-        mock.folders().list(ListFolders::default()).await.unwrap();
-        let error = mock
-            .assets()
-            .retrieve(AssetId::new("asset-1"))
-            .await
-            .unwrap_err();
-        assert_eq!(error.code(), &ErrorCode::TransportError, "{operation}");
-    }
-    // The API names on_attempt reports for methods whose Rust spelling differs.
-    for operation in [
-        "assets.uploadPart",
-        "hashLists.addEntry",
-        "ensureLenses",
-        "assets.move",
-    ] {
-        mock.fail_next_request(
-            MockFailure::TransportError,
-            MockFailureOptions::new().operation(operation),
-        )
-        .unwrap();
-        mock.clear_failures();
-    }
+    mock.fail_next_request(
+        MockFailure::TransportError,
+        MockFailureOptions::new().operation("assets.retrieve"),
+    )
+    .unwrap();
+    // Another operation's request passes; the retrieve takes the failure.
+    mock.folders().list(ListFolders::default()).await.unwrap();
+    let error = mock
+        .assets()
+        .retrieve(AssetId::new("asset-1"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::TransportError);
+    // The failed request is reported under the name the failure took.
+    assert_eq!(
+        reported.lock().unwrap().last().copied().flatten(),
+        Some("assets.retrieve")
+    );
 }
 
 /// A reply's references to earlier posts, each the asset ID of a text post kept with

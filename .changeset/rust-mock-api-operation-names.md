@@ -2,4 +2,4 @@
 "@calmlens/sdk-rust": minor
 ---
 
-`MockFailureOptions::operation` also takes the API names `on_attempt` reports, such as `assets.uploadPart` or `ensureLenses`, as well as method paths such as `assets().upload_part`.
+The mock's failure options now take API operation names, the names `on_attempt` reports and every other SDK's mock uses, such as `assets.create`, `assets.uploadPart`, `cdn.serve` or `ensureLenses`. Method paths such as `assets().upload_part` are no longer accepted.
