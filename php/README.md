@@ -65,6 +65,8 @@ field and param for PHPStan.
 | `blocked`        | Don't show it.                                                               |
 | `purged`         | Don't show it; its content has been deleted.                                 |
 
+Jurisdiction rules can make the outcome stricter for viewers in some countries: serve the content through CalmLens URLs with the viewer's region ([Viewer region](https://calmlens.com/docs/guides/jurisdiction-rules#viewer-region)), or apply `classification.moderation.regions` when you serve your own copies ([Self-hosted content](https://calmlens.com/docs/guides/jurisdiction-rules#self-hosted-content)).
+
 An asset is settled once `classification.status` is `completed` or `failed`; while it is `queued` or
 `processing`, keep it unpublished. A failed classification is not a decision to allow.
 

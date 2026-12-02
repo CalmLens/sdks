@@ -69,6 +69,8 @@ async fn main() -> calmlens::Result<()> {
 | `blocked`        | Not delivered; the content is kept                                                                        |
 | `purged`         | Not delivered, and the stored content is deleted                                                          |
 
+Jurisdiction rules can make the outcome stricter for viewers in some countries: serve the content through CalmLens URLs with the viewer's region ([Viewer region](https://calmlens.com/docs/guides/jurisdiction-rules#viewer-region)), or apply `classification.moderation.regions` when you serve your own copies ([Self-hosted content](https://calmlens.com/docs/guides/jurisdiction-rules#self-hosted-content)).
+
 Treat a missing or unknown decision as not allowed:
 
 ```rust

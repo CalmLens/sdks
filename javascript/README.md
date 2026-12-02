@@ -62,6 +62,8 @@ console.log(image.classification.status, image.classification.moderation.decisio
 | `queued` or `processing` | `null`                               | Still being received or classified.                                                        |
 | `failed`                 | `null`                               | Processing failed; see `assets.retry`.                                                     |
 
+Jurisdiction rules can make the outcome stricter for viewers in some countries: serve the content through CalmLens URLs with the viewer's region ([Viewer region](https://calmlens.com/docs/guides/jurisdiction-rules#viewer-region)), or apply `classification.moderation.regions` when you serve your own copies ([Self-hosted content](https://calmlens.com/docs/guides/jurisdiction-rules#self-hosted-content)).
+
 The latest applied review in `classification.moderation.manualReviews` takes precedence over the automated decision. Treat a decision you don't recognise as not allowed. See [How CalmLens works](https://calmlens.com/docs/how-it-works).
 
 ## What you can do

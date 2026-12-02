@@ -71,6 +71,8 @@ func main() {
 | `nil`: pending                                                            | Wait for the decision before showing it.                   |
 | `calmlens.ModerationDecisionBlocked`, `calmlens.ModerationDecisionPurged` | Don't show it.                                             |
 
+Jurisdiction rules can make the outcome stricter for viewers in some countries: serve the content through CalmLens URLs with the viewer's region ([Viewer region](https://calmlens.com/docs/guides/jurisdiction-rules#viewer-region)), or apply `classification.moderation.regions` when you serve your own copies ([Self-hosted content](https://calmlens.com/docs/guides/jurisdiction-rules#self-hosted-content)).
+
 Treat a status you don't recognise as not allowed. `Assets.Create` queues processing, while `Assets.Classify` and `Text.Classify` wait for the decision; every network method takes a `context.Context` and returns a `*calmlens.Error` on failure.
 
 ## What you can do

@@ -57,6 +57,8 @@ Methods take the ID they act on first and their options as snake_case keywords. 
 | `blocked`        | Don't show it. The content is kept but not delivered.                                |
 | `purged`         | Don't show it. The content was deleted.                                              |
 
+Jurisdiction rules can make the outcome stricter for viewers in some countries: serve the content through CalmLens URLs with the viewer's region ([Viewer region](https://calmlens.com/docs/guides/jurisdiction-rules#viewer-region)), or apply `classification.moderation.regions` when you serve your own copies ([Self-hosted content](https://calmlens.com/docs/guides/jurisdiction-rules#self-hosted-content)).
+
 New statuses and fields may appear in later API versions. The SDK returns them unchanged, so treat a status you don't recognise as not ready.
 
 ## What you can do

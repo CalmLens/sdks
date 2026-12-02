@@ -69,6 +69,8 @@ Act on `asset.getClassification().getModeration().getDecision()`:
 | Empty            | Not decided yet: wait for a webhook or `waitForDecision`                                  |
 | `UNKNOWN`        | A decision added after your SDK version: treat it as not allowed                          |
 
+Jurisdiction rules can make the outcome stricter for viewers in some countries: serve the content through CalmLens URLs with the viewer's region ([Viewer region](https://calmlens.com/docs/guides/jurisdiction-rules#viewer-region)), or apply `classification.moderation.regions` when you serve your own copies ([Self-hosted content](https://calmlens.com/docs/guides/jurisdiction-rules#self-hosted-content)).
+
 Every method also takes a `RequestOptions` as its last argument, for one call's timeout, retries, idempotency key, headers and extra query or body fields. `client.async()` has the same methods, each returning a `CompletableFuture`.
 
 ## What you can do
