@@ -87,7 +87,7 @@ AssetContentRemovalReason = Union[Literal["policy", "retention", "requested", "p
 #: ``failed``. New reasons may be added.
 AssetClassificationFailureReason = Union[Literal["file-too-large", "duration-limit", "resolution-limit",
                                                  "unsupported-format", "undecodable-content", "multiple-tracks",
-                                                 "type-mismatch", "free-uploads-exhausted", "media-limit",
+                                                 "type-mismatch", "free-upload-text-limit", "media-limit",
                                                  "uploads-paused", "too-many-items", "website-unavailable",
                                                  "processing-error"], str]
 #: Known asset types. New types may be added.

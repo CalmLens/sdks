@@ -383,9 +383,8 @@ string_enum! {
         MultipleTracks = "multiple-tracks",
         /// The content does not match the asset's type.
         TypeMismatch = "type-mismatch",
-        /// The organisation has used its free uploads, or the upload has more text than free
-        /// uploads allow, before billing is set up.
-        FreeUploadsExhausted = "free-uploads-exhausted",
+        /// The upload has more text than free uploads allow, before billing is set up.
+        FreeUploadTextLimit = "free-upload-text-limit",
         /// The audio or video is longer than the organisation's media limits allow.
         MediaLimit = "media-limit",
         /// Processing stopped because the organisation's usage limits paused uploads.

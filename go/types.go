@@ -117,9 +117,9 @@ const (
 	AssetFailureReasonMultipleTracks AssetFailureReason = "multiple-tracks"
 	// AssetFailureReasonTypeMismatch means the content does not match the asset's type.
 	AssetFailureReasonTypeMismatch AssetFailureReason = "type-mismatch"
-	// AssetFailureReasonFreeUploadsExhausted means the upload has more text than free uploads
+	// AssetFailureReasonFreeUploadTextLimit means the upload has more text than free uploads
 	// allow before billing is set up.
-	AssetFailureReasonFreeUploadsExhausted AssetFailureReason = "free-uploads-exhausted"
+	AssetFailureReasonFreeUploadTextLimit AssetFailureReason = "free-upload-text-limit"
 	// AssetFailureReasonMediaLimit means the organisation has analysed its daily allowance of long
 	// audio and video; retry later.
 	AssetFailureReasonMediaLimit AssetFailureReason = "media-limit"

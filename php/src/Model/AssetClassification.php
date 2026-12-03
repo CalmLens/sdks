@@ -35,7 +35,7 @@ final class AssetClassification extends CalmLensObject
     public const FAILURE_REASON_UNDECODABLE_CONTENT = 'undecodable-content';
     public const FAILURE_REASON_MULTIPLE_TRACKS = 'multiple-tracks';
     public const FAILURE_REASON_TYPE_MISMATCH = 'type-mismatch';
-    public const FAILURE_REASON_FREE_UPLOADS_EXHAUSTED = 'free-uploads-exhausted';
+    public const FAILURE_REASON_FREE_UPLOAD_TEXT_LIMIT = 'free-upload-text-limit';
     public const FAILURE_REASON_MEDIA_LIMIT = 'media-limit';
     public const FAILURE_REASON_UPLOADS_PAUSED = 'uploads-paused';
     public const FAILURE_REASON_TOO_MANY_ITEMS = 'too-many-items';

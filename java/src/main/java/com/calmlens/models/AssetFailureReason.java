@@ -12,7 +12,7 @@ public enum AssetFailureReason implements ApiEnum {
   UNDECODABLE_CONTENT("undecodable-content"),
   MULTIPLE_TRACKS("multiple-tracks"),
   TYPE_MISMATCH("type-mismatch"),
-  FREE_UPLOADS_EXHAUSTED("free-uploads-exhausted"),
+  FREE_UPLOAD_TEXT_LIMIT("free-upload-text-limit"),
   MEDIA_LIMIT("media-limit"),
   UPLOADS_PAUSED("uploads-paused"),
   TOO_MANY_ITEMS("too-many-items"),
