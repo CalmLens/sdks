@@ -125,9 +125,9 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.iter`, for ``async for``."""
         return _aiter(lambda: self._sync.iter(page_size=page_size, sort=sort, filter=filter, options=options))
 
-    async def retrieve(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
+    async def retrieve(self, *, asset_id: str, wait_for: Literal["decision"] = _UNSET, wait_timeout: int = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.retrieve`, awaitable."""
-        return await _run(lambda: self._sync.retrieve(asset_id=asset_id, options=options))
+        return await _run(lambda: self._sync.retrieve(asset_id=asset_id, wait_for=wait_for, wait_timeout=wait_timeout, options=options))
 
     async def retrieve_by_external_id(self, *, external_id: str, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.retrieve_by_external_id`, awaitable."""
@@ -177,13 +177,13 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.retry`, awaitable."""
         return await _run(lambda: self._sync.retry(asset_id=asset_id, options=options))
 
-    async def decide(self, *, asset_id: str, decision: Literal["allowed", "limited", "age-restricted", "blocked", "purged"], note: str, confirm_purge: Literal[True] = _UNSET, options: RequestOptions | None = None) -> Asset:
+    async def decide(self, *, asset_id: str, decision: Literal["allowed", "limited", "age-restricted", "blocked", "purged"], note: str, categories: List[ModerationCategory] = _UNSET, confirm_purge: Literal[True] = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.decide`, awaitable."""
-        return await _run(lambda: self._sync.decide(asset_id=asset_id, decision=decision, note=note, confirm_purge=confirm_purge, options=options))
+        return await _run(lambda: self._sync.decide(asset_id=asset_id, decision=decision, note=note, categories=categories, confirm_purge=confirm_purge, options=options))
 
-    async def request_review(self, *, asset_id: str, note: str = _UNSET, options: RequestOptions | None = None) -> AssetReviewRequest:
+    async def request_review(self, *, asset_id: str, note: str = _UNSET, reporter_id: str = _UNSET, options: RequestOptions | None = None) -> AssetReviewRequest:
         """Like :meth:`calmlens.client.Assets.request_review`, awaitable."""
-        return await _run(lambda: self._sync.request_review(asset_id=asset_id, note=note, options=options))
+        return await _run(lambda: self._sync.request_review(asset_id=asset_id, note=note, reporter_id=reporter_id, options=options))
 
     async def remove_content(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.remove_content`, awaitable."""
@@ -313,7 +313,7 @@ class AsyncPolicies:
         """Like :meth:`calmlens.client.Policies.create`, awaitable."""
         return await _run(lambda: self._sync.create(name=name, description=description, settings=settings, preset_id=preset_id, options=options))
 
-    async def update(self, *, policy_id: str, revision: int, name: str = _UNSET, description: str = _UNSET, settings: PolicySettingsParams = _UNSET, options: RequestOptions | None = None) -> Policy:
+    async def update(self, *, policy_id: str, revision: int, name: str = _UNSET, description: str = _UNSET, settings: PolicySettingsPatch = _UNSET, options: RequestOptions | None = None) -> Policy:
         """Like :meth:`calmlens.client.Policies.update`, awaitable."""
         return await _run(lambda: self._sync.update(policy_id=policy_id, revision=revision, name=name, description=description, settings=settings, options=options))
 
@@ -410,6 +410,10 @@ class AsyncProjectSettings:
         """Like :meth:`calmlens.client.ProjectSettings.update`, awaitable."""
         return await _run(lambda: self._sync.update(settings=settings, revision=revision, search_indexing_budget_units=search_indexing_budget_units, options=options))
 
+    async def patch(self, *, settings: PublicProjectSettingsPatch, revision: int = _UNSET, search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
+        """Like :meth:`calmlens.client.ProjectSettings.patch`, awaitable."""
+        return await _run(lambda: self._sync.patch(settings=settings, revision=revision, search_indexing_budget_units=search_indexing_budget_units, options=options))
+
 
 class AsyncMetadataFields:
     """``client.metadata_fields`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.MetadataFields`, awaitable."""
@@ -447,17 +451,17 @@ class AsyncEvents:
     def __init__(self, sync: _client.Events):
         self._sync = sync
 
-    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, types: List[KnownEventType] = _UNSET, asset_id: str = _UNSET, options: RequestOptions | None = None) -> EventsPage:
+    async def list(self, *, cursor: str = _UNSET, since: int = _UNSET, page_size: int = _UNSET, types: List[KnownEventType] = _UNSET, asset_id: str = _UNSET, options: RequestOptions | None = None) -> EventsPage:
         """Like :meth:`calmlens.client.Events.list`, awaitable."""
-        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, types=types, asset_id=asset_id, options=options))
+        return await _run(lambda: self._sync.list(cursor=cursor, since=since, page_size=page_size, types=types, asset_id=asset_id, options=options))
 
-    def iter_pages(self, *, cursor: str = _UNSET, page_size: int = _UNSET, types: List[KnownEventType] = _UNSET, asset_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[EventsPage]:
+    def iter_pages(self, *, cursor: str = _UNSET, since: int = _UNSET, page_size: int = _UNSET, types: List[KnownEventType] = _UNSET, asset_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[EventsPage]:
         """Like :meth:`calmlens.client.Events.iter_pages`, for ``async for``."""
-        return _aiter(lambda: self._sync.iter_pages(cursor=cursor, page_size=page_size, types=types, asset_id=asset_id, options=options))
+        return _aiter(lambda: self._sync.iter_pages(cursor=cursor, since=since, page_size=page_size, types=types, asset_id=asset_id, options=options))
 
-    def iter(self, *, cursor: str = _UNSET, page_size: int = _UNSET, types: List[KnownEventType] = _UNSET, asset_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Event]:
+    def iter(self, *, cursor: str = _UNSET, since: int = _UNSET, page_size: int = _UNSET, types: List[KnownEventType] = _UNSET, asset_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Event]:
         """Like :meth:`calmlens.client.Events.iter`, for ``async for``."""
-        return _aiter(lambda: self._sync.iter(cursor=cursor, page_size=page_size, types=types, asset_id=asset_id, options=options))
+        return _aiter(lambda: self._sync.iter(cursor=cursor, since=since, page_size=page_size, types=types, asset_id=asset_id, options=options))
 
     async def retrieve_asset(self, event: Event | WebhookEventPayload | Mapping[str, Any], *, options: RequestOptions | None = None) -> Asset | None:
         """Like :meth:`calmlens.client.Events.retrieve_asset`, awaitable."""
@@ -474,9 +478,9 @@ class AsyncCDN:
         """:meth:`calmlens.client.CDN.get_asset_url`; it sends nothing, so it isn't awaited."""
         return self._sync.get_asset_url(project_id=project_id, asset_id=asset_id, external_id=external_id, resource=resource, lens=lens, transform=transform, viewer_claims=viewer_claims, options=options)
 
-    async def sign_asset_url(self, *, project_id: str = _UNSET, asset_id: str = _UNSET, external_id: str = _UNSET, expires_in: int = _UNSET, resource: CdnResource = _UNSET, lens: str = _UNSET, transform: CdnTransform = _UNSET, viewer_claims: ViewerClaims = _UNSET, options: RequestOptions | None = None) -> SignedAssetUrl:
-        """Like :meth:`calmlens.client.CDN.sign_asset_url`, awaitable."""
-        return await _run(lambda: self._sync.sign_asset_url(project_id=project_id, asset_id=asset_id, external_id=external_id, expires_in=expires_in, resource=resource, lens=lens, transform=transform, viewer_claims=viewer_claims, options=options))
+    def sign_asset_url(self, *, project_id: str = _UNSET, asset_id: str = _UNSET, external_id: str = _UNSET, expires_in: int = _UNSET, resource: CdnResource = _UNSET, lens: str = _UNSET, transform: CdnTransform = _UNSET, viewer_claims: ViewerClaims = _UNSET, options: RequestOptions | None = None) -> SignedAssetUrl:
+        """:meth:`calmlens.client.CDN.sign_asset_url`; it sends nothing, so it isn't awaited."""
+        return self._sync.sign_asset_url(project_id=project_id, asset_id=asset_id, external_id=external_id, expires_in=expires_in, resource=resource, lens=lens, transform=transform, viewer_claims=viewer_claims, options=options)
 
     async def get_asset_info(self, url: str, *, viewer_claims: ViewerClaims = _UNSET, options: RequestOptions | None = None) -> AssetInfo:
         """Like :meth:`calmlens.client.CDN.get_asset_info`, awaitable."""

@@ -131,7 +131,7 @@ module CalmLens
       @text = Text.new(@session, @assets)
       @upload_tokens = UploadTokens.new(@session, api_key)
       @events = Events.new(@session, @assets)
-      @cdn = CDN.new(@session)
+      @cdn = CDN.new(@session, api_key)
       @lenses = Lenses.new(@session)
       @upload_presets = UploadPresets.new(@session)
       @project_settings = ProjectSettings.new(@session)

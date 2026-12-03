@@ -18,7 +18,7 @@ module CalmLens
       COLORS = {
         'sexual' => [232, 80, 160], 'violence' => [224, 56, 64], 'self-harm' => [24, 168, 152],
         'harassment' => [240, 128, 48], 'hate' => [144, 80, 216], 'criminal-activity' => [224, 184, 40],
-        'personal-information' => [48, 128, 224], 'profanity' => [136, 192, 48]
+        'personal-information' => [48, 128, 224], 'profanity' => [136, 192, 48], 'spam' => [160, 96, 40]
       }.freeze
       NEUTRAL = [144, 152, 160].freeze
 

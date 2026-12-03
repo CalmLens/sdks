@@ -7,8 +7,10 @@ require 'calmlens/testing'
 
 # Signed asset URLs: each is signed for a resource and ends in it.
 class MockSignedUrlTest < Minitest::Test
+  SHARE = CalmLens::MockServerClient.create_api_key([{ actions: %w[assets:share] }])
+
   def test_only_a_url_signed_for_the_original_serves_it
-    mock = CalmLens::MockServerClient.new
+    mock = CalmLens::MockServerClient.new(api_key: SHARE)
     asset = mock.assets.classify(name: 'photo.png', content: { data: 'hello', type: 'image/png' },
                                  processing_options: { retain_content: true })
     original = mock.cdn.sign_asset_url(asset_id: asset['id'], resource: 'original')['url']
@@ -20,5 +22,34 @@ class MockSignedUrlTest < Minitest::Test
     # A URL ending in a resource reads the same info as its asset URL.
     assert_equal asset['id'], mock.cdn.get_asset_info(original)['id']
     assert_raises(CalmLens::InvalidArgumentError) { mock.cdn.sign_asset_url(asset_id: asset['id'], original: true) }
+  end
+
+  def test_the_url_is_signed_with_the_key_without_a_request_and_names_the_asset_by_external_id
+    mock = CalmLens::MockServerClient.new(api_key: SHARE)
+    asset = mock.assets.classify(name: 'photo.png', external_id: 'photo-1', content: { data: 'hello', type: 'image/png' },
+                                 processing_options: { retain_content: true })
+    sent = mock.requests.size
+    url = mock.cdn.sign_asset_url(external_id: 'photo-1')['url']
+    assert_equal sent, mock.requests.size
+    assert_equal [200, asset['id']], [mock.fetch_cdn(url).status, mock.cdn.get_asset_info(url)['id']]
+  end
+
+  def test_the_cdn_refuses_a_grant_another_key_signed_a_changed_one_and_one_outliving_a_day
+    now = 1_760_000_000_000
+    key = SHARE
+    mock = CalmLens::MockServerClient.new(api_key: key, now: -> { now })
+    asset = mock.assets.classify(name: 'photo.png', content: { data: 'hello', type: 'image/png' },
+                                 processing_options: { retain_content: true })
+    other = CalmLens::MockServerClient.new(api_key: CalmLens::MockServerClient.create_api_key([{ actions: ['assets:read'] }]))
+    foreign = other.cdn.sign_asset_url(asset_id: asset['id'])['url']
+    url = mock.cdn.sign_asset_url(asset_id: asset['id'])['url']
+    token = url[%r{/(sig_[\w-]+)/}, 1]
+    tampered = url.sub(token, "#{token[0..-2]}#{token[-1] == 'A' ? 'B' : 'A'}")
+    long = CalmLens::CDN::AssetGrant.sign(key, 'project-1', { 'assetId' => asset['id'] }, false,
+                                          now + (CalmLens::CDN::MAX_SIGNED_URL_EXPIRES_IN * 1000) + 61_000)
+    [foreign, tampered, url.sub(token, long)].each do |refused|
+      response = mock.fetch_cdn(refused)
+      assert_equal [403, 'signed-url/invalid'], [response.status, JSON.parse(response.body)['code']]
+    end
   end
 end

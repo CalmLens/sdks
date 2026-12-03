@@ -53,7 +53,8 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Ass
                     PolicySettings, LensPage, AssetTimelineSegment, EnsureUploadPresetsResponse,
                     MetadataFieldDefinition, MetadataFieldsResource, ProjectSettingsResource,
                     PublicProjectSettingsInput, UploadPreset, UploadPresetDefinition, UploadPresetPage,
-                    ViewerClaims, Visibility, MetadataItemParams, ModerationContextParams, PolicySettingsParams,
+                    ViewerClaims, Visibility, MetadataItemParams, ModerationContextParams, PolicySettingsParams, PolicySettingsPatch,
+                    PublicProjectSettingsPatch, ClassificationCategory, ModerationCategory,
                     ProcessingParams)
 from .webhooks import parse_webhook_event, verify_webhook_signature
 
@@ -1447,6 +1448,8 @@ class CalmLensServerClient:
         self._lens_lock = threading.RLock()
         self._sleep: Callable[[float], None] = time.sleep
         self._clock: Callable[[], float] = time.monotonic
+        # Milliseconds since the epoch, for the expiry of the asset URLs it signs.
+        self._wall_clock_ms: Callable[[], int] = lambda: int(time.time() * 1000)
         # Leaves multipart size checks to the API; set by the mock so it answers them in the API's order.
         self._defer_upload_checks = False
         self._bind()
@@ -1803,8 +1806,53 @@ class UploadTokens:
         return _sign_upload_token(self._c.api_key, merged, int(time.time() * 1000), str(uuid.uuid4()))
 
 
-#: ``wait_for_decision`` checks again after this many seconds, then waits
-#: ``DECISION_POLL_DELAY_FACTOR`` times longer each time, up to ``DECISION_POLL_MAX_DELAY``.
+_ASSET_GRANT_KEY_ID_CONTEXT = "calmlens-asset-grant-key-id:v1:"
+_ASSET_GRANT_MAC_CONTEXT = "calmlens-asset-grant-key:v1"
+_BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+def _base64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _base36(value: int) -> str:
+    digits = ""
+    while True:
+        value, digit = divmod(value, 36)
+        digits = _BASE36[digit] + digits
+        if not value:
+            return digits
+
+
+def _grant_expiry(expires_at: int) -> int:
+    """A grant's expiry as it carries it: rounded up to the second, in milliseconds."""
+    return -(-expires_at // 1000) * 1000
+
+
+def _sign_asset_grant(api_key: str, project_id: str, asset: Mapping[str, str], original: bool,
+                      expires_at: int) -> str:
+    """The token of an asset URL signed with ``api_key``, the URL segment in the asset's place:
+    ``sig_`` and, base64url-encoded, the payload ``k1.<key ID>.<expiry>.<flags>.<asset>`` followed
+    by the first 16 bytes of its HMAC-SHA256 under the key's signing secret, keyed to the project.
+    The CDN checks it against the key, as it checks upload tokens."""
+    secret = hashlib.sha256(api_key.encode("utf-8")).hexdigest()
+    key_id = _base64url(hashlib.sha256((_ASSET_GRANT_KEY_ID_CONTEXT + secret).encode("utf-8")).digest()[:9])
+    reference = asset["assetId"] if "assetId" in asset else "ext:" + asset["externalId"]
+    payload = ".".join(["k1", key_id, _base36(expires_at // 1000 + (expires_at % 1000 > 0)),
+                        "o" if original else "", reference])
+    mac = hmac.new(secret.encode("utf-8"), f"{_ASSET_GRANT_MAC_CONTEXT}\n{project_id}\n{payload}".encode("utf-8"),
+                   hashlib.sha256).digest()[:16]
+    return "sig_" + _base64url(payload.encode("utf-8") + mac)
+
+
+#: The longest ``assets.retrieve`` asks the API to hold its answer for a decision, in seconds.
+MAX_DECISION_WAIT = 30
+#: A held request (``assets.retrieve`` with ``wait_for``) waits for its response at least its
+#: ``wait_timeout`` plus this many seconds, whatever the client's ``timeout``.
+HELD_RESPONSE_TIMEOUT_MARGIN = 10.0
+#: When a ``wait_for_decision`` check comes back pending before its wait passed (a proxy that doesn't
+#: hold, or a mock), the next waits this many seconds, then ``DECISION_POLL_DELAY_FACTOR`` times
+#: longer each time, up to ``DECISION_POLL_MAX_DELAY``.
 DECISION_POLL_FIRST_DELAY = 0.5
 DECISION_POLL_DELAY_FACTOR = 1.5
 DECISION_POLL_MAX_DELAY = 2.0
@@ -1870,6 +1918,20 @@ def _append_asset_location(asset_url: str, options: Mapping[str, Any]) -> str:
     return url + _viewer_claims_query(options.get("viewerClaims"))
 
 
+def _explain_upload_timeout(timeout: CalmLensTimeoutError, key: str, external_id: object) -> None:
+    """Add to an upload's ``sdk/timeout`` how to find out whether the upload landed: the client
+    stopped waiting, but CalmLens may still create, moderate and bill it. Calling again with
+    ``details["idempotencyKey"]`` replays it if it did, and ``details["externalId"]`` (when it had
+    one) finds it with ``assets.retrieve_by_external_id``."""
+    timeout.details["idempotencyKey"] = key
+    lookup = "call again with options={'idempotency_key': details['idempotencyKey']}"
+    if isinstance(external_id, str):
+        timeout.details["externalId"] = external_id
+        lookup += " or look it up with assets.retrieve_by_external_id"
+    timeout.message = f"{timeout.message}. The upload may still have been created: {lookup}"
+    timeout.args = (f"[calmlens] {timeout.message}",)
+
+
 def _is_asset_info(data: Any) -> bool:
     return (isinstance(data, dict) and all(isinstance(data.get(key), str) for key in ("id", "projectId", "type"))
             and isinstance(data.get("content"), dict)
@@ -1914,10 +1976,24 @@ class Assets:
         merged = _merge("assets.each", page_size=page_size, sort=sort, filter=filter)
         return _lazy(lambda: self.list(page_size=page_size, sort=sort, filter=filter).auto_paging_iter())
 
-    def retrieve(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
-        """Fetch an asset by ID."""
-        merged = _merge("assets.retrieve", asset_id=asset_id)
-        return _load(Asset, self._c._request("GET", "/assets/" + _id(merged.get("assetId"), "assetId")))
+    def retrieve(self, *, asset_id: str, wait_for: Literal["decision"] = _UNSET, wait_timeout: int = _UNSET,
+                 options: RequestOptions | None = None) -> Asset:
+        """Fetch an asset by ID. ``wait_for="decision"`` holds the response until its
+        classification completes or fails, up to ``wait_timeout`` seconds (1 to 30, default 30),
+        then returns the asset as it is, settled or still pending. The request waits for its
+        response at least ``wait_timeout`` plus 10 seconds, whatever the client's ``timeout``."""
+        merged = _merge("assets.retrieve", asset_id=asset_id, wait_for=wait_for, wait_timeout=wait_timeout)
+        path = "/assets/" + _id(merged.pop("assetId", None), "assetId")
+        return _load(Asset, self._retrieve(path, merged))
+
+    def _retrieve(self, path: str, query: Mapping[str, Any], deadline: float | None = None) -> Any:
+        wait = query.get("waitTimeout", MAX_DECISION_WAIT if query.get("waitFor") is not None else 0)
+        if "waitTimeout" in query and (isinstance(wait, bool) or not isinstance(wait, int)
+                                       or not 1 <= wait <= MAX_DECISION_WAIT):
+            raise _invalid(f"wait_timeout must be a whole number of seconds from 1 to {MAX_DECISION_WAIT}")
+        timeout = max(_call_options().get("timeout", self._c.timeout), wait + HELD_RESPONSE_TIMEOUT_MARGIN) \
+            if wait else None
+        return self._c._request("GET", path, query=dict(query) or None, timeout=timeout, deadline=deadline)
 
     def retrieve_by_external_id(self, *, external_id: str, options: RequestOptions | None = None) -> Asset:
         """Fetch the project's asset that has this ``external_id``, such as the one an
@@ -1934,12 +2010,15 @@ class Assets:
         A ``queued`` or ``processing`` asset is still waiting, even when a reviewer has already
         decided it.
 
-        Checks again after 0.5 seconds, then waits 1.5 times longer each time, up to 2
-        seconds between checks. Raises :class:`CalmLensError` with ``sdk/timeout`` and
-        ``details`` ``{"assetId", "classificationStatus", "moderationDecision"}`` (the last statuses
-        seen) when it is not settled within ``timeout`` seconds (default 60), or before a check
-        that would start after the call's ``deadline_ms``. Webhooks report decisions without
-        polling.
+        Each check asks the API to hold its answer until the decision is made
+        (``wait_for="decision"``), for the whole seconds left, at most 30, so the decision arrives
+        as soon as it is made; with under a second left it checks plainly. A check that comes back
+        pending sooner is followed by a wait of 0.5 seconds, then 1.5 times longer each time, up to
+        2 seconds. Raises :class:`CalmLensError` with ``sdk/timeout`` and ``details``
+        ``{"assetId", "classificationStatus", "moderationDecision"}`` (the last statuses seen) when
+        it is not settled within ``timeout`` seconds (default 60), or before a check that would
+        start after the call's ``deadline_ms``. With ``timeout=0`` it checks once. Webhooks report
+        decisions without polling.
         """
         merged = _merge("assets.waitForDecision", asset_id=asset_id, timeout=timeout)
         requested_id = merged.get("assetId")
@@ -1953,8 +2032,14 @@ class Assets:
         delay = DECISION_POLL_FIRST_DELAY
         classification_status = moderation_status = None
         while True:
+            left = deadline - self._c._clock()
+            if call_deadline is not None:
+                left = min(left, call_deadline.remaining())
+            wait = min(MAX_DECISION_WAIT, math.floor(left)) if left >= 1 else None
+            checked = self._c._clock()
             try:
-                asset = self._c._request("GET", path, deadline=deadline if limit else None)
+                asset = self._retrieve(path, {} if wait is None else {"waitFor": "decision", "waitTimeout": wait},
+                                       deadline if limit else None)
             except CalmLensTimeoutError:
                 if not limit or self._c._clock() < deadline:
                     raise
@@ -1963,12 +2048,15 @@ class Assets:
             moderation_status = asset["classification"]["moderation"]["decision"]
             if classification_status in ("completed", "failed"):
                 return _load(Asset, asset)
+            held = wait is not None and self._c._clock() - checked >= wait
             remaining = deadline - self._c._clock()
-            wait = min(delay, remaining)
+            pause = 0 if held else min(delay, remaining)
             # The next check must start before the call's deadline, too.
-            if remaining <= 0 or (call_deadline is not None and wait >= call_deadline.remaining()):
+            if remaining <= 0 or (call_deadline is not None and pause >= call_deadline.remaining()):
                 break
-            self._c._sleep(wait)
+            if held:
+                continue
+            self._c._sleep(pause)
             delay = min(DECISION_POLL_MAX_DELAY, delay * DECISION_POLL_DELAY_FACTOR)
         raise CalmLensTimeoutError(
             error_codes.SDK_TIMEOUT,
@@ -2076,12 +2164,19 @@ class Assets:
         return self._submit(merged, True, idempotency_key)
 
     def _submit(self, options: dict[str, Any], wait: bool, idempotency_key: str | None) -> Asset:
+        key = idempotency_key if idempotency_key is not None else str(uuid.uuid4())
+        try:
+            return self._send_upload(options, wait, key, idempotency_key is not None)
+        except CalmLensTimeoutError as timeout:
+            _explain_upload_timeout(timeout, key, options.get("externalId"))
+            raise
+
+    def _send_upload(self, options: dict[str, Any], wait: bool, key: str, resume: bool) -> Asset:
         if not options.get("name"):
             raise _invalid("Asset name is required", error_codes.INVALID_UPLOAD_PAYLOAD)
         if sum(k in options for k in ("content", "part", "url")) != 1 or "isFinal" in options:
             raise _invalid("Supply exactly one of content, part, or url; isFinal belongs in part",
                            error_codes.INVALID_UPLOAD_PAYLOAD)
-        key = idempotency_key if idempotency_key is not None else str(uuid.uuid4())
         if "url" in options:
             return _expect_asset(self._c._request("POST", self._c._project("assets"), query={"wait": wait},
                                                   body=options, idempotency_key=key))
@@ -2125,7 +2220,7 @@ class Assets:
                 _image_size(body.size)
             elif checked:
                 _upload_size(normalized, body.size, in_parts=True)
-            return self._upload_in_parts(fields, query, mime, body, key, resume=idempotency_key is not None)
+            return self._upload_in_parts(fields, query, mime, body, key, resume=resume)
         if checked and not multipart:
             _upload_size(normalized, body.size)
         if "plainText" in payload:
@@ -2254,14 +2349,18 @@ class Assets:
 
     def decide(self, *, asset_id: str,
                decision: Literal["allowed", "limited", "age-restricted", "blocked", "purged"],
-               note: str, confirm_purge: Literal[True] = _UNSET, options: RequestOptions | None = None) -> Asset:
+               note: str, categories: List[ModerationCategory] = _UNSET, confirm_purge: Literal[True] = _UNSET,
+               options: RequestOptions | None = None) -> Asset:
         """Record a reviewer's decision, replacing the policy's: ``classification.moderation.decision``
-        becomes ``decision``, the decision and ``note`` join ``classification.moderation.manualReviews``
-        and the matching ``asset.<status>`` event is sent with the API key as its ``actor``. An asset still
+        becomes ``decision``, a ``decided`` entry with ``note`` and ``categories`` (those the reviewer
+        says the asset breaks, each once) joins ``classification.moderation.history`` and the
+        matching ``asset.<status>`` event is sent with the API key as its ``actor``. The same status
+        while a review waits is recorded without changing it, and settles the review. An asset still
         pending moderation can only be ``blocked`` or ``purged``. Purging needs ``confirm_purge=True``
         and the ``assets:delete`` permission, and permanently deletes the stored content. Retried
         safely with ``options={"idempotency_key": ...}``; not retried without one."""
-        merged = _merge("assets.decide", asset_id=asset_id, decision=decision, note=note, confirm_purge=confirm_purge)
+        merged = _merge("assets.decide", asset_id=asset_id, decision=decision, note=note, categories=categories,
+                        confirm_purge=confirm_purge)
         path = "/assets/" + _id(merged.get("assetId"), "assetId") + "/decision"
         _require(merged, "decision")
         review_note = _require(merged, "note")
@@ -2269,19 +2368,20 @@ class Assets:
             raise _invalid("note must contain text")
         return _load(Asset, self._c._request("POST", path, body={k: v for k, v in merged.items() if k != "assetId"}))
 
-    def request_review(self, *, asset_id: str, note: str = _UNSET,
+    def request_review(self, *, asset_id: str, note: str = _UNSET, reporter_id: str = _UNSET,
                        options: RequestOptions | None = None) -> AssetReviewRequest:
-        """Send an asset to the project's human review queue, such as when one of your app's users
-        reports it, with an optional ``note`` reviewers see. It doesn't change how the asset is
-        delivered: a reviewer's decision does.
+        """Report an asset to the project's human review queue, such as when one of your app's users
+        reports it, with an optional ``note`` reviewers see and ``reporter_id``, your identifier for
+        who reported it. It doesn't change how the asset is delivered: a reviewer's decision does.
 
+        Every report joins ``classification.moderation.history`` and sends ``asset.reported``.
         Returns the review: a new one (HTTP 201, reason ``reported``, sending
-        ``asset.review-requested``), or the one already waiting for the asset (HTTP 200),
-        unchanged; ``last_response.status`` tells them apart. Raises ``asset/not-reviewable``
+        ``asset.review-requested``), or the one already waiting for the asset (HTTP 200), with this
+        report's ``note``; ``last_response.status`` tells them apart. Raises ``asset/not-reviewable``
         (``details["reason"]``: ``child-asset``, ``not-moderated`` or ``content-unavailable``) and
         ``asset/held``. Retried safely with ``options={"idempotency_key": ...}``; not retried
         without one."""
-        merged = _merge("assets.requestReview", asset_id=asset_id, note=note)
+        merged = _merge("assets.requestReview", asset_id=asset_id, note=note, reporter_id=reporter_id)
         path = "/assets/" + _id(merged.get("assetId"), "assetId") + "/review-requests"
         return _load(AssetReviewRequest, self._c._request(
             "POST", path, body={k: v for k, v in merged.items() if k != "assetId"}))
@@ -2505,9 +2605,12 @@ class Policies:
 
     def update(self, *, policy_id: str,
                revision: int, name: str = _UNSET, description: str = _UNSET,
-               settings: PolicySettingsParams = _UNSET, options: RequestOptions | None = None) -> Policy:
-        """Change the name, description or settings (complete, defining every category); later
-        moderation uses them. Saving a ``live`` policy pins it under the same ID."""
+               settings: PolicySettingsPatch = _UNSET, options: RequestOptions | None = None) -> Policy:
+        """Change the name, description or settings; later moderation uses them. ``settings`` is a
+        JSON Merge Patch: objects merge member by member, a list (such as a category's
+        ``allowances``) replaces the whole list and members left out are unchanged, so
+        ``{"category_settings": {"profanity": {"action": "allow"}}}`` changes one action. The
+        patched settings are checked whole. Saving a ``live`` policy pins it under the same ID."""
         merged = _merge("policies.update", policy_id=policy_id, revision=revision, name=name, description=description,
                         settings=settings)
         return _load(Policy, self._c._request("PATCH", self._path(merged.get("policyId")),
@@ -2618,6 +2721,19 @@ class ProjectSettings:
                         search_indexing_budget_units=search_indexing_budget_units)
         return _load(ProjectSettingsResource, self._c._request("PUT", self._c._project("settings"), body=merged))
 
+    def patch(self, *,
+              settings: PublicProjectSettingsPatch, revision: int = _UNSET,
+              search_indexing_budget_units: float = _UNSET, options: RequestOptions | None = None) -> ProjectSettingsResource:
+        """Change some settings: ``settings`` is a JSON Merge Patch, so settings left out are
+        unchanged, ``None`` returns one to its default, objects (such as ``human_review``) merge
+        member by member and a list replaces the whole list. The patched settings are checked
+        whole. Send the ``revision`` you read to refuse a change made since. Turning on
+        ``aiMediaSearchEnabled`` needs ``search_indexing_budget_units``."""
+        merged = _merge("projectSettings.patch", settings=settings, revision=revision,
+                        search_indexing_budget_units=search_indexing_budget_units)
+        _require(merged, "settings")
+        return _load(ProjectSettingsResource, self._c._request("PATCH", self._c._project("settings"), body=merged))
+
 
 @_resource("metadataFields")
 class MetadataFields:
@@ -2725,13 +2841,19 @@ class Events:
     def __init__(self, client: CalmLensServerClient):
         self._c = client
 
-    def list(self, *, cursor: str = _UNSET,
+    def list(self, *, cursor: str = _UNSET, since: int = _UNSET,
              page_size: int = _UNSET, types: List[KnownEventType] = _UNSET, asset_id: str = _UNSET, options: RequestOptions | None = None) -> EventsPage:
         """Events created after ``cursor`` (a previous response's ``nextCursor``), oldest first.
-        Without ``cursor`` it returns no events and a ``nextCursor`` for now. ``types`` and
-        ``asset_id`` narrow the feed to some event types or one asset's events; a cursor belongs to
-        the filters it was issued with, so pass the same ones with each ``cursor``."""
-        merged = _merge("events.list", cursor=cursor, page_size=page_size, types=types, asset_id=asset_id)
+        ``since`` (Unix milliseconds, 0 for all 90 days the feed keeps) starts from that time
+        instead, returning its first page at once; continue with its ``nextCursor``. With neither it
+        returns no events and a ``nextCursor`` for now. The API refuses ``cursor`` and ``since``
+        together (``validation/invalid-request``). ``types`` and ``asset_id`` narrow the feed to some event types or one asset's
+        events; a cursor belongs to the filters it was issued with, so pass the same ones with each
+        ``cursor``."""
+        merged = _merge("events.list", cursor=cursor, since=since, page_size=page_size, types=types, asset_id=asset_id)
+        start = merged.get("since")
+        if start is not None and (isinstance(start, bool) or not isinstance(start, int) or start < 0):
+            raise _invalid("since must be a whole number of milliseconds, 0 or more")
         types_given = merged.pop("types", None)
         if types_given is not None:
             if isinstance(types_given, str) or not isinstance(types_given, (list, tuple)) \
@@ -2740,20 +2862,24 @@ class Events:
             # The API takes the types as one comma-separated value.
             if types_given:
                 merged["types"] = ",".join(types_given)
-        return _page(EventsPage, lambda cursor: self._c._request("GET", self._c._project("events"),
-                                                                 query=_at_cursor(merged, cursor)),
-                     merged.get("cursor"))
+        # The pages after a ``since`` page continue from their cursor alone.
+        first = merged.get("cursor")
+        return _page(EventsPage, lambda cursor: self._c._request(
+            "GET", self._c._project("events"),
+            query=_at_cursor({k: v for k, v in merged.items() if cursor == first or k != "since"}, cursor)),
+            first)
 
-    def iter_pages(self, *, cursor: str = _UNSET,
+    def iter_pages(self, *, cursor: str = _UNSET, since: int = _UNSET,
                    page_size: int = _UNSET, types: List[KnownEventType] = _UNSET,
                    asset_id: str = _UNSET, options: RequestOptions | None = None) -> Iterator[EventsPage]:
-        """Yield pages from ``cursor`` until one reports ``hasMore=False``. Persist the last
-        page's ``nextCursor`` to resume later. Without ``cursor`` it yields one empty page whose
-        ``nextCursor`` is now. Raises ``sdk/invalid-response`` (``details.cursor``) instead of looping
-        when a page with more to follow returns a cursor already sent."""
-        _merge("events.eachPage", cursor=cursor, page_size=page_size, types=types, asset_id=asset_id)
+        """Yield pages from ``cursor``, or from the time ``since``, until one reports
+        ``hasMore=False``. Persist the last page's ``nextCursor`` to resume later. With neither it
+        yields one empty page whose ``nextCursor`` is now. Raises ``sdk/invalid-response``
+        (``details.cursor``) instead of looping when a page with more to follow returns a cursor
+        already sent."""
+        _merge("events.eachPage", cursor=cursor, since=since, page_size=page_size, types=types, asset_id=asset_id)
         sent = {cursor} if isinstance(cursor, str) else set()
-        page = self.list(cursor=cursor, page_size=page_size, types=types, asset_id=asset_id)
+        page = self.list(cursor=cursor, since=since, page_size=page_size, types=types, asset_id=asset_id)
         while True:
             if page.has_more:
                 _new_cursor(sent, page.next_cursor)
@@ -2762,10 +2888,10 @@ class Events:
                 return
             page = self.list(cursor=page.next_cursor, page_size=page_size, types=types, asset_id=asset_id)
 
-    def iter(self, *, cursor: str = _UNSET,
+    def iter(self, *, cursor: str = _UNSET, since: int = _UNSET,
              page_size: int = _UNSET, types: List[KnownEventType] = _UNSET, asset_id: str = _UNSET, options: RequestOptions | None = None) -> Iterator[Event]:
-        """Yield every event currently waiting after ``cursor`` (see :meth:`iter_pages`)."""
-        for page in self.iter_pages(cursor=cursor, page_size=page_size, types=types, asset_id=asset_id):
+        """Yield every event currently waiting after ``cursor`` or from ``since`` (see :meth:`iter_pages`)."""
+        for page in self.iter_pages(cursor=cursor, since=since, page_size=page_size, types=types, asset_id=asset_id):
             yield from page.items
 
     def retrieve_asset(self, event: Event | WebhookEventPayload | Mapping[str, Any], *,
@@ -2826,8 +2952,10 @@ class CDN:
                        asset_id: str = _UNSET, external_id: str = _UNSET, expires_in: int = _UNSET,
                        resource: CdnResource = _UNSET, lens: str = _UNSET,
                        transform: CdnTransform = _UNSET, viewer_claims: ViewerClaims = _UNSET, options: RequestOptions | None = None) -> SignedAssetUrl:
-        """Sign a private asset's URL, so browsers and apps can load it without an API key until it
-        expires (``expires_in`` seconds, 1 to 86400, default 900).
+        """Sign a private asset's URL with the client's API key, so browsers and apps can load it
+        without an API key until it expires (``expires_in`` seconds, 1 to 86400, default 900).
+        Makes no request. The CDN serves it while the key is active and may share the asset
+        (``assets:share`` on its folder); revoking the key stops every URL it signed.
 
         The URL is signed for ``resource`` (``rendered`` unless one is given) and ends in it. Only a
         URL signed for ``original`` serves the exact uploaded file; any other serves every other resource beneath
@@ -2843,21 +2971,16 @@ class CDN:
         _asset_segment(merged)
         # The location is appended to the signed URL: check it before signing.
         _append_asset_location("", merged)
-        project = _id(merged.get("projectId", self._c.project_id), "projectId")
+        project_id = merged.get("projectId", self._c.project_id)
+        project = _id(project_id, "projectId")
+        resource = merged.get("resource", "rendered")
+        expires_at = _grant_expiry(self._c._wall_clock_ms() + int(expires) * 1000)
         asset = {"assetId": merged["assetId"]} if "assetId" in merged else {"externalId": merged["externalId"]}
-        signed = self._c._request("POST", f"/projects/{project}/signed-asset-urls",
-                                  body={**asset, "expiresIn": int(expires),
-                                        "resource": merged.get("resource", "rendered")})
-        if not isinstance(signed, dict) or not isinstance(signed.get("url"), str) or not signed["url"] \
-                or isinstance(signed.get("expiresAt"), bool) or not isinstance(signed.get("expiresAt"), int):
-            raise _error(error_codes.SDK_INVALID_RESPONSE, "The API returned no signed asset URL")
-        # The API returns the URL ending in its resource; the selector and claims follow it.
-        resource_path = f"/{_CDN_RESOURCE_PATHS[merged.get('resource', 'rendered')]}"
-        if not signed["url"].endswith(resource_path):
-            raise _error(error_codes.SDK_INVALID_RESPONSE,
-                         "The signed asset URL doesn't end in the resource it was signed for")
-        location = _append_asset_location("", merged)[len(resource_path):]
-        return _load(SignedAssetUrl, {"url": signed["url"] + location, "expiresAt": signed["expiresAt"]})
+        # The grant signs the project ID itself; the URL carries it encoded.
+        token = _sign_asset_grant(self._c.api_key, project_id, asset, resource == "original", expires_at)
+        url = f"{self._c.cdn_base_url}/assets/{project}/{token}/{_CDN_RESOURCE_PATHS[resource]}"
+        location = _append_asset_location("", merged)[len(f"/{_CDN_RESOURCE_PATHS[resource]}"):]
+        return _load(SignedAssetUrl, {"url": url + location, "expiresAt": expires_at})
 
     def get_asset_info(self, url: str, *,
                        viewer_claims: ViewerClaims = _UNSET, options: RequestOptions | None = None) -> AssetInfo:
@@ -3072,7 +3195,8 @@ class Text:
                  metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                  context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
                  folder_id: str | None = _UNSET, upload_preset_id: str = _UNSET, options: RequestOptions | None = None) -> Asset:
-        """Classify UTF-8 text and wait for the decision (asset name defaults to ``text``).
+        """Classify UTF-8 text and wait for the decision. The asset's name defaults to its
+        ``external_id``, else ``text``.
         ``author_id``, ``context`` and ``upload_preset_id`` work as in :meth:`Assets.create`."""
         merged = _merge("text.classify", text=text, name=name, processing_options=processing_options,
                         visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id,
@@ -3080,6 +3204,7 @@ class Text:
         value = merged.pop("text", None)
         if not isinstance(value, str) or not value.strip():
             raise _invalid("Text to classify must be a non-empty string")
-        merged.setdefault("name", "text")
+        if "name" not in merged:
+            merged["name"] = merged.get("externalId") or "text"
         merged["content"] = {"plainText": value, "type": "text/plain"}
         return self._c.assets._classify(merged, _call_options().get("idempotency_key"))

@@ -143,6 +143,34 @@ class ContractTestInputsTest < Minitest::Test
     end
   end
 
+  # An instance without qualifiers has none, and signs as its canonical form does.
+  def test_default_qualifiers_sign_as_the_canonical_form
+    FIXTURE['defaultQualifiers'].each do |item|
+      assert_equal [item['code'], item['code']],
+                   [TestInputs.generate_text_code(item['input'], item['key']),
+                    TestInputs.generate_text_code(item['canonical'], item['key'])]
+    end
+  end
+
+  def test_compact_codes_match_the_fixture
+    compact = FIXTURE['compactCodes']
+    assert_equal compact['aliases'], TestInputs::COMPACT_CODE_ALIASES.slice(*compact['aliases'].keys)
+    assert_equal compact['length'], TestInputs::COMPACT_CODE_LENGTH
+    compact['codes'].each do |item|
+      code = TestInputs.generate_compact_code(item['signal'], item['key'])
+      assert_equal [item['code'], compact['length']], [code, code.size]
+      assert_equal item['input'], TestInputs.for_signal(item['signal']) unless item['signal'] == 'clean'
+    end
+    [['gore', KEY], ['clean', 'not-a-key']].each do |signal, key|
+      error = assert_raises(CalmLens::InvalidArgumentError) { TestInputs.generate_compact_code(signal, key) }
+      assert_equal CalmLens::SdkErrorCodes::INVALID_ARGUMENT, error.code
+    end
+  end
+
+  def test_links_match_the_fixture
+    assert_equal FIXTURE['links'], TestInputs::TEST_LINKS
+  end
+
   def test_signal_inputs_are_new_hashes
     first = TestInputs.for_signal('harassment.insult')
     first['instances'] << { 'category' => 'hate', 'qualifiers' => [] }

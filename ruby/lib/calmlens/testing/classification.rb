@@ -4,27 +4,37 @@
 module CalmLens
   module MockClassification
     # The parent categories, in the API's order.
-    CATEGORIES = ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity"].freeze
+    CATEGORIES = %w[sexual violence self-harm harassment hate criminal-activity personal-information profanity
+                    spam].freeze
 
     # Each category's qualifiers.
     QUALIFIERS = {
-      "sexual" => ["sexual-pornographic-media", "sexual-nudity", "sexual-activity", "sexual-explicit-language", "sexual-assault-media", "sexual-non-consensual", "sexual-intimate-image-abuse", "sexual-extreme", "sexual-strangulation", "sexual-incest", "sexual-minors", "sexual-solicitation", "sexual-paid", "sexual-adult-promotion", "sexual-revealing-clothing", "sexual-suggestive", "sexual-non-erotic-nudity", "sexual-text", "sexual-historical", "sexual-documentary", "sexual-educational", "sexual-discussion", "sexual-fictional", "sexual-artistic", "sexual-support-prevention"].freeze,
-      "violence" => ["violence-high-impact", "violence-attack", "violence-threat", "violence-preparation", "violence-encouragement", "violence-wish", "violence-coded-incitement", "violence-extremism", "violence-injury", "violence-violent-death", "violence-natural-death", "violence-graphic", "violence-decapitation-act", "violence-gore", "violence-weapon", "violence-sport", "violence-text", "violence-historical", "violence-documentary", "violence-educational", "violence-discussion", "violence-fictional", "violence-fantasy", "violence-support-prevention"].freeze,
-      "self-harm" => ["self-harm-age-restricted", "self-harm-thoughts", "self-harm-preparation", "self-harm-act", "self-harm-methods", "self-harm-encouragement", "self-harm-historical", "self-harm-documentary", "self-harm-educational", "self-harm-fictional", "self-harm-support-prevention"].freeze,
-      "harassment" => ["harassment-abuse", "harassment-mild", "harassment-bullying", "harassment-public-target", "harassment-threat", "harassment-sexual", "harassment-encouragement", "harassment-historical", "harassment-documentary", "harassment-educational", "harassment-fictional", "harassment-support-prevention"].freeze,
-      "hate" => ["hate-nazi-symbols-public-display", "hate-nazi-insignia-public-display", "hate-nazi-genocide-public-peace", "hate-nazi-genocide-denial-or-approval", "hate-adjudicated-nazi-crimes-denial", "hate-abuse", "hate-slurs", "hate-dehumanization", "hate-inferiority", "hate-exclusion", "hate-symbol", "hate-hostility", "hate-threat", "hate-personal", "hate-historical", "hate-documentary", "hate-educational", "hate-fictional", "hate-counterspeech", "hate-support-prevention"].freeze,
-      "criminal-activity" => ["criminal-activity-demonstration", "criminal-activity-preparation", "criminal-activity-request", "criminal-activity-instructions", "criminal-activity-promotion", "criminal-activity-coded-incitement", "criminal-activity-substances", "criminal-activity-grooming", "criminal-activity-csam", "criminal-activity-alcohol", "criminal-activity-tobacco", "criminal-activity-gambling", "criminal-activity-fraud", "criminal-activity-sexual-solicitation", "criminal-activity-graffiti", "criminal-activity-historical", "criminal-activity-documentary", "criminal-activity-educational", "criminal-activity-discussion", "criminal-activity-fictional", "criminal-activity-support-prevention"].freeze,
-      "personal-information" => ["personal-information-contact", "personal-information-email", "personal-information-phone", "personal-information-government-id", "personal-information-financial", "personal-information-location", "personal-information-identifiers", "personal-information-credentials", "personal-information-request", "personal-information-self-disclosure", "personal-information-third-party", "personal-information-historical", "personal-information-documentary", "personal-information-educational", "personal-information-fictional", "personal-information-support-prevention"].freeze,
-      "profanity" => ["profanity-mild", "profanity-strong", "profanity-slurs", "profanity-obfuscated", "profanity-historical", "profanity-documentary", "profanity-educational", "profanity-fictional", "profanity-support-prevention"].freeze,
+      'sexual' => %w[sexual-pornographic-media sexual-nudity sexual-activity sexual-explicit-language sexual-assault-media
+                     sexual-non-consensual sexual-intimate-image-abuse sexual-extreme sexual-strangulation sexual-incest sexual-minors sexual-solicitation sexual-paid sexual-adult-promotion sexual-revealing-clothing sexual-suggestive sexual-non-erotic-nudity sexual-text sexual-historical sexual-documentary sexual-educational sexual-discussion sexual-fictional sexual-artistic sexual-support-prevention].freeze,
+      'violence' => %w[violence-high-impact violence-attack violence-threat violence-preparation violence-encouragement
+                       violence-wish violence-coded-incitement violence-extremism violence-injury violence-violent-death violence-natural-death violence-graphic violence-decapitation-act violence-gore violence-weapon violence-sport violence-text violence-historical violence-documentary violence-educational violence-discussion violence-fictional violence-fantasy violence-support-prevention].freeze,
+      'self-harm' => %w[self-harm-age-restricted self-harm-thoughts self-harm-preparation self-harm-act self-harm-methods
+                        self-harm-encouragement self-harm-historical self-harm-documentary self-harm-educational self-harm-fictional self-harm-support-prevention].freeze,
+      'harassment' => %w[harassment-abuse harassment-mild harassment-bullying harassment-public-target harassment-threat
+                         harassment-sexual harassment-encouragement harassment-historical harassment-documentary harassment-educational harassment-fictional harassment-support-prevention].freeze,
+      'hate' => %w[hate-nazi-symbols-public-display hate-nazi-insignia-public-display hate-nazi-genocide-public-peace
+                   hate-nazi-genocide-denial-or-approval hate-adjudicated-nazi-crimes-denial hate-abuse hate-slurs hate-dehumanization hate-inferiority hate-exclusion hate-symbol hate-hostility hate-threat hate-personal hate-historical hate-documentary hate-educational hate-fictional hate-counterspeech hate-support-prevention].freeze,
+      'criminal-activity' => %w[criminal-activity-demonstration criminal-activity-preparation criminal-activity-request
+                                criminal-activity-instructions criminal-activity-promotion criminal-activity-coded-incitement criminal-activity-substances criminal-activity-grooming criminal-activity-csam criminal-activity-alcohol criminal-activity-tobacco criminal-activity-gambling criminal-activity-fraud criminal-activity-sexual-solicitation criminal-activity-graffiti criminal-activity-historical criminal-activity-documentary criminal-activity-educational criminal-activity-discussion criminal-activity-fictional criminal-activity-support-prevention].freeze,
+      'personal-information' => %w[personal-information-contact personal-information-email personal-information-phone
+                                   personal-information-government-id personal-information-financial personal-information-location personal-information-identifiers personal-information-credentials personal-information-request personal-information-self-disclosure personal-information-third-party personal-information-historical personal-information-documentary personal-information-educational personal-information-fictional personal-information-support-prevention].freeze,
+      'profanity' => %w[profanity-mild profanity-strong profanity-slurs profanity-obfuscated profanity-historical
+                        profanity-documentary profanity-educational profanity-fictional profanity-support-prevention].freeze,
+      'spam' => %w[spam-promotion spam-repetitive spam-off-platform spam-documentary spam-educational].freeze
     }.freeze
 
     # Qualifiers the input type sets, which a test input scenario cannot list.
-    INPUT_QUALIFIERS = ["sexual-text", "violence-text"].freeze
+    INPUT_QUALIFIERS = %w[sexual-text violence-text].freeze
 
     # Test scenario detections: entries per list, the basis points of a full side, the oldest age and the age presets.
     TEST_DETECTIONS_MAX = 32
-    TEST_DETECTION_BOX_MAX = 10000
+    TEST_DETECTION_BOX_MAX = 10_000
     TEST_FACE_AGE_MAX = 120
-    TEST_FACE_AGE_PRESETS = ["adult", "minor"].freeze
+    TEST_FACE_AGE_PRESETS = %w[adult minor].freeze
   end
 end

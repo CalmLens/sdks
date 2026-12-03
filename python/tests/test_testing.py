@@ -8,11 +8,14 @@ from urllib.parse import urlencode
 from calmlens.client import TransportRequest
 
 from calmlens import CalmLensAPIError, CalmLensError, CalmLensTimeoutError, CalmLensConnectionError, error_codes
+from calmlens import AssetHistoryDecided, CalmLensBadRequestError, CalmLensInvalidArgumentError
 from calmlens.testing import MOCK_API_KEY_ID, MockCalmLensServerClient, create_mock_api_key, default_moderate, mock_decision
 from calmlens.testing import generate_test_text_code, allowed_test_input_qualifiers
 from wire import to_json
 
 DOWNLOAD = create_mock_api_key([{"actions": ["assets:download"], "folder_id": None, "include_subfolders": True}])
+#: A key that may share assets, as signed asset URLs need.
+SHARE = create_mock_api_key([{"actions": ["assets:share"], "folder_id": None, "include_subfolders": True}])
 
 _BOUNDARY = "test-boundary"
 
@@ -129,11 +132,19 @@ class MockTests(unittest.TestCase):
     def test_a_decision_through_the_api_records_the_api_key_and_no_personal_data(self):
         c = self.client
         asset = c.assets.classify(name="text", content={"plainText": "hello", "type": "text/plain"})
-        blocked = c.assets.decide(asset_id=asset["id"], decision="blocked", note="  Spam  ")
-        [review] = to_json(blocked.classification.moderation.manual_reviews)
-        self.assertTrue(review.pop("id").startswith("rev_"))
-        self.assertEqual(review, {"decision": "blocked", "note": "Spam", "decidedBy": {"type": "api-key", "id": MOCK_API_KEY_ID},
-                                  "reviewedAt": 123, "applied": True})
+        blocked = c.assets.decide(asset_id=asset["id"], decision="blocked", note="  Spam  ",
+                                  categories=["spam", "harassment"])
+        moderated, decided = to_json(blocked.classification.moderation.history)
+        self.assertEqual(moderated, {"type": "moderated", "at": 123, "decision": "allowed", "source": "policy",
+                                     "categories": [], "actor": {"type": "automated", "id": None, "name": None}})
+        self.assertEqual(decided, {"type": "decided", "at": 123, "decision": "blocked", "previousDecision": "allowed",
+                                   "applied": True, "note": "Spam", "categories": ["spam", "harassment"],
+                                   "reviewId": None, "appealId": None,
+                                   "actor": {"type": "api-key", "id": MOCK_API_KEY_ID, "name": None}})
+        self.assertIsInstance(blocked.classification.moderation.history[1], AssetHistoryDecided)
+        event = c.events.list(since=0, types=["asset.blocked"]).items[0]
+        self.assertEqual({fact["key"]: fact["value"] for fact in to_json(event["facts"])}["reviewer-categories"],
+                         ["spam", "harassment"])
         # The automated decision stays as moderation made it.
         self.assertEqual(blocked["classification"]["moderation"]["automatedStatus"], "allowed")
 
@@ -294,23 +305,38 @@ class MockTests(unittest.TestCase):
                 self.assertEqual((embed.status, embed.content_type, embed.read()),
                                  (200, "text/html; charset=utf-8", b""))
 
-    def test_a_signed_asset_url_holds_a_readable_grant_that_expires(self):
+    def test_a_signed_asset_url_is_signed_with_the_key_and_its_cdn_checks_it(self):
         clock = [1000]
-        c = MockCalmLensServerClient(mock_options={"now": lambda: clock[0]})
+        c = MockCalmLensServerClient(mock_options={"now": lambda: clock[0]}, api_key=SHARE)
         asset = c.assets.classify(name="a.png", content={"data": b"png", "type": "image/png"},
-                                  processing_options={"retainContent": True}, visibility="private")
+                                  processing_options={"retainContent": True}, visibility="private",
+                                  external_id="post.42")
+        requests = len(c.requests)
         signed = c.cdn.sign_asset_url(asset_id=asset["id"], expires_in=2, resource="original")
-        # Every SDK's mock writes the grant as the hex of "{assetId}.{1|0}.{expiresAt}", and the URL
-        # ends in the resource it was signed for.
-        self.assertEqual(to_json(signed), {"url": f"{c.cdn_base_url}/assets/{c.project_id}/sig_"
-                                         + f"{asset['id']}.1.3000".encode().hex() + "/original",
-                                         "expiresAt": 3000})
+        # Signed locally, on the mock's clock, ending in the resource it was signed for.
+        self.assertEqual(len(c.requests), requests)
+        self.assertEqual(signed["expiresAt"], 3000)
+        self.assertTrue(signed["url"].startswith(f"{c.cdn_base_url}/assets/{c.project_id}/sig_"))
+        self.assertTrue(signed["url"].endswith("/original"))
         with c.fetch_cdn(signed["url"]) as response:
             self.assertEqual((response.status, response.read()), (200, b"png"))
+        by_external_id = c.cdn.sign_asset_url(external_id="post.42", expires_in=2)
+        with c.fetch_cdn(by_external_id["url"].removesuffix("/rendered") + "/info") as response:
+            self.assertEqual(response.status, 200)
         # Only a URL signed for the original serves it.
         rendered = c.cdn.sign_asset_url(asset_id=asset["id"], expires_in=2, resource="rendered")
         with c.fetch_cdn(rendered["url"].removesuffix("/rendered") + "/original") as response:
-            self.assertEqual(response.status, 403)
+            self.assertEqual(json.loads(response.read())["code"], error_codes.SIGNED_URL_ORIGINAL_NOT_GRANTED)
+        # Another key's grant, and a changed grant, are refused.
+        other = MockCalmLensServerClient(mock_options={"now": lambda: clock[0]}, project_id=c.project_id,
+                                         api_key=c.api_key + "x")
+        foreign = other.cdn.sign_asset_url(asset_id=asset["id"], expires_in=2)["url"]
+        token = signed["url"].split("/")[-2]
+        tampered = signed["url"].replace(token, token[:-2] + ("AA" if token[-2:] != "AA" else "BB"))
+        for url in (foreign, tampered):
+            with c.fetch_cdn(url) as response:
+                self.assertEqual((response.status, json.loads(response.read())["code"]),
+                                 (403, error_codes.SIGNED_URL_INVALID))
         clock[0] = 3000
         with c.fetch_cdn(signed["url"]) as response:
             self.assertEqual((response.status, json.loads(response.read())["code"]),
@@ -319,15 +345,25 @@ class MockTests(unittest.TestCase):
             c.cdn.get_asset_info(signed['url'])
         self.assertEqual((raised.exception.code, raised.exception.status), (error_codes.SIGNED_URL_EXPIRED, 403))
 
-    def test_a_held_asset_cannot_be_signed_and_its_info_is_unavailable(self):
-        c = MockCalmLensServerClient()
+    def test_a_signed_grant_outliving_a_day_is_refused(self):
+        clock = [1000]
+        c = MockCalmLensServerClient(mock_options={"now": lambda: clock[0]})
+        asset = c.assets.classify(name="a.png", content={"data": b"png", "type": "image/png"},
+                                  processing_options={"retainContent": True}, visibility="private")
+        # Signed by a clock running two minutes ahead of the CDN's, past the skew it allows.
+        clock[0] = 121_000
+        url = c.cdn.sign_asset_url(asset_id=asset["id"], expires_in=86400)["url"]
+        clock[0] = 1000
+        with c.fetch_cdn(url) as response:
+            self.assertEqual(json.loads(response.read())["code"], error_codes.SIGNED_URL_INVALID)
+
+    def test_a_held_asset_is_unavailable_at_its_signed_url(self):
+        c = MockCalmLensServerClient(api_key=SHARE)
         asset = c.assets.classify(name="a.png", content={"data": b"png", "type": "image/png"},
                                   processing_options={"retainContent": True}, visibility="public")
         c.database_storage.assets[asset["id"]]["content"]["safetyHold"] = {"placedAt": 1, "reason": "suspected-illegal-content"}
-        with self.assertRaises(CalmLensAPIError) as raised:
-            c.cdn.sign_asset_url(asset_id=asset["id"])
-        self.assertEqual(raised.exception.code, error_codes.ASSET_HELD)
-        self.assertEqual(c.cdn.get_asset_info(c.cdn.get_asset_url(asset_id=asset['id']))["availability"], "unavailable")
+        signed = c.cdn.sign_asset_url(asset_id=asset["id"])
+        self.assertEqual(c.cdn.get_asset_info(signed["url"])["availability"], "unavailable")
 
     def test_unknown_mock_options_and_a_moderate_that_is_not_a_function_are_configuration_errors(self):
         for options in ({"moderate": "blocked"}, {"queued_outcome": "pending"}):
@@ -427,12 +463,81 @@ class MockTests(unittest.TestCase):
     def test_a_replys_context_keeps_the_latest_posts_whose_text_fits(self):
         def post(text: str) -> str:
             return self.client.text.classify(text=text, processing_options={"retain_content": True}).id
-        # The newest two posts' text fills 2,000 characters, so the oldest is left out.
-        ids = [post("first"), post("🌍" * 1_200), post("x" * 800)]
+        # The newest four posts' text fills 8,000 characters, so the oldest is left out.
+        ids = [post("first"), post("🌍" * 2_000), post("x" * 2_000), post("y" * 2_000), post("z" * 2_000)]
         reply = self.client.assets.create(name="reply.png", content={"base64": "aGVsbG8=", "type": "image/png"},
                                           context={"items": [{"asset_id": i} for i in ids]},
                                           processing_options={"retain_content": True})
         self.assertEqual([item.asset_id for item in reply.context.items], ids[1:])
+        self.assertNotIn("missingItems", reply.context)
+        # At most the latest 10 posts are used.
+        short = [post(f"post {n}") for n in range(12)]
+        reply = self.client.text.classify(text="reply", context={"items": [{"asset_id": i} for i in short]})
+        self.assertEqual([item.asset_id for item in reply.context.items], short[2:])
+
+    def test_a_replys_context_lists_missing_posts_and_refuses_unretained_ones(self):
+        kept = self.client.text.classify(text="kept", processing_options={"retain_content": True}).id
+        gone = self.client.text.classify(text="gone", processing_options={"retain_content": True}).id
+        self.client.assets.delete(asset_id=gone)
+        unknown = "asset_" + "0" * 20
+        reply = self.client.text.classify(text="reply", context={"items": [{"asset_id": i} for i in (gone, kept, unknown)]})
+        self.assertEqual(to_json(reply.context), {"items": [{"assetId": kept}],
+                                                  "missingItems": [{"assetId": gone}, {"assetId": unknown}]})
+        unretained = self.client.text.classify(text="not kept", processing_options={"retain_content": False}).id
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.text.classify(text="reply", context={"items": [{"asset_id": unretained}]})
+        self.assertEqual((raised.exception.code, raised.exception.details),
+                         (error_codes.CONTEXT_CONTENT_NOT_RETAINED, {"assetId": unretained}))
+
+    def test_a_text_asset_is_named_after_its_external_id(self):
+        self.assertEqual(self.client.text.classify(text="hi", external_id="post-7").name, "post-7")
+        self.assertEqual(self.client.text.classify(text="hi").name, "text")
+        self.assertEqual(self.client.text.classify(text="hi", external_id="post-8", name="n").name, "n")
+
+    def test_every_report_joins_the_history_and_a_matching_decision_settles_the_review(self):
+        c = self.client
+        asset = c.assets.classify(name="text", content={"plainText": "hello", "type": "text/plain"})
+        first = c.assets.request_review(asset_id=asset["id"], note="Rude", reporter_id=" member-1 ")
+        second = c.assets.request_review(asset_id=asset["id"], note="Again")
+        self.assertEqual((first.last_response.status, second.last_response.status, second.id, second.note),
+                         (201, 200, first.id, "Again"))
+        settled = c.assets.decide(asset_id=asset["id"], decision="allowed", note="Fine", categories=["harassment"])
+        history = to_json(settled.classification.moderation.history)
+        self.assertEqual([(e["type"], e.get("reporterId"), e.get("note")) for e in history],
+                         [("moderated", None, None), ("reported", "member-1", "Rude"), ("review-requested", None, None),
+                          ("reported", None, "Again"), ("decided", None, "Fine")])
+        # The same status is recorded without changing it, settling the review, and allowing keeps no categories.
+        self.assertEqual({k: history[-1][k] for k in ("applied", "previousDecision", "categories", "reviewId")},
+                         {"applied": False, "previousDecision": "allowed", "categories": [], "reviewId": first.id})
+        self.assertIsNone(settled.classification.moderation.pending_review)
+        events = [e["type"] for e in c.events.list(since=0).items]
+        self.assertEqual([t for t in events if t.startswith("asset.re")],
+                         ["asset.reported", "asset.review-requested", "asset.reported", "asset.review-completed"])
+        with self.assertRaises(CalmLensAPIError) as raised:
+            c.assets.request_review(asset_id=asset["id"], reporter_id="  ")
+        self.assertEqual(raised.exception.code, error_codes.INVALID_REQUEST)
+
+    def test_events_since_start_from_that_time_and_continue_by_cursor(self):
+        clock = [1000]
+        c = MockCalmLensServerClient(mock_options={"now": lambda: clock[0]})
+        for name, at in (("a.txt", 1000), ("b.txt", 2000), ("c.txt", 3000)):
+            clock[0] = at
+            c.assets.classify(name=name, content={"plainText": "hi", "type": "text/plain"})
+        page = c.events.list(since=2000, types=["asset.uploaded"], page_size=1)
+        self.assertEqual(([e["createdAt"] for e in page.items], page.has_more), ([2000], True))
+        self.assertEqual([e["createdAt"] for e in c.events.iter(since=2000, types=["asset.uploaded"], page_size=1)],
+                         [2000, 3000])
+        with self.assertRaises(CalmLensBadRequestError) as raised:
+            c.events.list(since=0, cursor=page.next_cursor)
+        self.assertEqual(raised.exception.code, error_codes.INVALID_REQUEST)
+
+    def test_retrieve_waiting_for_a_decision_waits_out_the_time_for_a_pending_asset(self):
+        c = MockCalmLensServerClient(mock_options={"moderate": lambda *_: "pending"})
+        asset = c.assets.create(name="a.txt", content={"plainText": "hi", "type": "text/plain"})
+        started = c._clock()
+        self.assertEqual(c.assets.retrieve(asset_id=asset["id"], wait_for="decision", wait_timeout=7)
+                         .classification.status, "processing")
+        self.assertEqual(c._clock() - started, 7)
 
     def test_a_duplicate_external_id_names_the_asset_holding_it(self):
         c = self.client
@@ -518,15 +623,7 @@ class MockTests(unittest.TestCase):
 
     def test_refuses_null_and_invalid_fields_where_the_api_does_before_the_asset_lookup(self):
         # The client refuses these first, so the requests go straight to the mock's transport.
-        signed = f"projects/{self.client.project_id}/signed-asset-urls"
-        cases = [("POST", signed, {"assetId": "missing", "expiresIn": None}, "validation/invalid-type", "expiresIn"),
-                 ("POST", signed, {"externalId": "missing", "resource": None}, "validation/invalid-type", "resource"),
-                 ("POST", signed, {"assetId": "missing", "original": True}, "validation/unknown-field", "original"),
-                 ("POST", signed, {"assetId": "missing", "expiresIn": 1.5}, "validation/invalid-type", "expiresIn"),
-                 ("POST", signed, {"assetId": "missing", "expiresIn": 86401}, "validation/too-big", "expiresIn"),
-                 ("POST", signed, {"assetId": "missing", "resource": "thumbnail"}, "validation/invalid-value", "resource"),
-                 ("POST", signed, {"expiresIn": 60}, "custom", ""),
-                 ("PATCH", "assets/missing", {"name": None}, "validation/invalid-type", "name")]
+        cases = [("PATCH", "assets/missing", {"name": None}, "validation/invalid-type", "name")]
         for method, route, body, code, path in cases:
             with self.subTest(method=method, body=body):
                 request = TransportRequest(method, f"{self.client.base_url}/{route}",
@@ -744,6 +841,44 @@ class MockProjectConfigurationTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, error_codes.UPLOAD_PRESET_REVISION_CONFLICT)
         self.assertEqual(raised.exception.details, {"key": "avatars", "revision": 1})
         self.assertEqual([preset["name"] for preset in self.client.upload_presets.iter()], ["Avatars"])
+
+    def test_a_browser_upload_through_a_token_preset_arrives_once_per_token(self) -> None:
+        preset = self.client.upload_presets.ensure(upload_presets=[{
+            "key": "avatars", "name": "Avatars", "visibility": "public", "access": "token"}])["uploadPresets"][0]
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.receive_preset_upload(preset["id"], b"\x89PNG", name="a.png", content_type="image/png")
+        self.assertEqual(raised.exception.code, error_codes.UPLOAD_PRESET_TOKEN_REQUIRED)
+        token = self.client.upload_tokens.sign(upload_preset_id=preset["id"], external_id="user-7")["token"]
+        asset = self.client.receive_preset_upload(preset["id"], b"\x89PNG", name="a.png", content_type="image/png",
+                                                  upload_token=token)
+        stored = self.client.assets.retrieve_by_external_id(external_id="user-7")
+        self.assertEqual((stored["id"], stored["uploadPresetId"], stored["visibility"], stored["type"]),
+                         (asset["id"], preset["id"], "public", "image"))
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.receive_preset_upload(preset["id"], b"\x89PNG", name="b.png", content_type="image/png",
+                                              upload_token=token)
+        self.assertEqual(raised.exception.code, error_codes.UPLOAD_TOKEN_USED)
+        foreign = MockCalmLensServerClient(api_key=self.client.api_key + "x").upload_tokens.sign(
+            upload_preset_id=preset["id"])["token"]
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.receive_preset_upload(preset["id"], "hello", name="c.txt", upload_token=foreign)
+        self.assertEqual(raised.exception.code, error_codes.UPLOAD_TOKEN_INVALID)
+
+    def test_a_browser_upload_follows_the_presets_rules(self) -> None:
+        preset = self.client.upload_presets.ensure(upload_presets=[{
+            "key": "notes", "name": "Notes", "access": "anyone", "dailyUploadLimit": 10, "maxSizeInBytes": 4,
+            "allowedContentTypes": ["text/plain"]}])["uploadPresets"][0]
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.receive_preset_upload(preset["id"], "too long", name="a.txt")
+        self.assertEqual((raised.exception.code, raised.exception.details["source"]),
+                         (error_codes.UPLOAD_TOO_LARGE, "preset"))
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.receive_preset_upload(preset["id"], b"\x89PNG", name="a.png", content_type="image/png")
+        self.assertEqual(raised.exception.code, error_codes.UNSUPPORTED_UPLOAD_TYPE)
+        queued = self.client.receive_preset_upload(preset["id"], "hi", name="a.txt", wait=False)
+        self.assertEqual((queued["type"], queued["uploadPresetId"]), ("plaintext-document", preset["id"]))
+        uploaded = [event for event in self.client.events.iter(since=0) if event["type"] == "asset.uploaded"]
+        self.assertEqual([event["resource"]["id"] for event in uploaded], [queued["id"]])
 
     def test_presets_page_oldest_first_unless_sorted(self) -> None:
         keys = ["first", "second", "third"]

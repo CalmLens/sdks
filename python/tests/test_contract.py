@@ -1014,6 +1014,8 @@ class SurfaceTests(unittest.TestCase):
             "waitForDecisionFirstIntervalMs": client_module.DECISION_POLL_FIRST_DELAY * 1000,
             "waitForDecisionIntervalFactor": client_module.DECISION_POLL_DELAY_FACTOR,
             "waitForDecisionMaxIntervalMs": client_module.DECISION_POLL_MAX_DELAY * 1000,
+            "waitForDecisionWaitTimeoutSeconds": client_module.MAX_DECISION_WAIT,
+            "heldResponseTimeoutMarginMs": client_module.HELD_RESPONSE_TIMEOUT_MARGIN * 1000,
             "ensureLensesBatchSize": client_module.ENSURE_LENSES_MAX_PER_REQUEST,
         }
         names = {case["name"] for case in CLIENT_CASES["cases"]}
@@ -1088,6 +1090,42 @@ class UploadTokenTests(unittest.TestCase):
         for case in self.fixture["verification"]:
             print(f"\nskipped upload token verification {case['name']!r} (not applicable: the Python SDK does "
                   "not decode or verify upload tokens)")
+
+
+# ---- signed-asset-urls.json -------------------------------------------------------------------
+
+class SignedAssetUrlTests(unittest.TestCase):
+    fixture = _fixture("signed-asset-urls.json")
+
+    def _client(self, case: dict[str, Any]) -> CalmLensServerClient:
+        c = CalmLensServerClient(api_key=case.get("apiKey", self.fixture["signing"][0]["apiKey"]),
+                                 project_id=case.get("clientProjectId", self.fixture["signing"][0]["clientProjectId"]),
+                                 cdn_base_url=case.get("cdnBaseUrl", self.fixture["signing"][0]["cdnBaseUrl"]))
+        c._wall_clock_ms = lambda: case.get("now", self.fixture["signing"][0]["now"])
+        return c
+
+    def test_signs_exactly_without_a_request(self) -> None:
+        for case in self.fixture["signing"]:
+            with self.subTest(case["name"]):
+                expected = case["expected"]
+                signed = self._client(case).cdn.sign_asset_url(**_python_options(case["options"]))
+                self.assertEqual(_wire(signed), {"url": expected["url"], "expiresAt": expected["expiresAt"]})
+                project = case["options"].get("projectId", case["clientProjectId"])
+                asset = ({"assetId": case["options"]["assetId"]} if "assetId" in case["options"]
+                         else {"externalId": case["options"]["externalId"]})
+                self.assertEqual(client_module._sign_asset_grant(
+                    case["apiKey"], project, asset, case["options"].get("resource") == "original",
+                    expected["expiresAt"]), expected["token"])
+
+    def test_rejections(self) -> None:
+        for case in self.fixture["rejections"]:
+            with self.subTest(case["name"]), self.assertRaises(CalmLensError) as raised:
+                self._client(case).cdn.sign_asset_url(**_python_options(case["options"]))
+            self.assertEqual(raised.exception.code, case["error"])
+
+    def test_defaults(self) -> None:
+        self.assertEqual((client_module.DEFAULT_SIGNED_URL_EXPIRES_IN, client_module.MAX_SIGNED_URL_EXPIRES_IN),
+                         (self.fixture["defaultExpiresInSeconds"], self.fixture["maxExpiresInSeconds"]))
 
 
 # ---- webhooks.json ----------------------------------------------------------------------------
@@ -1522,6 +1560,31 @@ class SignedTestInputTests(unittest.TestCase):
             with self.subTest(case["name"]):
                 self.assertEqual(testing.generate_test_text_code(case.get("input", case.get("signal")), case["key"]),
                                  case["code"])
+
+    def test_default_qualifiers(self) -> None:
+        """An instance without qualifiers has none, and signs as its canonical form does."""
+        for case in self.FIXTURE["defaultQualifiers"]:
+            with self.subTest(input=case["input"]):
+                self.assertEqual(testing.generate_test_text_code(case["input"], case["key"]), case["code"])
+                self.assertEqual(testing.generate_test_text_code(case["canonical"], case["key"]), case["code"])
+
+    def test_compact_codes(self) -> None:
+        compact = self.FIXTURE["compactCodes"]
+        self.assertEqual({k: v for k, v in testing.COMPACT_TEST_CODE_ALIASES.items() if k in compact["aliases"]},
+                         compact["aliases"])
+        self.assertEqual(testing.COMPACT_TEST_CODE_LENGTH, compact["length"])
+        for case in compact["codes"]:
+            with self.subTest(signal=case["signal"], key=case["key"]):
+                code = testing.generate_compact_test_code(case["signal"], case["key"])
+                self.assertEqual((code, len(code)), (case["code"], compact["length"]))
+                if case["signal"] != "clean":
+                    self.assertEqual(testing.signal_test_input(case["signal"]), case["input"])
+        for signal, key in (("gore", compact["codes"][0]["key"]), ("clean", "not-a-key")):
+            with self.subTest(signal=signal, key=key), self.assertRaises(CalmLensInvalidArgumentError):
+                testing.generate_compact_test_code(signal, key)
+
+    def test_links(self) -> None:
+        self.assertEqual(testing.TEST_LINKS, self.FIXTURE["links"])
 
     def test_media_phrases(self) -> None:
         for case in self.FIXTURE["media"]:

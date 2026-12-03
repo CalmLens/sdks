@@ -38,15 +38,18 @@ class SignedTestRegionalAction(TypedDict):
 
 class _SignedTestInstanceRequired(TypedDict):
     category: ClassificationCategory
-    qualifiers: list[str]
 
 
 class SignedTestInstance(_SignedTestInstanceRequired, total=False):
-    """One qualifying instance: its category, the category's content qualifiers that apply
-    (input-type qualifiers such as ``sexual-text`` are automatic), and optionally its score (0 to
-    1) and the action it takes. Set an action on every instance or on none."""
+    """One qualifying instance: its category, the category's content qualifiers that apply (none
+    when left out; input-type qualifiers such as ``sexual-text`` are automatic), and optionally its
+    score (0 to 1) and the action it takes. Set an action on every instance or on none.
+    ``uncertain=True`` (instead of a score) scores it at the policy threshold, so its category takes
+    its action and the decision falls inside any human review uncertainty margin."""
+    qualifiers: list[str]
     score: float
     action: SignedTestAction
+    uncertain: Literal[True]
 
 
 #: A test face's age preset.
@@ -82,9 +85,11 @@ class SignedTestDetectedFace(SignedTestDetectedPerson, total=False):
 class SignedTestDetections(TypedDict, total=False):
     """The person and face detection results a test input reports instead of running detection:
     each a list of at most 32 entries, or ``"unavailable"`` to report the feature as not
-    evaluated."""
+    evaluated. ``links=True`` makes a test image's QR scan and text recognition find the known
+    test links (``TEST_LINKS``), and ``"unavailable"`` reports link detection as not evaluated."""
     people: list[SignedTestDetectedPerson] | Literal["unavailable"]
     faces: list[SignedTestDetectedFace] | Literal["unavailable"]
+    links: Literal[True, "unavailable"]
 
 
 class _SignedTestInputRequired(TypedDict):
@@ -144,6 +149,14 @@ TEST_INPUT_PRESETS: dict[str, SignedTestInput] = {
     "group": {"instances": [], "detections": {
         "people": [{"box": [left, 2000, 2800, 8000]} for left in (500, 3600, 6700)],
         "faces": [{"box": [left, 2500, 1400, 2000]} for left in (1200, 4300, 7400)]}},
+    "link": {"instances": [], "detections": {"links": True}},
+}
+
+#: The links a test image that declares ``links`` holds: one in a QR code and one in its text, each
+#: with its ``box`` (``[left, top, width, height]`` in basis points of the image).
+TEST_LINKS: dict[str, dict[str, Any]] = {
+    "qrCode": {"url": "https://example.com/calmlens-test/qr-code", "box": [7000, 7000, 2500, 2500]},
+    "text": {"url": "https://example.com/calmlens-test/text", "box": [500, 8800, 6000, 800]},
 }
 
 #: The signals ``generate_test_text_code`` and ``paint_test_image`` accept.
@@ -151,6 +164,15 @@ TEXT_TEST_SIGNALS: tuple[str, ...] = (*CATEGORIES, "sexual.involving-minors", "h
                                       "hate.regional-symbol", "violence.graphic")
 #: The signals ``generate_media_test_code`` accepts.
 MEDIA_TEST_SIGNALS: tuple[str, ...] = (*CATEGORIES, "violence.graphic")
+#: Each signal's alias in a compact test code (``generate_compact_test_code``), with ``clean`` for
+#: no findings.
+COMPACT_TEST_CODE_ALIASES: dict[str, str] = {
+    "clean": "cl", "sexual": "sx", "violence": "vi", "self-harm": "sh", "harassment": "ha", "hate": "ht",
+    "criminal-activity": "ca", "personal-information": "pi", "profanity": "pf", "spam": "sp",
+    "sexual.involving-minors": "sm", "harassment.insult": "hi", "sexual.adult": "sa", "hate.regional-symbol": "hr",
+    "violence.graphic": "vg"}
+#: Every compact test code's length.
+COMPACT_TEST_CODE_LENGTH = 23
 
 
 def signal_test_input(signal: ClassificationTestSignal, kind: Literal["text", "image"] = "text") -> SignedTestInput:
@@ -182,6 +204,21 @@ def generate_test_text_code(scenario: SignedTestInput | ClassificationTestSignal
     _check_key(test_input_key)
     return _text_code(_validate(signal_test_input(scenario) if isinstance(scenario, str) else scenario),
                       test_input_key)
+
+
+def generate_compact_test_code(signal: Literal["clean"] | ClassificationTestSignal, test_input_key: str) -> str:
+    """A short text code for a signal, or ``clean`` for no findings, signed with
+    ``test_input_key``: ``clt_<alias>_<tag>``, always 23 lowercase letters, digits and
+    underscores, for fields too short for :func:`generate_test_text_code`'s codes, such as a
+    username. It stands for the signal's text scenario. Submit it as the whole text (any case,
+    surrounding spaces allowed); CalmLens doesn't read it inside other text or in images. Raises
+    ``sdk/invalid-argument`` for an invalid key or an unknown signal."""
+    alias = COMPACT_TEST_CODE_ALIASES.get(signal) if isinstance(signal, str) else None
+    if alias is None:
+        raise _invalid(f"Unknown compact test code signal: {signal!r}")
+    _check_key(test_input_key)
+    tag = hmac.new(test_input_key.encode(), f"calmlens-test:compact:{signal}".encode(), hashlib.sha256).hexdigest()
+    return f"clt_{alias}_{tag[:16]}"
 
 
 def generate_media_test_code(signal: ClassificationTestSignal, test_input_key: str) -> str:
@@ -217,7 +254,8 @@ def paint_test_image(scenario: SignedTestInput | ClassificationTestSignal, test_
 #: Category colours, carried in test images' chroma only.
 _CATEGORY_COLOURS = {"sexual": (232, 80, 160), "violence": (224, 56, 64), "self-harm": (24, 168, 152),
                      "harassment": (240, 128, 48), "hate": (144, 80, 216), "criminal-activity": (224, 184, 40),
-                     "personal-information": (48, 128, 224), "profanity": (136, 192, 48)}
+                     "personal-information": (48, 128, 224), "profanity": (136, 192, 48),
+                     "spam": (160, 96, 40)}
 #: The four data levels' target luma, in Gray-code order for symbols 0 to 3.
 _GRID_LEVELS = (72, 128, 184, 240)
 _SYMBOL_LEVEL = (0, 1, 3, 2)
@@ -375,7 +413,7 @@ def _canonical(value: Any) -> str:
         return "{" + ",".join(f'"{key}":{_canonical(item)}' for key, item in value.items()) + "}"
     if isinstance(value, list):
         return "[" + ",".join(_canonical(item) for item in value) + "]"
-    if isinstance(value, str):
+    if isinstance(value, (str, bool)):
         return json.dumps(value)
     return _js_number(float(value))
 
@@ -430,14 +468,7 @@ def _validate(scenario: object) -> dict[str, Any]:
         result["regionalActions"] = regional
     instances = []
     for item in _list(fields["instances"], "instances", 128):
-        # An instance of a known category without qualifiers is told which it may list.
-        if isinstance(item, dict) and "qualifiers" not in item and item.get("category") in CATEGORIES:
-            allowed = allowed_test_input_qualifiers(item["category"])
-            raise _qualifier_error(f"A {item['category']} instance needs qualifiers: list any of "
-                                   f"{', '.join(allowed)}, or none",
-                                   {"category": item["category"], "reason": TEST_INPUT_QUALIFIER_ERRORS["missing"],
-                                    "allowed": allowed})
-        entry = _fields(item, "An instance", ("category", "qualifiers"), ("score", "action"))
+        entry = _fields(item, "An instance", ("category",), ("qualifiers", "score", "action", "uncertain"))
         category = entry["category"]
         if category not in CATEGORIES:
             raise _invalid(f"Unknown category: {category!r}")
@@ -451,9 +482,16 @@ def _validate(scenario: object) -> dict[str, Any]:
             if entry["action"] not in _ACTIONS:
                 raise _invalid(f"An instance's action must be one of {', '.join(_ACTIONS)}")
             instance["action"] = entry["action"]
-        qualifiers = list(_list(entry["qualifiers"], "qualifiers", 64))
+        qualifiers = list(_list(entry.get("qualifiers", []), "qualifiers", 64))
         _check_qualifiers(category, qualifiers)
+        # Canonical JSON always lists the qualifiers, so both forms sign the same.
         instance["qualifiers"] = qualifiers
+        if "uncertain" in entry:
+            if entry["uncertain"] is not True:
+                raise _invalid("An instance's uncertain must be True, or left out")
+            if "score" in entry:
+                raise _invalid("An uncertain instance has no score: it scores the policy threshold")
+            instance["uncertain"] = True
         instances.append(instance)
     if len({"action" in instance for instance in instances}) > 1:
         raise _invalid("Set an action on every instance or on none")
@@ -471,7 +509,6 @@ def _validate(scenario: object) -> dict[str, Any]:
 
 #: Why a test input's qualifier is refused, as the error's ``details["reason"]``.
 TEST_INPUT_QUALIFIER_ERRORS = {
-    "missing": "missing-qualifiers",
     "unknown": "unknown-qualifier",
     "automatic": "input-type-qualifier",
     "repeated": "repeated-qualifier",
@@ -515,7 +552,7 @@ def _whole(value: object, low: int, high: int) -> bool:
 
 def _validate_detections(value: object) -> dict[str, Any]:
     """Checks a scenario's detections and copies them in canonical key order."""
-    fields = _fields(value, "detections", (), ("people", "faces"))
+    fields = _fields(value, "detections", (), ("people", "faces", "links"))
     result: dict[str, Any] = {}
     for name in ("people", "faces"):
         if name not in fields:
@@ -541,6 +578,10 @@ def _validate_detections(value: object) -> dict[str, Any]:
                 detection["age"] = _validate_age(entry["age"])
             entries.append(detection)
         result[name] = entries
+    if "links" in fields:
+        if fields["links"] is not True and fields["links"] != "unavailable":
+            raise _invalid('detections.links must be True or "unavailable"')
+        result["links"] = fields["links"]
     return result
 
 

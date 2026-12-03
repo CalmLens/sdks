@@ -22,6 +22,30 @@ module CalmLens
       InvalidArgumentError.new(code, message)
     end
 
+    # The request options of a request the API holds for `wait` seconds, 1 to
+    # {Assets::MAX_DECISION_WAIT}: its timeout outlasts the wait by {Assets::HELD_RESPONSE_TIMEOUT_MARGIN}
+    # seconds, whatever the client's `timeout`.
+    def held(request_options, wait, timeout)
+      unless wait.is_a?(Integer) && wait.between?(1, Assets::MAX_DECISION_WAIT)
+        raise invalid("wait_timeout must be a whole number of seconds from 1 to #{Assets::MAX_DECISION_WAIT}")
+      end
+
+      request_options.merge(timeout: [request_options.fetch(:timeout, timeout), wait + Assets::HELD_RESPONSE_TIMEOUT_MARGIN].max)
+    end
+
+    # An upload's timeout, explained: the upload may have landed, so it names the idempotency key to
+    # send it again with and the external ID to look it up by, in its message and details.
+    # @return [TimeoutError]
+    def upload_timeout(error, key, external)
+      return error if error.details.is_a?(Hash) && error.details.key?('idempotencyKey')
+
+      external = nil unless external.is_a?(String)
+      lookup = external ? " or look it up with assets.retrieve_by_external_id(#{external.inspect})" : ''
+      error.explain("#{error.message}. The upload may have been created: send it again with " \
+                    "request_options: { idempotency_key: #{key.inspect} }#{lookup}",
+                    { 'idempotencyKey' => key, **(external ? { 'externalId' => external } : {}) })
+    end
+
     # Converts one snake_case option name to the API's camelCase. camelCase names are unchanged.
     def camelize(key)
       key.to_s.gsub(/_+([a-z0-9])/i) { Regexp.last_match(1).upcase }

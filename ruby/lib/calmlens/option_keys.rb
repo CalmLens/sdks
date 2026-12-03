@@ -15,7 +15,7 @@ module CalmLens
         authorId content context externalId externalUrl folderId isFinal metadata name part processingOptions
         sizeInBytes tags totalSizeInBytes uploadPresetId url visibility
       ].freeze,
-      'assets.decide' => %w[assetId confirmPurge decision note].freeze,
+      'assets.decide' => %w[assetId categories confirmPurge decision note].freeze,
       'assets.delete' => %w[assetId].freeze,
       'assets.each' => %w[cursor filter pageSize sort].freeze,
       'assets.eachChild' => %w[assetId cursor pageSize sort].freeze,
@@ -25,8 +25,8 @@ module CalmLens
       'assets.listTimeline' => %w[assetId cursor pageSize].freeze,
       'assets.move' => %w[assetId folderId].freeze,
       'assets.removeContent' => %w[assetId].freeze,
-      'assets.requestReview' => %w[assetId note].freeze,
-      'assets.retrieve' => %w[assetId].freeze,
+      'assets.requestReview' => %w[assetId note reporterId].freeze,
+      'assets.retrieve' => %w[assetId waitFor waitTimeout].freeze,
       'assets.retrieveByExternalId' => %w[externalId].freeze,
       'assets.retry' => %w[assetId].freeze,
       'assets.search' => %w[mode pageSize query].freeze,
@@ -37,9 +37,9 @@ module CalmLens
       ].freeze,
       'ensureLens' => %w[active description identifier name transform type].freeze,
       'ensureLenses' => %w[lenses].freeze,
-      'events.each' => %w[assetId cursor pageSize types].freeze,
-      'events.eachPage' => %w[assetId cursor pageSize types].freeze,
-      'events.list' => %w[assetId cursor pageSize types].freeze,
+      'events.each' => %w[assetId cursor pageSize since types].freeze,
+      'events.eachPage' => %w[assetId cursor pageSize since types].freeze,
+      'events.list' => %w[assetId cursor pageSize since types].freeze,
       'folders.create' => %w[name parentId].freeze,
       'folders.delete' => %w[folderId].freeze,
       'folders.each' => %w[cursor pageSize parentId search sort].freeze,
@@ -78,6 +78,7 @@ module CalmLens
       'policies.update' => %w[description name policyId revision settings].freeze,
       'policies.upgrade' => %w[policyId presetVersion revision].freeze,
       'projectSettings.get' => %w[].freeze,
+      'projectSettings.patch' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'projectSettings.update' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'text.classify' => %w[
         authorId context externalId externalUrl folderId metadata name processingOptions tags text

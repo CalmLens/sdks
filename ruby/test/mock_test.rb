@@ -7,6 +7,8 @@ class MockTest < Minitest::Test
   KEEP = { retain_content: true }.freeze
   # A key that may read private content from the CDN; the default key may not.
   DOWNLOAD = CalmLens::MockServerClient.create_api_key([{ actions: ['assets:download'], folder_id: nil, include_subfolders: true }])
+  # A key that may share assets, as signed asset URLs need.
+  SHARE = CalmLens::MockServerClient.create_api_key([{ actions: %w[assets:share] }])
 
   def test_blocked_assets_keep_content_but_are_not_served
     mock = CalmLens::MockServerClient.new(moderate: ->(_input) { 'blocked' })
@@ -30,7 +32,8 @@ class MockTest < Minitest::Test
   end
 
   def test_cdn_serves_transformed_urls_and_signed_urls_carry_the_serialized_selector_beneath_the_grant
-    mock = CalmLens::MockServerClient.new(api_key: DOWNLOAD)
+    mock = CalmLens::MockServerClient.new(api_key: CalmLens::MockServerClient.create_api_key([{ actions: %w[assets:download
+                                                                                                            assets:share] }]))
     asset = mock.assets.classify(name: 'photo.png', content: { data: 'hello', type: 'image/png' }, processing_options: KEEP)
     transform = { width: 10, border: { color: '#fff' } }
     assert_equal 'hello', mock.cdn.serve(asset_id: asset['id'], transform: transform).body
@@ -38,12 +41,12 @@ class MockTest < Minitest::Test
     signed = mock.cdn.sign_asset_url(asset_id: asset['id'], resource: 'rendered', transform: transform)['url']
     fetched = mock.fetch_cdn(signed)
     assert_equal [200, 'hello'], [fetched.status, fetched.body]
-    assert_match %r{\A/assets/project-1/sig_\h+/rendered/border\.color=fff,width=10\z}, mock.requests.last.path
+    assert_match %r{\A/assets/project-1/sig_[\w-]+/rendered/border\.color=fff,width=10\z}, mock.requests.last.path
   end
 
   def test_a_signed_asset_url_expires_and_the_cdn_then_refuses_it
     now = 1_760_000_000_000
-    mock = CalmLens::MockServerClient.new(now: -> { now })
+    mock = CalmLens::MockServerClient.new(api_key: SHARE, now: -> { now })
     asset = mock.assets.classify(name: 'photo.png', content: { data: 'hello', type: 'image/png' }, processing_options: KEEP)
     signed = mock.cdn.sign_asset_url(asset_id: asset['id'], expires_in: 60)
     assert_equal now + 60_000, signed['expiresAt']
@@ -161,43 +164,22 @@ class MockTest < Minitest::Test
     assert_equal ['landing'], mock.assets.retrieve(site['id'])['tags']
   end
 
-  def test_a_decision_through_the_api_is_recorded_as_the_api_keys_without_a_name_or_email
-    mock = CalmLens::MockServerClient.new
-    asset = mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' })
-    blocked = mock.assets.decide(asset['id'], decision: 'blocked', note: '  Spam  ')
-    reviews = blocked.dig('classification', 'moderation', 'manualReviews')
-    key = { 'type' => 'api-key', 'id' => CalmLens::MockServerClient::API_KEY_ID }
-    assert_equal([{ 'decision' => 'blocked', 'note' => 'Spam', 'decidedBy' => key, 'applied' => true }],
-                 reviews.map { |review| review.to_h.except('id', 'reviewedAt') })
-    assert_match(/\Arev/, reviews.first['id'])
-    assert_kind_of Integer, reviews.first['reviewedAt']
-  end
-
-  def test_wait_for_decision_checks_the_mock_storage
+  def test_wait_for_decision_holds_each_check_on_the_mock_clock_and_reads_the_mock_storage
     mock = CalmLens::MockServerClient.new
     asset = mock.assets.create(name: 'later.txt', content: { plain_text: 'x', type: 'text/plain' })
     error = assert_raises(CalmLens::TimeoutError) { mock.assets.wait_for_decision(asset['id'], timeout: 0) }
     assert_equal ['sdk/timeout', { 'assetId' => asset['id'], 'classificationStatus' => 'processing', 'moderationDecision' => nil }],
                  [error.code, error.details]
-
-    on_pause = -> { mock.state.assets[asset['id']]['classification']['status'] = 'failed' }
-    mock.assets.define_singleton_method(:sleep) { |_| on_pause.call }
     before = mock.requests.size
-    failed = mock.assets.wait_for_decision(asset['id'])
-    assert_equal [asset['id'], 'failed'], [failed['id'], failed.dig('classification', 'status')]
-    assert_equal([['GET', "/assets/#{asset['id']}"]] * 2, mock.requests.drop(before).map { |request| [request.method, request.path] })
-
-    other = mock.assets.create(name: 'other.txt', content: { plain_text: 'x', type: 'text/plain' })
     # A decision on an asset still processing keeps it waiting until processing completes.
-    stored = mock.state.assets[other['id']]['classification']
-    steps = [-> { stored['moderation']['decision'] = 'age-restricted' }, -> { stored['status'] = 'completed' }]
-    on_pause = -> { steps.shift.call }
-    before = mock.requests.size
-    decided = mock.assets.wait_for_decision(other['id'])
-    assert_equal [other['id'], 'completed', 'age-restricted'],
-                 [decided['id'], decided.dig('classification', 'status'), decided.dig('classification', 'moderation', 'decision')]
-    assert_equal([['GET', "/assets/#{other['id']}"]] * 3, mock.requests.drop(before).map { |request| [request.method, request.path] })
-
+    mock.state.assets[asset['id']]['classification']['moderation']['decision'] = 'age-restricted'
+    assert_raises(CalmLens::TimeoutError) { mock.assets.wait_for_decision(asset['id'], timeout: 45) }
+    assert_equal [{ 'waitFor' => 'decision', 'waitTimeout' => '30' }, { 'waitFor' => 'decision', 'waitTimeout' => '15' }],
+                 mock.requests.drop(before).map(&:query)
+    mock.state.assets[asset['id']]['classification']['status'] = 'completed'
+    decided = mock.assets.wait_for_decision(asset['id'])
+    assert_equal %w[completed age-restricted],
+                 [decided.dig('classification', 'status'), decided.dig('classification', 'moderation', 'decision')]
     error = assert_raises(CalmLens::NotFoundError) { mock.assets.wait_for_decision('missing') }
     assert_equal CalmLens::ErrorCodes::ASSET_NOT_FOUND, error.code
   end
@@ -354,13 +336,29 @@ class MockTest < Minitest::Test
     [text, file].each { |asset| assert_equal 'pupil-7', asset['authorId'] }
   end
 
-  # The newest two posts' text fills 2,000 characters, so a reply's context leaves out the oldest.
+  # The newest posts' text fills 8,000 characters, so a reply's context leaves out the oldest; at most
+  # 10 posts count; a deleted post is listed as missing; one whose content isn't kept is refused.
   def test_a_replys_context_keeps_the_latest_posts_whose_text_fits
     mock = CalmLens::MockServerClient.new
-    ids = ['first', "\u{1F30D}" * 1_200, 'x' * 800].map { |text| mock.text.classify(text: text).id }
+    keep = { retain_content: true }
+    ids = ['first', "\u{1F30D}" * 1_999, 'x' * 2_000, 'y' * 2_000, 'z' * 2_000].map do |text|
+      mock.text.classify(text: text, processing_options: keep).id
+    end
     reply = mock.assets.create(name: 'reply.png', content: { data: 'hello', type: 'image/png' },
-                               context: { items: ids.map { |id| { asset_id: id } } }, processing_options: { retain_content: true })
+                               context: { items: ids.map { |id| { asset_id: id } } }, processing_options: keep)
     assert_equal ids.drop(1), reply.context.items.map(&:asset_id)
+    many = Array.new(12) { |index| mock.text.classify(text: "post #{index}", processing_options: keep).id }
+    gone = mock.text.classify(text: 'deleted', processing_options: keep).id
+    mock.assets.delete(gone)
+    reply = mock.assets.create(name: 'reply.png', content: { data: 'hello', type: 'image/png' }, processing_options: keep,
+                               context: { items: (many + [gone]).map { |id| { asset_id: id } } })
+    context = reply.to_h['context']
+    assert_equal [many.last(10), [{ 'assetId' => gone }]], [context['items'].map { |item| item['assetId'] }, context['missingItems']]
+    temporary = mock.text.classify(text: 'not kept', processing_options: { retain_content: false }).id
+    error = assert_raises(CalmLens::APIError) do
+      mock.text.classify(text: 'reply', context: { items: [{ asset_id: temporary }] })
+    end
+    assert_equal [CalmLens::ErrorCodes::CONTEXT_CONTENT_NOT_RETAINED, { 'assetId' => temporary }], [error.code, error.details]
   end
 
   def form_body(boundary, options, file)

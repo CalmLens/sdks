@@ -15,17 +15,21 @@ module CalmLens
   # to camelCase like other options):
   # `{ 'regionalActions' => [{ 'region' => 'DE', 'action' => 'block' }], 'unassessedCategories' => ['profanity'],
   # 'instances' => [{ 'category' => 'harassment', 'score' => 0.9, 'action' => 'block', 'qualifiers' => ['harassment-abuse'] }] }`.
-  # `instances` (at most 128) and each instance's `qualifiers` (unique qualifiers of its category, at
-  # most 64; input-type qualifiers such as `sexual-text` are automatic) are required; `score` (0 to
-  # 1) and `action` (`limit`, `age-restrict` or `block`, on every instance or none) are
-  # optional. `unassessedCategories` lists categories reported as not assessed, none with instances;
+  # `instances` (at most 128) is required. Each instance's `qualifiers` (unique qualifiers of its
+  # category, at most 64; input-type qualifiers such as `sexual-text` are automatic) is optional,
+  # and an instance without it has none; `score` (0 to 1) and `action` (`limit`, `age-restrict` or
+  # `block`, on every instance or none) are optional. `uncertain: true` instead of a score scores
+  # the instance at the policy threshold, so its category takes its action and the decision falls
+  # inside any human review uncertainty margin. `unassessedCategories` lists categories reported as not assessed, none with instances;
   # `regionalActions` gives up to one `limit`, `age-restrict` or `block` action for each of
   # {REGIONS}. `detections` (optional, `people` and `faces` each optional) sets the person and face
   # detection results a test image reports: each list holds at most 32 entries, or is the String
   # `'unavailable'` to report the feature as not evaluated. An entry has a `box`, `[left, top, width,
   # height]` as Integers in basis points of the image (0 to 10000, inside it), and an optional
   # Integer `confidence` from 0 to 100; a face may also have an `age`, `'adult'`, `'minor'` or
-  # `{ 'low' => 30, 'high' => 40 }` (Integers from 0 to 120). Values are Strings and Numerics. An
+  # `{ 'low' => 30, 'high' => 40 }` (Integers from 0 to 120). `links` (optional) is `true` for a test
+  # image whose QR scan and text recognition find the test links ({TEST_LINKS}), or `'unavailable'`
+  # to report link detection as not evaluated. Values are Strings, Numerics and `true`. An
   # absent list is left out of the signed scenario; an empty one is sent as `[]`. Anything else
   # raises `sdk/invalid-argument`.
   #
@@ -33,6 +37,7 @@ module CalmLens
   #   code = CalmLens::TestInputs.generate_text_code('harassment.insult', test_input_key)
   #   png = CalmLens::TestInputs.paint_image('violence', test_input_key).png
   #   phrase = CalmLens::TestInputs.generate_media_code('violence', test_input_key)
+  #   username = CalmLens::TestInputs.generate_compact_code('harassment.insult', test_input_key)
   module TestInputs
     # A painted test image: `width` by `height` pixels of 8-bit RGBA, row by row, in the binary
     # String `rgba`, and the same image as binary PNG bytes in `png`.
@@ -63,7 +68,7 @@ module CalmLens
     # built-in General and Learning and support policies limit and Kids and Teen-safe block), adult
     # images and text, regional delivery, delivery blocked in Germany, mixed instances in one
     # category, and test images with one person and face, nobody, an adult's face, a minor's face
-    # and a group of three.
+    # a group of three, and `link`, a test image holding the test links.
     PRESETS = deep_freeze.call(
       clean: { 'instances' => [] },
       limited: one.call('harassment', 'harassment-abuse'),
@@ -82,8 +87,22 @@ module CalmLens
       group: { 'instances' => [], 'detections' => {
         'people' => [500, 3600, 6700].map { |left| { 'box' => [left, 2000, 2800, 8000] } },
         'faces' => [1200, 4300, 7400].map { |left| { 'box' => [left, 2500, 1400, 2000] } }
-      } }
+      } },
+      link: { 'instances' => [], 'detections' => { 'links' => true } }
     )
+    # The links a test image that declares `links` holds (deeply frozen): one in a QR code and one in
+    # its text, each with its `box` (`[left, top, width, height]` in basis points of the image).
+    TEST_LINKS = deep_freeze.call(
+      'qrCode' => { 'url' => 'https://example.com/calmlens-test/qr-code', 'box' => [7000, 7000, 2500, 2500] },
+      'text' => { 'url' => 'https://example.com/calmlens-test/text', 'box' => [500, 8800, 6000, 800] }
+    )
+    # Each signal's alias in a compact test code ({generate_compact_code}), with `clean` for no
+    # findings.
+    COMPACT_CODE_ALIASES = { 'clean' => 'cl', 'sexual' => 'sx', 'violence' => 'vi', 'self-harm' => 'sh', 'harassment' => 'ha',
+                             'hate' => 'ht', 'criminal-activity' => 'ca', 'personal-information' => 'pi', 'profanity' => 'pf',
+                             'spam' => 'sp', 'sexual.involving-minors' => 'sm', 'harassment.insult' => 'hi', 'sexual.adult' => 'sa',
+                             'hate.regional-symbol' => 'hr', 'violence.graphic' => 'vg' }.freeze
+    COMPACT_CODE_LENGTH = 23 # every compact test code's length
 
     HEX_WORDS = %w[zero one two three four five six seven eight nine alpha bravo charlie delta echo foxtrot].freeze
     private_constant :HEX_WORDS
@@ -122,6 +141,21 @@ module CalmLens
     # @raise [InvalidArgumentError] `sdk/invalid-argument` for an invalid key, scenario or signal
     def generate_text_code(input, test_input_key)
       text_code(scenario(input, 'text', test_input_key), test_input_key)
+    end
+
+    # A short signed text code for a signal (one of {SIGNALS}), or `clean` for no findings:
+    # `clt_<alias>_<tag>`, always {COMPACT_CODE_LENGTH} lowercase letters, digits and underscores,
+    # for fields too short for {generate_text_code}'s codes, such as a username. It stands for the
+    # signal's text scenario. Submit it as the whole text (any case, surrounding spaces allowed):
+    # CalmLens doesn't read it inside other text or in images.
+    # @param signal [String]
+    # @param test_input_key [String] the project's secret test input key from the portal
+    # @return [String]
+    # @raise [InvalidArgumentError] `sdk/invalid-argument` for an invalid key or an unknown signal
+    def generate_compact_code(signal, test_input_key)
+      alias_name = COMPACT_CODE_ALIASES.fetch(signal) { raise Internal.invalid("Unknown compact test code signal #{signal.inspect}") }
+      check_key(test_input_key)
+      "clt_#{alias_name}_#{tag(test_input_key, "calmlens-test:compact:#{signal}")[0, 16]}"
     end
 
     # Paints the signed test image for a scenario or a signal (one of {SIGNALS}): a grid that

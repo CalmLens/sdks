@@ -18,8 +18,8 @@ decision = asset.classification.moderation.decision
 request_id = asset.last_response&.request_id
 processing = asset.classification.status
 failure = asset.classification.failure_reason
-reviews = asset.classification.moderation.manual_reviews.map do |review|
-  [review.decision, review.decided_by.type, review.decided_by.id, review.applied]
+history = asset.classification.moderation.history.map do |entry|
+  [entry.type, entry.at, entry.actor.type, entry.actor.name, entry.decision, entry.applied, entry.note]
 end
 automated = asset.classification.moderation.automated_status
 regional = asset.classification.moderation.regions.map { |region| [region.region, region.status] }
@@ -222,7 +222,7 @@ scored = CalmLens::TestInputs.generate_text_code({ instances: [{ category: 'viol
 phrase = CalmLens::TestInputs.generate_media_code('violence', test_input_key)
 painted = CalmLens::TestInputs.paint_image('violence', test_input_key).png
 
-[decision, request_id, processing, failure, reviews, removal, format, camera, score, ages, matched_decision, raw, names, more,
+[decision, request_id, processing, failure, history, removal, format, camera, score, ages, matched_decision, raw, names, more,
  children, matched, expires, available, lens_width, url, renditions, embed, hls, bytes, webhook_status, webhook_test, earlier,
  author, completed, answered, fetched, signed_code, scored, phrase, painted, automated, regional, batched,
  webhook_actor, segments, lens_names, mode, token, flagged, webhook_facts, sampled_percent, custom_call, from_env, queued_review,

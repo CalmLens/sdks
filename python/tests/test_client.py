@@ -150,6 +150,30 @@ class ClientTests(ClientTestCase):
         self.client.events.list(cursor="c3", types=[])
         self.assertEqual(self.query(), {"cursor": ["c3"]})
 
+    def test_events_since_a_time_start_there_and_continue_by_cursor(self):
+        page = {"items": [], "excludedTypes": []}
+        self.script = [({**page, "nextCursor": "c2", "hasMore": True},), ({**page, "nextCursor": "c3", "hasMore": False},)]
+        list(self.client.events.iter_pages(since=1700000000000, types=["asset.blocked"]))
+        self.assertEqual(self.query(0), {"since": ["1700000000000"], "types": ["asset.blocked"]})
+        self.assertEqual(self.query(1), {"cursor": ["c2"], "types": ["asset.blocked"]})
+        for options in ({"since": -1}, {"since": 1.5}, {"since": True}):
+            with self.subTest(options=options), self.assertRaises(CalmLensInvalidArgumentError):
+                self.client.events.list(**options)  # type: ignore[arg-type]
+        self.assertEqual(len(self.calls), 2)
+
+    def test_policy_settings_and_project_settings_are_merge_patches(self):
+        self.result = {"id": "pol_1"}
+        self.client.policies.update(policy_id="pol_1", revision=3, settings={
+            "categorySettings": {"spam": {"action": "hide"}}, "humanReview": None})
+        self.assertEqual((self.calls[-1].method, self.json_body()),
+                         ("PATCH", {"revision": 3, "settings": {"categorySettings": {"spam": {"action": "hide"}},
+                                                                "humanReview": None}}))
+        self.result = {"settings": {}, "revision": 2}
+        self.client.project_settings.patch(settings={"humanReview": {"autoRequestAppeals": None}}, revision=1)
+        self.assertEqual((self.calls[-1].method, urlsplit(self.calls[-1].url).path, self.json_body()),
+                         ("PATCH", "/v1/projects/p%20%2F%3F/settings",
+                          {"settings": {"humanReview": {"autoRequestAppeals": None}}, "revision": 1}))
+
     def test_event_types_must_be_a_list_of_strings(self):
         for types in ("asset.blocked", ["asset.blocked", 1], {"asset.blocked"}):
             with self.subTest(types=types), self.assertRaises(CalmLensInvalidArgumentError) as raised:
@@ -462,17 +486,57 @@ class AssetInfoTests(ClientTestCase):
 
 
 class WaitForDecisionTests(ClientTestCase):
-    def test_backs_off_to_two_seconds_and_times_out_at_the_deadline(self):
-        self.client._clock = lambda: sum(self.sleeps)
-        self.result = {"id": "asset-1", "upload": {"status": "completed"}, "classification": {'status': 'processing', 'moderation': {'decision': None}}}
+    def _long_poll(self):
+        """A transport that holds each waiting request for its ``waitTimeout``, as the API does for an
+        asset that stays pending, on a clock the client reads."""
+        clock, timeouts = [0.0], []
+        pending = {"id": "asset-1", "upload": {"status": "completed"},
+                   "classification": {"status": "processing", "moderation": {"decision": None}}}
+
+        def transport(request, timeout):
+            self.calls.append(request)
+            timeouts.append(timeout)
+            wait = parse_qs(urlsplit(request.url).query).get("waitTimeout")
+            clock[0] += int(wait[0]) if wait else 0
+            return Response(pending)
+        self.client = CalmLensServerClient(api_key="key", project_id="p", transport=transport, timeout=10)
+        self.client._clock = lambda: clock[0]
+        self.client._sleep = lambda seconds: (self.sleeps.append(seconds), clock.__setitem__(0, clock[0] + seconds))
+        return clock, timeouts
+
+    def test_long_polls_for_the_time_left_and_times_out_at_the_deadline(self):
+        clock, timeouts = self._long_poll()
         # The deadline raises the same class as a request timeout, so one `except` catches both.
         with self.assertRaises(CalmLensTimeoutError) as raised:
-            self.client.assets.wait_for_decision(asset_id='asset-1', timeout=20)
+            self.client.assets.wait_for_decision(asset_id="asset-1", timeout=70.5)
         self.assertEqual(raised.exception.code, error_codes.SDK_TIMEOUT)
         self.assertEqual(raised.exception.details,
                          {"assetId": "asset-1", "classificationStatus": "processing", "moderationDecision": None})
-        self.assertEqual(self.sleeps, [0.5, 0.75, 1.125, 1.6875] + [2.0] * 7 + [1.9375])
-        self.assertEqual(len(self.calls), 12)
+        # Held checks follow each other at once; with under a second left it checks plainly, and a
+        # plain check's pending answer is followed by a pause that ends at the deadline, where no
+        # further check starts.
+        self.assertEqual([self.query(i) for i in range(len(self.calls))],
+                         [{"waitFor": ["decision"], "waitTimeout": [str(w)]} for w in (30, 30, 10)] + [{}])
+        self.assertEqual(self.sleeps, [0.5])
+        # A held check's own timeout outlasts its wait by the margin, whatever the client's
+        # timeout (10), and never passes the deadline (10.5 seconds left for the third).
+        self.assertEqual(timeouts[:3], [40, 40, 10.5])
+        self.assertEqual(clock[0], 70.5)
+
+    def test_a_zero_timeout_checks_once_without_waiting(self):
+        self._long_poll()
+        with self.assertRaises(CalmLensTimeoutError):
+            self.client.assets.wait_for_decision(asset_id="asset-1", timeout=0)
+        self.assertEqual((len(self.calls), self.query()), (1, {}))
+
+    def test_retrieve_can_wait_for_the_decision(self):
+        _, timeouts = self._long_poll()
+        self.client.assets.retrieve(asset_id="asset-1", wait_for="decision", wait_timeout=5)
+        self.assertEqual((self.query(), timeouts), ({"waitFor": ["decision"], "waitTimeout": ["5"]}, [15]))
+        for wait in (0, 31, 1.5, True):
+            with self.subTest(wait=wait), self.assertRaises(CalmLensInvalidArgumentError):
+                self.client.assets.retrieve(asset_id="asset-1", wait_for="decision", wait_timeout=wait)
+        self.assertEqual(len(self.calls), 1)
 
     def test_keeps_waiting_while_the_asset_is_queued_or_processing_even_once_a_reviewer_decided_it(self):
         def asset(classification, moderation):
@@ -506,6 +570,18 @@ class RetryTests(ClientTestCase):
         self.client.assets.create(name="x", content={"plainText": "a", "type": "text/plain"}, options={"idempotency_key": "mine"})
         self.assertEqual(self.calls[-1].get_header("Idempotency-key"), "mine")
         self.assertNotIn(self.calls[-1].get_header("Idempotency-key"), keys)
+
+    def test_an_upload_timeout_names_its_idempotency_key_and_external_id_to_look_it_up(self):
+        self.client = self.client.with_options(max_retries=0)
+        self.script = [TimeoutError("slow")]
+        with self.assertRaises(CalmLensTimeoutError) as raised:
+            self.client.text.classify(text="hi", external_id="post-1")
+        key = self.calls[0].get_header("Idempotency-key")
+        self.assertEqual((raised.exception.code, raised.exception.details["idempotencyKey"],
+                          raised.exception.details["externalId"]), (error_codes.SDK_TIMEOUT, key, "post-1"))
+        # Sent again with the same key, the upload replays rather than adding a second asset.
+        self.client.text.classify(text="hi", external_id="post-1", options={"idempotency_key": key})
+        self.assertEqual(self.calls[-1].get_header("Idempotency-key"), key)
 
     def test_timeouts_are_typed(self):
         self.client = self.client.with_options(max_retries=0)

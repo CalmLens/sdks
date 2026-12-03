@@ -38,6 +38,8 @@ module CalmLens
     # Milliseconds of the final attempt spent outside CalmLens; nil without server_timing.
     attr_reader client_overhead_ms: Float?
     def record_timing: (ServerTiming? server_timing, Float? client_overhead_ms) -> self
+    # Adds details and a fuller message to an error the SDK raises again, such as an upload's timeout.
+    def explain: (String message, Hash[String, json_value] details) -> self
     BODY_LIMIT: Integer
     def initialize: (String code, ?String? message, ?details: Hash[String, json_value]?, ?status: Integer?,
                      ?headers: Hash[String, String], ?request_id: String?, ?body: String?, ?http_method: String?,
@@ -258,13 +260,13 @@ module CalmLens
     def list: (?cursor: String, ?page_size: Integer, ?sort: sort, ?filter: String?, ?request_options: request_options) -> AssetPage
     def list_children: (String asset_id, ?cursor: String, ?page_size: Integer, ?sort: sort, ?request_options: request_options) -> AssetPage
     def list_timeline: (String asset_id, ?cursor: String, ?page_size: Integer, ?request_options: request_options) -> AssetTimelinePage
-    def retrieve: (String asset_id, ?request_options: request_options) -> Asset
+    def retrieve: (String asset_id, ?wait_for: "decision", ?wait_timeout: Integer, ?request_options: request_options) -> Asset
     def retrieve_by_external_id: (String external_id, ?request_options: request_options) -> Asset
     def wait_for_decision: (String asset_id, ?timeout: number, ?request_options: request_options) -> Asset
     def update: (String asset_id, ?name: String, ?external_id: String?, ?external_url: String?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?visibility: asset_visibility?, ?request_options: request_options) -> Asset
     def retry: (String asset_id, ?request_options: request_options) -> Asset
-    def decide: (String asset_id, decision: "allowed" | "limited" | "age-restricted" | "blocked" | "purged", note: String, ?confirm_purge: true, ?request_options: request_options) -> Asset
-    def request_review: (String asset_id, ?note: String, ?request_options: request_options) -> AssetReviewRequest
+    def decide: (String asset_id, decision: "allowed" | "limited" | "age-restricted" | "blocked" | "purged", note: String, ?categories: Array[classification_category], ?confirm_purge: true, ?request_options: request_options) -> Asset
+    def request_review: (String asset_id, ?note: String, ?reporter_id: String, ?request_options: request_options) -> AssetReviewRequest
     def remove_content: (String asset_id, ?request_options: request_options) -> Asset
     def delete: (String asset_id, ?request_options: request_options) -> nil
     def batch: (asset_ids: Array[String], operation: asset_batch_operation, ?request_options: request_options) -> AssetBatch
@@ -306,7 +308,7 @@ module CalmLens
     # The policy the project moderates with.
     def retrieve_assigned: (?request_options: request_options) -> Policy
     def create: (?name: String, ?description: String, ?settings: policy_settings_input, ?preset_id: policy_preset_id, ?request_options: request_options) -> Policy
-    def update: (String policy_id, revision: Integer, ?name: String, ?description: String, ?settings: policy_settings_input, ?request_options: request_options) -> Policy
+    def update: (String policy_id, revision: Integer, ?name: String, ?description: String, ?settings: policy_settings_patch, ?request_options: request_options) -> Policy
     def reset: (String policy_id, revision: Integer, preset_version: Integer, ?request_options: request_options) -> Policy
     def upgrade: (String policy_id, revision: Integer, preset_version: Integer, ?request_options: request_options) -> Policy
     def set_automatic_updates: (String policy_id, enabled: bool, revision: Integer, preset_version: Integer, ?request_options: request_options) -> Policy
@@ -334,6 +336,7 @@ module CalmLens
   class ProjectSettings < Resource
     def get: (?request_options: request_options) -> ProjectSettingsResource
     def update: (?revision: Integer, settings: project_settings_input, ?search_indexing_budget_units: number, ?request_options: request_options) -> ProjectSettingsResource
+    def patch: (?revision: Integer, settings: project_settings_patch, ?search_indexing_budget_units: number, ?request_options: request_options) -> ProjectSettingsResource
   end
 
   class MetadataFields < Resource
@@ -358,12 +361,13 @@ module CalmLens
 
   class Events < Resource
     private def initialize: (untyped session, Assets assets) -> void
-    def list: (?cursor: String, ?page_size: Integer, ?types: Array[event_type], ?asset_id: String, ?request_options: request_options) -> EventPage
+    def list: (?cursor: String, ?page_size: Integer, ?types: Array[event_type], ?asset_id: String, ?since: Integer, ?request_options: request_options) -> EventPage
     # The asset an event is about, as it is now; nil for an event that isn't about an asset.
     def retrieve_asset: (Event | Hash[String, untyped] event, ?request_options: request_options?) -> Asset?
   end
 
   class CDN < Resource
+    private def initialize: (untyped session, String api_key) -> void
     # Every CDN resource beneath an asset URL.
     RESOURCES: Array[cdn_resource]
     # A signed asset URL's lifetime in seconds when `expires_in` is omitted.
@@ -551,6 +555,8 @@ module CalmLens
     def decide: (String asset_id, asset_moderation_decision decision) -> Asset
     # Finishes processing an asset as the moderation pipeline would, with `decision` or else `moderate`'s answer.
     def complete_processing: (String asset_id, ?(MockDecision::status | MockDecision)? decision) -> Asset
+    def self.sign_asset_url: (String api_key, Hash[Symbol, untyped] options, project_id: String, now: Integer, ?cdn_base_url: String) -> SignedAssetUrl
+    def receive_preset_upload: (String upload_preset_id, String content, name: String, ?content_type: String?, ?upload_token: String?, ?wait: bool) -> Asset
     def requests: () -> Array[Request]
     def clear_requests: () -> self
     def remaining_responses: () -> Integer
@@ -633,7 +639,8 @@ module CalmLens
     type region = moderation_region
     type regional_action = { "region" => region, "action" => "limit" | "age-restrict" | "block" }
     # One qualifying instance; set an action on every instance or on none.
-    type test_instance = { "category" => classification_category, ?"score" => number, ?"action" => action, "qualifiers" => Array[String] }
+    type test_instance = { "category" => classification_category, ?"score" => number, ?"action" => action, ?"qualifiers" => Array[String],
+                           ?"uncertain" => true }
     # `[left, top, width, height]`: Integers in basis points of the image, 0 to 10000, inside it.
     type detection_box = [Integer, Integer, Integer, Integer]
     # A person a test image reports, with an optional Integer confidence from 0 to 100.
@@ -644,7 +651,10 @@ module CalmLens
     type test_face = { "box" => detection_box, ?"confidence" => Integer, ?"age" => test_face_age }
     # The people and faces a test image reports: at most 32 of each, or `unavailable` to report the
     # feature as not evaluated.
-    type test_detections = { ?"people" => Array[test_person] | "unavailable", ?"faces" => Array[test_face] | "unavailable" }
+    # `links` is true for a test image holding the test links ({TEST_LINKS}), or `unavailable` to
+    # report link detection as not evaluated.
+    type test_detections = { ?"people" => Array[test_person] | "unavailable", ?"faces" => Array[test_face] | "unavailable",
+                             ?"links" => true | "unavailable" }
     # A scenario with String keys; Symbol and snake_case keys are accepted as a plain Hash.
     type scenario = { ?"regionalActions" => Array[regional_action], ?"unassessedCategories" => Array[classification_category],
                       "instances" => Array[test_instance], ?"detections" => test_detections }
@@ -669,12 +679,18 @@ module CalmLens
     # Why a qualifier is refused (the error's details['reason']): unknown, automatic and repeated.
     QUALIFIER_ERRORS: Hash[Symbol, String]
     # clean, limited, adult_image, adult_text, regional_delivery, germany, mixed, one_face, no_face,
-    # adult_face, minor_face and group (deeply frozen).
+    # adult_face, minor_face, group and link (deeply frozen).
     PRESETS: Hash[Symbol, scenario]
+    # The links a test image that declares `links` holds: `qrCode` and `text`, each a URL and a box.
+    TEST_LINKS: Hash[String, { "url" => String, "box" => detection_box }]
+    # Each signal's alias in a compact test code, with `clean` for no findings.
+    COMPACT_CODE_ALIASES: Hash[String, String]
+    COMPACT_CODE_LENGTH: Integer
 
     def self.for_signal: (signal signal, ?("text" | "image") kind) -> scenario
     def self.generate_text_code: (input input, String test_input_key) -> String
     def self.paint_image: (input input, String test_input_key) -> Image
     def self.generate_media_code: (media_signal signal, String test_input_key) -> String
+    def self.generate_compact_code: ("clean" | signal signal, String test_input_key) -> String
   end
 end

@@ -9,12 +9,17 @@ module CalmLens
     module Detections
       module_function
 
-      # The people and faces a test image reports, each a list of boxes or `unavailable`.
+      # The people and faces a test image reports, each a list of boxes or `unavailable`, and whether
+      # it holds the test links (`true`) or reports link detection as `unavailable`.
       def validate(value)
-        value = Scenario.fields(value, 'detections', %w[people faces], [])
+        value = Scenario.fields(value, 'detections', %w[people faces links], [])
         checked = {}
         checked['people'] = list(value['people'], 'people', %w[box confidence]) if value.key?('people')
         checked['faces'] = list(value['faces'], 'faces', %w[box confidence age]) if value.key?('faces')
+        if value.key?('links')
+          Scenario.check([true, 'unavailable'].include?(value['links']), "Detection links must be true or 'unavailable'")
+          checked['links'] = value['links']
+        end
         checked
       end
 

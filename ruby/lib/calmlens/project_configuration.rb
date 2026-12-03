@@ -70,6 +70,21 @@ module CalmLens
         build(ProjectSettingsResource, request('PUT', project('settings'), body: api, request_options: request))
       end
     end
+
+    # Changes some of the project's settings, as a JSON Merge Patch: the settings sent replace those
+    # stored, `nil` removes an optional one, and a list replaces the whole list. The rest are kept.
+    # @option options [Integer] :revision the revision you read
+    # @option options [Hash] :settings the settings to change
+    # @option options [Numeric] :search_indexing_budget_units needed when turning on
+    #   `aiMediaSearchEnabled`: the most indexing units you accept for existing media
+    # @return [ProjectSettingsResource] `project_id`, `revision` and `settings`.
+    def patch(**options)
+      call(options, __method__) do |api, request|
+        raise Internal.invalid('settings is required') unless api['settings'].is_a?(Hash)
+
+        build(ProjectSettingsResource, request('PATCH', project('settings'), body: api, request_options: request))
+      end
+    end
   end
 
   # The project's metadata fields, in display order. They share the project settings' `revision`;

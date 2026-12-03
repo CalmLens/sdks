@@ -18,6 +18,7 @@ import builtins
 import copy
 import dataclasses
 import hashlib
+import hmac
 import io
 import json
 import logging
@@ -39,11 +40,11 @@ from ._jurisdictions import EU_COUNTRIES, JURISDICTIONS
 from ._mock_classification import CATEGORIES, QUALIFIERS
 from ._mock_url_asset_types import MOCK_URL_EXTENSION_TYPES
 from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_TIMEOUT, DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_PART_SIZE_BYTES,
-                     DEFAULT_SIGNED_URL_EXPIRES_IN, DEFAULT_TIMEOUT, MAX_SIGNED_URL_EXPIRES_IN, USER_AGENT,
+                     DEFAULT_TIMEOUT, MAX_SIGNED_URL_EXPIRES_IN, USER_AGENT,
                      CalmLensServerClient, CDNResponse, _CDN_RESOURCE_PATHS,
                      _HEX_COLOUR, _UNSET, _check_transform_options, _invalid, _invalid_upload_mime_type,
                      _is_accepted_upload_mime_type, _json, _merge, _normalize_upload_mime_type,
-                     _sign_upload_token)
+                     _sign_asset_grant, _sign_upload_token)
 from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_INPUT_QUALIFIER_ERRORS, TEXT_TEST_SIGNALS,
                                   ClassificationTestSignal,
                                   PaintedTestImage, SignedTestAction, SignedTestDetectedFace,
@@ -51,22 +52,25 @@ from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_I
                                   SignedTestFaceAgePreset, SignedTestFaceAgeRange, SignedTestInput, SignedTestInstance,
                                   SignedTestRegion, SignedTestRegionalAction, SignedTestRegionalActionName,
                                   generate_media_test_code, generate_test_text_code, paint_test_image,
-                                  signal_test_input, allowed_test_input_qualifiers)
+                                  signal_test_input, allowed_test_input_qualifiers, generate_compact_test_code,
+                                  COMPACT_TEST_CODE_ALIASES, COMPACT_TEST_CODE_LENGTH, TEST_LINKS)
 from .errors import CalmLensError, _error
-from .types import IMAGE_TRANSFORM_COLOUR_KEYS, Asset, Event, EventSeverity, EventType, SignedUploadToken
+from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, CdnResource, CdnTransform, Event, EventSeverity, EventType,
+                    SignedAssetUrl, SignedUploadToken, ViewerClaims)
 
 __all__ = ["MockCalmLensServerClient", "MOCK_PROJECT_ID", "MockRequest", "MockOptions", "MockAssetOutcome",
            "MockDecision", "MockPendingReviewReason", "MockRegionalStatus", "MockModerationContent", "MockModerationInput", "MockModerationTrigger", "MockModerate",
            "MockApiKeyGrant", "MockFailure", "StoredContent", "MOCK_API_KEY_ID",
            "InMemoryMockDatabaseStorage", "InMemoryMockImageStorage", "create_mock_api_key", "default_moderate",
-           "mock_decision", "sign_upload_token",
+           "mock_decision", "sign_upload_token", "sign_asset_url",
            "ClassificationTestSignal", "SignedTestInput", "SignedTestInstance", "SignedTestAction",
            "SignedTestRegionalAction", "SignedTestRegion", "SignedTestRegionalActionName",
            "SignedTestDetections", "SignedTestDetectedPerson", "SignedTestDetectedFace", "SignedTestFaceAge",
            "SignedTestFaceAgePreset", "SignedTestFaceAgeRange", "TEST_INPUT_PRESETS",
            "TEST_INPUT_QUALIFIER_ERRORS", "allowed_test_input_qualifiers",
            "TEXT_TEST_SIGNALS", "MEDIA_TEST_SIGNALS", "generate_test_text_code",
-           "generate_media_test_code", "signal_test_input", "paint_test_image", "PaintedTestImage"]
+           "generate_media_test_code", "signal_test_input", "paint_test_image", "PaintedTestImage",
+           "generate_compact_test_code", "COMPACT_TEST_CODE_ALIASES", "COMPACT_TEST_CODE_LENGTH", "TEST_LINKS"]
 
 _MOCK_OPTIONS = {"database_storage", "image_storage", "create_id", "now", "moderate"}
 _MOCK_OUTCOMES = ("pending", "failed", "allowed", "limited", "age-restricted", "blocked", "purged")
@@ -344,10 +348,10 @@ def _to_decision(value: object) -> MockDecision:
 _MAX_UPLOAD_PARTS = 10_000
 # Like the API, a reply's context uses the latest earlier posts within these limits, reading at most
 # _CONTEXT_MAX_ITEM_CHARACTERS (Unicode code points) of each.
-_CONTEXT_USED_ITEMS = 5
-_CONTEXT_USED_CHARACTERS = 2_000
+_CONTEXT_USED_ITEMS = 10
+_CONTEXT_USED_CHARACTERS = 8_000
 _CONTEXT_MAX_ITEM_CHARACTERS = 2_000
-_INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision"}
+_INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision", "since", "waitTimeout"}
 _BOOL_QUERY = {"wait", "isFinal"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
@@ -381,6 +385,22 @@ def sign_upload_token(api_key: str, *, now: int, nonce: str,
     merged = _merge("uploadTokens.sign", upload_preset_id=upload_preset_id, external_id=external_id,
                     expires_in=expires_in)
     return _sign_upload_token(api_key, merged, now, nonce)
+
+
+def sign_asset_url(api_key: str, *, project_id: str, now: int, cdn_base_url: str = "https://cdn.calmlens.com/v1",
+                   asset_id: str = _UNSET, external_id: str = _UNSET, expires_in: int = _UNSET,
+                   resource: CdnResource = _UNSET, lens: str = _UNSET, transform: CdnTransform = _UNSET,
+                   viewer_claims: ViewerClaims = _UNSET) -> SignedAssetUrl:
+    """Sign an asset URL like ``client.cdn.sign_asset_url``, with the same validation, at a fixed
+    ``now`` (milliseconds since the epoch), so the URL is the same every time, for comparing with
+    known URLs in tests. ``project_id`` is the client's project; the other options are the same
+    keyword arguments as ``cdn.sign_asset_url``. It sends nothing."""
+    if isinstance(now, bool) or not isinstance(now, int):
+        raise _invalid("now must be an int")
+    client = CalmLensServerClient(api_key=api_key, project_id=project_id, cdn_base_url=cdn_base_url)
+    client._wall_clock_ms = lambda: now
+    return client.cdn.sign_asset_url(asset_id=asset_id, external_id=external_id, expires_in=expires_in,
+                                     resource=resource, lens=lens, transform=transform, viewer_claims=viewer_claims)
 
 
 def create_mock_api_key(grants: list[MockApiKeyGrant] | None = None) -> str:
@@ -779,7 +799,11 @@ _MAX_DECISION_NOTE_LENGTH = 1499
 #: The ID of every mock API key, as the ``id`` of the ``actor`` and ``decidedBy`` its requests
 #: record, where CalmLens gives your key's own ID.
 MOCK_API_KEY_ID = "key_mock0000000000000000"
-#: The actor of events and reviews the mock's API key causes.
+#: The name of every mock API key, as the ``name`` of the history entries its requests record.
+#: The reviewer name ``asset.review-completed`` and decision events give for a decision through
+#: the API; history entries name no API key.
+_API_KEY_REVIEWER_NAME = "An API key"
+#: The actor of events the mock's API key causes.
 _MOCK_API_KEY_ACTOR: dict[str, Any] = {"type": "api-key", "id": MOCK_API_KEY_ID}
 #: Hashes with a lower PDQ quality never match, and an asset records at most this many matches.
 _HASH_MATCH_MIN_QUALITY = 50
@@ -792,6 +816,12 @@ _HASH_BLOCK_MAX_DISTANCE = 16
 _MOCK_REVIEWER_ACTOR: dict[str, Any] = {"type": "user", "id": None}
 #: The actor of the events the pipeline's automated decisions cause.
 _AUTOMATED_ACTOR: dict[str, Any] = {"type": "automated", "id": None}
+#: The actors of history entries: automated moderation, the mock's API key and the ``decide`` hook's reviewer.
+_AUTOMATED_HISTORY_ACTOR: dict[str, Any] = {"type": "automated", "id": None, "name": None}
+_MOCK_API_KEY_HISTORY_ACTOR: dict[str, Any] = {"type": "api-key", "id": MOCK_API_KEY_ID, "name": None}
+_MOCK_REVIEWER_HISTORY_ACTOR: dict[str, Any] = {"type": "user", "id": None, "name": None}
+#: The most entries an asset's history keeps.
+_MAX_HISTORY_ENTRIES = 500
 #: An event type's shape (``resource.action``), as the mock checks ``types`` without the catalog.
 _EVENT_TYPE_PATTERN = re.compile(r"[a-z][a-z-]*\.[a-z][a-z-]*")
 #: Every API cursor list returns this many items unless ``pageSize`` says otherwise.
@@ -829,7 +859,7 @@ _OPERATIONS = frozenset({
     "policies.retrieveAssigned", "policies.assign", "lenses.list", "lenses.iterate", "lenses.create",
     "lenses.retrieve", "lenses.update", "lenses.delete", "ensureLens", "ensureLenses", "uploadPresets.list",
     "uploadPresets.iterate", "uploadPresets.ensure", "uploadPresets.delete", "projectSettings.get",
-    "projectSettings.update", "metadataFields.list", "metadataFields.ensure", "metadataFields.delete"})
+    "projectSettings.update", "projectSettings.patch", "metadataFields.list", "metadataFields.ensure", "metadataFields.delete"})
 
 
 #: The built-in presets the mock knows, by display name.
@@ -1111,31 +1141,36 @@ def _check_metadata(metadata: Any) -> None:
 
 #: The characters ``encodeURIComponent`` leaves as they are, besides letters and digits.
 _COMPONENT_SAFE = "~!*'()-._"
-_MOCK_GRANT_TEXT = re.compile(r"(.+)\.([01])\.(\d+)", re.S)
-_LOWER_HEX_PAIRS = re.compile(r"(?:[0-9a-f]{2})+")
+#: How far ahead of the mock's clock a signing clock may run, as the CDN allows.
+_GRANT_CLOCK_SKEW_MS = 60_000
+#: A key-signed grant's payload: ``k1.<key ID>.<expiry, base 36>.<flags>.<asset>``.
+_API_KEY_GRANT = re.compile(r"k1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?)\.(.+)", re.S)
 
 
-def _encode_mock_grant(asset_id: str, original: bool, expires_at: int) -> str:
-    """The mock's grant, the asset segment of a URL ``cdn.sign_asset_url`` signs: ``sig_`` and the
-    lowercase hex of the UTF-8 string ``{assetId}.{1|0}.{expiresAt}``, its asset, original access
-    and expiry. Every SDK's mock writes it the same way. It is readable, not signed, as the mock has
-    no secret to keep."""
-    return "sig_" + f"{asset_id}.{1 if original else 0}.{expires_at}".encode("utf-8").hex()
-
-
-def _decode_mock_grant(segment: str) -> tuple[str, bool, int] | None:
-    """A mock grant's asset ID, original access and expiry, or None for a segment the mock didn't sign."""
-    encoded = segment.removeprefix("sig_")
-    if not _LOWER_HEX_PAIRS.fullmatch(encoded):
-        return None
+def _read_asset_grant(api_key: str, project_id: str, segment: str
+                      ) -> tuple[dict[str, str], bool, int] | None:
+    """The asset, original access and expiry of a grant ``cdn.sign_asset_url`` signed with
+    ``api_key`` for ``project_id`` (``sig_…``), checked as the CDN checks it, or None for one this
+    key didn't sign: a grant naming another key, a changed one, or one outliving the longest a URL
+    may last."""
     try:
-        text = bytes.fromhex(encoded).decode("utf-8")
-    except UnicodeDecodeError:
+        signed = base64.urlsafe_b64decode(segment.removeprefix("sig_") + "=" * (-len(segment) % 4))
+        payload = signed[:-16].decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
         return None
-    match = _MOCK_GRANT_TEXT.fullmatch(text)
-    if match is None:
+    match = _API_KEY_GRANT.fullmatch(payload)
+    if match is None or len(signed) <= 16:
         return None
-    return match.group(1), match.group(2) == "1", int(match.group(3))
+    asset_text = match.group(4)
+    asset = ({"externalId": asset_text[4:]} if asset_text.startswith("ext:") and len(asset_text) > 4
+             else {"assetId": asset_text} if _ASSET_ID_PATTERN.fullmatch(asset_text) else None)
+    if asset is None:
+        return None
+    expires_at = int(match.group(2), 36) * 1000
+    expected = _sign_asset_grant(api_key, project_id, asset, match.group(3) == "o", expires_at)
+    if not hmac.compare_digest(expected, segment):
+        return None
+    return asset, match.group(3) == "o", expires_at
 
 
 _SELECTOR_LENS = re.compile(r"[a-z0-9-]{1,50}")
@@ -1298,6 +1333,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._policies: dict[str, dict[str, Any]] = {}
         self._project_policy_id: str | None = None
         self._upload_presets: dict[str, dict[str, Any]] = {}
+        # Nonces of the upload tokens ``receive_preset_upload`` has used.
+        self._used_upload_tokens: set[str] = set()
         self._settings_revision = 1
         self._project_settings_values: dict[str, Any] = {}
         self._metadata_field_list: list[dict[str, Any]] = []
@@ -1315,6 +1352,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._elapsed = 0.0
         self._sleep = self._advance
         self._clock = lambda: self._elapsed
+        # It signs asset URLs on its own clock, which its CDN checks them against.
+        self._wall_clock_ms = lambda: self.now()
 
     def _advance(self, seconds: float) -> None:
         with self._state_lock:
@@ -1469,6 +1508,80 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._moderate_stored(asset, "complete", None if decision is None else _to_decision(decision))
             return Asset(self._published(asset))
 
+    def receive_preset_upload(self, upload_preset_id: str, content: bytes | str, *, name: str,
+                              content_type: str | None = None, upload_token: str | None = None,
+                              wait: bool = True) -> Asset:
+        """Receive an upload through an upload preset as if a browser sent it, for testing what
+        your server does with uploads it never makes itself (its ``asset.*`` events, webhooks or
+        lookups). ``upload_token`` is a token from ``upload_tokens.sign``: like the API, a preset
+        with ``access: "token"`` needs one, each token uploads one asset, and the asset takes the
+        token's external ID. The preset's folder, visibility, processing options, accepted types and
+        size limit apply. It arrives as a file, as browsers send them: ``content`` as a string is a
+        ``text/plain`` file unless ``content_type`` says otherwise. ``wait=False`` queues it, as ``?wait=false`` does. Raises the API's errors,
+        such as ``upload-preset/token-required`` or ``upload-token/used``."""
+        if not isinstance(name, str) or not name:
+            raise _invalid("name is required")
+        data = content.encode("utf-8") if isinstance(content, str) else content
+        if not isinstance(data, bytes):
+            raise _invalid("content must be bytes or a string")
+        mime = content_type or ("text/plain" if isinstance(content, str) else "application/octet-stream")
+        with self._state_lock:
+            try:
+                return Asset(self._published(self._receive_preset_upload(
+                    upload_preset_id, data, name, mime, upload_token, wait)))
+            except _Failure as failure:
+                raise _error(failure.code, failure.message or failure.code, failure.details,
+                             status=failure.status) from None
+
+    def _receive_preset_upload(self, preset_id: str, content: bytes, name: str, mime: str,
+                               token: str | None, wait: bool) -> dict[str, Any]:
+        """Like the API's preset upload route: the preset, then the token, then the upload."""
+        preset = next((preset for preset in self._upload_presets.values() if preset["id"] == preset_id), None)
+        if preset is None:
+            raise _Failure(error_codes.UPLOAD_PRESET_NOT_FOUND)
+        if not preset["enabled"]:
+            raise _Failure(error_codes.UPLOAD_PRESET_DISABLED)
+        claims = self._read_upload_token(token, preset_id) if token is not None else None
+        if preset["access"] == "token" and claims is None:
+            raise _Failure(error_codes.UPLOAD_PRESET_TOKEN_REQUIRED)
+        options: dict[str, Any] = {"name": name, "uploadPresetId": preset_id}
+        if claims is not None and claims.get("x") is not None:
+            options["externalId"] = claims["x"]
+        # The upload form a browser sends: the options part, then the file.
+        boundary = f"calmlens-mock-{uuid.uuid4().hex}"
+        form = (f'--{boundary}\r\nContent-Disposition: form-data; name="options"\r\n'
+                f"Content-Type: application/json\r\n\r\n{_json(options)}\r\n--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="file"; filename="file"\r\n'
+                f"Content-Type: {mime}\r\n\r\n").encode("utf-8") + content + f"\r\n--{boundary}--\r\n".encode()
+        asset = self._create_asset("content", f"multipart/form-data; boundary={boundary}",
+                                   {"wait": wait, "contentType": mime}, {}, form, self.now())
+        if claims is not None:
+            # Like the API, a token is used once its upload is stored.
+            self._used_upload_tokens.add(claims["n"])
+        return asset
+
+    def _read_upload_token(self, token: str, preset_id: str) -> dict[str, Any]:
+        """An upload token's claims, checked as the API checks them: signed with the mock's key for
+        this preset, unexpired and unused."""
+        match = re.fullmatch(r"clut_([A-Za-z0-9_-]+)\.([0-9a-f]{64})", token)
+        if match is None:
+            raise _Failure(error_codes.UPLOAD_TOKEN_INVALID)
+        body, signature = match.groups()
+        secret = hashlib.sha256(self.api_key.encode("utf-8")).hexdigest().encode("ascii")
+        expected = hmac.new(secret, f"calmlens-upload-token:v1:{body}".encode("utf-8"), hashlib.sha256).hexdigest()
+        try:
+            claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+        except ValueError:
+            claims = None
+        if not hmac.compare_digest(signature, expected) or not isinstance(claims, dict) \
+                or claims.get("u") != preset_id:
+            raise _Failure(error_codes.UPLOAD_TOKEN_INVALID)
+        if not isinstance(claims.get("e"), int) or claims["e"] <= self.now():
+            raise _Failure(error_codes.UPLOAD_TOKEN_EXPIRED)
+        if claims.get("n") in self._used_upload_tokens:
+            raise _Failure(error_codes.UPLOAD_TOKEN_USED)
+        return claims
+
     def set_api_key_grants(self, grants: list[MockApiKeyGrant]) -> None:
         """Change the grants of the mock's API key, as editing the key in the portal would: later
         requests, such as ``cdn.serve``, use them. The key itself stays the same, so idempotency
@@ -1505,8 +1618,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def decide(self, asset_id: str, decision: Literal["allowed", "limited", "age-restricted", "blocked", "purged"]) -> Asset:
         """Apply a reviewer's decision to a stored asset, as the portal or API would: the
         moderation status changes (``purged`` also removes the content, with reason
-        ``requested`` and an ``asset.content-removed`` event), the review joins
-        ``manualReviews``, a ``pendingReview`` is settled, and an ``asset.<decision>`` event whose
+        ``requested`` and an ``asset.content-removed`` event), a ``decided`` entry joins
+        ``classification.moderation.history``, a ``pendingReview`` is settled, and an ``asset.<decision>`` event whose
         ``actor`` is a ``user`` joins the events feed. Raises ``asset/not-found`` for an unknown asset."""
         if decision not in _REVIEW_DECISIONS:
             raise _invalid(f"Unknown review decision {decision!r}")
@@ -1537,23 +1650,34 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if _is_asset(value):
                 value["sequence"] = self._asset_event_sequences.get(value["id"], 0)
 
-    def _record_decision(self, record: dict[str, Any], decision: str, note: str | None, by_api_key: bool) -> None:
-        """Apply a reviewer's decision like ``decideAssetManually`` in the API: the status, the
-        review, then (for ``purged``) the content removal and its event, then ``asset.<decision>``.
-        Either way the review is the mock API key's (``MOCK_API_KEY_ID``); the event's actor is the API
-        key for a decision through the API and a reviewer for the test hook's."""
+    def _record_decision(self, record: dict[str, Any], decision: str, note: str | None, by_api_key: bool,
+                         categories: list[str] | None = None) -> None:
+        """Apply a reviewer's decision like ``decideAssetManually`` in the API: the status and a
+        ``decided`` history entry, then (for ``purged``) the content removal, its history entry and
+        its event, then ``asset.<decision>``. A decision through the API is the API key's and
+        settles a waiting review, sending ``asset.review-completed``; the test hook's is a
+        reviewer's."""
+        moderation = record["classification"]["moderation"]
+        previous = moderation["decision"]
+        waiting = self._pending_review_of(record) if by_api_key else None
         self._apply_outcome(record, decision, "requested")
         now = self.now()
-        # Like the API: the human review queue's decision settles its review, and so does the app's own
-        # decision through the API.
-        record["classification"]["moderation"]["pendingReview"] = None
-        review: dict[str, Any] = {"id": self.create_id("rev"), "decision": decision, "note": note,
-                                  "decidedBy": copy.deepcopy(_MOCK_API_KEY_ACTOR), "reviewedAt": now,
-                                  "applied": True}
-        # A decision through the API is the API key's; the test hook's is a reviewer's.
+        # Allowing records no categories.
+        categories = [] if decision == "allowed" else list(dict.fromkeys(categories or []))
         actor = _MOCK_API_KEY_ACTOR if by_api_key else _MOCK_REVIEWER_ACTOR
-        record["classification"]["moderation"].setdefault("manualReviews", []).append(review)
+        history_actor = _MOCK_API_KEY_HISTORY_ACTOR if by_api_key else _MOCK_REVIEWER_HISTORY_ACTOR
+        # Like the API: the human review queue's decision settles its review, and so does the app's
+        # own decision through the API.
+        moderation["pendingReview"] = None
+        if not by_api_key:
+            self._pending_reviews.pop(record["id"], None)
+        self._append_history(record, {
+            "type": "decided", "at": now, "actor": dict(history_actor), "decision": decision,
+            "previousDecision": previous, "applied": True, "note": note, "categories": categories,
+            "reviewId": waiting["id"] if waiting else None, "appealId": None})
         if decision == "purged":
+            self._append_history(record, {"type": "content-removed", "at": now, "actor": dict(history_actor),
+                                          "reason": "policy"})
             self._lifecycle_event("asset.content-removed", record, actor=actor)
         # Like the event catalog: only allowing and limiting are low severity.
         self.enqueue_event("asset." + decision, asset_id=record["id"], actor=actor,
@@ -1562,7 +1686,22 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                {"key": "asset-type", "value": record["type"]},
                                {"key": "asset-name", "value": record["name"],
                                 "url": f"https://calmlens.com/go/asset/{record['id']}"},
+                               *([{"key": "reviewer-name", "value": _API_KEY_REVIEWER_NAME}] if by_api_key else []),
+                               *([{"key": "reviewer-categories", "value": categories}] if categories else []),
                                {"key": "note", "value": note}]))
+        if waiting is not None:
+            self._review_completed(record, waiting, decision, True, categories, note)
+
+    def _review_completed(self, record: dict[str, Any], review: dict[str, Any], decision: str, applied: bool,
+                          categories: list[str], note: str | None) -> None:
+        """Settle the waiting review like the API, with ``asset.review-completed``."""
+        self._pending_reviews.pop(record["id"], None)
+        self.enqueue_event("asset.review-completed", asset_id=record["id"], facts=[
+            _asset_name_fact(record), {"key": "asset-type", "value": record["type"]},
+            {"key": "review-id", "value": review["id"]}, {"key": "decision", "value": decision},
+            {"key": "applied-to-asset", "value": applied}, {"key": "reviewer-name", "value": _API_KEY_REVIEWER_NAME},
+            *([{"key": "reviewer-categories", "value": categories}] if categories else []),
+            {"key": "note", "value": note}])
 
     def _decide_request(self, asset: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
         """``POST /assets/:id/decision`` as the API validates and applies it. An asset still
@@ -1578,6 +1717,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _invalid_field("validation/too-small", "note")
         if len(note) > _MAX_DECISION_NOTE_LENGTH:
             raise _invalid_field("validation/too-big", "note")
+        categories = body.get("categories")
+        if categories is not None:
+            if not isinstance(categories, list) or len(categories) > len(CATEGORIES):
+                raise _invalid_field("validation/invalid-type" if not isinstance(categories, list)
+                                     else "validation/too-big", "categories")
+            for index, category in enumerate(categories):
+                if category not in CATEGORIES:
+                    raise _invalid_field("validation/invalid-value", f"categories.{index}")
+            if len(set(categories)) != len(categories):
+                raise _invalid_field("custom", "categories")
         if decision == "purged" and body.get("confirmPurge") is not True:
             raise _invalid_field("validation/invalid-value", "confirmPurge")
         if asset["upload"]["status"] == "uploading" or asset["classification"]["status"] == "processing":
@@ -1587,14 +1736,21 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.ASSET_DECISION_NOT_ALLOWED)
         if status == decision:
             # Like the API: agreeing with the decision a queued review waits on settles the review,
-            # leaving the decision as it is.
-            if asset["classification"]["moderation"].get("pendingReview") is None:
+            # recorded in the history with its note, leaving the decision as it is.
+            waiting = self._pending_review_of(asset)
+            if waiting is None:
                 raise _Failure(error_codes.ASSET_DECISION_UNCHANGED)
+            recorded = [] if decision == "allowed" else list(dict.fromkeys(categories or []))
             asset["classification"]["moderation"]["pendingReview"] = None
+            self._append_history(asset, {
+                "type": "decided", "at": self.now(), "actor": dict(_MOCK_API_KEY_HISTORY_ACTOR),
+                "decision": decision, "previousDecision": decision, "applied": False, "note": note,
+                "categories": recorded, "reviewId": waiting["id"], "appealId": None})
+            self._review_completed(asset, waiting, decision, False, recorded, note)
             return asset
         if status == "purged" and decision != "blocked":
             raise _Failure(error_codes.ASSET_CONTENT_PURGED)
-        self._record_decision(asset, decision, note, True)
+        self._record_decision(asset, decision, note, True, categories)
         return asset
 
     def _find_by_external_id(self, external_id: str) -> dict[str, Any]:
@@ -1620,6 +1776,21 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _invalid_field("validation/too-big", "note")
         return note
 
+    @staticmethod
+    def _reporter_id(body: Mapping[str, Any]) -> str | None:
+        """A report's ``reporterId`` as the API's schema reads it: trimmed, 1 to 256 characters."""
+        if "reporterId" not in body:
+            return None
+        reporter = body["reporterId"]
+        if not isinstance(reporter, str):
+            raise _invalid_field("validation/invalid-type", "reporterId")
+        reporter = reporter.strip()
+        if not reporter:
+            raise _invalid_field("validation/too-small", "reporterId")
+        if len(reporter) > 256:
+            raise _invalid_field("validation/too-big", "reporterId")
+        return reporter
+
     def _pending_review_of(self, asset: Mapping[str, Any]) -> dict[str, Any] | None:
         """The review the queue holds for an asset, or ``None`` when none is waiting. A review a
         decision left waiting (``pendingReview``) gets its ID the first time it is read."""
@@ -1634,13 +1805,15 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._pending_reviews[asset["id"]] = review
         return review
 
-    def _request_review(self, asset: dict[str, Any], note: str | None, now: int) -> _Answer:
+    def _request_review(self, asset: dict[str, Any], note: str | None, reporter_id: str | None,
+                        now: int) -> _Answer:
         """``POST /assets/:assetId/review-requests``, like the API: a held asset is ``asset/held``; a
         child asset, an asset not yet decided, and a purged one or one whose content is gone are
-        ``asset/not-reviewable`` with that ``reason``. A review already waiting is returned
-        unchanged with 200; otherwise a ``reported`` review joins the queue with 201, the asset's
-        ``pendingReview`` is set and ``asset.review-requested`` is recorded with the API key as its
-        actor."""
+        ``asset/not-reviewable`` with that ``reason``. Every report records a ``reported`` history
+        entry and ``asset.reported``. A review already waiting is returned with 200 and this
+        report's note; otherwise a ``reported`` review joins the queue with 201, the asset's
+        ``pendingReview`` is set, and a ``review-requested`` entry and ``asset.review-requested``
+        are recorded, all with the API key as their actor."""
         if asset["content"].get("safetyHold"):
             raise _Failure(error_codes.ASSET_HELD, details={"hold": "safety"})
         decision = asset["classification"]["moderation"].get("decision")
@@ -1652,20 +1825,26 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if reason is not None:
             raise _Failure(error_codes.ASSET_NOT_REVIEWABLE, details={"reason": reason})
         waiting = self._pending_review_of(asset)
+        review = waiting or {"id": self.create_id("rev"), "assetId": asset["id"], "reason": "reported",
+                             "status": "pending", "note": note, "createdAt": now}
+        self._append_history(asset, {"type": "reported", "at": now, "actor": dict(_MOCK_API_KEY_HISTORY_ACTOR),
+                                     "reviewId": review["id"], "note": note, "reporterId": reporter_id})
+        self.enqueue_event("asset.reported", asset_id=asset["id"], facts=[
+            _asset_name_fact(asset), {"key": "asset-type", "value": asset["type"]},
+            {"key": "review-id", "value": review["id"]}, {"key": "note", "value": note},
+            {"key": "reporter-id", "value": reporter_id}])
         if waiting is not None:
-            return _Answer(200, waiting)
-        review = {"id": self.create_id("rev"), "assetId": asset["id"], "reason": "reported", "status": "pending",
-                  "note": note, "createdAt": now}
+            return _Answer(200, {**waiting, "note": note})
         self._pending_reviews[asset["id"]] = review
         asset["classification"]["moderation"]["pendingReview"] = {
             "requestedAt": now, "reason": "reported", "uncertainCategories": []}
-        facts: list[dict[str, Any]] = [
+        self._append_history(asset, {"type": "review-requested", "at": now,
+                                     "actor": dict(_MOCK_API_KEY_HISTORY_ACTOR), "reviewId": review["id"],
+                                     "reason": "reported", "uncertainCategories": []})
+        self.enqueue_event("asset.review-requested", asset_id=asset["id"], facts=[
             _asset_name_fact(asset), {"key": "asset-type", "value": asset["type"]},
             {"key": "review-id", "value": review["id"]}, {"key": "automated-status", "value": decision},
-            {"key": "review-reason", "value": "reported"}, {"key": "uncertain-categories", "value": []}]
-        if note is not None:
-            facts.append({"key": "note", "value": note})
-        self.enqueue_event("asset.review-requested", asset_id=asset["id"], facts=facts)
+            {"key": "review-reason", "value": "reported"}, {"key": "uncertain-categories", "value": []}])
         return _Answer(201, review)
 
     def _lifecycle_event(self, type: str, asset: Mapping[str, Any], *, batch_id: str | None = None,
@@ -1729,13 +1908,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if route == "upload-presets":
                 return ["uploadPresets.list", "uploadPresets.iterate"] if method == "GET" else ["uploadPresets.ensure"]
             if route == "settings":
-                return ["projectSettings.get"] if method == "GET" else ["projectSettings.update"]
+                return {"GET": ["projectSettings.get"], "PATCH": ["projectSettings.patch"]}.get(method, ["projectSettings.update"])
             if route == "metadata-fields":
                 return ["metadataFields.list"] if method == "GET" else ["metadataFields.ensure"]
             if len(parts) == 4 and parts[2] == "metadata-fields":
                 return ["metadataFields.delete"]
-            if route == "signed-asset-urls":
-                return ["cdn.signAssetUrl"]
             if route in ("assets/search", "assets/batch"):
                 return ["assets." + parts[3]]
             if len(parts) == 5 and parts[2] == "assets" and parts[3] == "by-external-id":
@@ -2017,8 +2194,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
             policy = self._find_policy(str(body.get("policyId")))
             self._project_policy_id = policy["id"]
             return self._policy_view(policy)
-        if resource == "signed-asset-urls" and method == "POST":
-            return self._sign_asset_url(body, now)
         if resource == "hash-lists":
             if method == "GET":
                 lists = [h for h in self.database_storage.hash_lists.values()
@@ -2037,47 +2212,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if not suffix and method == "GET":
             return self._page(self._project_assets(), query, [self.project_id, query.get("filter")])
         return self._create_asset(upload, content_type, query, body, raw, now)
-
-    def _sign_asset_url(self, body: dict[str, Any], now: int) -> dict[str, Any]:
-        """Like the API (``POST /projects/:projectId/signed-asset-urls``): a grant to one asset, by ID
-        or external ID, until it expires, ending in the resource it was signed for and serving the
-        original only when signed for it. The mock's grant is
-        readable (see ``_encode_mock_grant``), unlike the CDN's, and only the mock's CDN accepts it."""
-        # Like the API's schema, it takes only these fields, and none of them takes null.
-        fields = ("assetId", "externalId", "expiresIn", "resource")
-        unknown = next((key for key in body if key not in fields), None)
-        if unknown is not None:
-            raise _invalid_field("validation/unknown-field", unknown)
-        for key in fields:
-            if key in body and body[key] is None:
-                raise _invalid_field("validation/invalid-type", key)
-        if ("assetId" in body) == ("externalId" in body):
-            raise _Failure(error_codes.INVALID_REQUEST, "Send either assetId or externalId", details={
-                "issues": [{"path": "", "message": "Send either assetId or externalId", "code": "custom"}]})
-        expires_in = body.get("expiresIn", DEFAULT_SIGNED_URL_EXPIRES_IN)
-        if isinstance(expires_in, bool) or not isinstance(expires_in, (int, float)) \
-                or not float(expires_in).is_integer():
-            raise _invalid_field("validation/invalid-type", "expiresIn")
-        if expires_in < 1:
-            raise _invalid_field("validation/too-small", "expiresIn")
-        if expires_in > MAX_SIGNED_URL_EXPIRES_IN:
-            raise _invalid_field("validation/too-big", "expiresIn")
-        resource = body.get("resource")
-        if resource is not None and resource not in _CDN_RESOURCE_PATHS:
-            raise _invalid_field("validation/invalid-value", "resource")
-        if "externalId" in body:
-            asset = next((a for a in self._project_assets() if a.get("externalId") == body["externalId"]), None)
-            if asset is None:
-                raise _Failure(error_codes.ASSET_NOT_FOUND)
-        else:
-            asset = self._asset(str(body["assetId"]))
-        if asset["content"].get("safetyHold"):
-            raise _Failure(error_codes.ASSET_HELD)
-        expires_at = now + int(expires_in) * 1000
-        grant = _encode_mock_grant(asset["id"], resource == "original", expires_at)
-        path = f"/{_CDN_RESOURCE_PATHS[resource]}" if resource is not None else ""
-        return {"url": f"{self.cdn_base_url}/assets/{quote(self.project_id or '', safe=_COMPONENT_SAFE)}/{grant}{path}",
-                "expiresAt": expires_at}
 
     def _folders_list(self, query: dict[str, Any]) -> dict[str, Any]:
         """Like the API: one keyset page of a parent's child folders, optionally matching ``search``,
@@ -2197,7 +2331,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "externalId": external_id, "externalUrl": options.get("url", options.get("externalUrl")), "type": kind,
             "metadata": options.get("metadata") or [], "authorId": options.get("authorId"),
             # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
-            "context": {"items": context_items} if context_items else None,
+            "context": context_items,
             "tags": options.get("tags") or [],
             "visibility": options.get("visibility") or "private",
             "content": {"status": "stored" if keep else "temporary", "removalReason": None, "updatedAt": now,
@@ -2214,7 +2348,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                # The mock never reads test inputs.
                                "completedAt": None, "progress": None, "testInput": False,
                                # Like the API, every moderation field is null until moderation decides.
-                               "moderation": {"decision": None, "manualReviews": [], "automatedStatus": None,
+                               "moderation": {"decision": None, "history": [], "automatedStatus": None,
                                               "policy": None, "pendingReview": None, "source": None, "rule": None, "explanationComplete": None,
                                               "categories": None, "flaggedCategories": [], "regions": [],
                                               "raw": None, "timeline": None},
@@ -2344,22 +2478,31 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 {key: value for key, value in face.items() if ages or key != "ageRange"}
                 for face in copy.deepcopy(decision._faces or [])]}
 
-    def _select_context(self, items: list[Any]) -> list[dict[str, Any]]:
+    def _select_context(self, items: list[Any]) -> dict[str, Any] | None:
         """Like the API, a reply's context references the project's own assets, each read for its
         text: a text asset's own text or the text found in it. Only the references CalmLens uses are
-        kept: the most recent ones, newest first, while at most 5 posts and 2,000 characters allow,
-        returned oldest first. The newest is always kept."""
+        kept: the most recent ones, newest first, while at most 10 posts and 8,000 characters allow,
+        returned oldest first. The newest is always kept. A reference to an asset the project
+        doesn't have counts for nothing and is listed in ``missingItems``; one to an asset whose
+        content isn't retained is refused with ``context/content-not-retained``. ``None`` when
+        nothing was sent, or nothing sent counts."""
         # Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
         for index, item in enumerate(items):
             asset_id = item.get("assetId") if isinstance(item, Mapping) else None
             if not isinstance(asset_id, str) or not _ASSET_ID_PATTERN.fullmatch(asset_id):
                 raise _invalid_field("validation/invalid-format", f"context.items.{index}.assetId")
         posts = []
+        missing: list[dict[str, Any]] = []
         for item in items:
-            asset_id = item.get("assetId") if isinstance(item, Mapping) else None
-            asset = self.database_storage.assets.get(asset_id) if isinstance(asset_id, str) else None
+            asset_id = item["assetId"]
+            asset = self.database_storage.assets.get(asset_id)
             if not asset or asset["projectId"] != self.project_id:
-                raise _Failure(error_codes.CONTEXT_ASSET_NOT_FOUND, details={"assetId": asset_id})
+                missing.append({"assetId": asset_id})
+                continue
+            content = asset["content"]
+            if content["status"] == "temporary" or (content["status"] == "removed"
+                                                    and content.get("removalReason") == "retention"):
+                raise _Failure(error_codes.CONTEXT_CONTENT_NOT_RETAINED, details={"assetId": asset_id})
             posts.append(({"assetId": asset_id}, self._context_text(asset)))
         selected: list[dict[str, Any]] = []
         characters = 0
@@ -2368,7 +2511,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 break
             selected.insert(0, item)
             characters += len(text)
-        return selected
+        if not selected and not missing:
+            return None
+        return {"items": selected, **({"missingItems": missing} if missing else {})}
 
     def _context_text(self, asset: Mapping[str, Any]) -> str:
         """An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone."""
@@ -2510,9 +2655,41 @@ class MockCalmLensServerClient(CalmLensServerClient):
             asset["context"] = None
         asset["classification"].update(status=status, updatedAt=now, completedAt=now if decided else None,
                                        failureReason="processing-error" if outcome == "failed" else None)
-        asset["classification"]["moderation"].update(decision=outcome if decided else None, **(report or {}))
+        moderation = asset["classification"]["moderation"]
+        moderation.update(decision=outcome if decided else None, **(report or {}))
+        if report is not None:
+            self._record_automated(asset, report, now)
         asset["upload"].update(status="completed", updatedAt=now)
         asset["updatedAt"] = now
+
+    def _record_automated(self, asset: dict[str, Any], report: Mapping[str, Any], now: int) -> None:
+        """Like the API, the history's first entry is the asset's one automated decision (a retry
+        replaces it), and a decision left waiting for review records the queue entry after it."""
+        history = [entry for entry in asset["classification"]["moderation"]["history"]
+                   if entry["type"] != "moderated"]
+        entries = [{"type": "moderated", "at": now, "actor": dict(_AUTOMATED_HISTORY_ACTOR),
+                    "decision": report["automatedStatus"], "source": report.get("source"),
+                    "categories": list(report.get("flaggedCategories") or [])}]
+        pending = report.get("pendingReview")
+        if pending:
+            review = {"id": self.create_id("rev"), "assetId": asset["id"], "reason": pending["reason"],
+                      "status": "pending", "note": None, "createdAt": pending["requestedAt"]}
+            self._pending_reviews[asset["id"]] = review
+            entries.append({"type": "review-requested", "at": pending["requestedAt"],
+                            "actor": dict(_AUTOMATED_HISTORY_ACTOR), "reviewId": review["id"],
+                            "reason": pending["reason"],
+                            "uncertainCategories": list(pending["uncertainCategories"])})
+        # The queue entry follows the decision it waits on, whenever the review was requested.
+        keyed = [(entry["at"], entry) for entry in history] + [(now, entry) for entry in entries]
+        asset["classification"]["moderation"]["history"] = [entry for _, entry in sorted(keyed, key=lambda pair: pair[0])]
+
+    def _append_history(self, asset: dict[str, Any], *entries: dict[str, Any]) -> None:
+        """Add entries to the asset's history, like the API: at most 500, where reports and queue
+        entries stop once it is full and decisions and content removals are always added."""
+        history = asset["classification"]["moderation"]["history"]
+        for entry in entries:
+            if entry["type"] in ("decided", "content-removed") or len(history) < _MAX_HISTORY_ENTRIES:
+                history.append(entry)
 
     def _upload_part(self, asset: dict[str, Any], query: dict[str, Any], raw: bytes | None, now: int) -> None:
         # In the API's order: the upload must be open, parts arrive in order, image totals and the
@@ -2560,6 +2737,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if "name" in body and body["name"] is None:
                 raise _invalid_field("validation/invalid-type", "name")
         note = self._review_note(body) if suffix == "review-requests" else None
+        reporter_id = self._reporter_id(body) if suffix == "review-requests" else None
         asset = self._asset(identifier)
         if method == "DELETE":
             if suffix == "content":
@@ -2574,7 +2752,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if suffix == "children":
                 return self._page([a for a in self._project_assets() if a.get("parentId") == identifier], query,
                                   identifier)
-            return asset
+            return self._wait_for_decision(asset, query)
         if suffix == "retry":
             if asset["classification"]["status"] != "failed" or \
                     asset["classification"]["moderation"]["decision"] != None:
@@ -2589,7 +2767,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if suffix == "decision":
             return self._decide_request(asset, body)
         if suffix == "review-requests":
-            return self._request_review(asset, note, now)
+            return self._request_review(asset, note, reporter_id, now)
         if suffix == "move":
             if body["folderId"]:
                 self._folder(body["folderId"])
@@ -3042,6 +3220,26 @@ class MockCalmLensServerClient(CalmLensServerClient):
         changes = {key: value for key, value in body.items() if key != "identifier"}
         return copy.deepcopy(self._save_lens({**lens, **changes}, self.now()))
 
+    def _wait_for_decision(self, asset: dict[str, Any], query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /assets/:assetId`` with ``waitFor=decision``: the API holds the answer until the
+        decision is made or ``waitTimeout`` (1 to 30 seconds, default 30) passes. The mock decides
+        nothing while it waits, so an unsettled asset advances the client's clock by the wait, takes
+        no real time, and is returned as it is."""
+        wait_for = query.get("waitFor")
+        if wait_for is not None and wait_for != "decision":
+            raise _invalid_field("validation/invalid-value", "waitFor")
+        wait = query.get("waitTimeout", 30)
+        if "waitTimeout" in query:
+            if isinstance(wait, bool) or not isinstance(wait, int):
+                raise _invalid_field("validation/invalid-type", "waitTimeout")
+            if wait < 1:
+                raise _invalid_field("validation/too-small", "waitTimeout")
+            if wait > 30:
+                raise _invalid_field("validation/too-big", "waitTimeout")
+        if wait_for is not None and asset["classification"]["status"] not in ("completed", "failed"):
+            self._advance(wait)
+        return asset
+
     def _events(self, query: dict[str, Any]) -> dict[str, Any]:
         # Cursors are positions in the feed (``mock_<n>~<filters>``), so events added later reach
         # cursors taken before them. Like the API, ``nextCursor`` is never null and a cursor belongs
@@ -3065,12 +3263,24 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
         events = [e for e in self.database_storage.events if e["projectId"] == self.project_id]
         cursor = query.get("cursor")
-        if not cursor:
+        since = query.get("since")
+        if since is not None and (isinstance(since, bool) or not isinstance(since, int)):
+            raise _invalid_field("validation/invalid-type", "since")
+        if since is not None and since < 0:
+            raise _invalid_field("validation/too-small", "since")
+        if since is not None and cursor:
+            raise _invalid_field("custom", "since")
+        if since is not None:
+            # Like the API: from the first event created at ``since`` or later, oldest first.
+            following = next((index for index, event in enumerate(events) if event["createdAt"] >= since),
+                             len(events))
+        elif not cursor:
             return {"items": [], "nextCursor": f"mock_{len(events)}~{filters}", "hasMore": False, "excludedTypes": []}
-        found = re.fullmatch(r"mock_([0-9]+)~(.*)", str(cursor))
-        if not found or found.group(2) != filters or int(found.group(1)) > len(events):
-            raise _Failure(error_codes.INVALID_CURSOR)
-        following = int(found.group(1))
+        else:
+            found = re.fullmatch(r"mock_([0-9]+)~(.*)", str(cursor))
+            if not found or found.group(2) != filters or int(found.group(1)) > len(events):
+                raise _Failure(error_codes.INVALID_CURSOR)
+            following = int(found.group(1))
         page: list[Any] = []
         while following < len(events) and len(page) < size:
             event = events[following]
@@ -3202,16 +3412,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return next((a for a in self._project_assets() if match(a)), None)
             # Like the CDN (CdnUtils.ts), the asset is ``ext:`` and its URL-encoded external ID, a
             # grant (``sig_…``) or its ID.
-            grant: tuple[str, bool, int] | None = None
+            grant: tuple[dict[str, str], bool, int] | None = None
             if segment.startswith("sig_"):
-                grant = _decode_mock_grant(segment)
-                if grant is None:
+                grant = _read_asset_grant(self.api_key, project, segment) if project == self.project_id else None
+                if grant is None or grant[2] > self.now() + MAX_SIGNED_URL_EXPIRES_IN * 1000 + _GRANT_CLOCK_SKEW_MS:
                     return self._failure_response(_Failure(
                         error_codes.SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", 403))
                 if grant[2] <= self.now():
                     return self._failure_response(_Failure(error_codes.SIGNED_URL_EXPIRED, "The signed URL has expired", 403))
                 granted = grant[0]
-                asset = find(lambda a: a["id"] == granted)
+                asset = find(lambda a: a["id"] == granted["assetId"] if "assetId" in granted
+                             else a.get("externalId") == granted["externalId"])
             elif segment.startswith("ext:"):
                 try:
                     external_id = _decode_selector_text(segment.removeprefix("ext:"))
@@ -3223,6 +3434,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 asset = find(lambda a: a["id"] == identifier)
             if asset is None:
                 return self._failure_response(_Failure(error_codes.ASSET_NOT_FOUND, "Asset not found", 404))
+            # Like the CDN, a grant works only while its key may share the asset's folder.
+            if grant is not None and not self._permits("assets:share", asset.get("folderId")):
+                return self._failure_response(_Failure(
+                    error_codes.SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", 403))
             if resource == "original" and grant is not None and not grant[1]:
                 return self._failure_response(_Failure(
                     error_codes.SIGNED_URL_ORIGINAL_NOT_GRANTED, "This signed asset URL doesn't grant the original file", 403))
@@ -3413,9 +3628,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
                              body=b"" if method == "HEAD" else content)
 
     def _can_download(self, folder_id: str | None) -> bool:
+        return self._permits("assets:download", folder_id)
+
+    def _permits(self, action: str, folder_id: str | None) -> bool:
+        """Whether the mock API key's grants give ``action`` for ``folder_id``."""
         try:
             for grant in self._grants:
-                if "assets:download" not in grant["actions"]:
+                if action not in grant["actions"]:
                     continue
                 if grant["folderId"] is None:
                     return True

@@ -49,13 +49,15 @@ module CalmLens
       call(options, __method__) { |api, request| build(Policy, request('POST', '/policies', body: api, request_options: request)) }
     end
 
-    # Changes the name, description or settings (complete, defining every category); later
-    # moderation uses them. Saving a `live` policy pins it.
+    # Changes the name, description or settings; later moderation uses them. Saving a `live`
+    # policy pins it. `settings` is a JSON Merge Patch of the stored settings: the members sent
+    # replace those stored, `nil` removes an optional one, and a list (allowances, restrictions)
+    # replaces the whole list. The patched settings are checked whole.
     # @param policy_id [String]
     # @option options [Integer] :revision the policy's current revision
     # @option options [String] :name
     # @option options [String] :description
-    # @option options [Hash] :settings
+    # @option options [Hash] :settings the settings to change
     # @return [Policy]
     def update(policy_id, **options)
       call(with_ids(options, policy_id: policy_id), __method__) do |api, request|

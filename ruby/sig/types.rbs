@@ -97,7 +97,7 @@ module CalmLens
   # a child asset with its own result (`assets.list_children`).
   type feature_not_evaluated_reason = not_evaluated_reason | "in-children"
   type classification_category = "sexual" | "violence" | "self-harm" | "harassment" | "hate" | "criminal-activity"
-                                | "personal-information" | "profanity"
+                                | "personal-information" | "profanity" | "spam"
 
   # One qualifier's result, the values of qualifiers.rbs's qualifier_results (written by
   # packages/sdk-contract/generate.ts). Results read them as {QualifierResult} models.
@@ -333,9 +333,31 @@ module CalmLens
       hate: category_policy_settings_input,
       :"criminal-activity" => category_policy_settings_input,
       :"personal-information" => category_policy_settings_input,
-      profanity: category_policy_settings_input
+      profanity: category_policy_settings_input,
+      spam: category_policy_settings_input
     }
   }
+  # A JSON Merge Patch of a policy's settings, as {Policies#update} takes it: members left out are
+  # unchanged and a list replaces the whole list. The patched settings are checked whole.
+  type category_policy_settings_patch = {
+    ?action: flagged_content_action?,
+    ?allowances: Array[policy_rule_input]?,
+    ?restrictions: Array[policy_rule_input]?
+  }
+  type policy_settings_patch = {
+    ?category_settings: {
+      ?sexual: category_policy_settings_patch?,
+      ?violence: category_policy_settings_patch?,
+      ?:"self-harm" => category_policy_settings_patch?,
+      ?harassment: category_policy_settings_patch?,
+      ?hate: category_policy_settings_patch?,
+      ?:"criminal-activity" => category_policy_settings_patch?,
+      ?:"personal-information" => category_policy_settings_patch?,
+      ?profanity: category_policy_settings_patch?,
+      ?spam: category_policy_settings_patch?
+    }?
+  }
+
 
   # One preset's whole definition, by `key`; fields left out take their defaults. Send the `revision`
   # you read (0 for a preset that must not exist yet) to refuse a change made since.
@@ -370,6 +392,23 @@ module CalmLens
       ?uncertainty_margin_percent: number,
       ?review_missing_evidence: bool
     }
+  }
+  # A JSON Merge Patch of the project's settings, as {ProjectSettings#patch} takes it: settings left
+  # out are unchanged, nil returns one to its default and a list replaces the whole list.
+  type project_settings_patch = {
+    ?opt_out_jurisdictions: Array[opt_out_jurisdiction]?,
+    ?retain_content: bool?,
+    ?block_unmoderated_assets: bool?,
+    ?store_sensitive_metadata: bool?,
+    ?streaming_enabled: bool?,
+    ?ai_media_search_enabled: bool?,
+    ?remote_url_rule: { ?mode: ("allow" | "deny")?, ?domains: Array[String]? }?,
+    ?human_review: {
+      ?allowed_sample_percent: number?,
+      ?restricted_sample_percent: number?,
+      ?uncertainty_margin_percent: number?,
+      ?review_missing_evidence: bool?
+    }?
   }
   type metadata_field_input = {
     id: String,

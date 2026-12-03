@@ -34,12 +34,14 @@ __all__ = [
     "AssetBatchOperation", "BatchAssetsResponse",
     "PolicyRuleSnapshot", "CategoryPolicySettingsSnapshot", "CategoryPolicySource", "CategoryPolicyDefaultSource", "CategoryPolicyRuleSource", "RegionalDecision",
     "ViewerClaims", "CategoryPolicyScore", "AgeRange", "Asset", "AssetClassificationFailureReason", "AssetContent",
-    "AssetContentRemovalReason", "AssetContentStatus", "Actor", "ActorType", "ReviewActor", "AssetReview",
+    "AssetContentRemovalReason", "AssetContentStatus", "Actor", "ActorType", "AssetHistoryActor", "AssetHistoryEntry",
+    "AssetHistoryModerated", "AssetHistoryReviewRequested", "AssetHistoryReported", "AssetHistoryDecided",
+    "AssetHistoryContentRemoved", "UsedModerationContext",
     "AssetModeration", "AssetPendingReview", "AssetReviewRequest", "HumanReviewReason", "DecisionPolicy", "DecisionPolicyPreset", "ModerationRaw", "AssetModerationDecision",
     "AssetModerationStatus", "AssetPage", "AssetTimelinePage", "AssetTimelineSegment", "AssetClassification", "ClassificationProgress",
     "AssetUpload", "AssetClassificationStatus", "AssetSearchMatch", "AssetSearchMatchField", "AssetSearchResponse", "AssetType",
     "BinaryData", "BoundingBox", "CategoryResult", "CdnResource", "CdnTransform", "Checksums",
-    "ClassificationCategories", "ClassificationCategory", "Content", "DetectedFace", "DetectedPerson", "EvaluatedCategoryResult",
+    "ClassificationCategories", "ClassificationCategory", "ModerationCategory", "Content", "DetectedFace", "DetectedPerson", "EvaluatedCategoryResult",
     "EvaluatedFaceDetectionResult", "EvaluatedPersonDetectionResult", "EvaluatedQualifierResult", "Event", "EventFact", "EventResource", "EventResourceKind", "EventFactKey", "EventFactValue",
     "EventSeverity", "EventType", "KnownEventType", "KnownPolicyPresetId", "ModerationSource", "EventsPage",
     "ExtractedText", "FaceDetectionFeatureOptions", "FaceDetectionResult", "FileMetadata", "FileMetadataLocation", "Folder",
@@ -55,12 +57,14 @@ __all__ = [
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
+    "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
+    "PublicProjectSettingsPatch",
     "OcrResult", "UploadPreset", "UploadPresetAccess", "UploadPresetPage", "UploadPresetDefinition", "EnsureUploadPresetsResponse",
     "OptOutJurisdiction", "RemoteUrlRule", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
     "ProjectSettingsResource", "MetadataFieldType", "MetadataFieldIcon", "MetadataField", "MetadataFieldDefinition", "MetadataFieldsResource",
     "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "LinkDetectionFeatureParams",
     "MetadataItemParams", "ModerationContextItemParams", "ModerationContextParams", "OcrFeatureParams", "PersonDetectionFeatureParams",
-    "PolicyRuleSnapshotParams", "PolicySettingsParams", "ProcessingFeaturesParams", "ProcessingParams", "RemoteUrlRuleParams", "StreamingFeatureParams",
+    "PolicyRuleSnapshotParams", "PolicySettingsParams", "ProcessingFeaturesParams", "ProcessingParams", "RemoteUrlRuleParams", "RemoteUrlRulePatch", "StreamingFeatureParams",
 ]
 
 # ---- Enum-like values -----------------------------------------------------------------------
@@ -77,7 +81,7 @@ AssetClassificationStatus = Union[Literal["queued", "processing", "completed", "
 #: ``blocked`` (not delivered, content kept) or ``purged`` (not delivered, content deleted). New
 #: statuses may be added; never treat an unknown one as allowed.
 AssetModerationStatus = Union[Literal["pending", "allowed", "limited", "age-restricted", "blocked", "purged"], str]
-#: A reviewer's decision (``classification.moderation.manualReviews[].decision``). New values may be added.
+#: A moderation decision, such as a reviewer's in ``classification.moderation.history``. New values may be added.
 AssetModerationDecision = Union[Literal["allowed", "limited", "age-restricted", "blocked", "purged"], str]
 #: Whether CalmLens holds the content (``content.status``). New statuses may be added.
 AssetContentStatus = Union[Literal["temporary", "stored", "removed"], str]
@@ -99,9 +103,11 @@ Visibility = Literal["public", "private"]
 ModerationAction = Literal["allow", "limit", "age-restrict", "block", "purge"]
 #: Why an asset is under a safety hold. New reasons may be added.
 SafetyHoldReason = Union[Literal["suspected-illegal-content"], str]
+#: The moderation categories a request can name, such as a decision's ``categories``.
+ModerationCategory = Literal["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity",
+                             "personal-information", "profanity", "spam"]
 #: Moderation categories in ``report.categories``. New categories may be added.
-ClassificationCategory = Union[Literal["sexual", "violence", "self-harm", "harassment", "hate",
-                                       "criminal-activity", "personal-information", "profanity"], str]
+ClassificationCategory = Union[ModerationCategory, str]
 #: How likely content matches a category or label. New values may be added.
 Likelihood = Union[Literal["very-unlikely", "unlikely", "possible", "likely", "very-likely"], str]
 #: Why a category, qualifier or feature was not evaluated: ``not-supported`` (this processing
@@ -147,7 +153,7 @@ SemanticStatus = Union[Literal["disabled", "ready", "indexing", "unavailable"], 
 KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-restricted", "asset.allowed",
                          "asset.limited", "asset.age-restricted", "asset.blocked", "asset.purged", "asset.failed",
                          "asset.progress-updated", "asset.media-ready", "asset.deleted", "asset.content-removed", "asset.retried",
-                         "asset.review-requested", "asset.review-completed", "asset.hash-matched",
+                         "asset.review-requested", "asset.reported", "asset.review-completed", "asset.hash-matched",
                          "usage.free-uploads-exhausted", "usage.uploads-paused", "upload-preset.daily-limit-reached",
                          "project.member-joined", "project.member-removed", "project.member-left",
                          "project.member-role-changed", "project.invitation-sent", "project.transferred",
@@ -163,7 +169,8 @@ EventFactKey = Union[Literal[
     "asset-name", "asset-type", "file-format", "parent-asset", "flagged-categories", "moderation-status",
     "automated-status", "region", "rule", "status", "note", "previous-status", "failure-reason",
     "completed-sections", "total-sections", "batch-id", "review-reason", "uncertain-categories", "child-asset",
-    "child-status", "review-id", "decision", "applied-to-asset", "reviewer-name", "hash-list-id",
+    "child-status", "review-id", "decision", "applied-to-asset", "reviewer-name", "reviewer-categories",
+    "reporter-id", "hash-list-id",
     "hash-list-name", "distance", "match-action",
     "limit", "used", "organisation-id", "reason", "resumes-at", "preset-id", "preset-name", "daily-limit",
     "member-user-id", "member-name", "role", "previous-role", "invitee-email", "previous-organisation-id",
@@ -240,6 +247,14 @@ class ModerationContextItemParams(TypedDict):
 class ModerationContext(CalmLensObject):
     """Earlier posts in the conversation, oldest first."""
     items: list[ModerationContextItem]
+
+
+class UsedModerationContext(CalmLensObject):
+    """The earlier posts CalmLens used to read the content, oldest first, with any it couldn't find."""
+    items: list[ModerationContextItem]
+    #: The posts sent that the project doesn't have, such as posts deleted since, in the order
+    #: sent. They count for nothing. Left out (``None``) when every post sent was found.
+    missing_items: Optional[list[ModerationContextItem]]
 
 
 class ModerationContextParams(TypedDict):
@@ -731,23 +746,99 @@ class AssetUpload(CalmLensObject):
     parts_received: Optional[int]
 
 
-class ReviewActor(CalmLensObject):
-    """Who made a reviewer's decision: a ``user`` (a person, or an assistant's key acting for one)
-    or an ``api-key``."""
-    type: Union[Literal["user", "api-key"], str]
-    #: The user's or API key's ID; ``None`` when it was not recorded.
+#: Who caused an event: a ``user`` (a person in the portal, or an assistant acting for one), an
+#: ``api-key``, ``automated`` moderation or CalmLens itself (``system``). New types may be added.
+ActorType = Union[Literal["user", "api-key", "automated", "system"], str]
+
+
+#: Why an asset joined the human review queue: ``sampled`` (a share of decisions picked for
+#: review), ``uncertain`` (a decision the policy wasn't sure of) or ``reported``
+#: (:meth:`~calmlens.client.Assets.request_review`).
+HumanReviewReason = Literal["sampled", "uncertain", "reported"]
+
+
+class AssetHistoryActor(CalmLensObject):
+    """Who did what a history entry records: a ``user`` (a person, or an assistant acting for one),
+    an ``api-key``, ``automated`` moderation or CalmLens itself (``system``), with their name."""
+    type: ActorType
+    #: The user's or API key's ID; ``None`` for ``automated`` and ``system``, and when it was not
+    #: recorded.
     id: Optional[str]
+    #: A member's display name or an API key's name, as it was then; ``None`` for ``automated``
+    #: and ``system``.
+    name: Optional[str]
 
 
-class AssetReview(CalmLensObject):
-    id: str
+class AssetHistoryModerated(CalmLensObject):
+    """The automated decision."""
+    type: Literal["moderated"]
+    #: When it happened, in Unix milliseconds.
+    at: int
+    actor: AssetHistoryActor
     decision: AssetModerationDecision
+    #: What decided it, as ``classification.moderation.source``.
+    source: Optional[ModerationSource]
+    #: The categories that decided it, as ``flagged_categories``.
+    categories: List[ClassificationCategory]
+
+
+class AssetHistoryReviewRequested(CalmLensObject):
+    """The asset joined the human review queue."""
+    type: Literal["review-requested"]
+    at: int
+    actor: AssetHistoryActor
+    #: The queued review's ID (``rev_…``).
+    review_id: str
+    reason: HumanReviewReason
+    #: The categories that made the decision uncertain; empty for a sampled or reported asset.
+    uncertain_categories: List[ClassificationCategory]
+
+
+class AssetHistoryReported(CalmLensObject):
+    """A report (:meth:`~calmlens.client.Assets.request_review`), including one made while a review
+    already waits."""
+    type: Literal["reported"]
+    at: int
+    actor: AssetHistoryActor
+    #: The queued review the report joined: the one it queued, or the one already waiting.
+    review_id: str
     note: Optional[str]
-    decided_by: ReviewActor
-    reviewed_at: int
-    #: Whether the decision was applied to the asset. ``False`` for a review queue decision
-    #: recorded without changing the asset's status.
+    #: Your identifier for who reported it, when the report gave one.
+    reporter_id: Optional[str]
+
+
+class AssetHistoryDecided(CalmLensObject):
+    """A reviewer's decision, from the portal, the API or an appeal."""
+    type: Literal["decided"]
+    at: int
+    actor: AssetHistoryActor
+    decision: AssetModerationDecision
+    #: The decision the reviewer judged; ``None`` for an undecided asset and for decisions recorded
+    #: before CalmLens kept it.
+    previous_decision: Optional[AssetModerationDecision]
+    #: Whether it changed the asset's decision. ``False`` when the reviewer confirmed it.
     applied: bool
+    note: Optional[str]
+    #: The categories the reviewer said the asset breaks; empty when they picked none.
+    categories: List[ClassificationCategory]
+    #: The queued review it settled, or ``None``.
+    review_id: Optional[str]
+    #: The appeal it resolved, or ``None``.
+    appeal_id: Optional[str]
+
+
+class AssetHistoryContentRemoved(CalmLensObject):
+    """The stored content was deleted: purged (``policy``) or on request (``requested``)."""
+    type: Literal["content-removed"]
+    at: int
+    actor: AssetHistoryActor
+    reason: Union[Literal["policy", "requested"], str]
+
+
+#: An entry of ``classification.moderation.history``, by its ``type``. New types may be added: an
+#: unknown one reads as a plain :class:`~calmlens.CalmLensObject`.
+AssetHistoryEntry = Union[AssetHistoryModerated, AssetHistoryReviewRequested, AssetHistoryReported,
+                          AssetHistoryDecided, AssetHistoryContentRemoved]
 
 
 class HashMatch(CalmLensObject):
@@ -789,12 +880,6 @@ class DecisionPolicy(CalmLensObject):
     preset: Optional[DecisionPolicyPreset]
 
 
-#: Why an asset joined the human review queue: ``sampled`` (a share of decisions picked for
-#: review), ``uncertain`` (a decision the policy wasn't sure of) or ``reported``
-#: (:meth:`~calmlens.client.Assets.request_review`).
-HumanReviewReason = Literal["sampled", "uncertain", "reported"]
-
-
 class AssetPendingReview(CalmLensObject):
     """A review the human review queue is waiting for."""
     #: When the asset joined the queue, in Unix milliseconds.
@@ -820,7 +905,10 @@ class AssetReviewRequest(CalmLensObject):
 
 
 class AssetModeration(CalmLensObject):
-    manual_reviews: List[AssetReview]
+    #: What happened to the asset's moderation, oldest first: the automated decision, each time it
+    #: joined the human review queue, every report, every reviewer's decision and its content being
+    #: deleted. The latest applied decision is the one in force. Kept as long as the asset is.
+    history: List[AssetHistoryEntry]
     decision: Optional[AssetModerationDecision]
     #: The status automated moderation decided; ``None`` before a decision. Manual reviews can
     #: change ``decision`` without changing this, so the two differ when a reviewer overrode it.
@@ -953,7 +1041,7 @@ class Asset(CalmLensObject):
     #: Your label for who wrote the content, or ``None`` when none was given.
     author_id: Optional[str]
     #: The earlier posts CalmLens used, or ``None`` when none were given or the content is removed.
-    context: Optional[ModerationContext]
+    context: Optional[UsedModerationContext]
 
 
 class AssetPage(ListObject[Asset]):
@@ -1103,6 +1191,7 @@ class CategorySettings(CalmLensObject):
     criminal_activity: CategoryPolicySettings
     personal_information: CategoryPolicySettings
     profanity: CategoryPolicySettings
+    spam: CategoryPolicySettings
 
 
 #: A policy's settings for every category, keyed by the API's category names; each one is required.
@@ -1110,7 +1199,8 @@ CategorySettingsParams = TypedDict("CategorySettingsParams", {
     "sexual": CategoryPolicySettingsParams, "violence": CategoryPolicySettingsParams,
     "self-harm": CategoryPolicySettingsParams, "harassment": CategoryPolicySettingsParams,
     "hate": CategoryPolicySettingsParams, "criminal-activity": CategoryPolicySettingsParams,
-    "personal-information": CategoryPolicySettingsParams, "profanity": CategoryPolicySettingsParams})
+    "personal-information": CategoryPolicySettingsParams, "profanity": CategoryPolicySettingsParams,
+    "spam": CategoryPolicySettingsParams})
 
 
 class PolicySettings(CalmLensObject):
@@ -1126,6 +1216,30 @@ class _PolicySettingsParamsRequired(TypedDict):
 
 class PolicySettingsParams(_PolicySettingsParamsRequired, total=False):
     """What a policy does with each category, its allowances and restrictions."""
+
+
+class CategoryPolicySettingsPatch(TypedDict, total=False):
+    """Changes to one category's settings: members left out are unchanged, and a list replaces the
+    whole list."""
+    action: Optional[ModerationAction]
+    allowances: Optional[List[PolicyRuleSnapshotParams]]
+    restrictions: Optional[List[PolicyRuleSnapshotParams]]
+
+
+#: Changes to some categories' settings, keyed by the API's category names.
+CategorySettingsPatch = TypedDict("CategorySettingsPatch", {
+    "sexual": Optional[CategoryPolicySettingsPatch], "violence": Optional[CategoryPolicySettingsPatch],
+    "self-harm": Optional[CategoryPolicySettingsPatch], "harassment": Optional[CategoryPolicySettingsPatch],
+    "hate": Optional[CategoryPolicySettingsPatch], "criminal-activity": Optional[CategoryPolicySettingsPatch],
+    "personal-information": Optional[CategoryPolicySettingsPatch], "profanity": Optional[CategoryPolicySettingsPatch],
+    "spam": Optional[CategoryPolicySettingsPatch]}, total=False)
+
+
+class PolicySettingsPatch(TypedDict, total=False):
+    """A JSON Merge Patch (RFC 7396) of a policy's settings, as ``policies.update`` takes it:
+    objects merge member by member, a list replaces the whole list, and members left out are
+    unchanged. The patched settings are checked whole."""
+    category_settings: Optional[CategorySettingsPatch]
 
 
 #: How a policy relates to its preset: ``live`` follows every preset release (the organisation's
@@ -1304,11 +1418,6 @@ class EventFact(CalmLensObject):
     value: EventFactValue
     #: A stable link that opens the fact's item in the CalmLens portal.
     url: Optional[str]
-
-
-#: Who caused an event: a ``user`` (a person in the portal, or an assistant acting for one), an
-#: ``api-key``, ``automated`` moderation or CalmLens itself (``system``). New types may be added.
-ActorType = Union[Literal["user", "api-key", "automated", "system"], str]
 
 
 class Actor(CalmLensObject):
@@ -1513,6 +1622,13 @@ class RemoteUrlRuleParams(TypedDict):
     domains: List[str]
 
 
+class RemoteUrlRulePatch(TypedDict, total=False):
+    """Changes to the remote URL rule: members left out are unchanged, and ``domains`` replaces the
+    whole list."""
+    mode: Optional[Literal["allow", "deny"]]
+    domains: Optional[List[str]]
+
+
 class HumanReviewSettings(CalmLensObject):
     """Which automated decisions are sampled into the human review queue."""
     allowed_sample_percent: float
@@ -1564,6 +1680,28 @@ class PublicProjectSettingsInput(TypedDict, total=False):
     ai_media_search_enabled: bool
     remote_url_rule: Optional[RemoteUrlRuleParams]
     human_review: HumanReviewSettingsInput
+
+
+class HumanReviewSettingsPatch(TypedDict, total=False):
+    """Changes to the human review settings; ``None`` returns a setting to its default."""
+    allowed_sample_percent: Optional[float]
+    restricted_sample_percent: Optional[float]
+    uncertainty_margin_percent: Optional[float]
+    review_missing_evidence: Optional[bool]
+
+
+class PublicProjectSettingsPatch(TypedDict, total=False):
+    """A JSON Merge Patch (RFC 7396) of the project's settings, as ``project_settings.patch`` takes
+    it: settings left out are unchanged, ``None`` returns one to its default, objects merge member
+    by member and a list replaces the whole list. The patched settings are checked whole."""
+    opt_out_jurisdictions: Optional[List[OptOutJurisdiction]]
+    retain_content: Optional[bool]
+    block_unmoderated_assets: Optional[bool]
+    store_sensitive_metadata: Optional[bool]
+    streaming_enabled: Optional[bool]
+    ai_media_search_enabled: Optional[bool]
+    remote_url_rule: Optional[RemoteUrlRulePatch]
+    human_review: Optional[HumanReviewSettingsPatch]
 
 
 class ProjectSettingsResource(CalmLensObject):

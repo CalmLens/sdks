@@ -14,7 +14,7 @@ module CalmLens
 
     # Moderates a string as a `text/plain` asset and waits for the decision.
     # @option options [String] :text
-    # @option options [String] :name defaults to `text`
+    # @option options [String] :name the `external_id` when one is given, else `text`
     # @option options [String] :author_id who wrote the text, as for {Assets#create}
     # @option options [Hash] :context earlier posts in the conversation, as for {Assets#create}
     # @return [Asset] show it to everyone only when `classification.moderation.decision` is
@@ -25,7 +25,9 @@ module CalmLens
         text = options[:text]
         raise Internal.invalid('Text to classify must be a non-empty string') unless text.is_a?(String) && !text.strip.empty?
 
-        @assets.classify(**options.except(:text), name: options.fetch(:name, 'text'),
+        external = options[:external_id]
+        name = options.fetch(:name) { external.is_a?(String) && !external.empty? ? external : 'text' }
+        @assets.classify(**options.except(:text), name: name,
                                                   content: { plain_text: text, type: 'text/plain' })
       end
     end

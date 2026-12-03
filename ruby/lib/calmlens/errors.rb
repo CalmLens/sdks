@@ -79,6 +79,17 @@ module CalmLens
       @client_overhead_ms = nil
     end
 
+    # Adds to the message and details of an error raised for an upload, keeping it the same error.
+    # @api private
+    def explain(message, details)
+      @explanation = message
+      @details = (@details || {}).merge(details)
+      self
+    end
+
+    # @return [String]
+    def to_s = @explanation || super
+
     # Records the timing of the attempt that raised this error.
     # @api private
     def record_timing(server_timing, client_overhead_ms)

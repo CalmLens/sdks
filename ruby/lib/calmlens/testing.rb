@@ -25,9 +25,9 @@ module CalmLens
   # `viewer/age-confirmation-required` (403) for an age-restricted asset without
   # `viewer_claims: {age_confirmed: true}`, whatever the key, and `auth/permission-denied` (403)
   # for a private asset unless `api_key` comes from {.create_api_key} with an `assets:download`
-  # grant (the default key has no grants), or the URL is signed: {CDN#sign_asset_url} returns
-  # `{cdn_base_url}/assets/{project_id}/sig_…`, a readable grant that only the mock's CDN accepts,
-  # which serves `original` only when signed for it. {#fetch_cdn} loads such a URL
+  # grant (the default key has no grants), or the URL is signed: {CDN#sign_asset_url} signs
+  # `{cdn_base_url}/assets/{project_id}/sig_…` with the mock's API key, as against the API, and the
+  # mock's CDN checks the grant as the CDN does, serving `original` only when signed for it. {#fetch_cdn} loads such a URL
   # without the API key, as a browser would; without the key or a grant, a private asset answers
   # as an unknown one does, `asset/not-found` (404) whatever its state, including its placeholder
   # and display info. {#decide} applies a reviewer's decision, and {Assets#wait_for_decision} takes no real
@@ -92,10 +92,10 @@ module CalmLens
                                 assign],
                    lenses: %i[list create retrieve update delete],
                    upload_presets: %i[list ensure delete],
-                   project_settings: %i[get update],
+                   project_settings: %i[get update patch],
                    metadata_fields: %i[list ensure delete],
                    text: %i[classify], events: %i[list retrieve_asset],
-                   cdn: %i[serve sign_asset_url get_asset_info] }.freeze
+                   cdn: %i[serve get_asset_info] }.freeze
     private_constant :OPERATIONS
     # The operation names {#fail_next_request} accepts, in their camelCase form.
     OPERATION_NAMES = (OPERATIONS.flat_map do |resource, methods|
@@ -135,6 +135,23 @@ module CalmLens
       UploadTokens.sign_at(api_key, options, now: now, nonce: nonce)
     rescue KeyError, TypeError, ArgumentError, JSON::GeneratorError, EncodingError => e
       raise InvalidArgumentError.new(SdkErrorCodes::INVALID_ARGUMENT, e.message), cause: e
+    end
+
+    # Signs an asset URL like {CDN#sign_asset_url}, with the same checks, at a fixed time, so tests
+    # can compare exact URLs. It sends nothing.
+    # @param api_key [String]
+    # @param options [Hash] the options of {CDN#sign_asset_url}
+    # @param project_id [String] the client's project, used unless `options` names another
+    # @param now [Integer] the signing time in milliseconds since the Unix epoch
+    # @param cdn_base_url [String]
+    # @return [SignedAssetUrl]
+    def self.sign_asset_url(api_key, options, project_id:, now:, cdn_base_url: DEFAULT_CDN_BASE_URL)
+      raise Internal.invalid('now must be an Integer') unless now.is_a?(Integer)
+
+      client = ServerClient.new(api_key: api_key, project_id: project_id, cdn_base_url: cdn_base_url,
+                                transport: ->(_request) { raise Internal.invalid('sign_asset_url sends no request') })
+      client.cdn.instance_variable_set(:@clock, -> { now })
+      client.cdn.sign_asset_url(**options)
     end
 
     BASE62 = [*'0'..'9', *'A'..'Z', *'a'..'z'].join.freeze
@@ -202,13 +219,14 @@ module CalmLens
       @waited = 0.0
       @session.use_clock(monotonic: -> { @mock_lock.synchronize { @waited } },
                          pause: ->(seconds) { @mock_lock.synchronize { @waited += seconds } })
+      @cdn.instance_variable_set(:@clock, now)
+      @fake.advance = ->(seconds) { @waited += seconds }
     end
 
     # Applies a reviewer's decision to a stored asset, as the portal or API would: the moderation
-    # status changes (`purged` also removes the content), the review joins `manualReviews` with
-    # `decidedBy` the mock API key (`{ 'type' => 'api-key', 'id' => API_KEY_ID }`) and `applied: true`, an
-    # `asset.<decision>` event whose `actor` is a `user` joins the events feed, and a waiting
-    # `pendingReview` is settled ({Assets#decide} leaves it waiting, as with the API).
+    # status changes (`purged` also removes the content), a `decided` entry whose `actor` is a `user`
+    # joins `classification.moderation.history`, an `asset.<decision>` event whose `actor` is a `user`
+    # joins the events feed, and a waiting `pendingReview` is settled.
     # @param asset_id [String]
     # @param decision [String] `allowed`, `limited`, `age-restricted`, `blocked` or `purged`
     # @return [Asset]
@@ -229,6 +247,35 @@ module CalmLens
     # @raise [InvalidArgumentError] when the asset isn't processing, or for an unknown decision
     def complete_processing(asset_id, decision = nil)
       Asset.new(@mock_lock.synchronize { @fake.complete_processing(asset_id, decision) } || raise(not_found))
+    end
+
+    # Receives an upload through an upload preset as if a browser sent it, for testing what your
+    # server does with uploads it never makes itself (its `asset.*` events, webhooks or lookups).
+    # Like the API, a preset with `access: 'token'` needs an `upload_token` from
+    # {UploadTokens#sign}, each token uploads one asset, and the asset takes the token's external
+    # ID. The preset's folder, visibility, processing options, accepted types and size limit apply.
+    # It arrives as a file, as browsers send them: a UTF-8 String is a `text/plain` file unless
+    # `content_type` says otherwise.
+    # @param upload_preset_id [String]
+    # @param content [String] the file's bytes
+    # @param name [String] the file name
+    # @param content_type [String, nil] `text/plain` for UTF-8 content, else `application/octet-stream`
+    # @param upload_token [String, nil]
+    # @param wait [Boolean] false queues it, as `?wait=false` does
+    # @return [Asset]
+    # @raise [APIError] the API's errors, such as `upload-preset/token-required` or `upload-token/used`
+    # @raise [InvalidArgumentError] without a name or String content
+    def receive_preset_upload(upload_preset_id, content, name:, content_type: nil, upload_token: nil, wait: true)
+      raise Internal.invalid('name is required') unless name.is_a?(String) && !name.empty?
+      raise Internal.invalid('content must be a String') unless content.is_a?(String)
+
+      binary = content.encoding == Encoding::BINARY
+      type = content_type || (binary ? 'application/octet-stream' : 'text/plain')
+      data = binary ? content.dup : content.encode(Encoding::UTF_8).b
+      Asset.new(@mock_lock.synchronize { @fake.receive_preset_upload(upload_preset_id, data, name, type, upload_token, !wait) })
+    rescue Testing::Failure => e
+      status = e.status || ErrorCodes::STATUSES.fetch(e.code, 400)
+      raise APIError.class_for(status).new(e.code, e.message, details: e.details, status: status)
     end
 
     # Changes the grants of the mock's API key, as editing the key in the portal would: later

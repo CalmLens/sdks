@@ -2,6 +2,7 @@
 
 require 'digest'
 require 'json'
+require 'openssl'
 require 'securerandom'
 require 'uri'
 require_relative 'placeholder'
@@ -45,7 +46,7 @@ module CalmLens
     # semantic search.
     # @api private
     class FakeAPI
-      JSON_QUERY = %w[wait isFinal sizeInBytes totalSizeInBytes partNumber pageSize].freeze
+      JSON_QUERY = %w[wait isFinal sizeInBytes totalSizeInBytes partNumber pageSize since waitTimeout].freeze
       # Keyword search fields, in the order matches are reported, and where each value sits in the
       # asset; `content.extractedText` follows them, from the asset's retained text.
       SEARCH_FIELDS = { 'name' => %w[name], 'id' => %w[id], 'externalId' => %w[externalId],
@@ -55,8 +56,8 @@ module CalmLens
       MAX_SEARCH_TOKENS = 8
       # Like the API, a reply's context uses the latest earlier posts within these limits, reading at
       # most CONTEXT_MAX_ITEM_CHARACTERS (Unicode code points) of each.
-      CONTEXT_USED_ITEMS = 5
-      CONTEXT_USED_CHARACTERS = 2_000
+      CONTEXT_USED_ITEMS = 10
+      CONTEXT_USED_CHARACTERS = 8_000
       CONTEXT_MAX_ITEM_CHARACTERS = 2_000
       MAX_SEARCH_PAGE_SIZE = 20
       MAX_SEARCH_QUERY_LENGTH = 200
@@ -66,16 +67,24 @@ module CalmLens
       REVIEW_DECISIONS = %w[allowed limited age-restricted blocked purged].freeze
       # How strict each moderation status is, for regional outcomes (Jurisdiction.ts).
       REGIONAL_RANK = { 'allowed' => 0, 'limited' => 1, 'age-restricted' => 2, 'blocked' => 3, 'purged' => 4 }.freeze
-      # Where the API's signed URL for each resource ends.
-      SIGNED_RESOURCE_PATHS = {
-        'original' => 'original', 'rendered' => 'rendered', 'preview' => 'preview',
-        'hls' => 'hls/index.m3u8', 'embed' => 'embed', 'placeholder' => 'placeholder', 'info' => 'info'
-      }.freeze
+      # How far past the longest URL lifetime the CDN accepts a grant's expiry, for clock skew.
+      GRANT_CLOCK_SKEW_MS = 60_000
       MAX_DECISION_NOTE_LENGTH = 1499
       # The ID of every mock API key ({MockServerClient::API_KEY_ID}).
       API_KEY_ID = 'key_mock0000000000000000'
       # The actor of the events and reviews the mock's API key causes.
       API_KEY_ACTOR = { 'type' => 'api-key', 'id' => API_KEY_ID }.freeze
+      # The reviewer name `asset.review-completed` gives for a decision through the API; history
+      # entries name no API key.
+      API_KEY_REVIEWER_NAME = 'An API key'
+      # History actors: moderation's own entries, the mock's API key, and a reviewer through
+      # {MockServerClient#decide}.
+      AUTOMATED_HISTORY_ACTOR = { 'type' => 'automated', 'id' => nil, 'name' => nil }.freeze
+      API_KEY_HISTORY_ACTOR = { 'type' => 'api-key', 'id' => API_KEY_ID, 'name' => nil }.freeze
+      REVIEWER_HISTORY_ACTOR = { 'type' => 'user', 'id' => nil, 'name' => nil }.freeze
+      # The most entries an asset's history keeps; decisions and content removals are always added.
+      MAX_HISTORY_ENTRIES = 500
+      MAX_REPORTER_ID_LENGTH = 256
       # The actor of a reviewer's decision through {MockServerClient#decide}.
       REVIEWER_ACTOR = { 'type' => 'user', 'id' => nil }.freeze
       # The actor of the pipeline's processing events.
@@ -135,6 +144,8 @@ module CalmLens
       attr_reader :state
       # The mock API key's `{ 'actions', 'folderId', 'includeSubfolders' }` grants.
       attr_accessor :grants
+      # Moves the client's clock on by a number of seconds, for a request the API would hold.
+      attr_writer :advance
 
       # Splits an upload form as the API reads it: exactly an `options` part, then a `file` part, then
       # the closing boundary.
@@ -183,6 +194,8 @@ module CalmLens
         # The project's configuration: upload presets by key, the settings it has set, its metadata
         # fields in display order and the revision the settings and fields share.
         @upload_presets = {}
+        # The nonces of the upload tokens {#receive_preset_upload} used.
+        @used_upload_tokens = Set.new
         @project_settings = {}
         @metadata_fields = []
         @settings_revision = 1
@@ -277,6 +290,22 @@ module CalmLens
         deep_copy(item)
       end
 
+      # An upload through a preset as a browser sends it, like the API's preset upload route: the
+      # preset, then the token, then the upload, which arrives as a file. A token is used once its
+      # upload is stored, and the asset takes the token's external ID.
+      def receive_preset_upload(preset_id, data, name, type, token, queue)
+        preset = @upload_presets.values.find { |item| item['id'] == preset_id }
+        fail!(ErrorCodes::UPLOAD_PRESET_NOT_FOUND) unless preset
+        fail!(ErrorCodes::UPLOAD_PRESET_DISABLED) unless preset['enabled']
+        claims = token.nil? ? nil : upload_token_claims(token, preset_id)
+        fail!(ErrorCodes::UPLOAD_PRESET_TOKEN_REQUIRED) if preset['access'] == 'token' && claims.nil?
+        fields = { 'name' => name, 'uploadPresetId' => preset_id, 'contentType' => type }
+        fields['externalId'] = claims['x'] if claims&.key?('x')
+        asset = create_asset(apply_upload_preset(fields, data), queue, data: data)
+        @used_upload_tokens << claims['n'] if claims
+        deep_copy(asset)
+      end
+
       # @return [Response]
       def handle(method, url, headers, body)
         if url.start_with?("#{@cdn_base_url}/")
@@ -307,32 +336,106 @@ module CalmLens
 
       def request_id = "mock-request-#{@request_count += 1}"
 
+      # An upload token's claims, checked as the API checks them: signed with the mock's key for
+      # this preset, unexpired and unused.
+      def upload_token_claims(token, preset_id)
+        match = /\Aclut_([A-Za-z0-9_-]+)\.([0-9a-f]{64})\z/.match(token.to_s)
+        fail!(ErrorCodes::UPLOAD_TOKEN_INVALID) unless match
+        body, signature = match.captures
+        expected = OpenSSL::HMAC.hexdigest('SHA256', Digest::SHA256.hexdigest(@api_key), UploadTokens::SIGNING_CONTEXT + body)
+        claims = begin
+          JSON.parse("#{body.tr('-_', '+/')}#{'=' * (-body.size % 4)}".unpack1('m0'))
+        rescue ArgumentError, JSON::ParserError
+          nil
+        end
+        unless OpenSSL.fixed_length_secure_compare(signature, expected) && claims.is_a?(Hash) && claims['u'] == preset_id
+          fail!(ErrorCodes::UPLOAD_TOKEN_INVALID)
+        end
+        fail!(ErrorCodes::UPLOAD_TOKEN_EXPIRED) unless claims['e'].is_a?(Integer) && claims['e'] > @now.call
+        fail!(ErrorCodes::UPLOAD_TOKEN_USED) if @used_upload_tokens.include?(claims['n'])
+        claims
+      end
+
       def own_asset(asset_id)
         item = @state.assets[asset_id]
         item if item && item['projectId'] == @project_id
       end
 
-      # Applies a reviewer's decision like `decideAssetManually` in the API: the status and the review,
-      # then (for `purged`) the content removal and its event, then `asset.<decision>`. Either way the
-      # review is the mock API key's ({API_KEY_ID}). A decision through the API (`by_api_key`) has
-      # the API key as its events' actor; the test hook's is a reviewer's (a `user`).
-      def record_decision(item, decision, note, by_api_key)
+      # Applies a reviewer's decision like `decideAssetManually` in the API: the status and a `decided`
+      # history entry, then (for `purged`) the content removal, its entry and its event, then
+      # `asset.<decision>`. A decision through the API (`by_api_key`) is the API key's and settles a
+      # waiting review, sending `asset.review-completed`; the test hook's is a reviewer's (a `user`).
+      def record_decision(item, decision, note, by_api_key, categories = [])
+        moderation = item['classification']['moderation']
+        previous = moderation['decision']
+        waiting = by_api_key ? pending_review_of(item) : nil
         apply_outcome(item, decision, 'requested')
+        now = @now.call
+        # Allowing records no categories.
+        categories = decision == 'allowed' ? [] : categories.uniq
+        actor = by_api_key ? API_KEY_ACTOR : REVIEWER_ACTOR
+        history_actor = by_api_key ? API_KEY_HISTORY_ACTOR : REVIEWER_HISTORY_ACTOR
         # Like the API: the human review queue's decision settles its review, and so does the app's own
         # decision through the API.
-        item['classification']['moderation']['pendingReview'] = nil
-        review = { 'id' => @create_id.call('rev'), 'decision' => decision, 'note' => note,
-                   'decidedBy' => deep_copy(API_KEY_ACTOR), 'reviewedAt' => @now.call, 'applied' => true }
-        actor = by_api_key ? API_KEY_ACTOR : REVIEWER_ACTOR
-        item['classification']['moderation']['manualReviews'] << review
-        lifecycle_event('asset.content-removed', item, actor: actor) if decision == 'purged'
+        moderation['pendingReview'] = nil
+        @pending_reviews.delete(item['id']) unless by_api_key
+        append_history(item, { 'type' => 'decided', 'at' => now, 'actor' => deep_copy(history_actor), 'decision' => decision,
+                               'previousDecision' => previous, 'applied' => true, 'note' => note, 'categories' => categories,
+                               'reviewId' => waiting&.fetch('id'), 'appealId' => nil })
+        if decision == 'purged'
+          append_history(item, { 'type' => 'content-removed', 'at' => now, 'actor' => deep_copy(history_actor), 'reason' => 'policy' })
+          lifecycle_event('asset.content-removed', item, actor: actor)
+        end
+        facts = [{ 'key' => 'asset-type', 'value' => item['type'] }, asset_name_fact(item)]
+        facts << { 'key' => 'reviewer-name', 'value' => API_KEY_REVIEWER_NAME } if by_api_key
+        facts << { 'key' => 'reviewer-categories', 'value' => categories } unless categories.empty?
+        facts << { 'key' => 'note', 'value' => note }
         # Like the event catalog: only allowing and limiting are low severity.
         add_event('type' => "asset.#{decision}", 'severity' => %w[allowed limited].include?(decision) ? 'low' : 'high',
-                  'title' => "asset.#{decision}", 'assetId' => item['id'],
-                  'actor' => deep_copy(actor),
-                  'facts' => [{ 'key' => 'asset-type', 'value' => item['type'] },
-                              { 'key' => 'asset-name', 'value' => item['name'], 'url' => "https://calmlens.com/go/asset/#{item['id']}" },
-                              { 'key' => 'note', 'value' => note }])
+                  'title' => "asset.#{decision}", 'assetId' => item['id'], 'actor' => deep_copy(actor), 'facts' => facts)
+        review_completed(item, waiting, decision, true, categories, note) if waiting
+      end
+
+      # Settles a waiting review like the API, with `asset.review-completed`.
+      def review_completed(item, review, decision, applied, categories, note)
+        @pending_reviews.delete(item['id'])
+        facts = [asset_name_fact(item), { 'key' => 'asset-type', 'value' => item['type'] },
+                 { 'key' => 'review-id', 'value' => review['id'] }, { 'key' => 'decision', 'value' => decision },
+                 { 'key' => 'applied-to-asset', 'value' => applied }, { 'key' => 'reviewer-name', 'value' => API_KEY_REVIEWER_NAME }]
+        facts << { 'key' => 'reviewer-categories', 'value' => categories } unless categories.empty?
+        facts << { 'key' => 'note', 'value' => note }
+        add_event('type' => 'asset.review-completed', 'severity' => 'low', 'assetId' => item['id'], 'facts' => facts)
+      end
+
+      # Adds entries to an asset's history, like the API: at most MAX_HISTORY_ENTRIES, where reports
+      # and queue entries stop once it is full and decisions and content removals are always added.
+      def append_history(item, *entries)
+        history = item['classification']['moderation']['history']
+        entries.each do |entry|
+          history << entry if %w[decided content-removed].include?(entry['type']) || history.size < MAX_HISTORY_ENTRIES
+        end
+      end
+
+      # Like the API, the history's first entry is the asset's one automated decision (a retry replaces
+      # it), and a decision left waiting for review records the queue entry after it.
+      def record_automated(item, report, now)
+        moderation = item['classification']['moderation']
+        history = moderation['history'].reject { |entry| entry['type'] == 'moderated' }
+        entries = [{ 'type' => 'moderated', 'at' => now, 'actor' => deep_copy(AUTOMATED_HISTORY_ACTOR),
+                     'decision' => report['automatedStatus'], 'source' => report['source'],
+                     'categories' => Array(report['flaggedCategories']).dup }]
+        pending = report['pendingReview']
+        if pending
+          review = { 'id' => @create_id.call('rev'), 'assetId' => item['id'], 'reason' => pending['reason'],
+                     'status' => 'pending', 'note' => nil, 'createdAt' => pending['requestedAt'] }
+          @pending_reviews[item['id']] = review
+          entries << { 'type' => 'review-requested', 'at' => pending['requestedAt'], 'actor' => deep_copy(AUTOMATED_HISTORY_ACTOR),
+                       'reviewId' => review['id'], 'reason' => pending['reason'],
+                       'uncertainCategories' => Array(pending['uncertainCategories']).dup }
+        end
+        # The queue entry follows the decision it waits on, whenever the review was requested.
+        keyed = history.map { |entry| [entry['at'], entry] } + entries.map { |entry| [now, entry] }
+        moderation['history'] = keyed.each_with_index.sort_by { |(at, _), index| [at, index] }.map { |(_, entry), _| entry }
       end
 
       # `POST /assets/:id/decision` as the API validates and applies it, with the API key as its
@@ -345,6 +448,7 @@ module CalmLens
         note = note.strip
         invalid!('validation/too-small', 'note') if note.empty?
         invalid!('validation/too-big', 'note') if note.length > MAX_DECISION_NOTE_LENGTH
+        categories = decision_categories(json)
         invalid!('validation/invalid-value', 'confirmPurge') if decision == 'purged' && json['confirmPurge'] != true
         processing = item['upload']['status'] == 'uploading' || item['classification']['status'] == 'processing'
         fail!(ErrorCodes::ASSET_PROCESSING) if processing
@@ -352,15 +456,35 @@ module CalmLens
         fail!(ErrorCodes::ASSET_DECISION_NOT_ALLOWED) if status.nil? && !%w[blocked purged].include?(decision)
         if status == decision
           # Like the API: agreeing with the decision a queued review waits on settles the review,
-          # leaving the decision as it is.
-          fail!(ErrorCodes::ASSET_DECISION_UNCHANGED) if item['classification']['moderation']['pendingReview'].nil?
+          # recorded in the history with its note, leaving the decision as it is.
+          waiting = pending_review_of(item)
+          fail!(ErrorCodes::ASSET_DECISION_UNCHANGED) unless waiting
+          recorded = decision == 'allowed' ? [] : categories.uniq
           item['classification']['moderation']['pendingReview'] = nil
+          append_history(item, { 'type' => 'decided', 'at' => @now.call, 'actor' => deep_copy(API_KEY_HISTORY_ACTOR),
+                                 'decision' => decision, 'previousDecision' => decision, 'applied' => false, 'note' => note,
+                                 'categories' => recorded, 'reviewId' => waiting['id'], 'appealId' => nil })
+          review_completed(item, waiting, decision, false, recorded, note)
           return item
         end
         fail!(ErrorCodes::ASSET_CONTENT_PURGED) if status == 'purged' && decision != 'blocked'
 
-        record_decision(item, decision, note, true)
+        record_decision(item, decision, note, true, categories)
         item
+      end
+
+      # A decision's `categories` as the API's schema reads them: known categories, each once.
+      def decision_categories(json)
+        return [] unless json.key?('categories')
+
+        categories = json['categories']
+        invalid!('validation/invalid-type', 'categories') unless categories.is_a?(Array)
+        invalid!('validation/too-big', 'categories') if categories.size > MockClassification::CATEGORIES.size
+        categories.each_with_index do |category, index|
+          invalid!('validation/invalid-value', "categories.#{index}") unless MockClassification::CATEGORIES.include?(category)
+        end
+        invalid!('custom', 'categories') unless categories.uniq.size == categories.size
+        categories
       end
 
       # The review the queue holds for an asset, or nil when none is waiting. A review a decision left
@@ -378,35 +502,62 @@ module CalmLens
 
       # `POST /assets/:assetId/review-requests`, like the API (publicPostAssetReviewRequest.ts and
       # getReportRefusal): a held asset is `asset/held`; a child asset, an asset not yet decided, and
-      # a purged one or one whose content is gone are `asset/not-reviewable` with that `reason`. A
-      # review already waiting is returned unchanged with 200; otherwise a `reported` review joins
-      # the queue with 201, the asset's `pendingReview` is set and `asset.review-requested` is
-      # recorded with the API key as its actor.
+      # a purged one or one whose content is gone are `asset/not-reviewable` with that `reason`. Every
+      # report records a `reported` history entry and `asset.reported`. A review already waiting is
+      # returned with 200 and this report's note; otherwise a `reported` review joins the queue with
+      # 201, the asset's `pendingReview` is set, and a `review-requested` entry and
+      # `asset.review-requested` are recorded, all with the API key as their actor.
       def request_review(item, json)
         fail!(ErrorCodes::ASSET_HELD, details: { 'hold' => 'safety' }) if item['content']['safetyHold']
+        reporter = reporter_id(json)
         decision = item['classification']['moderation']['decision']
+        check_reviewable(item, decision)
+        now = @now.call
+        note = json['note']&.strip
+        waiting = pending_review_of(item)
+        review = waiting || { 'id' => @create_id.call('rev'), 'assetId' => item['id'], 'reason' => 'reported',
+                              'status' => 'pending', 'note' => note, 'createdAt' => now }
+        append_history(item, { 'type' => 'reported', 'at' => now, 'actor' => deep_copy(API_KEY_HISTORY_ACTOR),
+                               'reviewId' => review['id'], 'note' => note, 'reporterId' => reporter })
+        add_event('type' => 'asset.reported', 'severity' => 'low', 'assetId' => item['id'],
+                  'facts' => [asset_name_fact(item), { 'key' => 'asset-type', 'value' => item['type'] },
+                              { 'key' => 'review-id', 'value' => review['id'] }, { 'key' => 'note', 'value' => note },
+                              { 'key' => 'reporter-id', 'value' => reporter }])
+        return respond(200, deep_copy(waiting).merge('note' => note)) if waiting
+
+        @pending_reviews[item['id']] = review
+        item['classification']['moderation']['pendingReview'] = { 'requestedAt' => now, 'reason' => 'reported',
+                                                                  'uncertainCategories' => [] }
+        append_history(item, { 'type' => 'review-requested', 'at' => now, 'actor' => deep_copy(API_KEY_HISTORY_ACTOR),
+                               'reviewId' => review['id'], 'reason' => 'reported', 'uncertainCategories' => [] })
+        facts = [asset_name_fact(item), { 'key' => 'asset-type', 'value' => item['type'] },
+                 { 'key' => 'review-id', 'value' => review['id'] }, { 'key' => 'automated-status', 'value' => decision },
+                 { 'key' => 'review-reason', 'value' => 'reported' }, { 'key' => 'uncertain-categories', 'value' => [] }]
+        add_event('type' => 'asset.review-requested', 'severity' => 'low', 'assetId' => item['id'], 'facts' => facts)
+        respond(201, deep_copy(review))
+      end
+
+      # Refuses a report of a child asset, one not yet moderated, a purged one and one whose content
+      # is gone, with `asset/not-reviewable` and that `reason`.
+      def check_reviewable(item, decision)
         reason = if item['parentId'] then 'child-asset'
                  elsif item['upload']['status'] == 'uploading' || item['classification']['status'] != 'completed' || decision.nil?
                    'not-moderated'
                  elsif decision == 'purged' || item['content']['status'] == 'removed' then 'content-unavailable'
                  end
         fail!(ErrorCodes::ASSET_NOT_REVIEWABLE, details: { 'reason' => reason }) if reason
-        waiting = pending_review_of(item)
-        return respond(200, deep_copy(waiting)) if waiting
+      end
 
-        now = @now.call
-        note = json['note']&.strip
-        review = { 'id' => @create_id.call('rev'), 'assetId' => item['id'], 'reason' => 'reported', 'status' => 'pending',
-                   'note' => note, 'createdAt' => now }
-        @pending_reviews[item['id']] = review
-        item['classification']['moderation']['pendingReview'] = { 'requestedAt' => now, 'reason' => 'reported',
-                                                                  'uncertainCategories' => [] }
-        facts = [asset_name_fact(item), { 'key' => 'asset-type', 'value' => item['type'] },
-                 { 'key' => 'review-id', 'value' => review['id'] }, { 'key' => 'automated-status', 'value' => decision },
-                 { 'key' => 'review-reason', 'value' => 'reported' }, { 'key' => 'uncertain-categories', 'value' => [] }]
-        facts << { 'key' => 'note', 'value' => note } if note
-        add_event('type' => 'asset.review-requested', 'severity' => 'low', 'assetId' => item['id'], 'facts' => facts)
-        respond(201, deep_copy(review))
+      # A report's `reporterId` as the API's schema reads it: trimmed, 1 to 256 characters.
+      def reporter_id(json)
+        return unless json.key?('reporterId')
+
+        reporter = json['reporterId']
+        invalid!('validation/invalid-type', 'reporterId') unless reporter.is_a?(String)
+        reporter = reporter.strip
+        invalid!('validation/too-small', 'reporterId') if reporter.empty?
+        invalid!('validation/too-big', 'reporterId') if reporter.length > MAX_REPORTER_ID_LENGTH
+        reporter
       end
 
       # The `asset.deleted`, `asset.content-removed` and `asset.retried` events the API records, with
@@ -599,7 +750,6 @@ module CalmLens
         in ['GET', ['assets', 'by-external-id', String => external_id]] then by_external_id(external_id)
         in ['GET', ['assets', String => asset_id, 'timeline']] then timeline(asset_id, query)
         in ['POST', ['assets', 'batch']] then batch(json)
-        in ['POST', ['signed-asset-urls']] then sign_asset_url(json)
         in ['POST', ['assets']] then create_upload(request)
         else configuration(method, parts, query, json)
         end
@@ -711,7 +861,8 @@ module CalmLens
       def project_folders = @state.folders.values.select { |item| item['projectId'] == @project_id }
 
       # Like the API: without a cursor, no events and a `nextCursor` for now; with one, up to `pageSize`
-      # events added since, oldest first, of the `types` (comma-separated) and `assetId` asked for.
+      # events added since, oldest first, of the `types` (comma-separated) and `assetId` asked for;
+      # with `since` (milliseconds, not with a cursor), from the first event created then or later.
       # `nextCursor` is never nil, and a cursor belongs to the filters it was issued with. The mock's
       # key holds every permission, so no event type is excluded.
       def events(query)
@@ -727,13 +878,8 @@ module CalmLens
           (types.empty? || types.include?(event['type'])) && (asset_id.nil? || event.dig('resource', 'id') == asset_id)
         }
         feed = @state.events
-        unless query['cursor']
-          return { 'items' => [], 'nextCursor' => "mock_#{feed.size}~#{filter}", 'hasMore' => false, 'excludedTypes' => [] }
-        end
-
-        match = query['cursor'].to_s.match(/\Amock_(\d+)~(.*)\z/)
-        position = match && match[2] == filter ? Integer(match[1], 10) : nil
-        fail!(ErrorCodes::INVALID_CURSOR) unless position && position <= feed.size
+        position = feed_start(query, filter)
+        return { 'items' => [], 'nextCursor' => "mock_#{feed.size}~#{filter}", 'hasMore' => false, 'excludedTypes' => [] } unless position
 
         taken = []
         following = position
@@ -744,6 +890,25 @@ module CalmLens
         end
         { 'items' => taken, 'nextCursor' => "mock_#{following}~#{filter}", 'hasMore' => feed.drop(following).any?(&matches),
           'excludedTypes' => [] }
+      end
+
+      # Where an events page starts: the first event created at `since` or later, the cursor's
+      # position, or nil for a first request without either.
+      def feed_start(query, filter)
+        feed = @state.events
+        if query.key?('since')
+          since = query['since']
+          invalid!('validation/invalid-type', 'since') unless since.is_a?(Integer)
+          invalid!('validation/too-small', 'since') if since.negative?
+          invalid!('custom', 'since') if query['cursor']
+          return feed.index { |event| event['createdAt'] >= since } || feed.size
+        end
+        return unless query['cursor']
+
+        match = query['cursor'].to_s.match(/\Amock_(\d+)~(.*)\z/)
+        position = match && match[2] == filter ? Integer(match[1], 10) : nil
+        fail!(ErrorCodes::INVALID_CURSOR) unless position && position <= feed.size
+        position
       end
 
       # Saves lenses in order, like the API: a new identifier creates a lens, an unchanged
@@ -1012,7 +1177,7 @@ module CalmLens
         processing = (options['processingOptions'] || {}).dup
         processing['retainContent'] = show_project_settings['settings']['retainContent'] if processing['retainContent'].nil?
         keep = processing.is_a?(Hash) && processing['retainContent'] == true
-        context = options['context'].is_a?(Hash) ? select_context(options['context'].fetch('items', [])) : []
+        context = options['context'].is_a?(Hash) ? select_context(options['context'].fetch('items', [])) : nil
         # Fields the API returns as null when they are not set.
         asset = { 'id' => @create_id.call('asset'), 'projectId' => @project_id, 'parentId' => nil, 'parentPages' => [],
                   'folderId' => options['folderId'], 'uploadPresetId' => options['uploadPresetId'],
@@ -1020,7 +1185,7 @@ module CalmLens
                   'externalId' => options['externalId'], 'externalUrl' => url || options['externalUrl'],
                   'type' => type || kind(mime, url), 'metadata' => options['metadata'] || [], 'authorId' => options['authorId'],
                   # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
-                  'context' => context.empty? ? nil : { 'items' => context }, 'tags' => options['tags'] || [],
+                  'context' => context, 'tags' => options['tags'] || [],
                   'visibility' => options.fetch('visibility', 'private'),
                   # Set as the asset's events are added (add_event).
                   'sequence' => 0,
@@ -1050,7 +1215,7 @@ module CalmLens
                                 'completedAt' => nil, 'progress' => nil, 'testInput' => false,
                                 # Like the API, moderation's results are null until it decides, and a
                                 # feature's result is null until it has run.
-                                'moderation' => { 'decision' => nil, 'manualReviews' => [], 'automatedStatus' => nil,
+                                'moderation' => { 'decision' => nil, 'history' => [], 'automatedStatus' => nil,
                                                   'policy' => nil, 'pendingReview' => nil, 'source' => nil, 'rule' => nil,
                                                   'explanationComplete' => nil,
                                                   'categories' => nil, 'flaggedCategories' => [], 'regions' => [],
@@ -1315,7 +1480,10 @@ module CalmLens
       # Like the API, a reply's context references the project's own assets, each read for its text:
       # a text asset's own text or the text found in it. Only the references CalmLens uses are kept:
       # the most recent ones, newest first, while CONTEXT_USED_ITEMS posts and
-      # CONTEXT_USED_CHARACTERS characters allow, returned oldest first. The newest is always kept.
+      # CONTEXT_USED_CHARACTERS characters allow, returned oldest first. The newest is always kept. A
+      # reference to an asset the project doesn't have counts for nothing and is listed in
+      # `missingItems`; one to an asset whose content isn't retained is refused with
+      # `context/content-not-retained`. nil when nothing was sent, or nothing sent counts.
       def select_context(items)
         # Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
         Array(items).each_with_index do |item, index|
@@ -1324,11 +1492,18 @@ module CalmLens
 
           invalid!('validation/invalid-format', "context.items.#{index}.assetId")
         end
-        posts = Array(items).map do |item|
-          asset_id = item.is_a?(Hash) ? item['assetId'] : nil
-          asset = asset_id.is_a?(String) ? @state.assets[asset_id] : nil
-          fail!(ErrorCodes::CONTEXT_ASSET_NOT_FOUND, details: { 'assetId' => asset_id }) unless asset && asset['projectId'] == @project_id
-          [{ 'assetId' => asset_id }, context_text(asset).length]
+        posts = []
+        missing = []
+        Array(items).each do |item|
+          asset_id = item['assetId']
+          asset = @state.assets[asset_id]
+          next missing << { 'assetId' => asset_id } unless asset && asset['projectId'] == @project_id
+
+          content = asset['content']
+          if content['status'] == 'temporary' || (content['status'] == 'removed' && content['removalReason'] == 'retention')
+            fail!(ErrorCodes::CONTEXT_CONTENT_NOT_RETAINED, details: { 'assetId' => asset_id })
+          end
+          posts << [{ 'assetId' => asset_id }, context_text(asset).length]
         end
         selected = []
         characters = 0
@@ -1338,7 +1513,9 @@ module CalmLens
           selected.unshift(item)
           characters += length
         end
-        selected
+        return if selected.empty? && missing.empty?
+
+        missing.empty? ? { 'items' => selected } : { 'items' => selected, 'missingItems' => missing }
       end
 
       # An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone.
@@ -1490,7 +1667,10 @@ module CalmLens
         end
         asset['upload'].merge!('status' => 'completed', 'updatedAt' => now)
         update_classification(asset['classification'], processing, moderation, now)
-        asset['classification']['moderation'].merge!(deep_copy(report)) if report
+        if report
+          asset['classification']['moderation'].merge!(deep_copy(report))
+          record_automated(asset, report, now)
+        end
         asset['updatedAt'] = now
         asset
       end
@@ -1558,7 +1738,7 @@ module CalmLens
         item = @state.assets[id]
         fail!(ErrorCodes::ASSET_NOT_FOUND) unless item && item['projectId'] == @project_id
         case [method, parts[2]]
-        in ['GET', nil] then item
+        in ['GET', nil] then wait_for_decision(item, query)
         in ['PATCH', nil] then update(item, json)
         in ['DELETE', nil]
           @state.assets.delete(id)
@@ -1577,6 +1757,17 @@ module CalmLens
         in ['POST', 'part'] then part(item, query, body)
         else route_not_found!(method, parts)
         end
+      end
+
+      # `GET /assets/:assetId` with `waitFor=decision`: the API holds the answer until the decision is
+      # made or `waitTimeout` (1 to 30 seconds, default 30) passes. The mock decides nothing while it
+      # waits, so an unsettled asset moves the client's clock on by the wait, takes no real time, and
+      # is returned as it is.
+      def wait_for_decision(item, query)
+        invalid!('validation/invalid-value', 'waitFor') if query.key?('waitFor') && query['waitFor'] != 'decision'
+        wait = query.key?('waitTimeout') ? check_range(query['waitTimeout'], 'waitTimeout', 30) : 30
+        @advance&.call(wait) if query.key?('waitFor') && !%w[completed failed].include?(item['classification']['status'])
+        item
       end
 
       def touch(item)
@@ -1621,44 +1812,6 @@ module CalmLens
         apply_outcome(item, 'pending')
         lifecycle_event('asset.retried', item)
         moderate_stored(item, 'retry')
-      end
-
-      # Signs an asset URL like the API (`POST /projects/:projectId/signed-asset-urls`): a grant to one
-      # asset, by ID or external ID, until it expires, ending in the resource it was signed for and
-      # serving the original only when signed for it. Only the mock's CDN accepts the grant.
-      def sign_asset_url(json)
-        # Like the API's schema, it takes only these fields, and none of them takes null.
-        fields = %w[assetId externalId expiresIn resource]
-        unknown = json.keys.find { |key| !fields.include?(key) }
-        invalid!('validation/unknown-field', unknown) if unknown
-        fields.each do |key|
-          invalid!('validation/invalid-type', key) if json.key?(key) && json[key].nil?
-        end
-        if json.key?('assetId') == json.key?('externalId')
-          message = 'Send either assetId or externalId'
-          raise Failure.new(ErrorCodes::INVALID_REQUEST, message,
-                            details: { 'issues' => [{ 'path' => '', 'message' => message, 'code' => 'custom' }] }, status: 400)
-        end
-        expires = json.fetch('expiresIn', CDN::DEFAULT_SIGNED_URL_EXPIRES_IN)
-        invalid!('validation/invalid-type', 'expiresIn') unless expires.is_a?(Integer) || (expires.is_a?(Float) && expires == expires.floor)
-        invalid!('validation/too-small', 'expiresIn') if expires < 1
-        invalid!('validation/too-big', 'expiresIn') if expires > CDN::MAX_SIGNED_URL_EXPIRES_IN
-        resource = json['resource']
-        invalid!('validation/invalid-value', 'resource') unless resource.nil? || SIGNED_RESOURCE_PATHS.key?(resource)
-
-        item = if json.key?('externalId')
-                 project_assets.find { |asset| asset['externalId'] == json['externalId'] }
-               else
-                 own_asset(json['assetId'].to_s)
-               end
-        fail!(ErrorCodes::ASSET_NOT_FOUND) unless item
-        fail!(ErrorCodes::ASSET_HELD) if item['content']['safetyHold']
-
-        expires_at = @now.call + (expires.to_i * 1000)
-        path = resource ? "/#{SIGNED_RESOURCE_PATHS.fetch(resource)}" : ''
-        grant = MockGrant.encode(item['id'], resource == 'original', expires_at)
-        { 'url' => "#{@cdn_base_url}/assets/#{Internal.component(@project_id)}/#{grant}#{path}",
-          'expiresAt' => expires_at }
       end
 
       # In the API's order: the upload must be open, parts arrive in order, image totals and the
@@ -2103,6 +2256,10 @@ module CalmLens
         grant, item = resolve_asset(raw_segments[2])
         return grant if grant.is_a?(Response)
         return asset_not_found unless item && RESOURCES.include?(resource)
+        # Like the CDN, a grant works only while its key may share the asset's folder.
+        if grant && !permits?('assets:share', item['folderId'])
+          return error(ErrorCodes::SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", status: 403)
+        end
 
         refused = refuse_viewer(item, resource, grant, headers)
         return refused if refused
@@ -2145,14 +2302,20 @@ module CalmLens
 
       # Like the CDN (CdnUtils.ts), the asset segment is `ext:` and the URL-encoded external ID, a
       # grant (`sig_…`) or the asset ID. Returns `[grant, asset]`, or an error response for a grant
-      # the mock didn't sign or that has expired.
+      # the mock's API key didn't sign for this project, one outliving the longest a URL may last, or
+      # one that has expired.
       def resolve_asset(segment)
         if segment.start_with?('sig_')
-          grant = MockGrant.decode(segment)
-          return error(ErrorCodes::SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", status: 403) unless grant
+          grant = MockGrant.read(@api_key, @project_id, segment)
+          if grant.nil? || grant[:expires_at] > @now.call + (CDN::MAX_SIGNED_URL_EXPIRES_IN * 1000) + GRANT_CLOCK_SKEW_MS
+            return error(ErrorCodes::SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", status: 403)
+          end
           return error(ErrorCodes::SIGNED_URL_EXPIRED, 'The signed URL has expired', status: 403) if grant[:expires_at] <= @now.call
 
-          [grant, project_assets.find { |asset| asset['id'] == grant[:asset_id] }]
+          asset = grant[:asset]
+          [grant, project_assets.find do |item|
+            asset.key?('assetId') ? item['id'] == asset['assetId'] : item['externalId'] == asset['externalId']
+          end]
         elsif segment.start_with?(CDN::EXTERNAL_ID_PREFIX)
           external = MockGrant.percent_decode(segment.delete_prefix(CDN::EXTERNAL_ID_PREFIX))
           [nil, external && !external.empty? ? project_assets.find { |asset| asset['externalId'] == external } : nil]
@@ -2359,10 +2522,13 @@ module CalmLens
       # Whether the request carries the mock API key and its grants give `assets:download` for
       # `folder_id`.
       def can_download?(folder_id, headers)
-        return false unless header(headers, 'X-Api-Key') == @api_key
+        header(headers, 'X-Api-Key') == @api_key && permits?('assets:download', folder_id)
+      end
 
+      # Whether the mock API key's grants give `action` for `folder_id`.
+      def permits?(action, folder_id)
         @grants.any? do |grant|
-          next false unless Array(grant['actions']).include?('assets:download')
+          next false unless Array(grant['actions']).include?(action)
           next true if grant['folderId'].nil?
 
           covers?(grant, folder_id)
@@ -2383,26 +2549,40 @@ module CalmLens
       end
     end
 
-    # The mock's grant, the asset segment of a URL {CDN#sign_asset_url} signs on the mock: `sig_` and
-    # the lowercase hex of the UTF-8 text `{assetId}.{1|0}.{expiresAt}`, its asset, original access and
-    # expiry. Every SDK's mock writes it the same way. It is readable, not signed, as the mock has no
-    # secret to keep.
+    # Reads the grants {CDN#sign_asset_url} signs (`sig_…`), checked as the CDN checks them.
     # @api private
     module MockGrant
+      PAYLOAD = /\Ak1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?)\.(.+)\z/m
+      ASSET_ID = /\Aasset_[0-9A-Za-z]{20}\z/
+
       module_function
 
-      def encode(asset_id, original, expires_at)
-        "sig_#{"#{asset_id}.#{original ? 1 : 0}.#{expires_at}".unpack1('H*')}"
-      end
+      # `{asset:, original:, expires_at:}` for a grant `api_key` signed for `project_id`, or nil for
+      # any other: one naming another key or project, or a changed one.
+      def read(api_key, project_id, segment)
+        encoded = segment.delete_prefix('sig_')
+        return unless encoded.match?(/\A[A-Za-z0-9_-]+\z/)
 
-      # `{asset_id:, original:, expires_at:}`, or nil for a segment the mock didn't sign.
-      def decode(segment)
-        hex = segment.delete_prefix('sig_')
-        return unless hex.match?(/\A(?:[0-9a-f]{2})+\z/)
+        signed = "#{encoded.tr('-_', '+/')}#{'=' * (-encoded.size % 4)}".unpack1('m0')
+        payload = signed.byteslice(0, signed.bytesize - 16).force_encoding(Encoding::UTF_8)
+        match = signed.bytesize > 16 && payload.valid_encoding? && PAYLOAD.match(payload)
+        return unless match
 
-        text = [hex].pack('H*').force_encoding(Encoding::UTF_8)
-        match = text.valid_encoding? && /\A(.+)\.([01])\.(\d+)\z/m.match(text)
-        match && { asset_id: match[1], original: match[2] == '1', expires_at: Integer(match[3], 10) }
+        reference = match[4]
+        asset = if reference.start_with?(CDN::EXTERNAL_ID_PREFIX) && reference.size > CDN::EXTERNAL_ID_PREFIX.size
+                  { 'externalId' => reference.delete_prefix(CDN::EXTERNAL_ID_PREFIX) }
+                elsif reference.match?(ASSET_ID)
+                  { 'assetId' => reference }
+                end
+        return unless asset
+
+        expires_at = match[2].to_i(36) * 1000
+        expected = CDN::AssetGrant.sign(api_key, project_id, asset, match[3] == 'o', expires_at)
+        return unless OpenSSL.fixed_length_secure_compare(expected, segment)
+
+        { asset: asset, original: match[3] == 'o', expires_at: expires_at }
+      rescue ArgumentError
+        nil
       end
 
       # Percent-decodes a path segment like decodeURIComponent; nil when it isn't valid UTF-8.

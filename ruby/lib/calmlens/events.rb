@@ -15,7 +15,9 @@ module CalmLens
     # Lists events after a cursor, oldest first. Without `cursor`, returns no events and a
     # `next_cursor` for the current time: save it, then pass each page's `next_cursor` as `cursor`.
     # `types` and `asset_id` narrow the feed to some event types or one asset's events. A cursor
-    # belongs to the filters it was issued with, so pass the same ones with each `cursor`.
+    # belongs to the filters it was issued with, so pass the same ones with each `cursor`. `since`
+    # starts the feed at a time instead, with the events created then or later; later pages follow
+    # its `next_cursor` alone.
     #
     # {Page#each_page} follows the feed until `has_more` is false; persist each page's
     # `next_cursor` once its events are handled, and resume from it later.
@@ -23,15 +25,22 @@ module CalmLens
     # @option options [Integer] :page_size 1 to 100, default 50
     # @option options [Array<String>] :types event types to list, such as `asset.blocked`
     # @option options [String] :asset_id list only this asset's events
+    # @option options [Integer] :since milliseconds since the Unix epoch, 0 or more; the API refuses it
+    #   with `cursor` (`validation/invalid-request`)
     # @return [EventPage] `next_cursor` is never nil.
     def list(**options)
       call(options, __method__) do |api, request|
+        if api.key?('since') && !(api['since'].is_a?(Integer) && !api['since'].negative?)
+          raise Internal.invalid('since must be a whole number of milliseconds, 0 or more')
+        end
+
         response = request('GET', project('events'), query: feed_query(api), request_options: request)
         unless response.is_a?(Hash) && response['nextCursor'].is_a?(String)
           raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE, 'Events page has no next cursor')
         end
 
-        page(EventPage, response, options) { list(**_1) }
+        # Later pages continue from the cursor alone.
+        page(EventPage, response, options.except(:since, 'since')) { list(**_1) }
       end
     end
 

@@ -14,10 +14,7 @@ module CalmLens
         (list - MockClassification::INPUT_QUALIFIERS).freeze
       end.freeze
       # Why a scenario's qualifier is refused, as the error's `details['reason']`.
-      ERRORS = {
-        missing: 'missing-qualifiers', unknown: 'unknown-qualifier', automatic: 'input-type-qualifier',
-        repeated: 'repeated-qualifier'
-      }.freeze
+      ERRORS = { unknown: 'unknown-qualifier', automatic: 'input-type-qualifier', repeated: 'repeated-qualifier' }.freeze
 
       module_function
 
@@ -33,12 +30,6 @@ module CalmLens
         elsif earlier.include?(qualifier)
           refuse("#{qualifier.inspect} is repeated: give each qualifier once", details, :repeated)
         end
-      end
-
-      # Refuses an instance without qualifiers, listing those its category may give.
-      def missing(category)
-        refuse("A #{category} instance needs qualifiers: list any of #{ALLOWED[category].join(', ')}, or none",
-               { 'category' => category, 'allowed' => ALLOWED[category] }, :missing)
       end
 
       def refuse(message, details, reason)
@@ -62,6 +53,7 @@ module CalmLens
         when Array then "[#{value.map { |item| canonical_json(item) }.join(',')}]"
         when Float then js_number(value)
         when Integer then value.to_s
+        when true then 'true'
         else "\"#{value}\""
         end
       end
@@ -117,11 +109,10 @@ module CalmLens
       end
 
       def check_instance(instance)
-        instance = fields(instance, 'instance', %w[category score action qualifiers], %w[category])
+        instance = fields(instance, 'instance', %w[category score action qualifiers uncertain], %w[category])
         category = instance['category']
         allowed = ScenarioQualifiers::ALLOWED[category] if category.is_a?(String)
         check(allowed, "Unknown category #{category.inspect}")
-        ScenarioQualifiers.missing(category) unless instance.key?('qualifiers')
         checked = { 'category' => category }
         if instance.key?('score')
           score = instance['score']
@@ -132,9 +123,15 @@ module CalmLens
           check(ACTIONS.include?(instance['action']), "Action must be one of #{ACTIONS.join(', ')}")
           checked['action'] = instance['action']
         end
-        qualifiers = array(instance['qualifiers'], 'qualifiers', 64)
+        # Without qualifiers an instance has none; the canonical form lists them, so both sign the same.
+        qualifiers = array(instance.fetch('qualifiers', []), 'qualifiers', 64)
         qualifiers.each_with_index { |qualifier, index| ScenarioQualifiers.check(category, qualifier, qualifiers[0, index]) }
-        checked.merge('qualifiers' => qualifiers)
+        checked['qualifiers'] = qualifiers
+        if instance.key?('uncertain')
+          check(instance['uncertain'] == true && !instance.key?('score'), 'An instance\'s uncertain must be true, without a score')
+          checked['uncertain'] = true
+        end
+        checked
       end
 
       # A Hash's entries by camelCase key, refusing unknown, duplicate and missing keys.

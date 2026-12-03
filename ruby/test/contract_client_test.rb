@@ -430,8 +430,9 @@ class ContractClientTest < Minitest::Test
       'waitForDecisionFirstIntervalMs' => CalmLens::Assets::DECISION_POLL_FIRST_DELAY * 1000,
       'waitForDecisionIntervalFactor' => CalmLens::Assets::DECISION_POLL_FACTOR,
       'waitForDecisionMaxIntervalMs' => CalmLens::Assets::DECISION_POLL_MAX_DELAY * 1000,
+      'waitForDecisionWaitTimeoutSeconds' => CalmLens::Assets::MAX_DECISION_WAIT,
       'ensureLensesBatchSize' => CalmLens::ServerClient::ENSURE_LENSES_MAX_PER_REQUEST,
-      'partSizeBytes' => session.part_size_bytes
+      'heldResponseTimeoutMarginMs' => CalmLens::Assets::HELD_RESPONSE_TIMEOUT_MARGIN * 1000, 'partSizeBytes' => session.part_size_bytes
     }
     names = CLIENT_CASES['cases'].map { |clientcase| clientcase['name'] }
     SURFACE['defaults'].each do |default|

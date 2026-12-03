@@ -52,7 +52,7 @@ module CalmLens
   class Event::Fact < Model; end
   class Event::Resource < Model; end
   class MetadataFieldsResource::Field < Model; end
-  class Moderation::ManualReview < Model; end
+  class Moderation::History < Model; end
   class Moderation::PendingReview < Model; end
   class Moderation::Policy < Model; end
   class Moderation::Raw < Model; end
@@ -74,7 +74,7 @@ module CalmLens
   class Classification::LinkDetection::QrCode < Model; end
   class Classification::Ocr::TextRegion < Model; end
   class Classification::PersonDetection::Person < Model; end
-  class Moderation::ManualReview::DecidedBy < Model; end
+  class Moderation::History::Actor < Model; end
   class Moderation::Policy::Preset < Model; end
   class Moderation::Raw::HashMatch < Model; end
   class ProjectSettingsResource::Settings::HumanReview < Model; end
@@ -173,7 +173,8 @@ module CalmLens
     hate: ["hate", [:model, "CalmLens::CategoryReport"]],
     criminal_activity: ["criminal-activity", [:model, "CalmLens::CategoryReport"]],
     personal_information: ["personal-information", [:model, "CalmLens::CategoryReport"]],
-    profanity: ["profanity", [:model, "CalmLens::CategoryReport"]]
+    profanity: ["profanity", [:model, "CalmLens::CategoryReport"]],
+    spam: ["spam", [:model, "CalmLens::CategoryReport"]]
   )
 
   CategorySettings.declare(
@@ -184,7 +185,8 @@ module CalmLens
     hate: ["hate", [:model, "CalmLens::CategoryPolicySettings"]],
     criminal_activity: ["criminal-activity", [:model, "CalmLens::CategoryPolicySettings"]],
     personal_information: ["personal-information", [:model, "CalmLens::CategoryPolicySettings"]],
-    profanity: ["profanity", [:model, "CalmLens::CategoryPolicySettings"]]
+    profanity: ["profanity", [:model, "CalmLens::CategoryPolicySettings"]],
+    spam: ["spam", [:model, "CalmLens::CategoryPolicySettings"]]
   )
 
   Classification.declare(
@@ -309,7 +311,7 @@ module CalmLens
 
   Moderation.declare(
     decision: ["decision", nil],
-    manual_reviews: ["manualReviews", [:array, [:model, "CalmLens::Moderation::ManualReview"]]],
+    history: ["history", [:array, [:model, "CalmLens::Moderation::History"]]],
     automated_status: ["automatedStatus", nil],
     source: ["source", nil],
     policy: ["policy", [:model, "CalmLens::Moderation::Policy"]],
@@ -426,7 +428,8 @@ module CalmLens
   )
 
   Asset::Context.declare(
-    items: ["items", [:array, [:model, "CalmLens::Asset::Context::Item"]]]
+    items: ["items", [:array, [:model, "CalmLens::Asset::Context::Item"]]],
+    missing_items: ["missingItems", [:array, [:model, "CalmLens::Asset::Context::Item"]]]
   )
 
   Asset::Upload.declare(
@@ -503,13 +506,21 @@ module CalmLens
     color: ["color", nil]
   )
 
-  Moderation::ManualReview.declare(
-    id: ["id", nil],
+  Moderation::History.declare(
+    type: ["type", nil],
+    at: ["at", nil],
+    actor: ["actor", [:model, "CalmLens::Moderation::History::Actor"]],
     decision: ["decision", nil],
+    source: ["source", nil],
+    categories: ["categories", [:array, nil]],
+    review_id: ["reviewId", nil],
+    reason: ["reason", nil],
+    uncertain_categories: ["uncertainCategories", [:array, nil]],
     note: ["note", nil],
-    decided_by: ["decidedBy", [:model, "CalmLens::Moderation::ManualReview::DecidedBy"]],
-    reviewed_at: ["reviewedAt", nil],
-    applied: ["applied", nil]
+    reporter_id: ["reporterId", nil],
+    previous_decision: ["previousDecision", nil],
+    applied: ["applied", nil],
+    appeal_id: ["appealId", nil]
   )
 
   Moderation::PendingReview.declare(
@@ -648,9 +659,10 @@ module CalmLens
     confidence: ["confidence", nil]
   )
 
-  Moderation::ManualReview::DecidedBy.declare(
+  Moderation::History::Actor.declare(
     type: ["type", nil],
-    id: ["id", nil]
+    id: ["id", nil],
+    name: ["name", nil]
   )
 
   Moderation::Policy::Preset.declare(

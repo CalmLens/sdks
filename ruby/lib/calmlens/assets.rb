@@ -39,11 +39,18 @@ module CalmLens
     # The classification statuses of a settled asset: `completed` (with its decision in
     # `classification.moderation.decision`) or `failed`. {#wait_for_decision} returns at the first.
     SETTLED_STATUSES = %w[completed failed].freeze
+    # When a decision check comes back pending before its wait has passed (a proxy that doesn't hold
+    # it, or a mock), the next check waits this many seconds.
     DECISION_POLL_FIRST_DELAY = 0.5
     # Each wait between decision checks is this many times the one before, up to DECISION_POLL_MAX_DELAY.
     DECISION_POLL_FACTOR = 1.5
     DECISION_POLL_MAX_DELAY = 2.0
     DEFAULT_DECISION_TIMEOUT = 60
+    # The longest {#retrieve} asks the API to hold its answer for a decision, in seconds.
+    MAX_DECISION_WAIT = 30
+    # A held request ({#retrieve} with `wait_for:`) waits for its response at least its
+    # `wait_timeout` plus this many seconds, whatever the client's `timeout`.
+    HELD_RESPONSE_TIMEOUT_MARGIN = 10
     # The operations {#batch} runs: `delete` deletes each asset with its child assets and stored
     # content; `remove-content` removes its stored content and keeps the record.
     BATCH_OPERATIONS = %w[delete remove-content].freeze
@@ -104,10 +111,18 @@ module CalmLens
       end
     end
 
+    # With `wait_for: 'decision'`, the API holds its answer until the asset's classification
+    # completes or fails, for up to `wait_timeout` seconds, then returns the asset as it is, settled
+    # or still pending. The request then waits for its response at least `wait_timeout` plus 10
+    # seconds, whatever the client's `timeout`.
     # @param asset_id [String]
+    # @option options [String] :wait_for `decision`
+    # @option options [Integer] :wait_timeout whole seconds from 1 to 30; 30 by default
     # @return [Asset]
     def retrieve(asset_id, **options)
-      call(with_ids(options, asset_id: asset_id), __method__) { |api, request| get_asset(api['assetId'], request) }
+      call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
+        get_asset(api['assetId'], request, without(api, 'assetId'))
+      end
     end
 
     # Retrieves the project's asset that has this `external_id`, such as the one an
@@ -124,9 +139,11 @@ module CalmLens
 
     # Waits until an asset is settled, its `classification.status` `completed` (with its decision in
     # `classification.moderation.decision`) or `failed`, and returns the asset. A `queued` or `processing`
-    # asset is still waiting, even when a reviewer has already decided it. It retrieves the asset,
-    # waiting 0.5 seconds before the second check and 1.5 times longer each time after that, up to 2
-    # seconds.
+    # asset is still waiting, even when a reviewer has already decided it. Each check asks the API to
+    # hold its answer until the decision is made ({#retrieve} with `wait_for: 'decision'`), for the
+    # whole seconds left, at most 30, so the decision arrives as soon as it is made; with under a
+    # second left it checks plainly. A check that comes back pending sooner is followed by a wait of
+    # 0.5 seconds, then 1.5 times longer each time, up to 2 seconds. With `timeout: 0` it checks once.
     # Webhooks report decisions without polling.
     #
     # `timeout:` is the whole wait in seconds; `request_options: {timeout:}` still limits each request.
@@ -166,14 +183,19 @@ module CalmLens
     end
 
     # Records a reviewer's decision, replacing the policy's: `classification.moderation.decision`
-    # becomes the decision, the decision and note join `classification.moderation.manualReviews` and
-    # the matching `asset.<status>` event is sent with the API key as its `actor`. An asset still pending
-    # moderation can only be blocked or purged. Purging needs `confirm_purge: true` and the
+    # becomes the decision, a `decided` entry with the note and categories joins
+    # `classification.moderation.history`, and the matching `asset.<status>` event is sent with the
+    # API key as its `actor`. A decision settles a review the asset waits for, sending
+    # `asset.review-completed`; the asset's current status settles it without changing the decision
+    # (`applied: false`), and is refused with `asset/decision-unchanged` when no review waits. An
+    # asset still pending moderation can only be blocked or purged. Purging needs `confirm_purge: true` and the
     # `assets:delete` permission, and permanently deletes the stored content. Retried only with
     # `request_options: {idempotency_key:}`, which makes a repeat safe.
     # @param asset_id [String]
     # @option options [String] :decision `allowed`, `limited`, `age-restricted`, `blocked` or `purged`
     # @option options [String] :note why, 1 to 1499 characters
+    # @option options [Array<String>] :categories the categories the decision is about, each once;
+    #   an `allowed` decision records none
     # @option options [Boolean] :confirm_purge must be true to purge
     # @return [Asset]
     def decide(asset_id, **options)
@@ -184,12 +206,14 @@ module CalmLens
 
     # Sends an asset to the project's human review queue, such as when one of your app's users
     # reports it, with an optional note reviewers see. It doesn't change how the asset is delivered:
-    # a reviewer's decision does. Returns the review: a new one with the reason `reported` (HTTP
-    # 201, sending `asset.review-requested`), or the one already waiting for the asset (HTTP 200),
-    # unchanged; `last_response.status` tells them apart. Retried only with
+    # a reviewer's decision does. Every report joins `classification.moderation.history` as a
+    # `reported` entry and sends `asset.reported`. Returns the review: a new one with the reason
+    # `reported` (HTTP 201, sending `asset.review-requested`), or the one already waiting for the
+    # asset (HTTP 200); `last_response.status` tells them apart. Retried only with
     # `request_options: {idempotency_key:}`, which makes a repeat safe.
     # @param asset_id [String]
     # @option options [String] :note what the reporter said, 1 to 1499 characters
+    # @option options [String] :reporter_id your identifier for who reported it, 1 to 256 characters
     # @return [AssetReviewRequest] `id`, `asset_id`, `reason`, `status`, `note` and `created_at`
     # @raise [ConflictError] `asset/not-reviewable`, whose `details['reason']` is `child-asset`,
     #   `not-moderated` or `content-unavailable`
@@ -348,8 +372,14 @@ module CalmLens
 
     def asset_path(api) = "/assets/#{Internal.segment(api['assetId'])}"
 
-    def get_asset(asset_id, request_options)
-      build(Asset, request('GET', "/assets/#{Internal.segment(asset_id)}", request_options: request_options))
+    # Retrieves an asset; with `waitFor`, the request waits for its response at least its
+    # `waitTimeout` plus HELD_RESPONSE_TIMEOUT_MARGIN.
+    def get_asset(asset_id, request_options, query = {})
+      path = "/assets/#{Internal.segment(asset_id)}"
+      return build(Asset, request('GET', path, request_options: request_options)) if query.empty?
+
+      held = Internal.held(request_options, query.fetch('waitTimeout', MAX_DECISION_WAIT), @session.timeout)
+      build(Asset, request('GET', path, query: query, request_options: held))
     end
 
     def poll_for_decision(asset_id, request_options, timeout)
@@ -358,12 +388,15 @@ module CalmLens
       delay = DECISION_POLL_FIRST_DELAY
       processing = moderation = nil
       loop do
-        remaining = deadline - @session.monotonic
-        break if timeout.positive? && !remaining.positive?
+        left = deadline - @session.monotonic
+        break if timeout.positive? && !left.positive?
 
+        left = [left, request_options[:deadline_at] - @session.monotonic].min if request_options[:deadline_at]
+        wait = [MAX_DECISION_WAIT, left.floor].min if left >= 1
+        checked = @session.monotonic
         # The outer deadline covers transport retries and the entire response read.
-        asset = ::Timeout.timeout(timeout.zero? ? nil : remaining) do
-          get_asset(asset_id, request_options)
+        asset = ::Timeout.timeout(timeout.zero? ? nil : deadline - @session.monotonic) do
+          get_asset(asset_id, request_options, wait ? { 'waitFor' => 'decision', 'waitTimeout' => wait } : {})
         end
         remaining = deadline - @session.monotonic
         break if timeout.positive? && !remaining.positive?
@@ -373,11 +406,14 @@ module CalmLens
         return asset if SETTLED_STATUSES.include?(processing)
         break unless remaining.positive?
 
-        wait = [delay, remaining].min
-        # The next check must start before the call's deadline, too.
-        break if request_options[:deadline_at] && @session.monotonic + wait >= request_options[:deadline_at]
+        # A check the API held for its whole wait is followed at once by the next.
+        next if wait && @session.monotonic - checked >= wait
 
-        sleep(wait)
+        pause = [delay, remaining].min
+        # The next check must start before the call's deadline, too.
+        break if request_options[:deadline_at] && @session.monotonic + pause >= request_options[:deadline_at]
+
+        sleep(pause)
         delay = [delay * DECISION_POLL_FACTOR, DECISION_POLL_MAX_DELAY].min
       end
       raise ::Timeout::Error
@@ -387,7 +423,18 @@ module CalmLens
                                         'moderationDecision' => moderation })
     end
 
+    # Uploads with an idempotency key, generated unless the caller gave one. A timeout names the key
+    # and the external ID, since the upload may have been created: sending it again with the key
+    # replays it, and the external ID finds it.
     def submit(options, request_options, wait)
+      resumes = !request_options[:idempotency_key].nil?
+      key = request_options[:idempotency_key] || SecureRandom.uuid
+      send_upload(options, request_options.merge(idempotency_key: key), wait, resumes)
+    rescue TimeoutError => e
+      raise Internal.upload_timeout(e, key, options['externalId'])
+    end
+
+    def send_upload(options, request_options, wait, resumes)
       raise Internal.invalid('Asset name is required', ErrorCodes::INVALID_UPLOAD_PAYLOAD) if options['name'].to_s.empty?
       unless %w[content part url].one? { |key| options.key?(key) } && !options.key?('isFinal')
         raise Internal.invalid('Supply exactly one of content, part, or url; isFinal belongs in part',
@@ -410,7 +457,7 @@ module CalmLens
       end
 
       body = UploadBody.from(content, multipart: multipart, part_size: !@session.defer_upload_checks)
-      return upload_in_parts(options, request_options, wait, mime, body) if !multipart && splits?(content, body)
+      return upload_in_parts(options, request_options, wait, mime, body, resumes) if !multipart && splits?(content, body)
 
       check_upload_size(mime, body.size) unless multipart || @session.defer_upload_checks
       part_query = first_part_query(options, content, mime, body) if multipart
@@ -467,9 +514,8 @@ module CalmLens
     # asset. Part `n` after the first carries the key `<key>:part-<n>`. With a caller's key, the call
     # first asks which parts an earlier call with that key stored, with the first part's options and
     # an empty file (`Idempotency-Replay-Only`), and sends only the missing parts.
-    def upload_in_parts(options, request_options, wait, mime, body)
-      resumes = !request_options[:idempotency_key].nil?
-      key = request_options[:idempotency_key] || SecureRandom.uuid
+    def upload_in_parts(options, request_options, wait, mime, body, resumes)
+      key = request_options[:idempotency_key]
       if key.length > MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH
         raise Internal.invalid("idempotency_key can have at most #{MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters " \
                                'for content uploaded in parts')

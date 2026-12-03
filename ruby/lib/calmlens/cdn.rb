@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require 'digest'
+require 'openssl'
+
 module CalmLens
   # Asset URLs, signed asset URLs, asset info and authenticated content delivery. Reach it through
   # {ServerClient#cdn}.
@@ -30,6 +33,38 @@ module CalmLens
 
     # The start of the asset segment of a URL that names the asset by its external ID.
     EXTERNAL_ID_PREFIX = 'ext:'
+
+    # Asset URL grants signed with an API key, as the CDN checks them: `sig_` and, base64url-encoded,
+    # the payload `k1.{key ID}.{expiry}.{flags}.{asset}` followed by the first 16 bytes of its
+    # HMAC-SHA256 under the key's signing secret, keyed to the project.
+    # @api private
+    module AssetGrant
+      KEY_ID_CONTEXT = 'calmlens-asset-grant-key-id:v1:'
+      MAC_CONTEXT = 'calmlens-asset-grant-key:v1'
+
+      module_function
+
+      # The grant for `asset` (`{'assetId' => …}` or `{'externalId' => …}`) until `expires_at`
+      # (milliseconds, rounded up to the second), for the original only when `original`.
+      def sign(api_key, project_id, asset, original, expires_at)
+        secret = Digest::SHA256.hexdigest(api_key)
+        key_id = base64url(Digest::SHA256.digest(KEY_ID_CONTEXT + secret)[0, 9])
+        reference = asset.key?('assetId') ? asset['assetId'] : "#{EXTERNAL_ID_PREFIX}#{asset['externalId']}"
+        payload = ['k1', key_id, (-(-expires_at / 1000)).to_s(36), original ? 'o' : '', reference].join('.')
+        mac = OpenSSL::HMAC.digest('SHA256', secret, "#{MAC_CONTEXT}\n#{project_id}\n#{payload}")[0, 16]
+        "sig_#{base64url(payload.b + mac)}"
+      end
+
+      # A grant's expiry as it carries it: rounded up to the second, in milliseconds.
+      def expiry(expires_at) = -(-expires_at / 1000) * 1000
+
+      def base64url(bytes) = [bytes].pack('m0').tr('+/', '-_').delete('=')
+    end
+
+    def initialize(session, api_key)
+      super(session)
+      @api_key = api_key
+    end
 
     # The ISO 3166-1 alpha-2 countries a viewer's `region` can be. EU is not a viewer country.
     VIEWER_COUNTRIES = %w[
@@ -75,8 +110,10 @@ module CalmLens
       call(options, __method__) { |api, _request| asset_url(api) }
     end
 
-    # Signs a private asset's URL on your server, so browsers and apps can load it without an API key
-    # until it expires. It is signed for `resource` (`rendered` unless one is given) and ends in it;
+    # Signs a private asset's URL with the client's API key, so browsers and apps can load it without
+    # an API key until it expires. It makes no request. The CDN serves it while the key is active and
+    # may share the asset (`assets:share` on its folder); revoking the key stops every URL it signed.
+    # It is signed for `resource` (`rendered` unless one is given) and ends in it;
     # only a URL signed for `original` serves the exact upload, and any other serves every other resource beneath
     # its grant. Lenses, transforms and viewer claims are appended as {#get_asset_url} appends them and
     # aren't part of the signature.
@@ -91,18 +128,15 @@ module CalmLens
     # @option options [Hash] :viewer_claims
     # @return [SignedAssetUrl] `url` and `expires_at`, in milliseconds since the Unix epoch
     def sign_asset_url(**options)
-      call(options, __method__) do |api, request|
+      call(options, __method__) do |api, _request|
         check_signing(api)
-        project = Internal.segment(api.fetch('projectId', @session.project_id))
-        body = api.slice('assetId', 'externalId')
-        body['expiresIn'] = api.fetch('expiresIn', DEFAULT_SIGNED_URL_EXPIRES_IN)
-        body['resource'] = api.fetch('resource', 'rendered')
-        signed = request('POST', "/projects/#{project}/signed-asset-urls", body: body, request_options: request)
-        unless signed.is_a?(Hash) && signed['url'].is_a?(String) && !signed['url'].empty? && signed['expiresAt'].is_a?(Integer)
-          raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE, 'The API returned no signed asset URL')
-        end
-
-        build(SignedAssetUrl, signed.merge('url' => append_signed_location(signed['url'], api)))
+        project_id = api.fetch('projectId', @session.project_id)
+        resource = api.fetch('resource', 'rendered')
+        expires_at = AssetGrant.expiry(now_ms + (api.fetch('expiresIn', DEFAULT_SIGNED_URL_EXPIRES_IN) * 1000))
+        # The grant signs the project ID itself; the URL carries it encoded.
+        token = AssetGrant.sign(@api_key, project_id, api.slice('assetId', 'externalId'), resource == 'original', expires_at)
+        url = "#{@session.cdn_base_url}/assets/#{Internal.segment(project_id)}/#{token}"
+        build(SignedAssetUrl, { 'url' => append_location(url, api), 'expiresAt' => expires_at })
       end
     end
 
@@ -165,6 +199,10 @@ module CalmLens
 
     private
 
+    # Milliseconds since the Unix epoch that signed asset URLs expire from. {MockServerClient} sets
+    # `@clock` to its own clock.
+    def now_ms = @clock ? @clock.call : (Time.now.to_f * 1000).to_i
+
     def asset_url(api)
       project = Internal.segment(api.fetch('projectId', @session.project_id))
       append_location("#{@session.cdn_base_url}/assets/#{project}/#{asset_segment(api)}", api)
@@ -198,19 +236,7 @@ module CalmLens
       "#{url}#{viewer_claims_query(api['viewerClaims'])}"
     end
 
-    # The lens, transform and viewer claims added to a URL the API signed for `api['resource']`
-    # (`rendered` unless one is given), which already ends in that resource.
-    def append_signed_location(url, api)
-      resource_path = "/#{RESOURCE_PATHS.fetch(api.fetch('resource', 'rendered'))}"
-      unless url.end_with?(resource_path)
-        raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE,
-                                       "The signed asset URL doesn't end in the resource it was signed for")
-      end
-
-      url + append_location('', api)[resource_path.length..]
-    end
-
-    # Checks sign_asset_url's own options as the API does, then the location, before anything is sent.
+    # Checks sign_asset_url's own options, then the location, before signing.
     def check_signing(api)
       expires = api.fetch('expiresIn', DEFAULT_SIGNED_URL_EXPIRES_IN)
       unless expires.is_a?(Integer) && expires.between?(1, MAX_SIGNED_URL_EXPIRES_IN)
