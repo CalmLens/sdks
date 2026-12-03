@@ -67,6 +67,36 @@ final class ContractTest extends TestCase
         self::assertSame(self::canon($expected), self::canon($actual), $label);
     }
 
+    /** Each Server-Timing header parses to the expected server timing, or none. */
+    public function testServerTimingParseContracts(): void
+    {
+        $cases = self::fixtures('server-timing')['parse'];
+        self::assertNotEmpty($cases);
+        foreach ($cases as $case) {
+            $timing = \CalmLens\Internal\ServerTiming::parse($case['header']);
+            $expected = $case['expected'];
+            if ($expected !== null) {
+                // JSON numbers decode as ints where whole; the parse gives floats.
+                $expected['totalMs'] = (float) $expected['totalMs'];
+                $expected['phases'] = array_map('floatval', $expected['phases']);
+            }
+            self::assertSame($expected, $timing, $case['name']);
+        }
+    }
+
+    /** An attempt's client overhead is its duration less the server's total, floored at 0, or none without server timing. */
+    public function testClientOverheadContracts(): void
+    {
+        $cases = self::fixtures('server-timing')['overhead'];
+        self::assertNotEmpty($cases);
+        foreach ($cases as $case) {
+            $overhead = \CalmLens\Internal\ServerTiming::clientOverheadMs(\CalmLens\Internal\ServerTiming::parse($case['header']),
+                (float) $case['durationMs']);
+            self::assertSame($case['clientOverheadMs'] === null ? null : (float) $case['clientOverheadMs'], $overhead,
+                json_encode($case));
+        }
+    }
+
     /** The reason a capability does not apply to PHP, or null. */
     private static function notApplicable(string $id): ?string
     {
@@ -560,7 +590,10 @@ final class ContractTest extends TestCase
             $fixed = self::fixtures('client-cases')['client'];
             $options = self::clientOptions(($case['client'] ?? []) + (!empty($case['clientFromEnv']) ? array_diff_key($fixed, ['apiKey' => 0, 'projectId' => 0]) : $fixed));
             $client = new ServerClient(...$options, httpClient: new Client(['handler' => $handler]),
-                onAttempt: function (array $event) use (&$attempts) { unset($event['duration']); $attempts[] = $event; },
+                onAttempt: function (array $event) use (&$attempts) {
+                    unset($event['duration'], $event['serverTiming'], $event['clientOverheadMs']);
+                    $attempts[] = $event;
+                },
                 logger: isset($case['logs']) ? $logger : null);
             // Waits are recorded rather than slept, on a virtual clock.
             $session = (fn (): Session => $this->session)->call($client);

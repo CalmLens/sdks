@@ -63,9 +63,14 @@ final class ServerClient
      *   (debug); `CALMLENS_LOG=info` or `debug` logs to standard error instead. Logs never hold the
      *   API key, bodies, queries or a CDN URL's asset segment.
      * @param ?\Closure(array{operation: ?string, method: string, path: string, attempt: int, delayMs: ?int,
-     *   status: ?int, requestId: ?string, errorCode: ?string, duration: float}): void $onAttempt called
-     *   after each request attempt, with the wait in milliseconds before the next one (null for the
-     *   last) and the error code the attempt failed with; `operation` is null for `request()`.
+     *   status: ?int, requestId: ?string, errorCode: ?string, duration: float,
+     *   serverTiming: ?array{totalMs: float, phases: array<string, float>, cold: bool},
+     *   clientOverheadMs: ?float}): void $onAttempt called after each request attempt, with the wait
+     *   in milliseconds before the next one (null for the last) and the error code the attempt failed
+     *   with; `operation` is null for `request()`. `serverTiming` is the server's own time from the
+     *   response's `Server-Timing` header (null without a response or the header), and
+     *   `clientOverheadMs` the rest of `duration`: the network, TLS, sending the request body and
+     *   this machine.
      * @param float $timeout seconds each API request attempt may take, reading the response included.
      * @param ?float $uploadTimeout seconds each binary upload attempt (file content and multipart
      *   parts) may take; none by default, since files may be large. Text uploads use `timeout`.

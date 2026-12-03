@@ -1,7 +1,11 @@
 package com.calmlens;
 
 import java.time.Duration;
+import java.util.Comparator;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -16,9 +20,10 @@ public final class RequestEvent {
   private final int status;
   private final @Nullable String requestId, errorCode;
   private final Duration duration;
+  private final @Nullable ServerTiming serverTiming;
 
   RequestEvent(@Nullable String operation, String method, String path, int attempt, @Nullable Duration delay, int status,
-      @Nullable String requestId, @Nullable String errorCode, Duration duration) {
+      @Nullable String requestId, @Nullable String errorCode, Duration duration, @Nullable ServerTiming serverTiming) {
     this.operation = operation;
     this.method = method;
     this.path = path;
@@ -28,6 +33,7 @@ public final class RequestEvent {
     this.requestId = requestId;
     this.errorCode = errorCode;
     this.duration = duration;
+    this.serverTiming = serverTiming;
   }
 
   /** @return the SDK operation, such as {@code assets.retrieve}; empty for {@code request} and CDN fetches */
@@ -57,9 +63,52 @@ public final class RequestEvent {
   /** @return how long the attempt took */
   public Duration getDuration() { return duration; }
 
+  /**
+   * The server's own time on the attempt, from the response's {@code Server-Timing} header.
+   *
+   * @return the timing; empty when no response arrived (a timeout or connection failure), the
+   *     header is missing or unreadable, or the offline mock answered
+   */
+  public Optional<ServerTiming> getServerTiming() { return Optional.ofNullable(serverTiming); }
+
+  /**
+   * The attempt's time outside CalmLens, in milliseconds: {@link #getDuration()} less the server's
+   * total (never below 0), spent on the network, TLS, sending the request body and the caller's own
+   * machine.
+   *
+   * @return the overhead; empty when {@link #getServerTiming()} is
+   */
+  public OptionalDouble getClientOverheadMs() {
+    return serverTiming == null ? OptionalDouble.empty()
+        : OptionalDouble.of(Math.max(0, duration.toNanos() / 1e6 - serverTiming.getTotalMs()));
+  }
+
+  /** The log line: {@code text.classify POST /v1/text/classify 200 1240 ms (server 380 ms: db 120, moderation 210; client 860 ms) req …}. */
+  String logLine() {
+    StringBuilder line = new StringBuilder();
+    if (operation != null) line.append(operation).append(' ');
+    line.append(method).append(' ').append(path).append(' ').append(status == 0 && errorCode != null ? errorCode : String.valueOf(status))
+        .append(' ').append(duration.toMillis()).append(" ms");
+    if (serverTiming != null) {
+      line.append(" (server ").append(Math.round(serverTiming.getTotalMs())).append(" ms");
+      String largest = serverTiming.getPhases().entrySet().stream()
+          .sorted(Map.Entry.<String, Double>comparingByValue(Comparator.reverseOrder())).limit(3)
+          .map(phase -> phase.getKey() + " " + Math.round(phase.getValue())).collect(Collectors.joining(", "));
+      if (!largest.isEmpty()) line.append(": ").append(largest);
+      if (serverTiming.isCold()) line.append(", cold start");
+      line.append("; client ").append(Math.round(getClientOverheadMs().orElseThrow())).append(" ms)");
+    }
+    if (status != 0 && errorCode != null) line.append(' ').append(errorCode);
+    if (requestId != null) line.append(" req ").append(requestId);
+    if (delay != null) line.append("; retrying in ").append(delay.toMillis()).append(" ms");
+    return line.toString();
+  }
+
   @Override public String toString() {
     return "RequestEvent[" + (operation == null ? "" : operation + " ") + method + " " + path + " attempt=" + attempt + " status=" + status
         + (requestId == null ? "" : " requestId=" + requestId) + (errorCode == null ? "" : " error=" + errorCode)
-        + " duration=" + duration.toMillis() + "ms" + (delay == null ? "" : " retryIn=" + delay.toMillis() + "ms") + "]";
+        + " duration=" + duration.toMillis() + "ms"
+        + (serverTiming == null ? "" : " server=" + Math.round(serverTiming.getTotalMs()) + "ms client=" + Math.round(getClientOverheadMs().orElseThrow()) + "ms")
+        + (delay == null ? "" : " retryIn=" + delay.toMillis() + "ms") + "]";
   }
 }

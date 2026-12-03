@@ -18,6 +18,9 @@ class CalmLensException extends \RuntimeException implements Exception\Exception
      */
     public readonly ?string $requestId;
 
+    /** How long the attempt that raised this took, in milliseconds; null until the client records it. */
+    private ?float $attemptDurationMs = null;
+
     /** The most of an error response's body an exception keeps, in bytes. */
     public const BODY_LIMIT = 16384;
 
@@ -84,6 +87,41 @@ class CalmLensException extends \RuntimeException implements Exception\Exception
             }
         }
         return null;
+    }
+
+    /**
+     * The server's own time on the failed attempt, from its `Server-Timing` header: `totalMs` (the
+     * whole handler), its named `phases` in milliseconds and `cold` (the request was a new server
+     * instance's first). Null without a response (a timeout or connection failure) or the header.
+     *
+     * @return ?array{totalMs: float, phases: array<string, float>, cold: bool}
+     */
+    public function serverTiming(): ?array
+    {
+        $values = [];
+        foreach ($this->headers as $key => $value) {
+            if (strcasecmp((string) $key, 'server-timing') === 0) {
+                array_push($values, ...array_values(array_filter((array) $value, 'is_string')));
+            }
+        }
+        return Internal\ServerTiming::parse($values);
+    }
+
+    /**
+     * The failed attempt's time outside CalmLens, in milliseconds: its duration less
+     * `serverTiming()`'s total (never below 0), spent on the network, TLS, sending the request body
+     * and the caller's own machine. Null when there is no server timing.
+     */
+    public function clientOverheadMs(): ?float
+    {
+        return $this->attemptDurationMs === null ? null
+            : Internal\ServerTiming::clientOverheadMs($this->serverTiming(), $this->attemptDurationMs);
+    }
+
+    /** Records how long the attempt that raised this took, in milliseconds. @internal */
+    public function recordAttemptDuration(float $durationMs): void
+    {
+        $this->attemptDurationMs = $durationMs;
     }
 
     /**

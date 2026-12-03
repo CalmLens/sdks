@@ -381,7 +381,7 @@ final class Session
                 throw $this->responseError('sdk/http-error', "Unexpected redirect (HTTP $status)", $response);
             }
             if ($status >= 200 && $status < 300) {
-                $this->attempted($method, $url, $cdn, $attempt, $status, $requestId, $started, null);
+                $this->attempted($method, $url, $cdn, $attempt, $status, $requestId, $started, null, response: $response);
                 return $response;
             }
             if ($cdn) {
@@ -389,10 +389,10 @@ final class Session
                 $retryAfter = self::retryAfter($response->getHeaderLine('Retry-After'));
                 $delay = $retryAfter !== null ? $retryAfter * 1000 : self::retryDelayMs($attempt);
                 if (!$again || !in_array($status, self::RETRYABLE_STATUSES, true) || $delay > self::RETRY_AFTER_MAX_MS || !$this->inTime($call, $delay)) {
-                    $this->attempted($method, $url, $cdn, $attempt, $status, $requestId, $started, null);
+                    $this->attempted($method, $url, $cdn, $attempt, $status, $requestId, $started, null, response: $response);
                     return $response;
                 }
-                $this->attempted($method, $url, $cdn, $attempt, $status, $requestId, $started, $delay);
+                $this->attempted($method, $url, $cdn, $attempt, $status, $requestId, $started, $delay, response: $response);
                 $response->getBody()->close();
                 $this->wait($delay);
                 continue;
@@ -402,7 +402,8 @@ final class Session
             $delay = $retryAfter !== null ? (int) ($retryAfter * 1000) : self::retryDelayMs($attempt);
             // A retry whose wait would reach the call's deadline isn't made: the call ends with this error.
             $final = !$again || !$error->isRetryable() || $delay > self::RETRY_AFTER_MAX_MS || !$this->inTime($call, $delay);
-            $this->attempted($method, $url, $cdn, $attempt, $status, $requestId, $started, $final ? null : $delay, $error->errorCode);
+            $this->attempted($method, $url, $cdn, $attempt, $status, $requestId, $started, $final ? null : $delay, $error->errorCode,
+                $response, $error);
             if ($final) {
                 throw $error;
             }
@@ -415,28 +416,38 @@ final class Session
      * Reports one attempt to the `onAttempt` hook and the logger: its operation (null for a raw
      * request), method and URL path, 1-based attempt number, `delayMs` before the next attempt (null
      * for the last one), status and request ID (null without a response), the error code it failed
-     * with and its duration in milliseconds. The path has no query, and a CDN path hides its asset
-     * segment, which can be a signed grant; no header or body is reported.
+     * with, its duration in milliseconds, the server's own time from the response's
+     * `Server-Timing` header (`serverTiming`, null without a response or the header) and the rest
+     * (`clientOverheadMs`). The path has no query, and a CDN path hides its asset segment, which can
+     * be a signed grant; no header or body is reported. The error the attempt raised records its
+     * duration.
      */
     private function attempted(string $method, string $url, bool $cdn, int $attempt, ?int $status, ?string $requestId,
-        int|float $started, ?int $delay, ?string $errorCode = null): void
+        int|float $started, ?int $delay, ?string $errorCode = null, ?ResponseInterface $response = null,
+        ?CalmLensException $error = null): void
     {
+        $duration = round((hrtime(true) - $started) / 1e6, 3);
+        $error?->recordAttemptDuration($duration);
         if ($this->onAttempt === null && $this->logger === null) {
             return;
         }
+        $timing = $response === null ? null : ServerTiming::parse($response->getHeader('Server-Timing'));
+        $overhead = ServerTiming::clientOverheadMs($timing, $duration);
         $path = (string) parse_url($url, PHP_URL_PATH);
         if ($cdn) {
             $path = preg_replace('#(/assets/[^/]+/)[^/]+#', '$1[redacted]', $path, 1) ?? '[redacted]';
         }
         $event = ['operation' => $this->operation, 'method' => $method, 'path' => $path, 'attempt' => $attempt + 1,
             'delayMs' => $delay, 'status' => $status, 'requestId' => $requestId, 'errorCode' => $errorCode,
-            'duration' => round((hrtime(true) - $started) / 1e6, 3)];
+            'duration' => $duration, 'serverTiming' => $timing, 'clientOverheadMs' => $overhead];
         if ($this->onAttempt !== null) {
             ($this->onAttempt)($event);
         }
         if ($this->logger !== null) {
             $outcome = $status === null ? ($errorCode ?? 'failed') : (string) $status;
-            $message = ($event['operation'] ?? 'request') . ": $method $path $outcome in {$event['duration']}ms";
+            $message = ($event['operation'] ?? 'request') . ": $method $path $outcome in {$duration}ms"
+                . ($timing === null ? '' : ' (' . ServerTiming::summary($timing, (float) $overhead) . ')')
+                . ($requestId === null ? '' : " req $requestId");
             $context = array_filter($event, fn ($value) => $value !== null);
             // A retried attempt is detail; the attempt a call ends with is the call's outcome.
             if ($delay !== null) {

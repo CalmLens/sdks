@@ -3,6 +3,7 @@ package com.calmlens;
 import com.calmlens.exception.*;
 import com.calmlens.internal.ClientAccess.TransformProblems;
 import com.calmlens.internal.ClientAccess.TransformSelector;
+import com.calmlens.internal.Attempts;
 import com.calmlens.internal.Json;
 import com.calmlens.internal.Sleeper;
 import com.calmlens.internal.Timeouts;
@@ -1515,22 +1516,32 @@ public final class CalmLensServerClient implements AutoCloseable {
     return path == null ? "" : path.replaceAll("/sig_[^/]*", "/sig_[redacted]");
   }
 
+  /** The {@code Server-Timing} of a response's headers, or null. */
+  private static @Nullable ServerTiming serverTiming(@Nullable Map<String, List<String>> headers) {
+    if (headers == null) return null;
+    List<String> values = new ArrayList<>();
+    headers.forEach((name, list) -> { if ("server-timing".equalsIgnoreCase(name) && list != null) values.addAll(list); });
+    return ServerTiming.parse(values);
+  }
+
   /** Reports one attempt to the listener and the log. */
   private void report(Call call, int attempt, long started, int status, @Nullable Map<String, List<String>> headers,
       @Nullable CalmLensException failure, @Nullable Duration delay) {
+    Duration duration = Duration.ofNanos(System.nanoTime() - started);
+    if (failure != null) Attempts.recordDuration(failure, duration);
     if (listener == null && logLevel == System.Logger.Level.OFF) return;
     List<String> ids = headers == null ? null : headers.entrySet().stream().filter(e -> "x-request-id".equalsIgnoreCase(e.getKey()))
         .map(Map.Entry::getValue).findFirst().orElse(null);
     String requestId = ids == null || ids.isEmpty() ? null : ids.get(0);
     RequestEvent event = new RequestEvent(operation, call.method(), loggedPath(call.url()), attempt + 1, delay, status, requestId,
-        failure == null ? null : failure.getCode(), Duration.ofNanos(System.nanoTime() - started));
+        failure == null ? null : failure.getCode(), duration, serverTiming(headers));
     if (listener != null) {
       try { listener.onAttempt(event); } catch (RuntimeException ignored) { /* a listener can't fail the call */ }
     }
     boolean notable = failure != null || delay != null;
     System.Logger.Level level = notable ? System.Logger.Level.INFO : System.Logger.Level.DEBUG;
     if (logLevel != System.Logger.Level.OFF && level.getSeverity() >= logLevel.getSeverity() && logger.isLoggable(level))
-      logger.log(level, "calmlens " + event);
+      logger.log(level, "calmlens " + event.logLine());
   }
 
   private <T> T decode(Reply reply, Class<T> type) {

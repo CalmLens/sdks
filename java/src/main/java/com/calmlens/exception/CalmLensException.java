@@ -1,6 +1,7 @@
 package com.calmlens.exception;
 
 import com.calmlens.ErrorCodes;
+import com.calmlens.ServerTiming;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
 
@@ -47,6 +49,9 @@ public class CalmLensException extends RuntimeException {
   private final transient Map<String, List<String>> headers;
   private final @Nullable Duration retryAfter;
   private final @Nullable String body;
+  private final transient @Nullable ServerTiming serverTiming;
+  /** How long the attempt that raised this took, in milliseconds; the client records it (internal.Attempts). */
+  private volatile @Nullable Double attemptDurationMs;
 
   /**
    * Creates the exception. The SDK raises these itself; construct one only to test your handling.
@@ -74,6 +79,7 @@ public class CalmLensException extends RuntimeException {
     this.requestId = header != null ? header : requestId;
     this.retryAfter = retryAfter(first(copy, "retry-after"));
     this.body = body == null || body.length() <= MAX_BODY_CHARS ? body : body.substring(0, MAX_BODY_CHARS);
+    this.serverTiming = ServerTiming.parse(copy.get("server-timing"));
   }
 
   private static @Nullable String first(Map<String, List<String>> headers, String name) {
@@ -117,6 +123,26 @@ public class CalmLensException extends RuntimeException {
 
   /** @return the {@code X-Request-Id} of the failed request; empty when there was no response */
   public Optional<String> getRequestId() { return Optional.ofNullable(requestId); }
+
+  /**
+   * The server's own time on the failed attempt, from its {@code Server-Timing} header.
+   *
+   * @return the timing; empty without a response (a timeout or connection failure) or the header
+   */
+  public Optional<ServerTiming> getServerTiming() { return Optional.ofNullable(serverTiming); }
+
+  /**
+   * The failed attempt's time outside CalmLens, in milliseconds: its duration less {@link
+   * #getServerTiming()}'s total (never below 0), spent on the network, TLS, sending the request
+   * body and the caller's own machine.
+   *
+   * @return the overhead; empty when there is no server timing
+   */
+  public OptionalDouble getClientOverheadMs() {
+    Double duration = attemptDurationMs;
+    return serverTiming == null || duration == null ? OptionalDouble.empty()
+        : OptionalDouble.of(Math.max(0, duration - serverTiming.getTotalMs()));
+  }
 
   /** @return the response headers, with case-insensitive names; empty without a response */
   public Map<String, List<String>> getHeaders() { return headers == null ? Map.of() : headers; }

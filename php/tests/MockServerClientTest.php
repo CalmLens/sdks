@@ -50,6 +50,9 @@ final class MockServerClientTest extends TestCase
             array_column($attempts, 'operation'));
         self::assertSame([1, 2, 1, 1], array_column($attempts, 'attempt'));
         self::assertSame([SdkErrorCodes::TRANSPORT_ERROR, null, null, null], array_column($attempts, 'errorCode'));
+        // The mock has no server, so no server timing.
+        self::assertSame([null, null, null, null], array_column($attempts, 'serverTiming'));
+        self::assertSame([null, null, null, null], array_column($attempts, 'clientOverheadMs'));
         self::assertSame([['debug', 'text.classify'], ['info', 'text.classify'], ['info', 'assets.classify'],
             ['info', 'assets.create']], $logger->levels);
     }

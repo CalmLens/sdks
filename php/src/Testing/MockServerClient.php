@@ -248,7 +248,8 @@ final class MockServerClient
      * @param int $partSizeBytes content larger than this is uploaded in parts, as for `ServerClient`.
      * @param ?LoggerInterface $logger the mock's client's PSR-3 logger, as for `ServerClient`.
      * @param ?\Closure $onAttempt called after each of the mock's client's request attempts with the
-     *   same event and operation names as `ServerClient`'s, so tests can check a request log offline.
+     *   same event and operation names as `ServerClient`'s, so tests can check a request log offline;
+     *   its `serverTiming` and `clientOverheadMs` are null.
      */
     public function __construct(
         public readonly string $projectId = 'project-1',

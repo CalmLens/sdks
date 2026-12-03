@@ -5,6 +5,7 @@ import com.calmlens.models.CdnResource;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.calmlens.exception.*;
+import com.calmlens.testing.MockCalmLensServerClient;
 import com.calmlens.internal.ClientAccess;
 import com.calmlens.models.Asset;
 import com.calmlens.models.AssetModerationDecision;
@@ -266,6 +267,53 @@ class ClientTest {
     CalmLensServerClient throwing = client(CalmLensServerClient.builder().apiKey("key").projectId("project-1")
         .requestListener(event -> { throw new IllegalStateException("listener"); }), request -> Fixtures.json(200, ALLOWED));
     assertEquals("a", throwing.assets().retrieve("a").getId());
+  }
+
+  @Test void attemptsAndErrorsCarryTheServerTimingOfTheirResponse() {
+    List<RequestEvent> events = Collections.synchronizedList(new ArrayList<>());
+    Map<String, List<String>> timed = Map.of("X-Request-Id", List.of("req_t"),
+        "Server-Timing", List.of("total;dur=0.5;desc=\"1\", db;dur=0.25;desc=\"2\"", "cold;dur=0, moderation;dur=0.125"));
+    CalmLensServerClient client = client(CalmLensServerClient.builder().apiKey("key").projectId("project-1").maxRetries(0)
+        .requestListener(events::add), request -> request.uri().getPath().endsWith("/gone")
+            ? Fixtures.json(404, "{\"code\":\"asset/not-found\"}", timed) : Fixtures.json(200, ALLOWED, timed));
+
+    client.assets().retrieve("a");
+    RequestEvent event = events.get(0);
+    ServerTiming timing = event.getServerTiming().orElseThrow();
+    // Every Server-Timing header counts.
+    assertEquals(0.5, timing.getTotalMs());
+    assertEquals(Map.of("db", 0.25, "moderation", 0.125), timing.getPhases());
+    assertTrue(timing.isCold());
+    assertEquals(Math.max(0, event.getDuration().toNanos() / 1e6 - 0.5), event.getClientOverheadMs().orElseThrow(), 1e-9);
+
+    NotFoundException error = assertThrows(NotFoundException.class, () -> client.assets().retrieve("gone"));
+    RequestEvent failed = events.get(1);
+    assertEquals(timing, error.getServerTiming().orElseThrow());
+    assertEquals(failed.getClientOverheadMs().orElseThrow(), error.getClientOverheadMs().orElseThrow(), 1e-9);
+  }
+
+  @Test void attemptsWithoutAResponseHaveNoServerTiming() {
+    List<RequestEvent> events = Collections.synchronizedList(new ArrayList<>());
+    CalmLensServerClient client = client(CalmLensServerClient.builder().apiKey("key").projectId("project-1").maxRetries(0)
+        .requestListener(events::add), request -> { throw new java.net.http.HttpTimeoutException("slow"); });
+    TimeoutException error = assertThrows(TimeoutException.class, () -> client.assets().retrieve("a"));
+    assertEquals(1, events.size());
+    assertTrue(events.get(0).getServerTiming().isEmpty());
+    assertTrue(events.get(0).getClientOverheadMs().isEmpty());
+    assertTrue(error.getServerTiming().isEmpty());
+    assertTrue(error.getClientOverheadMs().isEmpty());
+  }
+
+  @Test void theMocksAttemptsHaveNoServerTiming() {
+    List<RequestEvent> events = Collections.synchronizedList(new ArrayList<>());
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(CalmLensServerClient.builder().apiKey("key").projectId("project-1").requestListener(events::add));
+    String id = mock.client().assets().create("photo.png", new byte[] {1}, "image/png").getId();
+    assertThrows(NotFoundException.class, () -> mock.client().assets().retrieve(id + "-missing"));
+    assertEquals(List.of("assets.create", "assets.retrieve"), events.stream().map(event -> event.getOperation().orElseThrow()).distinct().toList());
+    events.forEach(event -> {
+      assertTrue(event.getServerTiming().isEmpty(), event.toString());
+      assertTrue(event.getClientOverheadMs().isEmpty(), event.toString());
+    });
   }
 
   @Test void uploadAttemptsAreReportedUnderTheMethodCalled() {

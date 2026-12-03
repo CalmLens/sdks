@@ -65,6 +65,41 @@ class ContractTest {
 
   private static JsonArray array(String file, String key) throws Exception { return Fixtures.read(file).getAsJsonObject().getAsJsonArray(key); }
 
+  // server-timing.json
+
+  /** Each header parses to the expected server timing, or none. */
+  @TestFactory Stream<DynamicTest> serverTimingParseContracts() throws Exception {
+    return cases(array("server-timing.json", "parse"), item -> item.get("name").getAsString(), item -> {
+      JsonElement header = item.get("header");
+      ServerTiming timing = ServerTiming.parse(header.isJsonNull() ? null : header.getAsString());
+      JsonElement expected = item.get("expected");
+      if (expected.isJsonNull()) {
+        assertNull(timing);
+        return;
+      }
+      assertNotNull(timing);
+      JsonObject want = expected.getAsJsonObject();
+      assertEquals(want.get("totalMs").getAsDouble(), timing.getTotalMs());
+      assertEquals(want.get("cold").getAsBoolean(), timing.isCold());
+      Map<String, Double> phases = new java.util.LinkedHashMap<>();
+      want.getAsJsonObject("phases").entrySet().forEach(phase -> phases.put(phase.getKey(), phase.getValue().getAsDouble()));
+      assertEquals(phases, timing.getPhases());
+    });
+  }
+
+  /** An attempt's client overhead is its duration less the server's total, floored at 0, or none without server timing. */
+  @TestFactory Stream<DynamicTest> clientOverheadContracts() throws Exception {
+    return cases(array("server-timing.json", "overhead"), item -> item.get("durationMs") + " ms, " + item.get("header"), item -> {
+      JsonElement header = item.get("header");
+      Duration duration = Duration.ofNanos(Math.round(item.get("durationMs").getAsDouble() * 1e6));
+      RequestEvent event = new RequestEvent("assets.retrieve", "GET", "/v1/assets/a", 1, null, 200, null, null, duration,
+          ServerTiming.parse(header.isJsonNull() ? null : header.getAsString()));
+      JsonElement expected = item.get("clientOverheadMs");
+      if (expected.isJsonNull()) assertTrue(event.getClientOverheadMs().isEmpty(), event.toString());
+      else assertEquals(expected.getAsDouble(), event.getClientOverheadMs().orElseThrow(), 1e-9);
+    });
+  }
+
   // requests.json
 
   /**

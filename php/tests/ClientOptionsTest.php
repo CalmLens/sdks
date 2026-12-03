@@ -162,6 +162,45 @@ final class ClientOptionsTest extends TestCase
         }
     }
 
+    public function testAttemptsAndErrorsCarryTheServerTimingOfTheirResponse(): void
+    {
+        $events = [];
+        $timed = ['X-Request-Id' => 'req-t',
+            'Server-Timing' => ['total;dur=0.5;desc="1", db;dur=0.25;desc="2"', 'cold;dur=0, moderation;dur=0.125']];
+        $client = $this->client([self::json(self::FOLDER, 200, $timed), self::json(['code' => 'folder/not-found'], 404, $timed)],
+            ['maxRetries' => 0, 'onAttempt' => function (array $event) use (&$events) { $events[] = $event; }]);
+        $client->folders->retrieve(['folderId' => 'folder-1']);
+        // Every Server-Timing header counts.
+        $timing = ['totalMs' => 0.5, 'phases' => ['db' => 0.25, 'moderation' => 0.125], 'cold' => true];
+        self::assertSame($timing, $events[0]['serverTiming']);
+        self::assertEqualsWithDelta(max(0.0, $events[0]['duration'] - 0.5), $events[0]['clientOverheadMs'], 1e-9);
+        try {
+            $client->folders->retrieve(['folderId' => 'gone']);
+            self::fail('Expected a not-found error');
+        } catch (Exception\NotFoundException $error) {
+            self::assertSame($timing, $error->serverTiming());
+            self::assertSame($events[1]['clientOverheadMs'], $error->clientOverheadMs());
+            self::assertIsFloat($error->clientOverheadMs());
+        }
+    }
+
+    public function testAttemptsWithoutAResponseHaveNoServerTiming(): void
+    {
+        $events = [];
+        $http = new MockHttpClient(fn (RequestInterface $request) => throw new \CalmLens\Testing\MockNetworkException($request, 'slow', timeout: true));
+        $client = new ServerClient(apiKey: 'key', projectId: 'project-1', httpClient: $http, maxRetries: 0,
+            onAttempt: function (array $event) use (&$events) { $events[] = $event; });
+        try {
+            $client->folders->retrieve(['folderId' => 'folder-1']);
+            self::fail('Expected a timeout');
+        } catch (Exception\TimeoutException $error) {
+            self::assertNull($error->serverTiming());
+            self::assertNull($error->clientOverheadMs());
+        }
+        self::assertCount(1, $events);
+        self::assertSame([null, null], [$events[0]['serverTiming'], $events[0]['clientOverheadMs']]);
+    }
+
     public function testUploadAttemptsAreReportedUnderTheMethodCalled(): void
     {
         $asset = ['id' => 'asset-1', 'upload' => ['status' => 'completed'], 'classification' => ['status' => 'completed', 'moderation' => ['decision' => 'allowed']]];
