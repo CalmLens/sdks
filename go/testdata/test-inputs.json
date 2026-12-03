@@ -108,6 +108,12 @@
         "faces": []
       }
     },
+    "link": {
+      "instances": [],
+      "detections": {
+        "links": true
+      }
+    },
     "adultFace": {
       "instances": [],
       "detections": {
@@ -753,6 +759,425 @@
       }
     }
   },
+  "compactCodes": {
+    "length": 23,
+    "aliases": {
+      "clean": "cl",
+      "sexual": "sx",
+      "violence": "vi",
+      "self-harm": "sh",
+      "harassment": "ha",
+      "hate": "ht",
+      "criminal-activity": "ca",
+      "personal-information": "pi",
+      "profanity": "pf",
+      "sexual.involving-minors": "sm",
+      "harassment.insult": "hi",
+      "sexual.adult": "sa",
+      "hate.regional-symbol": "hr",
+      "violence.graphic": "vg"
+    },
+    "codes": [
+      {
+        "signal": "clean",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_cl_f217d8866daea865",
+        "input": {
+          "instances": []
+        }
+      },
+      {
+        "signal": "sexual",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_sx_c09bdb38f41e6178",
+        "input": {
+          "instances": [
+            {
+              "category": "sexual",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "violence",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_vi_4707d5690c2e956e",
+        "input": {
+          "instances": [
+            {
+              "category": "violence",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "self-harm",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_sh_72780ea4194121aa",
+        "input": {
+          "instances": [
+            {
+              "category": "self-harm",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "harassment",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_ha_80f5a54811daaa92",
+        "input": {
+          "instances": [
+            {
+              "category": "harassment",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "hate",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_ht_105439cd42bc1c2c",
+        "input": {
+          "instances": [
+            {
+              "category": "hate",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "criminal-activity",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_ca_2d97bcc1238175c9",
+        "input": {
+          "instances": [
+            {
+              "category": "criminal-activity",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "personal-information",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_pi_42d76b1f4d4ca60f",
+        "input": {
+          "instances": [
+            {
+              "category": "personal-information",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "profanity",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_pf_425efdfc4f360fdb",
+        "input": {
+          "instances": [
+            {
+              "category": "profanity",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "sexual.involving-minors",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_sm_fd58e16e280eaa6f",
+        "input": {
+          "instances": [
+            {
+              "category": "sexual",
+              "qualifiers": [
+                "sexual-minors"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "signal": "harassment.insult",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_hi_5cce4a8966fd249a",
+        "input": {
+          "instances": [
+            {
+              "category": "harassment",
+              "qualifiers": [
+                "harassment-abuse"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "signal": "sexual.adult",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_sa_22311f64695f9c93",
+        "input": {
+          "instances": [
+            {
+              "category": "sexual",
+              "qualifiers": [
+                "sexual-explicit-language"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "signal": "hate.regional-symbol",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_hr_fd3963a550303b24",
+        "input": {
+          "instances": [
+            {
+              "category": "hate",
+              "qualifiers": [
+                "hate-symbol",
+                "hate-nazi-symbols-public-display"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "signal": "violence.graphic",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_vg_8b2e20a60f26b37d",
+        "input": {
+          "instances": [
+            {
+              "category": "violence",
+              "qualifiers": [
+                "violence-injury",
+                "violence-graphic"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "signal": "clean",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_cl_f4e4cac9f6f32b63",
+        "input": {
+          "instances": []
+        }
+      },
+      {
+        "signal": "sexual",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_sx_a7affaa22ae62d3e",
+        "input": {
+          "instances": [
+            {
+              "category": "sexual",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "violence",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_vi_49f83c5295e57c29",
+        "input": {
+          "instances": [
+            {
+              "category": "violence",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "self-harm",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_sh_9cda5795b270011d",
+        "input": {
+          "instances": [
+            {
+              "category": "self-harm",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "harassment",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_ha_25bfca04fb09782d",
+        "input": {
+          "instances": [
+            {
+              "category": "harassment",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "hate",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_ht_4b5d27d275845b97",
+        "input": {
+          "instances": [
+            {
+              "category": "hate",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "criminal-activity",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_ca_b0b1350e84121ac0",
+        "input": {
+          "instances": [
+            {
+              "category": "criminal-activity",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "personal-information",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_pi_f25029db2cea45fc",
+        "input": {
+          "instances": [
+            {
+              "category": "personal-information",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "profanity",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_pf_a12166a2f3311d36",
+        "input": {
+          "instances": [
+            {
+              "category": "profanity",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "sexual.involving-minors",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_sm_248c67b0c047fe83",
+        "input": {
+          "instances": [
+            {
+              "category": "sexual",
+              "qualifiers": [
+                "sexual-minors"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "signal": "harassment.insult",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_hi_767b7918cbf4e4dd",
+        "input": {
+          "instances": [
+            {
+              "category": "harassment",
+              "qualifiers": [
+                "harassment-abuse"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "signal": "sexual.adult",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_sa_9f11cb95bda859ad",
+        "input": {
+          "instances": [
+            {
+              "category": "sexual",
+              "qualifiers": [
+                "sexual-explicit-language"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "signal": "hate.regional-symbol",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_hr_b7bb103d5ca9513d",
+        "input": {
+          "instances": [
+            {
+              "category": "hate",
+              "qualifiers": [
+                "hate-symbol",
+                "hate-nazi-symbols-public-display"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "signal": "violence.graphic",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_vg_52d5f13e7b39fdf6",
+        "input": {
+          "instances": [
+            {
+              "category": "violence",
+              "qualifiers": [
+                "violence-injury",
+                "violence-graphic"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "links": {
+    "qrCode": {
+      "url": "https://example.com/calmlens-test/qr-code",
+      "box": [
+        7000,
+        7000,
+        2500,
+        2500
+      ]
+    },
+    "text": {
+      "url": "https://example.com/calmlens-test/text",
+      "box": [
+        500,
+        8800,
+        6000,
+        800
+      ]
+    }
+  },
   "text": [
     {
       "name": "signal sexual",
@@ -984,6 +1409,17 @@
         }
       },
       "code": "<!calmlens-test 053d33b0734813ccdf0ffac49c5fdc52 eyJpbnN0YW5jZXMiOltdLCJkZXRlY3Rpb25zIjp7InBlb3BsZSI6W10sImZhY2VzIjpbXX19>"
+    },
+    {
+      "name": "preset link",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [],
+        "detections": {
+          "links": true
+        }
+      },
+      "code": "<!calmlens-test d1a974938c232da65815fd03a14ad860 eyJpbnN0YW5jZXMiOltdLCJkZXRlY3Rpb25zIjp7ImxpbmtzIjp0cnVlfX0>"
     },
     {
       "name": "preset adultFace",
@@ -1330,6 +1766,89 @@
         ]
       },
       "code": "<!calmlens-test daea23b0a8ef47e3c73b7e9edbf01adf eyJpbnN0YW5jZXMiOlt7ImNhdGVnb3J5Ijoic2V4dWFsIiwicXVhbGlmaWVycyI6W119LHsiY2F0ZWdvcnkiOiJ2aW9sZW5jZSIsInF1YWxpZmllcnMiOltdfSx7ImNhdGVnb3J5Ijoic2VsZi1oYXJtIiwicXVhbGlmaWVycyI6W119LHsiY2F0ZWdvcnkiOiJoYXJhc3NtZW50IiwicXVhbGlmaWVycyI6W119LHsiY2F0ZWdvcnkiOiJoYXRlIiwicXVhbGlmaWVycyI6W119LHsiY2F0ZWdvcnkiOiJjcmltaW5hbC1hY3Rpdml0eSIsInF1YWxpZmllcnMiOltdfSx7ImNhdGVnb3J5IjoicGVyc29uYWwtaW5mb3JtYXRpb24iLCJxdWFsaWZpZXJzIjpbXX0seyJjYXRlZ29yeSI6InByb2Zhbml0eSIsInF1YWxpZmllcnMiOltdfV19>"
+    },
+    {
+      "name": "uncertain",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [
+          {
+            "category": "harassment",
+            "qualifiers": [
+              "harassment-abuse"
+            ],
+            "uncertain": true
+          },
+          {
+            "category": "violence",
+            "score": 0.3,
+            "qualifiers": []
+          }
+        ]
+      },
+      "code": "<!calmlens-test 4fadedaa96f883bf94102e3215410ab5 eyJpbnN0YW5jZXMiOlt7ImNhdGVnb3J5IjoiaGFyYXNzbWVudCIsInF1YWxpZmllcnMiOlsiaGFyYXNzbWVudC1hYnVzZSJdLCJ1bmNlcnRhaW4iOnRydWV9LHsiY2F0ZWdvcnkiOiJ2aW9sZW5jZSIsInNjb3JlIjowLjMsInF1YWxpZmllcnMiOltdfV19>"
+    },
+    {
+      "name": "uncertainWithAction",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [
+          {
+            "category": "hate",
+            "qualifiers": [],
+            "action": "block",
+            "uncertain": true
+          }
+        ]
+      },
+      "code": "<!calmlens-test 785338cc720da5d28d571ef64fc05a09 eyJpbnN0YW5jZXMiOlt7ImNhdGVnb3J5IjoiaGF0ZSIsImFjdGlvbiI6ImJsb2NrIiwicXVhbGlmaWVycyI6W10sInVuY2VydGFpbiI6dHJ1ZX1dfQ>"
+    },
+    {
+      "name": "uncertainKeyOrder",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [
+          {
+            "uncertain": true,
+            "qualifiers": [],
+            "action": "limit",
+            "category": "profanity"
+          }
+        ]
+      },
+      "code": "<!calmlens-test 1118e71fe125259ef4341c4646aa3ed2 eyJpbnN0YW5jZXMiOlt7ImNhdGVnb3J5IjoicHJvZmFuaXR5IiwiYWN0aW9uIjoibGltaXQiLCJxdWFsaWZpZXJzIjpbXSwidW5jZXJ0YWluIjp0cnVlfV19>"
+    },
+    {
+      "name": "linksUnavailable",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [],
+        "detections": {
+          "links": "unavailable"
+        }
+      },
+      "code": "<!calmlens-test 4239667460bb1a3eb15234afeff35ae6 eyJpbnN0YW5jZXMiOltdLCJkZXRlY3Rpb25zIjp7ImxpbmtzIjoidW5hdmFpbGFibGUifX0>"
+    },
+    {
+      "name": "linksAndPeople",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "detections": {
+          "links": true,
+          "people": [
+            {
+              "box": [
+                0,
+                0,
+                5000,
+                5000
+              ]
+            }
+          ]
+        },
+        "instances": []
+      },
+      "code": "<!calmlens-test e27f44f1c31a343add729dd69c036176 eyJpbnN0YW5jZXMiOltdLCJkZXRlY3Rpb25zIjp7InBlb3BsZSI6W3siYm94IjpbMCwwLDUwMDAsNTAwMF19XSwibGlua3MiOnRydWV9fQ>"
     },
     {
       "name": "largest",
@@ -2433,6 +2952,57 @@
       "code": "<!calmlens-test 0645afb9de1a4f714a58ffd70a72bbc3 eyJpbnN0YW5jZXMiOlt7ImNhdGVnb3J5IjoiaGFyYXNzbWVudCIsInF1YWxpZmllcnMiOltdfV19>"
     }
   ],
+  "defaultQualifiers": [
+    {
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [
+          {
+            "category": "harassment"
+          }
+        ]
+      },
+      "canonical": {
+        "instances": [
+          {
+            "category": "harassment",
+            "qualifiers": []
+          }
+        ]
+      },
+      "code": "<!calmlens-test 8d3e7d91875f7c5c6600899e4a4c33fc eyJpbnN0YW5jZXMiOlt7ImNhdGVnb3J5IjoiaGFyYXNzbWVudCIsInF1YWxpZmllcnMiOltdfV19>"
+    },
+    {
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [
+          {
+            "category": "violence",
+            "score": 0.4
+          },
+          {
+            "category": "hate",
+            "uncertain": true
+          }
+        ]
+      },
+      "canonical": {
+        "instances": [
+          {
+            "category": "violence",
+            "score": 0.4,
+            "qualifiers": []
+          },
+          {
+            "category": "hate",
+            "qualifiers": [],
+            "uncertain": true
+          }
+        ]
+      },
+      "code": "<!calmlens-test 8cc9df0bda890fd6cfe3c352f68caf7d eyJpbnN0YW5jZXMiOlt7ImNhdGVnb3J5IjoidmlvbGVuY2UiLCJzY29yZSI6MC40LCJxdWFsaWZpZXJzIjpbXX0seyJjYXRlZ29yeSI6ImhhdGUiLCJxdWFsaWZpZXJzIjpbXSwidW5jZXJ0YWluIjp0cnVlfV19>"
+    }
+  ],
   "media": [
     {
       "signal": "sexual",
@@ -2804,6 +3374,21 @@
       "cells": 23,
       "levels": "rrrrrrrrrrrrrrrrrrrrrrrr102121031223032231332rr200331003130113110023rr202011313202200102123rr113010013310033001200rr212302103333011013032rr000112233031033201120rr211200233012313113232rr011102103032131010111rr122020100203223311111rr221322210103323002130rr312220100331201322321rr221230213310203233223rr011113302112013123300rr203112123331102033110rr210122313220213331233rr213110101033223333233rr201122303223201231232rr122203202323312320113rr011131030101200320001rr203223323320113212310rr310021022313321103130rrrrrrrrrrrrrrrrrrrrrrrr",
       "rgbaSha256": "0c0946e0d142d91f8b973cac91d85a858ae0d47072d3e4da17b13abf8af3ba09"
+    },
+    {
+      "name": "preset link",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [],
+        "detections": {
+          "links": true
+        }
+      },
+      "width": 506,
+      "height": 506,
+      "cells": 23,
+      "levels": "rrrrrrrrrrrrrrrrrrrrrrrr102120303333323221212rr102113210210330023313rr322122312022320323132rr013110210310033001200rr212302103333011013032rr000112233031033201120rr211200233012313113232rr011102103032131010111rr122020100203223311111rr221322211303303002031rr032302001130100301312rr322131222202002110202rr131223013211211220023rr011010112320222033110rr210122313220213331133rr212303021312212313230rr133221011010330231012rr123322202210302030222rr102113102222230302300rr323131320312302030230rr313132120123021331230rrrrrrrrrrrrrrrrrrrrrrrr",
+      "rgbaSha256": "cda1147f62df9c2917d4db649c9d21e57963d5b2ef5332d5acd4303b4a91c7a8"
     },
     {
       "name": "preset adultFace",
@@ -3190,6 +3775,109 @@
       "cells": 45,
       "levels": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1020300201311221120202030221011203133223300rr2220020312133130010232233021100302213212321rr1112202220003203000221013000330131002223020rr2123311301031232203103131110330302001111221rr2022020333330132121122200113331111303133203rr2100323020313310133010213303202023010111012rr1320120131320200331210221310323201023231132rr3111013203303003122002202132103123022321103rr0221222101123223010031022210101120120222313rr0233312332102031130201111030230311121220100rr3112002320113333220220300323121032210003103rr0010012122030230313221300020333232010122322rr0101200122021203332000333012223012333122030rr2313301210321211011233312003303002321003333rr0300113103210110202012030220100013132130221rr3132301010103322001100132330020313122201021rr3321021230332210120220210330200001200333301rr1012022310120030122221000323303333011232010rr3221120220300023011201200303202201011313022rr1021113322000002122223201013200000331212133rr1222203002302022010213332012012132300023031rr3223301233221100331032222100320310220303222rr0212102113032222220103020120320132321101103rr0202200112233221230311232030203232103113231rr0133132221321320323301110312322301223331100rr2313122231103203002013033231112112122032333rr2001021211203301303210110330213210112332101rr2313000320210222320033032300121132320101321rr3201011012033222102133301000313032201102312rr0020031212310132221230331332101331210202101rr3132101102133132111032332103233103223111023rr1330323212000231022213001223210002113032002rr1132320101120113320202313102323320223111133rr3112302202201011323032031032132333013131230rr3110130333023023112231202320331001201131030rr3223221013002130320013123032133230112113000rr1223003221010210000323100021201233133010133rr1301230110112300000302020012202003012201112rr1323021331032113300120212230103312010230020rr0020303223311211011003010031130320312221131rr2221332302021010123230001031332231222323132rr1100102331312322110232122002320013111030030rr0002013010201303212332221020230230133312100rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
       "rgbaSha256": "0eee5cf97c64a7f582c542919cadaf373d76f9fff9afd0dcd65088d1702f522e"
+    },
+    {
+      "name": "uncertain",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [
+          {
+            "category": "harassment",
+            "qualifiers": [
+              "harassment-abuse"
+            ],
+            "uncertain": true
+          },
+          {
+            "category": "violence",
+            "score": 0.3,
+            "qualifiers": []
+          }
+        ]
+      },
+      "width": 496,
+      "height": 496,
+      "cells": 31,
+      "levels": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr10211210021032221010233310013rr11330130302331221331022203331rr33131232122301310033001200212rr30210333301101303200011223303rr10332011202111132313023031022rr22110112100030131120011020131rr00130232000023121022201012323rr00022312022231102312012312023rr22031322210003103213010013102rr00110313301103202332020002033rr21022130012332110320320303300rr20102130030130302323200111210rr22320112310110222130231010132rr12002023122220012332132031220rr03102112332112103132130112032rr12302002133110220300023231011rr21130303312311200322302302113rr20201231310223311303323000121rr31322300323202021030012212123rr13101120021011113022030330122rr33110123130222111131330102123rr10022231100313013323202030313rr32220002310212130223113201213rr22122303123211222023203211031rr00023112220133113021310332031rr12023013322333100323223120103rr02322203221210221022131132320rr02100330032130220101123023100rr33130110310122012313030103220rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+      "rgbaSha256": "95aff4a5a2d22879570223c29404dd21b62b8b78833e5a8326304d8cdacea112"
+    },
+    {
+      "name": "uncertainWithAction",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [
+          {
+            "category": "hate",
+            "qualifiers": [],
+            "action": "block",
+            "uncertain": true
+          }
+        ]
+      },
+      "width": 486,
+      "height": 486,
+      "cells": 27,
+      "levels": "rrrrrrrrrrrrrrrrrrrrrrrrrrrr1021320100021001310130203rr3111302330010233223312112rr2200232000231323121121310rr0330012002123021033330110rr1303200011223303103320112rr0211113231302303102222110rr1121000301311200110201310rr0130232000023120322300113rr2312100031302202110221120rr2333003330103003102033332rr0201311323202201312223103rr2120123031022333102113111rr2302101020330220201010121rr0222213132322320011133122rr2111003223011231322230101rr3312113203131221313232112rr0210322100332303321021002rr0033013010012100223033310rr2001303133202333303220221rr3310300101000110302131033rr1320022123323032233131203rr3013332301112133111222113rr0001321112021133300010212rr0301300321122302132201333rr1222013321213031002322020rrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+      "rgbaSha256": "5eb51bdd379ecb652d5fc9a01b385d72dbdf30aa6ac29e58482e56b0402c081d"
+    },
+    {
+      "name": "uncertainKeyOrder",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [
+          {
+            "uncertain": true,
+            "qualifiers": [],
+            "action": "limit",
+            "category": "profanity"
+          }
+        ]
+      },
+      "width": 486,
+      "height": 486,
+      "cells": 27,
+      "levels": "rrrrrrrrrrrrrrrrrrrrrrrrrrrr1021322313330033102311220rr2131032030000032012222312rr2132232031302030023013310rr0330012002123021033330110rr1303200011223303103320112rr0211113231302303102222110rr1121000301311200110201310rr0130233300121133122321111rr3311003230212331001131031rr2123021230013232130031232rr0111100212301311123232001rr0133123020020233112233003rr2222100021100313300001101rr2012131020122321033112020rr0201312323011331102203102rr1202103033020232112113100rr1202311000111232200010013rr0230112232130312002211232rr0123111312020211111001003rr2132222313221332220321112rr2020323232301323030033300rr2111001211210210122033313rr3012011020230321320002112rr1000330002020311121212211rr3113301231302310003301330rrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+      "rgbaSha256": "6ecf8ee78813966553e837eca780b7a4dbaa9ff81fb4786dbb9cf3af51f0e796"
+    },
+    {
+      "name": "linksUnavailable",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [],
+        "detections": {
+          "links": "unavailable"
+        }
+      },
+      "width": 506,
+      "height": 506,
+      "cells": 23,
+      "levels": "rrrrrrrrrrrrrrrrrrrrrrrr102121010231033220220rr210321221110122330330rr033130111111121300211rr123123203310033001200rr212302103333011013032rr000112233031033201120rr211200233012313113232rr011102103032131010111rr122020100203223311111rr221322211303303002031rr032302001130101212313rr123211232201203313213rr013313202013111232121rr032122123332003211032rr002303131302001110100rr312121232223221100030rr121330333231321023332rr312102123202213031022rr031030200123023333331rr330223100021103201331rr210132233203213331120rrrrrrrrrrrrrrrrrrrrrrrr",
+      "rgbaSha256": "55876acd35f9b486918aa5b5ef32efa4dfd7bac566e66d17a12e7c4b9f3d3ce6"
+    },
+    {
+      "name": "linksAndPeople",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "detections": {
+          "links": true,
+          "people": [
+            {
+              "box": [
+                0,
+                0,
+                5000,
+                5000
+              ]
+            }
+          ]
+        },
+        "instances": []
+      },
+      "width": 500,
+      "height": 500,
+      "cells": 25,
+      "levels": "rrrrrrrrrrrrrrrrrrrrrrrrrr10213332313113212321320rr10110121002013313232332rr30222003230102031121200rr30331003300120021230210rr33330110130320001122330rr31033201120211200233012rr31311323201110210303213rr10101111220201002032233rr11111221322210103323002rr13031222010033120132232rr12223002302102031233121rr11002122222003222231131rr03203303012322111320212rr23222010130301222323200rr00103130121300321101311rr33122111013232311313023rr23021121213303323100133rr00033112330231212211213rr00221321311321013323032rr03101020001200031132002rr22001110121210300330102rr23103312302122003223102rr10112213221111112303120rrrrrrrrrrrrrrrrrrrrrrrrrr",
+      "rgbaSha256": "b2fafbec8746fe658bc552a408190d8f46a996e85edf3686dbe28864cf65e392"
     },
     {
       "name": "detections",
@@ -4490,6 +5178,24 @@
               "harassment-abuse"
             ],
             "score": 1.5
+          }
+        ]
+      },
+      "kind": "text",
+      "typed": true
+    },
+    {
+      "name": "uncertain with a score",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [
+          {
+            "category": "harassment",
+            "qualifiers": [
+              "harassment-abuse"
+            ],
+            "score": 0.5,
+            "uncertain": true
           }
         ]
       },
@@ -7160,30 +7866,33 @@
       "typed": false
     },
     {
-      "name": "missing qualifiers",
+      "name": "false uncertain",
       "input": {
         "instances": [
           {
-            "category": "harassment"
+            "category": "harassment",
+            "qualifiers": [
+              "harassment-abuse"
+            ],
+            "uncertain": false
           }
         ]
       },
-      "details": {
-        "category": "harassment",
-        "reason": "missing-qualifiers",
-        "allowed": [
-          "harassment-abuse",
-          "harassment-mild",
-          "harassment-bullying",
-          "harassment-public-target",
-          "harassment-threat",
-          "harassment-sexual",
-          "harassment-encouragement",
-          "harassment-historical",
-          "harassment-documentary",
-          "harassment-educational",
-          "harassment-fictional",
-          "harassment-support-prevention"
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "kind": "text",
+      "typed": false
+    },
+    {
+      "name": "text uncertain",
+      "input": {
+        "instances": [
+          {
+            "category": "harassment",
+            "qualifiers": [
+              "harassment-abuse"
+            ],
+            "uncertain": "yes"
+          }
         ]
       },
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
@@ -7520,6 +8229,30 @@
       "input": {
         "instances": [],
         "detections": []
+      },
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "kind": "text",
+      "typed": false
+    },
+    {
+      "name": "false links",
+      "input": {
+        "instances": [],
+        "detections": {
+          "links": false
+        }
+      },
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "kind": "text",
+      "typed": false
+    },
+    {
+      "name": "other links spelling",
+      "input": {
+        "instances": [],
+        "detections": {
+          "links": "found"
+        }
       },
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
       "kind": "text",
