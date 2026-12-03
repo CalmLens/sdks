@@ -45,7 +45,9 @@ func readServerTimingFixture(t *testing.T) serverTimingFixture {
 	return fixture
 }
 
-func millis(ms float64) time.Duration { return time.Duration(math.Round(ms * float64(time.Millisecond))) }
+func millis(ms float64) time.Duration {
+	return time.Duration(math.Round(ms * float64(time.Millisecond)))
+}
 
 func TestServerTimingParsesTheSharedFixture(t *testing.T) {
 	fixture := readServerTimingFixture(t)
