@@ -1,0 +1,186 @@
+{
+  "rules": [
+    "Split the header into metrics at commas outside double-quoted strings, and each metric into parts at semicolons outside them; inside a quoted string a backslash escapes the next character. Trim spaces and tabs around every part and around a parameter's `=`.",
+    "A metric's first part is its name; an empty name drops the metric. Each other part is `param=value` (or a bare `param`); parameter names are case-insensitive and the first occurrence of a parameter counts.",
+    "A `dur` is valid when its value matches ^[0-9]+(\\.[0-9]+)?$, read as milliseconds.",
+    "Only the first metric of each name counts; later metrics with the same name are ignored.",
+    "`total` with a valid `dur` is `totalMs`. Without one (no `total`, or its `dur` missing or invalid), or when the header is absent or empty, `serverTiming` is null.",
+    "`cold` present, with or without parameters, sets `cold: true`; otherwise `cold` is false. It is never a phase.",
+    "Every other metric with a valid `dur` is `phases[name]`; one without a valid `dur` is left out.",
+    "Parsing never throws: anything it can't read is left out as above.",
+    "`clientOverheadMs` is the attempt's `durationMs` minus `serverTiming.totalMs`, floored at 0, or null when `serverTiming` is null."
+  ],
+  "parse": [
+    {
+      "name": "total and phases with desc, as the backend writes them",
+      "header": "total;dur=380.5;desc=\"1\", db;dur=120.5;desc=\"4\", moderation;dur=210.0;desc=\"1\"",
+      "expected": {
+        "totalMs": 380.5,
+        "phases": {
+          "db": 120.5,
+          "moderation": 210
+        },
+        "cold": false
+      }
+    },
+    {
+      "name": "phases without desc",
+      "header": "db;dur=3.5, total;dur=12, upload-body;dur=7",
+      "expected": {
+        "totalMs": 12,
+        "phases": {
+          "db": 3.5,
+          "upload-body": 7
+        },
+        "cold": false
+      }
+    },
+    {
+      "name": "cold with a dur, never a phase",
+      "header": "cold;dur=0.0;desc=\"1\", total;dur=900.4;desc=\"1\", db;dur=40;desc=\"2\"",
+      "expected": {
+        "totalMs": 900.4,
+        "phases": {
+          "db": 40
+        },
+        "cold": true
+      }
+    },
+    {
+      "name": "bare cold",
+      "header": "total;dur=5, cold",
+      "expected": {
+        "totalMs": 5,
+        "phases": {},
+        "cold": true
+      }
+    },
+    {
+      "name": "missing total",
+      "header": "db;dur=12.5;desc=\"4\", moderation;dur=3",
+      "expected": null
+    },
+    {
+      "name": "empty header",
+      "header": "",
+      "expected": null
+    },
+    {
+      "name": "whitespace-only header",
+      "header": "  \t ",
+      "expected": null
+    },
+    {
+      "name": "no header",
+      "header": null,
+      "expected": null
+    },
+    {
+      "name": "malformed punctuation",
+      "header": ";;,=,;dur=4",
+      "expected": null
+    },
+    {
+      "name": "total with an invalid dur",
+      "header": "total;dur=abc, db;dur=1",
+      "expected": null
+    },
+    {
+      "name": "total with an empty dur",
+      "header": "total;dur=",
+      "expected": null
+    },
+    {
+      "name": "total with a negative dur",
+      "header": "total;dur=-5",
+      "expected": null
+    },
+    {
+      "name": "total without a dur",
+      "header": "total;desc=\"1\", db;dur=2",
+      "expected": null
+    },
+    {
+      "name": "phases without a valid dur are left out",
+      "header": "total;dur=50, db;dur=fast, cache;desc=hit, queue, upload-body;dur=20, neg;dur=-1",
+      "expected": {
+        "totalMs": 50,
+        "phases": {
+          "upload-body": 20
+        },
+        "cold": false
+      }
+    },
+    {
+      "name": "spaces, tabs and parameter-name case",
+      "header": " total ; DUR = 7.5 ,\tdb;Dur=2 ",
+      "expected": {
+        "totalMs": 7.5,
+        "phases": {
+          "db": 2
+        },
+        "cold": false
+      }
+    },
+    {
+      "name": "quoted desc holding commas, semicolons and escaped quotes",
+      "header": "total;desc=\"a, b; c \\\"d, e\\\"\";dur=30, db;dur=4",
+      "expected": {
+        "totalMs": 30,
+        "phases": {
+          "db": 4
+        },
+        "cold": false
+      }
+    },
+    {
+      "name": "first occurrence of a metric and a parameter counts",
+      "header": "total;dur=100;dur=1, db;dur=10, db;dur=5, total;dur=7",
+      "expected": {
+        "totalMs": 100,
+        "phases": {
+          "db": 10
+        },
+        "cold": false
+      }
+    },
+    {
+      "name": "headers combined by a comma",
+      "header": "total;dur=20.25;desc=\"1\", cold;dur=0.0;desc=\"1\", db;dur=1.5;desc=\"1\"",
+      "expected": {
+        "totalMs": 20.25,
+        "phases": {
+          "db": 1.5
+        },
+        "cold": true
+      }
+    }
+  ],
+  "overhead": [
+    {
+      "durationMs": 1240,
+      "header": "total;dur=380.5, db;dur=120",
+      "clientOverheadMs": 859.5
+    },
+    {
+      "durationMs": 300,
+      "header": "total;dur=350",
+      "clientOverheadMs": 0
+    },
+    {
+      "durationMs": 42,
+      "header": "total;dur=42",
+      "clientOverheadMs": 0
+    },
+    {
+      "durationMs": 500,
+      "header": "db;dur=12",
+      "clientOverheadMs": null
+    },
+    {
+      "durationMs": 500,
+      "header": null,
+      "clientOverheadMs": null
+    }
+  ]
+}
