@@ -79,6 +79,14 @@ type Attempt struct {
 	RequestID string
 	// Duration is how long the attempt took.
 	Duration time.Duration
+	// ServerTiming is the time the API reports spending on the request, from its Server-Timing
+	// header, or nil when no response arrived, the header was missing or malformed, or the
+	// client is a calmlenstest mock.
+	ServerTiming *ServerTiming
+	// ClientOverhead is Duration minus ServerTiming.Total, never negative: the time spent outside
+	// CalmLens, on the network, TLS, sending the body and this machine. It is nil when
+	// ServerTiming is.
+	ClientOverhead *time.Duration
 	// Err is the attempt's error, or nil when it succeeded.
 	Err error
 }
@@ -113,6 +121,16 @@ func (c *ServerClient) observe(ctx context.Context, attempt Attempt, final bool)
 		slog.String("path", attempt.Path), slog.Int("attempt", attempt.Attempt),
 		slog.Int("status", attempt.Status), slog.String("request_id", attempt.RequestID),
 		slog.Duration("duration", attempt.Duration),
+	}
+	if timing := attempt.ServerTiming; timing != nil {
+		server := []any{slog.Duration("total", timing.Total)}
+		for _, name := range largestPhases(timing, 3) {
+			server = append(server, slog.Duration(name, timing.Phases[name]))
+		}
+		if timing.Cold {
+			server = append(server, slog.Bool("cold", true))
+		}
+		attrs = append(attrs, slog.Group("server", server...), slog.Duration("client_overhead", *attempt.ClientOverhead))
 	}
 	if attempt.Err != nil {
 		attrs = append(attrs, slog.String("code", string(CodeOf(attempt.Err))))

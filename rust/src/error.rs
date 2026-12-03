@@ -161,6 +161,8 @@ struct Inner {
     retry_after: Option<Duration>,
     headers: Option<http::HeaderMap>,
     raw_body: Option<String>,
+    server_timing: Option<crate::ServerTiming>,
+    client_overhead: Option<Duration>,
     source: Option<Box<dyn StdError + Send + Sync>>,
 }
 
@@ -270,6 +272,8 @@ impl Error {
                 retry_after: None,
                 headers: None,
                 raw_body: None,
+                server_timing: None,
+                client_overhead: None,
                 source: None,
             }),
         }
@@ -293,6 +297,17 @@ impl Error {
             end -= 1;
         }
         self.inner.raw_body = Some(String::from_utf8_lossy(&body[..end]).into_owned());
+        self
+    }
+    /// Records the final attempt's server timing and client overhead.
+    #[cfg_attr(not(feature = "async"), allow(dead_code))]
+    pub(crate) fn with_timing(
+        mut self,
+        server_timing: Option<crate::ServerTiming>,
+        client_overhead: Option<Duration>,
+    ) -> Self {
+        self.inner.server_timing = server_timing;
+        self.inner.client_overhead = client_overhead;
         self
     }
     /// The kind of failure. An error from a response follows its HTTP status, and an SDK
@@ -385,6 +400,16 @@ impl Error {
     /// The headers of the response that failed.
     pub fn headers(&self) -> Option<&http::HeaderMap> {
         self.inner.headers.as_ref()
+    }
+    /// The time the API reports spending on the final attempt, from its `Server-Timing` header,
+    /// or `None` for a timeout, a connection failure, a missing header or a mock.
+    pub fn server_timing(&self) -> Option<&crate::ServerTiming> {
+        self.inner.server_timing.as_ref()
+    }
+    /// The final attempt's duration minus the server's total: the time spent outside CalmLens,
+    /// or `None` when [`server_timing`](Self::server_timing) is.
+    pub fn client_overhead(&self) -> Option<Duration> {
+        self.inner.client_overhead
     }
     /// Whether the SDK raised this error itself, with no HTTP response: before sending (an
     /// invalid argument or option, or content it checks first, such as

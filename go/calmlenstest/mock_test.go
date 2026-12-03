@@ -1340,3 +1340,28 @@ func TestMockSetPerceptualHashMakesANearMatchOfAListedImage(t *testing.T) {
 		}
 	}
 }
+
+func TestMockAttemptsAndErrorsHaveNoServerTiming(t *testing.T) {
+	var attempts []calmlens.Attempt
+	c, err := NewServerClient(Options{OnAttempt: func(a calmlens.Attempt) { attempts = append(attempts, a) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err = c.Text.Classify(ctx, calmlens.ClassifyTextOptions{Text: "hello"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Assets.Retrieve(ctx, calmlens.AssetIDOptions{AssetID: "asset_missing"})
+	var apiErr *calmlens.Error
+	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusNotFound || apiErr.ServerTiming != nil || apiErr.ClientOverhead != nil {
+		t.Fatalf("%#v", err)
+	}
+	if len(attempts) != 2 || attempts[0].Status != http.StatusOK {
+		t.Fatalf("%+v", attempts)
+	}
+	for _, attempt := range attempts {
+		if attempt.ServerTiming != nil || attempt.ClientOverhead != nil {
+			t.Fatalf("%+v", attempt)
+		}
+	}
+}

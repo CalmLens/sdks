@@ -79,6 +79,11 @@ type Error struct {
 	Method, Path string `json:"-"`
 	// Attempts is how many times the request was sent, retries included, or 0 when it never was.
 	Attempts int `json:"-"`
+	// ServerTiming is the final attempt's Attempt.ServerTiming: the time the API reports spending
+	// on the request, or nil for a timeout, a network failure or a missing header.
+	ServerTiming *ServerTiming `json:"-"`
+	// ClientOverhead is the final attempt's Attempt.ClientOverhead, or nil when ServerTiming is.
+	ClientOverhead *time.Duration `json:"-"`
 }
 
 // LogValue describes the error for log/slog without its body, headers or details.

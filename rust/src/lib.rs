@@ -42,6 +42,7 @@ mod error;
 pub mod models;
 #[cfg(feature = "async")]
 mod observe;
+mod server_timing;
 mod transform_schema;
 mod unknown;
 #[cfg(feature = "async")]
@@ -60,6 +61,7 @@ pub mod testing;
 mod transport;
 
 pub use error::{Error, ErrorCode, ErrorKind, Result, RAW_BODY_MAX_BYTES};
+pub use server_timing::ServerTiming;
 pub use unknown::UnknownValue;
 pub use webhooks::*;
 

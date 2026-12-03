@@ -26,6 +26,14 @@ pub struct AttemptEvent {
     pub error_code: Option<crate::ErrorCode>,
     /// How long the attempt took, until the response headers or the failure.
     pub duration: Duration,
+    /// The time the API reports spending on the request, from its `Server-Timing` header, or
+    /// `None` when no response arrived, the header was missing or malformed, or the client is a
+    /// mock from `calmlens::testing`.
+    pub server_timing: Option<crate::ServerTiming>,
+    /// `duration` minus the server's [`total`](crate::ServerTiming::total), never negative: the
+    /// time spent outside CalmLens, on the network, TLS, sending the body and this machine.
+    /// `None` when `server_timing` is.
+    pub client_overhead: Option<Duration>,
 }
 
 /// What `CALMLENS_LOG` asks the client to write to standard error.
@@ -92,6 +100,8 @@ impl Observer {
                         request_id = event.request_id.as_deref(),
                         error_code = event.error_code.as_ref().map(crate::ErrorCode::as_str),
                         duration_ms = event.duration.as_millis() as u64,
+                        server_total_ms = event.server_timing.as_ref().map(|timing| timing.total.as_millis() as u64),
+                        client_overhead_ms = event.client_overhead.map(|overhead| overhead.as_millis() as u64),
                         $message
                     )
                 };
@@ -122,6 +132,18 @@ fn line(event: &AttemptEvent) -> String {
         status,
         event.duration.as_millis()
     );
+    if let (Some(timing), Some(overhead)) = (&event.server_timing, event.client_overhead) {
+        line.push_str(&format!(" (server {}ms", timing.total.as_millis()));
+        let phases = timing.largest_phases(3);
+        for (index, (name, duration)) in phases.iter().enumerate() {
+            let separator = if index == 0 { ": " } else { ", " };
+            line.push_str(&format!("{separator}{name} {}ms", duration.as_millis()));
+        }
+        if timing.cold {
+            line.push_str(", cold");
+        }
+        line.push_str(&format!("; client {}ms)", overhead.as_millis()));
+    }
     if let Some(code) = &event.error_code {
         line.push_str(&format!(" {code}"));
     }

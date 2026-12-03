@@ -540,6 +540,7 @@ func (c *ServerClient) send(ctx context.Context, spec call, out any) error {
 		started := time.Now()
 		err := c.attempt(ctx, spec.method, endpoint, headers, reader, size, attemptTimeout(timeout, remaining, bounded), out, &record)
 		record.Duration, record.Err = time.Since(started), err
+		record.ClientOverhead = clientOverhead(record.Duration, record.ServerTiming)
 		if err == nil {
 			c.observe(ctx, record, true)
 			return nil
@@ -547,6 +548,7 @@ func (c *ServerClient) send(ctx context.Context, spec call, out any) error {
 		sdkErr, ok := err.(*Error)
 		if ok {
 			sdkErr.Method, sdkErr.Path, sdkErr.Attempts = spec.method, requestPath, attempt+1
+			sdkErr.ServerTiming, sdkErr.ClientOverhead = record.ServerTiming, record.ClientOverhead
 		}
 		delay, wait := time.Duration(0), false
 		if ok && retryable && attempt < maxRetries && sdkErr.Retryable() && ctx.Err() == nil && rewind != nil && rewind() == nil {
@@ -610,6 +612,7 @@ func (c *ServerClient) attempt(ctx context.Context, method, endpoint string, hea
 	}
 	defer res.Body.Close()
 	record.Status, record.RequestID = res.StatusCode, res.Header.Get("X-Request-Id")
+	record.ServerTiming = parseServerTiming(strings.Join(res.Header.Values("Server-Timing"), ","))
 	if isRedirect(res) {
 		return redirectError(res)
 	}

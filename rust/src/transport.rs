@@ -358,6 +358,14 @@ pub(crate) async fn execute(
             ),
             Err(_) => (None, None),
         };
+        let server_timing = match (&result, transport) {
+            #[cfg(feature = "testing")]
+            (_, Transport::Mock(_)) => None,
+            (Ok(exchange), _) => server_timing(&exchange.headers),
+            (Err(_), _) => None,
+        };
+        let client_overhead =
+            crate::server_timing::client_overhead(duration, server_timing.as_ref());
         let report = |retry_delay: Option<Duration>, error: Option<&Error>| {
             observer.attempt(crate::observe::AttemptEvent {
                 operation: request.operation,
@@ -369,6 +377,8 @@ pub(crate) async fn execute(
                 request_id: request_id.clone(),
                 error_code: error.map(|error| error.code().clone()),
                 duration,
+                server_timing: server_timing.clone(),
+                client_overhead,
             });
         };
         let failure = match result {
@@ -409,6 +419,7 @@ pub(crate) async fn execute(
                 }
             }
         };
+        let failure = failure.with_timing(server_timing.clone(), client_overhead);
         let delay = failure.retry_after().unwrap_or_else(|| backoff(retry));
         if !can_retry
             || delay > RETRY_AFTER_MAX
@@ -422,6 +433,16 @@ pub(crate) async fn execute(
         transport.sleep(delay).await;
         retry += 1;
     }
+}
+
+/// The `Server-Timing` headers of a response, joined and parsed.
+fn server_timing(headers: &HeaderMap) -> Option<crate::ServerTiming> {
+    let values: Option<Vec<&str>> = headers
+        .get_all("server-timing")
+        .iter()
+        .map(|value| value.to_str().ok())
+        .collect();
+    crate::ServerTiming::parse(&values?.join(","))
 }
 
 /// Exponential backoff with jitter: 0.5s, 1s, 2s, ... capped at 8s, of which half is fixed and
