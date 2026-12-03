@@ -1282,7 +1282,7 @@
             "timeoutMs": 60000
           },
           "requestOptions": {
-            "deadlineMs": 1000
+            "deadlineMs": 1200
           },
           "expect": {
             "error": {
