@@ -435,6 +435,32 @@ describe("deadlines for large transfers", () => {
     }
   });
 
+  test("a request the API holds for a decision waits past timeoutMs for its waitTimeout", async () => {
+    const asset = {
+      id: "asset_1",
+      upload: { status: "completed" },
+      classification: { status: "processing", moderation: { decision: null } },
+    };
+    const server = delayedServer(150, () => JSON.stringify(asset));
+    try {
+      const client = new CalmLensServerClient({
+        apiKey,
+        projectId,
+        baseUrl: server.url.toString(),
+        timeoutMs: 50,
+        maxRetries: 0,
+      });
+      await expect(
+        client.assets.retrieve({ assetId: "asset_1", waitFor: "decision", waitTimeout: 1 }),
+      ).resolves.toMatchObject({ id: "asset_1" });
+      await expect(client.assets.retrieve({ assetId: "asset_1" })).rejects.toMatchObject({
+        code: "sdk/timeout",
+      });
+    } finally {
+      server.stop(true);
+    }
+  });
+
   test("cdn.serve exposes served dimensions and writable headers while the body streams past the deadline", async () => {
     const server = Bun.serve({
       port: 0,

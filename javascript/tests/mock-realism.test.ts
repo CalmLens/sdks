@@ -384,3 +384,131 @@ describe("MockCalmLensServerClient CDN", () => {
     expect(await head.text()).toBe("");
   });
 });
+
+describe("MockCalmLensServerClient project settings patch", () => {
+  it("changes only the settings sent, replaces arrays whole and resets a null one", async () => {
+    const client = createClient();
+    const before = await client.projectSettings.get();
+    const patched = await client.projectSettings.patch({
+      revision: before.revision,
+      settings: {
+        humanReview: { uncertaintyMarginPercent: 5 },
+        remoteUrlRule: { mode: "deny", domains: ["a.example", "b.example"] },
+      },
+    });
+    expect(patched.settings.humanReview).toEqual({
+      ...before.settings.humanReview,
+      uncertaintyMarginPercent: 5,
+    });
+    expect(patched.settings.retainContent).toBe(before.settings.retainContent);
+    const replaced = await client.projectSettings.patch({
+      settings: { remoteUrlRule: { domains: ["c.example"] } },
+    });
+    expect(replaced.settings.remoteUrlRule).toEqual({ mode: "deny", domains: ["c.example"] });
+    const reset = await client.projectSettings.patch({ settings: { remoteUrlRule: null } });
+    expect(reset.settings.remoteUrlRule).toEqual(before.settings.remoteUrlRule);
+    expect(reset.settings.humanReview.uncertaintyMarginPercent).toBe(5);
+    expect(
+      await caught(
+        client.projectSettings.patch({
+          revision: before.revision,
+          settings: { retainContent: true },
+        }),
+      ),
+    ).toMatchObject({ status: 409 });
+  });
+});
+
+describe("MockCalmLensServerClient events since", () => {
+  it("lists the events from a time on, and refuses since with a cursor", async () => {
+    let clock = 1_700_000_000_000;
+    const client = createClient({ now: () => clock });
+    await client.text.classify({ text: "first" });
+    clock = 1_700_000_100_000;
+    const second = await client.text.classify({ text: "second" });
+    const { items } = await client.events.list({ since: clock });
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((event) => event.createdAt >= clock)).toBe(true);
+    expect(items.every((event) => event.resource?.id === second.id)).toBe(true);
+    const all = await client.events.list({ since: 0 });
+    expect(all.items.length).toBeGreaterThan(items.length);
+    expect(await caught(client.events.list({ since: 0, cursor: all.nextCursor }))).toMatchObject({
+      code: "validation/invalid-request",
+      details: { issues: [{ path: "since" }] },
+    });
+  });
+});
+
+describe("MockCalmLensServerClient context", () => {
+  const kept = { processingOptions: { retainContent: true } };
+
+  it("lists the posts it doesn't have as missingItems", async () => {
+    const client = createClient();
+    const post = await client.text.classify({ text: "the post", ...kept });
+    const unknown = "asset_00000000000000009999";
+    const reply = await client.text.classify({
+      text: "a reply",
+      context: { items: [{ assetId: post.id }, { assetId: unknown }] },
+    });
+    expect(reply.context).toEqual({
+      items: [{ assetId: post.id }],
+      missingItems: [{ assetId: unknown }],
+    });
+  });
+
+  it("refuses a post whose content isn't retained", async () => {
+    const client = createClient();
+    const post = await client.text.classify({
+      text: "the post",
+      processingOptions: { retainContent: false },
+    });
+    expect(
+      await caught(
+        client.text.classify({ text: "a reply", context: { items: [{ assetId: post.id }] } }),
+      ),
+    ).toMatchObject({ code: "context/content-not-retained", details: { assetId: post.id } });
+  });
+});
+
+describe("CalmLensError request identity", () => {
+  it("carries the request's idempotency key and the upload's external ID", async () => {
+    const client = createClient();
+    client.failNextRequest("transport-error", { operation: "text.classify" });
+    const error = (await caught(
+      client.text.classify(
+        { text: "hello", externalId: "comment-7" },
+        { idempotencyKey: "classify-7" },
+      ),
+    )) as CalmLensError;
+    expect(error.code).toBe("sdk/transport-error");
+    expect(error.idempotencyKey).toBe("classify-7");
+    expect(error.externalId).toBe("comment-7");
+    // The same key finds whether the upload landed.
+    const retried = await client.text.classify(
+      { text: "hello", externalId: "comment-7" },
+      { idempotencyKey: "classify-7" },
+    );
+    expect(retried.externalId).toBe("comment-7");
+  });
+});
+
+describe("MockCalmLensServerClient policy settings patch", () => {
+  it("changes only the categories and fields sent", async () => {
+    const client = createClient();
+    const { items } = await client.policies.list();
+    const policy = await client.policies.retrieve({ policyId: items[0]!.id });
+    const updated = await client.policies.update({
+      policyId: policy.id,
+      revision: policy.revision,
+      settings: { categorySettings: { profanity: { action: "block", allowances: [] } } },
+    });
+    expect(updated.settings.categorySettings.profanity).toEqual({
+      ...policy.settings.categorySettings.profanity,
+      action: "block",
+      allowances: [],
+    });
+    expect(updated.settings.categorySettings.violence).toEqual(
+      policy.settings.categorySettings.violence,
+    );
+  });
+});
