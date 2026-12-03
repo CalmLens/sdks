@@ -75,10 +75,12 @@ module Calmthread
         targets.each do |field|
           id = ids.fetch(field)
           moderation = client.state.assets.fetch(id)['classification']['moderation']
+          previous = moderation['decision']
           moderation['decision'] = status
-          moderation['manualReviews'] << { 'id' => "rev_#{SecureRandom.alphanumeric(20)}", 'decision' => status, 'note' => note,
-                                           'decidedBy' => { 'type' => 'user', 'id' => nil },
-                                           'reviewedAt' => (Time.now.to_f * 1000).to_i, 'applied' => true }
+          moderation['history'] << { 'type' => 'decided', 'at' => (Time.now.to_f * 1000).to_i, 'decision' => status,
+                                     'previousDecision' => previous, 'applied' => true, 'note' => note,
+                                     'categories' => [], 'reviewId' => nil, 'appealId' => nil,
+                                     'actor' => { 'type' => 'user', 'id' => nil, 'name' => nil } }
           client.enqueue_event(type: type, asset_id: id, title: EVENT_LABELS[type], actor: { type: 'user', id: nil }, facts: [
                                  { key: 'asset-type', value: 'text' },
                                  { key: 'note', value: note }

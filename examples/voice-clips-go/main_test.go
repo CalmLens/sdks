@@ -356,8 +356,8 @@ func TestSignedURLOnlyAfterFreshAllowedRetrieve(t *testing.T) {
 		t.Fatal(rec.Code, rec.Header().Get("Location"))
 	}
 	requests := mock.Requests()
-	if len(requests) != 2 || requests[0].Method != "GET" || requests[0].Path != "/assets/"+item.ID || !strings.HasSuffix(requests[1].Path, "/signed-asset-urls") ||
-		requests[1].Body["assetId"] != item.ID || requests[1].Body["expiresIn"] != float64(signedURLSeconds) || requests[1].Body["resource"] != string(calmlens.ResourceRendered) {
+	// Signing is local, so the only request is the fresh retrieve that checks the clip is allowed.
+	if len(requests) != 1 || requests[0].Method != "GET" || requests[0].Path != "/assets/"+item.ID {
 		t.Fatalf("signature not preceded by a retrieve: %+v", requests)
 	}
 	// The browser loads the signed URL without the API key.
@@ -390,13 +390,8 @@ func TestSignedURLOnlyAfterFreshAllowedRetrieve(t *testing.T) {
 	if err := mock.FailNextRequest(calmlenstest.RequestFailure{Err: errors.New("offline")}); err != nil {
 		t.Fatal(err)
 	}
-	if get(a, "/media?id="+item.ID).Code != 502 {
-		t.Fatal("served a stale allowed status after a failed retrieve")
-	}
-	for _, r := range mock.Requests() {
-		if strings.HasSuffix(r.Path, "/signed-asset-urls") {
-			t.Fatal("signed URL created without a fresh allowed retrieve")
-		}
+	if failed := get(a, "/media?id="+item.ID); failed.Code != 502 || failed.Header().Get("Location") != "" {
+		t.Fatal("served or signed a clip after a failed retrieve", failed.Code)
 	}
 	if get(a, "/media?id=unknown").Code != 404 {
 		t.Fatal("unknown clip not rejected")

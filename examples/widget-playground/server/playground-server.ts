@@ -43,7 +43,8 @@ const SAMPLES: Record<string, { path: string; type: string }> = {
 const mockServer = new MockCalmLensServerClient({
   apiKey: createMockApiKey([
     {
-      actions: ["assets:create", "assets:read", "assets:update", "assets:download"],
+      // Signing asset URLs needs Share assets, as the CDN checks the signing key.
+      actions: ["assets:create", "assets:read", "assets:update", "assets:download", "assets:share"],
       folderId: null,
       includeSubfolders: true,
     },

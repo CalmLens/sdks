@@ -3695,8 +3695,9 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 	if asset == nil {
 		return errorBody(http.StatusNotFound, calmlens.CodeAssetNotFound, "Asset not found")
 	}
-	// Like the CDN, a grant is honoured only while the key that signed it may share the asset.
-	if grant != nil && !m.keyAllows(text(asset["folderId"]), m.options.APIKey, "assets:share") {
+	// Like the CDN, a grant is honoured only while the key that signed it may share the asset. The
+	// mock's default key carries no grants and stands for full access, as everywhere else in the mock.
+	if grant != nil && len(m.grants) > 0 && !m.keyAllows(text(asset["folderId"]), m.options.APIKey, "assets:share") {
 		return errorBody(http.StatusForbidden, calmlens.CodeSignedURLInvalid, "The signed asset URL's grant is invalid")
 	}
 	if resource == string(calmlens.ResourceOriginal) && grant != nil && !grant.Original {

@@ -129,8 +129,11 @@ class DemoFlowTests(unittest.TestCase):
         board.refresh()
         link = board.links[0]
         stored = board.moderator.client.database_storage.assets[link["asset_id"]]
-        stored["classification"]["moderation"].update(decision="allowed", manualReviews=[
-            {"id": "r1", "decision": "allowed", "note": None, "decidedBy": {"type": "user", "id": None}, "reviewedAt": 1, "applied": True}])
+        stored["classification"]["moderation"]["history"].append(
+            {"type": "decided", "at": 1, "decision": "allowed", "previousDecision": "blocked", "applied": True,
+             "note": None, "categories": [], "reviewId": None, "appealId": None,
+             "actor": {"type": "user", "id": None, "name": None}})
+        stored["classification"]["moderation"]["decision"] = "allowed"
         clock.now = 5 + RECHECK_SECONDS - 1
         board.refresh()
         self.assertEqual(link["status"], "blocked")

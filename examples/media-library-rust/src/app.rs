@@ -22,9 +22,10 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{middleware, Form, Router};
 use calmlens::models::{
-    Actor, ActorType, Asset, AssetClassificationStatus, AssetContentStatus,
-    AssetModerationDecision, AssetPage, AssetReview, AssetSearchResponse, ClassificationCategory,
-    EventFact, EventResource, EventResourceKind, Folder, MetadataItem, WebhookEventPayload,
+    Actor, ActorType, Asset, AssetClassificationStatus, AssetContentStatus, AssetHistoryEntry,
+    AssetHistoryEntryType, AssetModerationDecision, AssetPage, AssetSearchResponse,
+    ClassificationCategory, EventFact, EventResource, EventResourceKind, Folder, MetadataItem,
+    WebhookEventPayload,
 };
 use calmlens::ErrorCode;
 use serde::de::DeserializeOwned;
@@ -1284,14 +1285,16 @@ pub(crate) fn flagged_categories(asset: &Asset) -> &[ClassificationCategory] {
 }
 
 /// The latest reviewer decision that changed the asset's status, if a reviewer decided it.
-pub(crate) fn latest_review(asset: &Asset) -> Option<&AssetReview> {
+pub(crate) fn latest_review(asset: &Asset) -> Option<&AssetHistoryEntry> {
     asset
         .classification
         .moderation
-        .manual_reviews
+        .history
         .iter()
         .rev()
-        .find(|review| review.applied)
+        .find(|entry| {
+            entry.entry_type == AssetHistoryEntryType::Decided && entry.applied == Some(true)
+        })
 }
 
 /// The catalogue ID this app issued for an asset, or `None` for an asset it did not upload.

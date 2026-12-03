@@ -138,8 +138,9 @@ def decision_source(report: AssetModeration | None) -> str | None:
 
 def latest_review(report: AssetModeration | None) -> str | None:
     """The decision of the latest moderator review applied to the asset, if any."""
-    reviews = [review for review in (report.manual_reviews if report else None) or [] if review.applied]
-    return max(reviews, key=lambda review: review.reviewed_at).decision if reviews else None
+    reviews = [entry for entry in (report.history if report else None) or []
+               if entry.type == "decided" and entry.applied]
+    return reviews[-1].decision if reviews else None
 
 
 def page_preview(children: list[Asset]) -> dict:

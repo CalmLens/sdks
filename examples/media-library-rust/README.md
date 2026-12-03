@@ -15,7 +15,7 @@ moderation:
   shows `asset/duplicate-external-id`.
 - **Status and reasons.** Each image shows its status. An undelivered image shows why: the
   categories in its moderation report (`classification.moderation.flaggedCategories`),
-  the reviewer and note from its latest applied review (`manualReviews`), or why its file was
+  the reviewer and note from its latest applied review (the last applied `decided` entry in `history`), or why its file was
   removed (`content.removalReason`). The details panel also lists its upload, automatic decision
   and review history.
 - **Details.** Edit an asset's tags and metadata with `assets().update`, and move

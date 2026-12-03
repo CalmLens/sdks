@@ -193,7 +193,7 @@ class CalmmarketTest {
     Map<String, Object> moderation = new LinkedHashMap<>();
     // A pending or failed asset's decision is null.
     moderation.put("decision", status.equals("pending") || status.equals("error") ? null : status);
-    moderation.put("manualReviews", List.of());
+    moderation.put("history", List.of());
     moderation.put("flaggedCategories", List.of());
     moderation.put("regions", List.of());
     if (report != null) moderation.putAll(report);
@@ -713,28 +713,24 @@ class CalmmarketTest {
     Calmmarket.Listing listing = app.listings().get(0);
     mock.enqueue(200, photo(listing, 1, "allowed", CLEAN))
         .enqueue(200, Map.of("lenses", List.of(Map.of("id", "lens-1",
-            "identifier", Calmmarket.CARD_LENS, "name", "Calmmarket listing card", "type", "image", "active", true, "createdAt", 1760000000000L))))
-        .enqueue(200, Map.of("url", "https://cdn.calmlens.com/v1/assets/project-1/sig_photo1/rendered", "expiresAt", 1760000060000L));
+            "identifier", Calmmarket.CARD_LENS, "name", "Calmmarket listing card", "type", "image", "active", true, "createdAt", 1760000000000L))));
     Calmmarket.Response first = get(app, "/listings/" + listing.id + "/photos/1");
     assertEquals(303, first.status());
-    assertEquals("https://cdn.calmlens.com/v1/assets/project-1/sig_photo1/rendered/@" + Calmmarket.CARD_LENS, first.headers().get("location"));
+    // Signed locally with the API key: the URL names a grant for the rendered photo through the card lens.
+    String location = first.headers().get("location");
+    assertTrue(location.contains("/assets/project-1/sig_"), location);
+    assertTrue(location.endsWith("/rendered/@" + Calmmarket.CARD_LENS), location);
     List<MockCalmLensServerClient.Request> sent = mock.requests();
     MockCalmLensServerClient.Request lens = sent.get(4);
     assertEquals("PUT", lens.method());
     JsonObject definition = JsonParser.parseString(lens.bodyText()).getAsJsonObject().getAsJsonArray("lenses").get(0).getAsJsonObject();
     assertEquals(Calmmarket.CARD_LENS, definition.get("identifier").getAsString());
-    MockCalmLensServerClient.Request signing = sent.get(5);
-    assertEquals("/projects/project-1/signed-asset-urls", signing.path());
-    JsonObject body = JsonParser.parseString(signing.bodyText()).getAsJsonObject();
-    assertEquals("photo-1", body.get("assetId").getAsString());
-    assertEquals(60, body.get("expiresIn").getAsInt());
-    assertEquals("rendered", body.get("resource").getAsString(), "signed for the rendered photo, not the original upload");
+    assertEquals(5, sent.size(), "signing sends no request");
 
-    // The lens is ensured once; an unsafe signed URL is refused.
-    mock.enqueue(200, photo(listing, 1, "allowed", CLEAN))
-        .enqueue(200, Map.of("url", "http://cdn.example.com/v1/assets/project-1/sig_photo1/rendered", "expiresAt", 1760000060000L));
-    assertEquals(502, get(app, "/listings/" + listing.id + "/photos/1").status());
-    assertEquals(List.of("GET /assets/photo-1", "POST /projects/project-1/signed-asset-urls"), paths(mock, 6));
+    // The lens is ensured once, so a second preview only retrieves the photo.
+    mock.enqueue(200, photo(listing, 1, "allowed", CLEAN));
+    assertEquals(303, get(app, "/listings/" + listing.id + "/photos/1").status());
+    assertEquals(List.of("GET /assets/photo-1"), paths(mock, 5));
   }
 
   @Test

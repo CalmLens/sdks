@@ -239,7 +239,7 @@ impl Library {
 
     pub async fn retrieve(&self, id: &str) -> Result<Asset, Failure> {
         match self {
-            Library::Live(client) => Ok(client.assets().retrieve(AssetId::new(id)).await?),
+            Library::Live(client) => Ok(client.assets().retrieve(AssetId::new(id).into()).await?),
             Library::Demo(store) => Self::with_store(store, |store| store.retrieve(id)),
         }
     }
@@ -324,16 +324,13 @@ impl Library {
                 {
                     client.ensure_lens(definition).await?;
                 }
-                let signed = client
-                    .cdn()
-                    .sign_asset_url(
-                        SignAssetUrlOptions::new()
-                            .asset_id(asset.id.clone())
-                            .resource(CdnResource::Rendered)
-                            .lens(lens)
-                            .expires_in(SIGNED_URL_SECONDS),
-                    )
-                    .await?;
+                let signed = client.cdn().sign_asset_url(
+                    SignAssetUrlOptions::new()
+                        .asset_id(asset.id.clone())
+                        .resource(CdnResource::Rendered)
+                        .lens(lens)
+                        .expires_in(SIGNED_URL_SECONDS),
+                )?;
                 Ok(Delivery::Redirect(signed.url))
             }
             Library::Demo(store) => Ok(

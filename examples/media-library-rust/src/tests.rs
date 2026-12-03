@@ -814,19 +814,22 @@ async fn live_delivery_uses_lenses_and_short_lived_signed_urls() {
     let mock = MockServerClient::new().unwrap();
     let app = live(&mock, "");
     let lens_reply = |identifier: &str| json!({"lenses": [lens(identifier)]});
+    // Signed URLs are signed locally with the API key, so signing sends no request.
+    let signed = |location: Option<&str>, lens: &str| {
+        let location = location.unwrap_or_default();
+        assert!(location.contains("/assets/project-1/sig_"), "{location}");
+        assert!(
+            location.ends_with(&format!("/rendered/{lens}")),
+            "{location}"
+        );
+    };
     mock.enqueue(200, asset("asset-1", "allowed"));
     mock.enqueue(200, lens_reply(THUMB_LENS));
-    mock.enqueue(
-        200,
-        json!({"url": "https://cdn.example.com/signed-thumb/rendered", "expiresAt": 1}),
-    );
     let thumb = app.get("/assets/asset-1/thumb").await;
     assert_eq!(thumb.status, StatusCode::SEE_OTHER);
-    assert_eq!(
-        thumb.header("location"),
-        Some("https://cdn.example.com/signed-thumb/rendered/@calmlibrary-thumb")
-    );
+    signed(thumb.header("location"), "@calmlibrary-thumb");
     let requests = mock.requests();
+    assert_eq!(requests.len(), 2);
     assert_eq!(requests[0].path, "/assets/asset-1");
     assert_eq!(
         (requests[1].method.as_str(), requests[1].path.as_str()),
@@ -835,43 +838,26 @@ async fn live_delivery_uses_lenses_and_short_lived_signed_urls() {
     let lens = &requests[1].json().unwrap()["lenses"][0];
     assert_eq!(lens["identifier"], THUMB_LENS);
     assert_eq!(lens["transform"]["width"], 320);
-    let body = requests[2].json().unwrap();
-    assert_eq!(requests[2].path, "/projects/project-1/signed-asset-urls");
-    assert_eq!(
-        body,
-        json!({"assetId": "asset-1", "expiresIn": SIGNED_URL_SECONDS, "resource": "rendered"})
-    );
 
     // Downloads use the 1600px web lens.
     mock.enqueue(200, asset("asset-1", "allowed"));
     mock.enqueue(200, lens_reply(WEB_LENS));
-    mock.enqueue(
-        200,
-        json!({"url": "https://cdn.example.com/signed-web/rendered", "expiresAt": 1}),
-    );
     let download = app.get("/assets/asset-1/download").await;
     assert_eq!(download.status, StatusCode::SEE_OTHER);
     let requests = mock.requests();
     assert_eq!(
-        requests[4].json().unwrap()["lenses"][0]["transform"]["width"],
+        requests[3].json().unwrap()["lenses"][0]["transform"]["width"],
         1600
     );
-    assert_eq!(
-        download.header("location"),
-        Some("https://cdn.example.com/signed-web/rendered/@calmlibrary-web")
-    );
+    signed(download.header("location"), "@calmlibrary-web");
 
-    // The shared client caches ensured lenses, so a second thumbnail only signs.
+    // The shared client caches ensured lenses, so a second thumbnail only retrieves the asset.
     mock.enqueue(200, asset("asset-1", "allowed"));
-    mock.enqueue(
-        200,
-        json!({"url": "https://cdn.example.com/signed-thumb-2/rendered", "expiresAt": 1}),
-    );
     assert_eq!(
         app.get("/assets/asset-1/thumb").await.status,
         StatusCode::SEE_OTHER
     );
-    assert_eq!(mock.requests().len(), 8);
+    assert_eq!(mock.requests().len(), 5);
 }
 
 #[tokio::test]
@@ -921,16 +907,6 @@ async fn undelivered_statuses_or_unsafe_delivery_never_sign() {
         StatusCode::BAD_GATEWAY
     );
     assert_eq!(mock.requests().len(), 1);
-
-    mock.enqueue(200, asset("asset-1", "allowed"));
-    mock.enqueue(200, json!({"lenses": [lens(THUMB_LENS)]}));
-    mock.enqueue(
-        200,
-        json!({"url": "javascript:alert(1)/rendered", "expiresAt": 1}),
-    );
-    let unsafe_url = app.get("/assets/asset-1/thumb").await;
-    assert_eq!(unsafe_url.status, StatusCode::BAD_GATEWAY);
-    assert_eq!(unsafe_url.header("location"), None);
 }
 
 // ------------------------------------------------------------ edits and moves

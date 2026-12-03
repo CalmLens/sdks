@@ -30,7 +30,7 @@ including the text and images it finds there, before anyone can click the link.
    board shows those, and categories that were **not evaluated** as unknown, never as zero.
 6. A moderator can change a decision later. Pages that are limited, age-restricted or blocked
    are read again every 60 seconds; a reviewed page shows the reviewer's decision
-   (`manualReviews`) and becomes a link if it is now allowed.
+   (the latest applied `decided` entry in `history`) and becomes a link if it is now allowed.
 7. **Try again** resubmits a page that couldn't be checked as a new asset and deletes the failed
    one. **Remove** deletes the link and the CalmLens records of its page and note with
    `assets.delete`.

@@ -86,7 +86,18 @@ final class Demo implements Calmmarket.Backend {
       // A reviewer's decision replaces the automated one.
       Map<String, Object> moderation = moderation(asset);
       moderation.put("decision", "blocked");
-      moderation.put("manualReviews", List.of(Map.of("id", id("rev"), "decision", "blocked", "note", "Simulated portal decision", "decidedBy", Map.of("type", "user", "id", "demo-reviewer"), "reviewedAt", System.currentTimeMillis(), "applied", true)));
+      Map<String, Object> review = new LinkedHashMap<>();
+      review.put("type", "decided");
+      review.put("at", System.currentTimeMillis());
+      review.put("decision", "blocked");
+      review.put("previousDecision", null);
+      review.put("applied", true);
+      review.put("note", "Simulated portal decision");
+      review.put("categories", List.of());
+      review.put("reviewId", null);
+      review.put("appealId", null);
+      review.put("actor", Map.of("type", "user", "id", "demo-reviewer", "name", "Demo reviewer"));
+      moderation.put("history", List.of(review));
     }
     return mock.enqueue(200, asset).client();
   }
@@ -170,7 +181,7 @@ final class Demo implements Calmmarket.Backend {
     Map<String, Object> moderation = new LinkedHashMap<>();
     // The decision is null until there is one: moderation is pending.
     moderation.put("decision", status.equals("pending") || status.equals("error") ? null : status);
-    moderation.put("manualReviews", List.of());
+    moderation.put("history", List.of());
     moderation.put("flaggedCategories", List.of());
     moderation.put("regions", List.of());
     if (report != null) moderation.putAll(report);

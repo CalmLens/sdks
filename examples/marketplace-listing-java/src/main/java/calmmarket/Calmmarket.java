@@ -716,7 +716,9 @@ public final class Calmmarket {
     photo.processing = classificationStatus(asset);
     photo.moderation = moderationDecision(asset);
     // Later applied reviews supersede earlier ones; the last applied one is in force.
-    AssetReview review = moderation.getManualReviews().stream().filter(AssetReview::getApplied).reduce((first, second) -> second).orElse(null);
+    AssetHistoryEntry review = moderation.getHistory().stream()
+        .filter(entry -> entry.getType() == AssetHistoryEntryType.DECIDED && entry.getApplied().orElse(false))
+        .reduce((first, second) -> second).orElse(null);
     photo.reviewed = review != null;
     photo.report = moderation;
     photo.reviewNote = review == null ? null : review.getNote().orElse(null);

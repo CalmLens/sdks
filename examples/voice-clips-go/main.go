@@ -439,7 +439,7 @@ func (a *app) refreshDecision(ctx context.Context, item *entry) (bool, error) {
 	if a.demo != nil && time.Since(since) >= demoDelay {
 		a.demo.Settle(id, choice)
 	}
-	asset, err := a.client.Assets.Retrieve(ctx, calmlens.AssetIDOptions{AssetID: id})
+	asset, err := a.client.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: id})
 	if err == nil && (asset.ExternalID == nil || *asset.ExternalID != key) {
 		// Never apply a decision for an asset that this record did not create.
 		err = errors.New("asset is not linked to this clip")
@@ -977,7 +977,7 @@ func (a *app) media(w http.ResponseWriter, r *http.Request) {
 	}
 	// Playback uses the rendered file, the clip as browser-safe audio or video, so the URL is
 	// signed for that resource rather than the original.
-	signed, err := a.client.CDN.SignAssetURL(r.Context(), calmlens.SignAssetURLOptions{AssetID: id, Resource: calmlens.ResourceRendered, ExpiresIn: signedURLSeconds})
+	signed, err := a.client.CDN.SignAssetURL(calmlens.SignAssetURLOptions{AssetID: id, Resource: calmlens.ResourceRendered, ExpiresIn: signedURLSeconds})
 	if err != nil {
 		log.Printf("Signed URL failed: %v", err)
 		http.Error(w, "Playback unavailable", 502)

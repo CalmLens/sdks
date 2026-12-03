@@ -534,7 +534,14 @@ export class AssetSession {
   failed(): void {
     if (this.#unavailable) return;
     if (this.#options.onExpired && !this.#refreshing) {
-      void this.refresh().catch(() => {});
+      // A fresh URL can be the same one (locally signed URLs are stable within a second), which
+      // won't load again: then check availability as if there were nothing to refresh.
+      const previous = this.#src;
+      void this.refresh()
+        .then((src) => {
+          if (src === previous) this.failed();
+        })
+        .catch(() => {});
       return;
     }
     const generation = this.#generation;

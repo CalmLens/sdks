@@ -9,7 +9,8 @@ use crate::app::{
 };
 use crate::demo::DEMO_OUTCOMES;
 use calmlens::models::{
-    Asset, AssetContentRemovalReason, AssetReview, Folder, ReviewActorType, SearchMatchField,
+    ActorType, Asset, AssetContentRemovalReason, AssetHistoryEntry, AssetHistoryEntryType, Folder,
+    SearchMatchField,
 };
 use std::collections::HashSet;
 use std::fmt::Write;
@@ -573,7 +574,7 @@ fn detail(
             html,
             "<p><strong>{}</strong> decided {}",
             h(&capitalized(reviewer(review))),
-            h(review.decision.as_str())
+            h(decision_label(review))
         );
         if let Some(note) = review.note.as_deref().filter(|note| !note.is_empty()) {
             let _ = write!(html, ": “{}”", h(note));
@@ -667,13 +668,19 @@ fn detail(
             date(at)
         );
     }
-    for review in &asset.classification.moderation.manual_reviews {
+    for review in asset
+        .classification
+        .moderation
+        .history
+        .iter()
+        .filter(|entry| entry.entry_type == AssetHistoryEntryType::Decided)
+    {
         let _ = write!(
             html,
             "<li>{} by {}<time>{}</time></li>",
-            h(review.decision.as_str()),
+            h(decision_label(review)),
             h(reviewer(review)),
-            date(review.reviewed_at)
+            date(review.at)
         );
     }
     if removed {
@@ -728,11 +735,19 @@ fn detail(
 
 /// Who made a reviewer's decision. Reviews name no person, only whether a reviewer or an API key
 /// decided.
-fn reviewer(review: &AssetReview) -> &'static str {
-    match review.decided_by.actor_type {
-        ReviewActorType::ApiKey => "an API key",
+fn reviewer(review: &AssetHistoryEntry) -> &'static str {
+    match review.actor.actor_type {
+        ActorType::ApiKey => "an API key",
         _ => "a reviewer",
     }
+}
+
+/// A reviewer's decision, as its API value.
+fn decision_label(review: &AssetHistoryEntry) -> &str {
+    review
+        .decision
+        .as_ref()
+        .map_or("", |decision| decision.as_str())
 }
 
 fn capitalized(text: &str) -> String {

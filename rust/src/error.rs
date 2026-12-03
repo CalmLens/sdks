@@ -427,11 +427,13 @@ impl Error {
         self.inner.external_id.as_deref()
     }
     /// Sets the `Idempotency-Key` the request was sent with.
+    #[cfg_attr(not(feature = "async"), allow(dead_code))]
     pub(crate) fn with_idempotency_key(mut self, key: impl Into<String>) -> Self {
         self.inner.idempotency_key = Some(key.into());
         self
     }
     /// Sets the external ID of the upload that failed.
+    #[cfg_attr(not(feature = "async"), allow(dead_code))]
     pub(crate) fn with_external_id(mut self, external_id: impl Into<String>) -> Self {
         self.inner.external_id = Some(external_id.into());
         self

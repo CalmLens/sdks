@@ -13,10 +13,11 @@ use crate::library::{NewUpload, DEMO_PROJECT_ID};
 use crate::messages::{rejected, Failure};
 use axum::http::StatusCode;
 use calmlens::models::{
-    Asset, AssetClassificationStatus, AssetContentRemovalReason, AssetContentStatus,
-    AssetModerationDecision, AssetPage, AssetPreview, AssetRendered, AssetRenderedKind,
-    AssetReview, AssetSearchMatch, AssetSearchResponse, ClassificationCategory, Folder,
-    MetadataItem, ReviewActor, ReviewActorType, SearchMatchField, Visibility,
+    ActorType, Asset, AssetClassificationStatus, AssetContentRemovalReason, AssetContentStatus,
+    AssetHistoryActor, AssetHistoryEntry, AssetHistoryEntryType, AssetModerationDecision,
+    AssetPage, AssetPreview, AssetRendered, AssetRenderedKind, AssetSearchMatch,
+    AssetSearchResponse, ClassificationCategory, Folder, MetadataItem, SearchMatchField,
+    Visibility,
 };
 use calmlens::{Bytes, Error, ErrorCode};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -659,18 +660,20 @@ impl DemoStore {
         match self.entry_mut(id) {
             Ok(entry) => {
                 let moderation = &mut entry.asset.classification.moderation;
-                moderation.decision = Some(decision.clone());
-                let mut review = AssetReview::default();
-                review.id = format!("demo-review-{}", random_hex(8));
-                review.decision = decision;
+                let previous = moderation.decision.replace(decision.clone());
+                let mut review = AssetHistoryEntry::default();
+                review.entry_type = AssetHistoryEntryType::Decided;
+                review.decision = Some(decision);
+                review.previous_decision = previous;
+                review.applied = Some(true);
                 review.note = Some("Simulated portal decision".to_string());
-                let mut reviewer = ReviewActor::default();
-                reviewer.actor_type = ReviewActorType::User;
+                review.categories = Some(Vec::new());
+                let mut reviewer = AssetHistoryActor::default();
+                reviewer.actor_type = ActorType::User;
                 reviewer.id = Some("demo-reviewer".to_string());
-                review.decided_by = reviewer;
-                review.reviewed_at = now_ms();
-                review.applied = true;
-                moderation.manual_reviews.push(review);
+                review.actor = reviewer;
+                review.at = now_ms();
+                moderation.history.push(review);
                 true
             }
             Err(_) => false,
