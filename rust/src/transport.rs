@@ -316,23 +316,8 @@ pub(crate) struct CallOptions {
 
 const RETRYABLE_STATUSES: [u16; 5] = [429, 500, 502, 503, 504];
 
-/// Names `value` as `key` in the details of a write's timeout or transport error, after which
-/// the write may still have landed: its `idempotencyKey` (repeating the write with it replays the
-/// result if it did) or the upload's `externalId` (to look the asset up by). Other errors, and a
-/// detail already set unless `replace`, are left as they are.
-pub(crate) fn with_write_detail(error: Error, key: &str, value: String, replace: bool) -> Error {
-    if !matches!(error.code(), ErrorCode::Timeout | ErrorCode::TransportError)
-        || (!replace && error.details().contains_key(key))
-    {
-        return error;
-    }
-    let mut details = error.details().clone();
-    details.insert(key.to_owned(), value.into());
-    error.with_details(details)
-}
-
-/// Sends `request` (see [`execute_attempts`]); a write's timeout or transport error names the
-/// `Idempotency-Key` it was sent with in its details as `idempotencyKey`.
+/// Sends `request` (see [`execute_attempts`]); an error of a request sent with an
+/// `Idempotency-Key` carries it as [`Error::idempotency_key`].
 pub(crate) async fn execute(
     transport: &Transport,
     request: Prepared,
@@ -348,8 +333,8 @@ pub(crate) async fn execute(
     execute_attempts(transport, request, options, api_errors, observer)
         .await
         .map_err(|error| match key {
-            Some(key) => with_write_detail(error, "idempotencyKey", key, false),
-            None => error,
+            Some(key) if error.idempotency_key().is_none() => error.with_idempotency_key(key),
+            _ => error,
         })
 }
 

@@ -1817,6 +1817,25 @@ async fn text_is_named_after_its_external_id() {
         .await
         .unwrap();
     assert_eq!(asset.name, "comment-7");
+    let sent = |request: &calmlens::testing::Request| {
+        serde_json::from_slice::<serde_json::Value>(&request.body).unwrap()["name"].clone()
+    };
+    // An empty external ID doesn't count, so the text is named `text`; a name always wins.
+    let _ = mock
+        .text()
+        .classify(ClassifyText::new("hi").external_id(""))
+        .await;
+    assert_eq!(sent(mock.requests().last().unwrap()), json!("text"));
+    let asset = mock
+        .text()
+        .classify(
+            ClassifyText::new("hi")
+                .name("Reply")
+                .external_id("comment-8"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(asset.name, "Reply");
 }
 
 /// Like the API, link detection lists a text asset's links, with no QR codes.
@@ -1842,10 +1861,10 @@ async fn link_detection_lists_a_text_assets_links() {
     );
 }
 
-/// A write that times out names its Idempotency-Key, and an upload its external ID, so the
-/// caller can find out whether it landed.
+/// An upload's error names its Idempotency-Key and external ID, so the caller can find out
+/// whether it landed; so does an API error, and a read's error has no key.
 #[tokio::test]
-async fn a_timed_out_upload_names_its_key_and_external_id() {
+async fn an_upload_error_names_its_key_and_external_id() {
     let mock = MockServerClient::in_memory(options().max_retries(0)).unwrap();
     mock.fail_next_request(MockFailure::Timeout, MockFailureOptions::new())
         .unwrap();
@@ -1860,11 +1879,41 @@ async fn a_timed_out_upload_names_its_key_and_external_id() {
         .unwrap_err();
     assert_eq!(error.code(), &ErrorCode::Timeout);
     assert_eq!(
-        (
-            &error.details()["idempotencyKey"],
-            &error.details()["externalId"]
-        ),
-        (&json!("key-1"), &json!("comment-7"))
+        (error.idempotency_key(), error.external_id()),
+        (Some("key-1"), Some("comment-7"))
+    );
+    assert!(!error.details().contains_key("idempotencyKey"));
+    mock.fail_next_request(
+        MockFailure::Api(ErrorCode::DuplicateExternalId),
+        MockFailureOptions::new(),
+    )
+    .unwrap();
+    let error = mock
+        .text()
+        .classify(ClassifyText::new("hi"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::DuplicateExternalId);
+    assert_eq!(error.external_id(), None);
+    let key = mock
+        .requests()
+        .last()
+        .unwrap()
+        .headers
+        .get("idempotency-key")
+        .cloned();
+    assert!(key.is_some());
+    assert_eq!(error.idempotency_key(), key.as_deref());
+    mock.fail_next_request(MockFailure::Timeout, MockFailureOptions::new())
+        .unwrap();
+    let error = mock
+        .assets()
+        .retrieve(RetrieveAsset::new("asset_1"))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        (error.code(), error.idempotency_key()),
+        (&ErrorCode::Timeout, None)
     );
 }
 

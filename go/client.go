@@ -462,7 +462,7 @@ func (c *ServerClient) retryDelay(err *Error, attempt int) (time.Duration, bool)
 }
 
 // send performs a call, retrying it when that is safe, and decodes the response into out.
-func (c *ServerClient) send(ctx context.Context, spec call, out any) error {
+func (c *ServerClient) send(ctx context.Context, spec call, out any) (err error) {
 	// requestPath is the URL path as sent, base path included, such as "/v1/assets/asset_1".
 	requestPath := c.basePath + spec.path
 	endpoint := c.options.BaseURL + spec.path
@@ -510,6 +510,12 @@ func (c *ServerClient) send(ctx context.Context, spec call, out any) error {
 	}
 	if idempotencyKey != "" {
 		headers.Set("Idempotency-Key", idempotencyKey)
+		// Every error of a request sent with a key carries it, to repeat the request with it.
+		defer func() {
+			if sdkErr, ok := err.(*Error); ok {
+				sdkErr.IdempotencyKey = idempotencyKey
+			}
+		}()
 	}
 	timeout := c.options.Timeout
 	if spec.binary {
@@ -534,9 +540,6 @@ func (c *ServerClient) send(ctx context.Context, spec call, out any) error {
 		}
 		remaining, bounded := c.remaining(ctx)
 		if bounded && remaining <= 0 {
-			if attempt > 0 {
-				return unsettledWrite(deadlinePassed(), idempotencyKey, nil)
-			}
 			return deadlinePassed()
 		}
 		record := Attempt{Operation: operationOf(ctx), Method: spec.method, Path: requestPath, Attempt: attempt + 1}
@@ -561,7 +564,7 @@ func (c *ServerClient) send(ctx context.Context, spec call, out any) error {
 		}
 		if !wait {
 			c.observe(ctx, record, true)
-			return unsettledWrite(err, idempotencyKey, nil)
+			return err
 		}
 		record.Delay, record.WillRetry = delay, true
 		c.observe(ctx, record, false)
@@ -569,24 +572,6 @@ func (c *ServerClient) send(ctx context.Context, spec call, out any) error {
 			return transportError(waitErr)
 		}
 	}
-}
-
-// unsettledWrite adds to a write's sdk/timeout what finds out whether it was applied: the
-// Idempotency-Key it was sent with (repeat the write with it to apply it at most once) and, for an
-// upload, its external ID (look the asset up with Assets.RetrieveByExternalID).
-func unsettledWrite(err error, idempotencyKey string, externalID *string) error {
-	sdkErr, ok := err.(*Error)
-	if !ok || sdkErr.Code != CodeSDKTimeout || idempotencyKey == "" {
-		return err
-	}
-	if sdkErr.Details == nil {
-		sdkErr.Details = JSON{}
-	}
-	sdkErr.Details["idempotencyKey"] = idempotencyKey
-	if externalID != nil {
-		sdkErr.Details["externalId"] = *externalID
-	}
-	return sdkErr
 }
 
 // backoff is backoff capped at Options.MaxRetryDelay.

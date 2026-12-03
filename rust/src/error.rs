@@ -163,6 +163,8 @@ struct Inner {
     raw_body: Option<String>,
     server_timing: Option<crate::ServerTiming>,
     client_overhead: Option<Duration>,
+    idempotency_key: Option<String>,
+    external_id: Option<String>,
     source: Option<Box<dyn StdError + Send + Sync>>,
 }
 
@@ -274,6 +276,8 @@ impl Error {
                 raw_body: None,
                 server_timing: None,
                 client_overhead: None,
+                idempotency_key: None,
+                external_id: None,
                 source: None,
             }),
         }
@@ -410,6 +414,27 @@ impl Error {
     /// or `None` when [`server_timing`](Self::server_timing) is.
     pub fn client_overhead(&self) -> Option<Duration> {
         self.inner.client_overhead
+    }
+    /// The `Idempotency-Key` the request was sent with, or `None` for a request sent without
+    /// one. An upload's error has the upload's key, also when one of its parts failed: repeat
+    /// the upload with it to apply it at most once.
+    pub fn idempotency_key(&self) -> Option<&str> {
+        self.inner.idempotency_key.as_deref()
+    }
+    /// The external ID of the upload that failed, or `None`: find out whether it was applied
+    /// with [`AssetsClient::retrieve_by_external_id`](crate::AssetsClient::retrieve_by_external_id).
+    pub fn external_id(&self) -> Option<&str> {
+        self.inner.external_id.as_deref()
+    }
+    /// Sets the `Idempotency-Key` the request was sent with.
+    pub(crate) fn with_idempotency_key(mut self, key: impl Into<String>) -> Self {
+        self.inner.idempotency_key = Some(key.into());
+        self
+    }
+    /// Sets the external ID of the upload that failed.
+    pub(crate) fn with_external_id(mut self, external_id: impl Into<String>) -> Self {
+        self.inner.external_id = Some(external_id.into());
+        self
     }
     /// Whether the SDK raised this error itself, with no HTTP response: before sending (an
     /// invalid argument or option, or content it checks first, such as

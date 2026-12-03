@@ -84,6 +84,13 @@ type Error struct {
 	ServerTiming *ServerTiming `json:"-"`
 	// ClientOverhead is the final attempt's Attempt.ClientOverhead, or nil when ServerTiming is.
 	ClientOverhead *time.Duration `json:"-"`
+	// IdempotencyKey is the Idempotency-Key the request was sent with, or empty for a request sent
+	// without one. An upload's error carries the upload's key, also when a part of it failed:
+	// repeat the upload with it to apply it at most once.
+	IdempotencyKey string `json:"-"`
+	// ExternalID is the external ID of the upload that failed, or empty: find out whether it was
+	// applied with Assets.RetrieveByExternalID.
+	ExternalID string `json:"-"`
 }
 
 // LogValue describes the error for log/slog without its body, headers or details.

@@ -19,7 +19,7 @@ Spam is a moderation category (Go's `CategorySpam`, Rust's `ClassificationCatego
 
 Text classified without a name is named after its external ID, or `text` without one.
 
-A write that times out carries the `Idempotency-Key` it was sent with in its error details (`idempotencyKey`), and an upload also its external ID (`externalId`), so you can repeat it safely or look the asset up.
+An error from a request sent with an `Idempotency-Key` carries that key (Go's `Error.IdempotencyKey`, Rust's `Error::idempotency_key`), and an upload's error carries the upload's key, also when one of its parts failed, and its external ID (`Error.ExternalID`, `Error::external_id`), so after a timeout you can repeat the write safely or look the asset up.
 
 Test inputs: an instance's qualifiers are optional, an uncertain instance scores at the policy threshold, generating a compact test code (`GenerateCompactTestCode`, `generate_compact_test_code`) returns a 23-character code for short fields such as usernames, and a test image can declare the links it shows (`Detections.Links` and the `Link` preset; Rust's `TestDetections::links` and `TestInputPreset::Link`).
 

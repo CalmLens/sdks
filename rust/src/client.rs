@@ -985,8 +985,8 @@ impl ServerClient {
     }
 
     /// Uploads an asset, reporting its attempts under `operation`: `assets.create`,
-    /// `assets.classify` or `text.classify`. A timeout or transport error names the upload's
-    /// `externalId` in its details, so the caller can look up whether it landed.
+    /// `assets.classify` or `text.classify`. An error carries the upload's external ID, so the
+    /// caller can look up whether it landed.
     async fn submit(
         &self,
         options: SubmitAsset,
@@ -997,9 +997,7 @@ impl ServerClient {
         self.submit_upload(options, wait, operation)
             .await
             .map_err(|error| match external_id {
-                Some(external_id) if !external_id.is_empty() => {
-                    crate::transport::with_write_detail(error, "externalId", external_id, false)
-                }
+                Some(external_id) if !external_id.is_empty() => error.with_external_id(external_id),
                 _ => error,
             })
     }
@@ -1428,12 +1426,7 @@ impl ServerClient {
                             .await;
                     }
                     // The whole upload resumes with its own key, not the part's.
-                    return Err(crate::transport::with_write_detail(
-                        error,
-                        "idempotencyKey",
-                        key.clone(),
-                        true,
-                    ));
+                    return Err(error.with_idempotency_key(key.clone()));
                 }
             }
         }
@@ -3079,7 +3072,7 @@ impl TextClient<'_> {
         }
         let name = options
             .name
-            .or_else(|| options.external_id.clone())
+            .or_else(|| options.external_id.clone().filter(|id| !id.is_empty()))
             .unwrap_or_else(|| "text".into());
         let options = SubmitAsset {
             name,

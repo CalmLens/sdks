@@ -234,13 +234,21 @@ func idempotencyKey(key string) string {
 }
 
 // submit uploads an asset; wait says whether the response waits for its decision. A multipart
-// upload saves the choice with its first part. A timeout carries the upload's IdempotencyKey and
-// ExternalID in its details, to repeat it or look it up.
+// upload saves the choice with its first part. An error carries the upload's ExternalID and, once
+// a request was sent, its IdempotencyKey (in place of a part's), to repeat it or look it up.
 func (s *AssetsService) submit(ctx context.Context, options SubmitAssetOptions, wait bool) (*Asset, error) {
 	options.IdempotencyKey = idempotencyKey(options.IdempotencyKey)
 	asset, err := s.submitOnce(ctx, options, wait)
+	if sdkErr, ok := err.(*Error); ok {
+		if sdkErr.IdempotencyKey != "" {
+			sdkErr.IdempotencyKey = options.IdempotencyKey
+		}
+		if options.ExternalID != nil {
+			sdkErr.ExternalID = *options.ExternalID
+		}
+	}
 	if err != nil {
-		return nil, unsettledWrite(err, options.IdempotencyKey, options.ExternalID)
+		return nil, err
 	}
 	return asset, nil
 }

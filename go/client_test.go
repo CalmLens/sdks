@@ -179,6 +179,7 @@ func TestClassifyTextNamesTheAssetAfterItsExternalID(t *testing.T) {
 	}{
 		{ClassifyTextOptions{Text: "hi", ExternalID: Ptr("comment-42")}, "comment-42"},
 		{ClassifyTextOptions{Text: "hi"}, "text"},
+		{ClassifyTextOptions{Text: "hi", ExternalID: Ptr("")}, "text"},
 		{ClassifyTextOptions{Text: "hi", Name: "bio", ExternalID: Ptr("user-7")}, "bio"},
 	} {
 		if _, err := c.Text.Classify(ctx, tc.options); err != nil {
@@ -190,31 +191,35 @@ func TestClassifyTextNamesTheAssetAfterItsExternalID(t *testing.T) {
 	}
 }
 
-// A write that times out says how to find out whether it was applied: the Idempotency-Key it
-// was sent with and, for an upload, its external ID. A read's timeout carries neither.
-func TestWriteTimeoutsCarryTheIdempotencyKeyAndExternalID(t *testing.T) {
+// An error says how to find out whether a write was applied: the Idempotency-Key it was sent
+// with (an upload's own, also for a failed part) and, for an upload, its external ID. A read's
+// error carries neither.
+func TestErrorsCarryTheIdempotencyKeyAndExternalID(t *testing.T) {
 	c, h := setup(t)
 	ctx := context.Background()
 	noRetries := Params{MaxRetries: Ptr(0)}
 	h.next = []reply{{err: context.DeadlineExceeded}}
 	_, err := c.Text.Classify(ctx, ClassifyTextOptions{Text: "hi", ExternalID: Ptr("comment-42"), Params: Params{MaxRetries: Ptr(0), IdempotencyKey: "upload-1"}})
 	var sdkErr *Error
-	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeSDKTimeout || sdkErr.Details["idempotencyKey"] != "upload-1" || sdkErr.Details["externalId"] != "comment-42" {
-		t.Fatalf("upload timeout: %v %v", err, sdkErr)
+	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeSDKTimeout || sdkErr.IdempotencyKey != "upload-1" || sdkErr.ExternalID != "comment-42" {
+		t.Fatalf("upload timeout: %v %+v", err, sdkErr)
 	}
-	// Without a key of the caller's, the one the SDK generated and sent.
-	h.next = []reply{{err: context.DeadlineExceeded}}
+	// An API error too, with the key the SDK generated and sent.
+	h.next = []reply{{status: 409, result: JSON{"code": CodeDuplicateExternalID}}}
 	_, err = c.Text.Classify(ctx, ClassifyTextOptions{Text: "hi", Params: noRetries})
-	if !errors.As(err, &sdkErr) || sdkErr.Details["idempotencyKey"] != h.last().Header.Get("Idempotency-Key") || sdkErr.Details["idempotencyKey"] == "" {
-		t.Fatalf("generated key: %v, sent %q", sdkErr.Details, h.last().Header.Get("Idempotency-Key"))
+	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeDuplicateExternalID || sdkErr.IdempotencyKey == "" || sdkErr.IdempotencyKey != h.last().Header.Get("Idempotency-Key") || sdkErr.ExternalID != "" {
+		t.Fatalf("generated key: %+v, sent %q", sdkErr, h.last().Header.Get("Idempotency-Key"))
 	}
-	if _, ok := sdkErr.Details["externalId"]; ok {
-		t.Fatalf("no external ID was given: %v", sdkErr.Details)
+	// A failed part carries the upload's key, not the part's own.
+	h.next = []reply{{status: 200, result: JSON{"id": "asset_1", "upload": JSON{"status": "uploading"}}}, {status: 400, result: JSON{"code": CodeInvalidRequest}}}
+	_, err = c.Assets.Create(ctx, SubmitAssetOptions{Name: "clip.mp4", ExternalID: Ptr("clip-1"), Content: &Content{Type: "video/mp4", Bytes: fileOf(12 * mib)}, Params: Params{MaxRetries: Ptr(0), IdempotencyKey: "clip-upload"}})
+	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeInvalidRequest || h.last().Header.Get("Idempotency-Key") == "clip-upload" || sdkErr.IdempotencyKey != "clip-upload" || sdkErr.ExternalID != "clip-1" {
+		t.Fatalf("part error: %v %+v, sent %q", err, sdkErr, h.last().Header.Get("Idempotency-Key"))
 	}
 	h.next = []reply{{err: context.DeadlineExceeded}}
 	_, err = c.Assets.Retrieve(ctx, RetrieveAssetOptions{AssetID: "a", Params: noRetries})
-	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeSDKTimeout || sdkErr.Details != nil {
-		t.Fatalf("read timeout: %v %v", err, sdkErr.Details)
+	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeSDKTimeout || sdkErr.IdempotencyKey != "" || sdkErr.Details != nil {
+		t.Fatalf("read timeout: %+v", sdkErr)
 	}
 }
 
