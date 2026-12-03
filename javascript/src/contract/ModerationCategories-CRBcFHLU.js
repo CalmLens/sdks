@@ -7,6 +7,7 @@ const CLASSIFICATION_CATEGORIES = [
 	"hate",
 	"criminal-activity",
 	"personal-information",
-	"profanity"
+	"profanity",
+	"spam"
 ];
 export { CLASSIFICATION_CATEGORIES as t };

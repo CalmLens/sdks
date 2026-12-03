@@ -458,3 +458,21 @@ export const searchAssets = (
     .slice(0, limit)
     .map(({ asset, score, matchedFields }) => ({ asset, score, matchedFields }));
 };
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * `target` with `patch` applied as a JSON Merge Patch (RFC 7396), like the API's PATCH endpoints:
+ * objects merge member by member, `null` removes a member, and anything else (arrays included)
+ * replaces it.
+ */
+export const applyMergePatch = (target: unknown, patch: unknown): unknown => {
+  if (!isPlainObject(patch)) return structuredClone(patch);
+  const result: Record<string, unknown> = isPlainObject(target) ? { ...target } : {};
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) delete result[key];
+    else if (value !== undefined) result[key] = applyMergePatch(result[key], value);
+  }
+  return result;
+};

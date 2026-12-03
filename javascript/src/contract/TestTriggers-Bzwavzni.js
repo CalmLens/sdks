@@ -1,7 +1,7 @@
-import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CHFRoeWV.js";
+import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { r as timingSafeEqual, t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
-import { a as msg, i as isInputQualifier, n as MODERATION_QUALIFIERS, r as getModerationQualifiers, t as TEST_REGIONAL_ACTIONS_SCHEMA } from "./TestRegionalActions-BAzqFJfV.js";
+import { a as msg, i as isInputQualifier, n as MODERATION_QUALIFIERS, r as getModerationQualifiers, t as TEST_REGIONAL_ACTIONS_SCHEMA } from "./TestRegionalActions-BdrqYz73.js";
 import * as z from "zod";
 // packages/shared/src/TestImageGrid.ts
 /**
@@ -485,19 +485,17 @@ const TEST_DETECTED_FACE_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 		high: ageYears
 	}).strict().refine(({ low, high }) => low <= high, msg("An age range's low must not be above its high."))]).optional()
 }).strict().refine(fitsImage, BOX_MESSAGE));
-/** Person and face detection results a test image reports instead of running detection. */
+/** Person, face and link detection results a test image reports instead of running detection. */
 const TEST_DETECTIONS_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 	people: z.union([z.array(TEST_DETECTED_PERSON_SCHEMA).max(32), z.literal("unavailable")]).optional(),
-	faces: z.union([z.array(TEST_DETECTED_FACE_SCHEMA).max(32), z.literal("unavailable")]).optional()
+	faces: z.union([z.array(TEST_DETECTED_FACE_SCHEMA).max(32), z.literal("unavailable")]).optional(),
+	links: z.union([z.literal(true), z.literal("unavailable")]).optional()
 }).strict());
 /**
 * Why a test input's qualifiers are refused: each zod issue's `params` carry the `category`,
-* `reason` and, except for missing ones, the `qualifier`, with `allowed` (the category's
-* qualifiers) for an unknown or missing one.
+* `qualifier` and `reason`, with `allowed` (the category's qualifiers) for an unknown one.
 */
 const TEST_INPUT_QUALIFIER_ERRORS = {
-	/** An instance without a `qualifiers` list. */
-	missing: "missing-qualifiers",
 	/** Not a qualifier of the instance's category. */
 	unknown: "unknown-qualifier",
 	/** A qualifier the input type sets, such as `sexual-text`. */
@@ -513,24 +511,7 @@ const getTestInputQualifiers = (category) => getModerationQualifiers(category).f
 const TEST_INPUT_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 	regionalActions: TEST_REGIONAL_ACTIONS_SCHEMA.optional(),
 	unassessedCategories: z.array(z.enum(CLASSIFICATION_CATEGORIES)).max(CLASSIFICATION_CATEGORIES.length).optional(),
-	instances: z.array(z.preprocess((instance, context) => {
-		if (instance && typeof instance === "object" && !("qualifiers" in instance) && "category" in instance && CLASSIFICATION_CATEGORIES.includes(instance.category)) {
-			const category = instance.category;
-			const allowed = getTestInputQualifiers(category);
-			context.issues.push({
-				code: "custom",
-				input: instance,
-				path: ["qualifiers"],
-				params: {
-					category,
-					reason: TEST_INPUT_QUALIFIER_ERRORS.missing,
-					allowed
-				},
-				message: `A ${category} instance needs qualifiers: list any of ${allowed.join(", ")}, or none.`
-			});
-		}
-		return instance;
-	}, z.object({
+	instances: z.array(z.object({
 		category: z.enum(CLASSIFICATION_CATEGORIES),
 		score: z.number().min(0).max(1).optional(),
 		action: z.enum([
@@ -538,8 +519,14 @@ const TEST_INPUT_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 			"age-restrict",
 			"block"
 		]).optional(),
-		qualifiers: z.array(z.custom((value) => typeof value === "string", { message: "A qualifier is a string, such as harassment-abuse." })).max(64)
+		qualifiers: z.array(z.custom((value) => typeof value === "string", { message: "A qualifier is a string, such as harassment-abuse." })).max(64).default(() => []),
+		uncertain: z.literal(true).optional()
 	}).strict().superRefine((instance, context) => {
+		if (instance.uncertain && instance.score !== void 0) context.addIssue({
+			code: "custom",
+			path: ["uncertain"],
+			message: msg("Give an uncertain instance no score: it is scored at the policy threshold.")
+		});
 		const seen = /* @__PURE__ */ new Set();
 		instance.qualifiers.forEach((qualifier, index) => {
 			const path = ["qualifiers", index];
@@ -579,7 +566,7 @@ const TEST_INPUT_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 			});
 			seen.add(qualifier);
 		});
-	}))).max(128),
+	})).max(128),
 	detections: TEST_DETECTIONS_SCHEMA.optional()
 }).strict().superRefine((scenario, context) => {
 	if (scenario.instances.some((instance) => instance.action !== void 0) && scenario.instances.some((instance) => instance.action === void 0)) context.addIssue({
@@ -660,6 +647,10 @@ const TEST_INPUT_PRESETS = {
 			people: [],
 			faces: []
 		}
+	},
+	link: {
+		instances: [],
+		detections: { links: true }
 	},
 	adultFace: {
 		instances: [],
@@ -766,12 +757,54 @@ async function generateTestTextCode(scenario, key) {
 	return `<!calmlens-test ${await tag(payload, key)} ${payload}>`;
 }
 /**
-* The scenario a text declares when the whole text is one code signed with `key`; surrounding
+* Compact codes, for fields too short for a text code, such as display names and usernames:
+* `clt_<alias>_<tag>`, 23 characters of lowercase letters, digits and underscores. Each stands for
+* one signal's scenario (`testInputForSignal`) or clean content, which it can't change; its tag is
+* the first 64 bits of the signal's HMAC. A compact code counts only as the whole text, in any case.
+*/
+const COMPACT_TEST_CODE_ALIASES = {
+	clean: "cl",
+	sexual: "sx",
+	violence: "vi",
+	"self-harm": "sh",
+	harassment: "ha",
+	hate: "ht",
+	"criminal-activity": "ca",
+	"personal-information": "pi",
+	profanity: "pf",
+	spam: "sp",
+	"sexual.involving-minors": "sm",
+	"harassment.insult": "hi",
+	"sexual.adult": "sa",
+	"hate.regional-symbol": "hr",
+	"violence.graphic": "vg"
+};
+const COMPACT_TEST_SIGNALS = Object.keys(COMPACT_TEST_CODE_ALIASES);
+const COMPACT_CODE = /^clt_([a-z0-9]{2})_([a-f0-9]{16})$/;
+const compactTag = async (signal, key) => (await hmacSha256Hex(key, `calmlens-test:compact:${signal}`)).slice(0, 16);
+/** The scenario a compact code stands for. */
+const compactTestInput = (signal) => structuredClone(signal === "clean" ? TEST_INPUT_PRESETS.clean : testInputForSignal(signal));
+async function generateCompactTestCode(signal, key) {
+	if (!TEST_INPUT_KEY_PATTERN.test(key)) throw new TypeError("Invalid test input key");
+	if (!Object.hasOwn(COMPACT_TEST_CODE_ALIASES, signal)) throw new RangeError("Unsupported compact test signal");
+	return `clt_${COMPACT_TEST_CODE_ALIASES[signal]}_${await compactTag(signal, key)}`;
+}
+const detectCompactTestCode = async (text, key) => {
+	const match = COMPACT_CODE.exec(text.trim().toLowerCase());
+	if (!match) return;
+	const signal = COMPACT_TEST_SIGNALS.find((candidate) => COMPACT_TEST_CODE_ALIASES[candidate] === match[1]);
+	if (signal && timingSafeEqual(match[2], await compactTag(signal, key))) return compactTestInput(signal);
+};
+/**
+* The scenario a text declares when the whole text is one code signed with `key`, a text code or
+* a compact one; surrounding
 * text, a second code or an altered code all return undefined, so the text is moderated as
 * ordinary content.
 */
 async function detectTestTrigger(text, key) {
 	if (!/^[a-f0-9]{32}$/.test(key)) return;
+	const compact = await detectCompactTestCode(text, key);
+	if (compact) return compact;
 	const match = WHOLE_CODE.exec(text.trim());
 	if (!match) return;
 	const code = match[1].replace(/\s+/g, "");
@@ -828,6 +861,11 @@ const TEST_INPUT_CATEGORY_COLORS = {
 		136,
 		192,
 		48
+	],
+	spam: [
+		160,
+		96,
+		40
 	]
 };
 /**
@@ -867,4 +905,4 @@ async function detectTestImage(image, key, { whole = true } = {}) {
 	if (!scenario || !whole) return scenario;
 	return matchesTestImageGrid(image, grid, paintTestImageGrid(data.subarray(0, 18 + length), testImagePalette(scenario))) ? scenario : void 0;
 }
-export { TEST_INPUT_KEY_PATTERN as a, detectTestImage as c, getImageTestCategories as d, getTestInputQualifiers as f, testInputForSignal as h, TEST_FACE_AGE_PRESETS as i, detectTestTrigger as l, paintTestImage as m, TEST_DETECTION_BOX_MAX as n, TEST_INPUT_PRESETS as o, getTestInputTag as p, TEST_FACE_AGE_MAX as r, TEST_INPUT_QUALIFIER_ERRORS as s, TEST_DETECTIONS_MAX as t, generateTestTextCode as u };
+export { testInputForSignal as _, TEST_FACE_AGE_PRESETS as a, TEST_INPUT_QUALIFIER_ERRORS as c, generateCompactTestCode as d, generateTestTextCode as f, paintTestImage as g, getTestInputTag as h, TEST_FACE_AGE_MAX as i, detectTestImage as l, getTestInputQualifiers as m, TEST_DETECTIONS_MAX as n, TEST_INPUT_KEY_PATTERN as o, getImageTestCategories as p, TEST_DETECTION_BOX_MAX as r, TEST_INPUT_PRESETS as s, COMPACT_TEST_SIGNALS as t, detectTestTrigger as u };

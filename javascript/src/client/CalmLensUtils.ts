@@ -216,7 +216,14 @@ export const toTextAssetOptions = ({
 }: ClassifyTextOptions): SubmitAssetOptions => {
   if (typeof text !== "string" || !text.trim())
     throw invalidArgument("Text to classify must be a non-empty string");
-  return { ...options, name: name ?? "text", content: { plainText: text, type: "text/plain" } };
+  // Without a name, the asset is named after its external ID, else `text`.
+  const { externalId } = options as { externalId?: unknown };
+  const defaultName = typeof externalId === "string" && externalId ? externalId : "text";
+  return {
+    ...options,
+    name: name ?? defaultName,
+    content: { plainText: text, type: "text/plain" },
+  };
 };
 
 /**
@@ -532,8 +539,18 @@ export const DEFAULT_DECISION_TIMEOUT_MS = 60_000;
  * 1.5 times longer each time, up to 2s. Rejects with `sdk/timeout` once `timeoutMs` passes
  * without one, or the call's `deadlineAt`, whichever comes first.
  */
+/** The longest a check holds for a decision (`waitTimeout`), in seconds: the API's limit. */
+export const DECISION_WAIT_MAX_SECONDS = 30;
+
+/**
+ * Waits for an asset's decision. Each check asks the API to hold its answer until the decision is
+ * made (`retrieve`'s `waitTimeout`, the whole seconds left, at most 30); with under a second left
+ * it checks plainly. A check that comes back pending before its `waitTimeout` has passed (a mock,
+ * or a proxy that doesn't hold) is followed by a wait, the first 500 ms and each later one 1.5
+ * times longer, at most 2 s, so checks never run back to back.
+ */
 export const pollForDecision = async <A extends Asset = Asset>(
-  retrieve: () => Promise<A>,
+  retrieve: (waitTimeoutSeconds: number | undefined) => Promise<A>,
   {
     timeoutMs = DEFAULT_DECISION_TIMEOUT_MS,
     signal,
@@ -552,10 +569,15 @@ export const pollForDecision = async <A extends Asset = Asset>(
     if (signal?.aborted) {
       throw new CalmLensError(SDK_ERROR_CODES.CANCELLED, { message: "Request cancelled" });
     }
-    const asset = await retrieve();
+    const left = Math.min(deadline, deadlineAt ?? Number.POSITIVE_INFINITY) - now();
+    const waitTimeout =
+      left >= 1000 ? Math.min(DECISION_WAIT_MAX_SECONDS, Math.floor(left / 1000)) : undefined;
+    const checked = now();
+    const asset = await retrieve(waitTimeout);
     if (isAssetDecided(asset)) return asset;
+    const held = waitTimeout !== undefined && now() - checked >= waitTimeout * 1000;
     const remaining = deadline - now();
-    const wait = Math.min(delay, remaining);
+    const wait = held ? 0 : Math.min(delay, remaining);
     // The next check must start before the call's deadline, too.
     if (remaining <= 0 || (deadlineAt !== undefined && now() + wait >= deadlineAt)) {
       throw new CalmLensError(SDK_ERROR_CODES.TIMEOUT, {
@@ -567,6 +589,7 @@ export const pollForDecision = async <A extends Asset = Asset>(
         },
       });
     }
+    if (held) continue;
     await sleep(wait, signal);
     delay = Math.min(DECISION_POLL_MAX_DELAY_MS, delay * DECISION_POLL_DELAY_FACTOR);
   }

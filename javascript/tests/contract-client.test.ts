@@ -10,6 +10,7 @@ import {
   DEFAULT_MAX_RETRIES,
   DEFAULT_PART_SIZE_BYTES,
   DEFAULT_TIMEOUT_MS,
+  HOLD_TIMEOUT_MARGIN_MS,
 } from "../src/client/CalmLensConnection";
 import { ENSURE_LENSES_MAX_PER_REQUEST } from "../src/client/CalmLensServerClient";
 import {
@@ -21,6 +22,7 @@ import {
   DECISION_POLL_DELAY_FACTOR,
   DECISION_POLL_FIRST_DELAY_MS,
   DECISION_POLL_MAX_DELAY_MS,
+  DECISION_WAIT_MAX_SECONDS,
   DEFAULT_DECISION_TIMEOUT_MS,
 } from "../src/client/CalmLensUtils";
 import { UPLOAD_TOKEN_DEFAULT_TTL_SECONDS } from "../src/contract/UploadToken.js";
@@ -635,6 +637,8 @@ describe("client defaults", () => {
     waitForDecisionFirstIntervalMs: DECISION_POLL_FIRST_DELAY_MS,
     waitForDecisionIntervalFactor: DECISION_POLL_DELAY_FACTOR,
     waitForDecisionMaxIntervalMs: DECISION_POLL_MAX_DELAY_MS,
+    waitForDecisionWaitTimeoutSeconds: DECISION_WAIT_MAX_SECONDS,
+    heldResponseTimeoutMarginMs: HOLD_TIMEOUT_MARGIN_MS,
     ensureLensesBatchSize: ENSURE_LENSES_MAX_PER_REQUEST,
   };
   // Binary uploads have no deadline unless one is set: there is no value to read back.

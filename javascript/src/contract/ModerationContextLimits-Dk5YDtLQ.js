@@ -17,10 +17,10 @@ const selectModerationContextItems = (items, textOf) => {
 	const selected = [];
 	let characters = 0;
 	for (let index = items.length - 1; index >= 0; index--) {
-		if (selected.length === 5) break;
+		if (selected.length === 10) break;
 		const item = items[index];
 		const length = countModerationContextCharacters(textOf(item));
-		if (selected.length && characters + length > 2e3) break;
+		if (selected.length && characters + length > 8e3) break;
 		selected.unshift(item);
 		characters += length;
 	}

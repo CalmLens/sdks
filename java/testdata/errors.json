@@ -3798,7 +3798,7 @@
     }
   },
   {
-    "code": "context/asset-not-found",
+    "code": "context/content-not-retained",
     "status": 400,
     "kind": "bad-request",
     "operation": "assets.retrieve",
@@ -3809,24 +3809,24 @@
       "status": 400,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-context-asset-not-found"
+        "x-request-id": "req-context-content-not-retained"
       },
       "body": {
-        "code": "context/asset-not-found",
-        "message": "A context item names an asset this project doesn't have. Reference an earlier post uploaded to the same project.",
-        "requestId": "req-context-asset-not-found",
+        "code": "context/content-not-retained",
+        "message": "A context item names an asset whose content isn't retained, so CalmLens can't read it as an earlier post. Upload the posts you reference as context with retainContent: true.",
+        "requestId": "req-context-content-not-retained",
         "details": {
-          "reason": "context_asset_not_found"
+          "reason": "context_content_not_retained"
         }
       }
     },
     "expected": {
-      "code": "context/asset-not-found",
+      "code": "context/content-not-retained",
       "status": 400,
-      "requestId": "req-context-asset-not-found",
+      "requestId": "req-context-content-not-retained",
       "retryAfter": null,
       "details": {
-        "reason": "context_asset_not_found"
+        "reason": "context_content_not_retained"
       }
     }
   },

@@ -397,7 +397,10 @@ describe("MockCalmLensServerClient", () => {
 
   it("signs asset URLs its CDN serves without the API key until they expire", async () => {
     let now = 1_700_000_000_000;
-    const client = createClient({ now: () => now }, apiKey, {
+    const sharingKey = createMockApiKey([
+      { actions: ["assets:share"], folderId: null, includeSubfolders: true },
+    ]);
+    const client = createClient({ now: () => now }, sharingKey, {
       cdnBaseUrl: "https://mock-cdn.test/v1",
     });
     const asset = await client.assets.classify({
@@ -1205,8 +1208,9 @@ describe("MockCalmLensServerClient", () => {
     const [classify] = client.callsTo("text.classify");
     expect(classify).toMatchObject({
       query: { wait: "true" },
+      // A text asset is named after its external ID when no name is given.
       body: {
-        name: "text",
+        name: "comment-1",
         externalId: "comment-1",
         content: { plainText: "hello", type: "text/plain" },
       },
@@ -1214,6 +1218,11 @@ describe("MockCalmLensServerClient", () => {
     expect(client.callsTo("assets.waitForDecision").map(({ path }) => path)).toEqual([
       `/assets/${moderated.id}`,
     ]);
+    // Each check asks the API to hold its answer until the decision, for at most 30 seconds.
+    expect(client.callsTo("assets.waitForDecision")[0]?.query).toEqual({
+      waitFor: "decision",
+      waitTimeout: "30",
+    });
     expect(client.callsTo("ensureLens")).toEqual(client.callsTo("ensureLenses"));
     expect(client.callsTo("events.list")[1]?.query).toEqual({ cursor: nextCursor, pageSize: "10" });
     expect(client.callsTo("folders.create")[0]?.body).toEqual({ name: "Inbox" });

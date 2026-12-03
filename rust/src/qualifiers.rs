@@ -68,6 +68,16 @@ string_enum! {
         ProfanityFictional = "profanity-fictional",
         /// Profanity: Support and prevention.
         ProfanitySupportPrevention = "profanity-support-prevention",
+        /// Spam: Unsolicited promotion.
+        SpamPromotion = "spam-promotion",
+        /// Spam: Mass or repetitive spam.
+        SpamRepetitive = "spam-repetitive",
+        /// Spam: Contact or visits off the platform.
+        SpamOffPlatform = "spam-off-platform",
+        /// Spam: Reporting or documentary.
+        SpamDocumentary = "spam-documentary",
+        /// Spam: Educational.
+        SpamEducational = "spam-educational",
         /// Sexual: Nudity.
         SexualNudity = "sexual-nudity",
         /// Sexual: Sexual activity.

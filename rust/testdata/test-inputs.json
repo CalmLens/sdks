@@ -234,6 +234,7 @@
       "criminal-activity",
       "personal-information",
       "profanity",
+      "spam",
       "sexual.involving-minors",
       "harassment.insult",
       "sexual.adult",
@@ -249,6 +250,7 @@
       "criminal-activity",
       "personal-information",
       "profanity",
+      "spam",
       "violence.graphic"
     ]
   },
@@ -440,6 +442,30 @@
         "instances": [
           {
             "category": "profanity",
+            "qualifiers": []
+          }
+        ]
+      }
+    },
+    {
+      "signal": "spam",
+      "kind": "text",
+      "input": {
+        "instances": [
+          {
+            "category": "spam",
+            "qualifiers": []
+          }
+        ]
+      }
+    },
+    {
+      "signal": "spam",
+      "kind": "image",
+      "input": {
+        "instances": [
+          {
+            "category": "spam",
             "qualifiers": []
           }
         ]
@@ -742,6 +768,13 @@
       "profanity-educational",
       "profanity-fictional",
       "profanity-support-prevention"
+    ],
+    "spam": [
+      "spam-promotion",
+      "spam-repetitive",
+      "spam-off-platform",
+      "spam-documentary",
+      "spam-educational"
     ]
   },
   "detections": {
@@ -771,6 +804,7 @@
       "criminal-activity": "ca",
       "personal-information": "pi",
       "profanity": "pf",
+      "spam": "sp",
       "sexual.involving-minors": "sm",
       "harassment.insult": "hi",
       "sexual.adult": "sa",
@@ -885,6 +919,19 @@
           "instances": [
             {
               "category": "profanity",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
+        "signal": "spam",
+        "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+        "code": "clt_sp_c31ad69332ce054e",
+        "input": {
+          "instances": [
+            {
+              "category": "spam",
               "qualifiers": []
             }
           ]
@@ -1080,6 +1127,19 @@
         }
       },
       {
+        "signal": "spam",
+        "key": "0123456789abcdef0123456789abcdef",
+        "code": "clt_sp_6689ec038b64dc12",
+        "input": {
+          "instances": [
+            {
+              "category": "spam",
+              "qualifiers": []
+            }
+          ]
+        }
+      },
+      {
         "signal": "sexual.involving-minors",
         "key": "0123456789abcdef0123456789abcdef",
         "code": "clt_sm_248c67b0c047fe83",
@@ -1226,6 +1286,12 @@
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
       "signal": "profanity",
       "code": "<!calmlens-test bf1cd7a035c8683a710b1caecc988195 eyJpbnN0YW5jZXMiOlt7ImNhdGVnb3J5IjoicHJvZmFuaXR5IiwicXVhbGlmaWVycyI6W119XX0>"
+    },
+    {
+      "name": "signal spam",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "signal": "spam",
+      "code": "<!calmlens-test 725028fd8f1f5cc3095174bb510f7e8f eyJpbnN0YW5jZXMiOlt7ImNhdGVnb3J5Ijoic3BhbSIsInF1YWxpZmllcnMiOltdfV19>"
     },
     {
       "name": "signal sexual.involving-minors",
@@ -1762,10 +1828,14 @@
           {
             "category": "profanity",
             "qualifiers": []
+          },
+          {
+            "category": "spam",
+            "qualifiers": []
           }
         ]
       },
-      "code": "<!calmlens-test daea23b0a8ef47e3c73b7e9edbf01adf eyJpbnN0YW5jZXMiOlt7ImNhdGVnb3J5Ijoic2V4dWFsIiwicXVhbGlmaWVycyI6W119LHsiY2F0ZWdvcnkiOiJ2aW9sZW5jZSIsInF1YWxpZmllcnMiOltdfSx7ImNhdGVnb3J5Ijoic2VsZi1oYXJtIiwicXVhbGlmaWVycyI6W119LHsiY2F0ZWdvcnkiOiJoYXJhc3NtZW50IiwicXVhbGlmaWVycyI6W119LHsiY2F0ZWdvcnkiOiJoYXRlIiwicXVhbGlmaWVycyI6W119LHsiY2F0ZWdvcnkiOiJjcmltaW5hbC1hY3Rpdml0eSIsInF1YWxpZmllcnMiOltdfSx7ImNhdGVnb3J5IjoicGVyc29uYWwtaW5mb3JtYXRpb24iLCJxdWFsaWZpZXJzIjpbXX0seyJjYXRlZ29yeSI6InByb2Zhbml0eSIsInF1YWxpZmllcnMiOltdfV19>"
+      "code": "<!calmlens-test 6d080572633b79f398c8d9234b462130 eyJpbnN0YW5jZXMiOlt7ImNhdGVnb3J5Ijoic2V4dWFsIiwicXVhbGlmaWVycyI6W119LHsiY2F0ZWdvcnkiOiJ2aW9sZW5jZSIsInF1YWxpZmllcnMiOltdfSx7ImNhdGVnb3J5Ijoic2VsZi1oYXJtIiwicXVhbGlmaWVycyI6W119LHsiY2F0ZWdvcnkiOiJoYXJhc3NtZW50IiwicXVhbGlmaWVycyI6W119LHsiY2F0ZWdvcnkiOiJoYXRlIiwicXVhbGlmaWVycyI6W119LHsiY2F0ZWdvcnkiOiJjcmltaW5hbC1hY3Rpdml0eSIsInF1YWxpZmllcnMiOltdfSx7ImNhdGVnb3J5IjoicGVyc29uYWwtaW5mb3JtYXRpb24iLCJxdWFsaWZpZXJzIjpbXX0seyJjYXRlZ29yeSI6InByb2Zhbml0eSIsInF1YWxpZmllcnMiOltdfSx7ImNhdGVnb3J5Ijoic3BhbSIsInF1YWxpZmllcnMiOltdfV19>"
     },
     {
       "name": "uncertain",
@@ -3045,6 +3115,11 @@
       "code": "Calm Lens test zero delta bravo charlie two charlie charlie six charlie five six two zero zero three charlie one two zero foxtrot seven charlie echo charlie two seven four echo bravo charlie nine foxtrot profanity end test"
     },
     {
+      "signal": "spam",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "code": "Calm Lens test one echo echo five two four foxtrot seven foxtrot one seven one four foxtrot foxtrot four one foxtrot charlie echo charlie echo alpha three charlie echo seven delta eight zero nine five spam end test"
+    },
+    {
       "signal": "violence.graphic",
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
       "code": "Calm Lens test zero five eight one eight echo one four six delta echo four bravo zero echo three nine echo seven alpha one one echo nine bravo echo four bravo bravo seven two delta violence graphic end test"
@@ -3135,6 +3210,16 @@
       "cells": 23,
       "levels": "rrrrrrrrrrrrrrrrrrrrrrrr102121202010002312232rr300230333131321331310rr032001122111131002322rr302202001310033001200rr212302103333011013032rr000112233031033201120rr211113231302303102222rr110112100030131120011rr020131001302333001211rr331223211113311003230rr212331001131031212312rr122131232212103013231rr012213302113103022001rr102113220331102313003rr010122313220213331320rr231203133112120111322rr102011312020012311033rr200123011012323013332rr303122101013113322032rr333201221311000331002rr113213103212010222130rrrrrrrrrrrrrrrrrrrrrrrr",
       "rgbaSha256": "01fb9e78f4122c5dc66322efee65388684c193f78aeb1a1ee84383038d3c8186"
+    },
+    {
+      "name": "signal spam",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "signal": "spam",
+      "width": 506,
+      "height": 506,
+      "cells": 23,
+      "levels": "rrrrrrrrrrrrrrrrrrrrrrrr102121120031100330013rr221113012011131112202rr333132011110022123033rr120022132310033001200rr212302103333011013032rr000112233031033201120rr211113231302303102222rr110112100030131120011rr020131001302333201221rr312220001132312100030rr302311101321030220303rr323331222200202322221rr102011132231101330220rr110232030132003211032rr002303131302001110123rr213002001223100220303rr033132321130133323323rr121223201020100032230rr101122333220220323000rr210212301101030100031rr210032331222112111120rrrrrrrrrrrrrrrrrrrrrrrr",
+      "rgbaSha256": "6066cf9362a5ee93e75280d3a689e86044fcaf71b9a810899cd85cfb93c900e8"
     },
     {
       "name": "signal sexual.involving-minors",
@@ -3767,14 +3852,18 @@
           {
             "category": "profanity",
             "qualifiers": []
+          },
+          {
+            "category": "spam",
+            "qualifiers": []
           }
         ]
       },
-      "width": 450,
-      "height": 450,
-      "cells": 45,
-      "levels": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1020300201311221120202030221011203133223300rr2220020312133130010232233021100302213212321rr1112202220003203000221013000330131002223020rr2123311301031232203103131110330302001111221rr2022020333330132121122200113331111303133203rr2100323020313310133010213303202023010111012rr1320120131320200331210221310323201023231132rr3111013203303003122002202132103123022321103rr0221222101123223010031022210101120120222313rr0233312332102031130201111030230311121220100rr3112002320113333220220300323121032210003103rr0010012122030230313221300020333232010122322rr0101200122021203332000333012223012333122030rr2313301210321211011233312003303002321003333rr0300113103210110202012030220100013132130221rr3132301010103322001100132330020313122201021rr3321021230332210120220210330200001200333301rr1012022310120030122221000323303333011232010rr3221120220300023011201200303202201011313022rr1021113322000002122223201013200000331212133rr1222203002302022010213332012012132300023031rr3223301233221100331032222100320310220303222rr0212102113032222220103020120320132321101103rr0202200112233221230311232030203232103113231rr0133132221321320323301110312322301223331100rr2313122231103203002013033231112112122032333rr2001021211203301303210110330213210112332101rr2313000320210222320033032300121132320101321rr3201011012033222102133301000313032201102312rr0020031212310132221230331332101331210202101rr3132101102133132111032332103233103223111023rr1330323212000231022213001223210002113032002rr1132320101120113320202313102323320223111133rr3112302202201011323032031032132333013131230rr3110130333023023112231202320331001201131030rr3223221013002130320013123032133230112113000rr1223003221010210000323100021201233133010133rr1301230110112300000302020012202003012201112rr1323021331032113300120212230103312010230020rr0020303223311211011003010031130320312221131rr2221332302021010123230001031332231222323132rr1100102331312322110232122002320013111030030rr0002013010201303212332221020230230133312100rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
-      "rgbaSha256": "0eee5cf97c64a7f582c542919cadaf373d76f9fff9afd0dcd65088d1702f522e"
+      "width": 470,
+      "height": 470,
+      "cells": 47,
+      "levels": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr102031132221130120101303212211100000201210013rr112000330113210003320100322013033003001210230rr223222332012303000112231330022323122310020321rr313323032220300033111121030201123122120310203rr333301321322222011313311003231332223100321220rr313300033010212303203313010011112132100013132rr320033121322131012320103303113220210133133030rr020330022021321030202223200110221222201123300rr010031022210102320120222313023011233200003113rr102111103203031001322010201120020111133323202rr202130231211312100120330010121122020210313332rr300021321232011012322003220012300120332310033rr202022300313312213303133003003212002112333130rr033120123211122330302003103232110202113030220rr110013122230220333230101100332202210013220002rr031012220103233210320303323221202213203303020rr012002033011010322311023030123321000322103333rr112232010302112023230002313120120120320323101rr131230210210323220101021223323010131310003332rr121331302203013002022000113333033012132110023rr131122331013322100113103233110032102022031302rr202130121131310222210230201300001323300011030rr202200100233220220311223310203213003113021013rr313132132023132331020031232000122233010023031rr222311022030021130332323121121310323323001021rr311203311223210013330212311112323131231203032rr021232232001023230000113233013132133020110031rr032221112333000023130231011022132020030322310rr121121230233332100221210301301312330110203033rr211112133210320310323321102211103232010002302rr302130130032100001130323321132332101123113320rr210013102020020222321133321120220310301131221rr203101233233110013122002101331320230303122311rr222203303212011310303223221013002130320013123rr032133230112113000122300322101021000032310002rr120123313301013311330103311032011013123232300rr030123113203202231210001111302312231012322332rr131111132233123033232010132030310122321230320rr133210103130231333120133110303002301220001202rr321033200122133110333313333332032033202301133rr112032022101221033311103001112032031100212200rr102131002003002112332132203212333302213031230rr202210132311330310112332230233121103022123301rr320321100210030113021003022020112300311312210rr232202113232220300003313030113133320010320130rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+      "rgbaSha256": "335cc208db7e2857303565101093b83577b8311baa980df04d7b64237c324705"
     },
     {
       "name": "uncertain",
@@ -5025,7 +5114,7 @@
     {
       "name": "unknown signal",
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
-      "signal": "spam",
+      "signal": "gore",
       "kind": "text",
       "typed": true
     },
@@ -5035,7 +5124,7 @@
       "input": {
         "instances": [
           {
-            "category": "spam",
+            "category": "gore",
             "qualifiers": []
           }
         ]
@@ -5296,7 +5385,7 @@
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
       "input": {
         "unassessedCategories": [
-          "spam"
+          "gore"
         ],
         "instances": []
       },
@@ -8275,7 +8364,7 @@
     {
       "name": "media unknown signal",
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
-      "signal": "spam",
+      "signal": "gore",
       "kind": "media",
       "typed": true
     }

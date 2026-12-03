@@ -860,9 +860,9 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The judgment event is unavailable, belongs to another project or cannot supply an asset decision. Supply explicit context instead.",
 		status: 404
 	}),
-	CONTEXT_ASSET_NOT_FOUND: new ErrorCode({
-		id: "context/asset-not-found",
-		defaultMessage: "A context item names an asset this project doesn't have. Reference an earlier post uploaded to the same project.",
+	CONTEXT_CONTENT_NOT_RETAINED: new ErrorCode({
+		id: "context/content-not-retained",
+		defaultMessage: "A context item names an asset whose content isn't retained, so CalmLens can't read it as an earlier post. Upload the posts you reference as context with retainContent: true.",
 		status: 400
 	}),
 	APPEAL_ASSET_NOT_FOUND: new ErrorCode({

@@ -435,6 +435,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "spam": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "block",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.raw": {
@@ -475,6 +487,11 @@
                     "score": 0
                   },
                   "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "spam": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -596,6 +613,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "spam": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "block",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.raw": {
@@ -636,6 +665,11 @@
                     "score": 0
                   },
                   "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "spam": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -761,6 +795,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "spam": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.raw": {
@@ -801,6 +847,11 @@
                     "score": 0
                   },
                   "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "spam": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -954,6 +1005,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "spam": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "block",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.raw": {
@@ -1000,6 +1063,11 @@
                     "score": 0
                   },
                   "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "spam": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -1127,6 +1195,18 @@
                   "source": {
                     "kind": "default"
                   }
+                },
+                "spam": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "limit",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.raw": {
@@ -1170,6 +1250,11 @@
                     "status": "evaluated",
                     "likelihood": "likely",
                     "score": 0.7
+                  },
+                  "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
                   }
                 },
                 "hashMatches": []
@@ -1238,7 +1323,7 @@
             "status": "blocked",
             "flags": [
               {
-                "category": "spam",
+                "category": "gore",
                 "score": 0.9
               }
             ]
@@ -1460,7 +1545,7 @@
                 "region": "DE",
                 "status": "blocked",
                 "rule": "de-unconstitutional-symbols",
-                "category": "spam"
+                "category": "gore"
               }
             ]
           },
@@ -1549,9 +1634,19 @@
                 "$ref": "reported.id"
               },
               "classification.moderation.decision": "blocked",
-              "classification.moderation.manualReviews.length": 1,
-              "classification.moderation.manualReviews.0.decision": "blocked",
-              "classification.moderation.manualReviews.0.note": "Spam",
+              "classification.moderation.history.length": 2,
+              "classification.moderation.history.0.type": "moderated",
+              "classification.moderation.history.0.decision": "allowed",
+              "classification.moderation.history.1.type": "decided",
+              "classification.moderation.history.1.decision": "blocked",
+              "classification.moderation.history.1.previousDecision": "allowed",
+              "classification.moderation.history.1.applied": true,
+              "classification.moderation.history.1.note": "Spam",
+              "classification.moderation.history.1.actor": {
+                "type": "api-key",
+                "id": "key_mock0000000000000000",
+                "name": null
+              },
               "content.status": "stored"
             }
           }
@@ -1792,14 +1887,15 @@
               },
               "classification.status": "completed",
               "classification.moderation.decision": "blocked",
-              "classification.moderation.manualReviews.length": 1,
-              "classification.moderation.manualReviews.0.id": {
-                "$id": "rev"
-              },
-              "classification.moderation.manualReviews.0.decision": "blocked",
-              "classification.moderation.manualReviews.0.note": null,
-              "classification.moderation.manualReviews.0.applied": true,
-              "classification.moderation.manualReviews.0.decidedBy.type": "api-key",
+              "classification.moderation.history.length": 2,
+              "classification.moderation.history.0.type": "moderated",
+              "classification.moderation.history.1.type": "decided",
+              "classification.moderation.history.1.decision": "blocked",
+              "classification.moderation.history.1.previousDecision": "allowed",
+              "classification.moderation.history.1.note": null,
+              "classification.moderation.history.1.applied": true,
+              "classification.moderation.history.1.reviewId": null,
+              "classification.moderation.history.1.actor.type": "user",
               "content.status": "stored"
             }
           }
@@ -1815,8 +1911,8 @@
             "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "blocked",
-              "classification.moderation.manualReviews": {
-                "$ref": "decision.classification.moderation.manualReviews"
+              "classification.moderation.history": {
+                "$ref": "decision.classification.moderation.history"
               }
             }
           }
@@ -2860,6 +2956,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "spam": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.raw": {
@@ -2900,6 +3008,11 @@
                     "score": 0
                   },
                   "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "spam": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -3589,6 +3702,61 @@
           }
         },
         {
+          "operation": "text.classify",
+          "args": {
+            "text": "Post 8",
+            "authorId": "user-8"
+          },
+          "save": "post8",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Post 9",
+            "authorId": "user-9"
+          },
+          "save": "post9",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Post 10",
+            "authorId": "user-10"
+          },
+          "save": "post10",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Post 11",
+            "authorId": "user-11"
+          },
+          "save": "post11",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Post 12",
+            "authorId": "user-12"
+          },
+          "save": "post12",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
           "operation": "assets.create",
           "args": {
             "name": "kept.png",
@@ -3633,6 +3801,31 @@
                   "assetId": {
                     "$ref": "post7.id"
                   }
+                },
+                {
+                  "assetId": {
+                    "$ref": "post8.id"
+                  }
+                },
+                {
+                  "assetId": {
+                    "$ref": "post9.id"
+                  }
+                },
+                {
+                  "assetId": {
+                    "$ref": "post10.id"
+                  }
+                },
+                {
+                  "assetId": {
+                    "$ref": "post11.id"
+                  }
+                },
+                {
+                  "assetId": {
+                    "$ref": "post12.id"
+                  }
                 }
               ]
             },
@@ -3645,15 +3838,15 @@
             "httpStatus": 200,
             "result": {
               "authorId": "user-9",
-              "context.items.length": 5,
+              "context.items.length": 10,
               "context.items.0": {
                 "assetId": {
                   "$ref": "post3.id"
                 }
               },
-              "context.items.4": {
+              "context.items.9": {
                 "assetId": {
-                  "$ref": "post7.id"
+                  "$ref": "post12.id"
                 }
               }
             }
@@ -3671,18 +3864,28 @@
               "items": [
                 {
                   "assetId": "asset_00000000000000000000"
+                },
+                {
+                  "assetId": {
+                    "$ref": "post12.id"
+                  }
                 }
               ]
             }
           },
           "expect": {
-            "error": {
-              "code": "context/asset-not-found",
-              "status": 400,
-              "details": {
-                "assetId": "asset_00000000000000000000"
+            "httpStatus": 200,
+            "result": {
+              "context.items.length": 1,
+              "context.items.0": {
+                "assetId": {
+                  "$ref": "post12.id"
+                }
               },
-              "kind": "bad-request"
+              "context.missingItems.length": 1,
+              "context.missingItems.0": {
+                "assetId": "asset_00000000000000000000"
+              }
             }
           }
         },
@@ -3748,12 +3951,47 @@
               ]
             }
           },
+          "save": "removed",
           "expect": {
             "httpStatus": 200,
             "result": {
               "authorId": "user-9",
               "context": null,
               "content.status": "removed"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "reply.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            },
+            "context": {
+              "items": [
+                {
+                  "assetId": {
+                    "$ref": "removed.id"
+                  }
+                }
+              ]
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "context/content-not-retained",
+              "status": 400,
+              "details": {
+                "assetId": {
+                  "$ref": "removed.id"
+                }
+              },
+              "kind": "bad-request"
             }
           }
         },
@@ -4374,6 +4612,11 @@
                     "action": "allow",
                     "allowances": [],
                     "restrictions": []
+                  },
+                  "spam": {
+                    "action": "block",
+                    "allowances": [],
+                    "restrictions": []
                   }
                 }
               }
@@ -4425,6 +4668,11 @@
                   "restrictions": []
                 },
                 "profanity": {
+                  "action": "block",
+                  "allowances": [],
+                  "restrictions": []
+                },
+                "spam": {
                   "action": "block",
                   "allowances": [],
                   "restrictions": []
@@ -4486,6 +4734,11 @@
                   "restrictions": []
                 },
                 "profanity": {
+                  "action": "block",
+                  "allowances": [],
+                  "restrictions": []
+                },
+                "spam": {
                   "action": "block",
                   "allowances": [],
                   "restrictions": []
@@ -4588,6 +4841,11 @@
                   },
                   "profanity": {
                     "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "spam": {
+                    "action": "block",
                     "allowances": [],
                     "restrictions": []
                   }
@@ -6531,11 +6789,19 @@
           "args": {
             "assetId": "asset_00000000000000000000"
           },
+          "save": "unknownSigned"
+        },
+        {
+          "operation": "mock.fetchCdn",
+          "args": {
+            "url": {
+              "$ref": "unknownSigned.url"
+            }
+          },
           "expect": {
-            "error": {
-              "code": "asset/not-found",
+            "cdn": {
               "status": 404,
-              "kind": "not-found"
+              "code": "asset/not-found"
             }
           }
         },
@@ -6544,11 +6810,19 @@
           "args": {
             "externalId": "no-such-post"
           },
+          "save": "unknownExternalSigned"
+        },
+        {
+          "operation": "mock.fetchCdn",
+          "args": {
+            "url": {
+              "$ref": "unknownExternalSigned.url"
+            }
+          },
           "expect": {
-            "error": {
-              "code": "asset/not-found",
+            "cdn": {
               "status": 404,
-              "kind": "not-found"
+              "code": "asset/not-found"
             }
           }
         }
@@ -11045,7 +11319,16 @@
       "mock": {
         "moderate": {
           "queued": "allowed"
-        }
+        },
+        "apiKeyGrants": [
+          {
+            "actions": [
+              "assets:share"
+            ],
+            "folderId": null,
+            "includeSubfolders": true
+          }
+        ]
       },
       "steps": [
         {
@@ -11115,10 +11398,7 @@
             },
             "resource": "hls"
           },
-          "save": "stream",
-          "expect": {
-            "httpStatus": 200
-          }
+          "save": "stream"
         },
         {
           "operation": "mock.fetchCdn",
@@ -11142,10 +11422,7 @@
             },
             "resource": "embed"
           },
-          "save": "embed",
-          "expect": {
-            "httpStatus": 200
-          }
+          "save": "embed"
         },
         {
           "operation": "mock.fetchCdn",
@@ -11758,6 +12035,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "spam": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.raw": {
@@ -11798,6 +12087,11 @@
                     "score": 0
                   },
                   "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "spam": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -11920,6 +12214,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "spam": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.raw": {
@@ -11960,6 +12266,11 @@
                     "score": 0
                   },
                   "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "spam": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -12140,6 +12451,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "spam": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "age-restrict",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.raw": {
@@ -12183,6 +12506,11 @@
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
+                  },
+                  "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
                   }
                 },
                 "hashMatches": []
@@ -12194,7 +12522,12 @@
               "classification.moderation.regions": [],
               "classification.moderation.source": "policy",
               "classification.moderation.explanationComplete": true,
-              "classification.moderation.manualReviews": []
+              "classification.moderation.history.length": 1,
+              "classification.moderation.history.0.type": "moderated",
+              "classification.moderation.history.0.decision": "age-restricted",
+              "classification.moderation.history.0.categories": [
+                "sexual"
+              ]
             }
           }
         },
@@ -12384,6 +12717,18 @@
                   "source": {
                     "kind": "below-threshold"
                   }
+                },
+                "spam": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
                 }
               },
               "classification.moderation.raw": {
@@ -12424,6 +12769,11 @@
                     "score": 0
                   },
                   "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "spam": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -13053,9 +13403,6 @@
             "viewerClaims": null,
             "lens": null,
             "transform": null
-          },
-          "expect": {
-            "httpStatus": 200
           }
         },
         {
@@ -13108,7 +13455,6 @@
             }
           },
           "expect": {
-            "httpStatus": 200,
             "result": {
               "url": {
                 "$queryJson": {
@@ -13124,8 +13470,75 @@
       ]
     },
     {
+      "name": "a URL signed by a key that can't share the asset is refused",
+      "mock": {
+        "apiKeyGrants": [
+          {
+            "actions": [
+              "assets:download"
+            ],
+            "folderId": null,
+            "includeSubfolders": true
+          }
+        ]
+      },
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "private.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            },
+            "visibility": "private"
+          },
+          "save": "a",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "cdn.signAssetUrl",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            }
+          },
+          "save": "signed"
+        },
+        {
+          "operation": "mock.fetchCdn",
+          "args": {
+            "url": {
+              "$ref": "signed.url"
+            }
+          },
+          "expect": {
+            "cdn": {
+              "status": 403,
+              "code": "signed-url/invalid"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "a signed asset URL serves a private asset's resources, and the original only when granted",
-      "mock": {},
+      "mock": {
+        "apiKeyGrants": [
+          {
+            "actions": [
+              "assets:share"
+            ],
+            "folderId": null,
+            "includeSubfolders": true
+          }
+        ]
+      },
       "steps": [
         {
           "operation": "assets.classify",
@@ -13153,10 +13566,7 @@
             },
             "expiresIn": 600
           },
-          "save": "signed",
-          "expect": {
-            "httpStatus": 200
-          }
+          "save": "signed"
         },
         {
           "operation": "mock.fetchCdn",
@@ -13253,10 +13663,7 @@
             },
             "resource": "original"
           },
-          "save": "original",
-          "expect": {
-            "httpStatus": 200
-          }
+          "save": "original"
         },
         {
           "operation": "mock.fetchCdn",
@@ -14030,7 +14437,20 @@
             "result": {
               "classification.moderation.decision": "allowed",
               "classification.moderation.pendingReview": null,
-              "classification.moderation.manualReviews.length": 0
+              "classification.moderation.history.length": 3,
+              "classification.moderation.history.1.type": "review-requested",
+              "classification.moderation.history.1.reason": "sampled",
+              "classification.moderation.history.2.type": "decided",
+              "classification.moderation.history.2.decision": "allowed",
+              "classification.moderation.history.2.previousDecision": "allowed",
+              "classification.moderation.history.2.applied": false,
+              "classification.moderation.history.2.note": "Checked",
+              "classification.moderation.history.1.reviewId": {
+                "$id": "rev"
+              },
+              "classification.moderation.history.2.reviewId": {
+                "$id": "rev"
+              }
             }
           }
         },
@@ -14307,13 +14727,6 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "cdn.signAssetUrl"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
             "operation": "ensureLenses"
           }
         },
@@ -14518,6 +14931,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "projectSettings.update"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "projectSettings.patch"
           }
         },
         {
@@ -14763,7 +15183,17 @@
     },
     {
       "name": "an asset URL and a signed URL name the asset by its external ID",
-      "mock": {},
+      "mock": {
+        "apiKeyGrants": [
+          {
+            "actions": [
+              "assets:share"
+            ],
+            "folderId": null,
+            "includeSubfolders": true
+          }
+        ]
+      },
       "steps": [
         {
           "operation": "assets.classify",
@@ -14840,10 +15270,7 @@
             "externalId": "post/1 ✓",
             "resource": "original"
           },
-          "save": "signed",
-          "expect": {
-            "httpStatus": 200
-          }
+          "save": "signed"
         },
         {
           "operation": "mock.fetchCdn",
@@ -14863,7 +15290,17 @@
     },
     {
       "name": "an asset URL's info reports the asset's display fields and the viewer's availability",
-      "mock": {},
+      "mock": {
+        "apiKeyGrants": [
+          {
+            "actions": [
+              "assets:share"
+            ],
+            "folderId": null,
+            "includeSubfolders": true
+          }
+        ]
+      },
       "steps": [
         {
           "operation": "assets.classify",
@@ -14981,10 +15418,7 @@
               "$ref": "a.id"
             }
           },
-          "save": "blockedSigned",
-          "expect": {
-            "httpStatus": 200
-          }
+          "save": "blockedSigned"
         },
         {
           "operation": "cdn.getAssetInfo",
@@ -15048,10 +15482,7 @@
               "$ref": "private.id"
             }
           },
-          "save": "signed",
-          "expect": {
-            "httpStatus": 200
-          }
+          "save": "signed"
         },
         {
           "operation": "cdn.getAssetInfo",
@@ -16463,11 +16894,22 @@
             "assetId": {
               "$ref": "post.id"
             },
-            "note": "Another report"
+            "note": "Another report",
+            "reporterId": " user-42 "
           },
           "expect": {
             "httpStatus": 200,
-            "sameAs": "review"
+            "result": {
+              "id": {
+                "$ref": "review.id"
+              },
+              "reason": "reported",
+              "status": "pending",
+              "note": "Another report",
+              "createdAt": {
+                "$ref": "review.createdAt"
+              }
+            }
           }
         },
         {
@@ -16487,7 +16929,47 @@
                 },
                 "reason": "reported",
                 "uncertainCategories": []
-              }
+              },
+              "classification.moderation.history.length": 4,
+              "classification.moderation.history.0.type": "moderated",
+              "classification.moderation.history.1": {
+                "type": "reported",
+                "at": {
+                  "$ref": "review.createdAt"
+                },
+                "actor": {
+                  "type": "api-key",
+                  "id": "key_mock0000000000000000",
+                  "name": null
+                },
+                "reviewId": {
+                  "$ref": "review.id"
+                },
+                "note": "Reported as spam",
+                "reporterId": null
+              },
+              "classification.moderation.history.2": {
+                "type": "review-requested",
+                "at": {
+                  "$ref": "review.createdAt"
+                },
+                "actor": {
+                  "type": "api-key",
+                  "id": "key_mock0000000000000000",
+                  "name": null
+                },
+                "reviewId": {
+                  "$ref": "review.id"
+                },
+                "reason": "reported",
+                "uncertainCategories": []
+              },
+              "classification.moderation.history.3.type": "reported",
+              "classification.moderation.history.3.reviewId": {
+                "$ref": "review.id"
+              },
+              "classification.moderation.history.3.note": "Another report",
+              "classification.moderation.history.3.reporterId": "user-42"
             }
           }
         },
@@ -16501,8 +16983,8 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "items.length": 1,
-              "items.0.type": "asset.review-requested",
+              "items.length": 3,
+              "items.0.type": "asset.reported",
               "items.0.severity": "low",
               "items.0.resource.id": {
                 "$ref": "post.id"
@@ -16512,6 +16994,47 @@
                 "id": "key_mock0000000000000000"
               },
               "items.0.facts": [
+                {
+                  "key": "asset-name",
+                  "value": "post.png",
+                  "url": {
+                    "$concat": [
+                      "https://calmlens.com/go/asset/",
+                      {
+                        "$ref": "post.id"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "key": "asset-type",
+                  "value": "image"
+                },
+                {
+                  "key": "review-id",
+                  "value": {
+                    "$ref": "review.id"
+                  }
+                },
+                {
+                  "key": "note",
+                  "value": "Reported as spam"
+                },
+                {
+                  "key": "reporter-id",
+                  "value": null
+                }
+              ],
+              "items.1.type": "asset.review-requested",
+              "items.1.severity": "low",
+              "items.1.resource.id": {
+                "$ref": "post.id"
+              },
+              "items.1.actor": {
+                "type": "api-key",
+                "id": "key_mock0000000000000000"
+              },
+              "items.1.facts": [
                 {
                   "key": "asset-name",
                   "value": "post.png",
@@ -16545,12 +17068,17 @@
                 {
                   "key": "uncertain-categories",
                   "value": []
-                },
-                {
-                  "key": "note",
-                  "value": "Reported as spam"
                 }
-              ]
+              ],
+              "items.2.type": "asset.reported",
+              "items.2.facts.3": {
+                "key": "note",
+                "value": "Another report"
+              },
+              "items.2.facts.4": {
+                "key": "reporter-id",
+                "value": "user-42"
+              }
             }
           }
         },
@@ -16591,14 +17119,18 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "items.length": 3,
-              "items.1.type": "asset.blocked",
-              "items.2.type": "asset.review-requested",
-              "items.2.facts.3": {
+              "items.length": 6,
+              "items.3.type": "asset.blocked",
+              "items.4.type": "asset.reported",
+              "items.4.facts.3": {
+                "key": "note",
+                "value": null
+              },
+              "items.5.type": "asset.review-requested",
+              "items.5.facts.3": {
                 "key": "automated-status",
                 "value": "blocked"
-              },
-              "items.2.facts.length": 6
+              }
             }
           }
         },
@@ -16638,7 +17170,7 @@
               },
               "reason": "sampled",
               "status": "pending",
-              "note": null,
+              "note": "Reported",
               "createdAt": {
                 "$ref": "sampled.classification.moderation.pendingReview.requestedAt"
               }
@@ -16866,9 +17398,10 @@
             "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "blocked",
-              "classification.moderation.manualReviews.0.decidedBy": {
+              "classification.moderation.history.1.actor": {
                 "type": "api-key",
-                "id": "key_mock0000000000000000"
+                "id": "key_mock0000000000000000",
+                "name": null
               }
             }
           }

@@ -152,7 +152,7 @@
     {
       "id": "assets.retrieve",
       "kind": "method",
-      "description": "Get a single asset by ID",
+      "description": "Get a single asset by ID, optionally waiting for its decision with `waitFor=decision`",
       "names": {
         "javascript": "assets.retrieve",
         "python": "assets.retrieve",
@@ -278,7 +278,7 @@
     {
       "id": "assets.decide",
       "kind": "method",
-      "description": "Record a reviewer's decision on an asset, replacing the policy's. The asset's `classification.moderation.decision` becomes the decision, the matching `asset.<status>` event is sent with the request's `actor` (the API key, or the person an assistant's key acts for), and the decision and note are added to its review history. With an API key, the decision also settles a review the asset is waiting for, taking it out of the queue; a decision matching the current status then settles the review and leaves the decision as it is, and with no review waiting it is refused with `asset/decision-unchanged`. An asset still pending moderation can only be blocked or purged. Purging also needs `assets:delete` and permanently deletes the stored content.",
+      "description": "Record a reviewer's decision on an asset, replacing the policy's. The asset's `classification.moderation.decision` becomes the decision, the matching `asset.<status>` event is sent with the request's `actor` (the API key, or the person an assistant's key acts for), and the decision, note and categories are added to its `history`. With an API key, the decision also settles a review the asset is waiting for, taking it out of the queue and sending `asset.review-completed`; a decision matching the current status then settles the review, is recorded in the history without changing the decision, and with no review waiting it is refused with `asset/decision-unchanged`. An asset still pending moderation can only be blocked or purged. Purging also needs `assets:delete` and permanently deletes the stored content.",
       "names": {
         "javascript": "assets.decide",
         "python": "assets.decide",
@@ -292,7 +292,7 @@
     {
       "id": "assets.requestReview",
       "kind": "method",
-      "description": "Send an asset to the project's human review queue, such as when one of your app's users reports it. A report doesn't change how the asset is delivered: a reviewer's decision does, as for a sampled review, and is sent as `asset.review-completed` and, when it changes the asset's status, the matching `asset.<status>` event. A new review answers 201 and sends `asset.review-requested` with the `review-reason` `reported`, the note and the request's `actor` (the API key, or the person an assistant's key acts for). While the asset is already waiting for a review, the request answers 200 with that review and changes nothing.",
+      "description": "Send an asset to the project's human review queue, such as when one of your app's users reports it. A report doesn't change how the asset is delivered: a reviewer's decision does, as for a sampled review, and is sent as `asset.review-completed` and, when it changes the asset's status, the matching `asset.<status>` event. Every report is added to the asset's `history`, with its note and `reporterId`, and sent as `asset.reported` with the request's `actor` (the API key, or the person an assistant's key acts for). A new review answers 201 and also sends `asset.review-requested` with the `review-reason` `reported`. While the asset is already waiting for a review, the request answers 200 with that review: the report joins it, and reviewers see every report.",
       "names": {
         "javascript": "assets.requestReview",
         "python": "assets.request_review",
@@ -315,20 +315,6 @@
         "java": "assets().batch",
         "ruby": "assets.batch",
         "php": "assets->batch"
-      }
-    },
-    {
-      "id": "cdn.signAssetUrl",
-      "kind": "method",
-      "description": "Create a short-lived signed URL for a private asset, the base URL of all its CDN resources",
-      "names": {
-        "javascript": "cdn.signAssetUrl",
-        "python": "cdn.sign_asset_url",
-        "go": "CDN.SignAssetURL",
-        "rust": "cdn().sign_asset_url",
-        "java": "cdn().signAssetUrl",
-        "ruby": "cdn.sign_asset_url",
-        "php": "cdn->signAssetUrl"
       }
     },
     {
@@ -418,7 +404,7 @@
     {
       "id": "events.list",
       "kind": "method",
-      "description": "List project events, oldest first, after a cursor. Webhook connectors deliver each event in the same shape. Each event's `facts` are `{ key, value, url? }` entries registered for its `type` (see the event types in the webhooks guide). Omit `cursor` to get a cursor for the current time without any events, then pass each response's `nextCursor` as `cursor`. When `hasMore` is false you have caught up; keep the cursor to poll for later events. Filter by `types` or `assetId` to receive only some events; a cursor belongs to its filters, and one used with other filters returns `cursor/invalid`. Polling receives new events without a public webhook URL, for example during local development.",
+      "description": "List project events, oldest first, after a cursor. Webhook connectors deliver each event in the same shape. Each event's `facts` are `{ key, value, url? }` entries registered for its `type` (see the event types in the webhooks guide). Omit `cursor` to get a cursor for the current time without any events, or pass `since` to start from an earlier time (events are kept 90 days), then pass each response's `nextCursor` as `cursor`. When `hasMore` is false you have caught up; keep the cursor to poll for later events. Filter by `types` or `assetId` to receive only some events; a cursor belongs to its filters, and one used with other filters returns `cursor/invalid`. Polling receives new events without a public webhook URL, for example during local development.",
       "names": {
         "javascript": "events.list",
         "python": "events.list",
@@ -752,6 +738,20 @@
       }
     },
     {
+      "id": "projectSettings.patch",
+      "kind": "method",
+      "description": "Change some of the project's settings, leaving the rest as they are. The body's `settings` is a JSON Merge Patch: `null` returns a setting to its default. Unchanged settings keep their revision.",
+      "names": {
+        "javascript": "projectSettings.patch",
+        "python": "project_settings.patch",
+        "go": "ProjectSettings.Patch",
+        "rust": "project_settings().patch",
+        "java": "projectSettings().patch",
+        "ruby": "project_settings.patch",
+        "php": "projectSettings->patch"
+      }
+    },
+    {
       "id": "metadataFields.list",
       "kind": "method",
       "description": "List the project's metadata fields in display order, with the revision to send back with a change.",
@@ -1018,6 +1018,20 @@
       }
     },
     {
+      "id": "cdn.signAssetUrl",
+      "kind": "method",
+      "description": "Signs an asset URL locally with the API key, for one asset until it expires (signed-asset-urls.json).",
+      "names": {
+        "javascript": "cdn.signAssetUrl",
+        "python": "cdn.sign_asset_url",
+        "go": "CDN.SignAssetURL",
+        "rust": "cdn().sign_asset_url",
+        "java": "cdn().signAssetUrl",
+        "ruby": "cdn.sign_asset_url",
+        "php": "cdn->signAssetUrl"
+      }
+    },
+    {
       "id": "cdn.getAssetUrl",
       "kind": "method",
       "description": "Builds an asset's public CDN URL, or a resource URL beneath it, without a request.",
@@ -1211,6 +1225,20 @@
         "java": "CalmLensServerClient.isNewerEvent",
         "ruby": "CalmLens.newer_event?",
         "php": "Webhooks::isNewerEvent"
+      }
+    },
+    {
+      "id": "cdn.signAssetUrlAt",
+      "kind": "mock-function",
+      "description": "Signs an asset URL with a fixed clock, for exact test URLs.",
+      "names": {
+        "javascript": "testing.signAssetUrl",
+        "python": "testing.sign_asset_url",
+        "go": "calmlenstest.SignAssetURL",
+        "rust": "testing::sign_asset_url",
+        "java": "MockCalmLensServerClient.signAssetUrl",
+        "ruby": "CalmLens::MockServerClient.sign_asset_url",
+        "php": "Testing\\MockServerClient::signAssetUrl"
       }
     },
     {
@@ -2796,7 +2824,7 @@
       "kind": "not-found"
     },
     {
-      "code": "context/asset-not-found",
+      "code": "context/content-not-retained",
       "status": 400,
       "retryable": false,
       "local": false,
@@ -2920,10 +2948,8 @@
       "id": "signedUrlExpiresIn",
       "value": 900,
       "unit": "seconds",
-      "description": "cdn.signAssetUrl's expiresIn when omitted (sent explicitly).",
-      "observedBy": [
-        "cdn.signAssetUrl sends the default lifetime and the rendered resource"
-      ]
+      "description": "cdn.signAssetUrl's expiresIn when omitted. The URL is signed locally (signed-asset-urls.json).",
+      "observedBy": []
     },
     {
       "id": "uploadTokenExpiresInSeconds",
@@ -2936,18 +2962,32 @@
       "id": "waitForDecisionTimeoutMs",
       "value": 60000,
       "unit": "milliseconds",
-      "description": "How long waitForDecision polls before sdk/timeout. 0 checks once; a negative value is sdk/invalid-argument.",
+      "description": "How long waitForDecision waits before sdk/timeout. 0 checks once; a negative value is sdk/invalid-argument.",
       "observedBy": []
     },
     {
       "id": "waitForDecisionFirstIntervalMs",
       "value": 500,
       "unit": "milliseconds",
-      "description": "The wait before waitForDecision's second check. Each later wait is 1.5 times longer, at most waitForDecisionMaxIntervalMs, and never past the deadline.",
+      "description": "Each waitForDecision check asks the API to hold its answer (GET /assets/:assetId?waitFor=decision&waitTimeout=<s>, s the whole seconds left, at most waitForDecisionWaitTimeoutSeconds; with under a second left, a plain GET). A check answered pending before its waitTimeout passed is followed by a wait: this long before the second check, each later one 1.5 times longer, at most waitForDecisionMaxIntervalMs, and never past the deadline. A check held for its whole waitTimeout is followed at once by the next.",
       "observedBy": [
         "waitForDecision polls at growing intervals until a decision",
         "waitForDecision waits at most waitForDecisionMaxIntervalMs between checks"
       ]
+    },
+    {
+      "id": "waitForDecisionWaitTimeoutSeconds",
+      "value": 30,
+      "unit": "seconds",
+      "description": "The longest waitTimeout a waitForDecision check sends. The check's own HTTP timeout is at least its waitTimeout plus heldResponseTimeoutMarginMs.",
+      "observedBy": []
+    },
+    {
+      "id": "heldResponseTimeoutMarginMs",
+      "value": 10000,
+      "unit": "milliseconds",
+      "description": "A request the API may hold (assets.retrieve with waitFor, each waitForDecision check) waits for its response at least its waitTimeout plus this long, whatever the client's timeoutMs.",
+      "observedBy": []
     },
     {
       "id": "waitForDecisionIntervalFactor",
@@ -2994,7 +3034,8 @@
       "hate",
       "criminal-activity",
       "personal-information",
-      "profanity"
+      "profanity",
+      "spam"
     ],
     "qualifiers": {
       "sexual": [
@@ -3150,6 +3191,13 @@
         "profanity-educational",
         "profanity-fictional",
         "profanity-support-prevention"
+      ],
+      "spam": [
+        "spam-promotion",
+        "spam-repetitive",
+        "spam-off-platform",
+        "spam-documentary",
+        "spam-educational"
       ]
     }
   },

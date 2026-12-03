@@ -1,4 +1,5 @@
 import type { AssetInfo } from "../contract/AssetInfo.js";
+import { signAssetGrant } from "../contract/AssetUrlSigning.js";
 import type {
   ASSET_RESOURCE_PATHS as SHARED_ASSET_RESOURCE_PATHS,
   UNSELECTABLE_ASSET_RESOURCES as SHARED_UNSELECTABLE,
@@ -11,6 +12,7 @@ import type {
   CdnResource,
   GetAssetInfoOptions,
   SignAssetUrlOptions,
+  SignedAssetUrl,
   ViewerClaims,
 } from "./CalmLensTypes";
 import { encodePathSegment, transformSelector } from "./CalmLensUtils";
@@ -45,7 +47,7 @@ const UNSELECTABLE: ReadonlySet<string> = new Set<(typeof SHARED_UNSELECTABLE)[n
 /** A signed URL's lifetime when `expiresIn` is omitted: 15 minutes. */
 export const DEFAULT_SIGNED_URL_EXPIRES_IN = 60 * 15;
 
-/** The longest signed URL lifetime the API accepts: 24 hours. */
+/** The longest signed URL lifetime the CDN accepts: 24 hours. */
 export const MAX_SIGNED_URL_EXPIRES_IN = 60 * 60 * 24;
 
 /**
@@ -105,20 +107,6 @@ export const appendAssetLocation = (assetUrl: string, location: CdnAssetLocation
   return `${parts.length ? `${path}/${parts.join(",")}` : path}${viewerClaimsQuery(viewerClaims)}`;
 };
 
-/**
- * The lens, transform and viewer claims added to a URL the API signed for `location.resource`
- * (`rendered` unless one is given), which already ends in that resource.
- */
-export const appendSignedLocation = (signedUrl: string, location: CdnAssetLocation): string => {
-  const resourcePath = `/${ASSET_RESOURCE_PATHS[location.resource ?? "rendered"]}`;
-  if (!signedUrl.endsWith(resourcePath)) {
-    throw new CalmLensError(SDK_ERROR_CODES.INVALID_RESPONSE, {
-      message: "The signed asset URL doesn't end in the resource it was signed for",
-    });
-  }
-  return `${signedUrl}${appendAssetLocation("", location).slice(resourcePath.length)}`;
-};
-
 /** An asset's public resource URL beneath a CDN base URL, with any selector and claims. */
 export const buildAssetUrl = (
   cdnBaseUrl: string,
@@ -133,20 +121,47 @@ export const buildAssetUrl = (
   return appendAssetLocation(base, { resource, lens, transform, viewerClaims });
 };
 
-/** Checks `signAssetUrl`'s own options as the API does, before anything is sent. */
-export const validateSignAssetUrlOptions = (options: SignAssetUrlOptions): void => {
-  const { expiresIn } = options;
-  if (
-    expiresIn !== undefined &&
-    (!Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > MAX_SIGNED_URL_EXPIRES_IN)
-  ) {
+/**
+ * Signs an asset URL with `apiKey`, locally, as `cdn.signAssetUrl` does: a grant to one asset of
+ * `projectId`, by ID or external ID, until it expires, for the original only when signed for
+ * `original`. The CDN checks it against the key, which must still be active and allowed to share
+ * the asset. The lens, transform and viewer claims are appended after the resource and aren't
+ * signed. `calmlens/testing` exports it as `signAssetUrl`, whose fixed `now` (milliseconds since
+ * the epoch) gives the same URL every time, for comparing with known URLs in tests.
+ */
+export const signAssetUrlWithApiKey = async (
+  apiKey: string,
+  { cdnBaseUrl, projectId }: { cdnBaseUrl: string; projectId: unknown },
+  options: SignAssetUrlOptions,
+  { now = Date.now() }: { now?: number } = {},
+): Promise<SignedAssetUrl> => {
+  if (!options || typeof options !== "object") throw invalidArgument("Options are required");
+  const { assetId, externalId, expiresIn = DEFAULT_SIGNED_URL_EXPIRES_IN, ...location } = options;
+  if (!Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > MAX_SIGNED_URL_EXPIRES_IN) {
     throw invalidArgument(
       `expiresIn must be a whole number from 1 to ${MAX_SIGNED_URL_EXPIRES_IN}`,
     );
   }
-  getAssetSegment(options);
-  // The location is appended to the signed URL: check it before signing.
-  appendAssetLocation("", options);
+  getAssetSegment({ assetId, externalId });
+  const project = encodePathSegment(projectId, "Project ID");
+  // Checked before signing: a location the CDN refuses is refused here.
+  const resourcePath = appendAssetLocation("", location);
+  // The grant lasts to the second, rounded up, as the CDN reads it.
+  const expiresAt = Math.ceil((now + expiresIn * 1000) / 1000) * 1000;
+  const token = await signAssetGrant(
+    {
+      projectId: String(projectId),
+      asset:
+        assetId !== undefined ? { assetId: String(assetId) } : { externalId: String(externalId) },
+      original: (location.resource ?? "rendered") === "original",
+      expiresAt,
+    },
+    apiKey,
+  );
+  return {
+    url: `${cdnBaseUrl.replace(/\/+$/, "")}/assets/${project}/${token}${resourcePath}`,
+    expiresAt,
+  };
 };
 
 /**

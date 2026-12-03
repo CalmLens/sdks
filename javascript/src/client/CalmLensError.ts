@@ -198,6 +198,16 @@ export class CalmLensError extends Error {
   readonly serverTiming!: ServerTiming | null;
   /** The final attempt's time outside CalmLens, or `null` when `serverTiming` is. */
   readonly clientOverheadMs!: number | null;
+  /**
+   * The `Idempotency-Key` a write was sent with. After a timeout or a lost connection the write
+   * may still have landed: repeat it with this key, which replays the result if it did.
+   */
+  readonly idempotencyKey?: string;
+  /**
+   * The `externalId` an upload was sent with. After a timeout or a lost connection, look the asset
+   * up with `assets.retrieveByExternalId` to find out whether it was created.
+   */
+  readonly externalId?: string;
 
   constructor(
     code: CalmLensErrorCode | (string & {}) | { id: string; defaultMessage?: string },

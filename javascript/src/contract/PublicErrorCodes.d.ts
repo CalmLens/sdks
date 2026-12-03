@@ -115,7 +115,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly REMOTE_URL_UNAVAILABLE: RequestErrorCode;
   readonly APPEAL_NOT_FOUND: RequestErrorCode;
   readonly APPEAL_JUDGMENT_NOT_FOUND: RequestErrorCode;
-  readonly CONTEXT_ASSET_NOT_FOUND: RequestErrorCode;
+  readonly CONTEXT_CONTENT_NOT_RETAINED: RequestErrorCode;
   readonly APPEAL_ASSET_NOT_FOUND: RequestErrorCode;
   readonly APPEAL_PERMISSION_DENIED: RequestErrorCode;
   readonly APPEAL_ALREADY_REVIEWED: RequestErrorCode;

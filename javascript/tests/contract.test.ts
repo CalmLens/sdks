@@ -845,6 +845,115 @@ describe("upload token signing", () => {
   }
 });
 
+// Signed asset URLs: testdata/signed-asset-urls.json, written by
+// packages/sdk-contract/signedAssetUrls.ts (format in packages/sdk-contract/README.md).
+
+const { apiKeyAssetGrantMac, decodeApiKeyAssetGrantPayload } = await import(
+  "../src/contract/AssetUrlSigning.js"
+);
+
+type SignOptions = Parameters<typeof testing.signAssetUrl>[2] & { projectId?: string };
+const signedAssetUrls: {
+  tokenPrefix: string;
+  signing: {
+    name: string;
+    apiKey: string;
+    cdnBaseUrl: string;
+    clientProjectId: string;
+    now: number;
+    options: SignOptions;
+    expected: {
+      url: string;
+      expiresAt: number;
+      token: string;
+      signingSecret: string;
+      payload: string;
+    };
+  }[];
+  rejections: { name: string; options: SignOptions; error: string }[];
+} = testdata("signed-asset-urls.json");
+
+/** The payload and MAC a token carries. */
+const readGrantToken = (token: string, prefix: string) => {
+  const bytes = Buffer.from(token.slice(prefix.length), "base64url");
+  return {
+    payload: new TextDecoder().decode(bytes.subarray(0, bytes.length - 16)),
+    mac: new Uint8Array(bytes.subarray(bytes.length - 16)),
+  };
+};
+
+describe("asset URL signing", () => {
+  const { tokenPrefix } = signedAssetUrls;
+  for (const {
+    name,
+    apiKey,
+    cdnBaseUrl,
+    clientProjectId,
+    now,
+    options,
+    expected,
+  } of signedAssetUrls.signing) {
+    test(`signs exactly: ${name}`, async () => {
+      const { projectId = clientProjectId, ...signOptions } = options;
+      expect(
+        await testing.signAssetUrl(apiKey, { cdnBaseUrl, projectId }, signOptions, { now }),
+      ).toEqual({ url: expected.url, expiresAt: expected.expiresAt });
+    });
+
+    test(`signs with the client's clock and no request: ${name}`, async () => {
+      const client = new server.CalmLensServerClient({
+        apiKey,
+        projectId: clientProjectId,
+        cdnBaseUrl,
+        fetch: () => Promise.reject(new Error("signing sent a request")),
+      });
+      const before = Date.now();
+      const { url, expiresAt } = await client.cdn.signAssetUrl(options);
+      const [head, tail] = expected.url.split(expected.token);
+      expect(url.startsWith(head!)).toBe(true);
+      expect(url.endsWith(tail!)).toBe(true);
+      const token = url.slice(head!.length, url.length - tail!.length);
+      const { payload, mac } = readGrantToken(token, tokenPrefix);
+      const { expiresAt: signedExpiry, ...claims } = decodeApiKeyAssetGrantPayload(payload)!;
+      const { expiresAt: _expected, ...expectedClaims } = decodeApiKeyAssetGrantPayload(
+        expected.payload,
+      )!;
+      expect(claims).toEqual(expectedClaims);
+      expect(signedExpiry).toBe(expiresAt);
+      const lifetime = expected.expiresAt - now;
+      expect(expiresAt - before).toBeGreaterThanOrEqual(lifetime - 1000);
+      expect(expiresAt - Date.now()).toBeLessThanOrEqual(lifetime + 1000);
+      const projectId = options.projectId ?? clientProjectId;
+      expect(mac).toEqual(await apiKeyAssetGrantMac(expected.signingSecret, projectId, payload));
+    });
+  }
+
+  for (const { name, options, error } of signedAssetUrls.rejections) {
+    test(`refuses ${name}`, async () => {
+      const apiKey = signedAssetUrls.signing[0]!.apiKey;
+      const client = new server.CalmLensServerClient({ apiKey, projectId: "project-1" });
+      const code = (promise: Promise<unknown>) =>
+        promise.then(
+          () => "signed",
+          (failure: CalmLensError) => failure.code,
+        );
+      expect(await code(client.cdn.signAssetUrl(options))).toBe(error);
+      expect(
+        await code(
+          testing.signAssetUrl(
+            apiKey,
+            { cdnBaseUrl: "https://cdn.example", projectId: "p" },
+            options,
+            {
+              now: 0,
+            },
+          ),
+        ),
+      ).toBe(error);
+    });
+  }
+});
+
 type HeaderMap = Record<string, string | string[]>;
 interface SignedDelivery {
   name: string;

@@ -5,6 +5,7 @@ import {
   type ClassificationTestSignal,
   detectTestImage,
   detectTestTrigger,
+  generateCompactTestCode,
   generateMediaTestCode,
   generateTestTextCode,
   getTestInputQualifiers,
@@ -54,6 +55,27 @@ test("recognises a code only as the whole text", async () => {
   expect(await detectTestTrigger(`${code} ${code}`, key)).toBeUndefined();
 });
 
+test("generates the contract's compact codes and reads them back as their scenario", async () => {
+  for (const { signal, key: codeKey, code, input } of fixture.compactCodes.codes) {
+    const generated = await generateCompactTestCode(signal, codeKey);
+    expect({ signal, code: generated }).toEqual({ signal, code });
+    expect(generated).toHaveLength(fixture.compactCodes.length);
+    expect(await detectTestTrigger(` ${generated.toUpperCase()} `, codeKey)).toEqual(input);
+    expect(await detectTestTrigger(`Nice post ${generated}`, codeKey)).toBeUndefined();
+  }
+  expect(await rejectionCode("signed", generateCompactTestCode("nonsense" as never, key))).toBe(
+    SDK_ERROR_CODES.INVALID_ARGUMENT,
+  );
+  expect(await rejectionCode("signed", generateCompactTestCode("violence", "not-a-key"))).toBe(
+    SDK_ERROR_CODES.INVALID_ARGUMENT,
+  );
+});
+
+test("signs an instance without qualifiers as one with none", async () => {
+  for (const { key: codeKey, input, code } of fixture.defaultQualifiers)
+    expect(await generateTestTextCode(input, codeKey)).toBe(code);
+});
+
 test("generates the contract's media phrases", async () => {
   for (const testCase of fixture.media)
     expect(await generateMediaTestCode(testCase.signal, testCase.key)).toBe(testCase.code);
@@ -87,18 +109,6 @@ test("rejects the contract's invalid inputs", async () => {
       ...(rejection.details ? { details: rejection.details } : {}),
     });
   }
-});
-
-test("rejects an invalid test image scenario as an invalid argument naming the field", async () => {
-  const error = await paintTestImage(
-    { instances: [{ category: "violence", action: "block" }] } as unknown as TestInput,
-    key,
-  ).catch((caught) => caught);
-  expect(error).toBeInstanceOf(CalmLensError);
-  expect({ code: error.code, path: error.details?.path }).toEqual({
-    code: SDK_ERROR_CODES.INVALID_ARGUMENT,
-    path: ["instances", 0, "qualifiers"],
-  });
 });
 
 test("rejects each qualifier mistake with its own reason, naming the qualifier", async () => {

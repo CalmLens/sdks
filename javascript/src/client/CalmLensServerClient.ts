@@ -1,14 +1,7 @@
 import type { AssetInfo } from "../contract/AssetInfo.js";
 import type { Folder } from "../contract/Folder.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
-import type { SignAssetUrlResponse } from "../contract/PublicApiSchemas.js";
-import {
-  appendSignedLocation,
-  buildAssetUrl,
-  DEFAULT_SIGNED_URL_EXPIRES_IN,
-  getAssetInfo,
-  validateSignAssetUrlOptions,
-} from "./CalmLensCdn";
+import { buildAssetUrl, getAssetInfo, signAssetUrlWithApiKey } from "./CalmLensCdn";
 import {
   CalmLensConnection,
   expectAsset,
@@ -27,7 +20,6 @@ import { NULLABLE_OPTION_KEYS, SERVER_OPTION_KEYS } from "./CalmLensOptionKeys";
 import {
   type CalmLensResponse,
   type CursorPageData,
-  copyLastResponse,
   type ListPromise,
   listPages,
 } from "./CalmLensPagination";
@@ -86,6 +78,7 @@ import type {
   MetadataFieldsResource,
   MoveAssetOptions,
   MoveFolderOptions,
+  PatchProjectSettingsOptions,
   Policy,
   PolicyIdOptions,
   PolicyPage,
@@ -119,6 +112,7 @@ import type {
 import { signUploadTokenWithApiKey } from "./CalmLensUploadTokens";
 import {
   checkOptionKeys,
+  DECISION_WAIT_MAX_SECONDS,
   DEFAULT_CDN_BASE_URL,
   encodePathSegment,
   pollForDecision,
@@ -322,7 +316,7 @@ export default class CalmLensServerClient {
     requestOptions: RequestOptions | undefined,
     method: TransportRequest["method"],
     path: string,
-    options: { query?: Record<string, unknown>; body?: unknown } = {},
+    options: { query?: Record<string, unknown>; body?: unknown; holdMs?: number } = {},
   ): Promise<CalmLensResponse<T>> {
     return this.#connection
       .forCall(operation, requestOptions)
@@ -382,7 +376,10 @@ export default class CalmLensServerClient {
     return listPages(
       async (cursor) => {
         const valid = checked(operation, options);
-        return send(cursor === first ? valid : { ...valid, cursor });
+        if (cursor === first) return send(valid);
+        // A later page continues from its cursor: the feed's `since` only starts the first.
+        const { since: _since, ...rest } = valid as Options & { since?: unknown };
+        return send({ ...rest, cursor } as Options);
       },
       // The events feed reports more events waiting with an empty page and `hasMore`.
       { cursor: typeof first === "string" ? first : undefined, feed: operation === "events.list" },
@@ -390,6 +387,23 @@ export default class CalmLensServerClient {
   }
 
   async #submitAsset(
+    operation: string,
+    options: SubmitAssetOptions,
+    wait: boolean,
+    requestOptions: RequestOptions | undefined,
+  ): Promise<CalmLensResponse<Asset>> {
+    try {
+      return await this.#submitAssetRequest(operation, options, wait, requestOptions);
+    } catch (error) {
+      // An upload's error names its external ID, so a caller can look up whether it landed.
+      const { externalId } = (options ?? {}) as { externalId?: unknown };
+      if (typeof externalId === "string" && externalId && CalmLensError.isCalmLensError(error))
+        Object.assign(error, { externalId });
+      throw error;
+    }
+  }
+
+  async #submitAssetRequest(
     operation: string,
     options: SubmitAssetOptions,
     wait: boolean,
@@ -442,46 +456,24 @@ export default class CalmLensServerClient {
 
       /**
        * Signs a private asset's URL on your server, so browsers and apps can load it without an API
-       * key until it expires. It is signed for `resource` (`rendered` unless one is given) and ends
-       * in it; only a URL signed for `original` serves the exact uploaded file, and any other serves
-       * every other resource beneath its grant. Lenses, transforms and viewer claims are appended as
+       * key until it expires. Signing happens locally with your API key: it makes no request, and
+       * the CDN serves the URL only while the key is active and may share the asset (`assets:share`).
+       * It is signed for `resource` (`rendered` unless one is given) and ends in it; only a URL
+       * signed for `original` serves the exact uploaded file, and any other serves every other
+       * resource beneath its grant. Lenses, transforms and viewer claims are appended as
        * `getAssetUrl` appends them and aren't part of the signature.
        */
-      signAssetUrl: async (
-        signOptions: SignAssetUrlOptions,
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<SignedAssetUrl>> => {
-        const options = checked("cdn.signAssetUrl", signOptions);
-        validateSignAssetUrlOptions(options);
-        const { projectId, assetId, externalId, expiresIn, ...location } = options;
-        const project = requireId(projectId ?? this.#settings.projectId, "Project ID");
-        const signed = await this.#send<SignAssetUrlResponse>(
-          "cdn.signAssetUrl",
-          requestOptions,
-          "POST",
-          `/projects/${project}/signed-asset-urls`,
+      signAssetUrl: async (signOptions: SignAssetUrlOptions): Promise<SignedAssetUrl> => {
+        const { projectId, ...options } = checked("cdn.signAssetUrl", signOptions);
+        return signAssetUrlWithApiKey(
+          this.#apiKey,
           {
-            body: {
-              ...(assetId !== undefined ? { assetId } : { externalId }),
-              expiresIn: expiresIn ?? DEFAULT_SIGNED_URL_EXPIRES_IN,
-              resource: location.resource ?? "rendered",
-            },
+            cdnBaseUrl: this.#settings.cdnBaseUrl,
+            projectId: projectId ?? this.#settings.projectId,
           },
+          options as SignAssetUrlOptions,
+          { now: this.#connection.hooks?.uploadTokenTime().now },
         );
-        if (
-          !signed ||
-          typeof signed.url !== "string" ||
-          !signed.url ||
-          typeof signed.expiresAt !== "number"
-        ) {
-          throw new CalmLensError(SDK_ERROR_CODES.INVALID_RESPONSE, {
-            message: "The API returned no signed asset URL",
-          });
-        }
-        return copyLastResponse(
-          { url: appendSignedLocation(signed.url, location), expiresAt: signed.expiresAt },
-          signed,
-        ) as CalmLensResponse<SignedAssetUrl>;
       },
 
       /**
@@ -531,7 +523,7 @@ export default class CalmLensServerClient {
     return {
       /**
        * Moderates text and waits for the decision. Sends `text` as `text/plain` content named
-       * `text` unless you pass `name`.
+       * after its `externalId` (else `text`) unless you pass `name`.
        */
       classify: async (
         options: ClassifyTextOptions,
@@ -601,13 +593,11 @@ export default class CalmLensServerClient {
         options: RetrieveAssetOptions,
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<Asset>> => {
-        const { assetId } = checked("assets.retrieve", options);
-        return this.#send(
-          "assets.retrieve",
-          requestOptions,
-          "GET",
-          `/assets/${requireId(assetId, "Asset ID")}`,
-        );
+        const { assetId, ...query } = checked("assets.retrieve", options);
+        const path = `/assets/${requireId(assetId, "Asset ID")}`;
+        // A request that waits for the decision may be held that long: its timeout covers it.
+        const holdMs = query.waitFor ? (query.waitTimeout ?? DECISION_WAIT_MAX_SECONDS) * 1000 : 0;
+        return this.#send("assets.retrieve", requestOptions, "GET", path, { query, holdMs });
       },
 
       /**
@@ -829,7 +819,13 @@ export default class CalmLensServerClient {
           ...(signal && { signal }),
         });
         return pollForDecision<CalmLensResponse<Asset>>(
-          () => connection.json("GET", `/assets/${requireId(assetId, "Asset ID")}`),
+          (waitTimeout) =>
+            connection.json("GET", `/assets/${requireId(assetId, "Asset ID")}`, {
+              ...(waitTimeout !== undefined && {
+                query: { waitFor: "decision", waitTimeout },
+                holdMs: waitTimeout * 1000,
+              }),
+            }),
           { ...options, deadlineAt: connection.call.deadlineAt },
           connection.sleep,
           connection.now,
@@ -904,7 +900,9 @@ export default class CalmLensServerClient {
     return {
       /**
        * Lists project events after a cursor, oldest first. Call without `cursor` to get a cursor
-       * for "now", then poll with each response's `nextCursor`. Webhook deliveries carry each
+       * for "now", then poll with each response's `nextCursor`. `since` (milliseconds since the
+       * epoch; `0` for every event kept, 90 days) starts from that time instead, and its pages
+       * continue with their `nextCursor`; it can't be sent with `cursor`. Webhook deliveries carry each
        * event's same fields as a flat JSON body. `types` and `assetId` narrow the feed to some
        * event types or one asset's events; a cursor belongs to the filters it was issued with, so
        * pass the same ones with each `cursor`. `for await` over it yields every event waiting
@@ -1329,8 +1327,9 @@ export default class CalmLensServerClient {
   }
 
   /**
-   * The project's settings, with defaults filled in. `update` replaces them: settings left out
-   * return to their defaults. Send the `revision` you read to refuse a change made since.
+   * The project's settings, with defaults filled in. `patch` changes only the settings you send;
+   * `update` replaces them, and settings left out return to their defaults. Send the `revision` you
+   * read to refuse a change made since.
    */
   get projectSettings() {
     return {
@@ -1350,6 +1349,25 @@ export default class CalmLensServerClient {
           `${this.#projectPath}/settings`,
           {
             body: checked("projectSettings.update", options),
+          },
+        ),
+
+      /**
+       * Changes some settings and keeps the rest: `settings` is a JSON Merge Patch, where objects
+       * merge member by member, arrays are replaced whole and `null` returns a setting to its
+       * default.
+       */
+      patch: async (
+        options: PatchProjectSettingsOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<ProjectSettingsResource>> =>
+        this.#send(
+          "projectSettings.patch",
+          requestOptions,
+          "PATCH",
+          `${this.#projectPath}/settings`,
+          {
+            body: checked("projectSettings.patch", options),
           },
         ),
     };

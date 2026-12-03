@@ -170,6 +170,7 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>>;
       moderationStatus: EventFieldDefinition<zod.ZodEnum<{
@@ -193,7 +194,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "violence")[];
+      flaggedCategories: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[];
       moderationStatus: "age-restricted" | "allowed" | "blocked" | "limited" | "pending" | "purged";
       automatedStatus?: "age-restricted" | "allowed" | "blocked" | "limited" | "purged" | undefined;
     }>;
@@ -238,6 +239,7 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>;
       moderationStatus: zod.ZodEnum<{
@@ -406,9 +408,21 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>>>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
+      reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "criminal-activity": "criminal-activity";
+        harassment: "harassment";
+        hate: "hate";
+        "personal-information": "personal-information";
+        profanity: "profanity";
+        "self-harm": "self-harm";
+        sexual: "sexual";
+        spam: "spam";
+        violence: "violence";
+      }>>>>;
       note: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       childAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       childStatus: EventFieldDefinition<zod.ZodOptional<zod.ZodEnum<{
@@ -424,8 +438,9 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "violence")[] | undefined;
+      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
+      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       note?: string | null | undefined;
       childAsset?: string | undefined;
       childStatus?: "age-restricted" | "allowed" | "blocked" | "limited" | "purged" | undefined;
@@ -471,9 +486,21 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>>;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "criminal-activity": "criminal-activity";
+        harassment: "harassment";
+        hate: "hate";
+        "personal-information": "personal-information";
+        profanity: "profanity";
+        "self-harm": "self-harm";
+        sexual: "sexual";
+        spam: "spam";
+        violence: "violence";
+      }>>>;
       note: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       childAsset: zod.ZodOptional<zod.ZodString>;
       childStatus: zod.ZodOptional<zod.ZodEnum<{
@@ -525,9 +552,21 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>>>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
+      reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "criminal-activity": "criminal-activity";
+        harassment: "harassment";
+        hate: "hate";
+        "personal-information": "personal-information";
+        profanity: "profanity";
+        "self-harm": "self-harm";
+        sexual: "sexual";
+        spam: "spam";
+        violence: "violence";
+      }>>>>;
       note: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       childAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       childStatus: EventFieldDefinition<zod.ZodOptional<zod.ZodEnum<{
@@ -543,8 +582,9 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "violence")[] | undefined;
+      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
+      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       note?: string | null | undefined;
       childAsset?: string | undefined;
       childStatus?: "age-restricted" | "allowed" | "blocked" | "limited" | "purged" | undefined;
@@ -590,9 +630,21 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>>;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "criminal-activity": "criminal-activity";
+        harassment: "harassment";
+        hate: "hate";
+        "personal-information": "personal-information";
+        profanity: "profanity";
+        "self-harm": "self-harm";
+        sexual: "sexual";
+        spam: "spam";
+        violence: "violence";
+      }>>>;
       note: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       childAsset: zod.ZodOptional<zod.ZodString>;
       childStatus: zod.ZodOptional<zod.ZodEnum<{
@@ -644,9 +696,21 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>>>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
+      reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "criminal-activity": "criminal-activity";
+        harassment: "harassment";
+        hate: "hate";
+        "personal-information": "personal-information";
+        profanity: "profanity";
+        "self-harm": "self-harm";
+        sexual: "sexual";
+        spam: "spam";
+        violence: "violence";
+      }>>>>;
       note: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       childAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       childStatus: EventFieldDefinition<zod.ZodOptional<zod.ZodEnum<{
@@ -662,8 +726,9 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "violence")[] | undefined;
+      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
+      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       note?: string | null | undefined;
       childAsset?: string | undefined;
       childStatus?: "age-restricted" | "allowed" | "blocked" | "limited" | "purged" | undefined;
@@ -709,9 +774,21 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>>;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "criminal-activity": "criminal-activity";
+        harassment: "harassment";
+        hate: "hate";
+        "personal-information": "personal-information";
+        profanity: "profanity";
+        "self-harm": "self-harm";
+        sexual: "sexual";
+        spam: "spam";
+        violence: "violence";
+      }>>>;
       note: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       childAsset: zod.ZodOptional<zod.ZodString>;
       childStatus: zod.ZodOptional<zod.ZodEnum<{
@@ -763,9 +840,21 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>>>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
+      reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "criminal-activity": "criminal-activity";
+        harassment: "harassment";
+        hate: "hate";
+        "personal-information": "personal-information";
+        profanity: "profanity";
+        "self-harm": "self-harm";
+        sexual: "sexual";
+        spam: "spam";
+        violence: "violence";
+      }>>>>;
       note: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       childAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       childStatus: EventFieldDefinition<zod.ZodOptional<zod.ZodEnum<{
@@ -781,8 +870,9 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "violence")[] | undefined;
+      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
+      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       note?: string | null | undefined;
       childAsset?: string | undefined;
       childStatus?: "age-restricted" | "allowed" | "blocked" | "limited" | "purged" | undefined;
@@ -828,9 +918,21 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>>;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "criminal-activity": "criminal-activity";
+        harassment: "harassment";
+        hate: "hate";
+        "personal-information": "personal-information";
+        profanity: "profanity";
+        "self-harm": "self-harm";
+        sexual: "sexual";
+        spam: "spam";
+        violence: "violence";
+      }>>>;
       note: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       childAsset: zod.ZodOptional<zod.ZodString>;
       childStatus: zod.ZodOptional<zod.ZodEnum<{
@@ -882,9 +984,21 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>>>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
+      reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "criminal-activity": "criminal-activity";
+        harassment: "harassment";
+        hate: "hate";
+        "personal-information": "personal-information";
+        profanity: "profanity";
+        "self-harm": "self-harm";
+        sexual: "sexual";
+        spam: "spam";
+        violence: "violence";
+      }>>>>;
       note: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       childAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       childStatus: EventFieldDefinition<zod.ZodOptional<zod.ZodEnum<{
@@ -900,8 +1014,9 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "violence")[] | undefined;
+      flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
+      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       note?: string | null | undefined;
       childAsset?: string | undefined;
       childStatus?: "age-restricted" | "allowed" | "blocked" | "limited" | "purged" | undefined;
@@ -947,9 +1062,21 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>>;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "criminal-activity": "criminal-activity";
+        harassment: "harassment";
+        hate: "hate";
+        "personal-information": "personal-information";
+        profanity: "profanity";
+        "self-harm": "self-harm";
+        sexual: "sexual";
+        spam: "spam";
+        violence: "violence";
+      }>>>;
       note: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       childAsset: zod.ZodOptional<zod.ZodString>;
       childStatus: zod.ZodOptional<zod.ZodEnum<{
@@ -1002,7 +1129,7 @@ declare const EVENT_TYPE_INFO: {
       failureReason: EventFieldDefinition<zod.ZodEnum<{
         "duration-limit": "duration-limit";
         "file-too-large": "file-too-large";
-        "free-uploads-exhausted": "free-uploads-exhausted";
+        "free-upload-text-limit": "free-upload-text-limit";
         "media-limit": "media-limit";
         "multiple-tracks": "multiple-tracks";
         "processing-error": "processing-error";
@@ -1021,7 +1148,7 @@ declare const EVENT_TYPE_INFO: {
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       previousStatus?: "completed" | "failed" | "processing" | "queued" | null | undefined;
-      failureReason: "duration-limit" | "file-too-large" | "free-uploads-exhausted" | "media-limit" | "multiple-tracks" | "processing-error" | "resolution-limit" | "too-many-items" | "type-mismatch" | "undecodable-content" | "unsupported-format" | "uploads-paused" | "website-unavailable";
+      failureReason: "duration-limit" | "file-too-large" | "free-upload-text-limit" | "media-limit" | "multiple-tracks" | "processing-error" | "resolution-limit" | "too-many-items" | "type-mismatch" | "undecodable-content" | "unsupported-format" | "uploads-paused" | "website-unavailable";
     }>;
     factInfo: {
       label: string;
@@ -1065,7 +1192,7 @@ declare const EVENT_TYPE_INFO: {
       failureReason: zod.ZodEnum<{
         "duration-limit": "duration-limit";
         "file-too-large": "file-too-large";
-        "free-uploads-exhausted": "free-uploads-exhausted";
+        "free-upload-text-limit": "free-upload-text-limit";
         "media-limit": "media-limit";
         "multiple-tracks": "multiple-tracks";
         "processing-error": "processing-error";
@@ -1498,9 +1625,9 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>>;
-      note: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
@@ -1510,8 +1637,7 @@ declare const EVENT_TYPE_INFO: {
       reviewId: string;
       automatedStatus: "age-restricted" | "allowed" | "blocked" | "limited";
       reviewReason: "reported" | "sampled" | "uncertain";
-      uncertainCategories: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "violence")[];
-      note?: string | undefined;
+      uncertainCategories: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[];
     }>;
     factInfo: {
       label: string;
@@ -1566,9 +1692,89 @@ declare const EVENT_TYPE_INFO: {
         profanity: "profanity";
         "self-harm": "self-harm";
         sexual: "sexual";
+        spam: "spam";
         violence: "violence";
       }>>;
-      note: zod.ZodOptional<zod.ZodString>;
+    }, zod.core.$strip>;
+  };
+  readonly "asset.reported": {
+    id: "asset.reported";
+    name: string;
+    description: string;
+    category: EventCategory;
+    severity: EventSeverity;
+    /** Whether the in-app connector (notification bell) subscribes to the type by default. */
+    notify: boolean;
+    /**
+     * The project-wide permission needed to see events of this type (portal feed, public events
+     * feed) and to subscribe a connector to it.
+     */
+    permission: PermissionAction;
+    /** Types of unreleased features are left out of the published contract until enabled. */
+    enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: undefined;
+    fields: {
+      assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
+      assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
+        audio: "audio";
+        file: "file";
+        image: "image";
+        "multimedia-document": "multimedia-document";
+        "plaintext-document": "plaintext-document";
+        video: "video";
+        website: "website";
+      }>>>>;
+      reviewId: EventFieldDefinition<zod.ZodString>;
+      note: EventFieldDefinition<zod.ZodNullable<zod.ZodString>>;
+      reporterId: EventFieldDefinition<zod.ZodNullable<zod.ZodString>>;
+    };
+    /** Example data, used for synthetic test sends (`createSampleEvent`). */
+    example: NoInfer<{
+      assetName?: string | null | undefined;
+      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      reviewId: string;
+      note: string | null;
+      reporterId: string | null;
+    }>;
+    factInfo: {
+      label: string;
+      description: string;
+      display: EventFieldDisplay;
+      /** Kept in the data but left out of rendered messages (usually an ID shown by another field). */
+      hidden?: boolean;
+      /**
+       * Personal or account-level data that stays in the portal. Webhook, Slack and email deliveries,
+       * and the public events feed, leave the fact out and word the title and description without it.
+       */
+      inAppOnly?: boolean;
+      /**
+       * A person's name: `actor` names the event's `actor`, `member` the member in the `member-user-id`
+       * fact. Deleting their account removes it from the events that name them.
+       */
+      names?: "actor" | "member";
+      /** Display names for `enum` and `list` values that don't read well humanized. */
+      valueLabels?: Readonly<Record<string, string>>;
+      schema: zod.ZodType<unknown, unknown, zod.core.$ZodTypeInternals<unknown, unknown>>;
+      key: string;
+    }[];
+    values: zod.ZodObject<{
+      assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
+        audio: "audio";
+        file: "file";
+        image: "image";
+        "multimedia-document": "multimedia-document";
+        "plaintext-document": "plaintext-document";
+        video: "video";
+        website: "website";
+      }>>>;
+      reviewId: zod.ZodString;
+      note: zod.ZodNullable<zod.ZodString>;
+      reporterId: zod.ZodNullable<zod.ZodString>;
     }, zod.core.$strip>;
   };
   readonly "asset.review-completed": {
@@ -1613,6 +1819,17 @@ declare const EVENT_TYPE_INFO: {
       }>>;
       appliedToAsset: EventFieldDefinition<zod.ZodBoolean>;
       reviewerName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
+      reviewerCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "criminal-activity": "criminal-activity";
+        harassment: "harassment";
+        hate: "hate";
+        "personal-information": "personal-information";
+        profanity: "profanity";
+        "self-harm": "self-harm";
+        sexual: "sexual";
+        spam: "spam";
+        violence: "violence";
+      }>>>>;
       note: EventFieldDefinition<zod.ZodNullable<zod.ZodString>>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
@@ -1624,6 +1841,7 @@ declare const EVENT_TYPE_INFO: {
       decision: "age-restricted" | "allowed" | "blocked" | "limited" | "purged";
       appliedToAsset: boolean;
       reviewerName?: string | null | undefined;
+      reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       note: string | null;
     }>;
     factInfo: {
@@ -1669,6 +1887,17 @@ declare const EVENT_TYPE_INFO: {
       }>;
       appliedToAsset: zod.ZodBoolean;
       reviewerName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      reviewerCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
+        "criminal-activity": "criminal-activity";
+        harassment: "harassment";
+        hate: "hate";
+        "personal-information": "personal-information";
+        profanity: "profanity";
+        "self-harm": "self-harm";
+        sexual: "sexual";
+        spam: "spam";
+        violence: "violence";
+      }>>>;
       note: zod.ZodNullable<zod.ZodString>;
     }, zod.core.$strip>;
   };

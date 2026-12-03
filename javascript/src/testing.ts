@@ -1,3 +1,4 @@
+export { signAssetUrlWithApiKey as signAssetUrl } from "./client/CalmLensCdn";
 export { signUploadTokenWithApiKey as signUploadToken } from "./client/CalmLensUploadTokens";
 
 export { generateMediaTestCode, MEDIA_TEST_SIGNALS } from "./test-inputs";

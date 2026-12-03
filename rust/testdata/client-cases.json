@@ -148,7 +148,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -226,7 +226,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -326,7 +326,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -398,7 +398,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -485,7 +485,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -563,7 +563,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -966,7 +966,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -1047,7 +1047,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -1167,7 +1167,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -1239,7 +1239,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -1304,8 +1304,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=1",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "1"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -1467,7 +1476,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -1555,7 +1564,7 @@
                       "decision": "allowed",
                       "flaggedCategories": [],
                       "regions": [],
-                      "manualReviews": [],
+                      "history": [],
                       "automatedStatus": null,
                       "source": null,
                       "policy": null,
@@ -1721,7 +1730,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -1793,7 +1802,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -1872,7 +1881,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -1958,7 +1967,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -2096,7 +2105,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -2174,7 +2183,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -2319,7 +2328,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -2397,7 +2406,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -2500,7 +2509,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -2578,7 +2587,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -2739,7 +2748,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -2817,7 +2826,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -3449,7 +3458,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -3557,7 +3566,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -3686,7 +3695,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -3768,7 +3777,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -3874,7 +3883,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -3989,7 +3998,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -4135,7 +4144,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -4217,7 +4226,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -4335,7 +4344,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -4419,7 +4428,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -4537,7 +4546,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -4622,7 +4631,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -4740,7 +4749,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -4824,7 +4833,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -4938,7 +4947,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -5021,7 +5030,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -5127,7 +5136,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -5226,7 +5235,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -5346,7 +5355,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -5425,7 +5434,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -5528,7 +5537,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -5619,7 +5628,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -5747,7 +5756,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -5830,7 +5839,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -5956,7 +5965,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -6046,7 +6055,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -6154,7 +6163,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -6239,7 +6248,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -6346,7 +6355,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -6430,7 +6439,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -6540,7 +6549,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -6612,7 +6621,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -6684,7 +6693,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -6772,7 +6781,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -6953,7 +6962,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -7038,7 +7047,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -7126,7 +7135,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -7336,7 +7345,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -7408,7 +7417,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -7480,7 +7489,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -7552,7 +7561,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -7640,7 +7649,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -7923,7 +7932,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -8019,7 +8028,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -8139,7 +8148,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -8217,7 +8226,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -8913,7 +8922,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -9005,7 +9014,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -9115,7 +9124,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -9194,7 +9203,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -9245,183 +9254,6 @@
           },
           "body": {
             "folderId": "folder-2"
-          }
-        }
-      ]
-    },
-    {
-      "name": "cdn.signAssetUrl sends the default lifetime and the rendered resource",
-      "area": "options",
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ/rendered",
-            "expiresAt": 1760000900000
-          },
-          "headers": {
-            "x-request-id": "req-1",
-            "content-type": "application/json"
-          }
-        }
-      ],
-      "steps": [
-        {
-          "operation": "cdn.signAssetUrl",
-          "args": {
-            "assetId": "asset-1"
-          },
-          "expect": {
-            "result": {
-              "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ/rendered",
-              "expiresAt": 1760000900000
-            }
-          }
-        }
-      ],
-      "requests": [
-        {
-          "method": "POST",
-          "origin": "https://api.calmlens.com",
-          "path": "/v1/projects/project-1/signed-asset-urls",
-          "rawQuery": "",
-          "query": [],
-          "headers": {
-            "idempotency-key": {
-              "$absent": true
-            },
-            "accept": "application/json",
-            "x-calmlens-upload": {
-              "$absent": true
-            },
-            "content-type": "application/json"
-          },
-          "body": {
-            "assetId": "asset-1",
-            "expiresIn": 900,
-            "resource": "rendered"
-          }
-        }
-      ]
-    },
-    {
-      "name": "cdn.signAssetUrl sends the external ID, resource and lifetime, and returns the URL the API signed for it",
-      "area": "options",
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ/original",
-            "expiresAt": 1760000060000
-          },
-          "headers": {
-            "x-request-id": "req-1",
-            "content-type": "application/json"
-          }
-        }
-      ],
-      "steps": [
-        {
-          "operation": "cdn.signAssetUrl",
-          "args": {
-            "externalId": "post/1 ✓",
-            "expiresIn": 60,
-            "resource": "original"
-          },
-          "expect": {
-            "result": {
-              "url": "https://cdn.calmlens.com/v1/assets/project-1/sig_Z3JhbnQ/original",
-              "expiresAt": 1760000060000
-            }
-          }
-        }
-      ],
-      "requests": [
-        {
-          "method": "POST",
-          "origin": "https://api.calmlens.com",
-          "path": "/v1/projects/project-1/signed-asset-urls",
-          "rawQuery": "",
-          "query": [],
-          "headers": {
-            "idempotency-key": {
-              "$absent": true
-            },
-            "accept": "application/json",
-            "x-calmlens-upload": {
-              "$absent": true
-            },
-            "content-type": "application/json"
-          },
-          "body": {
-            "externalId": "post/1 ✓",
-            "expiresIn": 60,
-            "resource": "original"
-          }
-        }
-      ]
-    },
-    {
-      "name": "cdn.signAssetUrl signs for another project and resource, and appends the selector and viewer claims",
-      "area": "options",
-      "responses": [
-        {
-          "status": 200,
-          "body": {
-            "url": "https://cdn.calmlens.com/v1/assets/project-2/sig_Z3JhbnQ/preview",
-            "expiresAt": 1760000900000
-          },
-          "headers": {
-            "x-request-id": "req-1",
-            "content-type": "application/json"
-          }
-        }
-      ],
-      "steps": [
-        {
-          "operation": "cdn.signAssetUrl",
-          "args": {
-            "projectId": "project-2",
-            "assetId": "asset-1",
-            "resource": "preview",
-            "lens": "thumbnail",
-            "transform": {
-              "width": 320
-            },
-            "viewerClaims": {
-              "region": "GB",
-              "ageConfirmed": true
-            }
-          },
-          "expect": {
-            "result": {
-              "url": "https://cdn.calmlens.com/v1/assets/project-2/sig_Z3JhbnQ/preview/@thumbnail,width=320?viewerClaims=%7B%22region%22%3A%22GB%22%2C%22ageConfirmed%22%3Atrue%7D",
-              "expiresAt": 1760000900000
-            }
-          }
-        }
-      ],
-      "requests": [
-        {
-          "method": "POST",
-          "origin": "https://api.calmlens.com",
-          "path": "/v1/projects/project-2/signed-asset-urls",
-          "rawQuery": "",
-          "query": [],
-          "headers": {
-            "idempotency-key": {
-              "$absent": true
-            },
-            "accept": "application/json",
-            "x-calmlens-upload": {
-              "$absent": true
-            },
-            "content-type": "application/json"
-          },
-          "body": {
-            "assetId": "asset-1",
-            "expiresIn": 900,
-            "resource": "preview"
           }
         }
       ]
@@ -9704,7 +9536,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -9782,7 +9614,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -9942,7 +9774,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -10020,7 +9852,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -10287,7 +10119,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -10368,7 +10200,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -10456,7 +10288,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -10544,7 +10376,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -10856,7 +10688,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -10934,7 +10766,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -11071,7 +10903,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -11149,7 +10981,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -11401,7 +11233,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -11479,7 +11311,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -11689,7 +11521,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -11767,7 +11599,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -11961,7 +11793,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -12043,7 +11875,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -12193,7 +12025,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -12276,7 +12108,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -12416,7 +12248,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -12495,7 +12327,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -12642,7 +12474,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -12725,7 +12557,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -13405,65 +13237,6 @@
       ]
     },
     {
-      "name": "cdn.signAssetUrl is not retried: it carries no Idempotency-Key",
-      "area": "retries",
-      "client": {
-        "maxRetries": 2
-      },
-      "responses": [
-        {
-          "status": 503,
-          "bodyText": "<html><body>503</body></html>",
-          "headers": {
-            "x-request-id": "req-1",
-            "content-type": "text/html",
-            "retry-after": "0"
-          }
-        }
-      ],
-      "steps": [
-        {
-          "operation": "cdn.signAssetUrl",
-          "args": {
-            "assetId": "asset-1"
-          },
-          "expect": {
-            "error": {
-              "code": "sdk/http-error",
-              "status": 503,
-              "requestId": "req-1",
-              "retryAfter": 0,
-              "details": null
-            }
-          }
-        }
-      ],
-      "requests": [
-        {
-          "method": "POST",
-          "origin": "https://api.calmlens.com",
-          "path": "/v1/projects/project-1/signed-asset-urls",
-          "rawQuery": "",
-          "query": [],
-          "headers": {
-            "idempotency-key": {
-              "$absent": true
-            },
-            "accept": "application/json",
-            "x-calmlens-upload": {
-              "$absent": true
-            },
-            "content-type": "application/json"
-          },
-          "body": {
-            "assetId": "asset-1",
-            "expiresIn": 900,
-            "resource": "rendered"
-          }
-        }
-      ]
-    },
-    {
       "name": "folders.create is not retried: it carries no Idempotency-Key",
       "area": "retries",
       "client": {
@@ -13831,7 +13604,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -13909,7 +13682,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -15239,7 +15012,7 @@
                 "decision": "blocked",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -15317,7 +15090,7 @@
                   "decision": "blocked",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -15354,8 +15127,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -15414,7 +15196,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -15492,7 +15274,7 @@
                   "decision": null,
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -15529,8 +15311,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -15589,7 +15380,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -15661,7 +15452,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -15733,7 +15524,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -15812,7 +15603,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -15849,8 +15640,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -15869,8 +15669,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -15889,8 +15698,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -15953,7 +15771,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -16025,7 +15843,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -16097,7 +15915,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -16169,7 +15987,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -16241,7 +16059,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -16313,7 +16131,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -16385,7 +16203,7 @@
                 "decision": "allowed",
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -16464,7 +16282,7 @@
                   "decision": "allowed",
                   "flaggedCategories": [],
                   "regions": [],
-                  "manualReviews": [],
+                  "history": [],
                   "automatedStatus": null,
                   "source": null,
                   "policy": null,
@@ -16501,8 +16319,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -16521,8 +16348,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -16541,8 +16377,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -16561,8 +16406,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -16581,8 +16435,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -16601,8 +16464,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -16621,8 +16493,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -16692,7 +16573,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -16817,7 +16698,7 @@
                 "decision": null,
                 "flaggedCategories": [],
                 "regions": [],
-                "manualReviews": [],
+                "history": [],
                 "automatedStatus": null,
                 "source": null,
                 "policy": null,
@@ -16887,8 +16768,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -16907,8 +16797,17 @@
           "method": "GET",
           "origin": "https://api.calmlens.com",
           "path": "/v1/assets/asset-1",
-          "rawQuery": "",
-          "query": [],
+          "rawQuery": "waitFor=decision&waitTimeout=30",
+          "query": [
+            [
+              "waitFor",
+              "decision"
+            ],
+            [
+              "waitTimeout",
+              "30"
+            ]
+          ],
           "headers": {
             "idempotency-key": {
               "$absent": true
@@ -16996,7 +16895,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -17061,7 +16960,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -17139,7 +17038,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -17204,7 +17103,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -17288,7 +17187,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -17353,7 +17252,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -17418,7 +17317,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -17552,7 +17451,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -17617,7 +17516,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -17701,7 +17600,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -17766,7 +17665,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -17871,7 +17770,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -17936,7 +17835,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -18014,7 +17913,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -18098,7 +17997,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -18163,7 +18062,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -18228,7 +18127,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -18370,7 +18269,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -18450,7 +18349,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -18550,7 +18449,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -18642,7 +18541,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -18767,7 +18666,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -18845,7 +18744,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -18937,7 +18836,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -19071,7 +18970,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -19136,7 +19035,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -19214,7 +19113,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -19299,7 +19198,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -19364,7 +19263,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -19429,7 +19328,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -19571,7 +19470,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -19649,7 +19548,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -19741,7 +19640,7 @@
                     "decision": "allowed",
                     "flaggedCategories": [],
                     "regions": [],
-                    "manualReviews": [],
+                    "history": [],
                     "automatedStatus": null,
                     "source": null,
                     "policy": null,
@@ -20785,6 +20684,11 @@
                       "allowances": [],
                       "restrictions": [],
                       "action": "allow"
+                    },
+                    "spam": {
+                      "allowances": [],
+                      "restrictions": [],
+                      "action": "allow"
                     }
                   }
                 },
@@ -20835,6 +20739,11 @@
                       "action": "allow"
                     },
                     "profanity": {
+                      "allowances": [],
+                      "restrictions": [],
+                      "action": "allow"
+                    },
+                    "spam": {
                       "allowances": [],
                       "restrictions": [],
                       "action": "allow"
@@ -20901,6 +20810,11 @@
                       "action": "allow"
                     },
                     "profanity": {
+                      "allowances": [],
+                      "restrictions": [],
+                      "action": "allow"
+                    },
+                    "spam": {
                       "allowances": [],
                       "restrictions": [],
                       "action": "allow"
@@ -20975,6 +20889,11 @@
                       "allowances": [],
                       "restrictions": [],
                       "action": "allow"
+                    },
+                    "spam": {
+                      "allowances": [],
+                      "restrictions": [],
+                      "action": "allow"
                     }
                   }
                 },
@@ -21028,6 +20947,11 @@
                       "allowances": [],
                       "restrictions": [],
                       "action": "allow"
+                    },
+                    "spam": {
+                      "allowances": [],
+                      "restrictions": [],
+                      "action": "allow"
                     }
                   }
                 },
@@ -21078,6 +21002,11 @@
                       "action": "allow"
                     },
                     "profanity": {
+                      "allowances": [],
+                      "restrictions": [],
+                      "action": "allow"
+                    },
+                    "spam": {
                       "allowances": [],
                       "restrictions": [],
                       "action": "allow"
@@ -21522,6 +21451,11 @@
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
+                  },
+                  "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
                   }
                 }
               },
@@ -21566,6 +21500,11 @@
                     "score": 0
                   },
                   "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "spam": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -21626,6 +21565,11 @@
                     "score": 0
                   },
                   "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "spam": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
@@ -21695,6 +21639,11 @@
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
+                  },
+                  "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
                   }
                 }
               },
@@ -21742,6 +21691,11 @@
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0
+                  },
+                  "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
                   }
                 }
               },
@@ -21786,6 +21740,11 @@
                     "score": 0
                   },
                   "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "spam": {
                     "status": "evaluated",
                     "likelihood": "very-unlikely",
                     "score": 0

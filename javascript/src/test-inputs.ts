@@ -8,6 +8,8 @@ import { encodeTestImagePng } from "./client/TestImagePng";
 import { generateMediaTestCode as generateContractMediaTestCode } from "./contract/MediaTestTriggers.js";
 import {
   type ClassificationTestSignal,
+  type CompactTestSignal,
+  generateCompactTestCode as generateContractCompactTestCode,
   generateTestTextCode as generateContractTestTextCode,
   paintTestImage as paintContractTestImage,
   type TestInput,
@@ -16,6 +18,8 @@ import {
 export { MEDIA_TEST_SIGNALS } from "./contract/MediaTestTriggers.js";
 export {
   type ClassificationTestSignal,
+  COMPACT_TEST_SIGNALS,
+  type CompactTestSignal,
   detectTestImage,
   detectTestTrigger,
   getImageTestCategories,
@@ -45,6 +49,15 @@ export const generateTestTextCode = (
   key: string,
 ): Promise<string> =>
   withValidTestInputArguments(key, () => generateContractTestTextCode(scenario, key));
+
+/**
+ * A compact text code for `signal` (`clt_<alias>_<tag>`, 23 characters of lowercase letters,
+ * digits and underscores), signed with the project's test input key, for fields too short for a
+ * full code. It stands for the signal's scenario (`clean` for none) and counts only as the whole
+ * text.
+ */
+export const generateCompactTestCode = (signal: CompactTestSignal, key: string): Promise<string> =>
+  withValidTestInputArguments(key, () => generateContractCompactTestCode(signal, key));
 
 /** A painted test image: its RGBA pixels, row by row, and the same image as PNG bytes. */
 export interface TestImage {

@@ -1,0 +1,46 @@
+/** The prefix of a grant's token, the URL segment that takes the asset's place. */
+export declare const ASSET_GRANT_TOKEN_PREFIX = "sig_";
+export declare const SIGNED_ASSET_URL_MAX_TTL_SECONDS = 86400;
+/** Bytes of the HMAC-SHA256 a grant keeps: 128 bits. */
+export declare const ASSET_GRANT_MAC_BYTES = 16;
+/** What a key-signed grant grants: one asset of one project until it expires. */
+interface ApiKeyAssetGrantClaims {
+  projectId: string;
+  /** The asset, by ID or by the external ID it was uploaded with. */
+  asset: {
+    assetId: string;
+  } | {
+    externalId: string;
+  };
+  /** Whether it serves the exact uploaded file, `/original`; every other resource is served. */
+  original: boolean;
+  /** Milliseconds since the Unix epoch; the grant carries it rounded up to the second. */
+  expiresAt: number;
+}
+/** The signing secret: the SHA-256 of the API key, which CalmLens stores instead of the key. */
+export declare const apiKeySigningSecret: (apiKey: string) => Promise<string>;
+/**
+ * The ID a grant names its key by: a hash of the key's signing secret, so it identifies the key
+ * without revealing any of it.
+ */
+export declare const assetGrantKeyId: (keyHash: string) => Promise<string>;
+/** A key-signed payload's parts, or undefined when it is not one. */
+export declare const decodeApiKeyAssetGrantPayload: (payload: string) => {
+  keyId: string;
+  expiresAt: number;
+  original: boolean;
+  asset: {
+    assetId: string;
+  } | {
+    externalId: string;
+  };
+} | undefined;
+/** The grant's MAC: HMAC-SHA256 under the key's signing secret, keyed to the project. */
+export declare const apiKeyAssetGrantMac: (keyHash: string, projectId: string, payload: string) => Promise<Uint8Array>;
+/**
+ * Signs a grant with `apiKey` and returns its token, `sig_` and the payload and MAC,
+ * base64url-encoded. The signed asset URL is the CDN's `/assets/<projectId>/<token>`, with each
+ * resource a path beneath it.
+ */
+export declare const signAssetGrant: (claims: ApiKeyAssetGrantClaims, apiKey: string) => Promise<string>;
+export {};

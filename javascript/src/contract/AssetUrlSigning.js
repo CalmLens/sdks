@@ -1,0 +1,66 @@
+import { n as sha256Hex, t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
+// packages/shared/src/AssetUrlSigning.ts
+/** The prefix of a grant's token, the URL segment that takes the asset's place. */
+const ASSET_GRANT_TOKEN_PREFIX = "sig_";
+const SIGNED_ASSET_URL_MAX_TTL_SECONDS = 86400;
+/** Bytes of the HMAC-SHA256 a grant keeps: 128 bits. */
+const ASSET_GRANT_MAC_BYTES = 16;
+const KEY_ID_CONTEXT = "calmlens-asset-grant-key-id:v1:";
+const MAC_CONTEXT = "calmlens-asset-grant-key:v1";
+/** Bytes of the key ID: 72 bits, 12 base64url characters. */
+const KEY_ID_BYTES = 9;
+const hexToBytes = (hex) => Uint8Array.from(hex.match(/../g) ?? [], (byte) => Number.parseInt(byte, 16));
+const base64UrlEncodeBytes = (bytes) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+/** The signing secret: the SHA-256 of the API key, which CalmLens stores instead of the key. */
+const apiKeySigningSecret = (apiKey) => sha256Hex(apiKey);
+/**
+* The ID a grant names its key by: a hash of the key's signing secret, so it identifies the key
+* without revealing any of it.
+*/
+const assetGrantKeyId = async (keyHash) => base64UrlEncodeBytes(hexToBytes(await sha256Hex(KEY_ID_CONTEXT + keyHash)).subarray(0, KEY_ID_BYTES));
+/**
+* The payload a key-signed grant carries in the clear:
+* `k1.<key ID>.<expiry in seconds, base 36>.<flags>.<asset>`, where the flags are `o` for original
+* access or nothing, and the asset is its ID or `ext:` and its external ID (last, so it may hold
+* dots). The project is in the URL beside it, so it is signed but not carried.
+*/
+const encodeApiKeyAssetGrantPayload = (keyId, claims) => [
+	"k1",
+	keyId,
+	Math.ceil(claims.expiresAt / 1e3).toString(36),
+	claims.original ? "o" : "",
+	"assetId" in claims.asset ? claims.asset.assetId : `ext:${claims.asset.externalId}`
+].join(".");
+/** A key-signed payload's parts, or undefined when it is not one. */
+const decodeApiKeyAssetGrantPayload = (payload) => {
+	const [version, keyId, expiry, flags, ...rest] = payload.split(".");
+	const asset = rest.join(".");
+	if (version !== "k1" || !keyId || !expiry || flags === void 0) return void 0;
+	if (!/^[0-9A-Za-z_-]+$/.test(keyId) || !/^[0-9a-z]+$/.test(expiry) || !/^o?$/.test(flags)) return void 0;
+	const reference = asset.startsWith("ext:") ? asset.length > 4 ? { externalId: asset.slice(4) } : void 0 : /^asset_[0-9A-Za-z]+$/.test(asset) ? { assetId: asset } : void 0;
+	if (!reference) return void 0;
+	return {
+		keyId,
+		expiresAt: Number.parseInt(expiry, 36) * 1e3,
+		original: flags === "o",
+		asset: reference
+	};
+};
+/** The grant's MAC: HMAC-SHA256 under the key's signing secret, keyed to the project. */
+const apiKeyAssetGrantMac = async (keyHash, projectId, payload) => hexToBytes(await hmacSha256Hex(keyHash, `${MAC_CONTEXT}\n${projectId}\n${payload}`)).subarray(0, 16);
+/**
+* Signs a grant with `apiKey` and returns its token, `sig_` and the payload and MAC,
+* base64url-encoded. The signed asset URL is the CDN's `/assets/<projectId>/<token>`, with each
+* resource a path beneath it.
+*/
+const signAssetGrant = async (claims, apiKey) => {
+	const keyHash = await apiKeySigningSecret(apiKey);
+	const payload = encodeApiKeyAssetGrantPayload(await assetGrantKeyId(keyHash), claims);
+	const payloadBytes = new TextEncoder().encode(payload);
+	const mac = await apiKeyAssetGrantMac(keyHash, claims.projectId, payload);
+	const signed = new Uint8Array(payloadBytes.length + mac.length);
+	signed.set(payloadBytes);
+	signed.set(mac, payloadBytes.length);
+	return `${ASSET_GRANT_TOKEN_PREFIX}${base64UrlEncodeBytes(signed)}`;
+};
+export { ASSET_GRANT_MAC_BYTES, ASSET_GRANT_TOKEN_PREFIX, SIGNED_ASSET_URL_MAX_TTL_SECONDS, apiKeyAssetGrantMac, apiKeySigningSecret, assetGrantKeyId, decodeApiKeyAssetGrantPayload, signAssetGrant };

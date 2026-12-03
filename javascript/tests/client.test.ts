@@ -395,18 +395,6 @@ describe("lastResponse", () => {
     );
     expect(asset.lastResponse.idempotencyKey).toMatch(/.+/);
   });
-
-  test("signAssetUrl keeps the signing response", async () => {
-    const { fetchImpl } = recordingFetch(() =>
-      Response.json(
-        { url: "https://cdn.example/a/rendered", expiresAt: 1 },
-        { headers: { "x-request-id": "req_sign" } },
-      ),
-    );
-    const client = new CalmLensServerClient({ apiKey, projectId, fetch: fetchImpl });
-    const signed = await client.cdn.signAssetUrl({ assetId: "asset_1" });
-    expect(signed.lastResponse.requestId).toBe("req_sign");
-  });
 });
 
 describe("deadlines for large transfers", () => {

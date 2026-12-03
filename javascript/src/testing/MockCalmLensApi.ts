@@ -1,4 +1,3 @@
-import { ASSET_RESOURCE_PATHS } from "../client/CalmLensCdn";
 import { CalmLensError, invalidArgument, SDK_ERROR_CODES } from "../client/CalmLensError";
 import {
   API_ERROR_CODES,
@@ -30,6 +29,15 @@ import {
 } from "../client/CalmLensUtils";
 import type { ProcessingOptions } from "../contract/Asset.js";
 import { validateAssetPayload } from "../contract/AssetPayload.js";
+import {
+  ASSET_GRANT_MAC_BYTES,
+  ASSET_GRANT_TOKEN_PREFIX,
+  apiKeyAssetGrantMac,
+  apiKeySigningSecret,
+  assetGrantKeyId,
+  decodeApiKeyAssetGrantPayload,
+  SIGNED_ASSET_URL_MAX_TTL_SECONDS,
+} from "../contract/AssetUrlSigning.js";
 import type { TypedEvent } from "../contract/Event.js";
 import type { Folder } from "../contract/Folder.js";
 import { type IdPrefix, isId } from "../contract/Ids.js";
@@ -60,6 +68,7 @@ import {
 import type { MockDatabaseStorage, MockImageStorage } from "./MockStorage";
 import { MOCK_URL_EXTENSION_TYPES } from "./MockUrlAssetTypes";
 import {
+  applyMergePatch,
   createPage,
   DEFAULT_PAGE_SIZE,
   filterAssets,
@@ -112,7 +121,6 @@ const MOCK_OPERATIONS = [
   "text.classify",
   "cdn.serve",
   "cdn.getAssetInfo",
-  "cdn.signAssetUrl",
   "events.list",
   "events.retrieveAsset",
   "folders.list",
@@ -151,6 +159,7 @@ const MOCK_OPERATIONS = [
   "uploadPresets.delete",
   "projectSettings.get",
   "projectSettings.update",
+  "projectSettings.patch",
   "metadataFields.list",
   "metadataFields.ensure",
   "metadataFields.delete",
@@ -328,6 +337,11 @@ const MOCK_API_KEY_ACTOR = { type: "api-key", id: MOCK_API_KEY_ID } as const;
 /** The actor of a reviewer's decision through the `decide` test hook. */
 const MOCK_REVIEWER_ACTOR = { type: "user", id: null } as const;
 const AUTOMATED_ACTOR = { type: "automated", id: null } as const;
+/** The history actor of the mock's API key: mock keys have no name. */
+const MOCK_API_KEY_HISTORY_ACTOR = { type: "api-key", id: MOCK_API_KEY_ID, name: null } as const;
+/** The history actor of the `decide` test hook's reviewer. */
+const MOCK_REVIEWER_HISTORY_ACTOR = { type: "user", id: null, name: null } as const;
+type HistoryEntry = Asset["classification"]["moderation"]["history"][number];
 /** An event type's shape (`resource.action`), as the mock checks `types` without the catalog. */
 const EVENT_TYPE_PATTERN = /^[a-z][a-z-]*\.[a-z][a-z-]*$/;
 const MAX_SEARCH_PAGE_SIZE = 20;
@@ -557,35 +571,54 @@ const fail = (
  * A request the API's schema refuses: `validation/invalid-request` with HTTP 400, listing the field
  * and its issue code (such as `validation/too-big`) in `details.issues`.
  */
-/**
- * The mock's grant, the asset segment of a URL `signAssetUrl` signs: `sig_` and the hex of
- * `{assetId}.{1|0}.{expiresAt}`, its asset, original access and expiry. Every SDK's mock writes it
- * the same way. It is readable, not signed, as the mock has no secret to keep.
- */
-const encodeMockGrant = (grant: { assetId: string; original: boolean; expiresAt: number }) =>
-  `sig_${[
-    ...new TextEncoder().encode(`${grant.assetId}.${grant.original ? 1 : 0}.${grant.expiresAt}`),
-  ]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("")}`;
+/** Clocks differ a little between the server that signs and the CDN. */
+const GRANT_CLOCK_SKEW_MS = 60_000;
 
-/** Reads a mock grant, or `undefined` for a segment the mock didn't sign. */
-const decodeMockGrant = (
-  segment: string,
-): { assetId: string; original: boolean; expiresAt: number } | undefined => {
-  const hex = segment.slice("sig_".length);
-  if (!/^(?:[0-9a-f]{2})+$/.test(hex)) return undefined;
-  let text: string;
+const fromBase64UrlBytes = (value: string): Uint8Array | undefined => {
+  if (!/^[0-9A-Za-z_-]*$/.test(value)) return undefined;
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(
-      Uint8Array.from(hex.match(/../g)!, (pair) => Number.parseInt(pair, 16)),
+    const binary = atob(value.replaceAll("-", "+").replaceAll("_", "/"));
+    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Reads a grant `cdn.signAssetUrl` signed with `apiKey` for `projectId`, as the CDN reads one
+ * (CdnSignatureUtils.ts): `undefined` unless it names this key and its MAC matches, or when it
+ * would outlive the longest a URL may last.
+ */
+const readApiKeyGrant = async (
+  segment: string,
+  apiKey: string,
+  projectId: string,
+  now: number,
+): Promise<
+  | { asset: { assetId: string } | { externalId: string }; original: boolean; expiresAt: number }
+  | undefined
+> => {
+  const bytes = fromBase64UrlBytes(segment.slice(ASSET_GRANT_TOKEN_PREFIX.length));
+  if (!bytes || bytes.length <= ASSET_GRANT_MAC_BYTES) return undefined;
+  let payload: string;
+  try {
+    payload = new TextDecoder("utf-8", { fatal: true }).decode(
+      bytes.subarray(0, bytes.length - ASSET_GRANT_MAC_BYTES),
     );
   } catch {
     return undefined;
   }
-  const match = /^(.+)\.([01])\.(\d+)$/s.exec(text);
-  if (!match) return undefined;
-  return { assetId: match[1]!, original: match[2] === "1", expiresAt: Number(match[3]) };
+  const decoded = decodeApiKeyAssetGrantPayload(payload);
+  if (!decoded) return undefined;
+  if (decoded.expiresAt > now + SIGNED_ASSET_URL_MAX_TTL_SECONDS * 1000 + GRANT_CLOCK_SKEW_MS)
+    return undefined;
+  const secret = await apiKeySigningSecret(apiKey);
+  if ((await assetGrantKeyId(secret)) !== decoded.keyId) return undefined;
+  const expected = await apiKeyAssetGrantMac(secret, projectId, payload);
+  const actual = bytes.subarray(bytes.length - ASSET_GRANT_MAC_BYTES);
+  if (expected.length !== actual.length || expected.some((byte, index) => byte !== actual[index]))
+    return undefined;
+  return { asset: decoded.asset, original: decoded.original, expiresAt: decoded.expiresAt };
 };
 
 const invalidField = (code: string, path: string) =>
@@ -803,15 +836,17 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       case "upload-presets":
         return method === "GET" ? ["uploadPresets.list"] : ["uploadPresets.ensure"];
       case "settings":
-        return method === "GET" ? ["projectSettings.get"] : ["projectSettings.update"];
+        return method === "GET"
+          ? ["projectSettings.get"]
+          : method === "PATCH"
+            ? ["projectSettings.patch"]
+            : ["projectSettings.update"];
       case "metadata-fields":
         return method === "GET" ? ["metadataFields.list"] : ["metadataFields.ensure"];
       case "assets/search":
         return ["assets.search"];
       case "assets/batch":
         return ["assets.batch"];
-      case "signed-asset-urls":
-        return ["cdn.signAssetUrl"];
       case "assets":
         if (method === "GET") return ["assets.list"];
         if (query.get("wait") === "false") return ["assets.create"];
@@ -992,7 +1027,6 @@ export class MockCalmLensApi {
   readonly calls: Array<{ call: MockCalmLensCall; operations: MockCalmLensOperation[] }> = [];
   private readonly options: MockCalmLensApiOptions;
   /** The CDN base URL of the client sending the current request, for the URLs it signs. */
-  private cdnBaseUrl = "";
   private readonly lenses = new Map<string, Lens>();
   private readonly eventFeed: TypedEvent[] = [];
   /** The nonces of the signed upload tokens that created an asset: each token uploads one. */
@@ -1001,6 +1035,8 @@ export class MockCalmLensApi {
   private readonly assetEventSequences = new Map<string, number>();
   /** The processing options each asset was uploaded with, which the API keeps but doesn't return. */
   private readonly processingOptions = new Map<string, ProcessingOptions>();
+  /** Each asset's automated decision, the first entry of its history. */
+  private readonly automatedDecisions = new Map<string, HistoryEntry>();
   /** What each open multipart upload was started with, as the API saves it. */
   private readonly openUploads = new Map<string, { queue: boolean; totalSizeInBytes?: number }>();
   private readonly idempotentResults = new Map<
@@ -1169,7 +1205,43 @@ export class MockCalmLensApi {
    * or `publishAssets`.
    */
   private toPublished(asset: Asset): Asset {
-    return { ...structuredClone(asset), sequence: this.eventSequenceOf(asset.id) };
+    return this.withHistory({
+      ...structuredClone(asset),
+      sequence: this.eventSequenceOf(asset.id),
+    });
+  }
+
+  /**
+   * The asset with its history as the API returns it (shared/Asset.ts `getAssetHistory`): the
+   * automated decision first, built from the moderation that made it, then the stored entries, in
+   * time order.
+   */
+  private withHistory(asset: Asset): Asset {
+    const moderated = this.automatedDecisions.get(asset.id);
+    const stored = asset.classification.moderation.history ?? [];
+    if (!moderated) return asset;
+    const history = [moderated, ...stored].sort((left, right) => left.at - right.at);
+    return {
+      ...asset,
+      classification: {
+        ...asset.classification,
+        moderation: { ...asset.classification.moderation, history },
+      },
+    };
+  }
+
+  /** Appends `entries` to a stored asset's history. */
+  private appendHistory(asset: Asset, entries: HistoryEntry[]): Asset {
+    return {
+      ...asset,
+      classification: {
+        ...asset.classification,
+        moderation: {
+          ...asset.classification.moderation,
+          history: [...(asset.classification.moderation.history ?? []), ...entries],
+        },
+      },
+    };
   }
 
   /**
@@ -1177,7 +1249,9 @@ export class MockCalmLensApi {
    * a page's items or a search result's `asset`), its current `sequence`.
    */
   private readonly publishAssets = (_key: string, value: unknown): unknown =>
-    isStoredAsset(value) ? { ...value, sequence: this.eventSequenceOf(value.id) } : value;
+    isStoredAsset(value)
+      ? this.withHistory({ ...value, sequence: this.eventSequenceOf(value.id) })
+      : value;
 
   /** Applies a reviewer's decision to a stored asset (see `MockCalmLensServerClient.decide`). */
   async decide(assetId: string, decision: MockReviewDecision): Promise<Asset> {
@@ -1222,7 +1296,7 @@ export class MockCalmLensApi {
    * and mock API keys have no name, so the event names the reviewer "An API key".
    */
   private async decideAsset(assetId: string, body: Record<string, unknown>): Promise<Asset> {
-    const { decision, note: rawNote } = body;
+    const { decision, note: rawNote, categories: rawCategories } = body;
     if (decision === "purged") {
       if (body.confirmPurge !== true)
         throw invalidField("validation/invalid-value", "confirmPurge");
@@ -1233,6 +1307,17 @@ export class MockCalmLensApi {
     const note = rawNote.trim();
     if (!note) throw invalidField("validation/too-small", "note");
     if (note.length > MAX_DECISION_NOTE_LENGTH) throw invalidField("validation/too-big", "note");
+    if (
+      rawCategories !== undefined &&
+      (!Array.isArray(rawCategories) ||
+        rawCategories.some(
+          (category) => !(CLASSIFICATION_CATEGORIES as readonly unknown[]).includes(category),
+        ))
+    )
+      throw invalidField("validation/invalid-value", "categories");
+    // Like the API (getDecisionCategories), allowing records no categories.
+    const categories =
+      decision === "allowed" ? [] : [...new Set((rawCategories ?? []) as string[])];
     const asset = await this.findOwnAsset(assetId);
     if (asset.upload.status === "uploading" || asset.classification.status === "processing") {
       throw fail(API_ERROR_CODES.ASSET_PROCESSING);
@@ -1241,46 +1326,130 @@ export class MockCalmLensApi {
     if (decision !== "purged" && decision !== "blocked" && status === null) {
       throw fail(API_ERROR_CODES.ASSET_DECISION_NOT_ALLOWED);
     }
+    const waiting = this.pendingReviewOf(asset);
     if (status === decision) {
       // Like the API: agreeing with the decision a queued review waits on settles the review,
-      // leaving the decision as it is.
-      if (!asset.classification.moderation.pendingReview)
-        throw fail(API_ERROR_CODES.ASSET_DECISION_UNCHANGED);
-      asset.classification.moderation.pendingReview = null;
-      return this.databaseStorage.updateAsset(asset);
+      // leaving the decision as it is, recorded in the history and sent as
+      // `asset.review-completed`.
+      if (!waiting) throw fail(API_ERROR_CODES.ASSET_DECISION_UNCHANGED);
+      const settled = this.appendHistory(
+        {
+          ...asset,
+          classification: {
+            ...asset.classification,
+            moderation: { ...asset.classification.moderation, pendingReview: null },
+          },
+        },
+        [
+          {
+            type: "decided",
+            at: this.now(),
+            actor: MOCK_API_KEY_HISTORY_ACTOR,
+            decision,
+            previousDecision: decision,
+            applied: false,
+            note,
+            categories,
+            reviewId: waiting.id,
+            appealId: null,
+          } as HistoryEntry,
+        ],
+      );
+      const stored = await this.databaseStorage.updateAsset(settled);
+      this.pendingReviews.delete(asset.id);
+      this.recordReviewCompleted(stored, waiting.id, {
+        decision: decision as MockReviewDecision,
+        applied: false,
+        note,
+        categories,
+      });
+      return stored;
     }
     if (decision !== "purged" && decision !== "blocked" && status === "purged") {
       throw fail(API_ERROR_CODES.ASSET_CONTENT_PURGED);
     }
-    return this.recordDecision(asset, decision as MockReviewDecision, { note });
+    const stored = await this.recordDecision(asset, decision as MockReviewDecision, {
+      note,
+      categories,
+      reviewId: waiting?.id ?? null,
+    });
+    if (waiting) {
+      this.recordReviewCompleted(stored, waiting.id, {
+        decision: decision as string,
+        applied: true,
+        note,
+        categories,
+      });
+    }
+    return stored;
   }
 
   /**
-   * Sets the reviewer's decision: the moderation status, a manual review and the
-   * `asset.<status>` event (after `asset.content-removed` when purging). Either way the review is
-   * the mock API key's; the test hook records no note, the API's handler records it.
+   * `asset.review-completed`, like the API (ReviewCompletedEvent.ts): the app's own decision
+   * through the API settled a queued review, confirming or changing the asset's decision.
+   */
+  private recordReviewCompleted(
+    asset: Asset,
+    reviewId: string,
+    review: { decision: string; applied: boolean; note: string; categories: string[] },
+  ): void {
+    this.pushEvent({
+      type: "asset.review-completed",
+      severity: "low",
+      assetId: asset.id,
+      actor: MOCK_API_KEY_ACTOR,
+      facts: [
+        assetNameFact(asset),
+        { key: "asset-type", value: asset.type },
+        { key: "review-id", value: reviewId },
+        { key: "decision", value: review.decision },
+        { key: "applied-to-asset", value: review.applied },
+        { key: "reviewer-name", value: API_KEY_REVIEWER_NAME },
+        ...(review.categories.length
+          ? [{ key: "reviewer-categories", value: review.categories }]
+          : []),
+        { key: "note", value: review.note },
+      ],
+    } as MockEventInput);
+  }
+
+  /**
+   * Sets the reviewer's decision: the moderation status, a `decided` history entry (and
+   * `content-removed` when purging) and the `asset.<status>` event (after `asset.content-removed`
+   * when purging). The API's handler decides as the mock API key, with its note and categories;
+   * the test hook decides as a reviewer in the queue, settling the review waiting, with neither.
    */
   private async recordDecision(
     asset: Asset,
     decision: MockReviewDecision,
-    review?: { note: string },
+    review?: { note: string; categories: string[]; reviewId: string | null },
   ): Promise<Asset> {
-    const decided = await this.applyOutcome(asset, decision, "requested");
+    const previousDecision = asset.classification.moderation.decision;
+    let decided = await this.applyOutcome(asset, decision, "requested");
     const now = this.now();
+    const actor = review ? MOCK_API_KEY_HISTORY_ACTOR : MOCK_REVIEWER_HISTORY_ACTOR;
+    const reviewId = review ? review.reviewId : (this.pendingReviewOf(asset)?.id ?? null);
     // Like the API: the human review queue's decision settles its review, and so does the app's own
-    // decision through the API.
+    // decision through the API. A purge's content removal follows the decision.
     decided.classification.moderation.pendingReview = null;
-    decided.classification.moderation.manualReviews = [
-      ...(decided.classification.moderation.manualReviews ?? []),
+    this.pendingReviews.delete(asset.id);
+    decided = this.appendHistory(decided, [
       {
-        id: this.createId("rev"),
+        type: "decided",
+        at: now,
+        actor,
         decision,
-        note: review?.note ?? null,
-        decidedBy: MOCK_API_KEY_ACTOR,
-        reviewedAt: now,
+        previousDecision,
         applied: true,
-      },
-    ];
+        note: review?.note ?? null,
+        categories: review?.categories ?? [],
+        reviewId,
+        appealId: null,
+      } as HistoryEntry,
+      ...(decision === "purged"
+        ? [{ type: "content-removed", at: now, actor, reason: "policy" } as HistoryEntry]
+        : []),
+    ]);
     const stored = await this.databaseStorage.updateAsset(decided);
     if (decision === "purged")
       this.recordLifecycleEvent("asset.content-removed", stored, {
@@ -1302,6 +1471,9 @@ export class MockCalmLensApi {
           url: `https://calmlens.com/go/asset/${stored.id}`,
         },
         ...(review ? [{ key: "reviewer-name", value: API_KEY_REVIEWER_NAME }] : []),
+        ...(review?.categories.length
+          ? [{ key: "reviewer-categories", value: review.categories }]
+          : []),
         { key: "note", value: review?.note ?? null },
       ],
     } as MockEventInput);
@@ -1331,7 +1503,6 @@ export class MockCalmLensApi {
   ): Promise<Response> {
     if (init?.signal?.aborted) throw init.signal.reason;
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    this.cdnBaseUrl = endpoints.cdnBaseUrl;
     const cdn = url.startsWith(`${endpoints.cdnBaseUrl}/`);
     const base = cdn ? endpoints.cdnBaseUrl : endpoints.baseUrl;
     if (!url.startsWith(`${base}/`)) {
@@ -1591,8 +1762,6 @@ export class MockCalmLensApi {
           return [200, await this.searchAssets(request.query)];
         case "POST assets/batch":
           return [202, await this.batch(this.json(request))];
-        case "POST signed-asset-urls":
-          return [200, await this.signAssetUrl(this.json(request))];
         case "GET events":
           return [200, this.listEvents(request.query)];
         case "GET folders":
@@ -1621,6 +1790,8 @@ export class MockCalmLensApi {
           return [200, this.toProjectSettings()];
         case "PUT settings":
           return [200, this.updateProjectSettings(this.json(request))];
+        case "PATCH settings":
+          return [200, this.patchProjectSettings(this.json(request))];
         case "GET metadata-fields":
           return [200, this.toMetadataFields()];
         case "PUT metadata-fields":
@@ -1689,6 +1860,8 @@ export class MockCalmLensApi {
     if (root === "assets" && id !== undefined && rest.length === 0) {
       switch (`${method} ${action ?? ""}`) {
         case "GET ":
+          this.checkDecisionWait(request.query);
+          // The mock decides at once or when a test says so, so a wait has nothing to wait for.
           return [200, await this.findOwnAsset(id)];
         case "PATCH ":
           return [200, await this.updateAsset(id, this.json(request))];
@@ -1865,11 +2038,21 @@ export class MockCalmLensApi {
 
   private updatePolicy(policyId: string, body: Record<string, unknown>): Policy {
     const policy = this.findPolicy(policyId);
-    if (body.settings !== undefined) checkPolicySettings(body.settings);
+    // Like the API, `settings` is a JSON Merge Patch, and the patched settings are checked whole.
+    if (
+      body.settings !== undefined &&
+      (typeof body.settings !== "object" || Array.isArray(body.settings) || body.settings === null)
+    )
+      throw invalidField("validation/invalid-type", "settings");
+    const settings =
+      body.settings === undefined
+        ? undefined
+        : (applyMergePatch(policy.settings, body.settings) as Policy["settings"]);
+    if (settings !== undefined) checkPolicySettings(settings);
     return this.savePolicy(policy, body.revision, {
       ...(typeof body.name === "string" ? { name: body.name.trim() } : {}),
       ...(typeof body.description === "string" ? { description: body.description } : {}),
-      ...(body.settings !== undefined ? { settings: body.settings as Policy["settings"] } : {}),
+      ...(settings !== undefined ? { settings } : {}),
       // Saving a `live` policy pins it.
       followsPreset: false,
     });
@@ -2053,6 +2236,19 @@ export class MockCalmLensApi {
   // ---- Query values ------------------------------------------------------------------------
 
   /** A whole number from the query, or `fallback` when absent; other values fail like zod. */
+  /**
+   * Like the API's query schema (GET_ASSET_QUERY_SCHEMA): `waitFor` is `decision`, and
+   * `waitTimeout` a whole number of seconds from 1 to 30.
+   */
+  private checkDecisionWait(query: URLSearchParams): void {
+    const waitFor = query.get("waitFor");
+    if (waitFor !== null && waitFor !== "decision")
+      throw invalidField("validation/invalid-value", "waitFor");
+    const waitTimeout = this.integer(query, "waitTimeout", 30);
+    if (waitTimeout < 1) throw invalidField("validation/too-small", "waitTimeout");
+    if (waitTimeout > 30) throw invalidField("validation/too-big", "waitTimeout");
+  }
+
   private integer(query: URLSearchParams, name: string, fallback: number): number {
     const raw = query.get(name);
     if (raw === null) return fallback;
@@ -2148,7 +2344,15 @@ export class MockCalmLensApi {
    * recorded with the API key as its actor.
    */
   private async requestReview(assetId: string, body: Record<string, unknown>): Promise<Answer> {
-    const { note: rawNote } = body;
+    const { note: rawNote, reporterId: rawReporterId } = body;
+    if (rawReporterId !== undefined && typeof rawReporterId !== "string")
+      throw invalidField("validation/invalid-type", "reporterId");
+    // Like the API's schema (REPORTER_ID_SCHEMA): trimmed, 1 to 256 characters.
+    const reporterId = rawReporterId?.trim();
+    if (reporterId !== undefined && !reporterId)
+      throw invalidField("validation/too-small", "reporterId");
+    if (reporterId && reporterId.length > 256)
+      throw invalidField("validation/too-big", "reporterId");
     if (rawNote !== undefined && typeof rawNote !== "string") {
       throw invalidField("validation/invalid-type", "note");
     }
@@ -2172,9 +2376,25 @@ export class MockCalmLensApi {
           ? "content-unavailable"
           : undefined;
     if (reason) throw fail(API_ERROR_CODES.ASSET_NOT_REVIEWABLE, { details: { reason } });
-    const waiting = this.pendingReviewOf(asset);
-    if (waiting) return [200, waiting];
     const now = this.now();
+    const reported = (reviewId: string) =>
+      ({
+        type: "reported",
+        at: now,
+        actor: MOCK_API_KEY_HISTORY_ACTOR,
+        reviewId,
+        note: note ?? null,
+        reporterId: reporterId ?? null,
+      }) as Extract<HistoryEntry, { type: "reported" }>;
+    // Like the API, every report is recorded and sent, also one joining a review already waiting.
+    const waiting = this.pendingReviewOf(asset);
+    if (waiting) {
+      const stored = await this.databaseStorage.updateAsset(
+        this.appendHistory(asset, [reported(waiting.id)]),
+      );
+      this.recordReported(stored, reported(waiting.id));
+      return [200, { ...waiting, note: note ?? null }];
+    }
     const review: AssetReviewRequest = {
       id: this.createId("rev"),
       assetId: asset.id,
@@ -2184,16 +2404,33 @@ export class MockCalmLensApi {
       createdAt: now,
     };
     this.pendingReviews.set(asset.id, review);
-    const stored = await this.databaseStorage.updateAsset({
-      ...asset,
-      classification: {
-        ...asset.classification,
-        moderation: {
-          ...asset.classification.moderation,
-          pendingReview: { requestedAt: now, reason: "reported", uncertainCategories: [] },
+    // The report, then the queue entry it caused, at the same time.
+    const stored = await this.databaseStorage.updateAsset(
+      this.appendHistory(
+        {
+          ...asset,
+          classification: {
+            ...asset.classification,
+            moderation: {
+              ...asset.classification.moderation,
+              pendingReview: { requestedAt: now, reason: "reported", uncertainCategories: [] },
+            },
+          },
         },
-      },
-    });
+        [
+          reported(review.id),
+          {
+            type: "review-requested",
+            at: now,
+            actor: MOCK_API_KEY_HISTORY_ACTOR,
+            reviewId: review.id,
+            reason: "reported",
+            uncertainCategories: [],
+          } as HistoryEntry,
+        ],
+      ),
+    );
+    this.recordReported(stored, reported(review.id));
     this.pushEvent({
       type: "asset.review-requested",
       severity: "low",
@@ -2205,10 +2442,26 @@ export class MockCalmLensApi {
         { key: "automated-status", value: decision },
         { key: "review-reason", value: "reported" },
         { key: "uncertain-categories", value: [] },
-        ...(review.note ? [{ key: "note", value: review.note }] : []),
       ],
     } as MockEventInput);
     return [201, review];
+  }
+
+  /** `asset.reported`, like the API (HumanReviewModel.ts `recordReported`). */
+  private recordReported(asset: Asset, entry: Extract<HistoryEntry, { type: "reported" }>): void {
+    this.pushEvent({
+      type: "asset.reported",
+      severity: "low",
+      assetId: asset.id,
+      actor: MOCK_API_KEY_ACTOR,
+      facts: [
+        assetNameFact(asset),
+        { key: "asset-type", value: asset.type },
+        { key: "review-id", value: entry.reviewId },
+        { key: "note", value: entry.note },
+        { key: "reporter-id", value: entry.reporterId },
+      ],
+    } as MockEventInput);
   }
 
   private async listAssets(query: URLSearchParams) {
@@ -2310,71 +2563,6 @@ export class MockCalmLensApi {
     return this.databaseStorage.updateAsset({ ...asset, folderId, updatedAt: this.now() });
   }
 
-  /**
-   * Signs an asset URL like the API (`POST /projects/:projectId/signed-asset-urls`): a grant to one
-   * asset, by ID or external ID, until it expires, ending in the resource it was signed for and
-   * serving the original only when signed for it. The mock's
-   * grant is readable (its asset, original access and expiry), unlike the CDN's, and only the
-   * mock's CDN accepts it.
-   */
-  private async signAssetUrl(body: Record<string, unknown>) {
-    // Like the API's schema, it takes only these fields, and none of them takes null.
-    const fields = ["assetId", "externalId", "expiresIn", "resource"];
-    const unknown = Object.keys(body).find((key) => !fields.includes(key));
-    if (unknown !== undefined) throw invalidField("validation/unknown-field", unknown);
-    for (const key of fields) {
-      if (body[key] === null) throw invalidField("validation/invalid-type", key);
-    }
-    const { assetId, externalId } = body;
-    if ((assetId === undefined) === (externalId === undefined)) {
-      throw new ApiFailure(
-        400,
-        API_ERROR_CODES.INVALID_REQUEST,
-        "Send either assetId or externalId",
-        {
-          issues: [{ path: "", message: "Send either assetId or externalId", code: "custom" }],
-        },
-      );
-    }
-    const expiresIn = body.expiresIn ?? 60 * 15;
-    if (typeof expiresIn !== "number" || !Number.isInteger(expiresIn)) {
-      throw invalidField("validation/invalid-type", "expiresIn");
-    }
-    if (expiresIn < 1) throw invalidField("validation/too-small", "expiresIn");
-    if (expiresIn > 60 * 60 * 24) throw invalidField("validation/too-big", "expiresIn");
-    const { resource } = body;
-    if (
-      resource !== undefined &&
-      (typeof resource !== "string" || !Object.hasOwn(ASSET_RESOURCE_PATHS, resource))
-    ) {
-      throw invalidField("validation/invalid-value", "resource");
-    }
-    let asset: Asset | undefined;
-    if (externalId !== undefined) {
-      asset = (await this.databaseStorage.listAssets(this.projectId)).find(
-        (candidate) => candidate.externalId === externalId,
-      );
-      if (!asset) throw fail(API_ERROR_CODES.ASSET_NOT_FOUND);
-    } else {
-      asset = await this.findOwnAsset(String(assetId));
-    }
-    if (asset.content.safetyHold) throw fail(API_ERROR_CODES.ASSET_HELD);
-    const expiresAt = this.now() + expiresIn * 1000;
-    const grant = encodeMockGrant({
-      assetId: asset.id,
-      original: resource === "original",
-      expiresAt,
-    });
-    const path =
-      resource === undefined
-        ? ""
-        : `/${ASSET_RESOURCE_PATHS[resource as keyof typeof ASSET_RESOURCE_PATHS]}`;
-    return {
-      url: `${this.cdnBaseUrl}/assets/${encodeURIComponent(this.projectId)}/${grant}${path}`,
-      expiresAt,
-    };
-  }
-
   private async retryAsset(assetId: string): Promise<Asset> {
     const asset = await this.findOwnAsset(assetId);
     if (
@@ -2449,8 +2637,16 @@ export class MockCalmLensApi {
       }
     } else {
       const now = this.now();
+      const withEntry = this.appendHistory(asset, [
+        {
+          type: "content-removed",
+          at: now,
+          actor: MOCK_API_KEY_HISTORY_ACTOR,
+          reason: "requested",
+        } as HistoryEntry,
+      ]);
       removed = await this.databaseStorage.updateAsset({
-        ...asset,
+        ...withEntry,
         context: null,
         content: {
           ...asset.content,
@@ -2699,7 +2895,7 @@ export class MockCalmLensApi {
     const keepContent = processingOptions.retainContent === true;
     this.processingOptions.set(id, processingOptions);
     const hasContent = fields.url === undefined || fetched !== undefined;
-    const contextItems = await this.selectContext(fields.context?.items ?? []);
+    const context = await this.selectContext(fields.context?.items ?? []);
     // Fields the API returns as `null` when they are not set.
     const asset: Asset = {
       id,
@@ -2717,7 +2913,7 @@ export class MockCalmLensApi {
       metadata: fields.metadata ?? [],
       authorId: fields.authorId ?? null,
       // Like the API, only the posts CalmLens uses are kept, and only while the content is held.
-      context: contextItems.length ? { items: contextItems } : null,
+      context,
       tags: fields.tags ?? [],
       visibility: fields.visibility ?? "private",
       // Set as the asset leaves the mock (toPublished).
@@ -2759,7 +2955,7 @@ export class MockCalmLensApi {
         testInput: false,
         moderation: {
           decision: null,
-          manualReviews: [],
+          history: [],
           automatedStatus: null,
           policy: null,
           pendingReview: null,
@@ -2797,8 +2993,10 @@ export class MockCalmLensApi {
     if (isOpenUpload) return this.databaseStorage.createAsset(asset);
     if (hasContent) asset.content = { ...asset.content, ...mockRendering(asset, false) };
     const decision = await this.decisionFor(asset, "upload", queue, hasContent ? bytes : null);
-    const stored = await this.databaseStorage.createAsset(
-      decision.status === "pending" ? asset : await this.decided(asset, decision),
+    const stored = await this.recordQueued(
+      await this.databaseStorage.createAsset(
+        decision.status === "pending" ? asset : await this.decided(asset, decision),
+      ),
     );
     this.recordUploaded(asset);
     this.recordProcessingEvents(stored, decision);
@@ -2848,8 +3046,10 @@ export class MockCalmLensApi {
     if (!isFinal) return this.databaseStorage.updateAsset(next);
     const processing = await this.applyOutcome(next, "pending");
     const decision = await this.decisionFor(processing, "upload", queue);
-    const stored = await this.databaseStorage.updateAsset(
-      decision.status === "pending" ? processing : await this.decided(processing, decision),
+    const stored = await this.recordQueued(
+      await this.databaseStorage.updateAsset(
+        decision.status === "pending" ? processing : await this.decided(processing, decision),
+      ),
     );
     this.recordUploaded(processing);
     this.recordProcessingEvents(stored, decision);
@@ -2903,12 +3103,14 @@ export class MockCalmLensApi {
 
   /** An asset's stored content, its parts in order, or `null` once it is removed. */
   /**
-   * Like the API, a reply's context references the project's own assets, each read for its text:
-   * a text asset's own text or the text found in it. Only the references CalmLens uses are kept.
+   * Like the API (ModerationContextResolution.ts), a reply's context references the project's own
+   * assets, each read for its text: a text asset's own text or the text found in it. Only the
+   * references CalmLens uses are kept, with those the project doesn't have listed in
+   * `missingItems`; a post whose content isn't retained is refused.
    */
   private async selectContext(
     items: readonly ModerationContextItem[],
-  ): Promise<ModerationContextItem[]> {
+  ): Promise<{ items: ModerationContextItem[]; missingItems?: ModerationContextItem[] } | null> {
     // Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
     items.forEach((item, index) => {
       if (!isId(item.assetId, "asset"))
@@ -2917,15 +3119,22 @@ export class MockCalmLensApi {
     const posts = await Promise.all(
       items.map(async (item) => {
         const asset = await this.databaseStorage.getAsset(item.assetId);
-        if (!asset || asset.projectId !== this.projectId) {
-          throw fail(API_ERROR_CODES.CONTEXT_ASSET_NOT_FOUND, {
+        if (!asset || asset.projectId !== this.projectId) return { item, text: "", missing: true };
+        if (this.processingOptions.get(asset.id)?.retainContent !== true) {
+          throw fail(API_ERROR_CODES.CONTEXT_CONTENT_NOT_RETAINED, {
             details: { assetId: item.assetId },
           });
         }
-        return { item, text: await this.contextText(asset) };
+        return { item, text: await this.contextText(asset), missing: false };
       }),
     );
-    return selectModerationContextItems(posts, (post) => post.text).map((post) => post.item);
+    const missingItems = posts.filter((post) => post.missing).map((post) => post.item);
+    const selected = selectModerationContextItems(
+      posts.filter((post) => !post.missing),
+      (post) => post.text,
+    ).map((post) => post.item);
+    if (!selected.length && !missingItems.length) return null;
+    return { items: selected, ...(missingItems.length && { missingItems }) };
   }
 
   /** An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone. */
@@ -3113,9 +3322,45 @@ export class MockCalmLensApi {
    */
   private async settle(asset: Asset, decision: MockDecision): Promise<Asset> {
     if (decision.status === "pending") return asset;
-    const stored = await this.databaseStorage.updateAsset(await this.decided(asset, decision));
+    const stored = await this.recordQueued(
+      await this.databaseStorage.updateAsset(await this.decided(asset, decision)),
+    );
     this.recordProcessingEvents(stored, decision);
     return stored;
+  }
+
+  /**
+   * Like HumanReviewModel.ts (recordReviewRequested): a sampled or uncertain decision that just
+   * left the asset waiting for review joins the queue in its history.
+   */
+  private async recordQueued(decided: Asset): Promise<Asset> {
+    const queued = decided.classification.moderation.pendingReview;
+    if (!queued || queued.reason === "reported" || this.pendingReviews.has(decided.id))
+      return decided;
+    // The review joins the queue once the decision is made, as the API queues it.
+    const at = Math.max(queued.requestedAt, decided.classification.completedAt ?? 0);
+    const pending = { ...queued, requestedAt: at };
+    const stored: Asset = {
+      ...decided,
+      classification: {
+        ...decided.classification,
+        moderation: { ...decided.classification.moderation, pendingReview: pending },
+      },
+    };
+    const review = this.pendingReviewOf(stored);
+    if (!review) return decided;
+    return this.databaseStorage.updateAsset(
+      this.appendHistory(stored, [
+        {
+          type: "review-requested",
+          at,
+          actor: { ...AUTOMATED_ACTOR, name: null },
+          reviewId: review.id,
+          reason: pending.reason,
+          uncertainCategories: [...pending.uncertainCategories],
+        } as HistoryEntry,
+      ]),
+    );
   }
 
   /** Asks `moderate` (unless `decision` is given) and settles a processing asset. */
@@ -3169,6 +3414,14 @@ export class MockCalmLensApi {
     const flaggedCategories = decision.report()?.flaggedCategories ?? [];
     // A hash list match can block what the decision allowed.
     const status = asset.classification.moderation.decision ?? decision.status;
+    this.automatedDecisions.set(asset.id, {
+      type: "moderated",
+      at: asset.classification.completedAt ?? this.now(),
+      actor: { ...AUTOMATED_ACTOR, name: null },
+      decision: status,
+      source: asset.classification.moderation.source ?? null,
+      categories: [...flaggedCategories],
+    } as HistoryEntry);
     this.pushEvent({
       ...event,
       type: "asset.classified",
@@ -3439,6 +3692,24 @@ export class MockCalmLensApi {
       (!types.length || types.includes(event.type)) &&
       (assetId === null || event.resource?.id === assetId);
     const cursor = query.get("cursor");
+    const sinceValue = query.get("since");
+    if (sinceValue !== null) {
+      // Like the API: `since` is a time in epoch milliseconds, sent in place of a cursor.
+      const since = this.integer(query, "since", 0);
+      if (since < 0) throw invalidField("validation/too-small", "since");
+      if (cursor) {
+        throw new ApiFailure(400, API_ERROR_CODES.INVALID_REQUEST, "Send either cursor or since", {
+          issues: [{ path: "since", message: "Send either cursor or since", code: "custom" }],
+        });
+      }
+      const start = this.eventFeed.findIndex((event) => event.createdAt >= since);
+      return this.eventsPage(
+        start === -1 ? this.eventFeed.length : start,
+        pageSize,
+        filter,
+        matches,
+      );
+    }
     // The mock's key holds every permission, so no event type is excluded.
     if (!cursor)
       return {
@@ -3452,6 +3723,16 @@ export class MockCalmLensApi {
     if (!Number.isSafeInteger(position) || position > this.eventFeed.length) {
       throw fail(API_ERROR_CODES.INVALID_CURSOR);
     }
+    return this.eventsPage(position, pageSize, filter, matches);
+  }
+
+  /** A page of the feed's matching events from `position`, and the cursor after them. */
+  private eventsPage(
+    position: number,
+    pageSize: number,
+    filter: string,
+    matches: (event: TypedEvent) => boolean,
+  ) {
     const items: TypedEvent[] = [];
     let next = position;
     while (next < this.eventFeed.length && items.length < pageSize) {
@@ -3741,6 +4022,20 @@ export class MockCalmLensApi {
     return this.toProjectSettings();
   }
 
+  /**
+   * Changes the settings `body.settings` sends, as a JSON Merge Patch, keeping the rest: `null`
+   * returns a setting to its default.
+   */
+  private patchProjectSettings(body: Record<string, unknown>): ProjectSettingsResource {
+    const settings = body.settings;
+    if (!settings || typeof settings !== "object" || Array.isArray(settings))
+      throw invalidField("validation/invalid-type", "settings");
+    return this.updateProjectSettings({
+      ...body,
+      settings: applyMergePatch(this.projectSettingsValues, settings),
+    });
+  }
+
   private toMetadataFields(): MetadataFieldsResource {
     return {
       projectId: this.projectId,
@@ -3898,10 +4193,10 @@ export class MockCalmLensApi {
     const assets = await this.databaseStorage.listAssets(this.projectId);
     // Like the CDN (CdnUtils.ts), the asset is `ext:` and its URL-encoded external ID, a grant
     // (`sig_…`) or its ID.
-    let grant: ReturnType<typeof decodeMockGrant>;
+    let grant: Awaited<ReturnType<typeof readApiKeyGrant>>;
     let asset: Asset | undefined;
-    if (assetSegment.startsWith("sig_")) {
-      grant = decodeMockGrant(assetSegment);
+    if (assetSegment.startsWith(ASSET_GRANT_TOKEN_PREFIX)) {
+      grant = await readApiKeyGrant(assetSegment, this.apiKey, projectId, this.now());
       if (!grant) {
         return this.jsonResponse(
           403,
@@ -3916,8 +4211,12 @@ export class MockCalmLensApi {
           url,
         );
       }
-      const grantedId = grant.assetId;
-      asset = assets.find((candidate) => candidate.id === grantedId);
+      const granted = grant.asset;
+      asset = assets.find((candidate) =>
+        "assetId" in granted
+          ? candidate.id === granted.assetId
+          : candidate.externalId === granted.externalId,
+      );
     } else if (assetSegment.startsWith("ext:")) {
       let externalId: string | undefined;
       try {
@@ -3931,6 +4230,23 @@ export class MockCalmLensApi {
       asset = assets.find((candidate) => candidate.id === assetId);
     }
     if (!asset) return notFound();
+    // Like the CDN (assertGrantSignerMayShare), a grant works only while its key may share the
+    // asset's folder.
+    if (
+      grant &&
+      !permits(
+        this.grants,
+        "assets:share",
+        asset.folderId ?? null,
+        await this.databaseStorage.listFolders(this.projectId),
+      )
+    ) {
+      return this.jsonResponse(
+        403,
+        { code: "signed-url/invalid", message: "The signed asset URL's grant is invalid" },
+        url,
+      );
+    }
     if (resource === "original" && grant && !grant.original) {
       return this.jsonResponse(
         403,

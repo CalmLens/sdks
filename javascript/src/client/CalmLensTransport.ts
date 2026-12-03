@@ -338,7 +338,22 @@ export class CalmLensTransport {
    */
   async send(
     request: TransportRequest,
-    { allowHttpErrors = false }: { allowHttpErrors?: boolean } = {},
+    options: { allowHttpErrors?: boolean } = {},
+  ): Promise<{ response: Response; attempt: AttemptSignal }> {
+    try {
+      return await this.sendAttempts(request, options);
+    } catch (error) {
+      // A write's error names the Idempotency-Key it was sent with, so a caller can repeat it
+      // safely, or find out whether it landed, after a timeout or a lost connection.
+      if (request.idempotencyKey && CalmLensError.isCalmLensError(error))
+        Object.assign(error, { idempotencyKey: request.idempotencyKey });
+      throw error;
+    }
+  }
+
+  private async sendAttempts(
+    request: TransportRequest,
+    { allowHttpErrors = false }: { allowHttpErrors?: boolean },
   ): Promise<{ response: Response; attempt: AttemptSignal }> {
     const fetchImpl = request.fetch ?? this.settings.fetch;
     const retryable = this.canRetry(request);

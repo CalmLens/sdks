@@ -1,0 +1,269 @@
+{
+  "tokenPrefix": "sig_",
+  "keyIdContext": "calmlens-asset-grant-key-id:v1:",
+  "macContext": "calmlens-asset-grant-key:v1",
+  "defaultExpiresInSeconds": 900,
+  "maxExpiresInSeconds": 86400,
+  "signing": [
+    {
+      "name": "default lifetime, for the rendered file",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R/rendered",
+        "expiresAt": 1700000900000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44x38..asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "0924c34dc6b5794c8eb6c98d56138f11"
+      }
+    },
+    {
+      "name": "the original, with the longest lifetime",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "resource": "original",
+        "expiresIn": 86400
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NnIyOC5vLmFzc2V0X2U1R20yUms4WHFUM3dMcDlWYk40zbbJ_A2mWyOZZsuA9DVfbQ/original",
+        "expiresAt": 1700086400000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NnIyOC5vLmFzc2V0X2U1R20yUms4WHFUM3dMcDlWYk40zbbJ_A2mWyOZZsuA9DVfbQ",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s46r28.o.asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "cdb6c9fc0da65b239966cb80f4355f6d"
+      }
+    },
+    {
+      "name": "shortest lifetime, signed part-way through a second",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000250,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "expiresIn": 1
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHdlYS4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjRu2S-NswRBCjra0tyTkGcE/rendered",
+        "expiresAt": 1700000002000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHdlYS4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjRu2S-NswRBCjra0tyTkGcE",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44wea..asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "6ed92f8db304410a3adad2dc93906704"
+      }
+    },
+    {
+      "name": "an external ID with dots, slashes and non-ASCII characters",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "externalId": "post.1/ünï ✓",
+        "resource": "preview"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uZXh0OnBvc3QuMS_DvG7DryDinJNPNwYEbEGvH-5DMwIq9uhy/preview",
+        "expiresAt": 1700000900000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uZXh0OnBvc3QuMS_DvG7DryDinJNPNwYEbEGvH-5DMwIq9uhy",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44x38..ext:post.1/ünï ✓",
+        "mac": "4f3706046c41af1fee4333022af6e872"
+      }
+    },
+    {
+      "name": "another project, with a lens, transform and viewer claims appended",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "projectId": "proj_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+        "resource": "preview",
+        "lens": "thumbnail",
+        "transform": {
+          "width": 320,
+          "format": "webp"
+        },
+        "viewerClaims": {
+          "region": "GB",
+          "ageConfirmed": true
+        }
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_7Nc4Wq2Lm8Xt5Rk9Bv3P/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjTcGXRkeLzi36Rg7Anhxc2d/preview/@thumbnail,format=webp,width=320?viewerClaims=%7B%22region%22%3A%22GB%22%2C%22ageConfirmed%22%3Atrue%7D",
+        "expiresAt": 1700000900000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjTcGXRkeLzi36Rg7Anhxc2d",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44x38..asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "dc19746478bce2dfa460ec09e1c5cd9d"
+      }
+    },
+    {
+      "name": "the HLS stream",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "resource": "hls",
+        "expiresIn": 3600
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHo2OC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjTsNDqMdAUeWJ6EjhB8sO8k/hls/index.m3u8",
+        "expiresAt": 1700003600000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHo2OC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjTsNDqMdAUeWJ6EjhB8sO8k",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44z68..asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "ec343a8c74051e589e848e107cb0ef24"
+      }
+    },
+    {
+      "name": "the info",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "resource": "info"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R/info",
+        "expiresAt": 1700000900000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44x38..asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "0924c34dc6b5794c8eb6c98d56138f11"
+      }
+    },
+    {
+      "name": "a transform string on the rendered file",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "transform": "width=640,format=avif"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R/rendered/width=640,format=avif",
+        "expiresAt": 1700000900000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44x38..asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "0924c34dc6b5794c8eb6c98d56138f11"
+      }
+    },
+    {
+      "name": "a key without the clsk_ prefix",
+      "apiKey": "legacy-key-0123456789abcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEuUW5XaVZvQ2U0cGxSLnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjT-UTkweWtV2g9ByfWoTXrT/rendered",
+        "expiresAt": 1700000900000,
+        "token": "sig_azEuUW5XaVZvQ2U0cGxSLnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjT-UTkweWtV2g9ByfWoTXrT",
+        "signingSecret": "c85379d1e2254c96d3c2810c77c1db914b8b7e1efa4837e4d0c3eb746ddc907a",
+        "keyId": "QnWiVoCe4plR",
+        "payload": "k1.QnWiVoCe4plR.s44x38..asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "fe513930796b55da0f41c9f5a84d7ad3"
+      }
+    }
+  ],
+  "rejections": [
+    {
+      "name": "lifetime of 0 seconds",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "expiresIn": 0
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "lifetime over 24 hours",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "expiresIn": 86401
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "fractional lifetime",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "expiresIn": 1.5
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "no asset",
+      "options": {},
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "both an asset ID and an external ID",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "externalId": "post-1"
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "empty asset ID",
+      "options": {
+        "assetId": ""
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "empty external ID",
+      "options": {
+        "externalId": ""
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "unknown resource",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "resource": "content"
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "the original through a lens",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "resource": "original",
+        "lens": "thumbnail"
+      },
+      "error": "sdk/invalid-argument"
+    }
+  ]
+}

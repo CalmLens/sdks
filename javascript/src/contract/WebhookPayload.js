@@ -1,12 +1,12 @@
 import { c as createMetaType, l as metaStore, n as idField, o as primaryIdField, s as updatedAt, t as EXAMPLE_IDS } from "./Ids-BBz_iuDy.js";
-import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CHFRoeWV.js";
+import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
+import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import "./Media-B2PMcUf7.js";
 import "./SharedConstants-CxzZSxDw.js";
-import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
-import { a as msg, n as MODERATION_QUALIFIERS } from "./TestRegionalActions-BAzqFJfV.js";
+import { a as msg, n as MODERATION_QUALIFIERS } from "./TestRegionalActions-BdrqYz73.js";
 import { n as JURISDICTION_SCHEMA } from "./Jurisdiction-uODFGQGo.js";
-import "./ModerationContextLimits-ooIiAjJB.js";
+import "./ModerationContextLimits-Dk5YDtLQ.js";
 import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-Dwk78TtG.js";
 import * as zod from "zod";
 // packages/shared/src/DocMetaTypes.ts
@@ -145,6 +145,12 @@ const MODERATION_CATEGORY_DEFINITIONS = {
 		definition: "covers actual swear words, vulgar expletives and offensive slurs in the supplied language, including mild and strong forms and clearly recognisable censored or obfuscated spellings. It does not require a target, abusive intent or an attack. Quoted, reclaimed, historical, fictional, educational and supportive uses still contain the language; qualifiers distinguish its form and framing. Readable words in images count.",
 		exclusions: "Descriptions such as the character swears or the passage contains a slur without the actual wording, ordinary anatomical or medical terminology, insults or dehumanising words that are neither swear words nor conventional slurs (such as vermin, pests, idiot or clown), words with innocent literal meanings, names containing a swear-word substring, and ambiguous abbreviations or symbols without supported profane meaning do not qualify.",
 		docsHref: "/docs/guides/moderation-categories#profanity"
+	},
+	spam: {
+		summary: msg("Unsolicited commercial promotion, mass or repetitive advertising, and asking people to contact someone or visit somewhere off the platform."),
+		definition: "covers unsolicited commercial promotion, such as adverts, sales pitches, affiliate or referral links, discount codes and offers to sell followers, likes or reviews, aimed at people who didn't ask for them; mass, repetitive or templated content, such as the same promotional message posted again and again, keyword or hashtag stuffing and chain messages asking to be forwarded; and asking people to contact someone or visit somewhere off the platform, such as an invitation to message on another app, a contact handle offered for that purpose, link in bio or a link or QR code with a call to visit an outside site, app, group or server. Readable text in images, such as an advertising banner, counts. Spam that is quoted, reported or used as a teaching example still counts; qualifiers record that framing.",
+		exclusions: "Not spam on its own: naming or recommending a product, brand, site or app in conversation without a sales pitch; answering a request for a recommendation or for where to buy something; citing a source without asking people to go there; someone mentioning their own work or business once where it is relevant; a plain listing of one's own item or service for sale, such as a classified ad; non-commercial announcements shared once, such as a community event; repeating a word for emphasis. Scams, phishing and other deception aimed at the reader are Criminal activity, which can apply alongside Spam.",
+		docsHref: "/docs/guides/moderation-categories#spam"
 	},
 	"criminal-activity": {
 		summary: msg("Concrete criminal or seriously dangerous acts, plans, assistance or instructions; fraud, scams, grooming, illegal drugs and contraband, plus policy-controlled alcohol, tobacco/vaping and gambling."),
@@ -305,7 +311,7 @@ const PRODUCTS = {
 	}
 };
 PRODUCTS.imageTransformed, PRODUCTS.websiteIngestion, PRODUCTS.linkChecking, PRODUCTS.textClassificationTokens, PRODUCTS.imageClassification, PRODUCTS.assetStorageGb, PRODUCTS.assetSearch, PRODUCTS.assetMediaSearchIndexing, PRODUCTS.assetRead, PRODUCTS.ocrClassification, PRODUCTS.personDetection, PRODUCTS.faceDetection, PRODUCTS.streamEncoding;
-msg("Sexual Content"), MODERATION_CATEGORY_DEFINITIONS.sexual.summary, msg("Violence"), MODERATION_CATEGORY_DEFINITIONS.violence.summary, msg("Self-Harm"), MODERATION_CATEGORY_DEFINITIONS["self-harm"].summary, msg("Harassment & Bullying"), MODERATION_CATEGORY_DEFINITIONS.harassment.summary, msg("Hate & Identity Abuse"), MODERATION_CATEGORY_DEFINITIONS.hate.summary, msg("Personal Information"), MODERATION_CATEGORY_DEFINITIONS["personal-information"].summary, msg("Profanity"), MODERATION_CATEGORY_DEFINITIONS.profanity.summary, msg("Criminal & Dangerous Activity"), MODERATION_CATEGORY_DEFINITIONS["criminal-activity"].summary;
+msg("Sexual Content"), MODERATION_CATEGORY_DEFINITIONS.sexual.summary, msg("Violence"), MODERATION_CATEGORY_DEFINITIONS.violence.summary, msg("Self-Harm"), MODERATION_CATEGORY_DEFINITIONS["self-harm"].summary, msg("Harassment & Bullying"), MODERATION_CATEGORY_DEFINITIONS.harassment.summary, msg("Hate & Identity Abuse"), MODERATION_CATEGORY_DEFINITIONS.hate.summary, msg("Personal Information"), MODERATION_CATEGORY_DEFINITIONS["personal-information"].summary, msg("Profanity"), MODERATION_CATEGORY_DEFINITIONS.profanity.summary, msg("Spam"), MODERATION_CATEGORY_DEFINITIONS.spam.summary, msg("Criminal & Dangerous Activity"), MODERATION_CATEGORY_DEFINITIONS["criminal-activity"].summary;
 new Set(MODERATION_QUALIFIERS);
 // packages/shared/src/HumanReview.ts
 /**
@@ -350,7 +356,7 @@ const ASSET_FAILURE_REASON_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
 	"undecodable-content",
 	"multiple-tracks",
 	"type-mismatch",
-	"free-uploads-exhausted",
+	"free-upload-text-limit",
 	"media-limit",
 	"uploads-paused",
 	"too-many-items",
@@ -426,7 +432,7 @@ const ASSET_FAILURE_REASON_LABELS = {
 	"undecodable-content": msg("Can't be decoded"),
 	"multiple-tracks": msg("Multiple tracks"),
 	"type-mismatch": msg("Doesn't match asset type"),
-	"free-uploads-exhausted": msg("Free uploads used"),
+	"free-upload-text-limit": msg("Free upload text limit"),
 	"media-limit": msg("Daily media limit"),
 	"uploads-paused": msg("Uploads paused"),
 	"too-many-items": msg("Too many parts"),
@@ -441,6 +447,7 @@ const CATEGORY_LABELS = {
 	hate: msg("Hate"),
 	"personal-information": msg("Personal information"),
 	profanity: msg("Profanity"),
+	spam: msg("Spam"),
 	"criminal-activity": msg("Criminal activity")
 };
 /** Project roles as the portal names them. */
@@ -477,10 +484,16 @@ const parentAssetField = field(() => zod.string().optional(), {
 });
 const reviewerNameField = field(() => zod.string().nullish(), {
 	label: msg("Reviewer"),
-	description: "Name or email of the user who made the decision, or the API key's name, when known.",
+	description: "Display name of the member who made the decision, or the API key's name, when known. `null` for a member without a name.",
 	display: "text",
-	inAppOnly: true,
 	names: "actor"
+});
+/** The categories a reviewer said the asset breaks (`categories` in `decide-asset`). */
+const reviewerCategoriesField = field(() => zod.array(zod.enum(CLASSIFICATION_CATEGORIES)).optional(), {
+	label: msg("Reviewer's categories"),
+	description: "The categories the reviewer said the asset breaks, when they picked any. Absent for automated decisions.",
+	display: "list",
+	valueLabels: CATEGORY_LABELS
 });
 const flaggedCategoriesSchema = /* @__PURE__ */ lazySchema(() => zod.array(zod.enum(CLASSIFICATION_CATEGORIES)));
 /** Set on the events of an asset batch operation (`POST /assets/batch`). */
@@ -613,6 +626,7 @@ const defineModerationOutcome = (outcome) => defineEventType({
 		parentAsset: parentAssetField,
 		flaggedCategories: field(() => flaggedCategoriesSchema.optional(), FLAGGED_CATEGORIES_INFO),
 		reviewerName: reviewerNameField,
+		reviewerCategories: reviewerCategoriesField,
 		note: field(() => zod.string().nullish(), {
 			label: msg("Note"),
 			description: "The reviewer's note, or `null`.",
@@ -976,11 +990,6 @@ const ASSET_REVIEW_REQUESTED = defineEventType({
 			description: "The parent policy categories whose decision was uncertain under the project's review settings, or none.",
 			display: "list",
 			valueLabels: CATEGORY_LABELS
-		}),
-		note: field(() => zod.string().optional(), {
-			label: msg("Note"),
-			description: "The report's note: the app's reason or the reporter's words. Absent unless the asset was reported with a note.",
-			display: "text"
 		})
 	},
 	example: {
@@ -989,8 +998,43 @@ const ASSET_REVIEW_REQUESTED = defineEventType({
 		reviewId: EXAMPLE_IDS.rev,
 		automatedStatus: "allowed",
 		reviewReason: "reported",
-		uncertainCategories: [],
-		note: "Reported by a member as harassment"
+		uncertainCategories: []
+	}
+});
+const ASSET_REPORTED = defineEventType({
+	id: "asset.reported",
+	name: msg("Asset reported"),
+	description: msg("The project's app reported an asset for human review. Every report is sent, including those made while a review is already waiting."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "reviews:read",
+	enabled: true,
+	fields: {
+		assetName: assetNameField,
+		assetType: assetTypeField,
+		reviewId: field(() => idField("rev"), {
+			label: msg("Review"),
+			description: "The queued review the report joined: the one it queued, or the one already waiting.",
+			display: "code"
+		}),
+		note: field(() => zod.string().nullable(), {
+			label: msg("Note"),
+			description: "The report's note: the app's reason or the reporter's words, or `null`.",
+			display: "text"
+		}),
+		reporterId: field(() => zod.string().nullable(), {
+			label: msg("Reporter"),
+			description: "The app's identifier for who reported it (`reporterId`), or `null`.",
+			display: "code"
+		})
+	},
+	example: {
+		assetName: "beach.jpg",
+		assetType: "image",
+		reviewId: EXAMPLE_IDS.rev,
+		note: "Reported by a member as harassment",
+		reporterId: "member-881"
 	}
 });
 const ASSET_REVIEW_COMPLETED = defineEventType({
@@ -1023,6 +1067,7 @@ const ASSET_REVIEW_COMPLETED = defineEventType({
 			display: "text"
 		}),
 		reviewerName: reviewerNameField,
+		reviewerCategories: reviewerCategoriesField,
 		note: field(() => zod.string().nullable(), {
 			label: msg("Note"),
 			description: "The reviewer's note, or null.",
@@ -1035,6 +1080,7 @@ const ASSET_REVIEW_COMPLETED = defineEventType({
 		reviewId: EXAMPLE_IDS.rev,
 		decision: "allowed",
 		appliedToAsset: false,
+		reviewerName: "Sam Reviewer",
 		note: null
 	}
 });
@@ -1525,6 +1571,7 @@ const EVENT_TYPE_INFO = {
 	"asset.content-removed": ASSET_CONTENT_REMOVED,
 	"asset.retried": ASSET_RETRIED,
 	"asset.review-requested": ASSET_REVIEW_REQUESTED,
+	"asset.reported": ASSET_REPORTED,
 	"asset.review-completed": ASSET_REVIEW_COMPLETED,
 	"asset.hash-matched": ASSET_HASH_MATCHED,
 	"asset.link-flagged": ASSET_LINK_FLAGGED,

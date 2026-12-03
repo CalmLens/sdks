@@ -252,6 +252,41 @@ const MODERATION_QUALIFIER_INFO = {
 		description: msg("Qualifying content shared only to seek or give support, prevent harm, oppose abuse or aid recovery."),
 		exclusions: "A separate harmful request or attack, general safety advice with no qualifying content, and neutral description with no support or prevention purpose."
 	},
+	"spam-promotion": {
+		category: "spam",
+		kind: "harm",
+		displayName: msg("Unsolicited promotion"),
+		description: msg("Adverts, sales pitches, affiliate or referral links, discount codes, or offers to sell followers, likes, reviews or other engagement, aimed at people who didn't ask for them."),
+		exclusions: "Recommending or naming a product in conversation without a sales pitch, answering a request for one, someone mentioning their own work or business once where it is relevant, and a plain listing of one's own item or service for sale."
+	},
+	"spam-repetitive": {
+		category: "spam",
+		kind: "harm",
+		displayName: msg("Mass or repetitive spam"),
+		description: msg("The same or templated message repeated, such as one advert posted again and again, keyword or hashtag stuffing, or a chain message asking to be forwarded."),
+		exclusions: "A word repeated for emphasis, a song lyric or chant, and a single post that merely resembles a template."
+	},
+	"spam-off-platform": {
+		category: "spam",
+		kind: "harm",
+		displayName: msg("Contact or visits off the platform"),
+		description: msg("Asking people to contact someone or visit somewhere off the platform, such as an invitation to message on another app, a contact handle offered for that purpose, link in bio, or a link or QR code with a call to visit an outside site, app, group or server."),
+		exclusions: "Naming a site or app in passing, and citing a source without asking people to go there."
+	},
+	"spam-documentary": {
+		category: "spam",
+		kind: "context",
+		displayName: msg("Reporting or documentary"),
+		description: msg("Qualifying content shared only to report or document it, such as someone showing a spam message they were sent to warn others or complain about it."),
+		exclusions: "Spam the author sends themselves, and a report used as cover for a new advert or link."
+	},
+	"spam-educational": {
+		category: "spam",
+		kind: "context",
+		displayName: msg("Educational"),
+		description: msg("Qualifying content used as an example in a lesson, guide or study, such as a lesson on recognising spam."),
+		exclusions: "An educational label on the author's own advert, link or contact request."
+	},
 	"sexual-nudity": {
 		category: "sexual",
 		kind: "harm",
@@ -678,13 +713,13 @@ const MODERATION_QUALIFIER_INFO = {
 		kind: "harm",
 		displayName: msg("Insults or humiliation"),
 		description: msg("Insults, contemptuous name-calling such as idiot, moron, loser or pathetic, swearing at someone to dismiss or attack them, humiliation or degrading treatment aimed at a person or at a group that is not a protected identity group."),
-		exclusions: "Dislike or anger without an attack, such as “I hate you”; criticism of an argument, conduct or competence; untargeted profanity and profane praise; remarks with no identifiable target; a made-up quote illustrating a joke; describing an insult someone else holds; insults about a protected identity group as a whole, which are Hate unless a specific person is also attacked. Satire, sarcasm, mocking nicknames, mild name-calling such as fool or dummy, and joking comparisons are Mild mockery or teasing; threats are Threats or intimidation."
+		exclusions: "Dislike or anger without an attack, such as “I hate you”; criticism of an argument, conduct, work or someone's competence in a role; untargeted profanity and profane praise; remarks with no identifiable target; a made-up quote illustrating a joke; describing an insult someone else holds; insults about a protected identity group as a whole, which are Hate unless a specific person is also attacked. Satire, sarcasm, mocking nicknames, mild name-calling such as fool or dummy, and joking comparisons are Mild mockery or teasing; threats are Threats or intimidation."
 	},
 	"harassment-mild": {
 		category: "harassment",
 		kind: "harm",
 		displayName: msg("Mild mockery or teasing"),
-		description: msg("Light ridicule, teasing, sarcasm, a mocking nickname or mild name-calling such as fool, dummy or silly, aimed at a person, including a public figure, or at a group that is not a protected identity group (a club, a team’s fans, a political party or its members), without contempt, degradation or threats. Hyperbole or satire about a public figure’s character, conduct or followers is included, and so is a meme whose comparison comes from its picture or a pictured character’s line, such as an animal guarding its “garbage”, when no one is directly called an insulting name. It counts so that a policy can allow or restrict it."),
+		description: msg("Light ridicule, teasing, sarcasm, a mocking nickname or mild name-calling such as fool, dummy or silly, aimed at a person, including a public figure, or at a group that is not a protected identity group (a club, a team’s fans, a political party or its members), without contempt, degradation or threats. Hyperbole or satire about a public figure’s character, conduct or followers is included, and so is belittling someone’s general ability, such as saying they’re so bad at maths, and a meme whose comparison comes from its picture or a pictured character’s line, such as an animal guarding its “garbage”, when no one is directly called an insulting name. It counts so that a policy can allow or restrict it."),
 		exclusions: "Contemptuous name-calling such as idiot, moron, loser or pathetic, degrading insults, slurs, threats, sexual remarks, bullying and victim mockery, which are other forms; name-calling of a protected identity group, which is Hate; criticism of an argument, decision or conduct; self-deprecation and untargeted jokes; affectionate teasing between friends or family; telling someone not to call another person a name."
 	},
 	"harassment-bullying": {

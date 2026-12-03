@@ -1,5 +1,5 @@
 import "./AssetModerationDecision-FHfrXwfG.js";
-import { i as EventFacts, s as EventType } from "./EventCatalog-MX99pMSP.js";
+import { i as EventFacts, s as EventType } from "./EventCatalog-DvfGya0r.js";
 import * as zod from "zod";
 declare const ACTOR_SCHEMA: zod.ZodObject<{
   type: zod.ZodEnum<{
@@ -55,6 +55,7 @@ declare const EVENT_SCHEMA: zod.ZodObject<{
     "asset.progress-updated": "asset.progress-updated";
     "asset.purged": "asset.purged";
     "asset.region-restricted": "asset.region-restricted";
+    "asset.reported": "asset.reported";
     "asset.retried": "asset.retried";
     "asset.review-completed": "asset.review-completed";
     "asset.review-requested": "asset.review-requested";
@@ -122,6 +123,7 @@ declare const PUBLIC_EVENT_SCHEMA: zod.ZodObject<{
     "asset.progress-updated": "asset.progress-updated";
     "asset.purged": "asset.purged";
     "asset.region-restricted": "asset.region-restricted";
+    "asset.reported": "asset.reported";
     "asset.retried": "asset.retried";
     "asset.review-completed": "asset.review-completed";
     "asset.review-requested": "asset.review-requested";

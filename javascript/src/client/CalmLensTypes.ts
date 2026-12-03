@@ -29,6 +29,7 @@ import type {
 } from "../contract/EventCatalog.js";
 import type { HashList, HashListEntry } from "../contract/HashList.js";
 import type { PUBLIC_LENS_SCHEMA } from "../contract/Lens.js";
+import type { MergePatch } from "../contract/MergePatch.js";
 import type { ModerationContext } from "../contract/ModerationContext.js";
 import type { CursorPage } from "../contract/Page.js";
 import type {
@@ -47,6 +48,7 @@ import type {
   EnsureMetadataFieldsBody,
   EnsureUploadPresetInput,
   MetadataFieldsResource,
+  PatchProjectSettingsBody,
   ProjectSettingsResource,
   PutProjectSettingsBody,
   PublicProjectSettings as SharedPublicProjectSettings,
@@ -133,17 +135,27 @@ export type AssetClassification = Omit<
 /** An asset's moderation state. */
 export type AssetModeration = Omit<
   SharedAssetModeration,
-  "decision" | "manualReviews" | "source" | "linkSafety"
+  "decision" | "source" | "linkSafety" | "history"
 > & {
   decision: AssetModerationDecision | null;
   /** What made the decision. */
   source: Exclude<SharedAssetModeration["source"], "link-safety">;
-  manualReviews: Array<
-    Omit<SharedAssetModeration["manualReviews"][number], "decision"> & {
-      decision: AssetModerationDecision;
-    }
-  >;
+  /** What happened to the asset's moderation, oldest first. */
+  history: AssetHistoryEntry[];
 };
+type SharedAssetHistoryEntry = SharedAssetModeration["history"][number];
+/**
+ * One entry of an asset's history (`classification.moderation.history`), oldest first: the
+ * automated decision (`moderated`), each time it joined the review queue (`review-requested`),
+ * each report (`reported`), each reviewer decision (`decided`) and content removals
+ * (`content-removed`).
+ */
+export type AssetHistoryEntry =
+  | Exclude<SharedAssetHistoryEntry, { type: "moderated" }>
+  | (Omit<Extract<SharedAssetHistoryEntry, { type: "moderated" }>, "source"> & {
+      /** What decided it, as `classification.moderation.source`. */
+      source: Exclude<SharedAssetModeration["source"], "link-safety">;
+    });
 /** Whether CalmLens holds an asset's content, and what is known about it. */
 export type AssetContent = Omit<SharedAssetContent, "status" | "removalReason"> & {
   status: AssetContentStatus;
@@ -680,6 +692,14 @@ export type ListEventsOptions = Omit<GetEventsQuery, "types"> & {
 
 export interface RetrieveAssetOptions {
   assetId: string;
+  /**
+   * `decision` holds the response until the asset's classification completes or fails, up to
+   * `waitTimeout`, instead of answering at once. If no decision is made in time, it returns the
+   * asset as it then is, still pending. `assets.waitForDecision` repeats such requests.
+   */
+  waitFor?: "decision";
+  /** How long `waitFor` waits, in seconds, from 1 to 30. Defaults to 30. */
+  waitTimeout?: number;
 }
 
 export interface RetrieveAssetByExternalIdOptions {
@@ -774,8 +794,12 @@ export interface PolicyIdOptions {
 /** Send the policy's current `revision`; a policy changed since is refused. */
 export type UpdatePolicyOptions = Omit<PatchPolicyBody, "settings"> &
   PolicyIdOptions & {
-    /** The complete new settings, defining every category: they replace the policy's settings. */
-    settings?: PolicySettings;
+    /**
+     * The changes to the settings, as a JSON Merge Patch: only the members you send change,
+     * objects merge member by member, arrays (such as a category's `allowances`) are replaced
+     * whole, and `null` removes a member. The patched settings must still define every category.
+     */
+    settings?: MergePatch<PolicySettings>;
   };
 /** Send the policy's `revision` and the pinned `preset.version` you reviewed. */
 export type ResetPolicyOptions = ResetPolicyBody & PolicyIdOptions;
@@ -811,6 +835,18 @@ export type { ProjectSettingsResource };
 export type UpdateProjectSettingsOptions = Omit<PutProjectSettingsBody, "settings"> & {
   /** The complete settings. Settings left out return to their defaults. */
   settings: PutProjectSettingsBody["settings"];
+};
+/**
+ * Send the `revision` you read to refuse settings changed since. Settings left out keep their
+ * values.
+ */
+export type PatchProjectSettingsOptions = Omit<PatchProjectSettingsBody, "settings"> & {
+  /**
+   * The changes, as a JSON Merge Patch: only the settings you send change, objects (such as
+   * `humanReview`) merge member by member, arrays are replaced whole, and `null` returns a setting
+   * to its default.
+   */
+  settings: MergePatch<PutProjectSettingsBody["settings"]>;
 };
 /** Fields to create or replace by ID; other fields are kept. */
 export type EnsureMetadataFieldsOptions = EnsureMetadataFieldsBody;
@@ -974,6 +1010,7 @@ export interface VerifyWebhookSignatureOptions {
 
 export interface ClassifyTextOptions extends Omit<SubmitAssetCommonOptions, "name" | "isFinal"> {
   text: string;
+  /** The asset's name. Defaults to its `externalId`, else `text`. */
   name?: string;
 }
 

@@ -166,15 +166,21 @@ describe("MockCalmLensServerClient assets.decide", () => {
       decision: "blocked",
       note: "  Spam  ",
     });
-    // The review names the API key that decided, never a person's name or email.
-    expect(blocked.classification.moderation.manualReviews).toEqual([
+    // The decision follows the automated one in the history, naming the API key that decided,
+    // never a person's name or email.
+    expect(blocked.classification.moderation.history).toEqual([
+      expect.objectContaining({ type: "moderated", decision: "allowed" }),
       {
-        id: expect.stringMatching(/^rev_/),
+        type: "decided",
+        at: expect.any(Number),
+        actor: { type: "api-key", id: MOCK_API_KEY_ID, name: null },
         decision: "blocked",
-        note: "Spam",
-        decidedBy: { type: "api-key", id: MOCK_API_KEY_ID },
-        reviewedAt: expect.any(Number),
+        previousDecision: "allowed",
         applied: true,
+        note: "Spam",
+        categories: [],
+        reviewId: null,
+        appealId: null,
       },
     ]);
     const [event] = (await client.events.list({ cursor: nextCursor })).items;

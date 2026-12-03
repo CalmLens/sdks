@@ -1,4 +1,4 @@
-import { t as ClassificationTestSignal } from "./TestTriggers-k3-GPPNv.js";
-export declare const MEDIA_TEST_SIGNALS: readonly ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "violence.graphic"];
+import { n as ClassificationTestSignal } from "./TestTriggers-BDK_0fs9.js";
+export declare const MEDIA_TEST_SIGNALS: readonly ["sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "profanity", "spam", "violence.graphic"];
 /** Read this aloud, or render it as large, high-contrast text in a video frame. */
 export declare function generateMediaTestCode(signal: ClassificationTestSignal, testInputKey: string): Promise<string>;

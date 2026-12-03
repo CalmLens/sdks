@@ -40,6 +40,8 @@ import { isAcceptedUploadMimeType, randomUuid, stringifyQuery } from "./CalmLens
 // share. Each client keeps one `CalmLensConnection` privately, so credentials stay hidden.
 
 export const DEFAULT_TIMEOUT_MS = 120_000;
+/** How much longer than a held response's hold an attempt waits for it. */
+export const HOLD_TIMEOUT_MARGIN_MS = 10_000;
 
 /**
  * Where `calmlens/testing` puts its hooks in client options. Not part of the public API:
@@ -678,11 +680,14 @@ export class CalmLensConnection {
       body,
       headers,
       idempotencyKey,
+      holdMs,
     }: {
       query?: Record<string, unknown>;
       body?: unknown;
       headers?: Record<string, string>;
       idempotencyKey?: string;
+      /** How long the API may hold the response on purpose; the attempt's timeout covers it. */
+      holdMs?: number;
     } = {},
   ): Promise<T> {
     const sent = this.callBody(method, body);
@@ -695,7 +700,9 @@ export class CalmLensConnection {
       ),
       body: sent === undefined ? undefined : JSON.stringify(sent),
       idempotencyKey: idempotencyKey ?? this.call.idempotencyKey,
-      timeoutMs: this.timeoutMs,
+      timeoutMs: holdMs
+        ? Math.max(this.timeoutMs, holdMs + HOLD_TIMEOUT_MARGIN_MS)
+        : this.timeoutMs,
       deadline: "body",
     });
   }
@@ -916,6 +923,8 @@ export class CalmLensConnection {
           });
           return retrieve(assetId, read);
         }
+        // The whole upload resumes with its own key, not the part's.
+        Object.assign(error, { idempotencyKey: key });
         throw error;
       }
     }

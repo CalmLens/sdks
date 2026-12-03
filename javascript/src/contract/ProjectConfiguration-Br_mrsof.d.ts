@@ -1,6 +1,6 @@
-import "./Classification-C3pkrGYS.js";
+import "./Classification-DYo7Cytq.js";
 import "./SharedConstants-DDgs09C3.js";
-import "./UploadPreset-CKbrkqP6.js";
+import "./UploadPreset-CD8oDu3d.js";
 import * as zod from "zod";
 declare const PUBLIC_UPLOAD_PRESET_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
@@ -188,6 +188,46 @@ declare const PUT_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
   searchIndexingBudgetUnits: zod.ZodOptional<zod.ZodNumber>;
 }, zod.core.$strict>;
 type PutProjectSettingsBody = zod.input<typeof PUT_PROJECT_SETTINGS_BODY_SCHEMA>;
+declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
+  revision: zod.ZodOptional<zod.ZodNumber>;
+  searchIndexingBudgetUnits: zod.ZodOptional<zod.ZodNumber>;
+  settings: zod.ZodType<{
+    retainContent?: boolean | null | undefined;
+    optOutJurisdictions?: "EU"[] | null | undefined;
+    blockUnmoderatedAssets?: boolean | null | undefined;
+    storeSensitiveMetadata?: boolean | null | undefined;
+    streamingEnabled?: boolean | null | undefined;
+    aiMediaSearchEnabled?: boolean | null | undefined;
+    remoteUrlRule?: {
+      mode?: "allow" | "deny" | null | undefined;
+      domains?: string[] | null | undefined;
+    } | null | undefined;
+    humanReview?: {
+      allowedSamplePercent?: number | null | undefined;
+      restrictedSamplePercent?: number | null | undefined;
+      uncertaintyMarginPercent?: number | null | undefined;
+      reviewMissingEvidence?: boolean | null | undefined;
+    } | null | undefined;
+  }, unknown, zod.core.$ZodTypeInternals<{
+    retainContent?: boolean | null | undefined;
+    optOutJurisdictions?: "EU"[] | null | undefined;
+    blockUnmoderatedAssets?: boolean | null | undefined;
+    storeSensitiveMetadata?: boolean | null | undefined;
+    streamingEnabled?: boolean | null | undefined;
+    aiMediaSearchEnabled?: boolean | null | undefined;
+    remoteUrlRule?: {
+      mode?: "allow" | "deny" | null | undefined;
+      domains?: string[] | null | undefined;
+    } | null | undefined;
+    humanReview?: {
+      allowedSamplePercent?: number | null | undefined;
+      restrictedSamplePercent?: number | null | undefined;
+      uncertaintyMarginPercent?: number | null | undefined;
+      reviewMissingEvidence?: boolean | null | undefined;
+    } | null | undefined;
+  }, unknown>>;
+}, zod.core.$strict>;
+type PatchProjectSettingsBody = zod.input<typeof PATCH_PROJECT_SETTINGS_BODY_SCHEMA>;
 declare const METADATA_FIELDS_RESOURCE_SCHEMA: zod.ZodObject<{
   projectId: zod.ZodString;
   revision: zod.ZodNumber;
@@ -241,4 +281,4 @@ declare const ENSURE_METADATA_FIELDS_BODY_SCHEMA: zod.ZodObject<{
   }, zod.core.$strip>>;
 }, zod.core.$strict>;
 type EnsureMetadataFieldsBody = zod.input<typeof ENSURE_METADATA_FIELDS_BODY_SCHEMA>;
-export { ProjectSettingsResource as a, PUBLIC_UPLOAD_PRESET_SCHEMA as i, EnsureUploadPresetInput as n, PublicProjectSettings as o, MetadataFieldsResource as r, PutProjectSettingsBody as s, EnsureMetadataFieldsBody as t };
+export { PatchProjectSettingsBody as a, PutProjectSettingsBody as c, PUBLIC_UPLOAD_PRESET_SCHEMA as i, EnsureUploadPresetInput as n, ProjectSettingsResource as o, MetadataFieldsResource as r, PublicProjectSettings as s, EnsureMetadataFieldsBody as t };
