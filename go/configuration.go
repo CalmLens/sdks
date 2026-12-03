@@ -360,7 +360,79 @@ type UpdateProjectSettingsOptions struct {
 	Params                    `json:"-"`
 }
 
-// ProjectSettingsService reads and replaces the project's settings.
+// PatchProjectSettingsOptions changes some of the project's settings, leaving the rest as they
+// are. Revision and SearchIndexingBudgetUnits work as in UpdateProjectSettingsOptions.
+type PatchProjectSettingsOptions struct {
+	Revision                  int                  `json:"revision,omitempty"`
+	Settings                  ProjectSettingsPatch `json:"settings"`
+	SearchIndexingBudgetUnits *float64             `json:"searchIndexingBudgetUnits,omitempty"`
+	Params                    `json:"-"`
+}
+
+// ProjectSettingsPatch is a JSON Merge Patch of the project's settings: fields left unset are
+// unchanged, Null returns a setting to its default, and a set list replaces the whole list.
+// HumanReview changes only the fields it sets. See ProjectSettings for what each one does.
+type ProjectSettingsPatch struct {
+	RetainContent          Patch[bool]
+	OptOutJurisdictions    Patch[[]Jurisdiction]
+	BlockUnmoderatedAssets Patch[bool]
+	StoreSensitiveMetadata Patch[bool]
+	StreamingEnabled       Patch[bool]
+	// AIMediaSearchEnabled needs PatchProjectSettingsOptions.SearchIndexingBudgetUnits to turn on.
+	AIMediaSearchEnabled Patch[bool]
+	// RemoteURLRule changes the fields it sets; Null accepts every public domain.
+	RemoteURLRule Patch[RemoteURLRulePatch]
+	HumanReview   Patch[HumanReviewSettingsPatch]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p ProjectSettingsPatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.RetainContent.put(body, "retainContent")
+	p.OptOutJurisdictions.put(body, "optOutJurisdictions")
+	p.BlockUnmoderatedAssets.put(body, "blockUnmoderatedAssets")
+	p.StoreSensitiveMetadata.put(body, "storeSensitiveMetadata")
+	p.StreamingEnabled.put(body, "streamingEnabled")
+	p.AIMediaSearchEnabled.put(body, "aiMediaSearchEnabled")
+	p.RemoteURLRule.put(body, "remoteUrlRule")
+	p.HumanReview.put(body, "humanReview")
+	return json.Marshal(body)
+}
+
+// RemoteURLRulePatch changes some of the remote URL rule. See RemoteURLRule for each field.
+type RemoteURLRulePatch struct {
+	Mode    Patch[RemoteURLRuleMode]
+	Domains Patch[[]string]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p RemoteURLRulePatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.Mode.put(body, "mode")
+	p.Domains.put(body, "domains")
+	return json.Marshal(body)
+}
+
+// HumanReviewSettingsPatch changes some of the human review settings; Null returns one to its
+// default. See HumanReviewSettings for each field.
+type HumanReviewSettingsPatch struct {
+	AllowedSamplePercent     Patch[float64]
+	RestrictedSamplePercent  Patch[float64]
+	UncertaintyMarginPercent Patch[float64]
+	ReviewMissingEvidence    Patch[bool]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p HumanReviewSettingsPatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.AllowedSamplePercent.put(body, "allowedSamplePercent")
+	p.RestrictedSamplePercent.put(body, "restrictedSamplePercent")
+	p.UncertaintyMarginPercent.put(body, "uncertaintyMarginPercent")
+	p.ReviewMissingEvidence.put(body, "reviewMissingEvidence")
+	return json.Marshal(body)
+}
+
+// ProjectSettingsService reads, changes and replaces the project's settings.
 type ProjectSettingsService struct{ c *ServerClient }
 
 // GetProjectSettingsOptions holds the per-call Params of ProjectSettingsService.Get.
@@ -391,6 +463,20 @@ func (s *ProjectSettingsService) Update(ctx context.Context, options UpdateProje
 	}
 	var result ProjectSettingsResource
 	if err := s.c.request(ctx, "PUT", s.c.project("settings"), nil, options, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Patch changes some of the project's settings, leaving the rest as they are. The patched
+// settings are checked whole. Unchanged settings keep their revision.
+func (s *ProjectSettingsService) Patch(ctx context.Context, options PatchProjectSettingsOptions) (*ProjectSettingsResource, error) {
+	ctx, paramsErr := withCall(ctx, "projectSettings.patch", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	var result ProjectSettingsResource
+	if err := s.c.request(ctx, "PATCH", s.c.project("settings"), nil, options, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil

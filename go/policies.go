@@ -169,9 +169,43 @@ type UpdatePolicyOptions struct {
 	Revision    int
 	Name        *string
 	Description *string
-	// Settings replace the policy's settings and must define every category.
-	Settings *PolicySettings
+	// Settings change some of the policy's settings, leaving the rest as they are (a JSON Merge
+	// Patch). The patched settings must still define every category.
+	Settings *PolicySettingsPatch
 	Params   `json:"-"`
+}
+
+// PolicySettingsPatch changes some of a policy's settings: each category in CategorySettings
+// changes only the fields it sets, and categories left out are unchanged.
+type PolicySettingsPatch struct {
+	// CategorySettings changes the categories it lists, each by a CategoryPolicySettingsPatch.
+	// As in JSON Merge Patch, a nil entry or Null removes what it names, which the API refuses
+	// when the settings then lack a category.
+	CategorySettings Patch[map[Category]*CategoryPolicySettingsPatch]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p PolicySettingsPatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.CategorySettings.put(body, "categorySettings")
+	return json.Marshal(body)
+}
+
+// CategoryPolicySettingsPatch changes some of one category's settings. Fields left unset are
+// unchanged; a set list replaces the whole list, so Set([]PolicyRule{}) removes every rule.
+type CategoryPolicySettingsPatch struct {
+	Action       Patch[ModerationAction]
+	Allowances   Patch[[]PolicyRule]
+	Restrictions Patch[[]PolicyRule]
+}
+
+// MarshalJSON encodes only the fields that are set; null removes a field.
+func (p CategoryPolicySettingsPatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.Action.put(body, "action")
+	p.Allowances.put(body, "allowances")
+	p.Restrictions.put(body, "restrictions")
+	return json.Marshal(body)
 }
 
 // ResetPolicyOptions restores a pinned policy or copy to its preset release. Revision is the
@@ -296,10 +330,10 @@ func (s *PoliciesService) Update(ctx context.Context, options UpdatePolicyOption
 		return nil, paramsErr
 	}
 	body := struct {
-		Revision    int             `json:"revision"`
-		Name        *string         `json:"name,omitempty"`
-		Description *string         `json:"description,omitempty"`
-		Settings    *PolicySettings `json:"settings,omitempty"`
+		Revision    int                  `json:"revision"`
+		Name        *string              `json:"name,omitempty"`
+		Description *string              `json:"description,omitempty"`
+		Settings    *PolicySettingsPatch `json:"settings,omitempty"`
 	}{options.Revision, options.Name, options.Description, options.Settings}
 	return s.policyRequest(ctx, "PATCH", options.PolicyID, "", body)
 }

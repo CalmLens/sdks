@@ -103,7 +103,7 @@ func TestAttemptsAndErrorsCarryTheServerTiming(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = c.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "a"}); err != nil {
+	if _, err = c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	timing := attempts[0].ServerTiming
@@ -121,7 +121,7 @@ func TestAttemptsAndErrorsCarryTheServerTiming(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = c.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "missing"})
+	_, err = c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "missing"})
 	apiErr, ok := err.(*Error)
 	if !ok || apiErr.ServerTiming == nil || apiErr.ServerTiming.Total != 12*time.Millisecond || apiErr.ClientOverhead == nil {
 		t.Fatalf("%#v", err)
@@ -138,7 +138,7 @@ func TestAttemptsWithoutAResponseOrHeaderHaveNoServerTiming(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = c.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "a"})
+	_, err = c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a"})
 	apiErr, ok := err.(*Error)
 	if !ok || apiErr.Code != CodeSDKTimeout || apiErr.ServerTiming != nil || apiErr.ClientOverhead != nil || attempts[0].ServerTiming != nil || attempts[0].ClientOverhead != nil {
 		t.Fatalf("%#v %+v", err, attempts)
@@ -148,7 +148,7 @@ func TestAttemptsWithoutAResponseOrHeaderHaveNoServerTiming(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = c.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "a"}); err != nil || attempts[0].Status != 200 || attempts[0].ServerTiming != nil || attempts[0].ClientOverhead != nil {
+	if _, err = c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a"}); err != nil || attempts[0].Status != 200 || attempts[0].ServerTiming != nil || attempts[0].ClientOverhead != nil {
 		t.Fatalf("%v %+v", err, attempts)
 	}
 }

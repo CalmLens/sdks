@@ -825,6 +825,14 @@ fn defaults_match_javascript() {
             json!(calmlens::ENSURE_LENSES_MAX_PER_REQUEST),
         ),
         ("partSizeBytes", json!(calmlens::DEFAULT_PART_SIZE_BYTES)),
+        (
+            "waitForDecisionWaitTimeoutSeconds",
+            json!(calmlens::MAX_RETRIEVE_WAIT_SECONDS),
+        ),
+        (
+            "heldResponseTimeoutMarginMs",
+            ms(calmlens::RETRIEVE_WAIT_TIMEOUT_MARGIN),
+        ),
     ]);
     let cases: BTreeSet<String> = fixture("client-cases")["cases"]
         .as_array()

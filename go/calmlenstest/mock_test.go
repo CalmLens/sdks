@@ -103,8 +103,9 @@ func TestMockLifecycle(t *testing.T) {
 	if string(body) != "hello" || res.StatusCode != 200 {
 		t.Fatal(string(body), res.StatusCode)
 	}
-	signed, err := c.CDN.SignAssetURL(ctx, calmlens.SignAssetURLOptions{AssetID: a.ID, ExpiresIn: 1})
-	if err != nil || signed.ExpiresAt != 1123 {
+	// The grant carries whole seconds, rounded up.
+	signed, err := c.CDN.SignAssetURL(calmlens.SignAssetURLOptions{AssetID: a.ID, ExpiresIn: 1})
+	if err != nil || signed.ExpiresAt != 2000 {
 		t.Fatal(signed, err)
 	}
 }
@@ -166,9 +167,9 @@ func TestUploadPresetAppliesToAMultipartFirstPart(t *testing.T) {
 	}
 }
 
-func TestMockSignedAssetURLExpiresAndHeldAssetsAreNotSigned(t *testing.T) {
+func TestMockSignedAssetURLExpiresAndHeldAssetsAreNotServed(t *testing.T) {
 	now := int64(1000)
-	c, err := NewServerClient(Options{Now: func() int64 { return now }})
+	c, err := NewServerClient(Options{APIKey: CreateMockAPIKey([]Grant{{Actions: []string{"assets:share"}}}), Now: func() int64 { return now }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +180,7 @@ func TestMockSignedAssetURLExpiresAndHeldAssetsAreNotSigned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signed, err := c.CDN.SignAssetURL(ctx, calmlens.SignAssetURLOptions{AssetID: a.ID, ExpiresIn: 60, Resource: calmlens.ResourceOriginal})
+	signed, err := c.CDN.SignAssetURL(calmlens.SignAssetURLOptions{AssetID: a.ID, ExpiresIn: 60, Resource: calmlens.ResourceOriginal})
 	if err != nil || signed.ExpiresAt != 61000 {
 		t.Fatal(signed, err)
 	}
@@ -206,9 +207,59 @@ func TestMockSignedAssetURLExpiresAndHeldAssetsAreNotSigned(t *testing.T) {
 	if status, _, code := fetch(); status != http.StatusForbidden || code != calmlens.CodeSignedURLExpired {
 		t.Fatal("at expiry:", status, code)
 	}
+	now = 1000
 	c.DatabaseStorage.Assets[a.ID]["content"].(calmlens.JSON)["safetyHold"] = calmlens.JSON{"reason": "csam-suspected"}
-	if _, err = c.CDN.SignAssetURL(ctx, calmlens.SignAssetURLOptions{AssetID: a.ID}); calmlens.CodeOf(err) != calmlens.CodeAssetHeld {
-		t.Fatal("signed a held asset:", err)
+	if status, _, code := fetch(); status != http.StatusForbidden || code != "asset/not-available" {
+		t.Fatal("served a held asset:", status, code)
+	}
+}
+
+// The mock's CDN serves only grants its own API key signed for its project, intact; a grant by
+// external ID finds the asset uploaded with it.
+func TestMockCDNChecksTheGrantsKeyAndSignature(t *testing.T) {
+	c, err := NewServerClient(Options{APIKey: CreateMockAPIKey([]Grant{{Actions: []string{"assets:share"}}})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err = c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{Name: "a.png", ExternalID: calmlens.Ptr("post.1"), Visibility: calmlens.VisibilityPrivate,
+		ProcessingOptions: &calmlens.ProcessingOptions{RetainContent: calmlens.Ptr(true)},
+		Content:           &calmlens.Content{Type: "image/png", Bytes: []byte("hello")}}); err != nil {
+		t.Fatal(err)
+	}
+	status := func(u string) (int, calmlens.ErrorCode) {
+		res, err := c.FetchCDN(ctx, u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var failure struct{ Code calmlens.ErrorCode }
+		body, _ := io.ReadAll(res.Body)
+		_ = json.Unmarshal(body, &failure)
+		return res.StatusCode, failure.Code
+	}
+	signed, err := c.CDN.SignAssetURL(calmlens.SignAssetURLOptions{ExternalID: "post.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := status(signed.URL); code != http.StatusOK {
+		t.Fatal("own grant:", code)
+	}
+	other, err := calmlens.NewServerClient(calmlens.Options{APIKey: "sk_other", ProjectID: "project-1", CDNBaseURL: "https://mock.calmlens.invalid/v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := other.CDN.SignAssetURL(calmlens.SignAssetURLOptions{ExternalID: "post.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, code := status(foreign.URL); code != calmlens.CodeSignedURLInvalid {
+		t.Fatal("another key's grant:", code)
+	}
+	tampered := strings.Replace(signed.URL, "/rendered", "", 1)
+	tampered = tampered[:len(tampered)-2] + "AA/rendered"
+	if _, code := status(tampered); code != calmlens.CodeSignedURLInvalid {
+		t.Fatal("tampered grant:", code)
 	}
 }
 func TestMockCapturesRequestsAndAcceptsClientOptions(t *testing.T) {
@@ -225,7 +276,7 @@ func TestMockCapturesRequestsAndAcceptsClientOptions(t *testing.T) {
 	if err != nil || a.Classification.Status != calmlens.ClassificationStatusProcessing || a.Classification.Moderation.Decision != nil || a.Content.Status != calmlens.ContentStatusStored {
 		t.Fatal(a, err)
 	}
-	if _, err = c.Assets.Retrieve(ctx, calmlens.AssetIDOptions{AssetID: a.ID}); err != nil {
+	if _, err = c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: a.ID}); err != nil {
 		t.Fatal(err)
 	}
 	requests := c.Requests()
@@ -286,7 +337,7 @@ func TestMockSimulatesTransportFailures(t *testing.T) {
 	if !errors.As(err, &sdk) || sdk.Code != "sdk/transport-error" || !errors.Is(err, offline) {
 		t.Fatalf("transport failure: %v", err)
 	}
-	_, err = c.Assets.Retrieve(ctx, calmlens.AssetIDOptions{AssetID: "missing"})
+	_, err = c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: "missing"})
 	if !errors.As(err, &sdk) || sdk.Code != "sdk/timeout" || !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("timeout: %v", err)
 	}
@@ -386,7 +437,7 @@ func TestMockReturnsAnInvalidModerateDecisionFromTheRequest(t *testing.T) {
 func TestMockErrorsUseAPIStatusesAndShape(t *testing.T) {
 	c, _ := NewServerClient(Options{})
 	ctx := context.Background()
-	_, err := c.Assets.Retrieve(ctx, calmlens.AssetIDOptions{AssetID: "missing"})
+	_, err := c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: "missing"})
 	var apiErr *calmlens.Error
 	if !errors.As(err, &apiErr) || apiErr.Status != 404 || apiErr.Code != calmlens.CodeAssetNotFound || apiErr.Details == nil || len(apiErr.Details) != 0 || apiErr.RequestID == "" || !calmlens.IsNotFound(err) {
 		t.Fatalf("%#v", apiErr)
@@ -865,11 +916,14 @@ func TestMockDecideValidatesLikeTheAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The review names the API key that decided, never a person.
-	reviews := purged.Classification.Moderation.ManualReviews
-	if len(reviews) != 1 || reviews[0].Note == nil || *reviews[0].Note != "Illegal" || !reviews[0].Applied ||
-		reviews[0].DecidedBy.Type != calmlens.ReviewActorAPIKey || reviews[0].DecidedBy.ID == nil || *reviews[0].DecidedBy.ID != MockAPIKeyID {
-		t.Fatalf("reviews %+v", reviews)
+	// The decision names the API key that decided, never a person, and the purge removed the
+	// content after it.
+	history := purged.Classification.Moderation.History
+	decided, removed := history[len(history)-2], history[len(history)-1]
+	if decided.Type != calmlens.AssetHistoryDecided || decided.Note == nil || *decided.Note != "Illegal" || !*decided.Applied ||
+		decided.Actor.Type != calmlens.ActorAPIKey || decided.Actor.ID == nil || *decided.Actor.ID != MockAPIKeyID ||
+		removed.Type != calmlens.AssetHistoryContentRemoved || *removed.Reason != "policy" {
+		t.Fatalf("history %+v", history)
 	}
 	refused(calmlens.DecideAssetOptions{Decision: calmlens.ModerationDecisionAllowed, Note: "x"}, calmlens.CodeAssetContentPurged, "")
 	if blocked, err := c.Assets.Decide(ctx, calmlens.DecideAssetOptions{AssetID: asset.ID, Decision: calmlens.ModerationDecisionBlocked, Note: "x"}); err != nil || (blocked.Classification.Moderation.Decision == nil || *blocked.Classification.Moderation.Decision != calmlens.ModerationDecisionBlocked) {
@@ -920,7 +974,6 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 	fileFirst := "--b\r\nContent-Disposition: form-data; name=\"file\"\r\n\r\nhello\r\n--b\r\nContent-Disposition: form-data; name=\"options\"\r\n\r\n{\"name\":\"x\"}\r\n--b--\r\n"
 	jsonHeader := http.Header{"Content-Type": {"application/json"}}
 	assets := "/projects/project-1/assets"
-	signing := "/projects/project-1/signed-asset-urls"
 	cases := []struct {
 		name, method, path, query string
 		header                    http.Header
@@ -939,15 +992,6 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 		{"JSON text with fields in its query", "POST", assets, "wait=true&context=" + url.QueryEscape(`{"items":[]}`), jsonHeader, `{"name":"x","content":{"plainText":"hi","type":"text/plain"}}`, calmlens.CodeUploadOptionsInQuery, map[string]any{"fields": []any{"context"}}},
 		{"update metadata object", "PATCH", "/assets/missing", "", jsonHeader, `{"metadata":{"a":1}}`, calmlens.CodeInvalidRequest, issue("validation/invalid-type", "metadata")},
 		{"update null name", "PATCH", "/assets/missing", "", jsonHeader, `{"name":null}`, calmlens.CodeInvalidRequest, issue("validation/invalid-type", "name")},
-		{"signed URL null externalId", "POST", signing, "", jsonHeader, `{"externalId":null}`, calmlens.CodeInvalidRequest, issue("validation/invalid-type", "externalId")},
-		{"signed URL null expiresIn", "POST", signing, "", jsonHeader, `{"assetId":"missing","expiresIn":null}`, calmlens.CodeInvalidRequest, issue("validation/invalid-type", "expiresIn")},
-		{"signed URL null resource", "POST", signing, "", jsonHeader, `{"assetId":"missing","resource":null}`, calmlens.CodeInvalidRequest, issue("validation/invalid-type", "resource")},
-		{"signed URL original access", "POST", signing, "", jsonHeader, `{"assetId":"missing","original":true}`, calmlens.CodeInvalidRequest, issue("validation/unknown-field", "original")},
-		{"signed URL by ID and external ID", "POST", signing, "", jsonHeader, `{"assetId":"missing","externalId":"post-1"}`, calmlens.CodeInvalidRequest, issue("custom", "")},
-		{"signed URL lifetime of a fraction of a second", "POST", signing, "", jsonHeader, `{"assetId":"missing","expiresIn":1.5}`, calmlens.CodeInvalidRequest, issue("validation/invalid-type", "expiresIn")},
-		{"signed URL lifetime of 0", "POST", signing, "", jsonHeader, `{"assetId":"missing","expiresIn":0}`, calmlens.CodeInvalidRequest, issue("validation/too-small", "expiresIn")},
-		{"signed URL lifetime above 24 hours", "POST", signing, "", jsonHeader, `{"assetId":"missing","expiresIn":86401}`, calmlens.CodeInvalidRequest, issue("validation/too-big", "expiresIn")},
-		{"signed URL unknown resource", "POST", signing, "", jsonHeader, `{"assetId":"missing","resource":"thumbnail"}`, calmlens.CodeInvalidRequest, issue("validation/invalid-value", "resource")},
 		{"raw upload of a refused type", "POST", assets, "contentType=application%2Fzip", upload("content"), form(`{"name":"x"}`), calmlens.CodeUnsupportedUploadType, map[string]any{"mimeType": "application/zip", "source": "calmlens"}},
 		{"first part of a refused type", "POST", assets, "isFinal=true&contentType=application%2Fx-made-up", upload("part"), form(`{"name":"x"}`), calmlens.CodeUnsupportedUploadType, map[string]any{"mimeType": "application/x-made-up", "source": "calmlens"}},
 		{"text of a refused type", "POST", assets, "wait=true", jsonHeader, `{"name":"x","content":{"plainText":"hi","type":"application/x-made-up"}}`, calmlens.CodeUnsupportedUploadType, map[string]any{"mimeType": "application/x-made-up", "source": "calmlens"}},
@@ -1035,7 +1079,7 @@ func TestMockStoresUploadTagsAndKeepsProcessingOptionsOutOfTheAsset(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	retrieved, err := c.Assets.Retrieve(ctx, calmlens.AssetIDOptions{AssetID: site.ID})
+	retrieved, err := c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: site.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1119,7 +1163,7 @@ func TestMockAssetsCarryTheirLatestEventSequence(t *testing.T) {
 	if decision := latest(); err != nil || decided.Sequence != 4 || decision.Type != calmlens.EventAssetBlocked || decision.Resource.Sequence != 4 {
 		t.Fatal(decided, decision, err)
 	}
-	retrieved, err := c.Assets.Retrieve(ctx, calmlens.AssetIDOptions{AssetID: uploaded.ID})
+	retrieved, err := c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: uploaded.ID})
 	if err != nil || retrieved.Sequence != 4 {
 		t.Fatal(retrieved, err)
 	}
@@ -1201,8 +1245,9 @@ func TestMockDuplicateExternalIDNamesTheAssetThatHasIt(t *testing.T) {
 }
 
 // Like the API, the mock reads each referenced post's text from its asset, at most 2,000
-// characters of it, and keeps the most recent references that fit in 2,000 characters; a post
-// whose content is gone adds no text.
+// characters of it, and keeps the most recent 10 references that fit in 8,000 characters; a post
+// whose content is gone adds no text, a reference to an asset the project doesn't have is listed
+// in missingItems, and one to an asset whose content isn't retained is refused.
 func TestMockKeepsTheContextReferencesWhoseTextFits(t *testing.T) {
 	c, err := NewServerClient(Options{})
 	if err != nil {
@@ -1221,39 +1266,66 @@ func TestMockKeepsTheContextReferencesWhoseTextFits(t *testing.T) {
 		}
 		return a.ID
 	}
-	long, medium, overLong, removed := post(1500, true), post(400, true), post(2500, true), post(1500, false)
-	kept := func(ids ...string) []string {
-		t.Helper()
+	reply := func(ids ...string) (*calmlens.Asset, error) {
 		items := make([]calmlens.ModerationContextItem, len(ids))
 		for i, id := range ids {
 			items[i] = calmlens.ModerationContextItem{AssetID: id}
 		}
-		a, err := c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{
+		return c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{
 			Name:              "reply",
 			ProcessingOptions: &calmlens.ProcessingOptions{RetainContent: calmlens.Ptr(true)},
 			Content:           &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("reply")},
 			Context:           &calmlens.ModerationContext{Items: items},
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
+	}
+	ids := func(items []calmlens.ModerationContextItem) []string {
 		got := []string{}
-		for _, item := range a.Context.Items {
+		for _, item := range items {
 			got = append(got, item.AssetID)
 		}
 		return got
 	}
-	if got := kept(medium, long); !slices.Equal(got, []string{medium, long}) {
-		t.Fatalf("both fit, kept %v", got)
+	kept := func(ids_ ...string) []string {
+		t.Helper()
+		a, err := reply(ids_...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids(a.Context.Items)
 	}
-	if got := kept(long, medium, long); !slices.Equal(got, []string{medium, long}) {
-		t.Fatalf("the oldest doesn't fit, kept %v", got)
+	long, short, overLong := post(1600, true), post(10, true), post(2500, true)
+	gone := post(1500, true)
+	if _, err := c.Assets.RemoveContent(ctx, calmlens.AssetIDOptions{AssetID: gone}); err != nil {
+		t.Fatal(err)
 	}
-	if got := kept(long, removed, long); !slices.Equal(got, []string{removed, long}) {
-		t.Fatalf("a removed post adds no text, kept %v", got)
+	if got := kept(short, long, long, long, long, long); !slices.Equal(got, []string{long, long, long, long, long}) {
+		t.Fatalf("the oldest doesn't fit in 8,000 characters, kept %v", got)
 	}
-	if got := kept(overLong, removed); !slices.Equal(got, []string{overLong, removed}) {
+	shorts := slices.Repeat([]string{short}, 12)
+	if got := kept(shorts...); len(got) != 10 {
+		t.Fatalf("kept %d of 12 short posts", len(got))
+	}
+	if got := kept(long, gone, long, long, long, long); !slices.Equal(got, []string{long, gone, long, long, long, long}) {
+		t.Fatalf("a post whose content was removed adds no text, kept %v", got)
+	}
+	if got := kept(short, overLong, overLong, overLong, overLong); !slices.Equal(got, []string{overLong, overLong, overLong, overLong}) {
 		t.Fatalf("an over-long post counts its first 2,000 characters, kept %v", got)
+	}
+	unknown := strings.Replace(long, long[len(long)-4:], "zzzz", 1)
+	a, err := reply(unknown, short)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(ids(a.Context.Items), []string{short}) || !slices.Equal(ids(a.Context.MissingItems), []string{unknown}) {
+		t.Fatalf("an unknown post is listed as missing: %v %v", ids(a.Context.Items), ids(a.Context.MissingItems))
+	}
+	if a, err = reply(unknown); err != nil || len(a.Context.Items) != 0 || !slices.Equal(ids(a.Context.MissingItems), []string{unknown}) {
+		t.Fatalf("only an unknown post: %v %v", a, err)
+	}
+	unretained := post(10, false)
+	var apiErr *calmlens.Error
+	if _, err = reply(short, unretained); !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeContextContentNotRetained || apiErr.Status != 400 || apiErr.Details["assetId"] != unretained {
+		t.Fatalf("a post whose content isn't retained: %v", err)
 	}
 }
 
@@ -1351,7 +1423,7 @@ func TestMockAttemptsAndErrorsHaveNoServerTiming(t *testing.T) {
 	if _, err = c.Text.Classify(ctx, calmlens.ClassifyTextOptions{Text: "hello"}); err != nil {
 		t.Fatal(err)
 	}
-	_, err = c.Assets.Retrieve(ctx, calmlens.AssetIDOptions{AssetID: "asset_missing"})
+	_, err = c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: "asset_missing"})
 	var apiErr *calmlens.Error
 	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusNotFound || apiErr.ServerTiming != nil || apiErr.ClientOverhead != nil {
 		t.Fatalf("%#v", err)
@@ -1363,5 +1435,236 @@ func TestMockAttemptsAndErrorsHaveNoServerTiming(t *testing.T) {
 		if attempt.ServerTiming != nil || attempt.ClientOverhead != nil {
 			t.Fatalf("%+v", attempt)
 		}
+	}
+}
+
+// A settings patch changes only what it sends: humanReview merges member by member, null returns a
+// setting to its default, and the revision is checked as for a full update.
+func TestMockPatchesProjectSettings(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err = c.ProjectSettings.Update(ctx, calmlens.UpdateProjectSettingsOptions{Settings: calmlens.ProjectSettingsInput{
+		RetainContent: calmlens.Ptr(false), HumanReview: &calmlens.HumanReviewSettingsInput{AllowedSamplePercent: calmlens.Ptr(10.0)},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	patched, err := c.ProjectSettings.Patch(ctx, calmlens.PatchProjectSettingsOptions{Revision: 2, Settings: calmlens.ProjectSettingsPatch{
+		StreamingEnabled: calmlens.Set(true),
+		HumanReview:      calmlens.Set(calmlens.HumanReviewSettingsPatch{UncertaintyMarginPercent: calmlens.Set(5.0)}),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := patched.Settings
+	if patched.Revision != 3 || got.RetainContent || !got.StreamingEnabled || got.HumanReview.AllowedSamplePercent != 10 || got.HumanReview.UncertaintyMarginPercent != 5 {
+		t.Fatalf("%+v", patched)
+	}
+	reset, err := c.ProjectSettings.Patch(ctx, calmlens.PatchProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{RetainContent: calmlens.Null[bool]()}})
+	if err != nil || !reset.Settings.RetainContent || !reset.Settings.StreamingEnabled {
+		t.Fatal(reset, err)
+	}
+	if _, err = c.ProjectSettings.Patch(ctx, calmlens.PatchProjectSettingsOptions{Revision: 2, Settings: calmlens.ProjectSettingsPatch{StreamingEnabled: calmlens.Set(false)}}); calmlens.CodeOf(err) != calmlens.CodeProjectSettingsRevisionConflict {
+		t.Fatal(err)
+	}
+}
+
+// A policy update's settings merge into the policy's: one category's action changes and every
+// other category and field stays.
+func TestMockPolicyUpdateMergesSettings(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	policy, err := c.Policies.Create(ctx, calmlens.CreatePolicyOptions{PresetID: calmlens.PolicyPresetKids})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := policy.Settings.CategorySettings
+	updated, err := c.Policies.Update(ctx, calmlens.UpdatePolicyOptions{PolicyID: policy.ID, Revision: policy.Revision, Settings: &calmlens.PolicySettingsPatch{
+		CategorySettings: calmlens.Set(map[calmlens.Category]*calmlens.CategoryPolicySettingsPatch{calmlens.CategoryProfanity: {Action: calmlens.Set(calmlens.ModerationActionAllow)}}),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := updated.Settings.CategorySettings
+	if len(after) != len(before) || after[calmlens.CategoryProfanity].Action != calmlens.ModerationActionAllow ||
+		!sameJSON(after[calmlens.CategoryProfanity].Allowances, before[calmlens.CategoryProfanity].Allowances) ||
+		!sameJSON(after[calmlens.CategoryViolence], before[calmlens.CategoryViolence]) {
+		t.Fatalf("%+v", after)
+	}
+}
+
+// Since reads events from a past time at once, the iterator continues with the cursor alone, and
+// Since with a Cursor is refused.
+func TestMockEventsSince(t *testing.T) {
+	now := int64(1000)
+	c, err := NewServerClient(Options{Now: func() int64 { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	for _, name := range []string{"a.txt", "b.txt", "c.txt"} {
+		now += 1000
+		if _, err = c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{Name: name, Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("hi")}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names := func(options calmlens.ListEventsOptions) []string {
+		var seen []string
+		it := c.Events.ListAll(options)
+		for it.Next(ctx) {
+			if event := it.Event(); event.Type == calmlens.EventAssetAllowed {
+				seen = append(seen, event.Resource.ID)
+			}
+		}
+		if it.Err() != nil {
+			t.Fatal(it.Err())
+		}
+		return seen
+	}
+	all := names(calmlens.ListEventsOptions{Since: calmlens.Ptr(int64(0)), PageSize: 1})
+	recent := names(calmlens.ListEventsOptions{Since: calmlens.Ptr(int64(3000))})
+	if len(all) != 3 || len(recent) != 2 || recent[0] != all[1] {
+		t.Fatal(all, recent)
+	}
+	page, err := c.Events.List(ctx, calmlens.ListEventsOptions{})
+	if err != nil || len(page.Items) != 0 {
+		t.Fatal(page, err)
+	}
+	if _, err = c.Events.List(ctx, calmlens.ListEventsOptions{Cursor: page.NextCursor, Since: calmlens.Ptr(int64(0))}); calmlens.CodeOf(err) != calmlens.CodeInvalidRequest {
+		t.Fatal(err)
+	}
+}
+
+// The history records the automated decision first, every report (with its reporter), the queue
+// entry, and each decision with its categories and the review it settled; asset.reported is sent
+// per report and asset.review-completed when a decision settles the review.
+func TestMockAssetHistory(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	asset, err := c.Assets.Classify(ctx, calmlens.SubmitAssetOptions{Name: "a.txt", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("hi")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := c.Assets.RequestReview(ctx, calmlens.RequestAssetReviewOptions{AssetID: asset.ID, Note: "rude", ReporterID: "member-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Assets.RequestReview(ctx, calmlens.RequestAssetReviewOptions{AssetID: asset.ID, ReporterID: "member-2"}); err != nil {
+		t.Fatal(err)
+	}
+	// Confirming the decision while the review waits is recorded without being applied.
+	confirmed, err := c.Assets.Decide(ctx, calmlens.DecideAssetOptions{AssetID: asset.ID, Decision: calmlens.ModerationDecisionAllowed, Note: "fine"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocked, err := c.Assets.Decide(ctx, calmlens.DecideAssetOptions{AssetID: asset.ID, Decision: calmlens.ModerationDecisionBlocked, Note: "on second look", Categories: []calmlens.Category{calmlens.CategoryHarassment}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if confirmed.Classification.Moderation.PendingReview != nil {
+		t.Fatal("the confirmation left the review waiting")
+	}
+	var kinds []string
+	for _, entry := range blocked.Classification.Moderation.History {
+		kinds = append(kinds, string(entry.Type))
+	}
+	if fmt.Sprint(kinds) != "[moderated reported review-requested reported decided decided]" {
+		t.Fatal(kinds)
+	}
+	h := blocked.Classification.Moderation.History
+	if *h[0].Decision != calmlens.ModerationDecisionAllowed || *h[1].ReporterID != "member-1" || *h[1].Note != "rude" || *h[1].ReviewID != first.ID ||
+		*h[3].ReporterID != "member-2" || h[3].Note != nil || *h[3].ReviewID != first.ID || h[1].Actor.ID == nil || *h[1].Actor.ID != MockAPIKeyID {
+		t.Fatalf("%+v", h)
+	}
+	if *h[4].Applied || *h[4].ReviewID != first.ID || *h[4].PreviousDecision != calmlens.ModerationDecisionAllowed ||
+		!*h[5].Applied || h[5].ReviewID != nil || !sameJSON(h[5].Categories, []calmlens.Category{calmlens.CategoryHarassment}) {
+		t.Fatalf("%+v %+v", h[4], h[5])
+	}
+	counts := map[calmlens.EventType]int{}
+	page, err := c.Events.List(ctx, calmlens.ListEventsOptions{Since: calmlens.Ptr(int64(0)), PageSize: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, event := range page.Items {
+		counts[event.Type]++
+		if event.Type == calmlens.EventAssetBlocked {
+			if fact, _ := event.Facts.Get(calmlens.FactReviewerCategories); !sameJSON(fact.Value, []any{"harassment"}) {
+				t.Fatalf("%+v", event.Facts)
+			}
+		}
+	}
+	if counts[calmlens.EventAssetReported] != 2 || counts[calmlens.EventAssetReviewRequested] != 1 || counts[calmlens.EventAssetReviewCompleted] != 1 {
+		t.Fatal(counts)
+	}
+}
+
+// A browser upload through a preset arrives as CalmLens receives it: the preset's rules apply,
+// a token preset needs a token for it signed with the project's key, the token's external ID is
+// the asset's, and a token uploads one asset; a failed upload leaves it unused.
+func TestMockReceivesPresetUploads(t *testing.T) {
+	now := time.Now().UnixMilli()
+	c, err := NewServerClient(Options{Now: func() int64 { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	limit := int64(10)
+	presets, err := c.UploadPresets.Ensure(ctx, calmlens.EnsureUploadPresetsOptions{UploadPresets: []calmlens.UploadPresetDefinition{
+		{Key: "avatar", Name: "Avatar", Visibility: calmlens.VisibilityPublic, MaxSizeInBytes: &limit, AllowedContentTypes: []string{"image/*"}},
+		{Key: "open", Name: "Open", Access: calmlens.UploadPresetAccessAnyone, DailyUploadLimit: calmlens.Ptr(5)},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	avatar, open := presets.UploadPresets[0].ID, presets.UploadPresets[1].ID
+	code := func(err error) calmlens.ErrorCode {
+		var sdkErr *calmlens.Error
+		if !errors.As(err, &sdkErr) {
+			t.Fatalf("not an SDK error: %v", err)
+		}
+		return sdkErr.Code
+	}
+	token, err := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploadPresetID: avatar, ExternalID: calmlens.Ptr("user-42")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	png := PresetUpload{UploadPresetID: avatar, UploadToken: token.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}
+	if _, err = c.ReceivePresetUpload(ctx, PresetUpload{UploadPresetID: avatar, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenInvalid {
+		t.Fatalf("no token: %v", err)
+	}
+	other, _ := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploadPresetID: open})
+	if _, err = c.ReceivePresetUpload(ctx, PresetUpload{UploadPresetID: avatar, UploadToken: other.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenInvalid {
+		t.Fatalf("another preset's token: %v", err)
+	}
+	tooBig := png
+	tooBig.Bytes = []byte("more than ten bytes")
+	if _, err = c.ReceivePresetUpload(ctx, tooBig); code(err) != calmlens.CodeUploadTooLarge {
+		t.Fatalf("over the preset's limit: %v", err)
+	}
+	asset, err := c.ReceivePresetUpload(ctx, png)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if asset.ExternalID == nil || *asset.ExternalID != "user-42" || asset.Visibility != calmlens.VisibilityPublic || asset.UploadPresetID == nil || *asset.UploadPresetID != avatar {
+		t.Fatalf("uploaded %+v", asset)
+	}
+	if _, err = c.ReceivePresetUpload(ctx, png); code(err) != calmlens.CodeUploadTokenUsed {
+		t.Fatalf("reused token: %v", err)
+	}
+	if _, err = c.ReceivePresetUpload(ctx, PresetUpload{UploadPresetID: open, Name: "a.txt", ContentType: "text/plain", Bytes: []byte("hi")}); err != nil {
+		t.Fatalf("a preset open to anyone needs no token: %v", err)
+	}
+	late, _ := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploadPresetID: avatar})
+	now += 2 * time.Hour.Milliseconds()
+	if _, err = c.ReceivePresetUpload(ctx, PresetUpload{UploadPresetID: avatar, UploadToken: late.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenExpired {
+		t.Fatalf("expired token: %v", err)
 	}
 }

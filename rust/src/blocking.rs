@@ -289,7 +289,7 @@ blocking_methods!(AssetsClient => assets {
     /// See [`crate::AssetsClient::list_timeline`].
     fn list_timeline(options: ListTimeline) -> Result<AssetTimelinePage>;
     /// See [`crate::AssetsClient::retrieve`].
-    fn retrieve(options: AssetId) -> Result<Asset>;
+    fn retrieve(options: RetrieveAsset) -> Result<Asset>;
     /// See [`crate::AssetsClient::retrieve_by_external_id`].
     fn retrieve_by_external_id(options: RetrieveByExternalId) -> Result<Asset>;
     /// See [`crate::AssetsClient::wait_for_decision`]. Blocks until the asset is decided or
@@ -447,6 +447,8 @@ blocking_methods!(ProjectSettingsClient => project_settings {
     fn get() -> Result<ProjectSettingsResource>;
     /// See [`crate::ProjectSettingsClient::update`].
     fn update(options: UpdateProjectSettings) -> Result<ProjectSettingsResource>;
+    /// See [`crate::ProjectSettingsClient::patch`].
+    fn patch(options: PatchProjectSettings) -> Result<ProjectSettingsResource>;
 });
 
 /// Metadata field operations. See [`crate::MetadataFieldsClient`].
@@ -533,7 +535,7 @@ impl CdnClient<'_> {
     }
     /// See [`crate::CdnClient::sign_asset_url`].
     pub fn sign_asset_url(&self, options: SignAssetUrlOptions) -> Result<SignedAssetUrl> {
-        self.0.wait(self.0.client.cdn().sign_asset_url(options))
+        self.0.client.cdn().sign_asset_url(options)
     }
     /// See [`crate::CdnClient::get_asset_info`].
     pub fn get_asset_info(&self, url: &str, options: GetAssetInfoOptions) -> Result<AssetInfo> {

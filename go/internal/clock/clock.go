@@ -15,6 +15,11 @@ var Set func(client any, now func() time.Time, sleep func(context.Context, time.
 // with nonce, returning a *calmlens.SignedUploadToken; the calmlens package installs it.
 var SignUploadToken func(apiKey string, options any, now time.Time, nonce string) (any, error)
 
+// SignAssetURL signs an asset URL (options is a calmlens.SignAssetURLOptions) with apiKey at now,
+// for the client project projectID and CDN cdnBaseURL, returning a *calmlens.SignedAssetURL; the
+// calmlens package installs it.
+var SignAssetURL func(apiKey, cdnBaseURL, projectID string, options any, now time.Time) (any, error)
+
 // DeferUploadChecks makes client leave multipart size checks to the API, so the in-memory API
 // answers them in the API's order; the calmlens package installs it.
 var DeferUploadChecks func(client any)

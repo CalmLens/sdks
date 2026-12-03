@@ -294,6 +294,40 @@ func (m *MockServerClient) updateProjectSettings(body calmlens.JSON) (any, error
 	return m.projectSettings(), nil
 }
 
+// patchProjectSettings applies a JSON Merge Patch to the settings: null returns a setting to its
+// default. Only a real change moves the revision.
+func (m *MockServerClient) patchProjectSettings(body calmlens.JSON) (any, error) {
+	patch, ok := body["settings"].(map[string]any)
+	if !ok {
+		return nil, validation("validation/invalid-type", "settings")
+	}
+	merged, _ := mergePatch(m.config.settings, patch).(map[string]any)
+	return m.updateProjectSettings(calmlens.JSON{"revision": body["revision"], "settings": merged})
+}
+
+// mergePatch applies patch to target as JSON Merge Patch (RFC 7396) does: objects merge member
+// by member, null removes a member and anything else replaces it. Neither is changed.
+func mergePatch(target, patch any) any {
+	members, isObject := patch.(map[string]any)
+	if !isObject {
+		return cloneJSON(patch)
+	}
+	result := map[string]any{}
+	if current, ok := target.(map[string]any); ok {
+		for key, value := range current {
+			result[key] = value
+		}
+	}
+	for key, value := range members {
+		if value == nil {
+			delete(result, key)
+		} else {
+			result[key] = mergePatch(result[key], value)
+		}
+	}
+	return result
+}
+
 // metadataFields is the metadata fields resource.
 func (m *MockServerClient) metadataFields() calmlens.JSON {
 	return calmlens.JSON{"projectId": m.options.ProjectID, "revision": m.config.revision, "fields": m.config.fields}

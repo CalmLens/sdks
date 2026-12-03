@@ -1,0 +1,137 @@
+package calmlenstest
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"sync"
+
+	"calmlens.com/go/calmlens"
+)
+
+// PresetUpload is what a visitor's browser sends to an upload preset
+// (POST /upload-presets/{id}/assets), as the upload widget and CalmLensAppClient send it.
+type PresetUpload struct {
+	// UploadPresetID is the preset the file is uploaded through (required).
+	UploadPresetID string
+	// UploadToken is a token signed with UploadTokens.Sign by the mock's own client, for a preset
+	// whose access is calmlens.UploadPresetAccessToken. A preset open to anyone needs none.
+	UploadToken string
+	// Name is the file's name (required).
+	Name string
+	// ContentType is the file's MIME type, such as "image/png" (required).
+	ContentType string
+	// Bytes are the file's content.
+	Bytes []byte
+	// ExternalID is the asset's external ID. A token signed with an ExternalID sets it instead.
+	ExternalID *string
+	// AuthorID is who wrote the content.
+	AuthorID *string
+}
+
+// presetUploadTokens are the upload tokens' nonces that have uploaded an asset.
+type presetUploadTokens struct {
+	sync.Mutex
+	used map[string]bool
+}
+
+// ReceivePresetUpload simulates a browser upload through an upload preset arriving, so a server
+// that hands out upload tokens and reads the uploads back can be tested without a browser. The
+// preset applies as in CalmLens: its folder, visibility, processing options, file types and size
+// limit. A preset whose access is token needs UploadToken: a token for another preset, or one
+// that is malformed or signed with another key, fails with upload-token/invalid, an expired one
+// with upload-token/expired, and a token that already uploaded an asset with upload-token/used.
+// An upload that fails leaves its token unused. The asset is returned as the project's API
+// returns it.
+func (m *MockServerClient) ReceivePresetUpload(ctx context.Context, upload PresetUpload) (*calmlens.Asset, error) {
+	if upload.UploadPresetID == "" || upload.Name == "" || upload.ContentType == "" {
+		return nil, &calmlens.Error{Code: calmlens.CodeSDKInvalidArgument, Message: "UploadPresetID, Name and ContentType are required"}
+	}
+	var preset calmlens.JSON
+	m.mu.Lock()
+	for _, candidate := range m.config.presets {
+		if candidate["id"] == upload.UploadPresetID {
+			preset = candidate
+		}
+	}
+	m.mu.Unlock()
+	if preset == nil {
+		return nil, mockError(calmlens.CodeUploadPresetNotFound)
+	}
+	externalID, nonce := upload.ExternalID, ""
+	if upload.UploadToken != "" || preset["access"] == string(calmlens.UploadPresetAccessToken) {
+		claims, err := m.readUploadToken(upload.UploadToken, upload.UploadPresetID)
+		if err != nil {
+			return nil, err
+		}
+		if claims.X != "" {
+			externalID = &claims.X
+		}
+		nonce = claims.N
+		m.presetTokens.Lock()
+		used := m.presetTokens.used[nonce]
+		m.presetTokens.Unlock()
+		if used {
+			return nil, mockError(calmlens.CodeUploadTokenUsed)
+		}
+	}
+	asset, err := m.Assets.Create(ctx, calmlens.SubmitAssetOptions{
+		Name: upload.Name, Content: &calmlens.Content{Type: upload.ContentType, Bytes: upload.Bytes},
+		UploadPresetID: &upload.UploadPresetID, ExternalID: externalID, AuthorID: upload.AuthorID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if nonce != "" {
+		m.presetTokens.Lock()
+		if m.presetTokens.used == nil {
+			m.presetTokens.used = map[string]bool{}
+		}
+		m.presetTokens.used[nonce] = true
+		m.presetTokens.Unlock()
+	}
+	return asset, nil
+}
+
+type uploadTokenClaims struct {
+	V int    `json:"v"`
+	U string `json:"u"`
+	K string `json:"k"`
+	E int64  `json:"e"`
+	N string `json:"n"`
+	X string `json:"x"`
+}
+
+// readUploadToken checks a token as the API does: signed with the mock's key, for this preset and
+// not expired.
+func (m *MockServerClient) readUploadToken(token, presetID string) (uploadTokenClaims, error) {
+	var claims uploadTokenClaims
+	body, signature, ok := strings.Cut(strings.TrimPrefix(token, "clut_"), ".")
+	keyHash := sha256.Sum256([]byte(m.options.APIKey))
+	mac := hmac.New(sha256.New, []byte(hex.EncodeToString(keyHash[:])))
+	mac.Write([]byte("calmlens-upload-token:v1:" + body))
+	got, hexErr := hex.DecodeString(signature)
+	data, decodeErr := base64.RawURLEncoding.DecodeString(body)
+	if !strings.HasPrefix(token, "clut_") || !ok || hexErr != nil || decodeErr != nil || !hmac.Equal(got, mac.Sum(nil)) ||
+		json.Unmarshal(data, &claims) != nil || claims.V != 1 || claims.U != presetID || claims.N == "" {
+		return claims, mockError(calmlens.CodeUploadTokenInvalid)
+	}
+	if claims.E <= m.options.Now() {
+		return claims, mockError(calmlens.CodeUploadTokenExpired)
+	}
+	return claims, nil
+}
+
+// mockError is the *calmlens.Error the API returns for code, with its HTTP status.
+func mockError(code calmlens.ErrorCode) error {
+	status, ok := calmlens.PublicErrorStatus(code)
+	if !ok {
+		status = http.StatusBadRequest
+	}
+	return &calmlens.Error{Code: code, Message: string(code), Status: status}
+}

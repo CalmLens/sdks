@@ -264,11 +264,17 @@ func (m *MockServerClient) savePolicy(policy *mockPolicy, revision any, change f
 	return m.policyJSON(policy), nil
 }
 
+// updatePolicy applies settings as a JSON Merge Patch of the policy's, checking the result whole.
 func (m *MockServerClient) updatePolicy(policy *mockPolicy, body calmlens.JSON) (any, error) {
-	if settings, ok := body["settings"]; ok {
+	if patch, ok := body["settings"]; ok {
+		if _, isObject := patch.(map[string]any); !isObject {
+			return nil, validation("validation/invalid-type", "settings")
+		}
+		settings := mergePatch(policy.settings, patch)
 		if err := checkPolicySettings(settings); err != nil {
 			return nil, err
 		}
+		body = calmlens.JSON{"revision": body["revision"], "name": body["name"], "description": body["description"], "settings": settings}
 	}
 	return m.savePolicy(policy, body["revision"], func() {
 		if name, ok := body["name"].(string); ok {

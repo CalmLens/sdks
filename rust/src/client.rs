@@ -14,7 +14,7 @@ use std::{
     collections::HashMap,
     fmt,
     sync::{Arc, Mutex},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 
 /// The production API base URL.
@@ -45,12 +45,19 @@ pub const MAX_PART_SIZE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH: usize = 240;
 /// How long [`AssetsClient::wait_for_decision`] waits by default.
 pub const DEFAULT_DECISION_TIMEOUT: Duration = Duration::from_secs(60);
-/// The wait before [`AssetsClient::wait_for_decision`]'s second check.
+/// The pause before [`AssetsClient::wait_for_decision`]'s next check when the API answered a
+/// check without waiting for the decision.
 pub const DECISION_POLL_FIRST_INTERVAL: Duration = Duration::from_millis(500);
-/// How much longer each wait between decision checks is than the one before.
+/// How much longer each such pause between decision checks is than the one before.
 pub const DECISION_POLL_INTERVAL_FACTOR: f64 = 1.5;
-/// The longest wait between decision checks.
+/// The longest pause between decision checks.
 pub const DECISION_POLL_MAX_INTERVAL: Duration = Duration::from_secs(2);
+/// The longest `wait_timeout` of [`AssetsClient::retrieve`], in seconds: the API holds a
+/// response for its decision at most this long.
+pub const MAX_RETRIEVE_WAIT_SECONDS: u32 = 30;
+/// How much longer than its `wait_timeout` a waiting retrieve's attempt may take, for the API to
+/// answer once the wait is over.
+pub const RETRIEVE_WAIT_TIMEOUT_MARGIN: Duration = Duration::from_secs(10);
 
 /// Configures a [`ServerClient`]. Create it with [`ServerClient::builder`].
 ///
@@ -978,8 +985,26 @@ impl ServerClient {
     }
 
     /// Uploads an asset, reporting its attempts under `operation`: `assets.create`,
-    /// `assets.classify` or `text.classify`.
+    /// `assets.classify` or `text.classify`. A timeout or transport error names the upload's
+    /// `externalId` in its details, so the caller can look up whether it landed.
     async fn submit(
+        &self,
+        options: SubmitAsset,
+        wait: bool,
+        operation: &'static str,
+    ) -> Result<Asset> {
+        let external_id = options.external_id.clone();
+        self.submit_upload(options, wait, operation)
+            .await
+            .map_err(|error| match external_id {
+                Some(external_id) if !external_id.is_empty() => {
+                    crate::transport::with_write_detail(error, "externalId", external_id, false)
+                }
+                _ => error,
+            })
+    }
+
+    async fn submit_upload(
         &self,
         options: SubmitAsset,
         wait: bool,
@@ -1398,9 +1423,17 @@ impl ServerClient {
                     }
                     if is_final && *error.code() == ErrorCode::UploadNotOpen {
                         // The final part completed the upload, but its response was lost.
-                        return AssetsClient(self).retrieve(AssetId::new(asset.id)).await;
+                        return AssetsClient(self)
+                            .retrieve(RetrieveAsset::new(asset.id))
+                            .await;
                     }
-                    return Err(error);
+                    // The whole upload resumes with its own key, not the part's.
+                    return Err(crate::transport::with_write_detail(
+                        error,
+                        "idempotencyKey",
+                        key.clone(),
+                        true,
+                    ));
                 }
             }
         }
@@ -1448,6 +1481,7 @@ impl ServerClient {
             query.push("types", types.join(","));
         }
         query.opt("assetId", options.asset_id.as_ref());
+        query.opt("since", options.since);
         self.call(self.prepare_for(
             "events.list",
             Method::GET,
@@ -1838,15 +1872,40 @@ impl AssetsClient<'_> {
             },
         )
     }
-    /// Retrieves an asset's current state.
-    pub async fn retrieve(&self, options: AssetId) -> Result<Asset> {
+    /// Retrieves an asset's current state. With `wait_for` [`AssetWaitFor::Decision`] the API
+    /// holds the response until the asset's classification completes or fails, or until
+    /// `wait_timeout` seconds (1 to [`MAX_RETRIEVE_WAIT_SECONDS`], 30 by default) have passed,
+    /// when it returns the asset as it then is, still pending. Each attempt's timeout is then
+    /// at least the wait plus [`RETRIEVE_WAIT_TIMEOUT_MARGIN`], so the client doesn't give up
+    /// before the API answers.
+    pub async fn retrieve(&self, options: RetrieveAsset) -> Result<Asset> {
         let path = format!("/assets/{}", id(&options.asset_id)?);
-        let query = Query::default();
-        self.0
-            .call(
-                self.0
-                    .prepare_for("assets.retrieve", Method::GET, &path, &query.0)?,
-            )
+        if options
+            .wait_timeout
+            .is_some_and(|seconds| !(1..=MAX_RETRIEVE_WAIT_SECONDS).contains(&seconds))
+        {
+            return Err(invalid_argument(format!(
+                "wait_timeout must be a whole number of seconds from 1 to {MAX_RETRIEVE_WAIT_SECONDS}"
+            )));
+        }
+        let mut query = Query::default();
+        query.opt("waitFor", options.wait_for.as_ref());
+        query.opt("waitTimeout", options.wait_timeout);
+        let mut client = self.0.clone();
+        if options.wait_for.is_some() {
+            let wait = Duration::from_secs(
+                options
+                    .wait_timeout
+                    .unwrap_or(MAX_RETRIEVE_WAIT_SECONDS)
+                    .into(),
+            );
+            let needed = wait + RETRIEVE_WAIT_TIMEOUT_MARGIN;
+            if client.timeout.unwrap_or(client.inner.config.timeout) < needed {
+                client.timeout = Some(needed);
+            }
+        }
+        client
+            .call(client.prepare_for("assets.retrieve", Method::GET, &path, &query.0)?)
             .await
     }
     /// Retrieves the project's asset that has this `external_id`, such as the one an
@@ -1867,16 +1926,19 @@ impl AssetsClient<'_> {
     /// Retrieves the asset until it is settled ([`Asset::is_decided`]: classification status
     /// `completed`, with its decision in `classification.moderation.decision`, or `failed`) and
     /// returns it. A `queued` or `processing` asset is still waiting, even when a reviewer has
-    /// already decided it. It checks again after 0.5 seconds, waiting 1.5 times longer each time
-    /// up to 2 seconds, and fails with `sdk/timeout` and details
+    /// already decided it. Each check is a [`retrieve`](Self::retrieve) that waits on the API
+    /// for the decision (`wait_for` [`AssetWaitFor::Decision`]) for the time left, at most
+    /// [`MAX_RETRIEVE_WAIT_SECONDS`] at a time, so the decision arrives as soon as it is made. A
+    /// check the API answers before its wait is over without a decision is followed by a pause:
+    /// 0.5 seconds, 1.5 times longer each time up to 2 seconds. A zero `options.timeout` checks
+    /// once, without waiting. It fails with `sdk/timeout` and details
     /// `{assetId, classificationStatus, moderationDecision}` when `options.timeout` (60 seconds by
     /// default) passes before it is settled, or at once when the next check would start after the
     /// handle's [`RequestOptions::deadline`]. Drop the future to stop waiting. Webhooks report
-    /// decisions without polling.
+    /// decisions without a request held open.
     pub async fn wait_for_decision(&self, options: WaitForDecision) -> Result<Asset> {
         let timeout = options.timeout.unwrap_or(DEFAULT_DECISION_TIMEOUT);
         let options_asset_id = options.asset_id;
-        let asset_id = AssetId::new(options_asset_id.clone());
         // Every check is a retrieve within this call's deadline.
         let client = self.0.for_call()?;
         let assets = AssetsClient(&client);
@@ -1885,24 +1947,47 @@ impl AssetsClient<'_> {
         let deadline = transport.now().checked_add(timeout);
         let mut delay = DECISION_POLL_FIRST_INTERVAL;
         let mut details = serde_json::Map::new();
-        details.insert("assetId".into(), options_asset_id.into());
+        details.insert("assetId".into(), options_asset_id.clone().into());
         details.insert("classificationStatus".into(), serde_json::Value::Null);
         details.insert("moderationDecision".into(), serde_json::Value::Null);
         let remaining =
             || deadline.map(|deadline| deadline.saturating_duration_since(transport.now()));
         loop {
-            let request = assets.retrieve(asset_id.clone());
-            let result = match remaining() {
-                Some(Duration::ZERO) if !timeout.is_zero() => break,
-                Some(left) if !timeout.is_zero() => match tokio::time::timeout(left, request).await
-                {
-                    Ok(result) => result,
-                    Err(_) => break,
-                },
+            let left = remaining();
+            if !timeout.is_zero() && left == Some(Duration::ZERO) {
+                break;
+            }
+            // Wait on the API for no longer than this call, and the handle's deadline, have left.
+            let call_left = client
+                .deadline_at
+                .map(|deadline_at| deadline_at.saturating_duration_since(transport.now()));
+            let mut retrieve = RetrieveAsset::new(options_asset_id.clone());
+            let wait = [left, call_left]
+                .into_iter()
+                .flatten()
+                .min()
+                .unwrap_or(Duration::from_secs(MAX_RETRIEVE_WAIT_SECONDS.into()));
+            // The whole seconds left, up to the API's limit; with less than a second left, a plain
+            // retrieve.
+            let seconds = wait.as_secs().min(MAX_RETRIEVE_WAIT_SECONDS.into()) as u32;
+            if !timeout.is_zero() && seconds >= 1 {
+                retrieve = retrieve
+                    .wait_for(AssetWaitFor::Decision)
+                    .wait_timeout(seconds);
+            }
+            let started = transport.now();
+            let request = assets.retrieve(retrieve.clone());
+            let result = match left {
+                Some(left) if !timeout.is_zero() => {
+                    match tokio::time::timeout(left, request).await {
+                        Ok(result) => result,
+                        Err(_) => break,
+                    }
+                }
                 _ => request.await,
             };
-            let remaining = remaining();
-            if !timeout.is_zero() && remaining == Some(Duration::ZERO) {
+            let left = remaining();
+            if !timeout.is_zero() && left == Some(Duration::ZERO) {
                 break;
             }
             let asset = result?;
@@ -1917,21 +2002,32 @@ impl AssetsClient<'_> {
                 "moderationDecision".into(),
                 serde_json::json!(asset.classification.moderation.decision),
             );
-            if remaining == Some(Duration::ZERO) {
+            if left == Some(Duration::ZERO) {
                 break;
             }
-            let wait = remaining.map_or(delay, |remaining| remaining.min(delay));
+            // A check that held for its whole wait goes again at once; one answered sooner
+            // pauses first, so a proxy or mock that doesn't wait isn't asked in a tight loop.
+            let waited = retrieve.wait_timeout.is_some_and(|seconds| {
+                transport.now() - started >= Duration::from_secs(seconds.into())
+            });
+            let pause = if waited {
+                Duration::ZERO
+            } else {
+                left.map_or(delay, |left| left.min(delay))
+            };
             // The next check must start before the call's deadline, too.
             if client
                 .deadline_at
-                .is_some_and(|deadline_at| transport.now() + wait >= deadline_at)
+                .is_some_and(|deadline_at| transport.now() + pause >= deadline_at)
             {
                 break;
             }
-            transport.sleep(wait).await;
-            delay = delay
-                .mul_f64(DECISION_POLL_INTERVAL_FACTOR)
-                .min(DECISION_POLL_MAX_INTERVAL);
+            if !pause.is_zero() {
+                transport.sleep(pause).await;
+                delay = delay
+                    .mul_f64(DECISION_POLL_INTERVAL_FACTOR)
+                    .min(DECISION_POLL_MAX_INTERVAL);
+            }
         }
         Err(Error::new(
             ErrorCode::Timeout,
@@ -1958,11 +2054,15 @@ impl AssetsClient<'_> {
             )
             .await
     }
-    /// Records a reviewer's decision, replacing the policy's: the asset's moderation status
-    /// becomes `options.decision`, the note joins its review history and the matching
-    /// `asset.<status>` event is sent, with the API key as its `actor`. An asset still pending
-    /// moderation can only be blocked or purged. Purging needs `confirm_purge` and the
-    /// `assets:delete` permission, and permanently deletes the stored content.
+    /// Records a reviewer's decision, replacing the policy's: the asset's moderation decision
+    /// becomes `options.decision`, the decision, note and `categories` join its
+    /// [`history`](crate::models::AssetModeration::history) and the matching `asset.<status>`
+    /// event is sent, with the API key as its `actor`. It also settles a review the asset is
+    /// waiting for, sending `asset.review-completed`; a decision matching the current status then
+    /// settles the review and is recorded without changing the decision, and with no review
+    /// waiting it fails with `asset/decision-unchanged`. An asset still pending moderation can
+    /// only be blocked or purged. Purging needs `confirm_purge` and the `assets:delete`
+    /// permission, and permanently deletes the stored content.
     pub async fn decide(&self, options: DecideAsset) -> Result<Asset> {
         let path = format!("/assets/{}/decision", id(&options.asset_id)?);
         let request = self
@@ -1972,10 +2072,12 @@ impl AssetsClient<'_> {
         self.0.call(request).await
     }
     /// Sends an asset to the project's human review queue, such as when one of your app's users
-    /// reports it, with an optional note reviewers see. It doesn't change how the asset is
-    /// delivered: a reviewer's decision does. Returns the review: a new one (HTTP 201, reason
-    /// `reported`, sending `asset.review-requested`), or the one already waiting for the asset
-    /// (HTTP 200), unchanged; [`AssetReviewRequest::last_response`] has the status. Fails with
+    /// reports it, with an optional note reviewers see and your `reporter_id` for who reported
+    /// it. It doesn't change how the asset is delivered: a reviewer's decision does. Every report
+    /// joins the asset's [`history`](crate::models::AssetModeration::history) and sends
+    /// `asset.reported`. Returns the review: a new one (HTTP 201, reason `reported`, also sending
+    /// `asset.review-requested`), or the one already waiting for the asset (HTTP 200), which the
+    /// report joins; [`AssetReviewRequest::last_response`] has the status. Fails with
     /// `asset/not-reviewable` (`details.reason`: `child-asset`, `not-moderated` or
     /// `content-unavailable`) and `asset/held`. Retried only with a
     /// [`RequestOptions::idempotency_key`](crate::RequestOptions::idempotency_key).
@@ -2424,8 +2526,11 @@ impl PoliciesClient<'_> {
             .json(&options)?;
         self.0.call(request).await
     }
-    /// Changes a policy's name, description or settings; later moderation uses them. Saving a
-    /// `live` policy makes it `pinned` at its preset version, under the same ID.
+    /// Changes a policy's name, description or settings; later moderation uses them. `settings`
+    /// is a JSON Merge Patch: only the members you set change, a category's settings merge
+    /// member by member and its lists are replaced whole; the patched settings are checked whole
+    /// and must still define every category. Saving a `live` policy makes it `pinned` at its
+    /// preset version, under the same ID.
     pub async fn update(&self, options: UpdatePolicy) -> Result<Policy> {
         let path = Self::path(&options.policy_id, "")?;
         let request = self
@@ -2596,6 +2701,19 @@ impl ProjectSettingsClient<'_> {
             .json(&options)?;
         self.0.call(request).await
     }
+    /// Changes some of the project's settings, as a JSON Merge Patch (`PATCH`): settings you
+    /// leave [`Patch::Missing`] keep their values, [`Patch::Null`] returns one to its default,
+    /// objects such as `human_review` merge member by member and lists are replaced whole. The
+    /// patched settings are checked whole, and the response is the same as
+    /// [`get`](Self::get)'s. Send the `revision` you read to refuse a change made since.
+    pub async fn patch(&self, options: PatchProjectSettings) -> Result<ProjectSettingsResource> {
+        let path = self.0.project_path("settings")?;
+        let request = self
+            .0
+            .prepare_for("projectSettings.patch", Method::PATCH, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
 }
 
 /// The project's metadata fields, which share the project settings' `revision`. Get it from
@@ -2759,7 +2877,8 @@ impl LensesClient<'_> {
 pub struct EventsClient<'a>(&'a ServerClient);
 impl EventsClient<'_> {
     /// One page of events after `options.cursor`, oldest first. Without `cursor` the page is
-    /// empty and its `next_cursor` marks now. `types` and `asset_id` narrow the feed to some event
+    /// empty and its `next_cursor` marks now, unless `since` starts the feed at an earlier time
+    /// (`0` reads every event still kept, 90 days); send one of `cursor` and `since`. `types` and `asset_id` narrow the feed to some event
     /// types or one asset's events; a cursor belongs to the filters it was issued with, so pass
     /// the same ones with each `cursor`.
     pub async fn list(&self, options: ListEvents) -> Result<EventsPage> {
@@ -2788,8 +2907,10 @@ impl EventsClient<'_> {
                 let client = client.clone();
                 async move {
                     let page = client.events_page(&options).await?;
+                    // The cursor continues from `since`, and the API takes only one of them.
                     let next = page.has_more.then(|| ListEvents {
                         cursor: Some(page.next_cursor.clone()),
+                        since: None,
                         ..options
                     });
                     Ok((page, next))
@@ -2809,7 +2930,7 @@ impl EventsClient<'_> {
             Some(resource) if resource.kind == EventResourceKind::Asset => self
                 .0
                 .assets()
-                .retrieve(AssetId::new(resource.id.clone()))
+                .retrieve(RetrieveAsset::new(resource.id.clone()))
                 .await
                 .map(Some),
             _ => Ok(None),
@@ -2826,11 +2947,56 @@ impl UploadTokensClient<'_> {
     /// upload its own.
     pub fn sign(&self, options: SignUploadToken) -> Result<SignedUploadToken> {
         let api_key = String::from_utf8_lossy(self.0.inner.config.api_key.as_bytes()).into_owned();
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_millis() as u64);
+        let now = self.0.inner.transport.epoch_millis();
         sign_upload_token(&api_key, options, now, &uuid())
     }
+}
+
+/// Signs an asset URL for `api_key` at `now` (epoch milliseconds): the URL of the CDN base,
+/// the project and the grant, then the resource and any lens, transform and viewer claims.
+pub(crate) fn sign_asset_url(
+    api_key: &str,
+    client_project_id: &str,
+    cdn_base_url: &str,
+    options: SignAssetUrlOptions,
+    now: u64,
+) -> Result<SignedAssetUrl> {
+    use crate::asset_grant::{sign, GrantAsset, GrantClaims};
+
+    let expires_in = options.expires_in.unwrap_or(DEFAULT_SIGNED_URL_EXPIRES_IN);
+    if !(1..=MAX_SIGNED_URL_EXPIRES_IN).contains(&expires_in) {
+        return Err(invalid_argument(format!(
+            "expires_in must be a whole number of seconds from 1 to {MAX_SIGNED_URL_EXPIRES_IN}"
+        )));
+    }
+    asset_segment(options.asset_id.as_deref(), options.external_id.as_deref())?;
+    let asset = match (options.asset_id, options.external_id) {
+        (Some(asset_id), _) => GrantAsset::Id(asset_id),
+        (_, external_id) => GrantAsset::ExternalId(external_id.unwrap_or_default()),
+    };
+    let location = AssetLocation {
+        resource: options.resource.as_ref(),
+        lens: options.lens.as_deref(),
+        transform: options.transform.as_ref(),
+        viewer_claims: options.viewer_claims.as_ref(),
+    };
+    let project_id = options.project_id.as_deref().unwrap_or(client_project_id);
+    let project = id(project_id)?;
+    // Like the CDN's grants, the expiry is whole seconds, rounded up.
+    let expires_at = (now + expires_in * 1000).div_ceil(1000) * 1000;
+    let token = sign(
+        &GrantClaims {
+            project_id: project_id.to_owned(),
+            asset,
+            original: location.resource() == CdnResource::Original.as_str(),
+            expires_at,
+        },
+        api_key,
+    );
+    Ok(SignedAssetUrl {
+        url: location.append(&format!("{cdn_base_url}/assets/{project}/{token}"))?,
+        expires_at,
+    })
 }
 
 /// Signs an upload token for `api_key` at `now` (epoch milliseconds) with `nonce`.
@@ -2903,15 +3069,20 @@ pub(crate) fn sign_upload_token(
 #[derive(Debug, Clone, Copy)]
 pub struct TextClient<'a>(&'a ServerClient);
 impl TextClient<'_> {
-    /// Moderates text as a `text/plain` asset named `text` unless `name` is set.
+    /// Moderates text as a `text/plain` asset named `name`, else its `external_id`, else
+    /// `text`.
     pub async fn classify(&self, options: ClassifyText) -> Result<Asset> {
         if options.text.trim().is_empty() {
             return Err(invalid_argument(
                 "Text to classify must be a non-empty string",
             ));
         }
+        let name = options
+            .name
+            .or_else(|| options.external_id.clone())
+            .unwrap_or_else(|| "text".into());
         let options = SubmitAsset {
-            name: options.name.unwrap_or_else(|| "text".into()),
+            name,
             content: Some(Content::text(options.text)),
             visibility: options.visibility,
             processing_options: options.processing_options,
@@ -3100,69 +3271,26 @@ impl CdnClient<'_> {
             self.0.inner.config.cdn_base_url
         ))
     }
-    /// Signs a private asset's URL on your server (`POST /projects/:projectId/signed-asset-urls`),
-    /// so browsers and apps can load it without an API key until it expires (15 minutes by
-    /// default). It is signed for `resource` ([`CdnResource::Rendered`] unless one is set) and
-    /// ends in it; only a URL signed for the original serves the exact upload, and any other serves every other resource
-    /// beneath its grant. The options are checked before anything is sent. Not retried: it carries
-    /// no `Idempotency-Key`.
-    pub async fn sign_asset_url(&self, options: SignAssetUrlOptions) -> Result<SignedAssetUrl> {
-        if options
-            .expires_in
-            .is_some_and(|seconds| !(1..=MAX_SIGNED_URL_EXPIRES_IN).contains(&seconds))
-        {
-            return Err(invalid_argument(format!(
-                "expires_in must be a whole number of seconds from 1 to {MAX_SIGNED_URL_EXPIRES_IN}"
-            )));
-        }
-        asset_segment(options.asset_id.as_deref(), options.external_id.as_deref())?;
-        let location = AssetLocation {
-            resource: options.resource.as_ref(),
-            lens: options.lens.as_deref(),
-            transform: options.transform.as_ref(),
-            viewer_claims: options.viewer_claims.as_ref(),
-        };
-        // The location is appended to the signed URL: check it before signing.
-        location.append("")?;
-        let project = self.project_segment(options.project_id.as_deref())?;
-        let mut body = serde_json::Map::new();
-        match (&options.asset_id, &options.external_id) {
-            (Some(asset_id), _) => body.insert("assetId".into(), asset_id.clone().into()),
-            (_, external_id) => body.insert("externalId".into(), external_id.clone().into()),
-        };
-        body.insert(
-            "expiresIn".into(),
-            options
-                .expires_in
-                .unwrap_or(DEFAULT_SIGNED_URL_EXPIRES_IN)
-                .into(),
-        );
-        body.insert("resource".into(), location.resource().into());
-        let path = format!("/projects/{project}/signed-asset-urls");
-        let request = self
-            .0
-            .prepare_for("cdn.signAssetUrl", Method::POST, &path, &[])?
-            .json(&body)?;
-        let signed: SignedAssetUrl = self.0.call(request).await?;
-        if signed.url.is_empty() {
-            return Err(Error::new(
-                ErrorCode::InvalidResponse,
-                "The API returned no signed asset URL",
-            ));
-        }
-        // The API returns the URL ending in its resource; the selector and claims follow it.
-        let resource_path = format!("/{}", location.resource_path()?);
-        if !signed.url.ends_with(&resource_path) {
-            return Err(Error::new(
-                ErrorCode::InvalidResponse,
-                "The signed asset URL doesn't end in the resource it was signed for",
-            ));
-        }
-        let suffix = location.append("")?;
-        Ok(SignedAssetUrl {
-            url: format!("{}{}", signed.url, &suffix[resource_path.len()..]),
-            ..signed
-        })
+    /// Signs a private asset's URL on your server with the client's API key, as
+    /// [`UploadTokensClient::sign`] signs upload tokens: it sends no request. Browsers and apps
+    /// can load the URL without an API key until it expires (15 minutes by default, at most 24
+    /// hours). It is signed for `resource` ([`CdnResource::Rendered`] unless one is set) and
+    /// ends in it; only a URL signed for the original serves the exact upload, and any other
+    /// serves every other resource beneath its grant. The CDN serves it only while the key is
+    /// active, belongs to the URL's project and has the `assets:share` permission for the
+    /// asset's folder; revoking the key stops every URL it signed. An asset named by
+    /// `external_id` is found when the URL is loaded, so the URL works once an asset with that
+    /// external ID exists.
+    pub fn sign_asset_url(&self, options: SignAssetUrlOptions) -> Result<SignedAssetUrl> {
+        let now = self.0.inner.transport.epoch_millis();
+        let api_key = String::from_utf8_lossy(self.0.inner.config.api_key.as_bytes()).into_owned();
+        sign_asset_url(
+            &api_key,
+            &self.0.inner.config.project_id,
+            &self.0.inner.config.cdn_base_url,
+            options,
+            now,
+        )
     }
     /// Fetches the display info of an asset URL, public or signed (`{url}/info`): its type,
     /// size, rendered file, preview and stream, and whether the viewer its claims describe can see

@@ -46,7 +46,7 @@ fn an_hls_stream_decodes_into_typed_renditions() {
 
 #[test]
 fn asset_nested_fields_decode_into_typed_models() {
-    let wire = json!({"id":"asset-1","type":"image","content":{"status":"removed","removalReason":"parent-removed","updatedAt":6,"format":"image/png","extension":"png","sizeInBytes":42,"checksums":{"sha256":"abc","md5":null},"width":10,"height":20,"durationSeconds":null,"pageCount":null,"perceptualHash":"ph","perceptualHashQuality":87,"metadata":{"capturedAt":"2026-05-01T12:30:00","cameraMake":"Canon","cameraModel":null,"lensModel":null,"software":null,"creator":null,"copyright":null,"digitalSourceType":null,"containsLocation":true,"location":null},"rendered":{"kind":"image","format":"image/webp","width":10,"height":20},"preview":{"width":10,"height":20,"thumbhash":"th","averageColor":"#000"},"safetyHold":{"placedAt":1,"reason":"suspected-illegal-content","disposedAt":null},"extractedText":{"type":"document","id":"doc-1"}},"upload":{"status":"completed","updatedAt":5,"partsReceived":3},"classification":{"status":"completed","updatedAt":5,"moderation":{"manualReviews":[{"id":"review-1","decision":"age-restricted","note":"confirmed","decidedBy":{"type":"user","id":"user-1"},"reviewedAt":7,"applied":true}],"decision":"age-restricted","automatedStatus":"limited","flaggedCategories":[],"regions":[{"region":"DE","status":"blocked","rule":"de-jmstv","category":"sexual"}],"timeline":{"segmentCount":3},"raw":{"categories":{"sexual":{"status":"evaluated","likelihood":"likely","score":0.9,"qualifiers":{"sexual-nudity":{"status":"evaluated","score":0.8,"likelihood":"possible"},"sexual-fictional":{"status":"not-evaluated","reason":"unavailable"}}},"violence":{"status":"not-evaluated","reason":"not-supported"}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":4,"action":"block"}]}},"completedAt":8,"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-edited","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.5,"top":0.5,"width":0.1,"height":0.1},"personalInformation":true}]}}});
+    let wire = json!({"id":"asset-1","type":"image","content":{"status":"removed","removalReason":"parent-removed","updatedAt":6,"format":"image/png","extension":"png","sizeInBytes":42,"checksums":{"sha256":"abc","md5":null},"width":10,"height":20,"durationSeconds":null,"pageCount":null,"perceptualHash":"ph","perceptualHashQuality":87,"metadata":{"capturedAt":"2026-05-01T12:30:00","cameraMake":"Canon","cameraModel":null,"lensModel":null,"software":null,"creator":null,"copyright":null,"digitalSourceType":null,"containsLocation":true,"location":null},"rendered":{"kind":"image","format":"image/webp","width":10,"height":20},"preview":{"width":10,"height":20,"thumbhash":"th","averageColor":"#000"},"safetyHold":{"placedAt":1,"reason":"suspected-illegal-content","disposedAt":null},"extractedText":{"type":"document","id":"doc-1"}},"upload":{"status":"completed","updatedAt":5,"partsReceived":3},"classification":{"status":"completed","updatedAt":5,"moderation":{"history":[{"type":"moderated","at":5,"actor":{"type":"automated","id":null,"name":null},"decision":"limited","source":"policy","categories":["sexual"]},{"type":"reported","at":6,"actor":{"type":"api-key","id":"key-1","name":"Server"},"reviewId":"review-1","note":"spam bot","reporterId":"user-9"},{"type":"decided","at":7,"actor":{"type":"user","id":"user-1","name":"Ana"},"decision":"age-restricted","previousDecision":"limited","applied":true,"note":"confirmed","categories":["sexual"],"reviewId":"review-1","appealId":null}],"decision":"age-restricted","automatedStatus":"limited","flaggedCategories":[],"regions":[{"region":"DE","status":"blocked","rule":"de-jmstv","category":"sexual"}],"timeline":{"segmentCount":3},"raw":{"categories":{"sexual":{"status":"evaluated","likelihood":"likely","score":0.9,"qualifiers":{"sexual-nudity":{"status":"evaluated","score":0.8,"likelihood":"possible"},"sexual-fictional":{"status":"not-evaluated","reason":"unavailable"}}},"violence":{"status":"not-evaluated","reason":"not-supported"}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":4,"action":"block"}]}},"completedAt":8,"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-edited","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.5,"top":0.5,"width":0.1,"height":0.1},"personalInformation":true}]}}});
     let asset: Asset = serde_json::from_value(complete::<Asset>(wire)).unwrap();
 
     assert_eq!(asset.asset_type, AssetType::Image);
@@ -59,30 +59,74 @@ fn asset_nested_fields_decode_into_typed_models() {
         (&AssetClassificationStatus::Completed, Some(5), Some(3))
     );
     let moderation = &asset.classification.moderation;
+    let types: Vec<_> = moderation.history.iter().map(|e| &e.entry_type).collect();
+    assert_eq!(
+        types,
+        [
+            &AssetHistoryEntryType::Moderated,
+            &AssetHistoryEntryType::Reported,
+            &AssetHistoryEntryType::Decided
+        ]
+    );
+    let (moderated, reported, decided) = (
+        &moderation.history[0],
+        &moderation.history[1],
+        &moderation.history[2],
+    );
+    assert_eq!(
+        (
+            &moderated.actor.actor_type,
+            &moderated.source,
+            &moderated.categories
+        ),
+        (
+            &ActorType::Automated,
+            &Some(ModerationSource::Policy),
+            &Some(vec![ClassificationCategory::Sexual])
+        )
+    );
+    assert_eq!(
+        (
+            reported.review_id.as_deref(),
+            reported.note.as_deref(),
+            reported.reporter_id.as_deref(),
+            reported.actor.name.as_deref()
+        ),
+        (
+            Some("review-1"),
+            Some("spam bot"),
+            Some("user-9"),
+            Some("Server")
+        )
+    );
     assert_eq!(
         (
             &moderation.decision,
-            &moderation.manual_reviews[0].decision,
-            moderation.manual_reviews[0].note.as_deref(),
-            Some(moderation.manual_reviews[0].reviewed_at),
+            &decided.decision,
+            &decided.previous_decision,
+            decided.note.as_deref(),
+            decided.at,
+            decided.applied,
             asset.classification.completed_at
         ),
         (
             &Some(AssetModerationDecision::AgeRestricted),
-            &AssetModerationDecision::AgeRestricted,
+            &Some(AssetModerationDecision::AgeRestricted),
+            &Some(AssetModerationDecision::Limited),
             Some("confirmed"),
-            Some(7),
+            7,
+            Some(true),
             Some(8)
         )
     );
-    let review = &moderation.manual_reviews[0];
     assert_eq!(
         (
-            &review.decided_by.actor_type,
-            review.decided_by.id.as_deref(),
-            review.applied
+            &decided.actor.actor_type,
+            decided.actor.id.as_deref(),
+            decided.actor.name.as_deref(),
+            decided.appeal_id.as_deref()
         ),
-        (&ReviewActorType::User, Some("user-1"), true)
+        (&ActorType::User, Some("user-1"), Some("Ana"), None)
     );
     assert_eq!(
         moderation.automated_status,
@@ -225,7 +269,7 @@ fn asset_nested_fields_decode_into_typed_models() {
 
 #[test]
 fn unknown_enum_values_and_keys_still_decode_and_round_trip() {
-    let wire = json!({"id":"asset-1","type":"hologram","content":{"status":"archived","removalReason":"expired"},"upload":{"status":"completed"},"classification":{"status":"paused","moderation":{"manualReviews":[{"id":"review-1","decision":"deferred","note":null,"decidedBy":{"type":"assistant","id":null},"reviewedAt":7,"applied":true}],"decision":"escalated","flaggedCategories":[],"regions":[],"raw":{"categories":{"spam":{"status":"skipped","likelihood":"certain","qualifiers":{"bots":{"status":"evaluated"}}}}}}}});
+    let wire = json!({"id":"asset-1","type":"hologram","content":{"status":"archived","removalReason":"expired"},"upload":{"status":"completed"},"classification":{"status":"paused","moderation":{"history":[{"type":"escalated","at":7,"actor":{"type":"assistant","id":null,"name":null},"decision":"deferred","reason":"audit"}],"decision":"escalated","flaggedCategories":[],"regions":[],"raw":{"categories":{"gore":{"status":"skipped","likelihood":"certain","qualifiers":{"bots":{"status":"evaluated"}}}}}}}});
     let wire = complete::<Asset>(wire);
     let asset: Asset = serde_json::from_value(wire.clone()).unwrap();
     assert_eq!(asset.asset_type, AssetType::from("hologram"));
@@ -233,36 +277,39 @@ fn unknown_enum_values_and_keys_still_decode_and_round_trip() {
         (
             &asset.classification.status,
             &asset.classification.moderation.decision,
-            &asset.classification.moderation.manual_reviews[0].decision,
+            &asset.classification.moderation.history[0].decision,
             &asset.content.status,
             &asset.content.removal_reason
         ),
         (
             &AssetClassificationStatus::from("paused"),
             &Some(AssetModerationDecision::from("escalated")),
-            &AssetModerationDecision::from("deferred"),
+            &Some(AssetModerationDecision::from("deferred")),
             &AssetContentStatus::from("archived"),
             &Some(AssetContentRemovalReason::from("expired"))
         )
     );
+    let entry = &asset.classification.moderation.history[0];
     assert_eq!(
-        asset.classification.moderation.manual_reviews[0]
-            .decided_by
-            .actor_type,
-        ReviewActorType::from("assistant")
+        (&entry.entry_type, &entry.actor.actor_type, &entry.reason),
+        (
+            &AssetHistoryEntryType::from("escalated"),
+            &ActorType::from("assistant"),
+            &Some(AssetHistoryReason::from("audit"))
+        )
     );
     // Only `completed` and `failed` settle an asset, so a classification status this SDK version
     // does not know is still waiting, whatever the moderation status says.
     assert!(!asset.is_decided());
-    let spam = &&asset
+    let gore = &&asset
         .classification
         .moderation
         .raw
         .as_ref()
         .unwrap()
-        .categories[&ClassificationCategory::from("spam")];
-    assert_eq!(spam.status, EvaluationStatus::from("skipped"));
-    assert!(spam
+        .categories[&ClassificationCategory::from("gore")];
+    assert_eq!(gore.status, EvaluationStatus::from("skipped"));
+    assert!(gore
         .qualifiers
         .as_ref()
         .unwrap()
@@ -275,11 +322,11 @@ fn unknown_enum_values_and_keys_still_decode_and_round_trip() {
     );
     assert_eq!(reencoded["content"]["removalReason"], "expired");
     assert_eq!(
-        reencoded["classification"]["moderation"]["manualReviews"][0]["decidedBy"]["type"],
+        reencoded["classification"]["moderation"]["history"][0]["actor"]["type"],
         "assistant"
     );
     assert_eq!(
-        reencoded["classification"]["moderation"]["raw"]["categories"]["spam"]["likelihood"],
+        reencoded["classification"]["moderation"]["raw"]["categories"]["gore"]["likelihood"],
         "certain"
     );
 }

@@ -3,7 +3,7 @@
 //! definitions only: it doesn't check that a preset's folder and policy exist when saving it, or
 //! apply the settings to assets.
 use super::Backend;
-use super::{bounded, cursor_ordering, fail, keyset_page, text, validation, Outcome};
+use super::{bounded, cursor_ordering, fail, keyset_page, merge_patch, text, validation, Outcome};
 use crate::error::ErrorCode;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -109,6 +109,47 @@ fn allows_type(allowed: &Value, name: &str, content_type: &str) -> bool {
 }
 
 impl Backend {
+    /// Checks a browser upload through preset `preset_id` before it is created, as the API does:
+    /// the preset must exist, and one whose access is `token` (or any upload sending a token)
+    /// needs `token`, signed with the mock's key for this preset, unexpired and unused. Returns
+    /// the external ID the token sets and its nonce.
+    pub(crate) fn check_preset_upload(
+        &self,
+        preset_id: &str,
+        token: Option<&str>,
+    ) -> crate::Result<(Option<String>, Option<String>)> {
+        let error = |code: ErrorCode| {
+            let status = code.http_status().map_or(400, |status| status.as_u16());
+            crate::Error::new(code.clone(), code.as_str()).with_http_status(status)
+        };
+        let preset = self
+            .configuration
+            .presets
+            .iter()
+            .find(|preset| preset["id"] == preset_id)
+            .ok_or_else(|| error(ErrorCode::UploadPresetNotFound))?;
+        if token.is_none() && preset["access"] != "token" {
+            return Ok((None, None));
+        }
+        let claims = read_upload_token(token.unwrap_or(""), &self.options.api_key)
+            .filter(|claims| {
+                claims["v"] == 1 && claims["u"] == preset_id && !text(&claims["n"]).is_empty()
+            })
+            .ok_or_else(|| error(ErrorCode::UploadTokenInvalid))?;
+        if claims["e"]
+            .as_u64()
+            .is_none_or(|expires| expires <= self.now())
+        {
+            return Err(error(ErrorCode::UploadTokenExpired));
+        }
+        let nonce = text(&claims["n"]).to_owned();
+        if self.used_upload_tokens.contains(&nonce) {
+            return Err(error(ErrorCode::UploadTokenUsed));
+        }
+        let external_id = claims["x"].as_str().map(str::to_owned);
+        Ok((external_id, Some(nonce)))
+    }
+
     /// An API-key upload through a preset, as the API applies it: the preset gives the folder and
     /// visibility, which the upload can't change, and the processing options unless the upload
     /// sets its own, and refuses types and sizes it doesn't accept. `content_type` and `size` are
@@ -362,6 +403,40 @@ impl Backend {
         Ok(self.project_settings_json())
     }
 
+    /// Changes some settings like the API (`PATCH`): `settings` is a JSON Merge Patch of the
+    /// stored settings, where `null` returns a setting to its default, and the patched settings
+    /// are checked whole. A real change moves the revision.
+    pub(super) fn patch_project_settings(&mut self, body: &Map<String, Value>) -> Outcome<Value> {
+        self.check_settings_revision(body.get("revision").and_then(Value::as_u64))?;
+        let patch = body
+            .get("settings")
+            .filter(|patch| patch.is_object())
+            .ok_or_else(|| validation("invalid-type", "settings"))?;
+        let mut settings = Value::Object(self.configuration.settings.clone());
+        merge_patch(&mut settings, patch);
+        let Value::Object(settings) = settings else {
+            unreachable!("a patch of an object is an object");
+        };
+        if let Some(rule) = settings.get("remoteUrlRule") {
+            for key in ["mode", "domains"] {
+                if rule[key].is_null() {
+                    return Err(validation(
+                        "invalid-type",
+                        &format!("settings.remoteUrlRule.{key}"),
+                    ));
+                }
+            }
+        }
+        let before = self.full_settings();
+        let previous = std::mem::replace(&mut self.configuration.settings, settings);
+        if self.full_settings() == before {
+            self.configuration.settings = previous;
+        } else {
+            self.configuration.revision += 1;
+        }
+        Ok(self.project_settings_json())
+    }
+
     pub(super) fn metadata_fields_json(&self) -> Value {
         json!({
             "projectId": self.options.project_id,
@@ -427,4 +502,28 @@ impl Backend {
         self.configuration.revision += 1;
         Ok(self.metadata_fields_json())
     }
+}
+
+/// The claims of an upload token signed with `api_key`, or `None` when it isn't one or its
+/// signature doesn't match.
+fn read_upload_token(token: &str, api_key: &str) -> Option<Value> {
+    use base64::Engine;
+    use hmac::{Hmac, Mac};
+    use sha2::{Digest, Sha256};
+    let (body, signature) = token.strip_prefix("clut_")?.split_once('.')?;
+    let signature: Vec<u8> = (0..signature.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(signature.get(at..at + 2)?, 16).ok())
+        .collect::<Option<_>>()?;
+    let secret: String = Sha256::digest(api_key.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).ok()?;
+    mac.update(format!("calmlens-upload-token:v1:{body}").as_bytes());
+    mac.verify_slice(&signature).ok()?;
+    let claims = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(body)
+        .ok()?;
+    serde_json::from_slice(&claims).ok()
 }

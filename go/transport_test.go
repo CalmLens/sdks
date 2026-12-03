@@ -63,7 +63,7 @@ func TestTransportFailuresAreWrapped(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = client.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "asset"})
+			_, err = client.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "asset"})
 			expectSDKError(t, err, "sdk/transport-error")
 		})
 	}
@@ -103,13 +103,13 @@ func TestTimeoutsAreWrapped(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"slow-headers", "slow-body"} {
-		_, err = client.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: id})
+		_, err = client.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: id})
 		expectSDKError(t, err, "sdk/timeout")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 	slow, _ := NewServerClient(Options{APIKey: "key", ProjectID: "project", BaseURL: server.URL, MaxRetries: Ptr(0)})
-	_, err = slow.Assets.Retrieve(ctx, AssetIDOptions{AssetID: "slow-headers"})
+	_, err = slow.Assets.Retrieve(ctx, RetrieveAssetOptions{AssetID: "slow-headers"})
 	if expectSDKError(t, err, "sdk/timeout"); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("deadline cause lost: %v", err)
 	}
@@ -150,7 +150,7 @@ func TestConstructorValidatesOptionsFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = client.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "a"}); CodeOf(err) != CodeSDKHTTPError || len(sent) != 1 || sent[0].Header.Get("X-Api-Key") != "key" {
+	if _, err = client.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a"}); CodeOf(err) != CodeSDKHTTPError || len(sent) != 1 || sent[0].Header.Get("X-Api-Key") != "key" {
 		t.Fatalf("custom doer: %v after %d requests", err, len(sent))
 	}
 	// The default client bounds connecting and waiting for headers, never the whole transfer.
@@ -199,7 +199,7 @@ func TestTimeoutDoesNotCutOffUploadsOrDownloads(t *testing.T) {
 		t.Fatalf("download cut off: %v", err)
 	}
 	// JSON API calls stay bounded.
-	if _, err = client.Assets.Retrieve(ctx, AssetIDOptions{AssetID: "asset"}); CodeOf(err) != CodeSDKTimeout {
+	if _, err = client.Assets.Retrieve(ctx, RetrieveAssetOptions{AssetID: "asset"}); CodeOf(err) != CodeSDKTimeout {
 		t.Fatalf("JSON call not bounded: %v", err)
 	}
 }
@@ -227,7 +227,7 @@ func TestContextDeadlineSkipsARetryThatWouldOutlastIt(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	_, err = client.Assets.Retrieve(ctx, AssetIDOptions{AssetID: "asset-1"})
+	_, err = client.Assets.Retrieve(ctx, RetrieveAssetOptions{AssetID: "asset-1"})
 	var apiErr *Error
 	if !errors.As(err, &apiErr) || apiErr.Code != "upload/rate-limit-reached" || apiErr.Status != http.StatusTooManyRequests || requests != 1 {
 		t.Fatalf("got %v after %d requests", err, requests)

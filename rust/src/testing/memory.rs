@@ -27,7 +27,7 @@ mod cdn;
 mod configuration;
 mod policies;
 
-use cdn::{serve_info, viewer_status, withheld_unmoderated, MockGrant, EXTERNAL_ID_PREFIX};
+use cdn::{serve_info, viewer_status, withheld_unmoderated, EXTERNAL_ID_PREFIX};
 
 pub(super) const API_BASE_URL: &str = "https://api.calmlens.invalid/v1";
 pub(super) const CDN_BASE_URL: &str = "https://cdn.calmlens.invalid/v1";
@@ -220,6 +220,7 @@ pub(super) const OPERATIONS: [&str; 73] = [
     "uploadPresets.delete",
     "projectSettings.get",
     "projectSettings.update",
+    "projectSettings.patch",
     "metadataFields.list",
     "metadataFields.ensure",
     "metadataFields.delete",
@@ -230,7 +231,6 @@ pub(super) const OPERATIONS: [&str; 73] = [
     "ensureLenses",
     "cdn.serve",
     "cdn.getAssetInfo",
-    "cdn.signAssetUrl",
 ];
 
 /// Options for [`MockServerClient::in_memory`](super::MockServerClient::in_memory).
@@ -328,8 +328,8 @@ impl MockOptions {
         self
     }
     /// The CDN base URL the mock client uses and the in-memory CDN answers. It must differ
-    /// from the API base URL. `cdn().sign_asset_url` returns asset URLs beneath it, which only
-    /// the in-memory CDN accepts.
+    /// from the API base URL. `cdn().sign_asset_url` signs asset URLs beneath it, which the
+    /// in-memory CDN checks against the mock's API key.
     pub fn cdn_base_url(mut self, value: impl Into<String>) -> Self {
         self.cdn_base_url = value.into();
         self
@@ -449,9 +449,9 @@ pub struct MockStorage {
 }
 
 /// The most recent earlier posts CalmLens uses, as the API.
-const CONTEXT_USED_ITEMS: usize = 5;
+const CONTEXT_USED_ITEMS: usize = 10;
 /// The most characters (Unicode code points) of earlier posts CalmLens uses, as the API.
-const CONTEXT_USED_CHARACTERS: usize = 2_000;
+const CONTEXT_USED_CHARACTERS: usize = 8_000;
 /// The most characters of one earlier post's text CalmLens reads, as the API.
 const CONTEXT_MAX_ITEM_CHARACTERS: usize = 2_000;
 
@@ -509,6 +509,26 @@ fn always_set(asset: &mut Value) {
     }
     if asset["visibility"].is_null() {
         asset["visibility"] = "private".into();
+    }
+}
+
+/// Applies `patch` to `target` as a JSON Merge Patch (RFC 7396): objects merge member by
+/// member, `null` removes a member and anything else replaces it.
+pub(super) fn merge_patch(target: &mut Value, patch: &Value) {
+    let Some(members) = patch.as_object() else {
+        *target = patch.clone();
+        return;
+    };
+    if !target.is_object() {
+        *target = json!({});
+    }
+    let object = target.as_object_mut().expect("an object");
+    for (key, value) in members {
+        if value.is_null() {
+            object.remove(key);
+        } else {
+            merge_patch(object.entry(key.clone()).or_insert(Value::Null), value);
+        }
     }
 }
 
@@ -758,6 +778,9 @@ pub(super) struct Backend {
     /// Each image's perceptual hash and quality
     /// [`set_perceptual_hash`](super::MockServerClient::set_perceptual_hash) declared, by its bytes.
     perceptual_hashes: HashMap<Vec<u8>, (String, u8)>,
+    /// The nonces of the upload tokens that have uploaded an asset through a preset: each
+    /// uploads one.
+    pub(super) used_upload_tokens: std::collections::HashSet<String>,
 }
 
 fn text(value: &Value) -> &str {
@@ -971,6 +994,26 @@ fn reviewer_actor() -> Value {
 fn automated_actor() -> Value {
     json!({"type": "automated", "id": null})
 }
+/// An event actor as an asset's history names it: mock actors have no name.
+fn history_actor(actor: Value) -> Value {
+    let mut actor = actor;
+    actor["name"] = Value::Null;
+    actor
+}
+/// The reviewer name decision events give a decision through the API: mock keys have no name.
+const API_KEY_REVIEWER_NAME: &str = "An API key";
+
+/// Appends `entries` to a stored asset's `classification.moderation.history`.
+fn append_history(asset: &mut Value, entries: impl IntoIterator<Item = Value>) {
+    let moderation = &mut asset["classification"]["moderation"];
+    if !moderation["history"].is_array() {
+        moderation["history"] = json!([]);
+    }
+    moderation["history"]
+        .as_array_mut()
+        .expect("array")
+        .extend(entries);
+}
 
 /// The page the mock serves at `/embed`, standing in for the CDN's embed page.
 const MOCK_EMBED_HTML: &str = r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Embed</title></head><body></body></html>"#;
@@ -1056,6 +1099,14 @@ fn set_rendering(content: &mut Map<String, Value>, (rendered, preview): (Value, 
     content.insert("preview".into(), preview);
 }
 
+/// A decision made through the API: its note, its categories and the queued review it settles.
+#[derive(Clone)]
+struct ApiReview {
+    note: String,
+    categories: Vec<String>,
+    review_id: Option<String>,
+}
+
 /// Moves `asset` to `outcome` like the pipeline: a decision completes processing, `purged`
 /// removes the content (with `purge_reason`), and completed processing removes content held
 /// only temporarily (reason `retention`). An asset whose content is held has its rendered file
@@ -1117,7 +1168,7 @@ fn apply_outcome(
         if decided { now.into() } else { Value::Null },
     );
     let moderation = classification.entry("moderation").or_insert_with(
-        || json!({"manualReviews": [], "flaggedCategories": [], "regions": [], "timeline": null}),
+        || json!({"history": [], "flaggedCategories": [], "regions": [], "timeline": null}),
     );
     moderation["decision"] = if decided { outcome.into() } else { Value::Null };
     let upload = section(asset, "upload");
@@ -1151,6 +1202,7 @@ impl Backend {
             created_review: false,
             served_urls: HashMap::new(),
             perceptual_hashes: HashMap::new(),
+            used_upload_tokens: std::collections::HashSet::new(),
         }
     }
     /// The `resource.sequence` of the next event about `asset_id`, like the API: 1 for its first
@@ -1203,45 +1255,58 @@ impl Backend {
     /// (after an `asset.content-removed` event for a purge).
     pub(super) fn decide(&mut self, asset_id: &str, decision: &str) -> Option<Value> {
         self.owned(&self.storage.assets, asset_id)?;
-        let asset = self.record_review(asset_id, decision, Value::Null);
+        let asset = self.record_review(asset_id, decision, None);
         Some(self.publish(asset))
     }
 
     /// Applies a reviewer's decision to stored asset `asset_id`, like the API: the moderation
     /// status changes (purged also removes the content with removal reason `requested`,
-    /// recording an `asset.content-removed` event first), the review joins `manualReviews`, and
-    /// an `asset.<decision>` event joins the feed. `note` is the reviewer's note, or null for
-    /// [`decide`](Self::decide). A decision through the API (with its note) is the API key's; the
-    /// test hook's is a reviewer's, whose events name a `user`.
-    fn record_review(&mut self, asset_id: &str, decision: &str, note: Value) -> Value {
+    /// recording an `asset.content-removed` event first), a `decided` entry (and a
+    /// `content-removed` one for a purge) joins the history, and an `asset.<decision>` event joins
+    /// the feed. `review` is the API decision's note, categories and the queued review it settles,
+    /// or `None` for [`decide`](Self::decide). A decision through the API is the API key's; the
+    /// test hook's is a reviewer's, whose events and history name a `user`.
+    fn record_review(
+        &mut self,
+        asset_id: &str,
+        decision: &str,
+        review: Option<ApiReview>,
+    ) -> Value {
         let now = self.now();
-        let review_id = self.create_id("rev");
+        let actor = if review.is_some() {
+            api_key_actor()
+        } else {
+            reviewer_actor()
+        };
+        let (note, categories, review_id) = match &review {
+            Some(review) => (
+                Value::from(review.note.clone()),
+                review.categories.clone(),
+                review.review_id.clone().map_or(Value::Null, Value::from),
+            ),
+            None => (Value::Null, Vec::new(), Value::Null),
+        };
         let storage = &mut self.storage;
         let asset = storage.assets.get_mut(asset_id).expect("stored asset");
+        let previous = asset["classification"]["moderation"]["decision"].clone();
         apply_outcome(asset, &mut storage.content, decision, "requested", now);
-        let moderation = &mut asset["classification"]["moderation"];
         // Like the API: the human review queue's decision settles its review, and so does the
-        // app's own decision through the API.
-        moderation["pendingReview"] = Value::Null;
-        if !moderation["manualReviews"].is_array() {
-            moderation["manualReviews"] = json!([]);
-        }
-        moderation["manualReviews"]
-            .as_array_mut()
-            .expect("array")
-            .push(json!({
-                // Either way the review is the mock API key's.
-                "id": review_id, "decision": decision, "note": note,
-                "decidedBy": api_key_actor(), "reviewedAt": now,
-                "applied": true,
+        // app's own decision through the API. A purge's content removal follows the decision.
+        asset["classification"]["moderation"]["pendingReview"] = Value::Null;
+        let mut entries = vec![json!({
+            "type": "decided", "at": now, "actor": history_actor(actor.clone()),
+            "decision": decision, "previousDecision": previous, "applied": true, "note": note,
+            "categories": categories, "reviewId": review_id, "appealId": null,
+        })];
+        if decision == "purged" {
+            entries.push(json!({
+                "type": "content-removed", "at": now, "actor": history_actor(actor.clone()),
+                "reason": "policy",
             }));
+        }
+        append_history(asset, entries);
         let asset = asset.clone();
         self.pending_reviews.remove(asset_id);
-        let actor = if note.is_null() {
-            reviewer_actor()
-        } else {
-            api_key_actor()
-        };
         if decision == "purged" {
             self.record_lifecycle_event("asset.content-removed", &asset, actor.clone(), None);
         }
@@ -1252,13 +1317,50 @@ impl Backend {
         } else {
             "high"
         };
-        let facts = json!([
-            {"key": "asset-type", "value": asset["type"]},
-            {"key": "asset-name", "value": asset["name"], "url": format!("https://calmlens.com/go/asset/{asset_id}")},
-            {"key": "note", "value": note},
-        ]);
-        self.push_event(&event_type, severity, &asset, actor, facts);
+        let mut facts = vec![
+            json!({"key": "asset-type", "value": asset["type"]}),
+            json!({"key": "asset-name", "value": asset["name"], "url": format!("https://calmlens.com/go/asset/{asset_id}")}),
+        ];
+        if review.is_some() {
+            facts.push(json!({"key": "reviewer-name", "value": API_KEY_REVIEWER_NAME}));
+        }
+        if !categories.is_empty() {
+            facts.push(json!({"key": "reviewer-categories", "value": categories}));
+        }
+        facts.push(json!({"key": "note", "value": note}));
+        self.push_event(&event_type, severity, &asset, actor, facts.into());
         asset
+    }
+
+    /// `asset.review-completed`, like the API: the app's own decision through the API settled a
+    /// queued review, confirming the asset's decision (`applied` false) or changing it.
+    fn record_review_completed(
+        &mut self,
+        asset: &Value,
+        review_id: &str,
+        decision: &str,
+        applied: bool,
+        review: &ApiReview,
+    ) {
+        let mut facts = vec![
+            asset_name_fact(asset),
+            json!({"key": "asset-type", "value": asset["type"]}),
+            json!({"key": "review-id", "value": review_id}),
+            json!({"key": "decision", "value": decision}),
+            json!({"key": "applied-to-asset", "value": applied}),
+            json!({"key": "reviewer-name", "value": API_KEY_REVIEWER_NAME}),
+        ];
+        if !review.categories.is_empty() {
+            facts.push(json!({"key": "reviewer-categories", "value": review.categories}));
+        }
+        facts.push(json!({"key": "note", "value": review.note}));
+        self.push_event(
+            "asset.review-completed",
+            "low",
+            asset,
+            api_key_actor(),
+            facts.into(),
+        );
     }
 
     /// Answers `POST /assets/:id/decision` like the API: the body is validated first (a known
@@ -1290,10 +1392,35 @@ impl Backend {
         if decision == "purged" && body.get("confirmPurge") != Some(&Value::Bool(true)) {
             return Err(validation("invalid-value", "confirmPurge"));
         }
+        // Known categories; like the API, allowing records none, and each is kept once.
+        let categories = match body.get("categories") {
+            None => Vec::new(),
+            Some(Value::Array(listed)) => {
+                let mut categories: Vec<String> = Vec::new();
+                for category in listed {
+                    let Some(category) = category
+                        .as_str()
+                        .filter(|category| super::classification::CATEGORIES.contains(category))
+                    else {
+                        return Err(validation("invalid-value", "categories"));
+                    };
+                    if !categories.iter().any(|known| known == category) {
+                        categories.push(category.to_owned());
+                    }
+                }
+                categories
+            }
+            Some(_) => return Err(validation("invalid-value", "categories")),
+        };
+        let categories = if decision == "allowed" {
+            Vec::new()
+        } else {
+            categories
+        };
         let asset = self
             .owned(&self.storage.assets, id)
             .ok_or_else(|| fail(ErrorCode::AssetNotFound, "Asset not found"))?;
-        let status = text(&asset["classification"]["moderation"]["decision"]);
+        let status = text(&asset["classification"]["moderation"]["decision"]).to_owned();
         let undecided = !matches!(decision, "blocked" | "purged");
         if asset["upload"]["status"] == "uploading"
             || matches!(
@@ -1312,25 +1439,54 @@ impl Backend {
                 "An asset pending moderation can only be blocked or purged",
             ));
         }
+        let purged = content_purged(asset);
+        let asset = asset.clone();
+        let waiting = self
+            .pending_review_of(&asset)
+            .map(|review| text(&review["id"]).to_owned());
+        let review = ApiReview {
+            note: note.to_owned(),
+            categories,
+            review_id: waiting.clone(),
+        };
         if status == decision {
-            if asset["classification"]["moderation"]["pendingReview"].is_null() {
+            // Like the API: agreeing with the decision a queued review waits on settles the
+            // review, leaving the decision as it is, recorded in the history and sent as
+            // `asset.review-completed`.
+            let Some(review_id) = waiting else {
                 return Err(fail(
                     ErrorCode::AssetDecisionUnchanged,
                     "The asset already has this status",
                 ));
-            }
+            };
             self.pending_reviews.remove(id);
+            let now = self.now();
             let stored = self.storage.assets.get_mut(id).expect("stored asset");
             stored["classification"]["moderation"]["pendingReview"] = Value::Null;
-            return Ok(stored.clone());
+            append_history(
+                stored,
+                [json!({
+                    "type": "decided", "at": now, "actor": history_actor(api_key_actor()),
+                    "decision": decision, "previousDecision": decision, "applied": false,
+                    "note": note, "categories": review.categories, "reviewId": review_id,
+                    "appealId": null,
+                })],
+            );
+            let stored = stored.clone();
+            self.record_review_completed(&stored, &review_id, decision, false, &review);
+            return Ok(stored);
         }
-        if undecided && content_purged(asset) {
+        if undecided && purged {
             return Err(fail(
                 ErrorCode::AssetContentPurged,
                 "This asset's content was purged, so it can only be blocked",
             ));
         }
-        Ok(self.record_review(id, decision, note.into()))
+        let stored = self.record_review(id, decision, Some(review.clone()));
+        if let Some(review_id) = &waiting {
+            self.record_review_completed(&stored, review_id, decision, true, &review);
+        }
+        Ok(stored)
     }
 
     /// Answers `GET /projects/:projectId/assets/by-external-id/:externalId`: the project's asset
@@ -1372,6 +1528,21 @@ impl Backend {
     /// (200); otherwise a `reported` review joins the queue (201), the asset's `pendingReview`
     /// is set and `asset.review-requested` is recorded with the API key as its actor.
     fn request_review(&mut self, id: &str, body: Map<String, Value>, now: u64) -> Outcome<Value> {
+        // Like the API's schema: a trimmed reporter ID of 1 to 256 characters.
+        let reporter_id = match body.get("reporterId") {
+            None => None,
+            Some(Value::String(reporter)) => Some(reporter.trim().to_owned()),
+            Some(_) => return Err(validation("invalid-type", "reporterId")),
+        };
+        if reporter_id.as_deref().is_some_and(str::is_empty) {
+            return Err(validation("too-small", "reporterId"));
+        }
+        if reporter_id
+            .as_deref()
+            .is_some_and(|reporter| reporter.encode_utf16().count() > 256)
+        {
+            return Err(validation("too-big", "reporterId"));
+        }
         let note = match body.get("note") {
             None => None,
             Some(Value::String(note)) => Some(note.trim().to_owned()),
@@ -1418,7 +1589,21 @@ impl Backend {
             failure.details = json!({ "reason": reason });
             return Err(failure);
         }
-        if let Some(waiting) = self.pending_review_of(&asset) {
+        let reported = |review_id: &Value| {
+            json!({
+                "type": "reported", "at": now, "actor": history_actor(api_key_actor()),
+                "reviewId": review_id, "note": note, "reporterId": reporter_id,
+            })
+        };
+        // Like the API, every report is recorded and sent, also one joining a review already
+        // waiting.
+        if let Some(mut waiting) = self.pending_review_of(&asset) {
+            let entry = reported(&waiting["id"]);
+            let stored = self.storage.assets.get_mut(id).expect("stored asset");
+            append_history(stored, [entry.clone()]);
+            let stored = stored.clone();
+            self.record_reported(&stored, &entry);
+            waiting["note"] = note.into();
             return Ok(waiting);
         }
         let review = json!({
@@ -1430,8 +1615,21 @@ impl Backend {
         let stored = self.storage.assets.get_mut(id).expect("stored asset");
         stored["classification"]["moderation"]["pendingReview"] =
             json!({"requestedAt": now, "reason": "reported", "uncertainCategories": []});
+        // The report, then the queue entry it caused, at the same time.
+        let entry = reported(&review["id"]);
+        append_history(
+            stored,
+            [
+                entry.clone(),
+                json!({
+                    "type": "review-requested", "at": now, "actor": history_actor(api_key_actor()),
+                    "reviewId": review["id"], "reason": "reported", "uncertainCategories": [],
+                }),
+            ],
+        );
         let stored = stored.clone();
-        let mut facts = vec![
+        self.record_reported(&stored, &entry);
+        let facts = vec![
             asset_name_fact(&stored),
             json!({"key": "asset-type", "value": stored["type"]}),
             json!({"key": "review-id", "value": review["id"]}),
@@ -1439,9 +1637,6 @@ impl Backend {
             json!({"key": "review-reason", "value": "reported"}),
             json!({"key": "uncertain-categories", "value": []}),
         ];
-        if let Some(note) = note {
-            facts.push(json!({"key": "note", "value": note}));
-        }
         self.push_event(
             "asset.review-requested",
             "low",
@@ -1450,6 +1645,18 @@ impl Backend {
             facts.into(),
         );
         Ok(review)
+    }
+
+    /// `asset.reported`, like the API: a report from a `reported` history `entry`.
+    fn record_reported(&mut self, asset: &Value, entry: &Value) {
+        let facts = json!([
+            asset_name_fact(asset),
+            {"key": "asset-type", "value": asset["type"]},
+            {"key": "review-id", "value": entry["reviewId"]},
+            {"key": "note", "value": entry["note"]},
+            {"key": "reporter-id", "value": entry["reporterId"]},
+        ]);
+        self.push_event("asset.reported", "low", asset, api_key_actor(), facts);
     }
 
     /// Adds an event `actor` caused to the feed, as the API records it.
@@ -1487,6 +1694,13 @@ impl Backend {
             content.insert("extractedText".into(), Value::Null);
             content.insert("metadata".into(), Value::Null);
             asset["updatedAt"] = now.into();
+            append_history(
+                &mut asset,
+                [json!({
+                    "type": "content-removed", "at": now,
+                    "actor": history_actor(api_key_actor()), "reason": "requested",
+                })],
+            );
         }
         set_rendering(section(&mut asset, "content"), (Value::Null, Value::Null));
         asset["context"] = Value::Null;
@@ -1799,12 +2013,12 @@ impl Backend {
                         timeline_page(asset, q)
                     }
                     ("POST", "assets/batch") => self.batch(body, now),
-                    ("POST", "signed-asset-urls") => self.sign_asset_url(body, now),
                     (_, "policy") => self.project_policy_route(method, body),
                     ("GET", "upload-presets") => self.list_upload_presets(q),
                     ("PUT", "upload-presets") => self.ensure_upload_presets(&body, now),
                     ("GET", "settings") => Ok(self.project_settings_json()),
                     ("PUT", "settings") => self.update_project_settings(&body),
+                    ("PATCH", "settings") => self.patch_project_settings(&body),
                     ("GET", "metadata-fields") => Ok(self.metadata_fields_json()),
                     ("PUT", "metadata-fields") => self.ensure_metadata_fields(&body),
                     ("DELETE", _) if matches!(route, [fields, _] if fields == "metadata-fields") => {
@@ -1929,6 +2143,41 @@ impl Backend {
     /// API for an image with nobody in it, a decided image reports the person and face detection
     /// its upload turned on.
     fn apply_decision(&mut self, asset: &mut Value, decision: &MockDecision, now: u64) {
+        self.apply_findings(asset, decision, now);
+        if matches!(
+            decision.status(),
+            MockOutcome::Pending | MockOutcome::Failed
+        ) {
+            return;
+        }
+        // The automated decision opens the history; a hash list match can block what the
+        // decision allowed.
+        let moderation = &asset["classification"]["moderation"];
+        let entry = json!({
+            "type": "moderated", "at": now, "actor": history_actor(automated_actor()),
+            "decision": moderation["decision"], "source": moderation["source"],
+            "categories": decision.flagged_categories(),
+        });
+        let entries = asset["classification"]["moderation"]["history"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        asset["classification"]["moderation"]["history"] =
+            std::iter::once(entry).chain(entries).collect();
+        // A decision that leaves the asset waiting for human review queues it.
+        if let Some(review) = self.pending_review_of(asset) {
+            let pending = &asset["classification"]["moderation"]["pendingReview"];
+            let entry = json!({
+                "type": "review-requested", "at": pending["requestedAt"],
+                "actor": history_actor(automated_actor()), "reviewId": review["id"],
+                "reason": pending["reason"], "uncertainCategories": pending["uncertainCategories"],
+            });
+            append_history(asset, [entry]);
+        }
+    }
+
+    /// The decision's report and the features' findings on a settling asset.
+    fn apply_findings(&mut self, asset: &mut Value, decision: &MockDecision, now: u64) {
         let status = decision.status().as_str();
         // Read before the outcome removes content kept only for processing.
         let image = (asset["type"] == "image")
@@ -1941,16 +2190,28 @@ impl Backend {
                 moderation[key] = value;
             }
         }
+        let features = self
+            .processing_options
+            .get(text(&asset["id"]))
+            .map_or(Value::Null, |options| options["features"].clone());
+        // Like the API, link detection lists a text asset's own links (from the decision's
+        // `with_link_detection`), with no QR codes.
+        if asset["type"] == "plaintext-document"
+            && asset["classification"]["status"] == "completed"
+            && features["linkDetection"]["enabled"] != false
+        {
+            let links = decision
+                .link_findings()
+                .map_or(json!([]), |found| found["links"].clone());
+            asset["classification"]["linkDetection"] =
+                json!({"status": "evaluated", "qrCodes": [], "links": links});
+        }
         if asset["type"] != "image" || asset["classification"]["status"] != "completed" {
             return;
         }
         if let Some(image) = image {
             self.match_hash_lists(asset, &image);
         }
-        let features = self
-            .processing_options
-            .get(text(&asset["id"]))
-            .map_or(Value::Null, |options| options["features"].clone());
         // The mock reads nothing in an image: features find only what the decision supplies
         // (`with_ocr`, `with_link_detection`, `with_person_detection`, `with_face_detection`).
         // Like the API, a face has its `ageRange` only when the upload asked for age estimation.
@@ -1994,20 +2255,19 @@ impl Backend {
     /// text; only the references CalmLens uses are kept: the most recent
     /// [`CONTEXT_USED_ITEMS`] within [`CONTEXT_USED_CHARACTERS`] characters (Unicode code points),
     /// returned oldest first, the newest always kept. A reference to an asset the project doesn't
-    /// have fails with `context/asset-not-found`, and, as the API's schema refuses it before any
-    /// lookup, one that isn't an asset ID with `validation/invalid-format` at
-    /// `context.items.<index>.assetId`.
-    fn used_context(
-        &self,
-        items: &[ModerationContextItem],
-    ) -> Result<Vec<ModerationContextItem>, Failure> {
+    /// have counts for nothing and is listed in `missingItems`, in the order sent. One to an asset
+    /// whose content isn't retained fails with `context/content-not-retained` (`details.assetId`),
+    /// and, as the API's schema refuses it before any lookup, one that isn't an asset ID with
+    /// `validation/invalid-format` at `context.items.<index>.assetId`. `None` when nothing sent
+    /// counts and none is missing.
+    fn used_context(&self, items: &[ModerationContextItem]) -> Outcome<Option<Value>> {
         if let Some(index) = items.iter().position(|item| !is_asset_id(&item.asset_id)) {
             return Err(validation(
                 "invalid-format",
                 &format!("context.items.{index}.assetId"),
             ));
         }
-        let mut lengths = Vec::with_capacity(items.len());
+        let (mut found, mut missing) = (Vec::new(), Vec::new());
         for item in items {
             let asset = self
                 .storage
@@ -2015,17 +2275,26 @@ impl Backend {
                 .get(&item.asset_id)
                 .filter(|asset| asset["projectId"] == self.options.project_id.as_str());
             let Some(asset) = asset else {
-                let mut failure = fail(
-                    ErrorCode::ContextAssetNotFound,
-                    "A context item names an asset this project doesn't have",
+                missing.push(item.clone());
+                continue;
+            };
+            let retained = self
+                .processing_options
+                .get(&item.asset_id)
+                .is_some_and(|options| options["retainContent"] == true);
+            if !retained {
+                let mut failure = custom(
+                    ErrorCode::ContextContentNotRetained.as_str(),
+                    400,
+                    "A context item names an asset whose content isn't retained",
                 );
                 failure.details = json!({ "assetId": item.asset_id });
                 return Err(failure);
-            };
-            lengths.push(self.context_text(asset).chars().count());
+            }
+            found.push((item.clone(), self.context_text(asset).chars().count()));
         }
         let (mut kept, mut characters) = (0, 0);
-        for length in lengths.iter().rev() {
+        for (_, length) in found.iter().rev() {
             if kept == CONTEXT_USED_ITEMS
                 || (kept > 0 && characters + length > CONTEXT_USED_CHARACTERS)
             {
@@ -2034,7 +2303,18 @@ impl Backend {
             kept += 1;
             characters += length;
         }
-        Ok(items[items.len() - kept..].to_vec())
+        let used: Vec<&ModerationContextItem> = found[found.len() - kept..]
+            .iter()
+            .map(|(item, _)| item)
+            .collect();
+        if used.is_empty() && missing.is_empty() {
+            return Ok(None);
+        }
+        let mut context = json!({ "items": used });
+        if !missing.is_empty() {
+            context["missingItems"] = json!(missing);
+        }
+        Ok(Some(context))
     }
 
     /// An earlier post's text, to the most CalmLens reads of one post: a text asset's own text or
@@ -2321,7 +2601,8 @@ impl Backend {
     }
 
     /// A page of the events feed, like the API: `types` (a comma-separated list of known event
-    /// types) and `assetId` narrow it, and a cursor belongs to the filters it was issued with.
+    /// types) and `assetId` narrow it, a cursor belongs to the filters it was issued with, and
+    /// `since` (in place of a cursor) starts from the events created at or after that time.
     fn list_events(&self, q: &HashMap<String, String>) -> Outcome<Value> {
         let events = &self.storage.events;
         // Like the API's query schema: an integer from 1 to 100, 50 by default.
@@ -2346,7 +2627,7 @@ impl Backend {
                 })
         };
         // Cursors are `<n>_mock` and the filters they were issued with: `n` events are behind
-        // the cursor. Without one, the page is empty and its cursor marks now. `nextCursor` is
+        // the cursor. Without one (or `since`), the page is empty and its cursor marks now. `nextCursor` is
         // never null: it is where to keep polling from. The mock's key holds every permission,
         // so no event type is excluded.
         let filters = if types.is_empty() && asset_id.is_none() {
@@ -2354,7 +2635,23 @@ impl Backend {
         } else {
             format!("~{}~{}", types.join(","), asset_id.unwrap_or_default())
         };
+        // Like the API's query schema: `since` is a whole number of milliseconds, 0 or more, and
+        // it can't be sent with a cursor.
+        let since = match q.get("since") {
+            None => None,
+            Some(_) if q.contains_key("cursor") => return Err(validation("custom", "since")),
+            Some(since) => Some(
+                since
+                    .parse::<u64>()
+                    .map_err(|_| validation("invalid-type", "since"))?,
+            ),
+        };
         let start = match q.get("cursor") {
+            // Events are kept in the order they were created: start at the first at or after it.
+            None if since.is_some() => events
+                .iter()
+                .position(|event| event["createdAt"].as_u64() >= since)
+                .unwrap_or(events.len()),
             None => events.len(),
             Some(cursor) => cursor
                 .strip_suffix(&format!("_mock{filters}"))
@@ -2940,7 +3237,7 @@ impl Backend {
         let keep = processing["retainContent"] == true;
         // Like the API, only the posts CalmLens uses are kept, and only while the content is held.
         let context = match options.get("context") {
-            None | Some(Value::Null) => Vec::new(),
+            None | Some(Value::Null) => None,
             Some(context) => {
                 let context: ModerationContext = serde_json::from_value(context.clone())
                     .map_err(|_| validation("invalid-type", "context"))?;
@@ -2978,7 +3275,7 @@ impl Backend {
                 // The mock never reads test inputs.
                 "testInput": false,
                 "moderation": {
-                    "decision": null, "manualReviews": [], "automatedStatus": null,
+                    "decision": null, "history": [], "automatedStatus": null,
                     "source": null, "rule": null, "explanationComplete": null,
                     "categories": null, "flaggedCategories": [], "regions": [], "raw": null,
                     "timeline": null,
@@ -3009,8 +3306,8 @@ impl Backend {
             }
         }
         always_set(&mut asset);
-        if !context.is_empty() {
-            asset["context"] = json!({ "items": context });
+        if let Some(context) = context {
+            asset["context"] = context;
         }
         if let Some(url) = &url {
             asset["externalUrl"] = url.as_str().into();
@@ -3080,6 +3377,25 @@ impl Backend {
         raw: &[u8],
         now: u64,
     ) -> Outcome<Value> {
+        // Like the API's query schema: `waitFor` is `decision`, and `waitTimeout` a whole number
+        // of seconds from 1 to 30. The mock settles assets only through its test hooks, so it
+        // answers at once rather than holding the response.
+        if (method, suffix) == ("GET", "") {
+            if q.get("waitFor").is_some_and(|wait| wait != "decision") {
+                return Err(validation("invalid-value", "waitFor"));
+            }
+            if let Some(timeout) = q.get("waitTimeout") {
+                let seconds = timeout
+                    .parse::<u32>()
+                    .map_err(|_| validation("invalid-type", "waitTimeout"))?;
+                if seconds < 1 {
+                    return Err(validation("too-small", "waitTimeout"));
+                }
+                if seconds > crate::MAX_RETRIEVE_WAIT_SECONDS {
+                    return Err(validation("too-big", "waitTimeout"));
+                }
+            }
+        }
         // Like the API, the body's schema is checked before the asset is looked up.
         if (method, suffix) == ("PATCH", "") {
             check_metadata(body.get("metadata"))?;
@@ -3416,7 +3732,13 @@ impl Backend {
         let segment = raw_parts[2];
         let mut grant = None;
         let found = if segment.starts_with("sig_") {
-            let Some(decoded) = MockGrant::decode(segment) else {
+            // Like the CDN, a grant must be signed by the key for this project, and expire no
+            // more than 24 hours (and a minute of clock skew) after now.
+            let now = self.now();
+            let longest = (crate::MAX_SIGNED_URL_EXPIRES_IN + 60) * 1000;
+            let Some(decoded) = crate::asset_grant::verify(segment, project, &self.options.api_key)
+                .filter(|grant| grant.expires_at <= now + longest)
+            else {
                 return custom(
                     ErrorCode::SignedUrlInvalid.as_str(),
                     403,
@@ -3424,7 +3746,7 @@ impl Backend {
                 )
                 .response();
             };
-            if decoded.expires_at <= self.now() {
+            if decoded.expires_at <= now {
                 return custom(
                     ErrorCode::SignedUrlExpired.as_str(),
                     403,
@@ -3432,7 +3754,12 @@ impl Backend {
                 )
                 .response();
             }
-            let found = find("id", &decoded.asset_id);
+            let found = match &decoded.asset {
+                crate::asset_grant::GrantAsset::Id(id) => find("id", id),
+                crate::asset_grant::GrantAsset::ExternalId(external) => {
+                    find("externalId", external)
+                }
+            };
             grant = Some(decoded);
             found
         } else if let Some(external) = segment.strip_prefix(EXTERNAL_ID_PREFIX) {
@@ -3445,6 +3772,21 @@ impl Backend {
         let Some(asset) = found else {
             return not_found();
         };
+        // Like the CDN, the key that signed a grant must be able to share the asset.
+        if grant.is_some()
+            && !self.can(
+                text(&asset["folderId"]),
+                &self.options.api_key,
+                "assets:share",
+            )
+        {
+            return custom(
+                ErrorCode::SignedUrlInvalid.as_str(),
+                403,
+                "The signed asset URL's grant is invalid",
+            )
+            .response();
+        }
         if resource == "original" && grant.as_ref().is_some_and(|grant| !grant.original) {
             return custom(
                 ErrorCode::SignedUrlOriginalNotGranted.as_str(),
@@ -3650,6 +3992,11 @@ impl Backend {
     }
 
     fn can_download(&self, folder: &str, api_key: &str) -> bool {
+        self.can(folder, api_key, "assets:download")
+    }
+
+    /// Whether `api_key`'s grants allow `permission` on assets in `folder`.
+    fn can(&self, folder: &str, api_key: &str, permission: &str) -> bool {
         let grants = if api_key == self.options.api_key {
             self.grants.clone()
         } else {
@@ -3657,12 +4004,7 @@ impl Backend {
         };
         grants
             .iter()
-            .filter(|grant| {
-                grant
-                    .actions
-                    .iter()
-                    .any(|action| action == "assets:download")
-            })
+            .filter(|grant| grant.actions.iter().any(|action| action == permission))
             .any(|grant| {
                 let Some(granted) = &grant.folder_id else {
                     return true;
@@ -3810,7 +4152,6 @@ impl Backend {
             }
             ("GET", ["projects", _, "assets", _, "timeline"]) => "assets.listTimeline",
             ("POST", ["projects", _, "assets", "batch"]) => "assets.batch",
-            ("POST", ["projects", _, "signed-asset-urls"]) => "cdn.signAssetUrl",
             ("POST", ["projects", _, "assets"]) if no_wait => "assets.create",
             ("POST", ["projects", _, "assets"]) if is_text_upload(headers, body) => "text.classify",
             ("POST", ["projects", _, "assets"]) => "assets.classify",
@@ -3851,6 +4192,7 @@ impl Backend {
             ("DELETE", ["upload-presets", _]) => "uploadPresets.delete",
             ("GET", ["projects", _, "settings"]) => "projectSettings.get",
             ("PUT", ["projects", _, "settings"]) => "projectSettings.update",
+            ("PATCH", ["projects", _, "settings"]) => "projectSettings.patch",
             ("GET", ["projects", _, "metadata-fields"]) => "metadataFields.list",
             ("PUT", ["projects", _, "metadata-fields"]) => "metadataFields.ensure",
             ("DELETE", ["projects", _, "metadata-fields", _]) => "metadataFields.delete",
@@ -3953,13 +4295,13 @@ fn content_purged(asset: &Value) -> bool {
                 text(&asset["content"]["removalReason"]),
                 "policy" | "disposed"
             ))
-        || moderation["manualReviews"]
-            .as_array()
-            .is_some_and(|reviews| {
-                reviews
-                    .iter()
-                    .any(|review| review["decision"] == "purged" && review["applied"] == true)
+        || moderation["history"].as_array().is_some_and(|entries| {
+            entries.iter().any(|entry| {
+                entry["type"] == "decided"
+                    && entry["decision"] == "purged"
+                    && entry["applied"] == true
             })
+        })
 }
 
 /// A list's `sort` query value as the API parses it: comma-separated fields from `fields`,

@@ -34,16 +34,20 @@ type TestInput struct {
 
 // TestInstance is one qualifying instance of a category.
 type TestInstance struct {
-	// Category is one of the 8 moderation categories.
+	// Category is one of the moderation categories.
 	Category string `json:"category"`
 	// Score is the confidence from 0 to 1, or nil for the default.
 	Score *float64 `json:"score,omitempty"`
+	// Uncertain makes the instance score the policy threshold, so its category takes its action
+	// and the decision falls within any human review uncertainty margin. It cannot be set with
+	// Score.
+	Uncertain bool `json:"uncertain,omitempty"`
 	// Action is "limit", "age-restrict" or "block", or empty to let the project's policy
 	// decide. Either every instance of a scenario has an action or none does.
 	Action string `json:"action,omitempty"`
-	// Qualifiers are unique qualifiers of the category, at most 64. Qualifiers set by the input
-	// type, such as sexual-text, are added automatically and cannot be listed.
-	Qualifiers []string `json:"qualifiers"`
+	// Qualifiers are unique qualifiers of the category, at most 64, or nil for none. Qualifiers
+	// set by the input type, such as sexual-text, are added automatically and cannot be listed.
+	Qualifiers []string `json:"qualifiers,omitempty"`
 }
 
 // TestRegionalAction restricts delivery in one region: DE, AT, FR, GB, EU, AU or BR, with
@@ -78,6 +82,8 @@ type TestInputPresetSet struct {
 	OneFace TestInput `json:"oneFace"`
 	// NoFace is person and face detection finding nobody.
 	NoFace TestInput `json:"noFace"`
+	// Link is a test image showing links: a QR code and a printed web address (TestLinks).
+	Link TestInput `json:"link"`
 	// AdultFace is one person with an adult's face.
 	AdultFace TestInput `json:"adultFace"`
 	// MinorFace is one person with a minor's face.
@@ -112,6 +118,7 @@ func TestInputPresets() TestInputPresetSet {
 		}},
 		OneFace:   face(nil),
 		NoFace:    TestInput{Instances: []TestInstance{}, Detections: &TestDetections{People: TestPersonList{}, Faces: TestFaceList{}}},
+		Link:      TestInput{Instances: []TestInstance{}, Detections: &TestDetections{Links: TestLinksFound{}}},
 		AdultFace: face(TestAgeAdult),
 		MinorFace: face(TestAgeMinor),
 		Group: TestInput{Instances: []TestInstance{}, Detections: &TestDetections{
@@ -121,14 +128,14 @@ func TestInputPresets() TestInputPresetSet {
 	}
 }
 
-// TestInputSignals returns the signals TestInputForSignal accepts: the 8 categories and
+// TestInputSignals returns the signals TestInputForSignal accepts: the categories and
 // sexual.involving-minors, harassment.insult, sexual.adult, hate.regional-symbol and
 // violence.graphic.
 func TestInputSignals() []string {
 	return append(slices.Clone(mockCategories), "sexual.involving-minors", "harassment.insult", "sexual.adult", "hate.regional-symbol", "violence.graphic")
 }
 
-// MediaTestSignals returns the signals GenerateMediaTestCode accepts: the 8 categories and
+// MediaTestSignals returns the signals GenerateMediaTestCode accepts: the categories and
 // violence.graphic.
 func MediaTestSignals() []string {
 	return append(slices.Clone(mockCategories), "violence.graphic")
@@ -160,6 +167,32 @@ func TestInputForSignal(signal string, kind TestInputKind) (TestInput, error) {
 		return TestInput{}, invalidTestInput("Unknown test signal %q", signal)
 	}
 	return TestInput{Instances: []TestInstance{{Category: signal, Qualifiers: []string{}}}}, nil
+}
+
+// compactTestAliases are the two-letter aliases compact codes carry for their signals.
+var compactTestAliases = map[string]string{
+	"clean": "cl", "sexual": "sx", "violence": "vi", "self-harm": "sh", "harassment": "ha", "hate": "ht",
+	"criminal-activity": "ca", "personal-information": "pi", "profanity": "pf", "spam": "sp",
+	"sexual.involving-minors": "sm", "harassment.insult": "hi", "sexual.adult": "sa",
+	"hate.regional-symbol": "hr", "violence.graphic": "vg",
+}
+
+// GenerateCompactTestCode returns the short text code for a signal: "clean" (no findings) or one
+// of TestInputSignals, standing for the scenario TestInputForSignal returns for text. It is 23
+// lowercase letters, digits and underscores, such as clt_sx_c09bdb38f41e6178, so it fits fields
+// too short for GenerateTestTextCode's codes, such as usernames. CalmLens recognises it only as
+// the whole of a text input (surrounding whitespace and letter case aside), never within other
+// text or in images. testInputKey is the project's secret test input key from the portal. An
+// invalid key or unknown signal is an sdk/invalid-argument error.
+func GenerateCompactTestCode(signal, testInputKey string) (string, error) {
+	alias, ok := compactTestAliases[signal]
+	if !ok || (signal != "clean" && !slices.Contains(TestInputSignals(), signal)) {
+		return "", invalidTestInput("Unknown test signal %q", signal)
+	}
+	if err := checkTestInputKey(testInputKey); err != nil {
+		return "", err
+	}
+	return "clt_" + alias + "_" + testInputTag(testInputKey, "calmlens-test:compact:"+signal)[:16], nil
 }
 
 // GenerateTestTextCode returns the signed text code for a scenario. CalmLens recognises it only as
@@ -232,6 +265,8 @@ func validateTestInput(input TestInput) error {
 			return invalidTestInput("Unknown category %q", instance.Category)
 		case instance.Score != nil && !isScore(*instance.Score):
 			return invalidTestInput("Score must be a number from 0 to 1")
+		case instance.Uncertain && instance.Score != nil:
+			return invalidTestInput("An uncertain instance has no score")
 		case instance.Action != "" && !slices.Contains(testInputActions, instance.Action):
 			return invalidTestInput("Action must be one of %s, not %q", strings.Join(testInputActions, ", "), instance.Action)
 		case len(instance.Qualifiers) > 64:
@@ -309,6 +344,9 @@ func canonicalTestInput(input TestInput) []byte {
 			b = append(b, `"action":"`+instance.Action+`",`...)
 		}
 		list("qualifiers", len(instance.Qualifiers), strs(instance.Qualifiers))
+		if instance.Uncertain {
+			b = append(b, `,"uncertain":true`...)
+		}
 		b = append(b, '}')
 	})
 	if input.Detections != nil {

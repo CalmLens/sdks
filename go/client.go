@@ -148,7 +148,7 @@ type ServerClient struct {
 	Lenses *LensesService
 	// UploadPresets manages the project's upload presets.
 	UploadPresets *UploadPresetsService
-	// ProjectSettings reads and replaces the project's settings.
+	// ProjectSettings reads, changes and replaces the project's settings.
 	ProjectSettings *ProjectSettingsService
 	// MetadataFields manages the project's metadata fields.
 	MetadataFields *MetadataFieldsService
@@ -534,6 +534,9 @@ func (c *ServerClient) send(ctx context.Context, spec call, out any) error {
 		}
 		remaining, bounded := c.remaining(ctx)
 		if bounded && remaining <= 0 {
+			if attempt > 0 {
+				return unsettledWrite(deadlinePassed(), idempotencyKey, nil)
+			}
 			return deadlinePassed()
 		}
 		record := Attempt{Operation: operationOf(ctx), Method: spec.method, Path: requestPath, Attempt: attempt + 1}
@@ -558,7 +561,7 @@ func (c *ServerClient) send(ctx context.Context, spec call, out any) error {
 		}
 		if !wait {
 			c.observe(ctx, record, true)
-			return err
+			return unsettledWrite(err, idempotencyKey, nil)
 		}
 		record.Delay, record.WillRetry = delay, true
 		c.observe(ctx, record, false)
@@ -566,6 +569,24 @@ func (c *ServerClient) send(ctx context.Context, spec call, out any) error {
 			return transportError(waitErr)
 		}
 	}
+}
+
+// unsettledWrite adds to a write's sdk/timeout what finds out whether it was applied: the
+// Idempotency-Key it was sent with (repeat the write with it to apply it at most once) and, for an
+// upload, its external ID (look the asset up with Assets.RetrieveByExternalID).
+func unsettledWrite(err error, idempotencyKey string, externalID *string) error {
+	sdkErr, ok := err.(*Error)
+	if !ok || sdkErr.Code != CodeSDKTimeout || idempotencyKey == "" {
+		return err
+	}
+	if sdkErr.Details == nil {
+		sdkErr.Details = JSON{}
+	}
+	sdkErr.Details["idempotencyKey"] = idempotencyKey
+	if externalID != nil {
+		sdkErr.Details["externalId"] = *externalID
+	}
+	return sdkErr
 }
 
 // backoff is backoff capped at Options.MaxRetryDelay.

@@ -77,8 +77,13 @@ func (m *AssetRendered) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *AssetReview) UnmarshalJSON(data []byte) error {
-	type plain AssetReview
+func (m *AssetHistoryActor) UnmarshalJSON(data []byte) error {
+	type plain AssetHistoryActor
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *AssetHistoryEntry) UnmarshalJSON(data []byte) error {
+	type plain AssetHistoryEntry
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -417,18 +422,8 @@ func (m *RemoteURLRule) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *ReviewActor) UnmarshalJSON(data []byte) error {
-	type plain ReviewActor
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
 func (m *SafetyHold) UnmarshalJSON(data []byte) error {
 	type plain SafetyHold
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *SignedAssetURL) UnmarshalJSON(data []byte) error {
-	type plain SignedAssetURL
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -449,5 +444,10 @@ func (m *UploadPreset) UnmarshalJSON(data []byte) error {
 
 func (m *UploadPresetPage) UnmarshalJSON(data []byte) error {
 	type plain UploadPresetPage
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *UsedModerationContext) UnmarshalJSON(data []byte) error {
+	type plain UsedModerationContext
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }

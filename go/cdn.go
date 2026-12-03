@@ -1,6 +1,8 @@
 package calmlens
 
 import (
+	"calmlens.com/go/calmlens/internal/assetgrant"
+	"calmlens.com/go/calmlens/internal/clock"
 	"context"
 	"encoding/json"
 	"io"
@@ -20,11 +22,11 @@ import (
 // use SignAssetURL if the asset is private, GetAssetURL otherwise, and add viewer claims to either.
 type CDNService struct{ c *ServerClient }
 
-// DefaultSignedURLExpiresIn is the lifetime in seconds SignAssetURL sends when ExpiresIn is zero:
+// DefaultSignedURLExpiresIn is the lifetime in seconds SignAssetURL signs for when ExpiresIn is zero:
 // 15 minutes.
 const DefaultSignedURLExpiresIn = 15 * 60
 
-// MaxSignedURLExpiresIn is the longest signed URL lifetime in seconds the API accepts: 24 hours.
+// MaxSignedURLExpiresIn is the longest signed URL lifetime in seconds the CDN accepts: 24 hours.
 const MaxSignedURLExpiresIn = 24 * 60 * 60
 
 // externalIDSegmentPrefix starts the asset segment that names an asset by its external ID.
@@ -133,16 +135,13 @@ type SignAssetURLOptions struct {
 	Transform        string
 	TransformOptions any
 	ViewerClaims     *ViewerClaims
-	Params           `json:"-"`
 }
 
 // SignedAssetURL is a signed resource URL beneath an asset URL and its expiry in unix
-// milliseconds.
+// milliseconds, the whole second the grant carries.
 type SignedAssetURL struct {
-	responseJSON
 	URL       string `json:"url"`
 	ExpiresAt int64  `json:"expiresAt"`
-	APIResource
 }
 
 // GetAssetInfoOptions are the viewer claims to read an asset URL's info for. Nil ViewerClaims
@@ -325,15 +324,24 @@ func (s *CDNService) GetAssetURL(options CDNAssetURLOptions) (string, error) {
 	return location.append(s.c.options.CDNBaseURL + "/assets/" + project + "/" + asset)
 }
 
-// SignAssetURL signs a private asset's URL on your server, so browsers and apps can load it
-// without an API key until it expires. It is signed for Resource (ResourceRendered when empty)
-// and ends in it; only a URL signed for ResourceOriginal serves the exact upload. The options are checked
-// before anything is sent.
-func (s *CDNService) SignAssetURL(ctx context.Context, options SignAssetURLOptions) (*SignedAssetURL, error) {
-	ctx, paramsErr := withCall(ctx, "cdn.signAssetUrl", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
+// SignAssetURL signs a private asset's URL on your server with the client's API key, without
+// sending a request, so browsers and apps can load it without an API key until it expires. It is
+// signed for Resource (ResourceRendered when empty) and ends in it; only a URL signed for
+// ResourceOriginal serves the exact upload. The CDN serves it while the key is active, belongs to
+// the URL's project and may share the asset (assets:share on its folder); revoking the key stops
+// every URL it signed.
+func (s *CDNService) SignAssetURL(options SignAssetURLOptions) (*SignedAssetURL, error) {
+	return signAssetURL(s.c.options.APIKey, s.c.options.CDNBaseURL, s.c.options.ProjectID, options, s.c.now())
+}
+
+func init() {
+	clock.SignAssetURL = func(apiKey, cdnBaseURL, projectID string, options any, now time.Time) (any, error) {
+		return signAssetURL(apiKey, cdnBaseURL, projectID, options.(SignAssetURLOptions), now)
 	}
+}
+
+// signAssetURL signs at now for the client project clientProjectID, after SignAssetURL's checks.
+func signAssetURL(apiKey, cdnBaseURL, clientProjectID string, options SignAssetURLOptions, now time.Time) (*SignedAssetURL, error) {
 	if options.ExpiresIn < 0 || options.ExpiresIn > MaxSignedURLExpiresIn {
 		return nil, invalid(CodeSDKInvalidArgument, "ExpiresIn must be from 1 to 86400 seconds (0 for the default)")
 	}
@@ -341,11 +349,14 @@ func (s *CDNService) SignAssetURL(ctx context.Context, options SignAssetURLOptio
 		return nil, err
 	}
 	location := assetLocation{options.Resource, options.Lens, options.Transform, options.TransformOptions, options.ViewerClaims}
-	// The location is appended to the signed URL: check it before signing.
 	if _, err := location.append(""); err != nil {
 		return nil, err
 	}
-	project, err := s.projectSegment(options.ProjectID)
+	projectID := options.ProjectID
+	if projectID == "" {
+		projectID = clientProjectID
+	}
+	project, err := segment(projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -353,29 +364,16 @@ func (s *CDNService) SignAssetURL(ctx context.Context, options SignAssetURLOptio
 	if expiresIn == 0 {
 		expiresIn = DefaultSignedURLExpiresIn
 	}
-	body := struct {
-		AssetID    string      `json:"assetId,omitempty"`
-		ExternalID string      `json:"externalId,omitempty"`
-		ExpiresIn  int         `json:"expiresIn"`
-		Resource   CDNResource `json:"resource"`
-	}{options.AssetID, options.ExternalID, expiresIn, orRendered(options.Resource)}
-	var signed SignedAssetURL
-	if err = s.c.request(ctx, "POST", "/projects/"+project+"/signed-asset-urls", nil, body, &signed); err != nil {
-		return nil, err
-	}
-	if signed.URL == "" {
-		return nil, &Error{Code: CodeSDKInvalidResponse, Message: "The API returned no signed asset URL"}
-	}
-	// The API returns the URL ending in its resource; the selector and claims follow it.
-	resourcePath := "/" + cdnResourcePaths[orRendered(options.Resource)]
-	if !strings.HasSuffix(signed.URL, resourcePath) {
-		return nil, &Error{Code: CodeSDKInvalidResponse, Message: "The signed asset URL doesn't end in the resource it was signed for"}
-	}
-	suffix, err := location.append("")
+	expiresAt := assetgrant.ExpirySeconds(now.UnixMilli()+int64(expiresIn)*1000) * 1000
+	token := assetgrant.Sign(assetgrant.Claims{
+		ProjectID: projectID, AssetID: options.AssetID, ExternalID: options.ExternalID,
+		Original: orRendered(options.Resource) == ResourceOriginal, ExpiresAt: expiresAt,
+	}, apiKey)
+	signed, err := location.append(cdnBaseURL + "/assets/" + project + "/" + token)
 	if err != nil {
 		return nil, err
 	}
-	return &SignedAssetURL{URL: signed.URL + suffix[len(resourcePath):], ExpiresAt: signed.ExpiresAt}, nil
+	return &SignedAssetURL{URL: signed, ExpiresAt: expiresAt}, nil
 }
 
 // GetAssetInfo fetches the display info of an asset URL, public or signed ({url}/info): its

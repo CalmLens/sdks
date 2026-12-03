@@ -37,6 +37,8 @@
 #![deny(missing_docs)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+#[cfg(feature = "async")]
+mod asset_grant;
 mod contract_checks;
 mod error;
 pub mod models;
@@ -75,7 +77,8 @@ pub use client::{
     DECISION_POLL_MAX_INTERVAL, DEFAULT_BASE_URL, DEFAULT_CDN_BASE_URL, DEFAULT_DECISION_TIMEOUT,
     DEFAULT_MAX_RETRIES, DEFAULT_PART_SIZE_BYTES, DEFAULT_SIGNED_URL_EXPIRES_IN, DEFAULT_TIMEOUT,
     DEFAULT_UPLOAD_TIMEOUT, DEFAULT_UPLOAD_TOKEN_SECONDS, ENSURE_LENSES_MAX_PER_REQUEST,
-    MAX_PART_SIZE_BYTES, MAX_SIGNED_URL_EXPIRES_IN, MIN_PART_SIZE_BYTES,
+    MAX_PART_SIZE_BYTES, MAX_RETRIEVE_WAIT_SECONDS, MAX_SIGNED_URL_EXPIRES_IN, MIN_PART_SIZE_BYTES,
+    RETRIEVE_WAIT_TIMEOUT_MARGIN,
 };
 #[cfg(feature = "async")]
 #[cfg_attr(docsrs, doc(cfg(feature = "async")))]

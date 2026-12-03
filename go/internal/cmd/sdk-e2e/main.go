@@ -51,7 +51,7 @@ func invoke(c *sdk.ServerClient, cmd command) (any, error) {
 			return c.Assets.Classify(ctx, options)
 		})
 	case "assets.retrieve":
-		return decode(cmd.Options, func(o sdk.AssetIDOptions) (any, error) { return c.Assets.Retrieve(ctx, o) })
+		return decode(cmd.Options, func(o sdk.RetrieveAssetOptions) (any, error) { return c.Assets.Retrieve(ctx, o) })
 	case "assets.search":
 		return decode(cmd.Options, func(o sdk.SearchAssetsOptions) (any, error) { return c.Assets.Search(ctx, o) })
 	case "assets.list":
@@ -72,7 +72,7 @@ func invoke(c *sdk.ServerClient, cmd command) (any, error) {
 		return decode(cmd.Options, func(o signAssetURLCommand) (any, error) {
 			options := o.SignAssetURLOptions
 			options.Transform, options.TransformOptions = o.transform()
-			return c.CDN.SignAssetURL(ctx, options)
+			return c.CDN.SignAssetURL(options)
 		})
 	case "cdn.getAssetUrl":
 		return decode(cmd.Options, func(o assetURLCommand) (any, error) {

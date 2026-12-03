@@ -97,7 +97,7 @@ pub async fn invoke(
         "assets.listChildren" => output(client.assets().list_children(input(options)?).await),
         "assets.listTimeline" => output(client.assets().list_timeline(input(options)?).await),
         "assets.uploadPart" => output(client.assets().upload_part(input(options)?).await),
-        "cdn.signAssetUrl" => output(client.cdn().sign_asset_url(input(options)?).await),
+        "cdn.signAssetUrl" => output(client.cdn().sign_asset_url(input(options)?)),
         "cdn.getAssetUrl" => output(client.cdn().get_asset_url(&input(options)?)),
         "cdn.getAssetInfo" => {
             let url = options["url"].as_str().unwrap_or_default().to_owned();
@@ -146,6 +146,7 @@ pub async fn invoke(
         "uploadPresets.delete" => output(client.upload_presets().delete(input(options)?).await),
         "projectSettings.get" => output(client.project_settings().get().await),
         "projectSettings.update" => output(client.project_settings().update(input(options)?).await),
+        "projectSettings.patch" => output(client.project_settings().patch(input(options)?).await),
         "metadataFields.list" => output(client.metadata_fields().list().await),
         "metadataFields.ensure" => output(client.metadata_fields().ensure(input(options)?).await),
         "metadataFields.delete" => output(client.metadata_fields().delete(input(options)?).await),

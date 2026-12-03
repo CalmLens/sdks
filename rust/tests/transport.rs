@@ -221,7 +221,7 @@ fn an_api_error_without_a_request_id_header_takes_the_body_request_id() {
         .unwrap();
     let error = client
         .assets()
-        .retrieve(AssetId::new("asset-1"))
+        .retrieve(RetrieveAsset::new("asset-1"))
         .unwrap_err();
     assert_eq!(
         (

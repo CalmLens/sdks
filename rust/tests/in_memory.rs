@@ -53,7 +53,7 @@ async fn reports_attempts_and_app_info_like_the_real_client() {
         .await
         .unwrap();
     mock.assets().classify(kept("a.png", b"png")).await.unwrap();
-    let missing = AssetId::new("asset_missing");
+    let missing = RetrieveAsset::new("asset_missing");
     mock.assets().retrieve(missing).await.unwrap_err();
     let attempts = attempts.lock().unwrap();
     let operations: Vec<_> = attempts.iter().map(|event| event.operation).collect();
@@ -73,19 +73,32 @@ async fn reports_attempts_and_app_info_like_the_real_client() {
     assert!(user_agent.ends_with(" gallery/1.2.0"), "{user_agent}");
 }
 /// The shared scenarios cover the statuses, recorded review, events and delivery a decision
-/// gives; these are the mock's own IDs and the refusal of an unknown asset.
+/// gives; these are the test hook's own: a user's decision settling no queued review, and the
+/// refusal of an unknown asset.
 #[tokio::test]
-async fn decide_uses_deterministic_ids_and_refuses_unknown_assets() {
+async fn decide_records_a_users_decision_and_refuses_unknown_assets() {
     let mock = MockServerClient::in_memory(options()).unwrap();
     let created = mock.assets().create(kept("a.png", b"png")).await.unwrap();
     assert_eq!(created.id, "asset_00000000000000000001");
     let asset = mock
         .decide(&created.id, AssetModerationDecision::Blocked)
         .unwrap();
+    let decided = asset.classification.moderation.history.last().unwrap();
     assert_eq!(
-        asset.classification.moderation.manual_reviews[0].id,
-        // After the asset and its `asset.uploaded` event.
-        "rev_00000000000000000003"
+        (
+            &decided.entry_type,
+            &decided.actor.actor_type,
+            &decided.decision,
+            decided.applied,
+            &decided.review_id
+        ),
+        (
+            &AssetHistoryEntryType::Decided,
+            &ActorType::User,
+            &Some(AssetModerationDecision::Blocked),
+            Some(true),
+            &None
+        )
     );
     assert_eq!(
         mock.decide(
@@ -334,7 +347,7 @@ async fn uploads_send_tags_and_the_asset_keeps_them() {
     for asset in [&raw, &text, &linked] {
         let stored = mock
             .assets()
-            .retrieve(AssetId::new(asset.id.clone()))
+            .retrieve(RetrieveAsset::new(asset.id.clone()))
             .await
             .unwrap();
         assert_eq!(stored.tags, tags, "{}", asset.id);
@@ -386,7 +399,7 @@ async fn failed_processing_can_be_retried_and_deleted_content_cannot() {
     mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
     let error = mock
         .assets()
-        .retrieve(AssetId::new(&asset.id))
+        .retrieve(RetrieveAsset::new(&asset.id))
         .await
         .unwrap_err();
     assert_eq!(error.code(), &ErrorCode::AssetNotFound);
@@ -526,14 +539,14 @@ async fn queued_responses_come_before_the_in_memory_state() {
     mock.enqueue_api_error(ErrorCode::UploadsPaused, "limit");
     let error = mock
         .assets()
-        .retrieve(AssetId::new(&first.id))
+        .retrieve(RetrieveAsset::new(&first.id))
         .await
         .unwrap_err();
     assert_eq!(error.code(), &ErrorCode::UploadsPaused);
     assert_eq!(mock.remaining_responses(), 0);
     assert_eq!(
         mock.assets()
-            .retrieve(AssetId::new(&first.id))
+            .retrieve(RetrieveAsset::new(&first.id))
             .await
             .unwrap()
             .id,
@@ -745,7 +758,7 @@ async fn hash_list_entries_come_from_assets_and_go_with_their_list() {
 #[tokio::test]
 async fn a_moderate_error_fails_the_triggering_request() {
     let mock = MockServerClient::in_memory(options().moderate(|_: &MockModerationInput| {
-        MockDecision::new(MockOutcome::Blocked).flag("spam", 0.9, &[])
+        MockDecision::new(MockOutcome::Blocked).flag("gore", 0.9, &[])
     }))
     .unwrap();
     let error = mock.assets().classify(named("x")).await.unwrap_err();
@@ -1001,7 +1014,7 @@ async fn assets_carry_the_sequence_of_their_latest_event() {
     assert_eq!(decided.sequence, 4);
     let retrieved = mock
         .assets()
-        .retrieve(AssetId::new(&uploaded.id))
+        .retrieve(RetrieveAsset::new(&uploaded.id))
         .await
         .unwrap();
     assert_eq!(retrieved.sequence, 4);
@@ -1145,7 +1158,7 @@ async fn failures_name_operations_as_on_attempt_reports_them() {
     mock.folders().list(ListFolders::default()).await.unwrap();
     let error = mock
         .assets()
-        .retrieve(AssetId::new("asset-1"))
+        .retrieve(RetrieveAsset::new("asset-1"))
         .await
         .unwrap_err();
     assert_eq!(error.code(), &ErrorCode::TransportError);
@@ -1182,12 +1195,12 @@ fn kept_references(asset: &Asset) -> Vec<String> {
 }
 
 /// The SDK can't read the earlier posts, so it sends every reference for CalmLens to choose
-/// from; the mock, like the API, keeps the most recent 5.
+/// from; the mock, like the API, keeps the most recent 10.
 #[tokio::test]
 async fn sends_every_context_reference() {
     let mock = MockServerClient::in_memory(options()).unwrap();
     let mut posts = Vec::new();
-    for _ in 0..7 {
+    for _ in 0..12 {
         posts.push(text_post(&mock, 1, true).await);
     }
     let asset = mock
@@ -1203,44 +1216,62 @@ async fn sends_every_context_reference() {
 }
 
 /// Like the API, the mock reads each referenced post's text from its asset, at most 2,000
-/// characters of it, and keeps the most recent references that fit in 2,000 characters; a post
-/// whose content is gone adds no text. An unknown reference is refused, naming it.
+/// characters of it, and keeps the most recent references that fit in 8,000 characters. A
+/// reference to an asset the project doesn't have counts for nothing and is listed in
+/// `missing_items`; one to a post whose content isn't retained is refused, naming it.
 #[tokio::test]
 async fn keeps_the_context_references_whose_text_fits() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    let long = text_post(&mock, 1_500, true).await;
-    let medium = text_post(&mock, 400, true).await;
-    let over_long = text_post(&mock, 2_500, true).await;
-    let removed = text_post(&mock, 1_500, false).await;
+    let medium = text_post(&mock, 1_500, true).await;
+    let mut long = Vec::new();
+    for _ in 0..4 {
+        // Read as 2,000 characters each.
+        long.push(text_post(&mock, 3_000, true).await);
+    }
     let kept = async |references: &[&String]| {
         let asset = mock.assets().classify(reply(references)).await.unwrap();
         kept_references(&asset)
     };
     assert_eq!(
-        kept(&[&medium, &long]).await,
-        [medium.clone(), long.clone()]
+        kept(&[&medium, &long[0], &long[1], &long[2], &long[3]]).await,
+        long
     );
     assert_eq!(
-        kept(&[&long, &medium, &long]).await,
-        [medium.clone(), long.clone()]
-    );
-    assert_eq!(
-        kept(&[&long, &removed, &long]).await,
-        [removed.clone(), long.clone()]
-    );
-    assert_eq!(
-        kept(&[&over_long, &removed]).await,
-        [over_long.clone(), removed.clone()]
+        kept(&[&long[0], &medium, &long[1], &long[2]]).await,
+        [
+            long[0].clone(),
+            medium.clone(),
+            long[1].clone(),
+            long[2].clone()
+        ]
     );
 
     let unknown = "asset_unknown0000000000000".to_owned();
+    let asset = mock
+        .assets()
+        .classify(reply(&[&medium, &unknown]))
+        .await
+        .unwrap();
+    let context = asset.context.unwrap();
+    let ids = |items: &[ModerationContextItem]| -> Vec<String> {
+        items.iter().map(|item| item.asset_id.clone()).collect()
+    };
+    assert_eq!(
+        (
+            ids(&context.items),
+            context.missing_items.as_deref().map(ids)
+        ),
+        (vec![medium.clone()], Some(vec![unknown]))
+    );
+
+    let unretained = text_post(&mock, 10, false).await;
     let error = mock
         .assets()
-        .classify(reply(&[&unknown]))
+        .classify(reply(&[&medium, &unretained]))
         .await
         .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::ContextAssetNotFound);
-    assert_eq!(error.details()["assetId"], unknown);
+    assert_eq!(error.code(), &ErrorCode::ContextContentNotRetained);
+    assert_eq!(error.details()["assetId"], unretained);
 }
 
 #[tokio::test]
@@ -1492,4 +1523,385 @@ async fn plain_text_without_a_type_is_text_plain() {
         .await
         .unwrap();
     assert_eq!(raw["content"]["format"], "text/plain");
+}
+
+/// The stored events of `event_type`, as JSON.
+fn events_of(mock: &MockServerClient, event_type: &str) -> Vec<serde_json::Value> {
+    mock.with_storage(|storage| {
+        storage
+            .events
+            .iter()
+            .filter(|event| event["type"] == event_type)
+            .cloned()
+            .collect()
+    })
+}
+fn fact<'a>(event: &'a serde_json::Value, key: &str) -> &'a serde_json::Value {
+    event["facts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|fact| fact["key"] == key)
+        .map_or(&serde_json::Value::Null, |fact| &fact["value"])
+}
+fn history_types(asset: &Asset) -> Vec<AssetHistoryEntryType> {
+    let history = &asset.classification.moderation.history;
+    history
+        .iter()
+        .map(|entry| entry.entry_type.clone())
+        .collect()
+}
+
+/// Like the API: the automated decision opens the history, every report is recorded and sends
+/// `asset.reported` (also one joining a waiting review), and an API decision records its
+/// categories and settles the queued review, sending `asset.review-completed`.
+#[tokio::test]
+async fn the_history_records_reports_and_decisions() {
+    use AssetHistoryEntryType::*;
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let asset = mock.assets().classify(named("post")).await.unwrap();
+    assert_eq!(history_types(&asset), [Moderated]);
+    let report = RequestAssetReview::new(&asset.id)
+        .note("rude")
+        .reporter_id(" user-9 ");
+    let review = mock.assets().request_review(report.clone()).await.unwrap();
+    let again = mock
+        .assets()
+        .request_review(RequestAssetReview::new(&asset.id).note("again"))
+        .await
+        .unwrap();
+    assert_eq!(
+        (again.id.as_str(), again.note.as_deref()),
+        (review.id.as_str(), Some("again"))
+    );
+    let reported = events_of(&mock, "asset.reported");
+    assert_eq!(reported.len(), 2);
+    assert_eq!(
+        (
+            fact(&reported[0], "reporter-id"),
+            fact(&reported[0], "review-id")
+        ),
+        (&json!("user-9"), &json!(review.id))
+    );
+    assert_eq!(
+        fact(&events_of(&mock, "asset.review-requested")[0], "note"),
+        &json!(null)
+    );
+    let decided = mock
+        .assets()
+        .decide(
+            DecideAsset::new(&asset.id, AssetModerationDecision::Blocked, "Abuse").categories([
+                ClassificationCategory::Harassment,
+                ClassificationCategory::Harassment,
+            ]),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        history_types(&decided),
+        [Moderated, Reported, ReviewRequested, Reported, Decided]
+    );
+    let entry = decided.classification.moderation.history.last().unwrap();
+    assert_eq!(
+        (
+            &entry.previous_decision,
+            entry.applied,
+            &entry.categories,
+            entry.review_id.as_deref(),
+            &entry.actor.actor_type
+        ),
+        (
+            &Some(AssetModerationDecision::Allowed),
+            Some(true),
+            &Some(vec![ClassificationCategory::Harassment]),
+            Some(review.id.as_str()),
+            &ActorType::ApiKey
+        )
+    );
+    let completed = events_of(&mock, "asset.review-completed");
+    assert_eq!(
+        (
+            fact(&completed[0], "applied-to-asset"),
+            fact(&completed[0], "reviewer-categories")
+        ),
+        (&json!(true), &json!(["harassment"]))
+    );
+    assert_eq!(
+        fact(&events_of(&mock, "asset.blocked")[0], "reviewer-categories"),
+        &json!(["harassment"])
+    );
+    let error = mock
+        .assets()
+        .request_review(RequestAssetReview::new(&asset.id).reporter_id(" "))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::InvalidRequest);
+    let removed = mock
+        .assets()
+        .remove_content(AssetId::new(&asset.id))
+        .await
+        .unwrap();
+    assert_eq!(history_types(&removed).last(), Some(&ContentRemoved));
+}
+
+/// A decision agreeing with the one a queued review waits on settles the review without
+/// changing the asset: `applied` is false.
+#[tokio::test]
+async fn agreeing_with_a_queued_review_records_an_unapplied_decision() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let asset = mock.assets().classify(named("post")).await.unwrap();
+    mock.assets()
+        .request_review(RequestAssetReview::new(&asset.id))
+        .await
+        .unwrap();
+    let kept = mock
+        .assets()
+        .decide(DecideAsset::new(
+            &asset.id,
+            AssetModerationDecision::Allowed,
+            "Fine",
+        ))
+        .await
+        .unwrap();
+    let entry = kept.classification.moderation.history.last().unwrap();
+    assert_eq!(
+        (
+            &entry.entry_type,
+            entry.applied,
+            &kept.classification.moderation.pending_review
+        ),
+        (&AssetHistoryEntryType::Decided, Some(false), &None)
+    );
+    assert_eq!(
+        fact(
+            &events_of(&mock, "asset.review-completed")[0],
+            "applied-to-asset"
+        ),
+        &json!(false)
+    );
+}
+
+/// `since` starts the feed at that time instead of now, and can't be sent with a cursor.
+#[tokio::test]
+async fn the_events_feed_starts_from_since() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let asset = mock.assets().classify(named("post")).await.unwrap();
+    let all = mock
+        .events()
+        .list(ListEvents::new().since(0))
+        .await
+        .unwrap();
+    assert_eq!(
+        all.items.first().map(|event| (
+            &event.event_type,
+            event.resource.as_ref().map(|r| r.id.as_str())
+        )),
+        Some((&EventType::AssetUploaded, Some(asset.id.as_str())))
+    );
+    let later = all.items[1].created_at;
+    let page = mock
+        .events()
+        .list(ListEvents::new().since(later))
+        .await
+        .unwrap();
+    assert_eq!(page.items, all.items[1..]);
+    assert_eq!(
+        mock.requests().last().unwrap().query,
+        [("since".to_owned(), later.to_string())]
+    );
+}
+
+/// A settings patch changes only what it names and keeps the rest.
+#[tokio::test]
+async fn project_settings_patch_keeps_what_it_leaves_out() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let full = ProjectSettingsDefinition::new()
+        .retain_content(true)
+        .block_unmoderated_assets(true);
+    mock.project_settings()
+        .update(UpdateProjectSettings::new(full))
+        .await
+        .unwrap();
+    let patched = mock
+        .project_settings()
+        .patch(PatchProjectSettings::new(
+            ProjectSettingsPatch::new().block_unmoderated_assets(false),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            patched.settings.retain_content,
+            patched.settings.block_unmoderated_assets
+        ),
+        (true, false)
+    );
+    assert_eq!(
+        mock.requests().last().unwrap().json(),
+        Some(json!({"settings": {"blockUnmoderatedAssets": false}}))
+    );
+}
+
+/// A long-poll retrieve sends `waitFor` and `waitTimeout`; a wait over 30 seconds is refused
+/// before anything is sent.
+#[tokio::test]
+async fn retrieve_asks_calmlens_to_hold_the_response() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let asset = mock.assets().create(named("post")).await.unwrap();
+    mock.assets()
+        .retrieve(
+            RetrieveAsset::new(&asset.id)
+                .wait_for(AssetWaitFor::Decision)
+                .wait_timeout(30),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        mock.requests().last().unwrap().query,
+        [
+            ("waitFor".to_owned(), "decision".to_owned()),
+            ("waitTimeout".to_owned(), "30".to_owned())
+        ]
+    );
+    let sent = mock.requests().len();
+    let error = mock
+        .assets()
+        .retrieve(RetrieveAsset::new(&asset.id).wait_timeout(31))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        (error.code(), mock.requests().len()),
+        (&ErrorCode::InvalidArgument, sent)
+    );
+}
+
+/// A URL signed locally with the API key is served by the mock CDN; a tampered grant is not.
+#[tokio::test]
+async fn the_mock_cdn_serves_urls_signed_with_the_api_key() {
+    let share = MockApiKeyGrant {
+        actions: vec!["assets:share".into()],
+        ..MockApiKeyGrant::default()
+    };
+    let mock =
+        MockServerClient::in_memory(options().api_key(create_mock_api_key(&[share]))).unwrap();
+    let asset = mock
+        .assets()
+        .classify(kept("a.png", b"png").visibility(Visibility::Private))
+        .await
+        .unwrap();
+    let sent = mock.requests().len();
+    let signed = mock
+        .cdn()
+        .sign_asset_url(
+            SignAssetUrlOptions::new()
+                .asset_id(&asset.id)
+                .resource(CdnResource::Original),
+        )
+        .unwrap();
+    assert_eq!(mock.requests().len(), sent, "signing sends no request");
+    assert_eq!(mock.fetch_cdn(&signed.url).await.unwrap().status(), 200);
+    // A grant whose signature doesn't match its payload.
+    let tampered = signed.url.replacen("sig_azEu", "sig_azEv", 1);
+    assert_ne!(tampered, signed.url);
+    let refused = mock.fetch_cdn(&tampered).await.unwrap();
+    assert_ne!(refused.status(), 200);
+}
+
+/// Text is named after its external ID unless it has a name.
+#[tokio::test]
+async fn text_is_named_after_its_external_id() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let asset = mock
+        .text()
+        .classify(ClassifyText::new("hi").external_id("comment-7"))
+        .await
+        .unwrap();
+    assert_eq!(asset.name, "comment-7");
+}
+
+/// Like the API, link detection lists a text asset's links, with no QR codes.
+#[tokio::test]
+async fn link_detection_lists_a_text_assets_links() {
+    let link: DetectedLink =
+        serde_json::from_value(json!({"url": "https://example.com", "source": "text"})).unwrap();
+    let decision = MockDecision::new(MockOutcome::Allowed)
+        .with_link_detection(&[], std::slice::from_ref(&link));
+    let mock = MockServerClient::in_memory(
+        options().moderate(move |_: &MockModerationInput| decision.clone()),
+    )
+    .unwrap();
+    let asset = mock
+        .text()
+        .classify(ClassifyText::new("see example.com"))
+        .await
+        .unwrap();
+    let found = asset.classification.link_detection.unwrap();
+    assert_eq!(
+        (found.links, found.qr_codes),
+        (Some(vec![link]), Some(vec![]))
+    );
+}
+
+/// A write that times out names its Idempotency-Key, and an upload its external ID, so the
+/// caller can find out whether it landed.
+#[tokio::test]
+async fn a_timed_out_upload_names_its_key_and_external_id() {
+    let mock = MockServerClient::in_memory(options().max_retries(0)).unwrap();
+    mock.fail_next_request(MockFailure::Timeout, MockFailureOptions::new())
+        .unwrap();
+    let error = mock
+        .text()
+        .classify(
+            ClassifyText::new("hi")
+                .external_id("comment-7")
+                .idempotency_key("key-1"),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::Timeout);
+    assert_eq!(
+        (
+            &error.details()["idempotencyKey"],
+            &error.details()["externalId"]
+        ),
+        (&json!("key-1"), &json!("comment-7"))
+    );
+}
+
+/// A browser upload through a preset arrives as CalmLens receives it: a token preset needs a
+/// token for it, the token's external ID is the asset's, and a token uploads one asset.
+#[tokio::test]
+async fn receives_browser_uploads_through_a_preset() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let presets = mock
+        .upload_presets()
+        .ensure(EnsureUploadPresets::new(vec![UploadPresetDefinition::new(
+            "avatar", "Avatar",
+        )
+        .visibility(Visibility::Public)]))
+        .await
+        .unwrap();
+    let avatar = presets.upload_presets[0].id.clone();
+    let png = MockPresetUpload::new(&avatar, "me.png", "image/png", b"png".to_vec());
+    let error = mock.receive_preset_upload(png.clone()).await.unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::UploadTokenInvalid);
+    let token = mock
+        .upload_tokens()
+        .sign(SignUploadToken::new(&avatar).external_id("user-42"))
+        .unwrap();
+    let with_token = png.upload_token(token.token);
+    let asset = mock
+        .receive_preset_upload(with_token.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            asset.external_id.as_deref(),
+            &asset.visibility,
+            asset.upload_preset_id.as_deref()
+        ),
+        (Some("user-42"), &Visibility::Public, Some(avatar.as_str()))
+    );
+    let error = mock.receive_preset_upload(with_token).await.unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::UploadTokenUsed);
 }

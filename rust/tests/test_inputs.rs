@@ -1,9 +1,9 @@
 //! Signed test inputs match the shared contract in `testdata/test-inputs.json`.
 mod common;
 use calmlens::testing::{
-    generate_media_test_code, generate_test_text_code, paint_test_image, test_input_for_signal,
-    TestImage, TestInput, TestInputKind, TestInputPreset, TestPerson, TestScenario,
-    MEDIA_TEST_SIGNALS, TEST_INPUT_SIGNALS,
+    generate_compact_test_code, generate_media_test_code, generate_test_text_code,
+    paint_test_image, test_input_for_signal, TestImage, TestInput, TestInputKind, TestInputPreset,
+    TestPerson, TestScenario, MEDIA_TEST_SIGNALS, TEST_INPUT_SIGNALS,
 };
 use calmlens::ErrorCode;
 use common::{fixture, typed};
@@ -47,6 +47,7 @@ fn presets_and_signal_shortcuts_match_the_contract() {
             "adultFace" => TestInputPreset::AdultFace,
             "minorFace" => TestInputPreset::MinorFace,
             "group" => TestInputPreset::Group,
+            "link" => TestInputPreset::Link,
             other => panic!("unknown preset {other}"),
         };
         assert_eq!(
@@ -335,6 +336,65 @@ fn detection_objects_given_as_lists_are_refused() {
         assert!(
             serde_json::from_str::<TestInput>(listed).is_err(),
             "{listed}"
+        );
+    }
+}
+
+/// An instance without `qualifiers` has none, and signs as one listing `[]`.
+#[test]
+fn left_out_qualifiers_sign_as_none() {
+    for case in fixture("test-inputs")["defaultQualifiers"]
+        .as_array()
+        .unwrap()
+    {
+        let input: TestInput = typed(case["input"].clone());
+        let canonical: TestInput = typed(case["canonical"].clone());
+        assert_eq!(input, canonical);
+        let code = generate_test_text_code(&input, key(case)).unwrap();
+        assert_eq!(code, case["code"].as_str().unwrap());
+    }
+}
+
+#[test]
+fn compact_codes_match_the_contract() {
+    let compact = &fixture("test-inputs")["compactCodes"];
+    for case in compact["codes"].as_array().unwrap() {
+        let signal = case["signal"].as_str().unwrap();
+        let code = generate_compact_test_code(signal, key(case)).unwrap();
+        assert_eq!(code, case["code"].as_str().unwrap(), "{signal}");
+        assert_eq!(code.len() as u64, compact["length"].as_u64().unwrap());
+    }
+    for (signal, key) in [
+        ("gore", "0123456789abcdef0123456789abcdef"),
+        ("clean", "0123456789ABCDEF0123456789ABCDEF"),
+    ] {
+        let error = generate_compact_test_code(signal, key).unwrap_err();
+        assert_eq!(error.code(), &ErrorCode::InvalidArgument, "{signal}");
+    }
+}
+
+/// `uncertain` is `true` or left out, and `links` `true` or `"unavailable"`; anything else is
+/// refused when decoding.
+#[test]
+fn uncertain_and_links_take_only_their_values() {
+    let decoded: TestInput = serde_json::from_str(
+        r#"{"instances":[{"category":"hate","uncertain":true}],"detections":{"links":"unavailable"}}"#,
+    )
+    .unwrap();
+    assert!(decoded.instances[0].uncertain);
+    assert_eq!(
+        decoded.detections.unwrap().links,
+        Some(calmlens::testing::TestLinks::Unavailable)
+    );
+    for refused in [
+        r#"{"instances":[{"category":"hate","uncertain":false}]}"#,
+        r#"{"instances":[{"category":"hate","uncertain":"true"}]}"#,
+        r#"{"instances":[],"detections":{"links":false}}"#,
+        r#"{"instances":[],"detections":{"links":"none"}}"#,
+    ] {
+        assert!(
+            serde_json::from_str::<TestInput>(refused).is_err(),
+            "{refused}"
         );
     }
 }

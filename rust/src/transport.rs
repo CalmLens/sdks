@@ -205,6 +205,13 @@ fn too_large(limit: usize, status: u16, headers: &HeaderMap) -> Error {
     )
 }
 
+/// The system time in Unix milliseconds.
+pub(crate) fn system_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_millis() as u64)
+}
+
 pub(crate) enum Transport {
     Http(reqwest::Client),
     #[cfg(feature = "testing")]
@@ -219,6 +226,15 @@ impl Transport {
             #[cfg(feature = "testing")]
             Transport::Mock(mock) => mock.defers_upload_checks(),
             Transport::Http(_) => false,
+        }
+    }
+    /// The time signatures are made at, in Unix milliseconds: the system's, or the in-memory
+    /// mock's.
+    pub(crate) fn epoch_millis(&self) -> u64 {
+        match self {
+            #[cfg(feature = "testing")]
+            Transport::Mock(mock) => mock.epoch_millis(),
+            Transport::Http(_) => system_millis(),
         }
     }
     /// The clock waits are measured with: the mock's virtual clock, or Tokio's.
@@ -300,12 +316,49 @@ pub(crate) struct CallOptions {
 
 const RETRYABLE_STATUSES: [u16; 5] = [429, 500, 502, 503, 504];
 
+/// Names `value` as `key` in the details of a write's timeout or transport error, after which
+/// the write may still have landed: its `idempotencyKey` (repeating the write with it replays the
+/// result if it did) or the upload's `externalId` (to look the asset up by). Other errors, and a
+/// detail already set unless `replace`, are left as they are.
+pub(crate) fn with_write_detail(error: Error, key: &str, value: String, replace: bool) -> Error {
+    if !matches!(error.code(), ErrorCode::Timeout | ErrorCode::TransportError)
+        || (!replace && error.details().contains_key(key))
+    {
+        return error;
+    }
+    let mut details = error.details().clone();
+    details.insert(key.to_owned(), value.into());
+    error.with_details(details)
+}
+
+/// Sends `request` (see [`execute_attempts`]); a write's timeout or transport error names the
+/// `Idempotency-Key` it was sent with in its details as `idempotencyKey`.
+pub(crate) async fn execute(
+    transport: &Transport,
+    request: Prepared,
+    options: CallOptions,
+    api_errors: bool,
+    observer: &crate::observe::Observer,
+) -> Result<Exchange> {
+    let key = (!matches!(request.method, Method::GET | Method::HEAD))
+        .then(|| request.headers.get("idempotency-key"))
+        .flatten()
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    execute_attempts(transport, request, options, api_errors, observer)
+        .await
+        .map_err(|error| match key {
+            Some(key) => with_write_detail(error, "idempotencyKey", key, false),
+            None => error,
+        })
+}
+
 /// Sends `request`, retrying transport failures, timeouts, `429`, `500`, `502`, `503`, `504` and
 /// `idempotency/request-in-progress` with jittered backoff (or the `Retry-After` the server
 /// sent) when the request is repeatable. A redirect is never followed: it fails with
 /// `sdk/http-error`. With `api_errors`, an unsuccessful status is returned as an [`Error`];
 /// without it (CDN requests) the final response is returned whatever its status.
-pub(crate) async fn execute(
+async fn execute_attempts(
     transport: &Transport,
     mut request: Prepared,
     options: CallOptions,

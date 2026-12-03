@@ -2,7 +2,8 @@
 //! policy, following automatic updates (`live`). The mock's presets have one release, version 1,
 //! with [`preset_settings`], and uploads are never decided by a policy.
 use super::{
-    bounded, cursor_ordering, fail, keyset_page, unknown_route, validation, Backend, Outcome,
+    bounded, cursor_ordering, fail, keyset_page, merge_patch, unknown_route, validation, Backend,
+    Outcome,
 };
 use crate::error::ErrorCode;
 use serde_json::{json, Map, Value};
@@ -22,7 +23,7 @@ fn preset_name(preset: &str) -> Option<&'static str> {
         .map(|(_, name)| *name)
 }
 /// The categories every policy's settings define, in the API's order.
-const CATEGORIES: [&str; 8] = [
+const CATEGORIES: [&str; 9] = [
     "sexual",
     "violence",
     "self-harm",
@@ -31,6 +32,7 @@ const CATEGORIES: [&str; 8] = [
     "criminal-activity",
     "personal-information",
     "profanity",
+    "spam",
 ];
 
 /// The settings of the mock's presets: every category with its default action (`allow` for
@@ -320,10 +322,21 @@ impl Backend {
         Ok(self.policy_json(index))
     }
 
+    /// Changes a policy like the API: `settings` is a JSON Merge Patch of the current settings,
+    /// and the patched settings are checked whole.
     fn update_policy(&mut self, index: usize, body: Map<String, Value>) -> Outcome<Value> {
-        if let Some(settings) = body.get("settings") {
-            check_settings(settings)?;
-        }
+        let patched = match body.get("settings") {
+            None => None,
+            Some(patch) if !patch.is_object() => {
+                return Err(validation("invalid-type", "settings"))
+            }
+            Some(patch) => {
+                let mut settings = self.policies.stored[index].settings.clone();
+                merge_patch(&mut settings, patch);
+                check_settings(&settings)?;
+                Some(settings)
+            }
+        };
         self.save_policy(index, body.get("revision"), |policy| {
             if let Some(name) = body.get("name").and_then(Value::as_str) {
                 policy.name = name.trim().to_owned();
@@ -331,8 +344,8 @@ impl Backend {
             if let Some(description) = body.get("description").and_then(Value::as_str) {
                 policy.description = description.to_owned();
             }
-            if let Some(settings) = body.get("settings") {
-                policy.settings = settings.clone();
+            if let Some(settings) = patched {
+                policy.settings = settings;
             }
             // Saving a `live` policy pins it.
             policy.follows_preset = false;

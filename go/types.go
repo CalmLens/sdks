@@ -193,10 +193,10 @@ type Asset struct {
 	Metadata       []MetadataItem `json:"metadata"`
 	// AuthorID is who wrote the content, as given when it was submitted.
 	AuthorID *string `json:"authorId"`
-	// Context holds the earlier posts CalmLens used, oldest first. It is nil when none were
-	// given and once the content is removed.
-	Context *ModerationContext `json:"context"`
-	Tags    []string           `json:"tags"`
+	// Context holds the earlier posts CalmLens used, oldest first, and the ones it couldn't
+	// find. It is nil when none were given or none counted, and once the content is removed.
+	Context *UsedModerationContext `json:"context"`
+	Tags    []string               `json:"tags"`
 	// Visibility is VisibilityPrivate or VisibilityPublic.
 	Visibility Visibility `json:"visibility"`
 	// Processing is where the asset is in the pipeline.
@@ -268,45 +268,91 @@ type ClassificationProgress struct {
 	TotalSections int `json:"totalSections"`
 }
 
-// AssetReview records one reviewer decision without erasing earlier reviews.
-type AssetReview struct {
-	responseJSON
-	ID string `json:"id"`
-	// Decision is one of the ModerationDecision constants.
-	Decision ModerationDecision `json:"decision"`
-	Note     *string            `json:"note"`
-	// DecidedBy is the person or API key that made the decision.
-	DecidedBy  ReviewActor `json:"decidedBy"`
-	ReviewedAt int64       `json:"reviewedAt"`
-	// Applied is whether the decision was applied to the asset.
-	Applied bool `json:"applied"`
-}
+// AssetHistoryEntryType is what an AssetHistoryEntry records.
+type AssetHistoryEntryType string
 
-// ReviewActorType is who decided a manual review.
-type ReviewActorType string
-
-// Values of ReviewActor.Type.
+// Values of AssetHistoryEntry.Type.
 const (
-	// ReviewActorUser is a person, or an assistant's API key acting for one.
-	ReviewActorUser ReviewActorType = "user"
-	// ReviewActorAPIKey is an API key.
-	ReviewActorAPIKey ReviewActorType = "api-key"
+	// AssetHistoryModerated is the automated decision, always the first entry once moderation
+	// decides.
+	AssetHistoryModerated AssetHistoryEntryType = "moderated"
+	// AssetHistoryReviewRequested is the asset joining the human review queue.
+	AssetHistoryReviewRequested AssetHistoryEntryType = "review-requested"
+	// AssetHistoryReported is a report from your app (AssetsService.RequestReview).
+	AssetHistoryReported AssetHistoryEntryType = "reported"
+	// AssetHistoryDecided is a reviewer's decision, from the portal, the API or an appeal.
+	AssetHistoryDecided AssetHistoryEntryType = "decided"
+	// AssetHistoryContentRemoved is the asset's stored content being deleted.
+	AssetHistoryContentRemoved AssetHistoryEntryType = "content-removed"
 )
 
-// ReviewActor is who made a review decision.
-type ReviewActor struct {
+// AssetHistoryEntry is something that happened to an asset's moderation, oldest first in
+// AssetModeration.History. Type says which fields it has:
+//
+//   - AssetHistoryModerated: Decision, Source and Categories (the flagged categories).
+//   - AssetHistoryReviewRequested: ReviewID, Reason ("sampled", "uncertain" or "reported") and
+//     UncertainCategories.
+//   - AssetHistoryReported: ReviewID (the review the report joined), Note and ReporterID.
+//   - AssetHistoryDecided: Decision, PreviousDecision, Applied (false when the decision was
+//     confirmed without changing it), Note, Categories (those the reviewer said it breaks),
+//     ReviewID and AppealID.
+//   - AssetHistoryContentRemoved: Reason ("policy" for a purge or "requested").
+type AssetHistoryEntry struct {
 	responseJSON
-	// Type is ReviewActorUser or ReviewActorAPIKey.
-	Type ReviewActorType `json:"type"`
-	// ID is the user's or API key's ID; nil only when it was not recorded.
+	Type AssetHistoryEntryType `json:"type"`
+	// At is when it happened, in unix milliseconds.
+	At    int64             `json:"at"`
+	Actor AssetHistoryActor `json:"actor"`
+	// Decision is the automated or reviewer's decision.
+	Decision *ModerationDecision `json:"decision,omitempty"`
+	// PreviousDecision is the decision a reviewer judged; nil for an undecided asset.
+	PreviousDecision *ModerationDecision `json:"previousDecision,omitempty"`
+	Applied          *bool               `json:"applied,omitempty"`
+	// Source is what made the automated decision, one of the DecisionSource constants.
+	Source     *DecisionSource `json:"source,omitempty"`
+	Categories []Category      `json:"categories,omitempty"`
+	// Reason is why the asset joined the queue, or why its content was removed.
+	Reason              *AssetHistoryReason `json:"reason,omitempty"`
+	UncertainCategories []Category          `json:"uncertainCategories,omitempty"`
+	ReviewID            *string             `json:"reviewId,omitempty"`
+	AppealID            *string             `json:"appealId,omitempty"`
+	Note                *string             `json:"note,omitempty"`
+	// ReporterID is your identifier for who reported the asset, when the report gave one.
+	ReporterID *string `json:"reporterId,omitempty"`
+}
+
+// AssetHistoryReason is why an asset joined the review queue (sampled, uncertain or reported) or
+// why its content was removed (policy or requested).
+type AssetHistoryReason string
+
+const (
+	AssetHistoryReasonSampled   AssetHistoryReason = "sampled"
+	AssetHistoryReasonUncertain AssetHistoryReason = "uncertain"
+	AssetHistoryReasonReported  AssetHistoryReason = "reported"
+	AssetHistoryReasonPolicy    AssetHistoryReason = "policy"
+	AssetHistoryReasonRequested AssetHistoryReason = "requested"
+)
+
+// AssetHistoryActor is who did what an AssetHistoryEntry records.
+type AssetHistoryActor struct {
+	responseJSON
+	// Type is ActorUser, ActorAPIKey, ActorAutomated or ActorSystem.
+	Type ActorType `json:"type"`
+	// ID is the user's or API key's ID; nil for ActorAutomated and ActorSystem.
 	ID *string `json:"id"`
+	// Name is a member's display name or the API key's name, as it was then; nil for
+	// ActorAutomated and ActorSystem.
+	Name *string `json:"name"`
 }
 
 // AssetModeration holds content-safety findings and the decision in force.
 type AssetModeration struct {
 	responseJSON
-	ManualReviews []AssetReview       `json:"manualReviews"`
-	Decision      *ModerationDecision `json:"decision"`
+	// History is what happened to the asset's moderation, oldest first: the automated decision,
+	// queue entries, reports, reviewer decisions and content removals. It lasts as long as the
+	// asset and holds at most 500 entries; once full, reports and queue entries stop being added.
+	History  []AssetHistoryEntry `json:"history"`
+	Decision *ModerationDecision `json:"decision"`
 	// AutomatedStatus is the status automated moderation decided (ModerationDecisionAllowed,
 	// ModerationDecisionLimited, ModerationDecisionAgeRestricted, ModerationDecisionBlocked or
 	// ModerationDecisionPurged); a later applied review takes precedence in Decision. It, Source,
@@ -921,6 +967,7 @@ const (
 	CategoryHarassment          Category = "harassment"
 	CategoryHate                Category = "hate"
 	CategoryCriminalActivity    Category = "criminal-activity"
+	CategorySpam                Category = "spam"
 )
 
 // ResultStatus is whether a result was evaluated.
@@ -1020,6 +1067,26 @@ type AssetIDOptions struct {
 	Params  `json:"-"`
 }
 
+// RetrieveAssetOptions identifies the asset AssetsService.Retrieve returns. WaitFor
+// AssetWaitForDecision holds the response until the asset is settled (Classification.Status
+// completed or failed), or until WaitTimeout seconds (1 to MaxAssetWaitTimeout; 0 for the API's
+// default of 30) have passed, when it returns the asset as it then is.
+type RetrieveAssetOptions struct {
+	AssetID     string
+	WaitFor     AssetWaitFor `json:"waitFor,omitempty"`
+	WaitTimeout int          `json:"waitTimeout,omitempty"`
+	Params      `json:"-"`
+}
+
+// AssetWaitFor is what AssetsService.Retrieve waits for.
+type AssetWaitFor string
+
+// AssetWaitForDecision waits for the asset's decision.
+const AssetWaitForDecision AssetWaitFor = "decision"
+
+// MaxAssetWaitTimeout is the longest RetrieveAssetOptions.WaitTimeout in seconds.
+const MaxAssetWaitTimeout = 30
+
 // RetrieveAssetByExternalIDOptions selects the asset AssetsService.RetrieveByExternalID returns.
 type RetrieveAssetByExternalIDOptions struct {
 	// ExternalID is the externalId the asset was uploaded or updated with.
@@ -1033,7 +1100,11 @@ type RetrieveAssetByExternalIDOptions struct {
 type RequestAssetReviewOptions struct {
 	AssetID string `json:"-"`
 	Note    string `json:"note,omitempty"`
-	Params  `json:"-"`
+	// ReporterID is your identifier for who reported the asset, up to 256 characters, kept with
+	// the report in the asset's history. CalmLens never looks it up: use an opaque ID, not
+	// personal data.
+	ReporterID string `json:"reporterId,omitempty"`
+	Params     `json:"-"`
 }
 
 // AssetReviewRequest is an asset's review in the human review queue, as
@@ -1072,10 +1143,13 @@ const (
 // 1499 characters after trimming) says why and joins the asset's review history. Purging
 // permanently deletes the stored content, so it needs ConfirmPurge.
 type DecideAssetOptions struct {
-	AssetID      string             `json:"-"`
-	Decision     ModerationDecision `json:"decision"`
-	Note         string             `json:"note"`
-	ConfirmPurge bool               `json:"confirmPurge,omitempty"`
+	AssetID  string             `json:"-"`
+	Decision ModerationDecision `json:"decision"`
+	Note     string             `json:"note"`
+	// Categories are those the reviewer says the asset breaks, each at most once. They are kept
+	// in the asset's history and sent as the decision event's reviewer-categories fact.
+	Categories   []Category `json:"categories,omitempty"`
+	ConfirmPurge bool       `json:"confirmPurge,omitempty"`
 	Params       `json:"-"`
 }
 
@@ -1153,8 +1227,10 @@ type SubmitAssetOptions struct {
 	// uploaded as in this project (at most 20). CalmLens moderates only the content and reads each
 	// referenced post's text and author from its asset to tell who the content addresses, what it
 	// refers to and whether it quotes, reports, counters or mocks something. It uses the most
-	// recent 5 that fit in 2,000 characters; a post whose content was removed adds no text. A
-	// reference to an asset the project doesn't have fails with CodeContextAssetNotFound.
+	// recent 10 that fit in 8,000 characters, reading up to 2,000 of each; a post whose content
+	// was removed adds no text. A reference to an asset the project doesn't have counts for
+	// nothing and is listed in the asset's Context.MissingItems; one to an asset whose content
+	// isn't retained (ProcessingOptions.RetainContent) fails with CodeContextContentNotRetained.
 	Context     *ModerationContext `json:"context,omitempty"`
 	ExternalID  *string            `json:"externalId,omitempty"`
 	ExternalURL *string            `json:"externalUrl,omitempty"`
@@ -1685,13 +1761,16 @@ type EventResource struct {
 	Sequence int64 `json:"sequence"`
 }
 
-// ListEventsOptions reads events after Cursor, a previous page's NextCursor. Without Cursor,
-// the response is empty and its NextCursor marks "now". PageSize is 1 to 100 (0 for the
+// ListEventsOptions reads events after Cursor, a previous page's NextCursor, or from Since, a
+// time in unix milliseconds (Ptr(int64(0)) reads every event kept, 90 days), oldest first, with
+// the first page returned at once; send one of them, not both. Without either, the response is
+// empty and its NextCursor marks "now". PageSize is 1 to 100 (0 for the
 // API's default of 50). Types (EventType constants) and AssetID narrow the feed to those event
 // types or one asset's events. A cursor belongs to the filters it was issued with, so pass the
 // same Types and AssetID with each Cursor.
 type ListEventsOptions struct {
 	Cursor   string      `json:"cursor,omitempty"`
+	Since    *int64      `json:"since,omitempty"`
 	PageSize int         `json:"pageSize,omitempty"`
 	Types    []EventType `json:"types,omitempty"`
 	AssetID  string      `json:"assetId,omitempty"`
@@ -1714,7 +1793,8 @@ type EventsPage struct {
 // Ptr conveniently supplies optional scalar fields.
 func Ptr[T any](value T) *T { return &value }
 
-// ClassifyTextOptions moderates plain text. Name defaults to "text".
+// ClassifyTextOptions moderates plain text. Name defaults to ExternalID when that is set, else
+// to "text".
 type ClassifyTextOptions struct {
 	Text string
 	Name string

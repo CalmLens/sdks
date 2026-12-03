@@ -12,13 +12,42 @@ import (
 	"calmlens.com/go/calmlens"
 )
 
-// TestDetections are the person and face detection results a scenario reports. A nil field is
-// omitted from the signed scenario.
+// TestDetections are the person, face and link detection results a scenario reports. A nil
+// field is omitted from the signed scenario.
 type TestDetections struct {
 	// People is a TestPersonList, or TestUnavailable to report person detection as not evaluated.
 	People TestPeople `json:"people,omitempty"`
 	// Faces is a TestFaceList, or TestUnavailable to report face detection as not evaluated.
 	Faces TestFaces `json:"faces,omitempty"`
+	// Links is TestLinksFound for a test image showing TestLinks, or TestUnavailable to report
+	// link detection as not evaluated.
+	Links TestLinkDetection `json:"links,omitempty"`
+}
+
+// TestLinkDetection is a scenario's link detection: TestLinksFound or TestUnavailable.
+type TestLinkDetection interface{ isTestLinks() }
+
+// TestLinksFound reports the links of TestLinks in a test image: with link detection on, the QR
+// code and its link, and with text recognition on too, the printed address and its link.
+type TestLinksFound struct{}
+
+// MarshalJSON encodes TestLinksFound as true.
+func (TestLinksFound) MarshalJSON() ([]byte, error) { return []byte(`true`), nil }
+
+func (TestLinksFound) isTestLinks()  {}
+func (TestUnavailable) isTestLinks() {}
+
+// TestLink is a link a test image reports, and where it is, in basis points as TestBox.
+type TestLink struct {
+	URL string
+	Box TestBox
+}
+
+// TestLinks are the links a test image declaring TestLinksFound reports: a QR code and a
+// printed web address.
+var TestLinks = struct{ QRCode, Text TestLink }{
+	QRCode: TestLink{URL: "https://example.com/calmlens-test/qr-code", Box: TestBox{7000, 7000, 2500, 2500}},
+	Text:   TestLink{URL: "https://example.com/calmlens-test/text", Box: TestBox{500, 8800, 6000, 800}},
 }
 
 // TestPeople is a scenario's person detection: a TestPersonList or TestUnavailable.
@@ -131,6 +160,11 @@ func validateTestDetections(detections *TestDetections) error {
 	default:
 		return invalidTestInput("Faces must be a TestFaceList or TestUnavailable, not %T", faces)
 	}
+	switch links := detections.Links.(type) {
+	case nil, TestLinksFound, TestUnavailable:
+	default:
+		return invalidTestInput("Links must be TestLinksFound or TestUnavailable, not %T", links)
+	}
 	return nil
 }
 
@@ -149,8 +183,8 @@ func validateTestDetection(box TestBox, confidence *int) error {
 	return nil
 }
 
-// appendTestDetections appends the detections' canonical JSON: people then faces, each entry's
-// box, confidence and age in that order.
+// appendTestDetections appends the detections' canonical JSON: people, faces and links, each
+// entry's box, confidence and age in that order.
 func appendTestDetections(b []byte, detections *TestDetections) []byte {
 	b = append(b, '{')
 	entries := func(n int, entry func(int)) {
@@ -211,6 +245,17 @@ func appendTestDetections(b []byte, detections *TestDetections) []byte {
 			})
 		}
 	}
+	if detections.Links != nil {
+		if detections.People != nil || detections.Faces != nil {
+			b = append(b, ',')
+		}
+		switch detections.Links.(type) {
+		case TestUnavailable:
+			b = append(b, `"links":"unavailable"`...)
+		case TestLinksFound:
+			b = append(b, `"links":true`...)
+		}
+	}
 	return append(b, '}')
 }
 
@@ -241,6 +286,17 @@ func (d *TestDetections) UnmarshalJSON(data []byte) error {
 				return err
 			}
 			d.Faces = faces
+			return nil
+		},
+		"links": func(raw json.RawMessage) error {
+			switch {
+			case isUnavailable(raw):
+				d.Links = TestUnavailable{}
+			case string(bytes.TrimSpace(raw)) == "true":
+				d.Links = TestLinksFound{}
+			default:
+				return invalidTestInput(`Links must be true or "unavailable"`)
+			}
 			return nil
 		},
 	})

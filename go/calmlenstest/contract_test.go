@@ -46,6 +46,7 @@ var surfaceFunctions = map[string]any{
 	"calmlenstest.NewServerClient":  NewServerClient,
 	"calmlenstest.NewDecision":      NewDecision,
 	"calmlenstest.CreateMockAPIKey": CreateMockAPIKey,
+	"calmlenstest.SignAssetURL":     SignAssetURL,
 }
 
 // unlistedMethods are exported client methods that aren't API capabilities, with the reason.
@@ -235,7 +236,7 @@ func TestSurface(t *testing.T) {
 		t.Fatalf("errorResponse operation %s is not replayed", spec.Operation)
 	}
 	assetID, _ := spec.Options["assetId"].(string)
-	_, apiErr := failing.Assets.Retrieve(context.Background(), calmlens.AssetIDOptions{AssetID: assetID})
+	_, apiErr := failing.Assets.Retrieve(context.Background(), calmlens.RetrieveAssetOptions{AssetID: assetID})
 	var raised *calmlens.Error
 	if !errors.As(apiErr, &raised) {
 		t.Fatal("no API error", apiErr)
@@ -847,7 +848,7 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 	case "text.classify":
 		result, err = m.Text.Classify(ctx, decode[calmlens.ClassifyTextOptions](t, args))
 	case "assets.retrieve":
-		result, err = m.Assets.Retrieve(ctx, decode[calmlens.AssetIDOptions](t, args))
+		result, err = m.Assets.Retrieve(ctx, decode[calmlens.RetrieveAssetOptions](t, args))
 	case "assets.retrieveByExternalId":
 		result, err = m.Assets.RetrieveByExternalID(ctx, decode[calmlens.RetrieveAssetByExternalIDOptions](t, args))
 	case "assets.update":
@@ -869,7 +870,7 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		}
 		result, err = m.Assets.UploadPart(ctx, options)
 	case "cdn.signAssetUrl":
-		result, err = m.CDN.SignAssetURL(ctx, decode[calmlens.SignAssetURLOptions](t, args))
+		result, err = m.CDN.SignAssetURL(decode[calmlens.SignAssetURLOptions](t, args))
 	case "cdn.getAssetUrl":
 		result, err = m.CDN.GetAssetURL(decode[calmlens.CDNAssetURLOptions](t, args))
 	case "cdn.getAssetInfo":

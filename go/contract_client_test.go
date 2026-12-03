@@ -384,7 +384,7 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		}
 		return one(c.Text.Classify(ctx, options))
 	case "assets.retrieve":
-		return one(c.Assets.Retrieve(ctx, into[AssetIDOptions](t, args)))
+		return one(c.Assets.Retrieve(ctx, into[RetrieveAssetOptions](t, args)))
 	case "assets.retrieveByExternalId":
 		return one(c.Assets.RetrieveByExternalID(ctx, into[RetrieveAssetByExternalIDOptions](t, args)))
 	case "assets.update":
@@ -421,7 +421,7 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		if expiresIn, ok := args["expiresIn"].(float64); ok {
 			options.ExpiresIn = int(expiresIn)
 		}
-		return one(c.CDN.SignAssetURL(ctx, options))
+		return one(c.CDN.SignAssetURL(options))
 	case "assets.retry":
 		return one(c.Assets.Retry(ctx, into[AssetIDOptions](t, args)))
 	case "assets.decide":
@@ -517,6 +517,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return fixtureCall{}, c.UploadPresets.Delete(ctx, into[UploadPresetIDOptions](t, args))
 	case "projectSettings.get":
 		return one(c.ProjectSettings.Get(ctx, GetProjectSettingsOptions{}))
+	case "projectSettings.patch":
+		return one(c.ProjectSettings.Patch(ctx, into[PatchProjectSettingsOptions](t, args)))
 	case "projectSettings.update":
 		return one(c.ProjectSettings.Update(ctx, into[UpdateProjectSettingsOptions](t, args)))
 	case "metadataFields.list":
@@ -1484,23 +1486,25 @@ func TestClientDefaults(t *testing.T) {
 		uploadTimeout = ms(c.options.UploadTimeout)
 	}
 	values := map[string]any{
-		"baseUrl":                        c.options.BaseURL,
-		"cdnBaseUrl":                     c.options.CDNBaseURL,
-		"timeoutMs":                      ms(c.options.Timeout),
-		"uploadTimeoutMs":                uploadTimeout,
-		"maxRetries":                     float64(c.maxRetries),
-		"retryBaseDelayMs":               ms(RetryBaseDelay),
-		"retryMaxDelayMs":                ms(RetryMaxDelay),
-		"retryAfterMaxMs":                ms(RetryAfterMax),
-		"maxResponseBytes":               float64(c.options.MaxResponseBytes),
-		"signedUrlExpiresIn":             float64(DefaultSignedURLExpiresIn),
-		"uploadTokenExpiresInSeconds":    float64(uploadTokenDefaultTTLSeconds),
-		"waitForDecisionTimeoutMs":       ms(DefaultDecisionTimeout),
-		"waitForDecisionFirstIntervalMs": ms(decisionPollFirstDelay),
-		"waitForDecisionIntervalFactor":  decisionPollFactor,
-		"waitForDecisionMaxIntervalMs":   ms(decisionPollMaxDelay),
-		"ensureLensesBatchSize":          float64(EnsureLensesMaxPerRequest),
-		"partSizeBytes":                  float64(c.options.PartSizeBytes),
+		"baseUrl":                           c.options.BaseURL,
+		"cdnBaseUrl":                        c.options.CDNBaseURL,
+		"timeoutMs":                         ms(c.options.Timeout),
+		"uploadTimeoutMs":                   uploadTimeout,
+		"maxRetries":                        float64(c.maxRetries),
+		"retryBaseDelayMs":                  ms(RetryBaseDelay),
+		"retryMaxDelayMs":                   ms(RetryMaxDelay),
+		"retryAfterMaxMs":                   ms(RetryAfterMax),
+		"maxResponseBytes":                  float64(c.options.MaxResponseBytes),
+		"signedUrlExpiresIn":                float64(DefaultSignedURLExpiresIn),
+		"uploadTokenExpiresInSeconds":       float64(uploadTokenDefaultTTLSeconds),
+		"waitForDecisionTimeoutMs":          ms(DefaultDecisionTimeout),
+		"waitForDecisionFirstIntervalMs":    ms(decisionPollFirstDelay),
+		"waitForDecisionIntervalFactor":     decisionPollFactor,
+		"waitForDecisionMaxIntervalMs":      ms(decisionPollMaxDelay),
+		"waitForDecisionWaitTimeoutSeconds": float64(MaxAssetWaitTimeout),
+		"heldResponseTimeoutMarginMs":       ms(decisionWaitMargin),
+		"ensureLensesBatchSize":             float64(EnsureLensesMaxPerRequest),
+		"partSizeBytes":                     float64(c.options.PartSizeBytes),
 	}
 	for _, d := range surface.Defaults {
 		t.Run(d.ID, func(t *testing.T) {

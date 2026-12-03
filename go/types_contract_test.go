@@ -142,6 +142,8 @@ type typesFixture struct {
 
 // typeWalker compares one operation side and collects its mismatches.
 type typeWalker struct {
+	// local: the operation runs in the SDK (method LOCAL), so its result is built, not decoded.
+	local       bool
 	t           *testing.T
 	definitions map[string]*typeSchema
 	consts      map[string][]string
@@ -816,7 +818,7 @@ func (w *typeWalker) objectValue(t reflect.Type, owner string, shape flat, path 
 		return
 	}
 	// Every response model keeps its JSON (responsejson.go): RawJSON and ExtraFields.
-	if !w.options && !reflect.PointerTo(t).Implements(reflect.TypeFor[interface {
+	if !w.options && !w.local && !reflect.PointerTo(t).Implements(reflect.TypeFor[interface {
 		RawJSON() json.RawMessage
 		ExtraFields() map[string]json.RawMessage
 		json.Unmarshaler
@@ -903,8 +905,13 @@ func TestDeclaredTypesContract(t *testing.T) {
 		for _, name := range operation.Options.ClientOptions {
 			options.clientOptions[name] = true
 		}
-		if declaration.NumIn() >= 2 {
-			optionsType := declaration.In(1)
+		// A local operation, such as signing, takes no context: its options come first.
+		first := 1
+		if operation.Method == "LOCAL" {
+			first = 0
+		}
+		if declaration.NumIn() > first {
+			optionsType := declaration.In(first)
 			properties := map[string][]*typeSchema{}
 			locations := map[string]string{}
 			for name, property := range operation.Options.Properties {
@@ -925,7 +932,7 @@ func TestDeclaredTypesContract(t *testing.T) {
 		}
 		problems = append(problems, options.problems...)
 
-		result := &typeWalker{t: t, definitions: fixture.Definitions, consts: consts, prefix: operation.ID + " result", used: used}
+		result := &typeWalker{t: t, definitions: fixture.Definitions, consts: consts, prefix: operation.ID + " result", used: used, local: operation.Method == "LOCAL"}
 		if operation.Result == nil {
 			if declaration.NumOut() != 1 {
 				result.fail("$", "the API returns no model, but the method returns %d values", declaration.NumOut())

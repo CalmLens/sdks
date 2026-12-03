@@ -32,7 +32,7 @@ func TestEnvironmentSuppliesTheCredentialsAndBaseURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = c.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "a"}); err != nil {
+	if _, err = c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := sent[0]; got.Header.Get("X-Api-Key") != "env-key" || got.URL.String() != "https://api.example.test/v1/assets/a" {
@@ -78,7 +78,7 @@ func TestEachAttemptIsReportedAndLoggedWithoutSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.sleep = func(context.Context, time.Duration) error { return nil }
-	if _, err = c.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "a"}); err != nil {
+	if _, err = c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(attempts) != 2 || attempts[0].Operation != "assets.retrieve" || attempts[0].Method != "GET" || attempts[0].Path != "/v1/assets/a" ||
@@ -127,7 +127,7 @@ func TestMaxRetryDelayCapsTheWait(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A Retry-After over MaxRetryDelay fails the call instead of waiting.
-	if _, err = c.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "a"}); !errors.Is(err, ErrServer) || len(sent) != 1 {
+	if _, err = c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a"}); !errors.Is(err, ErrServer) || len(sent) != 1 {
 		t.Fatal(err, len(sent))
 	}
 	if delay := c.backoff(10); delay > time.Second {

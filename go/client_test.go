@@ -9,8 +9,10 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -37,7 +39,9 @@ type harness struct {
 	// next replies are used, in order, before falling back to result and status.
 	next  []reply
 	slept []time.Duration
-	mu    sync.Mutex
+	// onCall, when set, runs for each request before it is answered.
+	onCall func(*http.Request)
+	mu     sync.Mutex
 }
 
 func setup(t *testing.T) (*ServerClient, *harness) {
@@ -52,6 +56,9 @@ func setup(t *testing.T) (*ServerClient, *harness) {
 		}
 		h.calls = append(h.calls, r)
 		h.bodies = append(h.bodies, body)
+		if h.onCall != nil {
+			h.onCall(r)
+		}
 		current := reply{status: h.status, result: h.result, header: h.header}
 		if len(h.next) > 0 {
 			current, h.next = h.next[0], h.next[1:]
@@ -162,6 +169,55 @@ func TestTextAndRawUploads(t *testing.T) {
 
 // The first part of a multipart upload carries the asset's fields in its body too: plain text
 // as JSON, bytes in the form's options part.
+// Text without a name is named after its external ID, else "text".
+func TestClassifyTextNamesTheAssetAfterItsExternalID(t *testing.T) {
+	c, h := setup(t)
+	ctx := context.Background()
+	for _, tc := range []struct {
+		options ClassifyTextOptions
+		name    string
+	}{
+		{ClassifyTextOptions{Text: "hi", ExternalID: Ptr("comment-42")}, "comment-42"},
+		{ClassifyTextOptions{Text: "hi"}, "text"},
+		{ClassifyTextOptions{Text: "hi", Name: "bio", ExternalID: Ptr("user-7")}, "bio"},
+	} {
+		if _, err := c.Text.Classify(ctx, tc.options); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.body()["name"]; got != tc.name {
+			t.Errorf("name = %v, want %s", got, tc.name)
+		}
+	}
+}
+
+// A write that times out says how to find out whether it was applied: the Idempotency-Key it
+// was sent with and, for an upload, its external ID. A read's timeout carries neither.
+func TestWriteTimeoutsCarryTheIdempotencyKeyAndExternalID(t *testing.T) {
+	c, h := setup(t)
+	ctx := context.Background()
+	noRetries := Params{MaxRetries: Ptr(0)}
+	h.next = []reply{{err: context.DeadlineExceeded}}
+	_, err := c.Text.Classify(ctx, ClassifyTextOptions{Text: "hi", ExternalID: Ptr("comment-42"), Params: Params{MaxRetries: Ptr(0), IdempotencyKey: "upload-1"}})
+	var sdkErr *Error
+	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeSDKTimeout || sdkErr.Details["idempotencyKey"] != "upload-1" || sdkErr.Details["externalId"] != "comment-42" {
+		t.Fatalf("upload timeout: %v %v", err, sdkErr)
+	}
+	// Without a key of the caller's, the one the SDK generated and sent.
+	h.next = []reply{{err: context.DeadlineExceeded}}
+	_, err = c.Text.Classify(ctx, ClassifyTextOptions{Text: "hi", Params: noRetries})
+	if !errors.As(err, &sdkErr) || sdkErr.Details["idempotencyKey"] != h.last().Header.Get("Idempotency-Key") || sdkErr.Details["idempotencyKey"] == "" {
+		t.Fatalf("generated key: %v, sent %q", sdkErr.Details, h.last().Header.Get("Idempotency-Key"))
+	}
+	if _, ok := sdkErr.Details["externalId"]; ok {
+		t.Fatalf("no external ID was given: %v", sdkErr.Details)
+	}
+	h.next = []reply{{err: context.DeadlineExceeded}}
+	_, err = c.Assets.Retrieve(ctx, RetrieveAssetOptions{AssetID: "a", Params: noRetries})
+	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeSDKTimeout || sdkErr.Details != nil {
+		t.Fatalf("read timeout: %v %v", err, sdkErr.Details)
+	}
+}
+
 func TestFirstPartsCarryTheAssetFieldsInTheirBody(t *testing.T) {
 	c, h := setup(t)
 	ctx := context.Background()
@@ -313,7 +369,7 @@ func TestErrors(t *testing.T) {
 	h.status = 404
 	h.header = http.Header{"X-Request-Id": {"req_1"}}
 	h.result = JSON{"code": "asset/not-found", "message": "Missing", "requestId": "req_body", "details": JSON{"x": 1}}
-	asset, err := c.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "x"})
+	asset, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "x"})
 	var failure *Error
 	if asset != nil || !errors.As(err, &failure) || failure.Code != CodeAssetNotFound || failure.Status != 404 || failure.Details["x"] != json.Number("1") || failure.RequestID != "req_1" || !IsNotFound(err) || IsRetryable(err) {
 		t.Fatal(asset, err)
@@ -323,7 +379,7 @@ func TestErrors(t *testing.T) {
 	}
 	// Without the X-Request-Id header, the request ID comes from the error body.
 	h.header = http.Header{}
-	_, err = c.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "x"})
+	_, err = c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "x"})
 	if !errors.As(err, &failure) || failure.RequestID != "req_body" {
 		t.Fatal(err)
 	}
@@ -353,7 +409,7 @@ func TestLocalFailuresAreSDKErrors(t *testing.T) {
 func TestResponsesKeepUnknownFieldsAndIntegerPrecision(t *testing.T) {
 	c, h := setup(t)
 	h.result = JSON{"id": "a", "content": JSON{"image": JSON{"big": json.Number("9007199254740993")}}, "newField": "kept", "visibility": "unlisted", "classification": JSON{"moderation": JSON{"decision": "future-status", "raw": JSON{"categories": JSON{"x": JSON{"status": "future-status"}}}}}}
-	asset, err := c.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "a"})
+	asset, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -638,7 +694,8 @@ func TestReportFeatureResultsDecode(t *testing.T) {
 	}
 }
 
-// fakeClock makes the client's decision deadline follow the waits its sleep records.
+// fakeClock makes the client's decision deadline follow the waits its sleep records, and each
+// long-poll request take its whole waitTimeout, as the API holds it for a pending asset.
 func fakeClock(c *ServerClient, h *harness) {
 	clock := time.Unix(0, 0)
 	c.now = func() time.Time { return clock }
@@ -647,37 +704,72 @@ func fakeClock(c *ServerClient, h *harness) {
 		clock = clock.Add(d)
 		return nil
 	}
+	h.onCall = func(r *http.Request) {
+		if seconds, err := strconv.Atoi(r.URL.Query().Get("waitTimeout")); err == nil {
+			clock = clock.Add(time.Duration(seconds) * time.Second)
+		}
+	}
 }
 
-func TestWaitForDecisionTimesOutWithTheLastStatus(t *testing.T) {
+// Each check asks the API to hold the response for the decision, up to 30 s or the time left, and
+// the wait ends with the last statuses seen.
+func TestWaitForDecisionLongPollsAndTimesOutWithTheLastStatus(t *testing.T) {
 	c, h := setup(t)
 	fakeClock(c, h)
 	h.result = JSON{"id": "a", "upload": JSON{"status": "completed"}, "classification": JSON{"status": ClassificationStatusProcessing, "moderation": JSON{"decision": nil}}}
-	_, err := c.Assets.WaitForDecision(context.Background(), WaitForDecisionOptions{AssetID: "a", Timeout: Ptr(2 * time.Second)})
+	_, err := c.Assets.WaitForDecision(context.Background(), WaitForDecisionOptions{AssetID: "a", Timeout: Ptr(75500 * time.Millisecond)})
 	var failure *Error
 	if !errors.As(err, &failure) || failure.Code != CodeSDKTimeout || failure.Details["assetId"] != "a" || failure.Details["classificationStatus"] != string(ClassificationStatusProcessing) || failure.Details["moderationDecision"] != nil {
 		t.Fatal(err)
 	}
-	// The last wait is cut short and no request starts at the deadline.
-	if len(h.calls) != 3 || fmt.Sprint(h.slept) != "[500ms 750ms 750ms]" {
-		t.Fatal(len(h.calls), h.slept)
+	// Held for 30 + 30 + 15 whole seconds, each followed at once; then a check without waiting
+	// for the half second left, the first pause (0.5 seconds) and a last check.
+	var waits []string
+	for _, call := range h.calls {
+		waits = append(waits, call.URL.Query().Get("waitFor")+":"+call.URL.Query().Get("waitTimeout"))
 	}
-	// The default timeout is 60s, and waits grow by 1.5 up to 2s.
-	h.calls, h.slept = nil, nil
-	_, err = c.Assets.WaitForDecision(context.Background(), WaitForDecisionOptions{AssetID: "a"})
-	if CodeOf(err) != CodeSDKTimeout {
-		t.Fatal(err)
+	if fmt.Sprint(waits) != "[decision:30 decision:30 decision:15 : :]" || fmt.Sprint(h.slept) != "[500ms]" {
+		t.Fatal(waits, h.slept)
 	}
-	total := time.Duration(0)
-	for _, d := range h.slept {
-		total += d
-	}
-	if fmt.Sprint(h.slept[:6]) != "[500ms 750ms 1.125s 1.6875s 2s 2s]" || h.slept[len(h.slept)-1] != 1937500*time.Microsecond || total != 60*time.Second || len(h.calls) != len(h.slept) {
-		t.Fatal(h.slept, total, len(h.calls))
+	// A zero Timeout checks once without waiting.
+	h.calls = nil
+	if _, err = c.Assets.WaitForDecision(context.Background(), WaitForDecisionOptions{AssetID: "a", Timeout: Ptr(time.Duration(0))}); CodeOf(err) != CodeSDKTimeout || len(h.calls) != 1 || h.calls[0].URL.RawQuery != "" {
+		t.Fatal(err, len(h.calls))
 	}
 	h.calls = nil
 	if _, err = c.Assets.WaitForDecision(context.Background(), WaitForDecisionOptions{AssetID: "a", Timeout: Ptr(-time.Second)}); CodeOf(err) != CodeSDKInvalidArgument || len(h.calls) != 0 {
 		t.Fatal(err, len(h.calls))
+	}
+}
+
+// A long-poll may take longer than Options.Timeout: each request is allowed its wait plus a margin.
+func TestWaitForDecisionAllowsEachRequestItsWait(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"a","upload":{"status":"completed"},"classification":{"status":"completed","moderation":{"decision":"allowed"}}}`))
+	}))
+	defer server.Close()
+	client, err := NewServerClient(Options{APIKey: "key", ProjectID: "project", BaseURL: server.URL, Timeout: 100 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := client.Assets.WaitForDecision(context.Background(), WaitForDecisionOptions{AssetID: "a"}); err != nil || got.Classification.Status != ClassificationStatusCompleted {
+		t.Fatal(got, err)
+	}
+}
+
+// Retrieve sends waitFor and waitTimeout, and refuses a wait the API can't hold.
+func TestRetrieveSendsTheDecisionWait(t *testing.T) {
+	c, h := setup(t)
+	if _, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a", WaitFor: AssetWaitForDecision, WaitTimeout: 12}); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.calls[0].URL.Query(); got.Get("waitFor") != "decision" || got.Get("waitTimeout") != "12" {
+		t.Fatal(got)
+	}
+	if _, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a", WaitTimeout: 31}); CodeOf(err) != CodeSDKInvalidArgument || len(h.calls) != 1 {
+		t.Fatal(err)
 	}
 }
 
@@ -692,7 +784,7 @@ func TestWaitForDecisionWaitsWhileQueuedOrProcessingEvenOnceDecided(t *testing.T
 		asset(ClassificationStatusProcessing, ModerationStatusBlocked),
 		asset(ClassificationStatusCompleted, ModerationStatusBlocked),
 	}
-	got, err := c.Assets.WaitForDecision(context.Background(), WaitForDecisionOptions{AssetID: "a"})
+	got, err := c.Assets.WaitForDecision(context.Background(), WaitForDecisionOptions{AssetID: "a", Timeout: Ptr(time.Hour)})
 	if err != nil || got.Classification.Status != ClassificationStatusCompleted || (got.Classification.Moderation.Decision == nil || *got.Classification.Moderation.Decision != ModerationDecisionBlocked) || len(h.calls) != 3 {
 		t.Fatal(got, err, len(h.calls))
 	}
@@ -745,11 +837,11 @@ func TestParamsChangeOneCall(t *testing.T) {
 	ctx := context.Background()
 	// MaxRetries 0 stops the retry the client would make; the next call retries again.
 	h.next = []reply{{status: 503, result: []byte("busy")}, {status: 503, result: []byte("busy")}}
-	if _, err := c.Assets.Retrieve(ctx, AssetIDOptions{AssetID: "a", Params: Params{MaxRetries: Ptr(0)}}); CodeOf(err) != CodeSDKHTTPError || len(h.calls) != 1 {
+	if _, err := c.Assets.Retrieve(ctx, RetrieveAssetOptions{AssetID: "a", Params: Params{MaxRetries: Ptr(0)}}); CodeOf(err) != CodeSDKHTTPError || len(h.calls) != 1 {
 		t.Fatal("MaxRetries 0 retried", err, len(h.calls))
 	}
 	h.next = []reply{{status: 503, result: []byte("busy")}}
-	if _, err := c.Assets.Retrieve(ctx, AssetIDOptions{AssetID: "a"}); err != nil || len(h.calls) != 3 {
+	if _, err := c.Assets.Retrieve(ctx, RetrieveAssetOptions{AssetID: "a"}); err != nil || len(h.calls) != 3 {
 		t.Fatal("the next call kept MaxRetries 0", err, len(h.calls))
 	}
 	// Headers are added but can't replace the SDK's; ExtraBody joins the JSON body without
@@ -773,7 +865,7 @@ func TestParamsChangeOneCall(t *testing.T) {
 	if err != nil || h.last().Header.Get("Idempotency-Key") != "key-1" || folder.LastResponse == nil || folder.LastResponse.IdempotencyKey != "key-1" {
 		t.Fatal(folder, err)
 	}
-	if _, err = c.Assets.Retrieve(ctx, AssetIDOptions{AssetID: "a", Params: Params{Timeout: -time.Second}}); CodeOf(err) != CodeSDKInvalidArgument {
+	if _, err = c.Assets.Retrieve(ctx, RetrieveAssetOptions{AssetID: "a", Params: Params{Timeout: -time.Second}}); CodeOf(err) != CodeSDKInvalidArgument {
 		t.Fatal(err)
 	}
 }
@@ -781,7 +873,7 @@ func TestParamsChangeOneCall(t *testing.T) {
 func TestLastResponseHoldsTheResponse(t *testing.T) {
 	c, h := setup(t)
 	h.header = http.Header{"X-Request-Id": {"req_9"}}
-	asset, err := c.Assets.Retrieve(context.Background(), AssetIDOptions{AssetID: "a"})
+	asset, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a"})
 	if err != nil || asset.LastResponse == nil || asset.LastResponse.StatusCode != 200 || asset.LastResponse.RequestID != "req_9" || asset.LastResponse.Header.Get("X-Request-Id") != "req_9" {
 		t.Fatal(asset, err)
 	}

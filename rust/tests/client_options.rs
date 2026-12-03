@@ -304,7 +304,7 @@ fn client_futures_and_types_are_send() {
     shared::<Asset>();
     shared::<RequestOptions>();
     let client = ServerClient::new("key", "project-1").unwrap();
-    send(&client.assets().retrieve(AssetId::new("a")));
+    send(&client.assets().retrieve(RetrieveAsset::new("a")));
     send(&client.folders().list(ListFolders::new()));
     send(&client.hash_lists().list(ListHashLists::new()));
     send(&client.policies().list(ListPolicies::new()));

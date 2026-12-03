@@ -3,6 +3,7 @@ package calmlens
 import (
 	"context"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -53,8 +54,10 @@ func (s *AssetsService) List(ctx context.Context, options ListAssetsOptions) (*A
 	return &result, nil
 }
 
-// Retrieve returns the current state of an asset.
-func (s *AssetsService) Retrieve(ctx context.Context, options AssetIDOptions) (*Asset, error) {
+// Retrieve returns the current state of an asset. With WaitFor AssetWaitForDecision the API
+// holds the response until the asset is settled or WaitTimeout passes; give the call a
+// Params.Timeout longer than WaitTimeout if Options.Timeout is shorter.
+func (s *AssetsService) Retrieve(ctx context.Context, options RetrieveAssetOptions) (*Asset, error) {
 	ctx, paramsErr := withCall(ctx, "assets.retrieve", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
@@ -63,7 +66,16 @@ func (s *AssetsService) Retrieve(ctx context.Context, options AssetIDOptions) (*
 	if err != nil {
 		return nil, err
 	}
+	if options.WaitTimeout < 0 || options.WaitTimeout > MaxAssetWaitTimeout {
+		return nil, invalid(CodeSDKInvalidArgument, "WaitTimeout must be from 1 to 30 seconds (0 for the default)")
+	}
 	params := url.Values{}
+	if options.WaitFor != "" {
+		params.Set("waitFor", string(options.WaitFor))
+	}
+	if options.WaitTimeout > 0 {
+		params.Set("waitTimeout", strconv.Itoa(options.WaitTimeout))
+	}
 
 	var result Asset
 	if err = s.c.request(ctx, "GET", path, params, nil, &result); err != nil {
@@ -149,23 +161,30 @@ func (s *AssetsService) RequestReview(ctx context.Context, options RequestAssetR
 // DefaultDecisionTimeout is how long WaitForDecision waits when no Timeout is given.
 const DefaultDecisionTimeout = 60 * time.Second
 
+// WaitForDecision's checks: an answer that wasn't held for its whole wait is followed by a pause
+// starting at decisionPollFirstDelay and growing by decisionPollFactor up to decisionPollMaxDelay.
+// Each held request is allowed its wait plus decisionWaitMargin whatever Options.Timeout says.
 const (
 	decisionPollFirstDelay = 500 * time.Millisecond
 	decisionPollFactor     = 1.5
 	decisionPollMaxDelay   = 2 * time.Second
+	decisionWaitMargin     = 10 * time.Second
 )
 
 // WaitForDecision retrieves an asset until it is settled, its Classification.Status
 // ClassificationStatusCompleted (with its decision in Classification.Moderation.Decision) or
 // ClassificationStatusFailed, and returns that asset. A ClassificationStatusQueued or
 // ClassificationStatusProcessing asset is still waiting, even when a reviewer has already decided
-// it. It waits 0.5s before the
-// second check and 1.5 times longer each time after that, up to 2s. A zero Timeout checks once.
-// When Timeout (default DefaultDecisionTimeout) passes before it is settled it returns a *Error with code
-// sdk/timeout and Details {"assetId", "classificationStatus", "moderationDecision"} holding the last
-// statuses seen. It returns that error at once, too, when the next check would start at or after
-// the call's Params.Deadline or ctx's deadline. Cancelling ctx stops waiting with sdk/cancelled.
-// Webhooks report decisions without polling.
+// it. Each request asks the API to hold its response until the decision (Retrieve with WaitFor
+// AssetWaitForDecision) for up to 30 seconds or the whole seconds left, and is allowed that long
+// plus 10 seconds whatever Options.Timeout says; with under a second left it checks without
+// waiting. A request held for its whole wait is followed at once, and an earlier still-pending
+// answer after a pause of 0.5 seconds, growing 1.5 times each time up to 2 seconds. A zero
+// Timeout checks once without waiting. When Timeout (default DefaultDecisionTimeout) passes
+// before it is settled it returns a *Error with code sdk/timeout and Details {"assetId",
+// "classificationStatus", "moderationDecision"} holding the last statuses seen. The call's
+// Params.Deadline or ctx's deadline end the wait the same way. Cancelling ctx stops waiting with
+// sdk/cancelled. Webhooks report decisions without holding a request open.
 func (s *AssetsService) WaitForDecision(ctx context.Context, options WaitForDecisionOptions) (*Asset, error) {
 	ctx, paramsErr := withCall(ctx, "assets.waitForDecision", options.Params)
 	if paramsErr != nil {
@@ -179,15 +198,13 @@ func (s *AssetsService) WaitForDecision(ctx context.Context, options WaitForDeci
 		return nil, invalid(CodeSDKInvalidArgument, "Timeout cannot be negative")
 	}
 	deadline := s.c.now().Add(timeout)
-	// The call's own deadline starts now, too.
-	s.c.remaining(ctx)
+	// The requests end with the wait, too.
 	pollCtx := ctx
 	if timeout > 0 {
 		var cancel context.CancelFunc
 		pollCtx, cancel = context.WithTimeout(ctx, timeout)
 		defer cancel()
 	}
-	delay := decisionPollFirstDelay
 	var last *Asset
 	timedOut := func() (*Asset, error) {
 		details := JSON{"assetId": options.AssetID, "classificationStatus": nil, "moderationDecision": nil}
@@ -199,38 +216,57 @@ func (s *AssetsService) WaitForDecision(ctx context.Context, options WaitForDeci
 		}
 		return nil, &Error{Code: CodeSDKTimeout, Message: "Asset " + options.AssetID + " did not settle within " + timeout.String(), Details: details}
 	}
+	delay := decisionPollFirstDelay
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, transportError(err)
 		}
-		if timeout > 0 && (pollCtx.Err() != nil || !s.c.now().Before(deadline)) {
-			return timedOut()
+		left := deadline.Sub(s.c.now())
+		if call, bounded := s.c.remaining(ctx); bounded && call < left {
+			left = call
 		}
-		asset, err := s.Retrieve(pollCtx, AssetIDOptions{AssetID: options.AssetID})
+		// The API waits whole seconds; with less than one left, the check doesn't wait. Time left
+		// is counted in whole milliseconds, as the deadline is set.
+		wait := 0
+		if left = left.Round(time.Millisecond); left >= time.Second {
+			wait = min(MaxAssetWaitTimeout, int(left/time.Second))
+		}
+		params := options.Params
+		params.Deadline = 0
+		retrieve := RetrieveAssetOptions{AssetID: options.AssetID, Params: params}
+		if wait >= 1 {
+			retrieve.WaitFor, retrieve.WaitTimeout = AssetWaitForDecision, wait
+			retrieve.Params.Timeout = max(s.c.timeout(ctx), time.Duration(wait)*time.Second+decisionWaitMargin)
+		}
+		checked := s.c.now()
+		asset, err := s.Retrieve(pollCtx, retrieve)
 		if ctx.Err() != nil {
 			return nil, transportError(ctx.Err())
 		}
-		if timeout > 0 && (pollCtx.Err() != nil || !s.c.now().Before(deadline)) {
-			return timedOut()
-		}
 		if err != nil {
+			if pollCtx.Err() != nil || CodeOf(err) == CodeSDKTimeout && !s.c.now().Before(deadline) {
+				return timedOut()
+			}
 			return nil, err
 		}
 		last = asset
-		switch {
-		case asset.Classification.Status == ClassificationStatusCompleted, asset.Classification.Status == ClassificationStatusFailed:
+		if asset.Classification.Status == ClassificationStatusCompleted || asset.Classification.Status == ClassificationStatusFailed {
 			return asset, nil
 		}
+		held := wait >= 1 && s.c.now().Sub(checked) >= time.Duration(wait)*time.Second
 		remaining := deadline.Sub(s.c.now())
-		wait := min(delay, remaining)
-		// The next check must start before the call's deadline (Params.Deadline or ctx's), too.
-		if remaining <= 0 || !s.c.inTime(ctx, wait) {
+		pause := min(delay, remaining)
+		if held {
+			pause = 0
+		}
+		// The next check must start before the call's deadline, too.
+		if remaining <= 0 || !s.c.inTime(ctx, pause) {
 			return timedOut()
 		}
-		if err = s.c.sleep(pollCtx, wait); err != nil {
-			if ctx.Err() == nil && pollCtx.Err() != nil {
-				return timedOut()
-			}
+		if held {
+			continue
+		}
+		if err = s.c.sleep(ctx, pause); err != nil {
 			return nil, transportError(err)
 		}
 		delay = min(decisionPollMaxDelay, time.Duration(float64(delay)*decisionPollFactor))
@@ -470,7 +506,7 @@ func (s *EventsService) RetrieveAsset(ctx context.Context, event *Event) (*Asset
 	if event == nil || event.Resource == nil || event.Resource.Kind != EventResourceKindAsset {
 		return nil, nil
 	}
-	return s.c.Assets.Retrieve(ctx, AssetIDOptions{AssetID: event.Resource.ID})
+	return s.c.Assets.Retrieve(ctx, RetrieveAssetOptions{AssetID: event.Resource.ID})
 }
 
 // List returns one page of the event feed. Use ListAll to follow the cursor.
@@ -510,6 +546,9 @@ func (s *TextService) Classify(ctx context.Context, options ClassifyTextOptions)
 	}
 	if options.Name == "" {
 		options.Name = "text"
+		if options.ExternalID != nil && *options.ExternalID != "" {
+			options.Name = *options.ExternalID
+		}
 	}
 	// Assets.Classify's upload, sent under this call's text.classify operation.
 	return s.c.Assets.submit(ctx, SubmitAssetOptions{Name: options.Name, Content: &Content{Type: "text/plain", PlainText: &options.Text}, Visibility: options.Visibility, ProcessingOptions: options.ProcessingOptions, Metadata: options.Metadata, Tags: options.Tags, AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID, ExternalURL: options.ExternalURL, FolderID: options.FolderID, UploadPresetID: options.UploadPresetID, Params: options.Params}, true)

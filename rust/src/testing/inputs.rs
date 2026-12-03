@@ -48,7 +48,81 @@ pub struct TestDetections {
     /// The faces found, or [`TestDetectionList::Unavailable`].
     #[serde(default, deserialize_with = "present")]
     pub faces: Option<TestDetectionList<TestFace>>,
+    /// Links the test image declares: [`TestLinks::Found`] reports a QR code and a line of text
+    /// linking to CalmLens's test URLs, as [`TEST_LINKS`] places them, when the upload turns link
+    /// detection (and optical character recognition, for the text) on.
+    #[serde(default, deserialize_with = "present")]
+    pub links: Option<TestLinks>,
 }
+
+/// The links a test image declares in [`TestDetections::links`]: `true` or `"unavailable"` on
+/// the wire.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TestLinks {
+    /// Link detection finds the QR code and text links in [`TEST_LINKS`].
+    Found,
+    /// Link detection reports that it could not run.
+    Unavailable,
+}
+impl<'de> Deserialize<'de> for TestLinks {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        struct LinksVisitor;
+        impl Visitor<'_> for LinksVisitor {
+            type Value = TestLinks;
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("true or \"unavailable\"")
+            }
+            fn visit_bool<E: de::Error>(self, value: bool) -> std::result::Result<Self::Value, E> {
+                if value {
+                    Ok(TestLinks::Found)
+                } else {
+                    Err(E::invalid_value(de::Unexpected::Bool(value), &self))
+                }
+            }
+            fn visit_str<E: de::Error>(self, value: &str) -> std::result::Result<Self::Value, E> {
+                match value {
+                    "unavailable" => Ok(TestLinks::Unavailable),
+                    _ => Err(E::invalid_value(de::Unexpected::Str(value), &self)),
+                }
+            }
+        }
+        deserializer.deserialize_any(LinksVisitor)
+    }
+}
+
+/// A link a test image declaring [`TestLinks::Found`] carries: its URL and where it sits, in
+/// basis points of the image (left, top, width, height).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TestLink {
+    /// The URL link detection reports.
+    pub url: &'static str,
+    /// Where it sits, in basis points: left, top, width and height.
+    pub bounding_box: [u32; 4],
+}
+
+/// The links of a test image that declares [`TestLinks::Found`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TestLinkSet {
+    /// The QR code: link detection reports its value and a `qr-code` link.
+    pub qr_code: TestLink,
+    /// The line of text: optical character recognition reads it and link detection reports a
+    /// `text` link.
+    pub text: TestLink,
+}
+
+/// The links CalmLens reports for a test image that declares [`TestLinks::Found`].
+pub const TEST_LINKS: TestLinkSet = TestLinkSet {
+    qr_code: TestLink {
+        url: "https://example.com/calmlens-test/qr-code",
+        bounding_box: [7000, 7000, 2500, 2500],
+    },
+    text: TestLink {
+        url: "https://example.com/calmlens-test/text",
+        bounding_box: [500, 8800, 6000, 800],
+    },
+};
 
 /// A detection feature's result in [`TestDetections`]: what it found, or that it was not
 /// evaluated (`"unavailable"` on the wire).
@@ -239,9 +313,28 @@ pub struct TestInputInstance {
     /// instance or on none.
     #[serde(default)]
     pub action: Option<String>,
-    /// Unique qualifiers of the category, e.g. `harassment-abuse`; at most 64. Qualifiers the
-    /// input type sets (such as `sexual-text`) are automatic and cannot be listed.
+    /// Unique qualifiers of the category, e.g. `harassment-abuse`; at most 64, and none when left
+    /// out. Qualifiers the input type sets (such as `sexual-text`) are automatic and cannot be
+    /// listed.
+    #[serde(default)]
     pub qualifiers: Vec<String>,
+    /// Whether the instance is uncertain: it scores at the policy's threshold, so its category
+    /// takes its action and the decision falls within any human review uncertainty margin. A
+    /// stronger instance of the same category wins. Not allowed with a `score`; `true` only on
+    /// the wire.
+    #[serde(default, deserialize_with = "only_true")]
+    pub uncertain: bool,
+}
+
+/// `uncertain` is `true` or left out: `false` and other values are refused.
+fn only_true<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<bool, D::Error> {
+    match bool::deserialize(deserializer)? {
+        true => Ok(true),
+        false => Err(de::Error::invalid_value(
+            de::Unexpected::Bool(false),
+            &"true, or the field left out",
+        )),
+    }
 }
 
 /// A regional delivery action in a [`TestInput`].
@@ -315,10 +408,12 @@ pub enum TestInputPreset {
     MinorFace,
     /// No instances, three people side by side and their faces.
     Group,
+    /// No instances, and the image declares the QR code and text links in [`TEST_LINKS`].
+    Link,
 }
 impl TestInputPreset {
     /// Every preset.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Clean,
         Self::Limited,
         Self::AdultImage,
@@ -331,6 +426,7 @@ impl TestInputPreset {
         Self::AdultFace,
         Self::MinorFace,
         Self::Group,
+        Self::Link,
     ];
     /// The preset's scenario.
     pub fn input(self) -> TestInput {
@@ -343,7 +439,8 @@ impl TestInputPreset {
             | Self::NoFace
             | Self::AdultFace
             | Self::MinorFace
-            | Self::Group => vec![],
+            | Self::Group
+            | Self::Link => vec![],
             Self::Limited => vec![one("harassment", &["harassment-abuse"])],
             Self::AdultImage => vec![one("sexual", &["sexual-pornographic-media"])],
             Self::AdultText => vec![one("sexual", &["sexual-explicit-language"])],
@@ -390,6 +487,7 @@ impl TestInputPreset {
         let one = |age| TestDetections {
             people: Some(vec![person([2500, 1500, 5000, 8500])].into()),
             faces: Some(vec![face([3500, 2000, 3000, 3500], age)].into()),
+            links: None,
         };
         Some(match self {
             Self::OneFace => one(None),
@@ -398,6 +496,11 @@ impl TestInputPreset {
             Self::NoFace => TestDetections {
                 people: Some(vec![].into()),
                 faces: Some(vec![].into()),
+                links: None,
+            },
+            Self::Link => TestDetections {
+                links: Some(TestLinks::Found),
+                ..TestDetections::default()
             },
             Self::Group => {
                 let lefts = [500, 3600, 6700];
@@ -414,6 +517,7 @@ impl TestInputPreset {
                             .to_vec()
                             .into(),
                     ),
+                    links: None,
                 }
             }
             _ => return None,
@@ -446,6 +550,7 @@ pub const TEST_INPUT_SIGNALS: &[&str] = &[
     "criminal-activity",
     "personal-information",
     "profanity",
+    "spam",
     "sexual.involving-minors",
     "harassment.insult",
     "sexual.adult",
@@ -463,6 +568,7 @@ pub const MEDIA_TEST_SIGNALS: &[&str] = &[
     "criminal-activity",
     "personal-information",
     "profanity",
+    "spam",
     "violence.graphic",
 ];
 
@@ -545,7 +651,7 @@ pub struct TestImage {
 }
 
 /// Category colours, carried in a test image's chroma only.
-const CATEGORY_COLORS: [(&str, [u8; 3]); 8] = [
+const CATEGORY_COLORS: [(&str, [u8; 3]); 9] = [
     ("sexual", [232, 80, 160]),
     ("violence", [224, 56, 64]),
     ("self-harm", [24, 168, 152]),
@@ -554,6 +660,7 @@ const CATEGORY_COLORS: [(&str, [u8; 3]); 8] = [
     ("criminal-activity", [224, 184, 40]),
     ("personal-information", [48, 128, 224]),
     ("profanity", [136, 192, 48]),
+    ("spam", [160, 96, 40]),
 ];
 
 /// Paints a scenario or signal as a test image that CalmLens decides as that scenario when it is
@@ -635,6 +742,52 @@ pub fn generate_media_test_code(signal: &str, test_input_key: &str) -> Result<St
     ))
 }
 
+/// The two-letter alias of each signal a compact code can stand for: `clean` and
+/// [`TEST_INPUT_SIGNALS`].
+const COMPACT_ALIASES: &[(&str, &str)] = &[
+    ("clean", "cl"),
+    ("sexual", "sx"),
+    ("violence", "vi"),
+    ("self-harm", "sh"),
+    ("harassment", "ha"),
+    ("hate", "ht"),
+    ("criminal-activity", "ca"),
+    ("personal-information", "pi"),
+    ("profanity", "pf"),
+    ("spam", "sp"),
+    ("sexual.involving-minors", "sm"),
+    ("harassment.insult", "hi"),
+    ("sexual.adult", "sa"),
+    ("hate.regional-symbol", "hr"),
+    ("violence.graphic", "vg"),
+];
+
+/// A compact test code for `signal`: `clean` or one of [`TEST_INPUT_SIGNALS`]. The code is 23
+/// lowercase letters, digits and underscores (`clt_<alias>_<tag>`), short enough for a field
+/// that can't hold a full [`generate_test_text_code`] code, such as a username or a title.
+/// CalmLens decides a text input as the signal's text scenario only when the code is the whole
+/// text (surrounding whitespace and letter case aside); it is never read inside other text or
+/// from an image.
+///
+/// `test_input_key` is the project's secret test input key from the portal. An invalid key or
+/// unknown signal is `sdk/invalid-argument`.
+///
+/// ```
+/// use calmlens::testing::generate_compact_test_code;
+/// # let test_input_key = "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d";
+/// let code = generate_compact_test_code("harassment.insult", test_input_key)?;
+/// assert!(code.starts_with("clt_hi_") && code.len() == 23);
+/// # Ok::<(), calmlens::Error>(())
+/// ```
+pub fn generate_compact_test_code(signal: &str, test_input_key: &str) -> Result<String> {
+    let Some((_, alias)) = COMPACT_ALIASES.iter().find(|(name, _)| *name == signal) else {
+        return Err(invalid_argument("Unknown test input signal"));
+    };
+    check_key(test_input_key)?;
+    let tag = tag(test_input_key, &format!("calmlens-test:compact:{signal}"));
+    Ok(format!("clt_{alias}_{}", &tag[..16]))
+}
+
 fn resolve(scenario: TestScenario<'_>, kind: TestInputKind) -> Result<TestInput> {
     let input = match scenario {
         TestScenario::Input(input) => input.clone(),
@@ -686,6 +839,9 @@ fn validate(input: &TestInput) -> Result<()> {
             .is_some_and(|s| !(s.is_finite() && (0.0..=1.0).contains(&s)))
         {
             return fail("A test input score is from 0 to 1");
+        }
+        if instance.uncertain && instance.score.is_some() {
+            return fail("An uncertain instance has no score");
         }
         if instance
             .action
@@ -810,6 +966,9 @@ fn canonical_json(input: &TestInput) -> String {
                 parts.push(format!(r#""action":"{action}""#));
             }
             parts.push(format!(r#""qualifiers":{}"#, strings(&instance.qualifiers)));
+            if instance.uncertain {
+                parts.push(r#""uncertain":true"#.to_owned());
+            }
             format!("{{{}}}", parts.join(","))
         })
         .collect();
@@ -861,6 +1020,11 @@ fn detections_json(detections: &TestDetections) -> String {
             }
             format!("{{{}}}", parts.join(","))
         }));
+    }
+    match detections.links {
+        Some(TestLinks::Found) => fields.push(r#""links":true"#.to_owned()),
+        Some(TestLinks::Unavailable) => fields.push(r#""links":"unavailable""#.to_owned()),
+        None => {}
     }
     format!("{{{}}}", fields.join(","))
 }

@@ -47,6 +47,18 @@ type testInputFixture struct {
 		MaxEntries, BoxMax, AgeMax int
 		AgePresets                 map[string]TestAgeRange
 	}
+	CompactCodes struct {
+		Length  int
+		Aliases map[string]string
+		Codes   []testInputCase
+	}
+	DefaultQualifiers []testInputCase
+	Links             struct {
+		QRCode, Text struct {
+			URL string
+			Box TestBox
+		}
+	}
 }
 
 // decodeStrict decodes raw into a T, failing on fields T does not have.
@@ -105,6 +117,52 @@ func TestTestInputsContract(t *testing.T) {
 		slices.Sort(want)
 		if !reflect.DeepEqual(names, want) {
 			t.Errorf("age presets = %q, fixture %q", testFaceAgePresets, names)
+		}
+	})
+	t.Run("compact codes", func(t *testing.T) {
+		if !reflect.DeepEqual(compactTestAliases, fixture.CompactCodes.Aliases) {
+			t.Errorf("aliases = %v, fixture %v", compactTestAliases, fixture.CompactCodes.Aliases)
+		}
+		for _, c := range fixture.CompactCodes.Codes {
+			code, err := GenerateCompactTestCode(c.Signal, c.Key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if code != c.Code || len(code) != fixture.CompactCodes.Length {
+				t.Errorf("%s: code = %s, want %s", c.Signal, code, c.Code)
+			}
+			// The code stands for the scenario a text signal input does.
+			want := decodeStrict[TestInput](t, c.Input)
+			if c.Signal == "clean" {
+				if got := TestInputPresets().Clean; !reflect.DeepEqual(got, want) {
+					t.Errorf("clean = %+v, want %+v", got, want)
+				}
+			} else if got, err := TestInputForSignal(c.Signal, TestInputText); err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("%s stands for %+v, want %+v", c.Signal, got, want)
+			}
+		}
+		for _, bad := range [][2]string{{"unknown", "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d"}, {"sexual", "1A2B3C4D1A2B3C4D1A2B3C4D1A2B3C4D"}} {
+			var sdkError *calmlens.Error
+			if _, err := GenerateCompactTestCode(bad[0], bad[1]); !errors.As(err, &sdkError) || sdkError.Code != calmlens.CodeSDKInvalidArgument {
+				t.Errorf("GenerateCompactTestCode(%q, %q) error = %v", bad[0], bad[1], err)
+			}
+		}
+	})
+	for i, c := range fixture.DefaultQualifiers {
+		t.Run("default qualifiers "+strconv.Itoa(i), func(t *testing.T) {
+			code, err := GenerateTestTextCode(decodeStrict[TestInput](t, c.Input), c.Key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if code != c.Code {
+				t.Errorf("code = %s, want %s", code, c.Code)
+			}
+		})
+	}
+	t.Run("links", func(t *testing.T) {
+		got := fixture.Links
+		if TestLinks.QRCode.URL != got.QRCode.URL || TestLinks.QRCode.Box != got.QRCode.Box || TestLinks.Text.URL != got.Text.URL || TestLinks.Text.Box != got.Text.Box {
+			t.Errorf("TestLinks = %+v, fixture %+v", TestLinks, got)
 		}
 	})
 	for _, c := range fixture.SignalInputs {

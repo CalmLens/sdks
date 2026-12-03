@@ -520,6 +520,8 @@ string_enum! {
         Hate = "hate",
         /// Criminal and dangerous activity.
         CriminalActivity = "criminal-activity",
+        /// Spam: unsolicited promotion, repetitive posting and pushes off the platform.
+        Spam = "spam",
     }
 }
 
@@ -573,6 +575,8 @@ string_enum! {
         AssetRetried = "asset.retried",
         /// `asset.review-requested`.
         AssetReviewRequested = "asset.review-requested",
+        /// Your app reported the asset for human review.
+        AssetReported = "asset.reported",
         /// A queued review completed, including confirmations.
         AssetReviewCompleted = "asset.review-completed",
         /// `asset.hash-matched`.
@@ -1230,9 +1234,11 @@ pub struct SubmitAsset {
     pub author_id: Option<String>,
     /// Earlier posts in the conversation, oldest first, referenced by the assets they were
     /// uploaded as in this project (at most 20). CalmLens reads each post's text and author from
-    /// its asset and uses the most recent 5 that fit in 2,000 characters; a post whose content
-    /// was removed adds no text. A reference to an asset the project doesn't have fails with
-    /// [`ErrorCode::ContextAssetNotFound`](crate::ErrorCode::ContextAssetNotFound).
+    /// its asset and uses the most recent 10 that fit in 8,000 characters; a post whose content
+    /// was removed adds no text. A reference to an asset the project doesn't have counts for
+    /// nothing and is listed in the asset's
+    /// [`context.missing_items`](UsedModerationContext::missing_items); one whose content isn't
+    /// retained (`retain_content: false`) fails with `context/content-not-retained`.
     #[serde(default)]
     pub context: Option<ModerationContext>,
     /// Your ID for the asset, unique within the project.
@@ -1325,9 +1331,11 @@ impl SubmitAsset {
     }
     /// Earlier posts in the conversation, oldest first, referenced by the assets they were
     /// uploaded as in this project (at most 20). CalmLens reads each post's text and author from
-    /// its asset and uses the most recent 5 that fit in 2,000 characters; a post whose content
-    /// was removed adds no text. A reference to an asset the project doesn't have fails with
-    /// [`ErrorCode::ContextAssetNotFound`](crate::ErrorCode::ContextAssetNotFound).
+    /// its asset and uses the most recent 10 that fit in 8,000 characters; a post whose content
+    /// was removed adds no text. A reference to an asset the project doesn't have counts for
+    /// nothing and is listed in the asset's
+    /// [`context.missing_items`](UsedModerationContext::missing_items); one whose content isn't
+    /// retained (`retain_content: false`) fails with `context/content-not-retained`.
     pub fn context(mut self, value: impl Into<ModerationContext>) -> Self {
         self.context = Some(value.into());
         self
@@ -1432,6 +1440,27 @@ impl ModerationContext {
             items: items.into_iter().collect(),
         }
     }
+}
+
+/// The earlier posts CalmLens used to read an asset's content, as
+/// [`Asset::context`](crate::models::Asset::context) reports them: the most recent posts sent
+/// whose text fit CalmLens's limits, oldest first, and the posts sent that the project doesn't
+/// have.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UsedModerationContext {
+    /// The posts CalmLens used, oldest first.
+    pub items: Vec<ModerationContextItem>,
+    /// The posts sent that the project doesn't have, such as posts deleted since, in the order
+    /// sent. They count for nothing, and the content is moderated with the rest of the
+    /// conversation. `None` when every post sent was found.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing_items: Option<Vec<ModerationContextItem>>,
 }
 
 /// An earlier post in the conversation: the asset it was uploaded as, in the same project.
@@ -1544,6 +1573,89 @@ impl AssetId {
         Self {
             asset_id: asset_id.into(),
         }
+    }
+}
+
+string_enum! {
+    /// What [`AssetsClient::retrieve`](crate::AssetsClient::retrieve) can wait for before it
+    /// answers.
+    AssetWaitFor {
+        /// The asset's decision: its classification completing or failing.
+        Decision = "decision",
+    }
+}
+
+/// Options for [`AssetsClient::retrieve`](crate::AssetsClient::retrieve): the asset, and
+/// optionally what to wait for before the API answers.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RetrieveAsset {
+    /// The asset ID.
+    pub asset_id: String,
+    /// `decision` holds the response until the asset's classification completes or fails, up
+    /// to `wait_timeout`, instead of answering at once. If no decision is made in time, the
+    /// asset is returned as it then is, still pending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait_for: Option<AssetWaitFor>,
+    /// How long `wait_for` waits, in seconds, from 1 to
+    /// [`MAX_RETRIEVE_WAIT_SECONDS`](crate::MAX_RETRIEVE_WAIT_SECONDS) (the API's default, 30).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait_timeout: Option<u32>,
+}
+impl RetrieveAsset {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            asset_id: Default::default(),
+            wait_for: Default::default(),
+            wait_timeout: Default::default(),
+        }
+    }
+}
+impl RetrieveAsset {
+    /// Retrieves asset `asset_id` at once.
+    pub fn new(asset_id: impl Into<String>) -> Self {
+        Self {
+            asset_id: asset_id.into(),
+            wait_for: None,
+            wait_timeout: None,
+        }
+    }
+    /// What to wait for before the API answers, such as [`AssetWaitFor::Decision`].
+    pub fn wait_for(mut self, value: impl Into<AssetWaitFor>) -> Self {
+        self.wait_for = Some(value.into());
+        self
+    }
+    /// How long `wait_for` waits, in seconds (1 to 30).
+    pub fn wait_timeout(mut self, value: u32) -> Self {
+        self.wait_timeout = Some(value);
+        self
+    }
+}
+impl From<&str> for RetrieveAsset {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for RetrieveAsset {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<&String> for RetrieveAsset {
+    fn from(value: &String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<AssetId> for RetrieveAsset {
+    fn from(value: AssetId) -> Self {
+        Self::new(value.asset_id)
     }
 }
 
@@ -1928,8 +2040,13 @@ pub struct DecideAsset {
     /// The moderation status to set.
     pub decision: AssetModerationDecision,
     /// Why the reviewer made this decision, 1 to 1499 characters after trimming. It is kept in
-    /// the asset's review history.
+    /// the asset's [`history`](AssetModeration::history).
     pub note: String,
+    /// The categories the reviewer says the asset breaks, each at most once. They are kept with
+    /// the decision in the asset's history and sent as the decision event's
+    /// `reviewer-categories`. Empty sends none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categories: Vec<ClassificationCategory>,
     /// Must be `true` to purge: purging permanently deletes the stored content.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub confirm_purge: bool,
@@ -1942,11 +2059,20 @@ impl DecideAsset {
             asset_id: Default::default(),
             decision: Default::default(),
             note: Default::default(),
+            categories: Default::default(),
             confirm_purge: Default::default(),
         }
     }
 }
 impl DecideAsset {
+    /// The categories the reviewer says the asset breaks.
+    pub fn categories(
+        mut self,
+        value: impl IntoIterator<Item = impl Into<ClassificationCategory>>,
+    ) -> Self {
+        self.categories = value.into_iter().map(Into::into).collect();
+        self
+    }
     /// Must be `true` to purge: purging permanently deletes the stored content.
     pub fn confirm_purge(mut self, value: bool) -> Self {
         self.confirm_purge = value;
@@ -1964,6 +2090,7 @@ impl DecideAsset {
             asset_id: asset_id.into(),
             decision: decision.into(),
             note: note.into(),
+            categories: Vec::new(),
             confirm_purge: false,
         }
     }
@@ -2027,10 +2154,15 @@ pub struct RequestAssetReview {
     /// The asset ID.
     #[serde(skip_serializing)]
     pub asset_id: String,
-    /// What reviewers should know, such as why a user reported the asset: 1 to 1499 characters
-    /// after trimming.
+    /// Why the asset is reported: your app's reason or the reporter's own words, 1 to 1499
+    /// characters after trimming. Reviewers see it in the queue and the asset's history.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// Your identifier for who reported the asset, 1 to 256 characters after trimming. CalmLens
+    /// stores it with the report in the asset's history and never looks it up, so use an opaque
+    /// ID rather than personal data.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reporter_id: Option<String>,
 }
 impl RequestAssetReview {
     /// Every field empty, for the constructors to fill in.
@@ -2039,20 +2171,27 @@ impl RequestAssetReview {
         Self {
             asset_id: Default::default(),
             note: Default::default(),
+            reporter_id: Default::default(),
         }
     }
 }
 impl RequestAssetReview {
-    /// Sends asset `asset_id` to the human review queue, with no note.
+    /// Reports asset `asset_id` to the human review queue, with no note.
     pub fn new(asset_id: impl Into<String>) -> Self {
         Self {
             asset_id: asset_id.into(),
             note: None,
+            reporter_id: None,
         }
     }
-    /// What reviewers should know, such as why a user reported the asset.
+    /// Why the asset is reported: your app's reason or the reporter's own words.
     pub fn note(mut self, value: impl Into<String>) -> Self {
         self.note = Some(value.into());
+        self
+    }
+    /// Your opaque identifier for who reported the asset.
+    pub fn reporter_id(mut self, value: impl Into<String>) -> Self {
+        self.reporter_id = Some(value.into());
         self
     }
 }
@@ -2088,7 +2227,7 @@ pub struct AssetReviewRequest {
     pub reason: PendingReviewReason,
     /// `pending` until a reviewer decides.
     pub status: AssetReviewRequestStatus,
-    /// The request's note, trimmed; `None` without one.
+    /// This report's note, trimmed; `None` without one.
     #[serde(default)]
     pub note: Option<String>,
     /// When the asset joined the queue, in Unix milliseconds.
@@ -2581,6 +2720,12 @@ pub struct ListEvents {
     /// Only events about this asset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asset_id: Option<String>,
+    /// Start from the events created at or after this time, in Unix milliseconds, instead of
+    /// from now: the first page lists them, oldest first. Events are kept 90 days, so `0` reads
+    /// every event still kept. Send it in place of `cursor` (the API refuses both together with
+    /// a validation error), then continue with each `next_cursor`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<u64>,
 }
 impl ListEvents {
     /// Options with nothing set; set them with the methods below.
@@ -2606,6 +2751,12 @@ impl ListEvents {
     /// Only events about this asset.
     pub fn asset_id(mut self, value: impl Into<String>) -> Self {
         self.asset_id = Some(value.into());
+        self
+    }
+    /// Start from the events created at or after this time, in Unix milliseconds (`0` reads
+    /// every event still kept), instead of from now. Send it in place of `cursor`.
+    pub fn since(mut self, value: u64) -> Self {
+        self.since = Some(value);
         self
     }
 }
@@ -3132,9 +3283,10 @@ pub struct Asset {
     /// Your identifier for who wrote the content.
     #[serde(default)]
     pub author_id: Option<String>,
-    /// The earlier posts CalmLens used, oldest first; `None` once the content is removed.
+    /// The earlier posts CalmLens used, oldest first, with any it couldn't find; `None` without
+    /// context and once the content is removed.
     #[serde(default)]
-    pub context: Option<ModerationContext>,
+    pub context: Option<UsedModerationContext>,
     /// Tags; empty when there are none.
     #[serde(default)]
     pub tags: Vec<String>,
@@ -3308,41 +3460,42 @@ pub struct AssetClassificationProgress {
     pub extra: HashMap<String, Value>,
 }
 
-/// One reviewer decision in an asset's review history.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct AssetReview {
-    /// Unique identifier for this review.
-    pub id: String,
-    /// The reviewer’s decision.
-    pub decision: AssetModerationDecision,
-    /// The reviewer’s explanation; required for an override.
-    pub note: Option<String>,
-    /// Who made the decision.
-    pub decided_by: ReviewActor,
-    /// Review time in milliseconds since the Unix epoch.
-    pub reviewed_at: u64,
-    /// Whether the decision was applied to the asset. `false` for a review queue decision that
-    /// was recorded without changing the asset's status.
-    pub applied: bool,
-}
-
 string_enum! {
-    /// Who made a reviewer's decision.
-    ReviewActorType {
-        /// A person, or an assistant's key acting for the person who approved it.
-        User = "user",
-        /// An API key of its own.
-        ApiKey = "api-key",
+    /// What an [`AssetHistoryEntry`] records.
+    AssetHistoryEntryType {
+        /// The automated decision. It is the first entry once moderation decides.
+        Moderated = "moderated",
+        /// The asset joined the human review queue.
+        ReviewRequested = "review-requested",
+        /// Your app reported the asset with
+        /// [`AssetsClient::request_review`](crate::AssetsClient::request_review).
+        Reported = "reported",
+        /// A reviewer's decision, from the portal, the API or an appeal.
+        Decided = "decided",
+        /// The asset's stored content was deleted.
+        ContentRemoved = "content-removed",
     }
 }
 
-/// Who made a reviewer's decision on an asset: a person, or an API key through the API.
+string_enum! {
+    /// Why an [`AssetHistoryEntry`] happened: for `review-requested`, why the asset joined the
+    /// queue (`sampled`, `uncertain` or `reported`); for `content-removed`, why the content was
+    /// deleted (`policy` for a purge, `requested` on request).
+    AssetHistoryReason {
+        /// Sampled by the project's sample rate.
+        Sampled = "sampled",
+        /// A category's policy score was close to the threshold, or its evidence was missing.
+        Uncertain = "uncertain",
+        /// Reported by the project's app.
+        Reported = "reported",
+        /// Purged by a reviewer.
+        Policy = "policy",
+        /// Removed on request.
+        Requested = "requested",
+    }
+}
+
+/// Who did what an [`AssetHistoryEntry`] records, by name.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -3350,13 +3503,141 @@ string_enum! {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct ReviewActor {
-    /// A `user` (or an assistant acting for one) or an `api-key`.
+pub struct AssetHistoryActor {
+    /// A `user` (or an assistant acting for one), an `api-key`, `automated` moderation or
+    /// CalmLens itself (`system`); `type` on the wire.
     #[serde(rename = "type")]
-    pub actor_type: ReviewActorType,
-    /// The user's or API key's ID; `None` when it was not recorded.
+    pub actor_type: ActorType,
+    /// The user's or API key's ID; `None` for `automated` and `system`, and when it was not
+    /// recorded.
     #[serde(default)]
     pub id: Option<String>,
+    /// A member's display name or an API key's name, as it was then; `None` for `automated` and
+    /// `system`.
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+/// Something that happened to an asset's moderation, as
+/// [`AssetModeration::history`] lists it, oldest first. `entry_type` says which; each type sets
+/// its own fields and leaves the others `None`:
+///
+/// - `moderated`: `decision`, `source` and `categories` (the flagged categories).
+/// - `review-requested`: `review_id`, `reason` and `uncertain_categories`.
+/// - `reported`: `review_id`, `note` and `reporter_id`.
+/// - `decided`: `decision`, `previous_decision`, `applied`, `note`, `categories`, `review_id` and
+///   `appeal_id`. A decision that changed the asset (`applied`) with a `decision` other than its
+///   `previous_decision` overturned it.
+/// - `content-removed`: `reason`.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AssetHistoryEntry {
+    /// What the entry records (`type` on the wire).
+    #[serde(rename = "type")]
+    pub entry_type: AssetHistoryEntryType,
+    /// When it happened, in Unix milliseconds.
+    pub at: u64,
+    /// Who did it.
+    pub actor: AssetHistoryActor,
+    /// `moderated`: the automated decision; `decided`: the reviewer's decision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision: Option<AssetModerationDecision>,
+    /// `decided`: the decision the reviewer judged, the asset's just before; `None` for an
+    /// undecided asset and for decisions recorded before CalmLens kept it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_decision: Option<AssetModerationDecision>,
+    /// `decided`: whether it changed the asset's decision; `false` when the reviewer confirmed
+    /// the decision, which is recorded without changing it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub applied: Option<bool>,
+    /// `moderated`: what decided it, as [`AssetModeration::source`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<ModerationSource>,
+    /// `moderated`: the categories that decided it; `decided`: the categories the reviewer said
+    /// the asset breaks (empty when they picked none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub categories: Option<Vec<ClassificationCategory>>,
+    /// `review-requested`: the categories that made the decision uncertain; empty for a sampled
+    /// or reported asset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertain_categories: Option<Vec<ClassificationCategory>>,
+    /// `review-requested` and `reported`: the queued review (`rev_…`); `decided`: the queued
+    /// review the decision settled, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review_id: Option<String>,
+    /// `review-requested`: why the asset joined the queue; `content-removed`: why the content
+    /// was deleted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<AssetHistoryReason>,
+    /// `reported`: the report's note; `decided`: the reviewer's note.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// `reported`: your identifier for who reported it, when the report gave one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reporter_id: Option<String>,
+    /// `decided`: the appeal the decision resolved, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appeal_id: Option<String>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<AssetHistoryEntry, _>")]
+    pub extra: HashMap<String, Value>,
+}
+/// Writes each field of the entry's type, `null` when it is `None`, as the API sends it, and the
+/// other fields only when set.
+impl Serialize for AssetHistoryEntry {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let fields: &[&str] = match self.entry_type.as_str() {
+            "moderated" => &["decision", "source", "categories"],
+            "review-requested" => &["reviewId", "reason", "uncertainCategories"],
+            "reported" => &["reviewId", "note", "reporterId"],
+            "decided" => &[
+                "decision",
+                "previousDecision",
+                "applied",
+                "note",
+                "categories",
+                "reviewId",
+                "appealId",
+            ],
+            "content-removed" => &["reason"],
+            _ => &[],
+        };
+        let mut map = serializer.serialize_map(None)?;
+        map.serialize_entry("type", &self.entry_type)?;
+        map.serialize_entry("at", &self.at)?;
+        map.serialize_entry("actor", &self.actor)?;
+        macro_rules! field {
+            ($name:literal, $value:expr) => {
+                if $value.is_some() || fields.contains(&$name) {
+                    map.serialize_entry($name, &$value)?;
+                }
+            };
+        }
+        field!("decision", self.decision);
+        field!("previousDecision", self.previous_decision);
+        field!("applied", self.applied);
+        field!("source", self.source);
+        field!("categories", self.categories);
+        field!("uncertainCategories", self.uncertain_categories);
+        field!("reviewId", self.review_id);
+        field!("reason", self.reason);
+        field!("note", self.note);
+        field!("reporterId", self.reporter_id);
+        field!("appealId", self.appeal_id);
+        for (key, value) in &self.extra {
+            map.serialize_entry(key, value)?;
+        }
+        map.end()
+    }
 }
 
 /// The policy that made a decision: its ID, its revision then and the preset release it used.
@@ -3445,15 +3726,18 @@ string_enum! {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct AssetModeration {
-    /// Reviews in chronological order.
+    /// What happened to the asset's moderation, oldest first: the automated decision, each time
+    /// it joined the human review queue, every report, every reviewer's decision (from the
+    /// portal, the API or an appeal) and its content being deleted. The latest applied decision
+    /// is the one in force. It is kept as long as the asset is.
     #[serde(default)]
-    pub manual_reviews: Vec<AssetReview>,
+    pub history: Vec<AssetHistoryEntry>,
     /// The moderation decision in force, which also decides delivery, with reviewer decisions
     /// taking precedence.
     #[serde(default)]
     pub decision: Option<AssetModerationDecision>,
-    /// The status automated moderation decided; `None` before a decision. Manual reviews can
-    /// change `status` without changing this, so the two differ when a reviewer overrode the
+    /// The status automated moderation decided; `None` before a decision. Reviewer decisions
+    /// can change `decision` without changing this, so the two differ when a reviewer overrode the
     /// automated decision.
     #[serde(default)]
     pub automated_status: Option<AssetModerationDecision>,
@@ -4423,6 +4707,10 @@ string_enum! {
         Status = "status",
         /// The `reviewer-name` fact.
         ReviewerName = "reviewer-name",
+        /// The `reviewer-categories` fact.
+        ReviewerCategories = "reviewer-categories",
+        /// The `reporter-id` fact.
+        ReporterId = "reporter-id",
         /// The `note` fact.
         Note = "note",
         /// The `child-asset` fact.
@@ -4879,32 +5167,15 @@ impl Responded for Lens {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SignedAssetUrl {
     /// The URL.
     pub url: String,
-    /// When it expires, in milliseconds since the Unix epoch.
+    /// When it expires, in milliseconds since the Unix epoch: whole seconds, as the grant
+    /// carries it.
     pub expires_at: u64,
-    /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<SignedAssetUrl, _>")]
-    pub extra: HashMap<String, Value>,
-    /// The HTTP response this came from, read with `last_response()`.
-    #[serde(skip)]
-    pub(crate) last_response: ResponseSlot,
-}
-impl SignedAssetUrl {
-    /// The HTTP response this result came from (status, request ID and headers), or `None`
-    /// for one decoded or built by hand.
-    pub fn last_response(&self) -> Option<&LastResponse> {
-        self.last_response.0.as_deref()
-    }
-}
-impl Responded for SignedAssetUrl {
-    fn set_last_response(&mut self, response: LastResponse) {
-        self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
-    }
 }
 
 string_enum! {
@@ -6094,7 +6365,7 @@ impl ImageTransformOptions {
 pub struct ClassifyText {
     /// The text; must not be blank.
     pub text: String,
-    /// The asset name; defaults to `text`.
+    /// The asset name; defaults to the `external_id`, else `text`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// CDN visibility, as for an asset upload.
@@ -6115,9 +6386,11 @@ pub struct ClassifyText {
     pub author_id: Option<String>,
     /// Earlier posts in the conversation, oldest first, referenced by the assets they were
     /// uploaded as in this project (at most 20). CalmLens reads each post's text and author from
-    /// its asset and uses the most recent 5 that fit in 2,000 characters; a post whose content
-    /// was removed adds no text. A reference to an asset the project doesn't have fails with
-    /// [`ErrorCode::ContextAssetNotFound`](crate::ErrorCode::ContextAssetNotFound).
+    /// its asset and uses the most recent 10 that fit in 8,000 characters; a post whose content
+    /// was removed adds no text. A reference to an asset the project doesn't have counts for
+    /// nothing and is listed in the asset's
+    /// [`context.missing_items`](UsedModerationContext::missing_items); one whose content isn't
+    /// retained (`retain_content: false`) fails with `context/content-not-retained`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<ModerationContext>,
     /// Your ID for the asset.
@@ -6158,7 +6431,7 @@ impl ClassifyText {
     }
 }
 impl ClassifyText {
-    /// The asset name; defaults to `text`.
+    /// The asset name; defaults to the `external_id`, else `text`.
     pub fn name(mut self, value: impl Into<String>) -> Self {
         self.name = Some(value.into());
         self
@@ -6191,9 +6464,11 @@ impl ClassifyText {
     }
     /// Earlier posts in the conversation, oldest first, referenced by the assets they were
     /// uploaded as in this project (at most 20). CalmLens reads each post's text and author from
-    /// its asset and uses the most recent 5 that fit in 2,000 characters; a post whose content
-    /// was removed adds no text. A reference to an asset the project doesn't have fails with
-    /// [`ErrorCode::ContextAssetNotFound`](crate::ErrorCode::ContextAssetNotFound).
+    /// its asset and uses the most recent 10 that fit in 8,000 characters; a post whose content
+    /// was removed adds no text. A reference to an asset the project doesn't have counts for
+    /// nothing and is listed in the asset's
+    /// [`context.missing_items`](UsedModerationContext::missing_items); one whose content isn't
+    /// retained (`retain_content: false`) fails with `context/content-not-retained`.
     pub fn context(mut self, value: impl Into<ModerationContext>) -> Self {
         self.context = Some(value.into());
         self
@@ -7250,6 +7525,117 @@ impl PolicySettings {
     }
 }
 
+/// Changes to a policy's settings for [`UpdatePolicy::settings`], as a JSON Merge Patch
+/// (RFC 7396): only the members you set change, a category's settings merge member by member,
+/// lists (such as a category's `allowances`) are replaced whole, and `None` for a category in
+/// `category_settings` sends `null`, which removes it. The patched settings must still define
+/// every category. Convert complete [`PolicySettings`] with `From` to send every category.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct PolicySettingsPatch {
+    /// The changes to each category's settings, by category.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub category_settings:
+        Patch<HashMap<ClassificationCategory, Option<CategoryPolicySettingsPatch>>>,
+}
+impl PolicySettingsPatch {
+    /// A patch that changes nothing yet; add categories with [`category`](Self::category).
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// This patch with `category`'s settings changed as `settings` says.
+    pub fn category(
+        mut self,
+        category: impl Into<ClassificationCategory>,
+        settings: impl Into<CategoryPolicySettingsPatch>,
+    ) -> Self {
+        let mut categories = match std::mem::take(&mut self.category_settings) {
+            Patch::Value(categories) => categories,
+            _ => HashMap::new(),
+        };
+        categories.insert(category.into(), Some(settings.into()));
+        self.category_settings = Patch::Value(categories);
+        self
+    }
+}
+impl From<PolicySettings> for PolicySettingsPatch {
+    /// A patch that sets every category's action, allowances and restrictions.
+    fn from(settings: PolicySettings) -> Self {
+        Self {
+            category_settings: Patch::Value(
+                settings
+                    .category_settings
+                    .into_iter()
+                    .map(|(category, settings)| (category, Some(settings.into())))
+                    .collect(),
+            ),
+        }
+    }
+}
+
+/// Changes to one category's settings in a [`PolicySettingsPatch`]; [`Patch::Missing`] members
+/// are unchanged, and lists are replaced whole.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CategoryPolicySettingsPatch {
+    /// What happens when the category's policy score reaches 0.5 and no rule decides it.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub action: Patch<FlaggedContentAction>,
+    /// The category's allowances, replacing the current list.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub allowances: Patch<Vec<PolicyRule>>,
+    /// The category's restrictions, replacing the current list.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub restrictions: Patch<Vec<PolicyRule>>,
+}
+impl CategoryPolicySettingsPatch {
+    /// A patch that changes nothing yet; set its members with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// The category's new action.
+    pub fn action(mut self, value: impl Into<FlaggedContentAction>) -> Self {
+        self.action = Patch::Value(value.into());
+        self
+    }
+    /// The category's allowances, replacing the current list.
+    pub fn allowances(mut self, value: impl Into<Vec<PolicyRule>>) -> Self {
+        self.allowances = Patch::Value(value.into());
+        self
+    }
+    /// The category's restrictions, replacing the current list.
+    pub fn restrictions(mut self, value: impl Into<Vec<PolicyRule>>) -> Self {
+        self.restrictions = Patch::Value(value.into());
+        self
+    }
+}
+impl From<CategoryPolicySettings> for CategoryPolicySettingsPatch {
+    /// A patch that sets the category's action, allowances and restrictions.
+    fn from(settings: CategoryPolicySettings) -> Self {
+        Self {
+            action: Patch::Value(settings.action),
+            allowances: Patch::Value(settings.allowances),
+            restrictions: Patch::Value(settings.restrictions),
+        }
+    }
+}
+impl From<FlaggedContentAction> for CategoryPolicySettingsPatch {
+    /// A patch that changes only the category's action.
+    fn from(action: FlaggedContentAction) -> Self {
+        Self::new().action(action)
+    }
+}
+
 /// One category's action, allowances and restrictions.
 #[cfg_attr(
     feature = "strict-contract",
@@ -7515,7 +7901,8 @@ impl CreatePolicy {
     }
 }
 
-/// Changes to a policy's name, description or settings; `None` fields are unchanged.
+/// Changes to a policy's name, description or settings; `None` fields are unchanged, and
+/// `settings` merges into the current settings.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -7535,9 +7922,9 @@ pub struct UpdatePolicy {
     /// The new description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// The complete new settings, defining every category.
+    /// The changes to the settings, as a JSON Merge Patch: only the members you set change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub settings: Option<PolicySettings>,
+    pub settings: Option<PolicySettingsPatch>,
 }
 impl UpdatePolicy {
     /// Every field empty, for the constructors to fill in.
@@ -7563,8 +7950,9 @@ impl UpdatePolicy {
         self.description = Some(value.into());
         self
     }
-    /// The complete new settings, defining every category.
-    pub fn settings(mut self, value: impl Into<PolicySettings>) -> Self {
+    /// The changes to the settings, such as one category's action; complete
+    /// [`PolicySettings`] convert into a patch that sets every category.
+    pub fn settings(mut self, value: impl Into<PolicySettingsPatch>) -> Self {
         self.settings = Some(value.into());
         self
     }
@@ -8536,6 +8924,233 @@ impl From<ProjectSettings> for ProjectSettingsDefinition {
             human_review: Some(settings.human_review.into()),
             extra: settings.extra,
         }
+    }
+}
+
+/// Changes to a project's settings for
+/// [`ProjectSettingsClient::patch`](crate::ProjectSettingsClient::patch), as a JSON Merge Patch
+/// (RFC 7396): [`Patch::Missing`] members are unchanged, [`Patch::Null`] returns a setting to its
+/// default, objects merge member by member and lists are replaced whole.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ProjectSettingsPatch {
+    /// Retention default for new uploads.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub retain_content: Patch<bool>,
+    /// Optional standards this project doesn't serve.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub opt_out_jurisdictions: Patch<Vec<OptOutJurisdiction>>,
+    /// Whether the CDN refuses to serve assets whose moderation is still pending.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub block_unmoderated_assets: Patch<bool>,
+    /// Whether uploaded images keep their embedded metadata (EXIF, XMP and IPTC).
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub store_sensitive_metadata: Patch<bool>,
+    /// Preview. Prepare an adaptive stream (HLS) of every audio and video upload that keeps its
+    /// content. Billed per started minute of media.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub streaming_enabled: Patch<bool>,
+    /// Index audio speech and video frames and transcripts for AI search. Billed per indexed media
+    /// unit.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub ai_media_search_enabled: Patch<bool>,
+    /// The domains accepted when content is submitted by URL; [`Patch::Null`] accepts every
+    /// public domain.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub remote_url_rule: Patch<RemoteUrlRulePatch>,
+    /// Which automated decisions are sampled into the human review queue.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub human_review: Patch<HumanReviewPatch>,
+}
+impl ProjectSettingsPatch {
+    /// A patch that changes nothing yet; set its members with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Retention default for new uploads.
+    pub fn retain_content(mut self, value: bool) -> Self {
+        self.retain_content = Patch::Value(value);
+        self
+    }
+    /// Optional standards this project doesn't serve, replacing the current list.
+    pub fn opt_out_jurisdictions(mut self, value: impl Into<Vec<OptOutJurisdiction>>) -> Self {
+        self.opt_out_jurisdictions = Patch::Value(value.into());
+        self
+    }
+    /// Whether the CDN refuses to serve assets whose moderation is still pending.
+    pub fn block_unmoderated_assets(mut self, value: bool) -> Self {
+        self.block_unmoderated_assets = Patch::Value(value);
+        self
+    }
+    /// Whether uploaded images keep their embedded metadata (EXIF, XMP and IPTC).
+    pub fn store_sensitive_metadata(mut self, value: bool) -> Self {
+        self.store_sensitive_metadata = Patch::Value(value);
+        self
+    }
+    /// Preview. Whether audio and video uploads that keep their content get an adaptive stream.
+    pub fn streaming_enabled(mut self, value: bool) -> Self {
+        self.streaming_enabled = Patch::Value(value);
+        self
+    }
+    /// Whether audio speech and video frames and transcripts are indexed for AI search.
+    pub fn ai_media_search_enabled(mut self, value: bool) -> Self {
+        self.ai_media_search_enabled = Patch::Value(value);
+        self
+    }
+    /// The domains accepted when content is submitted by URL: a whole [`RemoteUrlRule`], or a
+    /// [`RemoteUrlRulePatch`] of its members.
+    pub fn remote_url_rule(mut self, value: impl Into<RemoteUrlRulePatch>) -> Self {
+        self.remote_url_rule = Patch::Value(value.into());
+        self
+    }
+    /// Clears `remote_url_rule` (sends `null`), accepting every public domain.
+    pub fn clear_remote_url_rule(mut self) -> Self {
+        self.remote_url_rule = Patch::Null;
+        self
+    }
+    /// Changes to which automated decisions are sampled into the human review queue.
+    pub fn human_review(mut self, value: impl Into<HumanReviewPatch>) -> Self {
+        self.human_review = Patch::Value(value.into());
+        self
+    }
+}
+
+/// Changes to a [`RemoteUrlRule`] in a [`ProjectSettingsPatch`]; [`Patch::Missing`] members are
+/// unchanged.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RemoteUrlRulePatch {
+    /// How the rule treats its domains.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub mode: Patch<RemoteUrlRuleMode>,
+    /// The domains, replacing the current list.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub domains: Patch<Vec<String>>,
+}
+impl From<RemoteUrlRule> for RemoteUrlRulePatch {
+    /// A patch that sets the rule's mode and domains.
+    fn from(rule: RemoteUrlRule) -> Self {
+        Self {
+            mode: Patch::Value(rule.mode),
+            domains: Patch::Value(rule.domains),
+        }
+    }
+}
+
+/// Changes to which automated decisions are sampled into the human review queue, in a
+/// [`ProjectSettingsPatch`]; [`Patch::Missing`] members are unchanged and [`Patch::Null`] returns
+/// one to its default.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct HumanReviewPatch {
+    /// The percentage of allowed decisions to sample.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub allowed_sample_percent: Patch<f64>,
+    /// The percentage of restricted decisions to sample.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub restricted_sample_percent: Patch<f64>,
+    /// Queues decisions whose policy score lies less than this many percentage points from the
+    /// policy threshold; 0 turns it off.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub uncertainty_margin_percent: Patch<f64>,
+    /// Queues decisions whose report has evidence moderation couldn't assess.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub review_missing_evidence: Patch<bool>,
+}
+impl HumanReviewPatch {
+    /// A patch that changes nothing yet; set its members with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// The percentage of allowed decisions to sample.
+    pub fn allowed_sample_percent(mut self, value: f64) -> Self {
+        self.allowed_sample_percent = Patch::Value(value);
+        self
+    }
+    /// The percentage of restricted decisions to sample.
+    pub fn restricted_sample_percent(mut self, value: f64) -> Self {
+        self.restricted_sample_percent = Patch::Value(value);
+        self
+    }
+    /// Queues decisions whose policy score lies less than this many percentage points from the
+    /// policy threshold; 0 turns it off.
+    pub fn uncertainty_margin_percent(mut self, value: f64) -> Self {
+        self.uncertainty_margin_percent = Patch::Value(value);
+        self
+    }
+    /// Queues decisions whose report has evidence moderation couldn't assess.
+    pub fn review_missing_evidence(mut self, value: bool) -> Self {
+        self.review_missing_evidence = Patch::Value(value);
+        self
+    }
+}
+
+/// Options for [`ProjectSettingsClient::patch`](crate::ProjectSettingsClient::patch).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct PatchProjectSettings {
+    /// The `revision` you last read, which refuses settings or metadata fields changed since with
+    /// `project-settings/revision-conflict`. Omit it to change them whatever their revision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
+    /// The changes to make.
+    pub settings: ProjectSettingsPatch,
+    /// Needed when turning on `ai_media_search_enabled`: the most indexing units you accept for
+    /// the project's existing media. A smaller value than the estimate is refused with
+    /// `search/estimate-changed`, whose details give the estimate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_indexing_budget_units: Option<f64>,
+}
+impl PatchProjectSettings {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            revision: Default::default(),
+            settings: Default::default(),
+            search_indexing_budget_units: Default::default(),
+        }
+    }
+}
+impl PatchProjectSettings {
+    /// Changes the project's settings as `settings` says, whatever their revision.
+    pub fn new(settings: impl Into<ProjectSettingsPatch>) -> Self {
+        Self {
+            settings: settings.into(),
+            ..Self::blank()
+        }
+    }
+    /// The `revision` you last read, which refuses settings or metadata fields changed since with
+    /// `project-settings/revision-conflict`.
+    pub fn revision(mut self, value: u64) -> Self {
+        self.revision = Some(value);
+        self
+    }
+    /// Needed when turning on `ai_media_search_enabled`: the most indexing units you accept for
+    /// the project's existing media.
+    pub fn search_indexing_budget_units(mut self, value: f64) -> Self {
+        self.search_indexing_budget_units = Some(value);
+        self
     }
 }
 

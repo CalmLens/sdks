@@ -33,10 +33,11 @@ pub use decision::{
     MockModerationTrigger, MockOutcome,
 };
 pub use inputs::{
-    generate_media_test_code, generate_test_text_code, paint_test_image, test_input_for_signal,
-    TestAgeRange, TestDetectionList, TestDetections, TestFace, TestFaceAge, TestImage, TestInput,
-    TestInputInstance, TestInputKind, TestInputPreset, TestPerson, TestRegionalAction,
-    TestScenario, MEDIA_TEST_SIGNALS, TEST_INPUT_SIGNALS,
+    generate_compact_test_code, generate_media_test_code, generate_test_text_code,
+    paint_test_image, test_input_for_signal, TestAgeRange, TestDetectionList, TestDetections,
+    TestFace, TestFaceAge, TestImage, TestInput, TestInputInstance, TestInputKind, TestInputPreset,
+    TestLink, TestLinkSet, TestLinks, TestPerson, TestRegionalAction, TestScenario,
+    MEDIA_TEST_SIGNALS, TEST_INPUT_SIGNALS, TEST_LINKS,
 };
 pub use memory::{
     create_mock_api_key, MockApiKeyGrant, MockFailure, MockFailureOptions, MockOptions,
@@ -213,6 +214,14 @@ impl MockTransport {
     /// Whether an in-memory API answers requests, which then makes the multipart size checks.
     pub(crate) fn defers_upload_checks(&self) -> bool {
         self.state().backend.is_some()
+    }
+    /// The time signatures are made at, in Unix milliseconds: the in-memory API's clock, so its
+    /// CDN checks them against the same one, or else the system's.
+    pub(crate) fn epoch_millis(&self) -> u64 {
+        match &self.state().backend {
+            Some(backend) => backend.now(),
+            None => crate::transport::system_millis(),
+        }
     }
     /// The virtual clock: the time the mock was created plus the waits since.
     pub(crate) fn now(&self) -> tokio::time::Instant {
@@ -429,7 +438,7 @@ impl MockServerClient {
     /// let asset = mock.assets().create(SubmitAsset::text("hello")).await?;
     /// assert_eq!(asset.classification.moderation.decision, None);
     /// mock.complete_processing(&asset.id, Some(MockOutcome::Blocked.into()))?;
-    /// let asset = mock.assets().retrieve(AssetId::new(&asset.id)).await?;
+    /// let asset = mock.assets().retrieve(RetrieveAsset::new(&asset.id)).await?;
     /// assert_eq!(asset.classification.moderation.decision, Some(AssetModerationDecision::Blocked));
     /// # Ok(()) }
     /// ```
@@ -484,9 +493,9 @@ impl MockServerClient {
         self.backend(|backend| f(&mut backend.storage))
     }
     /// Applies a reviewer decision to a stored asset, as the portal would: the moderation
-    /// status changes (`purged` removes the content), the review is added to `manual_reviews`,
-    /// and an `asset.<status>` event whose `actor` is a `user` joins the events feed (after an
-    /// `asset.content-removed` event for a purge).
+    /// status changes (`purged` removes the content), a `decided` entry by a `user` joins the
+    /// asset's moderation `history`, and an `asset.<status>` event whose `actor` is a `user`
+    /// joins the events feed (after an `asset.content-removed` event for a purge).
     /// The report stays as moderation left it, but for any
     /// [`pending_review`](MockDecision::pending_review), which this decision settles. Fails with `sdk/invalid-argument` for a decision
     /// that is not `allowed`, `limited`, `age-restricted`, `blocked` or `purged`, and with
@@ -509,10 +518,54 @@ impl MockServerClient {
             })?;
         decode_asset(asset)
     }
+    /// Simulates a browser upload through an upload preset arriving (as the upload widget and
+    /// app clients send it to `POST /upload-presets/:id/assets`), so a server that hands out
+    /// [`upload tokens`](crate::UploadTokensClient::sign) and reads the uploads back can be
+    /// tested without a browser. The preset applies as in CalmLens: its folder, visibility,
+    /// processing options, file types and size limit. A preset whose access is `token` needs
+    /// [`MockPresetUpload::upload_token`]: a token for another preset, or one that is malformed
+    /// or signed with another key, fails with `upload-token/invalid`, an expired one with
+    /// `upload-token/expired`, and one that already uploaded an asset with `upload-token/used`.
+    /// A token's external ID is the asset's. An upload that fails leaves its token unused. The
+    /// asset is returned as the project's API returns it.
+    ///
+    /// # Panics
+    ///
+    /// When the mock was not created with [`MockServerClient::in_memory`].
+    pub async fn receive_preset_upload(&self, upload: MockPresetUpload) -> Result<Asset> {
+        if upload.upload_preset_id.is_empty()
+            || upload.name.is_empty()
+            || upload.content_type.is_empty()
+        {
+            return Err(Error::new(
+                ErrorCode::InvalidArgument,
+                "upload_preset_id, name and content_type are required",
+            ));
+        }
+        let (token_external_id, nonce) = self.backend(|backend| {
+            backend.check_preset_upload(&upload.upload_preset_id, upload.upload_token.as_deref())
+        })?;
+        let mut options = crate::models::SubmitAsset::new(
+            upload.name,
+            crate::models::Content::bytes(upload.bytes, upload.content_type),
+        )
+        .upload_preset_id(upload.upload_preset_id);
+        if let Some(external_id) = token_external_id.or(upload.external_id) {
+            options = options.external_id(external_id);
+        }
+        if let Some(author_id) = upload.author_id {
+            options = options.author_id(author_id);
+        }
+        let asset = self.client().assets().create(options).await?;
+        if let Some(nonce) = nonce {
+            self.backend(|backend| backend.used_upload_tokens.insert(nonce));
+        }
+        Ok(asset)
+    }
     /// Finishes processing a stored asset as the pipeline would and returns it: with
     /// `decision`, or else what [`MockOptions::moderate`] returns for the
     /// [`Complete`](MockModerationTrigger::Complete) trigger (by default `allowed`). It records
-    /// the processing events and no manual review; a `pending` decision leaves the asset
+    /// the processing events and the `moderated` history entry; a `pending` decision leaves the asset
     /// processing. Fails with `asset/not-found`
     /// (status 404) for an unknown asset and with `sdk/invalid-argument` for one that isn't
     /// processing.
@@ -565,11 +618,11 @@ impl MockServerClient {
     ///     MockFailureOptions::new().operation("assets.retrieve").times(2),
     /// )?;
     /// for _ in 0..2 {
-    ///     let error = mock.assets().retrieve(AssetId::new("asset-1")).await.unwrap_err();
+    ///     let error = mock.assets().retrieve(RetrieveAsset::new("asset-1")).await.unwrap_err();
     ///     assert_eq!(error.code(), &ErrorCode::TransportError);
     /// }
     /// // The third request reaches the in-memory API.
-    /// let error = mock.assets().retrieve(AssetId::new("asset-1")).await.unwrap_err();
+    /// let error = mock.assets().retrieve(RetrieveAsset::new("asset-1")).await.unwrap_err();
     /// assert_eq!(error.code(), &ErrorCode::AssetNotFound);
     /// # Ok(()) }
     /// ```
@@ -843,6 +896,20 @@ pub fn sign_upload_token(
     crate::client::sign_upload_token(api_key, options, now, nonce)
 }
 
+/// Signs an asset URL exactly as [`CdnClient::sign_asset_url`](crate::CdnClient::sign_asset_url)
+/// does, with the same validation, for a client of `client_project_id` whose CDN is
+/// `cdn_base_url`, but at `now` (milliseconds since the Unix epoch), so a test can compare the
+/// whole URL.
+pub fn sign_asset_url(
+    api_key: &str,
+    client_project_id: &str,
+    cdn_base_url: &str,
+    options: crate::models::SignAssetUrlOptions,
+    now: u64,
+) -> Result<crate::models::SignedAssetUrl> {
+    crate::client::sign_asset_url(api_key, client_project_id, cdn_base_url, options, now)
+}
+
 /// `url`'s path relative to the first base URL it is under, as `/` and its decoded segments.
 fn relative_path(url: &reqwest::Url, base_urls: &[String; 2]) -> String {
     let rest = base_urls
@@ -891,5 +958,60 @@ mod tests {
             json!({"categories": CATEGORIES, "qualifiers": qualifiers}),
             surface["classification"]
         );
+    }
+}
+
+/// What a visitor's browser sends to an upload preset, for
+/// [`MockServerClient::receive_preset_upload`].
+#[derive(Clone, Debug, Default)]
+#[non_exhaustive]
+pub struct MockPresetUpload {
+    /// The preset the file is uploaded through.
+    pub upload_preset_id: String,
+    /// A token signed with [`UploadTokensClient::sign`](crate::UploadTokensClient::sign) by the
+    /// mock's own client, for a preset whose access is `token`. A preset open to anyone needs
+    /// none.
+    pub upload_token: Option<String>,
+    /// The file's name.
+    pub name: String,
+    /// The file's MIME type, such as `image/png`.
+    pub content_type: String,
+    /// The file's content.
+    pub bytes: Vec<u8>,
+    /// The asset's external ID. A token signed with an external ID sets it instead.
+    pub external_id: Option<String>,
+    /// Who wrote the content.
+    pub author_id: Option<String>,
+}
+impl MockPresetUpload {
+    /// A file named `name` of type `content_type` uploaded through `upload_preset_id`.
+    pub fn new(
+        upload_preset_id: impl Into<String>,
+        name: impl Into<String>,
+        content_type: impl Into<String>,
+        bytes: impl Into<Vec<u8>>,
+    ) -> Self {
+        Self {
+            upload_preset_id: upload_preset_id.into(),
+            name: name.into(),
+            content_type: content_type.into(),
+            bytes: bytes.into(),
+            ..Self::default()
+        }
+    }
+    /// The upload token the browser sends.
+    pub fn upload_token(mut self, token: impl Into<String>) -> Self {
+        self.upload_token = Some(token.into());
+        self
+    }
+    /// The asset's external ID, unless the token sets one.
+    pub fn external_id(mut self, external_id: impl Into<String>) -> Self {
+        self.external_id = Some(external_id.into());
+        self
+    }
+    /// Who wrote the content.
+    pub fn author_id(mut self, author_id: impl Into<String>) -> Self {
+        self.author_id = Some(author_id.into());
+        self
     }
 }

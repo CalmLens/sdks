@@ -20,7 +20,7 @@ async fn api_errors_have_a_message_and_queued_api_errors_their_status() {
     );
     let error = mock
         .assets()
-        .retrieve(AssetId::new("missing"))
+        .retrieve(RetrieveAsset::new("missing"))
         .await
         .unwrap_err();
     // The fields themselves are in the shared client cases; these are the Rust accessors.
@@ -375,8 +375,16 @@ async fn owned_clients_share_the_mock_queue_and_request_log() {
             Some(AssetModerationDecision::Blocked),
         ),
     );
-    let first = owned.assets().retrieve(AssetId::new("a")).await.unwrap();
-    let second = mock.assets().retrieve(AssetId::new("b")).await.unwrap();
+    let first = owned
+        .assets()
+        .retrieve(RetrieveAsset::new("a"))
+        .await
+        .unwrap();
+    let second = mock
+        .assets()
+        .retrieve(RetrieveAsset::new("b"))
+        .await
+        .unwrap();
     assert_eq!(first.id, "first");
     assert_eq!(
         second.classification.moderation.decision,
@@ -437,7 +445,7 @@ async fn a_captured_requests_debug_output_leaves_out_the_api_key() {
     )
     .unwrap();
     mock.enqueue(200, json!({"id": "asset-1"}));
-    let _ = mock.assets().retrieve(AssetId::new("asset-1")).await;
+    let _ = mock.assets().retrieve(RetrieveAsset::new("asset-1")).await;
     let request = mock.last_request().unwrap();
     assert_eq!(request.header("x-api-key"), Some("clsk_private_key"));
     assert!(!format!("{request:?}").contains("clsk_private_key"));

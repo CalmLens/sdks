@@ -229,8 +229,8 @@ func (it *AssetIterator) Page() *AssetPage { return it.page }
 //	}
 //	savedCursor = it.Cursor() // persist it, even after an error
 //
-// Without Cursor the feed starts at "now", so the first page is empty and iteration stops
-// at once; save Cursor and iterate again later. NextPage walks the same feed a page at a time.
+// Without Cursor or Since the feed starts at "now", so the first page is empty and iteration
+// stops at once; save Cursor and iterate again later. Since starts from a past time instead. NextPage walks the same feed a page at a time.
 type EventIterator struct {
 	s       *EventsService
 	options ListEventsOptions
@@ -241,7 +241,8 @@ type EventIterator struct {
 	sent    map[string]bool
 }
 
-// ListAll iterates over events after options.Cursor, following each page's NextCursor.
+// ListAll iterates over events after options.Cursor (or from options.Since), following each
+// page's NextCursor.
 func (s *EventsService) ListAll(options ListEventsOptions) *EventIterator {
 	it := &EventIterator{s: s, options: options}
 	if options.Cursor != "" {
@@ -270,7 +271,8 @@ func (it *EventIterator) NextPage(ctx context.Context) bool {
 	}
 	it.page, it.pos = page, 0
 	if page.NextCursor != "" {
-		it.options.Cursor = page.NextCursor
+		// The feed continues from the cursor, which replaces Since.
+		it.options.Cursor, it.options.Since = page.NextCursor, nil
 	}
 	it.done = !page.HasMore
 	return true

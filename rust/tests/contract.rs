@@ -801,6 +801,63 @@ fn decode_token(token: &str, prefix: &str) -> Option<(Map<String, Value>, String
     Some((claims, body.into(), signature.into()))
 }
 
+/// Asset URLs are signed locally exactly as the shared reference signs them, and refused
+/// options are `sdk/invalid-argument` (or, for a fractional lifetime, not representable).
+#[test]
+fn asset_url_signing_contracts() {
+    let file = fixture("signed-asset-urls");
+    let cases = file["signing"].as_array().unwrap();
+    for c in cases {
+        let options: SignAssetUrlOptions = serde_json::from_value(c["options"].clone()).unwrap();
+        let signed = testing::sign_asset_url(
+            c["apiKey"].as_str().unwrap(),
+            c["clientProjectId"].as_str().unwrap(),
+            c["cdnBaseUrl"].as_str().unwrap(),
+            options,
+            c["now"].as_u64().unwrap(),
+        )
+        .unwrap();
+        let expected = &c["expected"];
+        assert_eq!(
+            signed.url,
+            expected["url"].as_str().unwrap(),
+            "{}",
+            c["name"]
+        );
+        assert_eq!(
+            signed.expires_at,
+            expected["expiresAt"].as_u64().unwrap(),
+            "{}",
+            c["name"]
+        );
+    }
+    let first = &cases[0];
+    for c in file["rejections"].as_array().unwrap() {
+        let Ok(options) = serde_json::from_value::<SignAssetUrlOptions>(c["options"].clone())
+        else {
+            assert_eq!(
+                c["name"], "fractional lifetime",
+                "only a fractional lifetime can't decode"
+            );
+            continue;
+        };
+        let error = testing::sign_asset_url(
+            first["apiKey"].as_str().unwrap(),
+            first["clientProjectId"].as_str().unwrap(),
+            first["cdnBaseUrl"].as_str().unwrap(),
+            options,
+            first["now"].as_u64().unwrap(),
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.code().as_str(),
+            c["error"].as_str().unwrap(),
+            "{}",
+            c["name"]
+        );
+    }
+}
+
 #[tokio::test]
 async fn upload_token_signing_contracts() {
     use sha2::Digest;
@@ -1755,6 +1812,7 @@ fn references() -> BTreeSet<&'static str> {
         "upload_presets().delete" => ServerClient::upload_presets, UploadPresetsClient::delete;
         "project_settings().get" => ServerClient::project_settings, ProjectSettingsClient::get;
         "project_settings().update" => ServerClient::project_settings, ProjectSettingsClient::update;
+        "project_settings().patch" => ServerClient::project_settings, ProjectSettingsClient::patch;
         "metadata_fields().list" => ServerClient::metadata_fields, MetadataFieldsClient::list;
         "metadata_fields().ensure" => ServerClient::metadata_fields, MetadataFieldsClient::ensure;
         "metadata_fields().delete" => ServerClient::metadata_fields, MetadataFieldsClient::delete;
@@ -1807,6 +1865,7 @@ fn references() -> BTreeSet<&'static str> {
         "models::WebhookEventPayload::from_event" => WebhookEventPayload::from_event;
         "models::WebhookEventPayload::is_test" => WebhookEventPayload::is_test;
         "testing::sign_upload_token" => testing::sign_upload_token;
+        "testing::sign_asset_url" => testing::sign_asset_url;
         "CdnRequest::viewer_claims" => |request: &CdnRequest| request.viewer_claims.clone();
         "CdnRequest::external_id" => |request: &CdnRequest| request.external_id.clone();
         "testing::MockServerClient::in_memory" => MockServerClient::in_memory;
@@ -2056,7 +2115,7 @@ async fn retryable_follows_code_and_status() {
                     .client()
                     .with_max_retries(0)
                     .assets()
-                    .retrieve(AssetId::new("asset-1"))
+                    .retrieve(RetrieveAsset::new("asset-1"))
                     .await
                     .unwrap_err();
                 assert_eq!(
@@ -2097,11 +2156,7 @@ async fn reject(
         serde_json::from_value(options)
     }
     Ok(match operation {
-        "cdn.signAssetUrl" => client
-            .cdn()
-            .sign_asset_url(decode(options)?)
-            .await
-            .map(drop),
+        "cdn.signAssetUrl" => client.cdn().sign_asset_url(decode(options)?).map(drop),
         "text.classify" => client.text().classify(decode(options)?).await.map(drop),
         "assets.retrieve" => client.assets().retrieve(decode(options)?).await.map(drop),
         "assets.waitForDecision" => client
