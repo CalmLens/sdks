@@ -221,10 +221,14 @@ const setOptionalQueryValue = (params: URLSearchParams, key: string, value: unkn
   if (value !== undefined && value !== null) params.set(key, String(value));
 };
 
-const assertValidUploadMimeType = (mimeType: string) => {
-  if (!isAcceptedUploadMimeType(mimeType)) {
+/** Refuses a type the API won't accept, or a missing one, with `upload/unsupported-type`. */
+const assertValidUploadMimeType = (mimeType: unknown) => {
+  if (typeof mimeType !== "string" || !isAcceptedUploadMimeType(mimeType)) {
     throw new CalmLensError(API_ERROR_CODES.UNSUPPORTED_UPLOAD_TYPE, {
-      message: getRejectedUploadMimeTypeError(mimeType),
+      message:
+        typeof mimeType === "string" && mimeType
+          ? getRejectedUploadMimeTypeError(mimeType)
+          : "The upload has no type: pass a MIME type such as image/png, application/pdf or text/plain",
       details: { mimeType, source: "calmlens" },
     });
   }
@@ -301,14 +305,31 @@ const isUntypedText = (content: unknown): content is { plainText: string; type?:
   "plainText" in content &&
   (content as { type?: unknown }).type === undefined;
 
+/** `{ data }` given without a type, whose Blob or File has its own. */
+const isUntypedBlobData = (payload: unknown): payload is { data: Blob; type?: undefined } =>
+  !!payload &&
+  typeof payload === "object" &&
+  isBlob((payload as { data?: unknown }).data) &&
+  (payload as { type?: unknown }).type === undefined &&
+  !!(payload as { data: Blob }).data.type;
+
 /**
  * `content` as the `{ data, type }` or `{ plainText, type }` the rest of the client reads: a `Blob`
- * or `File` has its own type (and a File's name is the asset's when the options give none), and
- * plain text without a type is `text/plain`.
+ * or `File` has its own type (and a File's name is the asset's when the options give none), as
+ * does `{ data }` (and a `part`'s `{ data }`) holding one, and plain text without a type is
+ * `text/plain`. Any other missing type is refused later with `upload/unsupported-type`.
  */
 export const withContentObject = <T extends object>(options: T): T => {
-  if (!options || typeof options !== "object" || !("content" in options)) return options;
+  if (!options || typeof options !== "object") return options;
+  if ("part" in options && isUntypedBlobData(options.part)) {
+    const part = options.part;
+    return { ...options, part: { ...part, type: part.data.type } } as T;
+  }
+  if (!("content" in options)) return options;
   const content = (options as { content: unknown }).content;
+  if (isUntypedBlobData(content)) {
+    return { ...options, content: { ...content, type: content.data.type } } as T;
+  }
   if (isUntypedText(content)) {
     return { ...options, content: { ...content, type: "text/plain" } } as T;
   }

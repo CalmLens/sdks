@@ -47,8 +47,8 @@ import type {
   EnsureMetadataFieldsBody,
   EnsureUploadPresetInput,
   MetadataFieldsResource,
+  ProjectSettingsResource,
   PutProjectSettingsBody,
-  ProjectSettingsResource as SharedProjectSettingsResource,
   PublicProjectSettings as SharedPublicProjectSettings,
 } from "../contract/ProjectConfiguration.js";
 import type {
@@ -792,14 +792,12 @@ export interface UploadPresetIdOptions {
 }
 export type { MetadataFieldsResource };
 /** A project's settings, with defaults filled in. */
-export type PublicProjectSettings = Omit<SharedPublicProjectSettings, "linkCheckingEnabled">;
-export type ProjectSettingsResource = Omit<SharedProjectSettingsResource, "settings"> & {
-  settings: PublicProjectSettings;
-};
+export type PublicProjectSettings = SharedPublicProjectSettings;
+export type { ProjectSettingsResource };
 /** Send the `revision` you read to refuse settings changed since. Settings left out return to their defaults. */
 export type UpdateProjectSettingsOptions = Omit<PutProjectSettingsBody, "settings"> & {
   /** The complete settings. Settings left out return to their defaults. */
-  settings: Omit<PutProjectSettingsBody["settings"], "linkCheckingEnabled">;
+  settings: PutProjectSettingsBody["settings"];
 };
 /** Fields to create or replace by ID; other fields are kept. */
 export type EnsureMetadataFieldsOptions = EnsureMetadataFieldsBody;

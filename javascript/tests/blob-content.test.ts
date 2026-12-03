@@ -101,6 +101,46 @@ describe("content given as a Blob or File", () => {
     expect(sent).toHaveLength(0);
   });
 
+  test("{ data } without a type takes its Blob's type, as content and as a first part", async () => {
+    const { sent, fetch } = recording();
+    const client = new CalmLensServerClient({ apiKey: "key", projectId, fetch });
+    const bytes = bytesOf(1000);
+    // Untyped JavaScript may leave the type out of { data }.
+    await client.assets.create({
+      name: "photo",
+      content: { data: new Blob([bytes], { type: "image/png" }) },
+    } as never);
+    await client.assets.create({
+      name: "clip",
+      part: { data: new Blob([bytesOf(6 * MiB)], { type: "video/mp4" }), isFinal: false },
+    } as never);
+    expect(sent.map((request) => request.query.get("contentType"))).toEqual([
+      "image/png",
+      "video/mp4",
+    ]);
+    expect(sent[0]!.body).toEqual(bytes);
+  });
+
+  test("content or a part with no type of its own is refused as an unsupported type", async () => {
+    const { sent, fetch } = recording();
+    const client = new CalmLensServerClient({ apiKey: "key", projectId, fetch });
+    const untyped = [
+      { name: "a", content: { data: new Blob([bytesOf(10)]) } },
+      { name: "b", content: { data: bytesOf(10) } },
+      { name: "c", content: { base64: "AQID" } },
+      { name: "d", part: { data: bytesOf(10), isFinal: true } },
+      { name: "e", part: { data: new Blob([bytesOf(10)]), isFinal: true } },
+    ];
+    for (const options of untyped) {
+      const code = await codeOf(() => client.assets.create(options as never));
+      expect({ name: options.name, code }).toEqual({
+        name: options.name,
+        code: API_ERROR_CODES.UNSUPPORTED_UPLOAD_TYPE,
+      });
+    }
+    expect(sent).toHaveLength(0);
+  });
+
   test("a Blob larger than partSizeBytes goes up in parts", async () => {
     const { sent, fetch } = recording();
     const client = new CalmLensServerClient({

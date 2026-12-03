@@ -6,7 +6,7 @@ import { t as Folder } from "./Folder-D1CVstEY.js";
 import { s as EventType } from "./EventCatalog-MX99pMSP.js";
 import "./Lens-CLZcyVve.js";
 import { t as CursorPage } from "./Page-Bwn9Pb4k.js";
-import { i as PUBLIC_UPLOAD_PRESET_SCHEMA } from "./ProjectConfiguration-BQFp7aVi.js";
+import { i as PUBLIC_UPLOAD_PRESET_SCHEMA } from "./ProjectConfiguration-CDAhvFrT.js";
 import "./RequestInfo-CxeNqYP8.js";
 import * as zod from "zod";
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{

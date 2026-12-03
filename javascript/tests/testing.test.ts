@@ -355,6 +355,24 @@ describe("MockCalmLensServerClient", () => {
       expect(error.code).toBe(PUBLIC_ERROR_CODES.UNSUPPORTED_UPLOAD_TYPE.getId());
       expect(error.details).toEqual({ mimeType, source: "calmlens" });
     }
+    // Untyped JavaScript may leave the type out; only a typed Blob in { data } supplies one.
+    for (const options of [
+      { name: "untyped.png", content: { base64: pngBase64 } },
+      { name: "untyped-part.png", part: { base64: pngBase64, isFinal: true } },
+      { name: "untyped-blob.png", content: { data: new Blob([Buffer.from(pngBase64, "base64")]) } },
+    ]) {
+      const error = await client.assets.create(options as never).catch((caught) => caught);
+      expect(error).toBeInstanceOf(CalmLensError);
+      expect(error.code).toBe(PUBLIC_ERROR_CODES.UNSUPPORTED_UPLOAD_TYPE.getId());
+      expect(error.details.source).toBe("calmlens");
+    }
+    expect(client.calls).toHaveLength(0);
+    const typed = await client.assets.create({
+      name: "typed-blob.png",
+      content: { data: new Blob([Buffer.from(pngBase64, "base64")], { type: "image/png" }) },
+    } as never);
+    expect(typed.type).toBe("image");
+    expect(client.calls.at(-1)?.query.contentType).toBe("image/png");
   });
 
   it("lists child assets using the database storage", async () => {
