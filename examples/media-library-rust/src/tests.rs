@@ -3,7 +3,7 @@ use crate::app::{
     MAX_SMALL_FORM_BYTES, MAX_WEBHOOK_BYTES, PAGE_SIZE,
 };
 use crate::config::{settings_from_env, StartupError};
-use crate::library::{list_filter, Library, SIGNED_URL_SECONDS, THUMB_LENS, WEB_LENS};
+use crate::library::{list_filter, Library, THUMB_LENS, WEB_LENS};
 use crate::messages::Notice;
 use axum::body::Body;
 use axum::http::{header, HeaderMap, Request, StatusCode};
