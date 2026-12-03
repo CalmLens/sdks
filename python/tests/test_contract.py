@@ -1103,6 +1103,27 @@ def _header_containers(headers: dict[str, Any]) -> dict[str, Any]:
     return {"dict": headers, "Message": message}
 
 
+class ServerTimingContractTests(unittest.TestCase):
+    """packages/sdk-contract/serverTiming.ts: the timing every SDK reads from a Server-Timing header."""
+    fixtures = _fixture("server-timing.json")
+
+    def test_headers_parse_into_the_shared_timing(self):
+        from calmlens._server_timing import parse_server_timing
+        for case in self.fixtures["parse"]:
+            with self.subTest(case["name"]):
+                timing = parse_server_timing(case["header"])
+                got = None if timing is None else {"totalMs": timing.total_ms, "phases": dict(timing.phases),
+                                                   "cold": timing.cold}
+                self.assertEqual(got, case["expected"])
+
+    def test_client_overhead_is_the_rest_of_the_attempt(self):
+        from calmlens._server_timing import client_overhead_ms, parse_server_timing
+        for case in self.fixtures["overhead"]:
+            with self.subTest(case["header"], duration=case["durationMs"]):
+                self.assertEqual(client_overhead_ms(case["durationMs"], parse_server_timing(case["header"])),
+                                 case["clientOverheadMs"])
+
+
 class WebhookContractTests(unittest.TestCase):
     """Webhook vectors generated from the JavaScript SDK and the server's payload rules."""
     fixtures = _fixture("webhooks.json")

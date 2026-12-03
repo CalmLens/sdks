@@ -30,9 +30,12 @@ import asyncio
 import email.utils
 import math
 import time
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 from . import error_codes
+
+if TYPE_CHECKING:
+    from ._server_timing import ServerTiming
 
 __all__ = [
     "CalmLensError", "CalmLensAPIError", "CalmLensBadRequestError", "CalmLensAuthenticationError",
@@ -83,6 +86,11 @@ class CalmLensError(Exception):
             to support.
         headers: Response headers with lower-case names (empty without a response).
         retry_after: Seconds from the ``Retry-After`` header, when present.
+        server_timing: How long CalmLens spent on the final attempt, from its ``Server-Timing``
+            header (a :class:`~calmlens.ServerTiming`), or ``None`` for a timeout, a network failure,
+            an error the SDK raised before sending, a missing header or a mock.
+        client_overhead_ms: Milliseconds of the final attempt spent outside CalmLens (network, TLS,
+            sending the body, this machine), or ``None`` without ``server_timing``.
     """
 
     def __init__(self, code: str, message: str | None = None, details: Mapping[str, Any] | None = None,
@@ -103,6 +111,9 @@ class CalmLensError(Exception):
         #: The response body as text, cut at :data:`MAX_ERROR_BODY_CHARACTERS` (such as a proxy's
         #: HTML page), or ``None`` without a response. It is kept out of ``str()``.
         self.body = body[:MAX_ERROR_BODY_CHARACTERS] if body is not None else None
+        # Set by the client from the attempt that raised it.
+        self.server_timing: ServerTiming | None = None
+        self.client_overhead_ms: float | None = None
 
     def __repr__(self) -> str:
         parts = [repr(self.code)]

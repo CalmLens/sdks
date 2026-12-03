@@ -300,15 +300,19 @@ module CalmLens
       [outcome, value]
     end
 
-    # Reports one attempt to the `on_request` hook and the logger: never the API key, bodies or a
-    # CDN URL, which may be signed.
+    # Reports one attempt to the `on_request` hook and the logger, never the API key, bodies or a
+    # CDN URL, which may be signed, and gives `error` the attempt's timing.
     def observe(request, context, delay, error)
+      duration = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - context[:started]).round(6)
+      timing = ServerTiming.parse(context[:server_timing]) unless error&.local?
+      overhead = ServerTiming.client_overhead_ms(duration * 1000, timing)
+      error&.record_timing(timing, overhead)
       return unless @on_request || @logger
 
       event = { operation: Thread.current[:calmlens_operation], method: request.method,
                 path: loggable_path(request.url, context[:authenticate]), attempt: context[:attempt] + 1, delay: delay,
                 status: context[:status] || error&.status, request_id: context[:request_id] || error&.request_id,
-                error_code: error&.code, duration: (Process.clock_gettime(Process::CLOCK_MONOTONIC) - context[:started]).round(6) }
+                error_code: error&.code, duration: duration, server_timing: timing, client_overhead_ms: overhead }
       @on_request&.call(event)
       log(:info) do
         outcome = if delay
@@ -318,7 +322,7 @@ module CalmLens
                   end
         "calmlens: #{event[:operation] || request.method} #{event[:method]} #{event[:path] || '[cdn]'} " \
           "status=#{event[:status].inspect} attempt=#{event[:attempt]} duration=#{event[:duration]}s " \
-          "request_id=#{event[:request_id].inspect} #{outcome}"
+          "#{timing&.summary(overhead)}request_id=#{event[:request_id].inspect} #{outcome}"
       end
     end
 
@@ -344,6 +348,7 @@ module CalmLens
         send_request(request) do |response|
           context[:status] = response.status
           context[:request_id] = response.headers['x-request-id']
+          context[:server_timing] = response.headers['server-timing']
           raise redirect_error(response) if redirect?(response)
 
           if context[:allow_http_errors] && !response.success?

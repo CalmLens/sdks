@@ -32,6 +32,12 @@ module CalmLens
     # The request's HTTP method and URL, for an API error response.
     attr_reader http_method: String?
     attr_reader url: String?
+    # How long CalmLens spent on the final attempt, from its Server-Timing header; nil for a
+    # timeout, a network failure, an error raised before sending, a missing header or a mock.
+    attr_reader server_timing: ServerTiming?
+    # Milliseconds of the final attempt spent outside CalmLens; nil without server_timing.
+    attr_reader client_overhead_ms: Float?
+    def record_timing: (ServerTiming? server_timing, Float? client_overhead_ms) -> self
     BODY_LIMIT: Integer
     def initialize: (String code, ?String? message, ?details: Hash[String, json_value]?, ?status: Integer?,
                      ?headers: Hash[String, String], ?request_id: String?, ?body: String?, ?http_method: String?,
@@ -45,6 +51,16 @@ module CalmLens
                      ?headers: Hash[String, String], ?request_id: String?) -> Error
   end
   class APIError < Error end
+  # How long CalmLens spent on one response, from its Server-Timing header.
+  class ServerTiming
+    attr_reader total_ms: Float
+    attr_reader phases: Hash[String, Float]
+    attr_reader cold: bool
+    def initialize: (total_ms: Float, phases: Hash[String, Float], cold: bool) -> void
+    def cold?: () -> bool
+    def self.parse: (String? value) -> ServerTiming?
+    def self.client_overhead_ms: (Float duration_ms, ServerTiming? timing) -> Float?
+  end
   class BadRequestError < APIError end
   class AuthenticationError < APIError end
   class PermissionDeniedError < APIError end
@@ -214,7 +230,8 @@ module CalmLens
   type app_info = { name: String, ?version: String, ?url: String }
   # One request attempt, as ServerClient's `on_request:` hook receives it.
   type request_event = { operation: String?, method: String, path: String?, attempt: Integer, delay: number?,
-                         status: Integer?, request_id: String?, error_code: String?, duration: Float }
+                         status: Integer?, request_id: String?, error_code: String?, duration: Float,
+                         server_timing: ServerTiming?, client_overhead_ms: Float? }
 
   # A Ruby Logger, or anything with `info` and `debug` taking a block.
   interface _Logger

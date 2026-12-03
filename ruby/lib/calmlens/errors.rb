@@ -48,11 +48,19 @@ module CalmLens
   #   @return [String, nil] the request's HTTP method, for an API error response.
   # @!attribute [r] url
   #   @return [String, nil] the request's URL, for an API error response.
+  # @!attribute [r] server_timing
+  #   @return [ServerTiming, nil] how long CalmLens spent on the final attempt, from its
+  #     `Server-Timing` header; nil for a timeout, a network failure, an error the SDK raised before
+  #     sending, a missing header or a mock.
+  # @!attribute [r] client_overhead_ms
+  #   @return [Float, nil] milliseconds of the final attempt spent outside CalmLens (network, TLS,
+  #     sending the body, this machine); nil without {#server_timing}.
   class Error < StandardError
     # The most bytes of an error response body {#body} keeps.
     BODY_LIMIT = 64 * 1024
 
-    attr_reader :code, :details, :status, :request_id, :headers, :body, :http_method, :url
+    attr_reader :code, :details, :status, :request_id, :headers, :body, :http_method, :url, :server_timing,
+                :client_overhead_ms
 
     # @param code [String]
     # @param message [String, nil] defaults to the code.
@@ -67,6 +75,16 @@ module CalmLens
       @body = body&.byteslice(0, BODY_LIMIT)&.freeze
       @http_method = http_method
       @url = url
+      @server_timing = nil
+      @client_overhead_ms = nil
+    end
+
+    # Records the timing of the attempt that raised this error.
+    # @api private
+    def record_timing(server_timing, client_overhead_ms)
+      @server_timing = server_timing
+      @client_overhead_ms = client_overhead_ms
+      self
     end
 
     # @return [Integer, nil] whole seconds to wait before retrying, from the `Retry-After` header

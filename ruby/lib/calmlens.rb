@@ -8,6 +8,7 @@ end
 require_relative 'calmlens/version'
 require_relative 'calmlens/error_codes'
 require_relative 'calmlens/errors'
+require_relative 'calmlens/server_timing'
 require_relative 'calmlens/model'
 require_relative 'calmlens/models'
 require_relative 'calmlens/option_keys'

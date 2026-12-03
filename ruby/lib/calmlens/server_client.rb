@@ -87,15 +87,19 @@ module CalmLens
     # @param app_info [Hash, nil] `{name:, version:, url:}` of your integration, added to the
     #   `User-Agent` as `name/version (url)`; `version` and `url` are optional.
     # @param logger [Logger, nil] logs each request attempt: its operation, method, path, status,
-    #   attempt, duration and request ID, never the API key, bodies, upload tokens or CDN URLs. With
+    #   attempt, duration, server and client time and request ID, never the API key, bodies, upload tokens or CDN URLs. With
     #   `CALMLENS_LOG` set and no logger, logs to standard error.
     # @param log_level [String, nil] `info` (each attempt's outcome) or `debug` (also each attempt as
     #   it starts); `CALMLENS_LOG` by default, else `info` when a logger is given.
     # @param on_request [#call, nil] called after each attempt with
-    #   `{operation:, method:, path:, attempt:, delay:, status:, request_id:, error_code:, duration:}`:
-    #   `operation` is the method, such as `assets.retrieve` (nil for {#request}), `delay` the wait
-    #   before the next attempt (nil when there is none), `error_code` the attempt's error, `duration`
-    #   its seconds, and `path` nil for a CDN URL, which may be signed. Use it for metrics or tracing.
+    #   `{operation:, method:, path:, attempt:, delay:, status:, request_id:, error_code:, duration:,
+    #   server_timing:, client_overhead_ms:}`: `operation` is the method, such as `assets.retrieve`
+    #   (nil for {#request}), `delay` the wait before the next attempt (nil when there is none),
+    #   `error_code` the attempt's error, `duration` its seconds, `server_timing` how long CalmLens
+    #   spent on it (a {ServerTiming} from the `Server-Timing` header; nil when no response arrived,
+    #   the header was missing or the client is a mock), `client_overhead_ms` the milliseconds spent
+    #   outside CalmLens (network, TLS, sending the body, this machine; nil without `server_timing`),
+    #   and `path` nil for a CDN URL, which may be signed. Use it for metrics or tracing.
     # @raise [ConfigurationError] `sdk/invalid-config` for a missing or malformed setting.
     def initialize(api_key: ENV.fetch('CALMLENS_API_KEY', nil), project_id: ENV.fetch('CALMLENS_PROJECT_ID', nil),
                    base_url: ENV.fetch('CALMLENS_BASE_URL', DEFAULT_BASE_URL), cdn_base_url: DEFAULT_CDN_BASE_URL,

@@ -778,6 +778,61 @@ class ClientSetupTests(unittest.TestCase):
         self.assertFalse(any("secret-key" in record.getMessage() for record in logs.records))
 
 
+class RequestTimingTests(unittest.TestCase):
+    def _client(self, script, attempts):
+        clock = iter([0.0, 1.24, 2.0, 3.0])
+        client = CalmLensServerClient(api_key="k", project_id="p", on_attempt=attempts.append,
+                                      transport=lambda request, timeout: script.pop(0))
+        client._sleep = lambda delay: None
+        return client, clock
+
+    def test_an_attempt_with_server_timing_splits_server_time_from_client_overhead(self):
+        attempts = []
+        header = 'total;dur=380.5, db;dur=120;desc="4", moderation;dur=210, cold;dur=0'
+        client, clock = self._client([Response(ASSET, 200, {"Server-Timing": header})], attempts)
+        with unittest.mock.patch("calmlens.client.time.monotonic", side_effect=lambda: next(clock)), \
+                self.assertLogs("calmlens", "DEBUG") as logs:
+            client.assets.retrieve(asset_id="a")
+        timing = attempts[0].server_timing
+        self.assertEqual((timing.total_ms, dict(timing.phases), timing.cold),
+                         (380.5, {"db": 120.0, "moderation": 210.0}, True))
+        self.assertAlmostEqual(attempts[0].client_overhead_ms, 1240 - 380.5)
+        self.assertIn("server 380 ms: moderation 210, db 120; client 860 ms", logs.records[0].getMessage())
+
+    def test_an_api_error_carries_the_final_attempts_timing(self):
+        attempts = []
+        client, clock = self._client(
+            [Response({"code": "asset/not-found"}, 404, {"Server-Timing": "total;dur=2000"})], attempts)
+        with unittest.mock.patch("calmlens.client.time.monotonic", side_effect=lambda: next(clock)), \
+                self.assertRaises(calmlens.CalmLensNotFoundError) as raised:
+            client.assets.retrieve(asset_id="a")
+        self.assertEqual(raised.exception.server_timing.total_ms, 2000.0)
+        # The server's total can exceed the client's clock; the overhead never goes negative.
+        self.assertEqual(raised.exception.client_overhead_ms, 0.0)
+
+    def test_a_timeout_has_no_server_timing(self):
+        attempts = []
+        client, _ = self._client([TimeoutError("slow")], attempts)
+
+        def transport(request, timeout):
+            raise TimeoutError("slow")
+        client.transport = transport
+        with self.assertRaises(CalmLensTimeoutError) as raised:
+            client.assets.retrieve(asset_id="a", options={"max_retries": 0})
+        self.assertEqual((raised.exception.server_timing, raised.exception.client_overhead_ms), (None, None))
+        self.assertEqual((attempts[0].server_timing, attempts[0].client_overhead_ms), (None, None))
+
+    def test_the_mock_reports_no_server_timing(self):
+        from calmlens.testing import MockCalmLensServerClient
+        attempts = []
+        mock = MockCalmLensServerClient(on_attempt=attempts.append)
+        with self.assertRaises(calmlens.CalmLensNotFoundError) as raised:
+            mock.assets.retrieve(asset_id="missing")
+        self.assertEqual(len(attempts), 1)
+        self.assertEqual((attempts[0].server_timing, attempts[0].client_overhead_ms), (None, None))
+        self.assertEqual((raised.exception.server_timing, raised.exception.client_overhead_ms), (None, None))
+
+
 class ErrorKindTests(ClientTestCase):
     def test_api_errors_are_their_status_kind_and_keep_the_raw_body(self):
         self.result, self.status = b"<html>Bad gateway</html>", 502

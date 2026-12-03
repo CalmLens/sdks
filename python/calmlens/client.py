@@ -35,6 +35,7 @@ from urllib.request import getproxies, proxy_bypass
 
 from . import error_codes
 from ._option_keys import NULLABLE_OPTION_KEYS
+from ._server_timing import ServerTiming, client_overhead_ms, parse_server_timing
 from ._transform_schema import TRANSFORM_OPTIONS_SCHEMA
 from ._upload_mime_types import (UPLOAD_MIME_DOCUMENTS, UPLOAD_MIME_PREFIXES, UPLOAD_MIME_REJECTED, UPLOAD_MIME_SUFFIXES,
                                  UPLOAD_MIME_TYPES)
@@ -57,7 +58,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Ass
 from .webhooks import parse_webhook_event, verify_webhook_signature
 
 __all__ = ["CalmLensServerClient", "CDNResponse", "Transport", "TransportRequest", "TransportResponse",
-           "RequestOptions", "AppInfo", "CalmLensResponse", "RequestAttempt", "DEFAULT_TIMEOUT", "CDN_RESOURCES",
+           "RequestOptions", "AppInfo", "CalmLensResponse", "RequestAttempt", "ServerTiming", "DEFAULT_TIMEOUT", "CDN_RESOURCES",
            "DEFAULT_SIGNED_URL_EXPIRES_IN", "MAX_SIGNED_URL_EXPIRES_IN",
            "DEFAULT_CONNECT_TIMEOUT", "DEFAULT_MAX_RETRIES", "DEFAULT_MAX_RESPONSE_BYTES", "DEFAULT_PART_SIZE_BYTES",
            "MIN_PART_SIZE_BYTES", "MAX_PART_SIZE_BYTES", "USER_AGENT"]
@@ -155,6 +156,13 @@ class RequestAttempt:
     #: The error code the attempt failed with, such as ``sdk/http-error`` or
     #: ``sdk/transport-error``, or ``None`` when it succeeded.
     error_code: str | None = None
+    #: How long CalmLens spent on the attempt, from the response's ``Server-Timing`` header, or
+    #: ``None`` when no response arrived, the header was missing or unreadable, or the client is a mock.
+    server_timing: ServerTiming | None = None
+    #: Milliseconds of the attempt spent outside CalmLens (network, TLS, sending the body, this
+    #: machine): ``duration`` less ``server_timing.total_ms``, never negative; ``None`` without
+    #: ``server_timing``.
+    client_overhead_ms: float | None = None
 
 
 #: The operation the current call runs and its :class:`RequestOptions`.
@@ -167,6 +175,16 @@ _LAST_RESPONSE: contextvars.ContextVar[CalmLensResponse | None] = contextvars.Co
 _CANCELLED: contextvars.ContextVar[threading.Event | None] = contextvars.ContextVar(
     "calmlens_cancelled", default=None)
 _REQUEST_OPTION_KEYS = frozenset(RequestOptions.__annotations__)
+
+
+def _timing_summary(timing: ServerTiming | None, overhead: float | None) -> str:
+    """`` (server 380 ms: db 120, moderation 210; client 860 ms)``: the server's total, its three
+    largest phases and the client overhead, or nothing without timing."""
+    if timing is None or overhead is None:
+        return ""
+    largest = sorted(timing.phases.items(), key=lambda phase: -phase[1])[:3]
+    phases = ": " + ", ".join(f"{name} {duration:.0f}" for name, duration in largest) if largest else ""
+    return f" (server {timing.total_ms:.0f} ms{phases}; client {overhead:.0f} ms{', cold start' if timing.cold else ''})"
 
 
 @dataclass(frozen=True)
@@ -1500,16 +1518,23 @@ class CalmLensServerClient:
 
     def _attempted(self, operation: str | None, method: str, url: str, attempt: int, delay: float | None,
                    status: int | None, request_id: str | None, started: float,
-                   error_code: str | None = None) -> None:
+                   error_code: str | None = None, headers: Mapping[str, str] | None = None,
+                   error: CalmLensError | None = None) -> None:
         """Report one attempt to the ``on_attempt`` hook and the logger, without the API key, the
-        query, bodies or signed URLs."""
+        query, bodies or signed URLs, and give ``error`` the attempt's timing."""
+        duration = time.monotonic() - started
+        timing = parse_server_timing((headers or {}).get("server-timing"))
+        overhead = client_overhead_ms(duration * 1000, timing)
+        if error is not None:
+            error.server_timing, error.client_overhead_ms = timing, overhead
         event = RequestAttempt(operation, method, urlsplit(url).path, attempt, delay, status, request_id,
-                               time.monotonic() - started, error_code)
+                               duration, error_code, timing, overhead)
         if self.logger.isEnabledFor(logging.DEBUG if delay is not None else logging.INFO):
             outcome = f"HTTP {status}" if status is not None else "no response"
             self.logger.log(logging.DEBUG if delay is not None else logging.INFO,
-                            "%s %s %s: %s%s in %.0f ms%s", operation or "request", event.method, event.path,
+                            "%s %s %s: %s%s in %.0f ms%s%s", operation or "request", event.method, event.path,
                             outcome, f" (request {request_id})" if request_id else "", event.duration * 1000,
+                            _timing_summary(timing, overhead),
                             f", retrying in {delay:.2f}s (attempt {attempt + 1})" if delay is not None else "")
         if self.on_attempt is not None:
             self.on_attempt(event)
@@ -1584,7 +1609,8 @@ class CalmLensServerClient:
                 delay = _retry_delay(attempt) if can_retry else None
                 if delay is not None and not starts_in_time(delay):
                     delay = None
-                self._attempted(operation, method, url, attempt + 1, delay, None, None, started, failure.code)
+                self._attempted(operation, method, url, attempt + 1, delay, None, None, started, failure.code,
+                                error=failure)
                 _check_cancelled()
                 remaining()
                 if delay is None:
@@ -1597,7 +1623,8 @@ class CalmLensServerClient:
                 if content is None:
                     error = _too_large(status, response_headers, limit)
                 elif 200 <= status < 300:
-                    self._attempted(operation, method, url, attempt + 1, None, status, request_id, started)
+                    self._attempted(operation, method, url, attempt + 1, None, status, request_id, started,
+                                    headers=response_headers)
                     remaining()
                     _LAST_RESPONSE.set(CalmLensResponse(status, response_headers, request_id, idempotency_key))
                     if not content and (status == 204 or method == "DELETE"):
@@ -1612,7 +1639,7 @@ class CalmLensServerClient:
             wait = error.retry_after if error.retry_after is not None else _retry_delay(attempt)
             retry = can_retry and error.is_retryable and wait <= _MAX_RETRY_AFTER_SECONDS and starts_in_time(wait)
             self._attempted(operation, method, url, attempt + 1, wait if retry else None, status, request_id, started,
-                            error.code)
+                            error.code, response_headers, error)
             _check_cancelled()
             remaining()
             if not retry:
