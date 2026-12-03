@@ -491,10 +491,13 @@ const TEST_DETECTIONS_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 	faces: z.union([z.array(TEST_DETECTED_FACE_SCHEMA).max(32), z.literal("unavailable")]).optional()
 }).strict());
 /**
-* Why a test input's qualifier is refused: each zod issue's `params` carry the `category`,
-* `qualifier` and `reason`, and `allowed` (the category's qualifiers) for an unknown one.
+* Why a test input's qualifiers are refused: each zod issue's `params` carry the `category`,
+* `reason` and, except for missing ones, the `qualifier`, with `allowed` (the category's
+* qualifiers) for an unknown or missing one.
 */
 const TEST_INPUT_QUALIFIER_ERRORS = {
+	/** An instance without a `qualifiers` list. */
+	missing: "missing-qualifiers",
 	/** Not a qualifier of the instance's category. */
 	unknown: "unknown-qualifier",
 	/** A qualifier the input type sets, such as `sexual-text`. */
@@ -510,7 +513,24 @@ const getTestInputQualifiers = (category) => getModerationQualifiers(category).f
 const TEST_INPUT_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 	regionalActions: TEST_REGIONAL_ACTIONS_SCHEMA.optional(),
 	unassessedCategories: z.array(z.enum(CLASSIFICATION_CATEGORIES)).max(CLASSIFICATION_CATEGORIES.length).optional(),
-	instances: z.array(z.object({
+	instances: z.array(z.preprocess((instance, context) => {
+		if (instance && typeof instance === "object" && !("qualifiers" in instance) && "category" in instance && CLASSIFICATION_CATEGORIES.includes(instance.category)) {
+			const category = instance.category;
+			const allowed = getTestInputQualifiers(category);
+			context.issues.push({
+				code: "custom",
+				input: instance,
+				path: ["qualifiers"],
+				params: {
+					category,
+					reason: TEST_INPUT_QUALIFIER_ERRORS.missing,
+					allowed
+				},
+				message: `A ${category} instance needs qualifiers: list any of ${allowed.join(", ")}, or none.`
+			});
+		}
+		return instance;
+	}, z.object({
 		category: z.enum(CLASSIFICATION_CATEGORIES),
 		score: z.number().min(0).max(1).optional(),
 		action: z.enum([
@@ -559,7 +579,7 @@ const TEST_INPUT_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 			});
 			seen.add(qualifier);
 		});
-	})).max(128),
+	}))).max(128),
 	detections: TEST_DETECTIONS_SCHEMA.optional()
 }).strict().superRefine((scenario, context) => {
 	if (scenario.instances.some((instance) => instance.action !== void 0) && scenario.instances.some((instance) => instance.action === void 0)) context.addIssue({

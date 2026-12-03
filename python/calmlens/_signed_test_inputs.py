@@ -428,6 +428,13 @@ def _validate(scenario: object) -> dict[str, Any]:
         result["regionalActions"] = regional
     instances = []
     for item in _list(fields["instances"], "instances", 128):
+        # An instance of a known category without qualifiers is told which it may list.
+        if isinstance(item, dict) and "qualifiers" not in item and item.get("category") in CATEGORIES:
+            allowed = allowed_test_input_qualifiers(item["category"])
+            raise _qualifier_error(f"A {item['category']} instance needs qualifiers: list any of "
+                                   f"{', '.join(allowed)}, or none",
+                                   {"category": item["category"], "reason": TEST_INPUT_QUALIFIER_ERRORS["missing"],
+                                    "allowed": allowed})
         entry = _fields(item, "An instance", ("category", "qualifiers"), ("score", "action"))
         category = entry["category"]
         if category not in CATEGORIES:
@@ -462,6 +469,7 @@ def _validate(scenario: object) -> dict[str, Any]:
 
 #: Why a test input's qualifier is refused, as the error's ``details["reason"]``.
 TEST_INPUT_QUALIFIER_ERRORS = {
+    "missing": "missing-qualifiers",
     "unknown": "unknown-qualifier",
     "automatic": "input-type-qualifier",
     "repeated": "repeated-qualifier",

@@ -279,7 +279,8 @@ public final class TestInputs {
       if (instance.score() != null && !(Double.isFinite(instance.score()) && instance.score() >= 0 && instance.score() <= 1))
         throw invalid("Score must be a number from 0 to 1");
       if (instance.action() != null && !in(ACTIONS, instance.action())) throw invalid("Action must be one of " + String.join(", ", ACTIONS));
-      if (instance.qualifiers() == null || instance.qualifiers().size() > 64) throw invalid("An instance needs at most 64 qualifiers");
+      if (instance.qualifiers() == null) throw missingQualifiers(instance.category());
+      if (instance.qualifiers().size() > 64) throw invalid("An instance has at most 64 qualifiers");
       for (int i = 0; i < instance.qualifiers().size(); i++)
         checkQualifier(instance.category(), instance.qualifiers().get(i), instance.qualifiers().subList(0, i));
       if (instance.action() != null) withAction++;
@@ -452,6 +453,21 @@ public final class TestInputs {
     details.put("reason", reason);
     if (reason.equals("unknown-qualifier")) details.put("allowed", allowed);
     throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, message, details, 0, Map.of(), null, null, null);
+  }
+
+  /**
+   * Refuses an instance without a qualifier list (an empty list gives none): its details name the
+   * {@code category}, the {@code reason} {@code missing-qualifiers} and the {@code allowed} list.
+   */
+  private static CalmLensException missingQualifiers(String category) {
+    List<String> allowed = QUALIFIERS.get(category);
+    Map<String, Object> details = new LinkedHashMap<>();
+    details.put("category", category);
+    details.put("reason", "missing-qualifiers");
+    details.put("allowed", allowed);
+    return CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT,
+        "A " + category + " instance needs qualifiers; list any of " + String.join(", ", allowed) + ", or an empty list",
+        details, 0, Map.of(), null, null, null);
   }
 
   private static CalmLensException invalid(String message) { return CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, message); }

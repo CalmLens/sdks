@@ -278,6 +278,10 @@ final class TestInputsTest extends TestCase
             self::fail("{$case['name']} was accepted");
         } catch (InvalidArgumentException $error) {
             self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, $error->errorCode);
+            // A refused qualifier's details: its category, qualifier, reason and allowed list.
+            if (isset($case['details'])) {
+                self::assertEquals($case['details'], array_intersect_key($error->details ?? [], $case['details'] + ['qualifier' => true]));
+            }
         }
     }
 }

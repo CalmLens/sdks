@@ -4368,6 +4368,36 @@
           }
         ]
       },
+      "details": {
+        "category": "violence",
+        "qualifier": "harassment-abuse",
+        "reason": "unknown-qualifier",
+        "allowed": [
+          "violence-high-impact",
+          "violence-attack",
+          "violence-threat",
+          "violence-preparation",
+          "violence-encouragement",
+          "violence-wish",
+          "violence-coded-incitement",
+          "violence-extremism",
+          "violence-injury",
+          "violence-violent-death",
+          "violence-natural-death",
+          "violence-graphic",
+          "violence-decapitation-act",
+          "violence-gore",
+          "violence-weapon",
+          "violence-sport",
+          "violence-historical",
+          "violence-documentary",
+          "violence-educational",
+          "violence-discussion",
+          "violence-fictional",
+          "violence-fantasy",
+          "violence-support-prevention"
+        ]
+      },
       "kind": "text",
       "typed": true
     },
@@ -4384,6 +4414,11 @@
           }
         ]
       },
+      "details": {
+        "category": "sexual",
+        "qualifier": "sexual-text",
+        "reason": "input-type-qualifier"
+      },
       "kind": "text",
       "typed": true
     },
@@ -4398,6 +4433,25 @@
               "harassment-spam"
             ]
           }
+        ]
+      },
+      "details": {
+        "category": "harassment",
+        "qualifier": "harassment-spam",
+        "reason": "unknown-qualifier",
+        "allowed": [
+          "harassment-abuse",
+          "harassment-mild",
+          "harassment-bullying",
+          "harassment-public-target",
+          "harassment-threat",
+          "harassment-sexual",
+          "harassment-encouragement",
+          "harassment-historical",
+          "harassment-documentary",
+          "harassment-educational",
+          "harassment-fictional",
+          "harassment-support-prevention"
         ]
       },
       "kind": "text",
@@ -4416,6 +4470,11 @@
             ]
           }
         ]
+      },
+      "details": {
+        "category": "harassment",
+        "qualifier": "harassment-abuse",
+        "reason": "repeated-qualifier"
       },
       "kind": "text",
       "typed": true
@@ -7107,6 +7166,24 @@
           {
             "category": "harassment"
           }
+        ]
+      },
+      "details": {
+        "category": "harassment",
+        "reason": "missing-qualifiers",
+        "allowed": [
+          "harassment-abuse",
+          "harassment-mild",
+          "harassment-bullying",
+          "harassment-public-target",
+          "harassment-threat",
+          "harassment-sexual",
+          "harassment-encouragement",
+          "harassment-historical",
+          "harassment-documentary",
+          "harassment-educational",
+          "harassment-fictional",
+          "harassment-support-prevention"
         ]
       },
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",

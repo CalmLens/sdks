@@ -604,10 +604,6 @@ string_enum! {
         ApiKeyDeleted = "api-key.deleted",
         /// `connector.disabled`.
         ConnectorDisabled = "connector.disabled",
-        /// `appeal.submitted`.
-        AppealSubmitted = "appeal.submitted",
-        /// `appeal.resolved`.
-        AppealResolved = "appeal.resolved",
     }
 }
 

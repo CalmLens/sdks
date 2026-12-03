@@ -71,9 +71,20 @@ test("rejects the contract's invalid inputs", async () => {
       rejection.kind === "media"
         ? generateMediaTestCode(rejection.signal, rejection.key)
         : generateTestTextCode(scenarioOf(rejection), rejection.key);
-    expect({ name: rejection.name, code: await rejectionCode(rejection.name, run) }).toEqual({
+    const error = await run.then(
+      () => undefined,
+      (caught) => caught,
+    );
+    // A refused qualifier's details: its category, qualifier, reason and allowed list.
+    const { path: _path, ...details } = error instanceof CalmLensError ? (error.details ?? {}) : {};
+    expect({
+      name: rejection.name,
+      code: error instanceof CalmLensError ? error.code : error,
+      ...(rejection.details ? { details } : {}),
+    }).toEqual({
       name: rejection.name,
       code: SDK_ERROR_CODES.INVALID_ARGUMENT,
+      ...(rejection.details ? { details: rejection.details } : {}),
     });
   }
 });

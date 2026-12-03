@@ -1530,6 +1530,11 @@ class SignedTestInputTests(unittest.TestCase):
                     else:
                         testing.generate_test_text_code(case.get("input", case.get("signal")), case["key"])
                 self.assertEqual(raised.exception.code, "sdk/invalid-argument")
+                # A refused qualifier's details: its category, qualifier, reason and allowed list.
+                if "details" in case:
+                    details = raised.exception.details or {}
+                    self.assertEqual({key: details[key] for key in ("category", "qualifier", "reason", "allowed")
+                                      if key in details}, case["details"])
 
 
 def _fixture_levels(image: testing.PaintedTestImage, cells: int) -> str:

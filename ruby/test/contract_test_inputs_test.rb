@@ -228,5 +228,7 @@ class ContractTestInputsTest < Minitest::Test
       end
     end
     assert_equal CalmLens::SdkErrorCodes::INVALID_ARGUMENT, error.code
+    # A refused qualifier's details: its category, qualifier, reason and allowed list.
+    assert_equal item['details'], error.details.slice('category', 'qualifier', 'reason', 'allowed') if item['details']
   end
 end

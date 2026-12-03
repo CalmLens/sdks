@@ -255,7 +255,25 @@ class TestInputsTest {
         }
       }, c.toString());
       assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, error.getCode());
+      // A refused qualifier's details: its category, qualifier, reason and allowed list.
+      if (c.has("details")) assertEquals(c.get("details"), new Gson().toJsonTree(error.getDetails()), c.toString());
     });
+  }
+
+  /** An instance without a qualifier list (null in Java) is refused like the contract's missing one. */
+  @Test
+  void missingQualifiersListTheCategorysQualifiers() throws Exception {
+    JsonObject missing = null;
+    for (JsonElement rejection : fixture().getAsJsonArray("rejections"))
+      if (rejection.getAsJsonObject().get("name").getAsString().equals("missing qualifiers")) missing = rejection.getAsJsonObject();
+    assertNotNull(missing, "no missing qualifiers rejection");
+    JsonObject found = missing;
+    String category = found.getAsJsonObject("input").getAsJsonArray("instances").get(0).getAsJsonObject().get("category").getAsString();
+    TestInput input = new TestInput(null, null, List.of(new TestInput.Instance(category, null, null, null)), null);
+    CalmLensException error = assertThrows(CalmLensException.class,
+        () -> TestInputs.generateTestTextCode(input, found.get("key").getAsString()));
+    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, error.getCode());
+    assertEquals(found.get("details"), new Gson().toJsonTree(error.getDetails()));
   }
 
   /** Each kind of qualifier mistake has its own reason, and an unknown one lists the allowed qualifiers. */

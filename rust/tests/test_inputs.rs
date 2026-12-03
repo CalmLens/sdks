@@ -230,6 +230,10 @@ fn invalid_test_inputs_are_invalid_arguments() {
         }
         .unwrap_err();
         assert_eq!(error.code(), &ErrorCode::InvalidArgument, "{name}");
+        // A refused qualifier's details: its category, qualifier, reason and allowed list.
+        if let Some(details) = case.get("details") {
+            assert_eq!(&Value::Object(error.details().clone()), details, "{name}");
+        }
     }
 }
 

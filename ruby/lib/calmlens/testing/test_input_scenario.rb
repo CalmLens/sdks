@@ -14,7 +14,10 @@ module CalmLens
         (list - MockClassification::INPUT_QUALIFIERS).freeze
       end.freeze
       # Why a scenario's qualifier is refused, as the error's `details['reason']`.
-      ERRORS = { unknown: 'unknown-qualifier', automatic: 'input-type-qualifier', repeated: 'repeated-qualifier' }.freeze
+      ERRORS = {
+        missing: 'missing-qualifiers', unknown: 'unknown-qualifier', automatic: 'input-type-qualifier',
+        repeated: 'repeated-qualifier'
+      }.freeze
 
       module_function
 
@@ -30,6 +33,12 @@ module CalmLens
         elsif earlier.include?(qualifier)
           refuse("#{qualifier.inspect} is repeated: give each qualifier once", details, :repeated)
         end
+      end
+
+      # Refuses an instance without qualifiers, listing those its category may give.
+      def missing(category)
+        refuse("A #{category} instance needs qualifiers: list any of #{ALLOWED[category].join(', ')}, or none",
+               { 'category' => category, 'allowed' => ALLOWED[category] }, :missing)
       end
 
       def refuse(message, details, reason)
@@ -108,10 +117,11 @@ module CalmLens
       end
 
       def check_instance(instance)
-        instance = fields(instance, 'instance', %w[category score action qualifiers], %w[category qualifiers])
+        instance = fields(instance, 'instance', %w[category score action qualifiers], %w[category])
         category = instance['category']
         allowed = ScenarioQualifiers::ALLOWED[category] if category.is_a?(String)
         check(allowed, "Unknown category #{category.inspect}")
+        ScenarioQualifiers.missing(category) unless instance.key?('qualifiers')
         checked = { 'category' => category }
         if instance.key?('score')
           score = instance['score']

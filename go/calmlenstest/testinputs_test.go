@@ -28,6 +28,7 @@ type testInputCase struct {
 	Kind                    TestInputKind
 	Input                   json.RawMessage
 	Typed                   bool
+	Details                 map[string]any
 	Width, Height, Cells    int
 	Levels, RgbaSha256      string
 }
@@ -216,7 +217,15 @@ func TestTestInputsContract(t *testing.T) {
 			}
 			var sdkError *calmlens.Error
 			if !errors.As(err, &sdkError) || sdkError.Code != calmlens.CodeSDKInvalidArgument {
-				t.Errorf("error = %v, want %s", err, calmlens.CodeSDKInvalidArgument)
+				t.Fatalf("error = %v, want %s", err, calmlens.CodeSDKInvalidArgument)
+			}
+			// A refused qualifier's details: its category, qualifier, reason and allowed list.
+			if c.Details != nil {
+				encoded, _ := json.Marshal(sdkError.Details)
+				var details map[string]any
+				if json.Unmarshal(encoded, &details); !reflect.DeepEqual(details, c.Details) {
+					t.Errorf("details = %v, want %v", details, c.Details)
+				}
 			}
 		})
 	}

@@ -67,10 +67,7 @@ const SWITCHED_FIELDS: &[(&str, &str, &str)] = &[
 ];
 
 /// Enum values the API hides behind a disabled feature switch, as `(enum, value, switch)`.
-const SWITCHED_VALUES: &[(&str, &str, &str)] = &[
-    ("EventType", "appeal.submitted", "ENABLE_APPEALS"),
-    ("EventType", "appeal.resolved", "ENABLE_APPEALS"),
-];
+const SWITCHED_VALUES: &[(&str, &str, &str)] = &[];
 
 /// Operations whose Rust method returns a model although `types.json` has no result for it, as
 /// `(operation, reason)`.

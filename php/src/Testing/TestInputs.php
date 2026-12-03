@@ -90,7 +90,7 @@ final class TestInputs
      * not one of the instance's category (`details['allowed']` lists those it may give), one the
      * input type sets, such as `sexual-text`, or one given twice.
      */
-    public const QUALIFIER_ERRORS = ['unknown' => 'unknown-qualifier', 'automatic' => 'input-type-qualifier', 'repeated' => 'repeated-qualifier'];
+    public const QUALIFIER_ERRORS = ['missing' => 'missing-qualifiers', 'unknown' => 'unknown-qualifier', 'automatic' => 'input-type-qualifier', 'repeated' => 'repeated-qualifier'];
 
     private const ACTIONS = ['limit', 'age-restrict', 'block'];
     private const REGIONS = ['DE', 'AT', 'FR', 'GB', 'EU', 'AU', 'BR'];
@@ -305,6 +305,13 @@ final class TestInputs
         }
         $instances = [];
         foreach (self::list($fields['instances'], 'instances', 128) as $item) {
+            // An instance of a known category without qualifiers is told which it may list.
+            if (is_array($item) && !array_key_exists('qualifiers', $item)
+                && in_array($item['category'] ?? null, Classification::CATEGORIES, true)) {
+                $allowed = self::qualifiersFor($item['category']);
+                throw self::invalidQualifier("A {$item['category']} instance needs qualifiers: list any of " . implode(', ', $allowed) . ', or none',
+                    ['category' => $item['category'], 'allowed' => $allowed], 'missing');
+            }
             $entry = self::fields($item, 'An instance', ['category', 'qualifiers'], ['score', 'action']);
             $category = $entry['category'];
             if (!in_array($category, Classification::CATEGORIES, true)) {
