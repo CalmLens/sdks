@@ -186,14 +186,16 @@ class RobustnessTest {
 
   @Test void secretsNeverAppearInStringForms() {
     CalmLensServerClient.Builder builder = CalmLensServerClient.builder().apiKey("sk_live_secret").projectId("project");
-    var transport = new Scripted(reply(200, "{\"url\":\"https://cdn.example/v1/assets/project/sig_secret/rendered\",\"expiresAt\":1}"));
+    var transport = new Scripted(reply(200, ClientTest.assetJson("asset", "completed", "allowed")));
     CalmLensServerClient client = transport.client(builder);
+    client.assets().retrieve("asset");
     SignedAssetUrl signed = client.cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId("a").setResource(CdnResource.RENDERED)
         .setViewerClaims(ViewerClaims.builder().setAgeConfirmed(true).build()).build());
-    assertEquals("https://cdn.example/v1/assets/project/sig_secret/rendered?viewerClaims=%7B%22ageConfirmed%22%3Atrue%7D", signed.getUrl());
+    String grant = signed.getUrl().replaceAll(".*/(sig_[^/]+)/.*", "$1");
+    assertTrue(grant.startsWith("sig_") && grant.length() > 20, signed.getUrl());
     for (String text : List.of(client.toString(), builder.toString(), transport.requests.get(0).toString(), signed.toString())) {
       assertFalse(text.contains("sk_live_secret"), text);
-      assertFalse(text.contains("sig_secret"), text);
+      assertFalse(text.contains(grant), text);
     }
     assertEquals("sk_live_secret", transport.requests.get(0).headers().get("X-Api-Key"));
   }
@@ -301,38 +303,66 @@ class RobustnessTest {
     }
   }
 
-  @Test void waitForDecisionPollsWithGrowingDelaysUntilTheAssetIsDecided() {
+  @Test void waitForDecisionLongPollsUntilTheAssetIsDecided() {
     String pending = ClientTest.assetJson("asset", "processing", "pending");
-    var transport = new Scripted(reply(200, pending), reply(200, pending), reply(200, pending), reply(200, pending), reply(200, pending),
-        reply(200, pending), reply(200, pending), reply(200, pending), reply(200, ClientTest.assetJson("asset", "completed", "blocked")));
+    var transport = new Scripted(reply(200, pending), reply(200, pending), reply(200, ClientTest.assetJson("asset", "completed", "blocked")));
     Asset asset = transport.client().assets().waitForDecision("asset");
-    assertEquals("asset", asset.getId());
     assertSame(AssetModerationDecision.BLOCKED, asset.getClassification().getModeration().getDecision().orElseThrow());
-    assertEquals(9, transport.requests.size());
+    assertEquals(3, transport.requests.size());
     for (Transport.Request request : transport.requests) {
-      assertEquals("GET", request.method());
       assertEquals("/v1/assets/asset", request.uri().getPath());
+      // Each check asks the API to hold it for the decision, with time to answer beyond the hold.
+      assertEquals(Map.of("waitFor", "decision", "waitTimeout", "30"), query(request));
+      assertTrue(request.timeout().compareTo(Duration.ofSeconds(30)) > 0, request.timeout().toString());
     }
-    assertEquals(List.of(Duration.ofMillis(500), Duration.ofMillis(750), Duration.ofMillis(1125), Duration.ofNanos(1_687_500_000),
-        Duration.ofSeconds(2), Duration.ofSeconds(2), Duration.ofSeconds(2), Duration.ofSeconds(2)), transport.delays);
+    // These answered pending at once, not after a hold, so the backoff spaces the checks.
+    assertEquals(List.of(Duration.ofMillis(500), Duration.ofMillis(750)), transport.delays);
+  }
+
+  @Test void waitForDecisionNeverWaitsPastItsTimeout() {
+    long[] now = {0};
+    String pending = ClientTest.assetJson("asset", "processing", "pending");
+    // The API holds each long-poll for its whole waitTimeout.
+    var transport = new Scripted(request -> {
+      now[0] += Long.parseLong(query(request).get("waitTimeout")) * 1_000_000_000L;
+      return Fixtures.json(200, pending);
+    });
+    var client = ClientAccess.Holder.get().build(CalmLensServerClient.builder().apiKey("key").projectId("project"), transport,
+        transport.delays::add, () -> now[0], CalmLensServerClient.DEFAULT_MAX_RETRIES, false);
+    CalmLensException timeout = assertThrows(CalmLensException.class, () -> client.assets().waitForDecision("asset", Duration.ofSeconds(45)));
+    assertEquals(ErrorCodes.SDK_TIMEOUT, timeout.getCode());
+    assertEquals(List.of("30", "15"), transport.requests.stream().map(request -> query(request).get("waitTimeout")).toList());
+    // A check held its whole waitTimeout is followed at once.
+    assertEquals(List.of(), transport.delays);
+    assertEquals("processing", timeout.getDetails().get("classificationStatus"));
+  }
+
+  @Test void waitForDecisionWithATimeoutOfZeroChecksOnceWithoutWaiting() {
+    var transport = new Scripted(reply(200, ClientTest.assetJson("asset", "processing", "pending")));
+    CalmLensException timeout = assertThrows(CalmLensException.class, () -> transport.client().assets().waitForDecision("asset", Duration.ZERO));
+    assertEquals(ErrorCodes.SDK_TIMEOUT, timeout.getCode());
+    assertEquals(1, transport.requests.size());
+    assertNull(transport.requests.get(0).uri().getRawQuery());
   }
 
   @Test void waitForDecisionStopsWhenTheThreadIsInterrupted() {
-    var transport = new Scripted(reply(200, ClientTest.assetJson("asset", "processing", "pending")));
-    var client = ClientAccess.Holder.get().build(CalmLensServerClient.builder().apiKey("key").projectId("project"), transport,
-        delay -> { throw new InterruptedException(); }, System::nanoTime, CalmLensServerClient.DEFAULT_MAX_RETRIES, false);
+    String pending = ClientTest.assetJson("asset", "processing", "pending");
+    var transport = new Scripted(request -> {
+      Thread.currentThread().interrupt();
+      return Fixtures.json(200, pending);
+    });
     try {
-      assertEquals(ErrorCodes.SDK_CANCELLED, assertThrows(CancelledException.class, () -> client.assets().waitForDecision("asset")).getCode());
+      assertEquals(ErrorCodes.SDK_CANCELLED, assertThrows(CancelledException.class, () -> transport.client().assets().waitForDecision("asset")).getCode());
       assertTrue(Thread.currentThread().isInterrupted());
       assertEquals(1, transport.requests.size());
       // Already interrupted: nothing is sent.
-      assertEquals(ErrorCodes.SDK_CANCELLED, assertThrows(CancelledException.class, () -> client.assets().waitForDecision("asset")).getCode());
-      assertTrue(Thread.currentThread().isInterrupted());
+      assertEquals(ErrorCodes.SDK_CANCELLED, assertThrows(CancelledException.class, () -> transport.client().assets().waitForDecision("asset")).getCode());
       assertEquals(1, transport.requests.size());
     } finally {
       Thread.interrupted();
     }
   }
+
 
   @Test void nativeResponseModelsRetainDocumentAndHoldFields() {
     Map<String, Object> held = ClientTest.asset("asset", "completed", "allowed");

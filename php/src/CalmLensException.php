@@ -20,6 +20,8 @@ class CalmLensException extends \RuntimeException implements Exception\Exception
 
     /** How long the attempt that raised this took, in milliseconds; null until the client records it. */
     private ?float $attemptDurationMs = null;
+    private ?string $idempotencyKey = null;
+    private ?string $externalId = null;
 
     /** The most of an error response's body an exception keeps, in bytes. */
     public const BODY_LIMIT = 16384;
@@ -116,6 +118,33 @@ class CalmLensException extends \RuntimeException implements Exception\Exception
     {
         return $this->attemptDurationMs === null ? null
             : Internal\ServerTiming::clientOverheadMs($this->serverTiming(), $this->attemptDurationMs);
+    }
+
+    /**
+     * The `Idempotency-Key` the failed write sent, the one given in the request options or the one
+     * the client generated; null for a read or an error raised before sending. Retry the write with
+     * it (`['idempotencyKey' => $error->idempotencyKey()]`) to replay its result rather than repeat
+     * it, such as after a timeout.
+     */
+    public function idempotencyKey(): ?string
+    {
+        return $this->idempotencyKey;
+    }
+
+    /**
+     * The `externalId` of the upload that failed, when it had one: after a timeout, look the asset
+     * up with `assets->retrieveByExternalId` to see whether CalmLens received it.
+     */
+    public function externalId(): ?string
+    {
+        return $this->externalId;
+    }
+
+    /** Records the request this error came from; the first value recorded is kept. @internal */
+    public function recordRequest(?string $idempotencyKey = null, ?string $externalId = null): void
+    {
+        $this->idempotencyKey ??= $idempotencyKey;
+        $this->externalId ??= $externalId;
     }
 
     /** Records how long the attempt that raised this took, in milliseconds. @internal */

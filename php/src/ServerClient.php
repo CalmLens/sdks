@@ -126,7 +126,7 @@ final class ServerClient
         $this->metadataFields = new MetadataFields($this->session);
         $this->events = new Events($this->session, $this->assets);
         $this->text = new Text($this->assets);
-        $this->cdn = new Cdn($this->session);
+        $this->cdn = new Cdn($this->session, $apiKey);
         $this->uploadTokens = new UploadTokens($apiKey);
     }
 

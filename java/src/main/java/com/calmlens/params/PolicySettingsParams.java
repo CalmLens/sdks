@@ -5,7 +5,7 @@ import com.calmlens.internal.Required;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/** A policy's complete settings: there is no partial update, so every category is defined. */
+/** A policy's complete settings, defining every category. To change some of them, use {@link PolicySettingsPatchParams}. */
 public final class PolicySettingsParams extends ApiParams {
   @Required private final @Nullable Map<String, PolicyCategorySettingsParams> categorySettings;
 
@@ -27,11 +27,9 @@ public final class PolicySettingsParams extends ApiParams {
     private Builder() {}
 
     /**
-     * @param value the settings of every category, by category: each of the eight ({@code sexual},
+     * @param value the settings of every category, by category: each of the nine ({@code sexual},
      *     {@code violence}, {@code self-harm}, {@code harassment}, {@code hate}, {@code criminal-activity},
-     *     {@code personal-information} and {@code profanity}) is required. To change one, start from the
-     *     retrieved policy's settings ({@code policy.getSettings().getCategorySettings()}): set every category
-     *     as it is there, and change the one you mean to
+     *     {@code personal-information}, {@code profanity} and {@code spam}) is required
      * @return this builder
      */
     public Builder setCategorySettings(@Nullable Map<String, PolicyCategorySettingsParams> value) { this.categorySettings = value == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(value)); return this; }

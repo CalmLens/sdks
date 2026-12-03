@@ -18,7 +18,13 @@ namespace CalmLens;
  *     sexual: PolicyCategorySettingParams, violence: PolicyCategorySettingParams, 'self-harm': PolicyCategorySettingParams,
  *     harassment: PolicyCategorySettingParams, hate: PolicyCategorySettingParams,
  *     'criminal-activity': PolicyCategorySettingParams, 'personal-information': PolicyCategorySettingParams,
- *     profanity: PolicyCategorySettingParams,
+ *     profanity: PolicyCategorySettingParams, spam: PolicyCategorySettingParams,
+ * }
+ * @phpstan-type Category 'sexual'|'violence'|'self-harm'|'harassment'|'hate'|'criminal-activity'
+ *     |'personal-information'|'profanity'|'spam'
+ * @phpstan-type PolicySettingsPatchParams array{categorySettings?: array<Category, PolicyCategorySettingPatchParams|null>|null}
+ * @phpstan-type PolicyCategorySettingPatchParams array{
+ *     allowances?: list<PolicyRuleParams>|null, restrictions?: list<PolicyRuleParams>|null, action?: PolicyAction|null,
  * }
  * @phpstan-type PolicyCategorySettingParams array{
  *     allowances: list<PolicyRuleParams>, restrictions: list<PolicyRuleParams>, action: PolicyAction,
@@ -35,7 +41,7 @@ namespace CalmLens;
  * @phpstan-type EventType 'asset.uploaded'|'asset.classified'|'asset.region-restricted'|'asset.allowed'|'asset.limited'
  *     |'asset.age-restricted'|'asset.blocked'|'asset.purged'|'asset.failed'|'asset.progress-updated'|'asset.media-ready'
  *     |'asset.deleted'|'asset.content-removed'|'asset.retried'
- *     |'asset.review-requested'|'asset.review-completed'|'asset.hash-matched'
+ *     |'asset.review-requested'|'asset.reported'|'asset.review-completed'|'asset.hash-matched'
  *     |'usage.free-uploads-exhausted'|'usage.uploads-paused'|'upload-preset.daily-limit-reached'
  *     |'project.member-joined'|'project.member-removed'|'project.member-left'
  *     |'project.member-role-changed'|'project.invitation-sent'|'project.transferred'|'api-key.created'
@@ -55,7 +61,8 @@ namespace CalmLens;
  *     |'personal-information-educational'|'personal-information-fictional'
  *     |'personal-information-support-prevention'|'profanity-mild'|'profanity-strong'|'profanity-slurs'
  *     |'profanity-obfuscated'|'profanity-historical'|'profanity-documentary'|'profanity-educational'
- *     |'profanity-fictional'|'profanity-support-prevention'|'sexual-nudity'|'sexual-activity'
+ *     |'profanity-fictional'|'profanity-support-prevention'|'spam-promotion'|'spam-repetitive'
+ *     |'spam-off-platform'|'spam-documentary'|'spam-educational'|'sexual-nudity'|'sexual-activity'
  *     |'sexual-explicit-language'|'sexual-assault-media'|'sexual-non-consensual'
  *     |'sexual-intimate-image-abuse'|'sexual-extreme'|'sexual-strangulation'|'sexual-incest'
  *     |'sexual-minors'|'sexual-solicitation'|'sexual-paid'|'sexual-adult-promotion'

@@ -95,6 +95,8 @@ class ClientCasesTest {
     values.put("waitForDecisionFirstIntervalMs", CalmLensServerClient.DECISION_POLL_FIRST_DELAY.toMillis());
     values.put("waitForDecisionIntervalFactor", CalmLensServerClient.DECISION_POLL_DELAY_FACTOR);
     values.put("waitForDecisionMaxIntervalMs", CalmLensServerClient.DECISION_POLL_MAX_DELAY.toMillis());
+    values.put("waitForDecisionWaitTimeoutSeconds", CalmLensServerClient.MAX_DECISION_WAIT.toSeconds());
+    values.put("heldResponseTimeoutMarginMs", CalmLensServerClient.HELD_RESPONSE_TIMEOUT_MARGIN.toMillis());
     values.put("ensureLensesBatchSize", (long) CalmLensServerClient.ENSURE_LENSES_MAX_PER_REQUEST);
     values.put("partSizeBytes", client.getPartSizeBytes());
     List<DynamicTest> tests = new ArrayList<>();
@@ -227,9 +229,11 @@ class ClientCasesTest {
       if (options.has("timeoutMs")) builder.timeout(Duration.ofMillis(options.get("timeoutMs").getAsLong()));
       if (options.has("maxResponseBytes")) builder.maxResponseBytes(options.get("maxResponseBytes").getAsLong());
       if (options.has("partSizeBytes")) builder.partSizeBytes(options.get("partSizeBytes").getAsLong());
-      // Waits are recorded and skipped; the client's clock moves on by each one.
+      // Waits are recorded and skipped; the client's clock moves on only by each one, as the
+      // fixture's times assume.
+      long started = System.nanoTime();
       client = com.calmlens.internal.ClientAccess.Holder.get().build(builder, transport, delay -> { sleeps.add(delay.toMillis()); slept[0] += delay.toNanos(); },
-          () -> System.nanoTime() + slept[0], CalmLensServerClient.DEFAULT_MAX_RETRIES, false);
+          () -> started + slept[0], CalmLensServerClient.DEFAULT_MAX_RETRIES, false);
     } catch (CalmLensException refused) {
       constructionError = refused;
     } finally {

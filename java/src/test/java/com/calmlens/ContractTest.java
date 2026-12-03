@@ -442,6 +442,32 @@ class ContractTest {
     });
   }
 
+  // signed-asset-urls.json: cdn.signAssetUrl signs grants locally, exactly as the CDN verifies them.
+
+  @TestFactory Stream<DynamicTest> assetUrlsSignExactly() throws Exception {
+    return cases(array("signed-asset-urls.json", "signing"), c -> c.get("name").getAsString(), c -> {
+      JsonObject expected = c.getAsJsonObject("expected");
+      SignedAssetUrl signed = MockCalmLensServerClient.signAssetUrl(c.get("apiKey").getAsString(), c.get("cdnBaseUrl").getAsString(),
+          c.get("clientProjectId").getAsString(), Fixtures.decode(c.getAsJsonObject("options"), CdnSignAssetUrlParams.class), c.get("now").getAsLong());
+      assertEquals(expected.get("url").getAsString(), signed.getUrl());
+      assertEquals(Instant.ofEpochMilli(expected.get("expiresAt").getAsLong()), signed.getExpiresAt());
+    });
+  }
+
+  @TestFactory Stream<DynamicTest> assetUrlSigningRefusesInvalidOptions() throws Exception {
+    return cases(array("signed-asset-urls.json", "rejections"), c -> c.get("name").getAsString(), c -> {
+      JsonObject options = c.getAsJsonObject("options");
+      if (options.has("expiresIn") && options.get("expiresIn").getAsDouble() % 1 != 0) {
+        // A Long can't hold a fractional lifetime: it does not survive decoding.
+        assertNotEquals(options, Fixtures.encode(Fixtures.decode(options, CdnSignAssetUrlParams.class)));
+        return;
+      }
+      CalmLensException error = assertThrows(CalmLensException.class, () -> MockCalmLensServerClient.signAssetUrl("clsk_use_key",
+          "https://cdn.calmlens.com/v1", "project-1", Fixtures.decode(options, CdnSignAssetUrlParams.class), 1_700_000_000_000L));
+      assertEquals(c.get("error").getAsString(), error.getCode());
+    });
+  }
+
   @TestFactory Stream<DynamicTest> uploadTokensSignWithTheClientsClockAndAFreshNonce() throws Exception {
     JsonObject fixture = Fixtures.read("upload-tokens.json").getAsJsonObject();
     String context = fixture.get("signingContext").getAsString();
@@ -1302,13 +1328,21 @@ class ContractTest {
    * <options|result|*> <path and problem>}: a problem matches when its operation and side match and
    * its {@code $.<path>: <problem>} contains the key's text.
    */
+  private static final String REQUIRED_AFTER_MERGE = "The merge patch's schema takes null for any member, but the API refuses"
+      + " patched settings without this one, so the params offer no clear for it";
   private static final Map<String, String> TYPE_DIFFERENCES = Map.of(
       "* result facts[].value: optional, but",
       "A fact's value is untyped JSON, which an Object field can't tell from a missing one, so getValue() returns it or null rather than failing; getRawJsonObject() keeps both",
       "* * features.aiGeneratedDetection: declared, but",
       "Behind ENABLE_AI_GENERATED_DETECTION (packages/shared/src/SharedConstants.ts), which is off, so the API hides the option",
       "* result classification.aiGeneratedDetection: declared, but",
-      "Behind ENABLE_AI_GENERATED_DETECTION (packages/shared/src/SharedConstants.ts), which is off, so the API hides the result");
+      "Behind ENABLE_AI_GENERATED_DETECTION (packages/shared/src/SharedConstants.ts), which is off, so the API hides the result",
+      "policies.update options : not a Patch, but this PATCH clears it with null",
+      REQUIRED_AFTER_MERGE + " (the patched settings must define every category, each with its action and rule lists)",
+      "projectSettings.patch options settings.remoteUrlRule.mode: not a Patch",
+      REQUIRED_AFTER_MERGE + " (a rule needs its mode; clearRemoteUrlRule removes the whole rule)",
+      "projectSettings.patch options settings.remoteUrlRule.domains: not a Patch",
+      REQUIRED_AFTER_MERGE + " (a rule needs its domains; clearRemoteUrlRule removes the whole rule)");
 
   private static final String CATEGORY_KEYS = "Maps keyed by moderation category keep String keys: an EnumMap can't hold"
       + " two categories this SDK version doesn't know, which would both be UNKNOWN; ModerationCategory.fromValue reads a key";
@@ -1320,7 +1354,8 @@ class ContractTest {
   /** Fields the SDK keeps as open Strings where the API lists values, by {@code Class.field}, with the reason. */
   private static final Map<String, String> OPEN_STRINGS = openStrings(
       CATEGORY_KEYS, List.of("AssetModeration.categories{key}", "MediaClassificationSegment.categories{key}", "ModerationRaw.categories{key}",
-          "PolicySettings.categorySettings{key}", "PolicySettingsParams.categorySettings{key}"),
+          "PolicySettings.categorySettings{key}", "PolicySettingsParams.categorySettings{key}",
+          "PolicySettingsPatchParams.categorySettings{key}"),
       QUALIFIERS, List.of("CategoryResult.qualifiers{key}", "PolicyRuleSnapshot.unless[]", "PolicyRuleSnapshot.when[]",
           "PolicyRuleParams.unless[]", "PolicyRuleParams.when[]"),
       FACT_KEYS, List.of("EventFact.key"));

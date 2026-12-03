@@ -14,6 +14,7 @@ use CalmLens\Model\Policy;
  * `pinned` (the organisation's own preset policy, held at one release) or `copy`.
  *
  * @phpstan-import-type PolicySettingsParams from Types
+ * @phpstan-import-type PolicySettingsPatchParams from Types
  * @phpstan-import-type PresetId from Types
  * @phpstan-import-type RequestOptions from Types
  */
@@ -80,10 +81,14 @@ final class Policies extends Resource
 
     /**
      * Changes the `name`, `description` or `settings` of the policy at its current `revision`; later
-     * moderation uses them. Saving a `live` policy pins it.
+     * moderation uses them. Saving a `live` policy pins it. `settings` is a JSON merge patch (RFC
+     * 7396): name only the categories to change, and in each only the fields to change; the others
+     * keep their values. A list such as `allowances` replaces the category's list, and `null` removes
+     * a member, which the API refuses unless the patched settings still give every category its
+     * action, allowances and restrictions.
      *
      * @param array{
-     *     policyId: string, revision: int, name?: string, description?: string, settings?: PolicySettingsParams,
+     *     policyId: string, revision: int, name?: string, description?: string, settings?: PolicySettingsPatchParams,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Policy

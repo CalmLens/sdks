@@ -7,6 +7,17 @@ import com.calmlens.exception.ConfigurationException;
 import com.calmlens.exception.InvalidArgumentException;
 import com.calmlens.internal.Json;
 import com.calmlens.models.Jurisdiction;
+import com.calmlens.params.ProjectSettingsValuesPatchParams;
+import com.calmlens.params.ProjectSettingsPatchParams;
+import com.calmlens.params.PolicyUpdateParams;
+import com.calmlens.params.PolicySettingsPatchParams;
+import com.calmlens.params.PolicyCreateParams;
+import com.calmlens.params.PolicyCategorySettingsPatchParams;
+import com.calmlens.params.HumanReviewSettingsPatchParams;
+import com.calmlens.models.PolicyPresetId;
+import com.calmlens.models.PolicyCategorySettings;
+import com.calmlens.models.PolicyAction;
+import com.calmlens.models.Policy;
 import com.calmlens.models.MetadataField;
 import com.calmlens.models.MetadataFieldIcon;
 import com.calmlens.models.MetadataFieldType;
@@ -264,6 +275,49 @@ class ConfigurationTest {
     var cleared = reset.getSettings().getHumanReview();
     assertEquals(List.of(0.0, 0.0, 0.0, false),
         List.of(cleared.getAllowedSamplePercent(), cleared.getRestrictedSamplePercent(), cleared.getUncertaintyMarginPercent(), cleared.getReviewMissingEvidence()));
+  }
+
+  /** {@code projectSettings().patch} sends a JSON merge patch: only the settings it names change, and a cleared one is sent as null. */
+  @Test void patchingSettingsChangesOnlyWhatItNames() {
+    MockCalmLensServerClient mock = mock();
+    mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder().setSettings(ProjectSettingsParams.builder()
+        .setStreamingEnabled(true).setRemoteUrlRule(RemoteUrlRuleParams.builder().setMode(RemoteUrlMode.ALLOW).setDomains(List.of("example.com")).build())
+        .setHumanReview(HumanReviewSettingsParams.builder().setAllowedSamplePercent(1.5).setReviewMissingEvidence(true).build()).build()).build());
+    ProjectSettingsResource patched = mock.client().projectSettings().patch(ProjectSettingsPatchParams.builder().setRevision(2)
+        .setSettings(ProjectSettingsValuesPatchParams.builder().setStoreSensitiveMetadata(true).clearRemoteUrlRule()
+            .setHumanReview(HumanReviewSettingsPatchParams.builder().setRestrictedSamplePercent(4.0).build()).build()).build());
+    MockCalmLensServerClient.Request sent = mock.requests().get(mock.requests().size() - 1);
+    assertEquals("PATCH", sent.method());
+    assertEquals(JsonParser.parseString("{\"revision\":2,\"settings\":{\"storeSensitiveMetadata\":true,\"remoteUrlRule\":null,\"humanReview\":{\"restrictedSamplePercent\":4.0}}}"),
+        lastBody(mock));
+    assertEquals(3, patched.getRevision());
+    assertTrue(patched.getSettings().getStoreSensitiveMetadata());
+    assertTrue(patched.getSettings().getStreamingEnabled());
+    assertEquals(java.util.Optional.empty(), patched.getSettings().getRemoteUrlRule());
+    var review = patched.getSettings().getHumanReview();
+    assertEquals(List.of(1.5, 4.0, true), List.of(review.getAllowedSamplePercent(), review.getRestrictedSamplePercent(), review.getReviewMissingEvidence()));
+    // A stale revision is refused like an update.
+    assertEquals(ErrorCodes.PROJECT_SETTINGS_REVISION_CONFLICT, assertThrows(CalmLensException.class, () -> mock.client().projectSettings().patch(
+        ProjectSettingsPatchParams.builder().setRevision(2).setSettings(ProjectSettingsValuesPatchParams.builder().setStreamingEnabled(false).build()).build())).getCode());
+  }
+
+  /** {@code policies().update} merges its settings: a category it names changes only the fields given, and spam is the ninth category. */
+  @Test void updatingAPolicyMergesItsSettings() {
+    MockCalmLensServerClient mock = mock();
+    Policy policy = mock.client().policies().create(PolicyCreateParams.builder().setName("Chat").setPresetId(PolicyPresetId.GENERAL_COMMUNITY).build());
+    Map<String, PolicyCategorySettings> before = policy.getSettings().getCategorySettings();
+    assertSame(PolicyAction.ALLOW, before.get("profanity").getAction());
+    Policy updated = mock.client().policies().update(policy.getId(), PolicyUpdateParams.builder().setRevision(policy.getRevision())
+        .setSettings(PolicySettingsPatchParams.builder().setCategorySettings(Map.of("profanity",
+            PolicyCategorySettingsPatchParams.builder().setAction(PolicyAction.BLOCK).build())).build()).build());
+    assertEquals(JsonParser.parseString("{\"profanity\":{\"action\":\"block\"}}"), lastBody(mock).getAsJsonObject("settings").get("categorySettings"));
+    Map<String, PolicyCategorySettings> after = updated.getSettings().getCategorySettings();
+    assertSame(PolicyAction.BLOCK, after.get("profanity").getAction());
+    // Profanity keeps its rules, and every other category is as it was.
+    assertEquals(before.get("profanity").getAllowances().size(), after.get("profanity").getAllowances().size());
+    for (String category : List.of("sexual", "violence", "self-harm", "harassment", "hate", "criminal-activity", "personal-information", "spam"))
+      assertSame(before.get(category).getAction(), after.get(category).getAction(), category);
+    assertEquals(9, after.size());
   }
 
   @Test void metadataFieldsAreReplacedByIdAndKeepTheOthers() {

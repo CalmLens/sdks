@@ -1,0 +1,188 @@
+package com.calmlens.params;
+
+import com.calmlens.internal.Patch;
+import com.calmlens.internal.Required;
+import com.calmlens.models.Jurisdiction;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/** Changes to a project's settings, as a JSON Merge Patch: only the settings you set change, {@code humanReview} merges option by option, lists replace the current one whole, and a cleared setting returns to its default. */
+public final class ProjectSettingsValuesPatchParams extends ApiParams {
+  private final @Nullable Patch<Boolean> retainContent;
+  private final @Nullable Patch<List<Jurisdiction>> optOutJurisdictions;
+  private final @Nullable Patch<Boolean> blockUnmoderatedAssets;
+  private final @Nullable Patch<Boolean> storeSensitiveMetadata;
+  private final @Nullable Patch<Boolean> streamingEnabled;
+  private final @Nullable Patch<Boolean> aiMediaSearchEnabled;
+  private final @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
+  private final @Nullable Patch<HumanReviewSettingsPatchParams> humanReview;
+
+  private ProjectSettingsValuesPatchParams(Builder builder) {
+    super(builder);
+    this.retainContent = builder.retainContent;
+    this.optOutJurisdictions = builder.optOutJurisdictions;
+    this.blockUnmoderatedAssets = builder.blockUnmoderatedAssets;
+    this.storeSensitiveMetadata = builder.storeSensitiveMetadata;
+    this.streamingEnabled = builder.streamingEnabled;
+    this.aiMediaSearchEnabled = builder.aiMediaSearchEnabled;
+    this.remoteUrlRule = builder.remoteUrlRule;
+    this.humanReview = builder.humanReview;
+  }
+
+  /** @return a builder with nothing set */
+  public static Builder builder() { return new Builder(); }
+
+  /** @return whether CalmLens keeps content: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<Boolean> getRetainContent() { return java.util.Optional.ofNullable(retainContent == null ? null : retainContent.get()); }
+
+  /** @return jurisdictions the project opts out of, replacing the current list: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<List<Jurisdiction>> getOptOutJurisdictions() { return java.util.Optional.ofNullable(optOutJurisdictions == null ? null : optOutJurisdictions.get()); }
+
+  /** @return whether unmoderated assets are withheld: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<Boolean> getBlockUnmoderatedAssets() { return java.util.Optional.ofNullable(blockUnmoderatedAssets == null ? null : blockUnmoderatedAssets.get()); }
+
+  /** @return whether to keep sensitive file metadata: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<Boolean> getStoreSensitiveMetadata() { return java.util.Optional.ofNullable(storeSensitiveMetadata == null ? null : storeSensitiveMetadata.get()); }
+
+  /** @return whether adaptive streams are made: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<Boolean> getStreamingEnabled() { return java.util.Optional.ofNullable(streamingEnabled == null ? null : streamingEnabled.get()); }
+
+  /** @return whether media are indexed for semantic search: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<Boolean> getAiMediaSearchEnabled() { return java.util.Optional.ofNullable(aiMediaSearchEnabled == null ? null : aiMediaSearchEnabled.get()); }
+
+  /** @return which remote URLs may be uploaded, replacing the current rule: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<RemoteUrlRuleParams> getRemoteUrlRule() { return java.util.Optional.ofNullable(remoteUrlRule == null ? null : remoteUrlRule.get()); }
+
+  /** @return changes to the human review settings: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<HumanReviewSettingsPatchParams> getHumanReview() { return java.util.Optional.ofNullable(humanReview == null ? null : humanReview.get()); }
+
+  /**
+   * @param name an option's API name
+   * @return whether the option is cleared: sent as null
+   */
+  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("optOutJurisdictions") && optOutJurisdictions != null && optOutJurisdictions.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear(); }
+
+  /** Builds {@link ProjectSettingsValuesPatchParams}. */
+  public static final class Builder extends ApiParams.Builder<Builder> {
+    private @Nullable Patch<Boolean> retainContent;
+    private @Nullable Patch<List<Jurisdiction>> optOutJurisdictions;
+    private @Nullable Patch<Boolean> blockUnmoderatedAssets;
+    private @Nullable Patch<Boolean> storeSensitiveMetadata;
+    private @Nullable Patch<Boolean> streamingEnabled;
+    private @Nullable Patch<Boolean> aiMediaSearchEnabled;
+    private @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
+    private @Nullable Patch<HumanReviewSettingsPatchParams> humanReview;
+
+    private Builder() {}
+
+    /**
+     * @param value whether CalmLens keeps content; null unsets it
+     * @return this builder
+     */
+    public Builder setRetainContent(@Nullable Boolean value) { this.retainContent = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for retainContent, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearRetainContent() { this.retainContent = Patch.clear(); return this; }
+
+    /**
+     * @param value jurisdictions the project opts out of, replacing the current list; null unsets it
+     * @return this builder
+     */
+    public Builder setOptOutJurisdictions(@Nullable List<Jurisdiction> value) { this.optOutJurisdictions = value == null ? null : Patch.value(java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value))); return this; }
+
+    /**
+     * Sends null for optOutJurisdictions, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearOptOutJurisdictions() { this.optOutJurisdictions = Patch.clear(); return this; }
+
+    /**
+     * @param value whether unmoderated assets are withheld; null unsets it
+     * @return this builder
+     */
+    public Builder setBlockUnmoderatedAssets(@Nullable Boolean value) { this.blockUnmoderatedAssets = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for blockUnmoderatedAssets, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearBlockUnmoderatedAssets() { this.blockUnmoderatedAssets = Patch.clear(); return this; }
+
+    /**
+     * @param value whether to keep sensitive file metadata; null unsets it
+     * @return this builder
+     */
+    public Builder setStoreSensitiveMetadata(@Nullable Boolean value) { this.storeSensitiveMetadata = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for storeSensitiveMetadata, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearStoreSensitiveMetadata() { this.storeSensitiveMetadata = Patch.clear(); return this; }
+
+    /**
+     * @param value whether adaptive streams are made; null unsets it
+     * @return this builder
+     */
+    public Builder setStreamingEnabled(@Nullable Boolean value) { this.streamingEnabled = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for streamingEnabled, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearStreamingEnabled() { this.streamingEnabled = Patch.clear(); return this; }
+
+    /**
+     * @param value whether media are indexed for semantic search; null unsets it
+     * @return this builder
+     */
+    public Builder setAiMediaSearchEnabled(@Nullable Boolean value) { this.aiMediaSearchEnabled = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for aiMediaSearchEnabled, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearAiMediaSearchEnabled() { this.aiMediaSearchEnabled = Patch.clear(); return this; }
+
+    /**
+     * @param value which remote URLs may be uploaded, replacing the current rule; null unsets it
+     * @return this builder
+     */
+    public Builder setRemoteUrlRule(@Nullable RemoteUrlRuleParams value) { this.remoteUrlRule = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for remoteUrlRule, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearRemoteUrlRule() { this.remoteUrlRule = Patch.clear(); return this; }
+
+    /**
+     * @param value changes to the human review settings; null unsets it
+     * @return this builder
+     */
+    public Builder setHumanReview(@Nullable HumanReviewSettingsPatchParams value) { this.humanReview = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for humanReview, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearHumanReview() { this.humanReview = Patch.clear(); return this; }
+
+    /**
+     * @return the params
+     * @throws com.calmlens.exception.InvalidArgumentException when a required option is unset
+     */
+    public ProjectSettingsValuesPatchParams build() { return checkRequired(new ProjectSettingsValuesPatchParams(this)); }
+  }
+}

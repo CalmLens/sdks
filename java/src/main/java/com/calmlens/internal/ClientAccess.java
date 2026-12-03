@@ -52,6 +52,33 @@ public interface ClientAccess {
   SignedUploadToken signUploadToken(String apiKey, UploadTokenSignParams params, long now, String nonce);
 
   /**
+   * @param client a client
+   * @return the API key it sends and signs with
+   */
+  String apiKey(CalmLensServerClient client);
+
+  /**
+   * Sets the wall clock a client signs asset URLs and upload tokens by, so a mock's grants expire by
+   * the mock's clock.
+   *
+   * @param client the client
+   * @param currentTimeMillis milliseconds since the Unix epoch
+   */
+  void setClock(CalmLensServerClient client, LongSupplier currentTimeMillis);
+
+  /**
+   * Signs an asset grant as {@code cdn.signAssetUrl} does.
+   *
+   * @param apiKey the signing key
+   * @param projectId the project the grant is for
+   * @param asset the asset ID, or {@code ext:} and the external ID
+   * @param original whether it grants the original
+   * @param expirySeconds its expiry in seconds since the Unix epoch
+   * @return the grant's token, {@code sig_…}
+   */
+  String signAssetGrant(String apiKey, String projectId, String asset, boolean original, long expirySeconds);
+
+  /**
    * @param mimeType an upload's MIME type
    * @return whether the API accepts uploads of it
    */

@@ -23,13 +23,13 @@ class ModelsTest {
   private static String asset(String extra) {
     return "{\"id\":\"asset-1\",\"name\":\"photo.png\",\"projectId\":\"project-1\",\"type\":\"image\",\"metadata\":[],\"parentPages\":[],"
         + "\"createdAt\":1700000000000,\"tags\":[\"a\"],\"visibility\":\"private\",\"upload\":{\"status\":\"completed\"},"
-        + "\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\",\"manualReviews\":[],\"flaggedCategories\":[],\"regions\":[]}},"
+        + "\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\",\"history\":[],\"flaggedCategories\":[],\"regions\":[]}},"
         + "\"content\":{\"status\":\"stored\"},\"sequence\":0" + extra + "}";
   }
 
   @Test void assetNestedObjectsDecodeIntoTypedModels() {
     Asset asset = Json.GSON.fromJson("""
-        {"id":"asset-1","name":"photo.png","projectId":"project-1","type":"image","metadata":[],"parentPages":[],"createdAt":1700000000000,"tags":[],"visibility":"private","uploadPresetId":"preset-1","sequence":4,"content":{"status":"removed","removalReason":"retention","updatedAt":1700000000400,"safetyHold":null,"format":"image/png","extension":"png","sizeInBytes":9007199254740993,"checksums":{"sha256":"abc","md5":null},"width":4,"height":3,"durationSeconds":12.5,"pageCount":2,"perceptualHash":"p","perceptualHashQuality":90,"metadata":{"capturedAt":"2026-05-01T12:30:00","cameraMake":"Canon","containsLocation":true,"location":{"latitude":51.5,"longitude":-0.1}},"extractedText":null,"rendered":{"kind":"audio","format":"audio/mp4","width":null,"height":null,"peaks":[0.25,1]},"hls":{"status":"ready","reason":null,"renditions":[{"kind":"audio","width":null,"height":null,"bandwidth":128000,"codecs":"mp4a.40.2"}]},"preview":{"width":1200,"height":300,"thumbhash":"t","averageColor":"#fff"}},"upload":{"status":"completed","updatedAt":1700000000100,"partsReceived":3},"classification":{"status":"completed","testInput":false,"updatedAt":1700000000100,"moderation":{"manualReviews":[{"id":"review-1","decision":"age-restricted","note":"fine","decidedBy":{"type":"user","id":"user-1"},"reviewedAt":1700000000200,"applied":true}],"decision":"age-restricted","flaggedCategories":[],"regions":[],"timeline":{"segmentCount":7},"raw":{"categories":{"harassment":{"status":"evaluated","score":0.7}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":12,"action":"block"}]}},"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-generated","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4},"personalInformation":true}]},"completedAt":1700000000300}}
+        {"id":"asset-1","name":"photo.png","projectId":"project-1","type":"image","metadata":[],"parentPages":[],"createdAt":1700000000000,"tags":[],"visibility":"private","uploadPresetId":"preset-1","sequence":4,"content":{"status":"removed","removalReason":"retention","updatedAt":1700000000400,"safetyHold":null,"format":"image/png","extension":"png","sizeInBytes":9007199254740993,"checksums":{"sha256":"abc","md5":null},"width":4,"height":3,"durationSeconds":12.5,"pageCount":2,"perceptualHash":"p","perceptualHashQuality":90,"metadata":{"capturedAt":"2026-05-01T12:30:00","cameraMake":"Canon","containsLocation":true,"location":{"latitude":51.5,"longitude":-0.1}},"extractedText":null,"rendered":{"kind":"audio","format":"audio/mp4","width":null,"height":null,"peaks":[0.25,1]},"hls":{"status":"ready","reason":null,"renditions":[{"kind":"audio","width":null,"height":null,"bandwidth":128000,"codecs":"mp4a.40.2"}]},"preview":{"width":1200,"height":300,"thumbhash":"t","averageColor":"#fff"}},"upload":{"status":"completed","updatedAt":1700000000100,"partsReceived":3},"classification":{"status":"completed","testInput":false,"updatedAt":1700000000100,"moderation":{"history":[{"type":"moderated","at":1700000000150,"actor":{"type":"automated","id":null,"name":null},"decision":"allowed","source":"policy","categories":[]},{"type":"reported","at":1700000000160,"actor":{"type":"api-key","id":"key-1","name":"Community app"},"reviewId":"rev-1","note":"rude","reporterId":"member-881"},{"type":"decided","at":1700000000200,"actor":{"type":"user","id":"user-1","name":"Sam"},"decision":"age-restricted","previousDecision":"allowed","applied":true,"note":"fine","categories":["sexual"],"reviewId":"rev-1","appealId":null},{"type":"content-removed","at":1700000000210,"actor":{"type":"api-key","id":"key-1","name":"Community app"},"reason":"requested"}],"decision":"age-restricted","flaggedCategories":[],"regions":[],"timeline":{"segmentCount":7},"raw":{"categories":{"harassment":{"status":"evaluated","score":0.7}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":12,"action":"block"}]}},"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-generated","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4},"personalInformation":true}]},"completedAt":1700000000300}}
         """, Asset.class);
     assertEquals("preset-1", asset.getUploadPresetId().orElseThrow());
     assertEquals(4, asset.getSequence());
@@ -41,13 +41,25 @@ class ModelsTest {
     assertEquals(3, asset.getUpload().getPartsReceived().orElseThrow());
     AssetModeration moderation = classification.getModeration();
     assertSame(AssetModerationDecision.AGE_RESTRICTED, moderation.getDecision().orElseThrow());
-    AssetReview review = moderation.getManualReviews().get(0);
-    assertSame(AssetModerationDecision.AGE_RESTRICTED, review.getDecision());
+    List<AssetHistoryEntry> history = moderation.getHistory();
+    assertEquals(List.of(AssetHistoryEntryType.MODERATED, AssetHistoryEntryType.REPORTED, AssetHistoryEntryType.DECIDED, AssetHistoryEntryType.CONTENT_REMOVED),
+        history.stream().map(AssetHistoryEntry::getType).toList());
+    assertSame(ActorType.AUTOMATED, history.get(0).getActor().getType());
+    assertSame(ModerationSource.POLICY, history.get(0).getSource().orElseThrow());
+    assertEquals("member-881", history.get(1).getReporterId().orElseThrow());
+    assertEquals("Community app", history.get(1).getActor().getName().orElseThrow());
+    AssetHistoryEntry review = history.get(2);
+    assertSame(AssetModerationDecision.AGE_RESTRICTED, review.getDecision().orElseThrow());
+    assertSame(AssetModerationDecision.ALLOWED, review.getPreviousDecision().orElseThrow());
+    assertEquals(List.of(ModerationCategory.SEXUAL), review.getCategories().orElseThrow());
     assertEquals("fine", review.getNote().orElseThrow());
-    assertEquals(Instant.ofEpochMilli(1700000000200L), review.getReviewedAt());
-    assertSame(ReviewerType.USER, review.getDecidedBy().getType());
-    assertEquals("user-1", review.getDecidedBy().getId().orElseThrow());
-    assertTrue(review.getApplied());
+    assertEquals(Instant.ofEpochMilli(1700000000200L), review.getAt());
+    assertSame(ActorType.USER, review.getActor().getType());
+    assertEquals("user-1", review.getActor().getId().orElseThrow());
+    assertEquals("Sam", review.getActor().getName().orElseThrow());
+    assertTrue(review.getApplied().orElseThrow());
+    assertTrue(review.getAppealId().isEmpty());
+    assertSame(AssetHistoryReason.REQUESTED, history.get(3).getReason().orElseThrow());
     assertEquals(Instant.ofEpochMilli(1700000000300L), classification.getCompletedAt().orElseThrow());
     assertEquals(0.7, moderation.getRaw().orElseThrow().getCategories().get("harassment").getScore().orElseThrow());
     assertSame(CategoryEvaluationStatus.EVALUATED, moderation.getRaw().orElseThrow().getCategories().get("harassment").getStatus());
@@ -163,7 +175,7 @@ class ModelsTest {
 
   @Test void reportPolicySnapshotDecodesIntoTypedModels() {
     AssetModeration policy = Json.GSON.fromJson("""
-        {"manualReviews":[],"categories":{"violence":{"score":0.9,"action":"block","source":{"kind":"allowance","indexes":[0,1]},"settings":{"action":"block","allowances":[],"restrictions":[{"name":"snapshot-rule","when":["violence-graphic","violence-injury"],"unless":["violence-documentary"],"action":"block"}]}}},"explanationComplete":true,"source":"hash-list","flaggedCategories":["violence"],"automatedStatus":"purged","regions":[{"region":"GB","status":"blocked","rule":"regional-rule","category":"violence"}]}
+        {"history":[],"categories":{"violence":{"score":0.9,"action":"block","source":{"kind":"allowance","indexes":[0,1]},"settings":{"action":"block","allowances":[],"restrictions":[{"name":"snapshot-rule","when":["violence-graphic","violence-injury"],"unless":["violence-documentary"],"action":"block"}]}}},"explanationComplete":true,"source":"hash-list","flaggedCategories":["violence"],"automatedStatus":"purged","regions":[{"region":"GB","status":"blocked","rule":"regional-rule","category":"violence"}]}
         """, AssetModeration.class);
     CategoryPolicyScore category = policy.getCategories().orElseThrow().get("violence");
     assertEquals(0.9, category.getScore());
@@ -198,7 +210,7 @@ class ModelsTest {
     assertEquals(Map.of("field", "identifier"), top.getDetails());
     assertEquals(Map.of("field", "identifier"), assertThrows(InvalidResponseException.class, lens::validate).getDetails());
     // A required field of a nested model, too.
-    String noModeration = asset("").replace(",\"moderation\":{\"decision\":\"allowed\",\"manualReviews\":[],\"flaggedCategories\":[],\"regions\":[]}", "");
+    String noModeration = asset("").replace(",\"moderation\":{\"decision\":\"allowed\",\"history\":[],\"flaggedCategories\":[],\"regions\":[]}", "");
     Asset asset = Json.GSON.fromJson(noModeration, Asset.class);
     InvalidResponseException nested = assertThrows(InvalidResponseException.class, () -> asset.getClassification().getModeration());
     assertEquals(Map.of("field", "moderation"), nested.getDetails());
@@ -291,7 +303,7 @@ class ModelsTest {
     assertThrows(UnsupportedOperationException.class, () -> asset.getMetadata().remove(0));
     assertThrows(UnsupportedOperationException.class, () -> asset.getClassification().getModeration().getRegions().clear());
     AssetModeration moderation = Json.GSON.fromJson(
-        "{\"manualReviews\":[],\"flaggedCategories\":[],\"regions\":[],\"raw\":{\"categories\":{},\"hashMatches\":[]}}", AssetModeration.class);
+        "{\"history\":[],\"flaggedCategories\":[],\"regions\":[],\"raw\":{\"categories\":{},\"hashMatches\":[]}}", AssetModeration.class);
     assertThrows(UnsupportedOperationException.class, () -> moderation.getRaw().orElseThrow().getCategories().put("x", null));
   }
 

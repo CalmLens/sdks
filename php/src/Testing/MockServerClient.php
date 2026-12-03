@@ -8,15 +8,18 @@ use CalmLens\Assets;
 use CalmLens\CalmLensException;
 use CalmLens\Cdn;
 use CalmLens\ErrorCodes;
+use CalmLens\Internal\AssetGrantSigner;
 use CalmLens\Internal\Session;
 use CalmLens\Internal\Transforms;
 use CalmLens\Internal\UploadForm;
 use CalmLens\Internal\Values;
 use CalmLens\Model\Asset;
 use CalmLens\Model\Event;
+use CalmLens\Model\SignedAssetUrl;
 use CalmLens\Model\UploadToken;
 use CalmLens\SdkErrorCodes;
 use CalmLens\ServerClient;
+use CalmLens\UploadTokens;
 use CalmLens\Webhooks;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\ServerRequest;
@@ -56,7 +59,11 @@ use Psr\Log\LoggerInterface;
  * Like the CDN, an asset whose content was removed answers every resource but `info` as an unknown
  * asset does, 404 `asset/not-found`, and so does a private asset requested with neither the API key
  * nor a grant from `cdn->signAssetUrl`, whatever its state; `fetchCdn` loads a URL without the key,
- * as a browser would. A private asset's placeholder and
+ * as a browser would. Like the CDN, a grant counts only when the client's API key signed it for the
+ * mock's project, it hasn't expired (by the mock's clock, which the client signs by) and isn't
+ * more than 24 hours and a minute ahead (403 `signed-url/invalid` or `signed-url/expired`), and
+ * the key may share the asset's folder (`assets:share`, checked after the asset is found; the
+ * default key may share any asset). A private asset's placeholder and
  * `info` also require a grant or download permission; a public asset's placeholder is served whatever its decision. Otherwise a safety hold refuses every resource, the placeholder
  * included, with 403 `asset/not-available`. Then it checks delivery: blocked, purged and failed
  * assets, and assets still uploading, return 403 `asset/not-available`. Then access: an age-restricted asset requested without
@@ -67,8 +74,8 @@ use Psr\Log\LoggerInterface;
  * rendered image. The mock converts nothing: an upload stands in for its rendered file and an
  * image's preview, and the placeholder PNG for a website screenshot, document page or audio
  * waveform. The default
- * key has no grants, like a real key without `assets:download`; pass an `apiKey` from
- * `createApiKey()`, or call `setApiKeyGrants()`, to grant downloads.
+ * key has no download grant, like a real key without `assets:download`; pass an `apiKey` from
+ * `createApiKey()`, or call `setApiKeyGrants()`, to grant downloads or limit sharing.
  *
  * An API-key upload naming an `uploadPresetId` applies the preset from `uploadPresets->ensure`, as
  * the API does: it gives the folder and visibility, which the upload can't change, and the
@@ -88,6 +95,8 @@ final class MockServerClient
     /** The ThumbHash the mock gives every processed asset's preview, standing in for one computed from its pixels. */
     public const THUMBHASH = '1QcSHQRnh493V4dIh4eXh1h4kJUI';
     /** Audio and video formats browsers play as uploaded, so the API serves them as stored. */
+    /** How far ahead of the longest token lifetime an upload token's expiry may be, for clock skew. */
+    private const UPLOAD_TOKEN_CLOCK_SKEW_MS = 60_000;
     private const BROWSER_SAFE_MEDIA_FORMATS = ['video/mp4', 'audio/mpeg', 'audio/aac', 'audio/mp4', 'audio/x-m4a', 'audio/ogg'];
     /** Spreadsheets, which have no rendered file or preview. */
     private const SPREADSHEET_MIME_TYPES = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -101,18 +110,15 @@ final class MockServerClient
     /** How strict each decision status is, for regional outcomes. */
     private const STATUS_RANK = ['allowed' => 0, 'limited' => 1, 'age-restricted' => 2, 'blocked' => 3, 'purged' => 4];
 
-    /** Where the API's signed URL for each resource ends. */
-    private const SIGNED_RESOURCE_PATHS = ['original' => 'original', 'rendered' => 'rendered', 'preview' => 'preview',
-        'placeholder' => 'placeholder', 'hls' => 'hls/index.m3u8', 'embed' => 'embed', 'info' => 'info'];
     /** The page the mock serves at `/embed`, standing in for the CDN's embed page. */
     private const EMBED_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Embed</title></head><body></body></html>';
     private const MIB = 1024 * 1024;
     /** The most earlier posts a reply's context may reference. */
     private const CONTEXT_MAX_ITEMS = 20;
     /** The most recent earlier posts CalmLens uses. */
-    private const CONTEXT_USED_ITEMS = 5;
+    private const CONTEXT_USED_ITEMS = 10;
     /** The most characters (Unicode code points) of earlier posts CalmLens uses. */
-    private const CONTEXT_USED_CHARACTERS = 2000;
+    private const CONTEXT_USED_CHARACTERS = 8000;
     /** The most characters of one earlier post's text CalmLens reads. */
     private const CONTEXT_MAX_ITEM_CHARACTERS = 2000;
     /** Like the API: an upload has at most this many parts. */
@@ -121,11 +127,18 @@ final class MockServerClient
     private const ASSET_ID_PATTERN = '/^asset_[0-9A-Za-z]{20}$/D';
     /**
      * The ID of every mock API key: the `id` of the `actor` of the events its requests record and of
-     * the `decidedBy` of its `assets->decide` reviews, where CalmLens gives your key's own ID.
+     * the `actor` of its `assets->decide` history entries, where CalmLens gives your key's own ID.
      */
     public const API_KEY_ID = 'key_mock0000000000000000';
     /** The actor of the events and reviews the mock's API key causes. */
     public const API_KEY_ACTOR = ['type' => 'api-key', 'id' => self::API_KEY_ID];
+    /**
+     * How decision and review events name the mock API key as the reviewer (`reviewer-name`), as
+     * CalmLens names a key without a name. Mock keys have none, so its history actor's `name` is null.
+     */
+    public const API_KEY_REVIEWER_NAME = 'An API key';
+    /** The longest reporter reference a report can carry. */
+    private const MAX_REPORTER_ID_LENGTH = 256;
     /** The actor of a reviewer's decision through the `decide` test hook. */
     public const REVIEWER_ACTOR = ['type' => 'user', 'id' => null];
     /** The actor of the pipeline's moderation events. */
@@ -137,14 +150,14 @@ final class MockServerClient
         'assets.waitForDecision', 'assets.update',
         'assets.listChildren', 'assets.eachChild', 'assets.listTimeline', 'assets.eachTimelineSegment', 'assets.create', 'assets.classify',
         'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
-        'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'cdn.signAssetUrl', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
+        'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
         'policies.update', 'policies.reset', 'policies.upgrade', 'policies.setAutomaticUpdates', 'policies.delete',
         'policies.retrieveAssigned', 'policies.assign', 'lenses.list', 'lenses.each', 'lenses.create', 'lenses.retrieve',
         'lenses.update', 'lenses.delete', 'ensureLens', 'ensureLenses', 'uploadPresets.list', 'uploadPresets.each',
-        'uploadPresets.ensure', 'uploadPresets.delete', 'projectSettings.get', 'projectSettings.update', 'metadataFields.list',
+        'uploadPresets.ensure', 'uploadPresets.delete', 'projectSettings.get', 'projectSettings.update', 'projectSettings.patch', 'metadataFields.list',
         'metadataFields.ensure', 'metadataFields.delete'];
     private const ACTIVE_CONTENT_TYPES = ['image/svg+xml', 'application/xhtml+xml', 'text/html', 'application/xml', 'text/xml'];
     /** Content types a URL upload stores nothing for: the URL is a web page, a `website` asset. */
@@ -210,9 +223,12 @@ final class MockServerClient
     private array $uploads = [];
     /** The processing options each asset was uploaded with, which the API keeps but doesn't return. */
     private array $processingOptions = [];
-    private array $grants;
+    /** @var ?list<mixed> The client's key's grants; null for the default mock key, which may share any asset. */
+    private ?array $grants;
     /** The client's API key: a CDN request without it, as `fetchCdn` sends, has no grants. */
     private string $apiKey;
+    /** @var array<string, true> the nonces of upload tokens a browser upload used */
+    private array $usedUploadTokens = [];
     /** Sends a CDN request through the mock without the API key, for `fetchCdn`. */
     private MockHttpClient $browser;
     private float $elapsed = 0.0;
@@ -275,7 +291,7 @@ final class MockServerClient
             return $last = max((int) floor(microtime(true) * 1000), $last + 1);
         });
         $this->createId = \Closure::fromCallable($createId ?? fn (string $prefix): string => Values::id($prefix));
-        $this->grants = $apiKey === null ? [] : self::grantsOf($apiKey);
+        $this->grants = $apiKey === null ? null : self::grantsOf($apiKey);
         $this->apiKey = $apiKey ?? 'mock-key';
         $this->browser = new MockHttpClient(fn (RequestInterface $request): ResponseInterface => $this->handle($request));
         $this->client = new ServerClient($apiKey ?? 'mock-key', $projectId, $baseUrl, $cdnBaseUrl, maxRetries: $maxRetries,
@@ -284,6 +300,8 @@ final class MockServerClient
         $session = (fn (): Session => $this->session)->call($this->client);
         $session->sleep = function (float $seconds): void { $this->elapsed += $seconds; };
         $session->clock = fn (): float => $this->elapsed;
+        // URLs the client signs expire by the mock's clock, as its CDN checks them.
+        $session->wallClock = fn (): int => ($this->now)();
         // The stand-in answers multipart size checks in the API's order.
         $session->deferUploadChecks = true;
         $this->baseUrl = rtrim($baseUrl, '/');
@@ -322,6 +340,106 @@ final class MockServerClient
     public static function signUploadToken(#[\SensitiveParameter] string $apiKey, array $options, int $now, string $nonce): UploadToken
     {
         return \CalmLens\Internal\UploadTokenSigner::sign($apiKey, $options, $now, $nonce);
+    }
+
+    /**
+     * Simulates a browser uploading through an upload preset, as CalmLens receives it at `POST
+     * /upload-presets/:id/assets`: the preset (made with `uploadPresets->ensure`) must be on and
+     * allow the page's `origin`, its `token` must be one this client's API key signed for the
+     * preset (`uploadTokens->sign`) and still good, and a preset that needs a token refuses an
+     * upload without one. Each token uploads one asset, under the external ID it was signed for.
+     * The asset then goes through the preset (its folder, visibility, content types, size and
+     * processing options) and is processed like any upload, with its `asset.uploaded` event. It
+     * isn't one of `requests()`. A refused upload throws the API's error, such as
+     * `upload-preset/token-required`, `upload-token/invalid`, `upload-token/expired`,
+     * `upload-token/used` or `upload-preset/origin-not-allowed`.
+     *
+     * @param array{name: string, data: string, type: string, token?: ?string, origin?: ?string} $upload
+     *     the file's name, bytes and content type, and, as the page sends them, the upload token and the page's origin
+     */
+    public function receiveBrowserUpload(string $uploadPresetId, array $upload): Asset
+    {
+        $preset = null;
+        foreach ($this->uploadPresets as $candidate) {
+            if ($candidate['id'] === $uploadPresetId) {
+                $preset = $candidate;
+            }
+        }
+        if ($preset === null) {
+            self::fail(ErrorCodes::UPLOAD_PRESET_NOT_FOUND, null, 'Upload preset not found.');
+        }
+        if (!$preset['enabled']) {
+            self::fail(ErrorCodes::UPLOAD_PRESET_DISABLED, null, 'This upload preset is disabled.');
+        }
+        $origin = $upload['origin'] ?? null;
+        if ($preset['allowedOrigins'] && ($origin === null || !in_array(strtolower($origin), $preset['allowedOrigins'], true))) {
+            self::fail(ErrorCodes::UPLOAD_PRESET_ORIGIN_NOT_ALLOWED, null, 'This page may not upload through this upload preset.');
+        }
+        $token = $upload['token'] ?? null;
+        $claims = $token === null ? null : $this->verifyUploadToken($token, $uploadPresetId);
+        if ($preset['access'] === 'token' && $claims === null) {
+            self::fail(ErrorCodes::UPLOAD_PRESET_TOKEN_REQUIRED, null, 'This upload preset needs an upload token.');
+        }
+        $nonce = is_string($claims['n'] ?? null) ? $claims['n'] : null;
+        if ($nonce !== null && isset($this->usedUploadTokens[$nonce])) {
+            self::fail(ErrorCodes::UPLOAD_TOKEN_USED, null, 'This upload token was already used.');
+        }
+        $options = ['name' => $upload['name'], 'uploadPresetId' => $uploadPresetId, 'contentType' => $upload['type']];
+        if (is_string($claims['x'] ?? null)) {
+            $options['externalId'] = $claims['x'];
+        }
+        if ($nonce !== null) {
+            $this->usedUploadTokens[$nonce] = true;
+        }
+        try {
+            $asset = $this->createAsset($options, true, $upload['data'], false);
+        } catch (CalmLensException $refused) {
+            // Like the API, a refused upload frees its token again.
+            unset($this->usedUploadTokens[(string) $nonce]);
+            throw $refused;
+        }
+        return Asset::constructFrom($this->published($asset));
+    }
+
+    /** An upload token's claims, when the client's API key signed it for `$presetId` and it is still good. */
+    private function verifyUploadToken(string $token, string $presetId): array
+    {
+        $dot = strrpos($token, '.');
+        if (!str_starts_with($token, UploadTokens::PREFIX) || $dot === false || $dot < strlen(UploadTokens::PREFIX)) {
+            self::fail(ErrorCodes::UPLOAD_TOKEN_INVALID, null, 'This upload token is not valid.');
+        }
+        $body = substr($token, strlen(UploadTokens::PREFIX), $dot - strlen(UploadTokens::PREFIX));
+        $decoded = base64_decode(strtr($body, '-_', '+/'), true);
+        $claims = $decoded === false ? null : json_decode($decoded, true);
+        if (!is_array($claims) || ($claims['u'] ?? null) !== $presetId || !is_int($claims['e'] ?? null)) {
+            self::fail(ErrorCodes::UPLOAD_TOKEN_INVALID, null, 'This upload token is not valid.');
+        }
+        $now = ($this->now)();
+        if ($claims['e'] <= $now) {
+            self::fail(ErrorCodes::UPLOAD_TOKEN_EXPIRED, null, 'This upload token has expired.');
+        }
+        if ($claims['e'] > $now + UploadTokens::MAX_EXPIRES_IN * 1000 + self::UPLOAD_TOKEN_CLOCK_SKEW_MS) {
+            self::fail(ErrorCodes::UPLOAD_TOKEN_INVALID, null, 'This upload token is not valid.');
+        }
+        $expected = hash_hmac('sha256', UploadTokens::SIGNING_CONTEXT . $body, hash('sha256', $this->apiKey));
+        if (!hash_equals($expected, substr($token, $dot + 1))) {
+            self::fail(ErrorCodes::UPLOAD_TOKEN_INVALID, null, 'This upload token is not valid.');
+        }
+        return $claims;
+    }
+
+    /**
+     * Signs an asset URL like `$client->cdn->signAssetUrl`, with the same checks, with `$apiKey` at
+     * `$now` (Unix milliseconds), so a test can compare exact URLs. `$projectId` is the project
+     * unless the options name one.
+     *
+     * @param array<string, mixed> $options `cdn->signAssetUrl`'s params
+     */
+    public static function signAssetUrl(#[\SensitiveParameter] string $apiKey, string $cdnBaseUrl, string $projectId, array $options, int $now): SignedAssetUrl
+    {
+        $signer = new ServerClient($apiKey, $projectId, cdnBaseUrl: $cdnBaseUrl);
+        (fn (): Session => $this->session)->call($signer)->wallClock = fn (): int => $now;
+        return $signer->cdn->signAssetUrl($options);
     }
 
     public function enqueueJson(mixed $body, int $status = 200, array $headers = []): self
@@ -532,8 +650,8 @@ final class MockServerClient
     /**
      * Applies a reviewer's decision (`allowed`, `limited`, `age-restricted`, `blocked` or `purged`) to a
      * stored asset, as the portal would: the moderation status changes (`purged` also removes the
-     * content with reason `requested` and first adds an `asset.content-removed` event), the review
-     * joins `manualReviews`, and an `asset.<decision>` event with the catalog's severity (`low` for
+     * content with reason `requested` and first adds an `asset.content-removed` event), a `decided`
+     * entry by the mock API key joins `history`, and an `asset.<decision>` event with the catalog's severity (`low` for
      * `allowed` and `limited`, `high` otherwise) whose `actor` is a `user` joins the feed.
      * The moderation report stays as it was, except that this settles a review it was waiting for:
      * `pendingReview` becomes null, as it does for a decision through `assets->decide`. Throws
@@ -546,9 +664,19 @@ final class MockServerClient
         if (!in_array($outcome, self::DECISIONS, true)) {
             throw self::invalidArgument('decide takes ' . implode(', ', self::DECISIONS) . " (got $outcome)");
         }
-        $asset = $this->applyOutcome($this->ownAsset($assetId), $outcome, 'requested');
+        $before = $this->ownAsset($assetId);
+        $previous = $before['classification']['moderation']['decision'];
+        $removes = $outcome === 'purged' && $before['content']['status'] !== 'removed';
+        $reviewId = $this->pendingReviewOf($before)['id'] ?? null;
+        $asset = $this->applyOutcome($before, $outcome, 'requested');
         $asset['classification']['moderation']['pendingReview'] = null;
-        $asset['classification']['moderation']['manualReviews'][] = self::review(($this->createId)('rev'), $outcome, null, ($this->now)());
+        unset($this->pendingReviews[$assetId]);
+        $now = ($this->now)();
+        // A reviewer in the queue decides, settling the review waiting.
+        $asset = self::withHistory($asset, $this->decidedEntry($now, $outcome, $previous, true, null, [], $reviewId, self::REVIEWER_ACTOR));
+        if ($removes) {
+            $asset = self::withHistory($asset, self::historyEntry('content-removed', $now, self::REVIEWER_ACTOR) + ['reason' => 'policy']);
+        }
         $this->assets[$assetId] = $asset;
         if ($outcome === 'purged') {
             $this->lifecycleEvent('asset.content-removed', $asset, actor: self::REVIEWER_ACTOR);
@@ -578,14 +706,48 @@ final class MockServerClient
         return Asset::constructFrom($this->published($this->moderateStored($asset, MockModerationInput::COMPLETE, $decision)));
     }
 
-    /**
-     * A manual review as the API returns it. Either way the review is the mock API key's, so
-     * `decidedBy` is `API_KEY_ACTOR`; the test hook records no note, the API's handler records it.
-     */
-    private static function review(string $id, string $decision, ?string $note, int $reviewedAt): array
+    /** A history entry of `$type` (AssetHistory.ts); the mock's actors have no names. */
+    private static function historyEntry(string $type, int $at, array $actor): array
     {
-        return ['id' => $id, 'decision' => $decision, 'note' => $note, 'decidedBy' => self::API_KEY_ACTOR,
-            'reviewedAt' => $reviewedAt, 'applied' => true];
+        return ['type' => $type, 'at' => $at, 'actor' => $actor + ['name' => null]];
+    }
+
+    /** The asset with `$entry` appended to its `classification.moderation.history`. */
+    private static function withHistory(array $asset, array $entry): array
+    {
+        $asset['classification']['moderation']['history'][] = $entry;
+        return $asset;
+    }
+
+    /**
+     * A `decided` history entry: the API's handler decides as the mock API key, the test hook as a
+     * reviewer in the queue.
+     */
+    private function decidedEntry(int $at, string $decision, ?string $previous, bool $applied, ?string $note, array $categories,
+        ?string $reviewId, array $actor = self::API_KEY_ACTOR): array
+    {
+        return self::historyEntry('decided', $at, $actor) + ['decision' => $decision, 'previousDecision' => $previous,
+            'applied' => $applied, 'note' => $note, 'categories' => $categories, 'reviewId' => $reviewId, 'appealId' => null];
+    }
+
+    /**
+     * Like the API's history: a decided asset's history starts with its automated decision
+     * (`moderated`), then the review queue entry it caused (`review-requested`).
+     */
+    private function recordModerated(array $asset): array
+    {
+        $moderation = $asset['classification']['moderation'];
+        if ($moderation['decision'] === null) {
+            return $asset;
+        }
+        $asset = self::withHistory($asset, self::historyEntry('moderated', $asset['classification']['completedAt'], self::AUTOMATED_ACTOR)
+            + ['decision' => $moderation['decision'], 'source' => $moderation['source'] ?? null, 'categories' => $moderation['flaggedCategories']]);
+        $review = $this->pendingReviewOf($asset);
+        if ($review !== null) {
+            $asset = self::withHistory($asset, self::historyEntry('review-requested', $review['createdAt'], self::AUTOMATED_ACTOR)
+                + ['reviewId' => $review['id'], 'reason' => $review['reason'], 'uncertainCategories' => $moderation['pendingReview']['uncertainCategories'] ?? []]);
+        }
+        return $asset;
     }
 
     private function ownAsset(string $assetId): array
@@ -688,12 +850,12 @@ final class MockServerClient
                 'PUT upload-presets' => ['uploadPresets.ensure'],
                 'GET settings' => ['projectSettings.get'],
                 'PUT settings' => ['projectSettings.update'],
+                'PATCH settings' => ['projectSettings.patch'],
                 'GET metadata-fields' => ['metadataFields.list'],
                 'PUT metadata-fields' => ['metadataFields.ensure'],
                 'GET assets' => ['assets.list', 'assets.each'],
                 'GET assets/search' => ['assets.search'],
                 'POST assets/batch' => ['assets.batch'],
-                'POST signed-asset-urls' => ['cdn.signAssetUrl'],
                 'POST assets' => !self::waits($query) ? ['assets.create']
                     : (self::isTextUpload($request, $body) ? ['text.classify'] : ['assets.classify']),
                 default => [],
@@ -960,6 +1122,7 @@ final class MockServerClient
                 $route === 'PUT upload-presets' => $this->ensureUploadPresets($json),
                 $route === 'GET settings' => $this->toProjectSettings(),
                 $route === 'PUT settings' => $this->updateProjectSettings($json),
+                $route === 'PATCH settings' => $this->patchProjectSettings($json),
                 $route === 'GET metadata-fields' => $this->toMetadataFields(),
                 $route === 'PUT metadata-fields' => $this->ensureMetadataFields($json),
                 $route === 'PUT lenses' => $this->saveLenses($json['lenses'] ?? []),
@@ -974,7 +1137,6 @@ final class MockServerClient
                 $route === 'GET assets' => $this->listAssets($query),
                 $route === 'GET assets/search' => $this->search($query),
                 $route === 'POST assets/batch' => $this->batch($json),
-                $route === 'POST signed-asset-urls' => $this->signAssetUrl($json),
                 $route === 'POST assets' && in_array($upload, ['', 'content', 'part'], true) => $this->createUpload($request, $upload, $query, $json, $body),
                 default => throw new \LogicException("MockServerClient does not emulate $route; enqueue a response for it"),
             };
@@ -1022,6 +1184,7 @@ final class MockServerClient
         }
         if ($route === 'POST review-requests') {
             self::checkReviewNote($json);
+            self::checkReporterId($json);
         }
         $asset = $this->assets[$id] ?? self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found');
         switch ($route) {
@@ -1090,6 +1253,24 @@ final class MockServerClient
         self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found');
     }
 
+    /** Like the API's schema: a reporter reference is 1 to 256 characters once trimmed. */
+    private static function checkReporterId(array $json): void
+    {
+        if (!array_key_exists('reporterId', $json)) {
+            return;
+        }
+        if (!is_string($json['reporterId'])) {
+            self::invalid('validation/invalid-type', 'reporterId');
+        }
+        $reporter = trim($json['reporterId']);
+        if ($reporter === '') {
+            self::invalid('validation/too-small', 'reporterId');
+        }
+        if (mb_strlen($reporter) > self::MAX_REPORTER_ID_LENGTH) {
+            self::invalid('validation/too-big', 'reporterId');
+        }
+    }
+
     /** Like the API's schema, checked before the asset is looked up: a note is 1 to 1499 characters once trimmed. */
     private static function checkReviewNote(array $json): void
     {
@@ -1126,9 +1307,11 @@ final class MockServerClient
     /**
      * `POST /assets/:assetId/review-requests`, like the API: a held asset is `asset/held`; a child
      * asset, an asset not yet decided, and a purged one or one whose content is gone are
-     * `asset/not-reviewable` with that `reason`. A review already waiting is returned unchanged with
-     * 200; otherwise a `reported` review joins the queue with 201, the asset's `pendingReview` is
-     * set and `asset.review-requested` is recorded with the API key as its actor.
+     * `asset/not-reviewable` with that `reason`. Every report adds a `reported` history entry and
+     * sends `asset.reported`. A review already waiting is returned with 200, the report joining
+     * it; otherwise a `reported` review joins the queue with 201, the asset's `pendingReview` is
+     * set, and a `review-requested` entry and `asset.review-requested` follow, with the API key as
+     * their actor. The response's `note` is this report's.
      */
     private function requestReview(array $asset, array $json): array
     {
@@ -1145,26 +1328,40 @@ final class MockServerClient
         if ($reason !== null) {
             self::fail(ErrorCodes::ASSET_NOT_REVIEWABLE, null, 'Asset is not reviewable', ['reason' => $reason]);
         }
-        $waiting = $this->pendingReviewOf($asset);
-        if ($waiting !== null) {
-            return $waiting;
-        }
         $now = ($this->now)();
         $note = is_string($json['note'] ?? null) ? trim($json['note']) : null;
+        $reporterId = is_string($json['reporterId'] ?? null) ? trim($json['reporterId']) : null;
+        $waiting = $this->pendingReviewOf($asset);
+        if ($waiting !== null) {
+            $this->reported($asset, $waiting['id'], $note, $reporterId, $now);
+            return ['note' => $note] + $waiting;
+        }
         $review = ['id' => ($this->createId)('rev'), 'assetId' => $asset['id'], 'reason' => 'reported', 'status' => 'pending',
             'note' => $note, 'createdAt' => $now];
         $this->pendingReviews[$asset['id']] = $review;
         $asset['classification']['moderation']['pendingReview'] = ['requestedAt' => $now, 'reason' => 'reported', 'uncertainCategories' => []];
         $this->assets[$asset['id']] = $asset;
+        // The report, then the queue entry it caused, at the same time.
+        $asset = $this->reported($asset, $review['id'], $note, $reporterId, $now);
+        $this->assets[$asset['id']] = self::withHistory($asset, self::historyEntry('review-requested', $now, self::API_KEY_ACTOR)
+            + ['reviewId' => $review['id'], 'reason' => 'reported', 'uncertainCategories' => []]);
         $facts = [self::nameFact($asset), ['key' => 'asset-type', 'value' => $asset['type']], ['key' => 'review-id', 'value' => $review['id']],
             ['key' => 'automated-status', 'value' => $decision], ['key' => 'review-reason', 'value' => 'reported'],
             ['key' => 'uncertain-categories', 'value' => []]];
-        if ($note !== null) {
-            $facts[] = ['key' => 'note', 'value' => $note];
-        }
         $this->enqueueEvent(['type' => 'asset.review-requested', 'severity' => 'low', 'assetId' => $asset['id'], 'facts' => $facts]);
         $this->status = 201;
         return $review;
+    }
+
+    /** A report: its `reported` history entry and `asset.reported` event. */
+    private function reported(array $asset, string $reviewId, ?string $note, ?string $reporterId, int $now): array
+    {
+        $asset = $this->assets[$asset['id']] = self::withHistory($asset, self::historyEntry('reported', $now, self::API_KEY_ACTOR)
+            + ['reviewId' => $reviewId, 'note' => $note, 'reporterId' => $reporterId]);
+        $this->enqueueEvent(['type' => 'asset.reported', 'severity' => 'low', 'assetId' => $asset['id'], 'facts' => [self::nameFact($asset),
+            ['key' => 'asset-type', 'value' => $asset['type']], ['key' => 'review-id', 'value' => $reviewId],
+            ['key' => 'note', 'value' => $note], ['key' => 'reporter-id', 'value' => $reporterId]]]);
+        return $asset;
     }
 
     private static function flag(mixed $value): bool { return $value === 'true' || $value === true; }
@@ -1376,7 +1573,7 @@ final class MockServerClient
             'externalId' => $options['externalId'] ?? null,
             'externalUrl' => $url ?? ($multipart ? null : ($options['externalUrl'] ?? null)),
             'type' => $type, 'metadata' => $options['metadata'] ?? [],
-            'authorId' => $options['authorId'] ?? null, 'context' => $context === [] ? null : ['items' => $context], 'tags' => $options['tags'] ?? [],
+            'authorId' => $options['authorId'] ?? null, 'context' => $context, 'tags' => $options['tags'] ?? [],
             'visibility' => $options['visibility'] ?? 'private',
             'content' => ['status' => $keep ? 'stored' : 'temporary', 'removalReason' => null, 'updatedAt' => $now,
                 'safetyHold' => null, 'format' => $mime === '' ? null : $mime, 'extension' => null, 'sizeInBytes' => $size,
@@ -1389,7 +1586,7 @@ final class MockServerClient
             'classification' => ['status' => $final ? 'processing' : 'queued', 'failureReason' => null, 'updatedAt' => $now, 'completedAt' => null,
                 // The mock analyses nothing in sections, and never reads test inputs.
                 'progress' => null, 'testInput' => false,
-                'moderation' => ['decision' => null, 'manualReviews' => [], 'automatedStatus' => null, 'policy' => null,
+                'moderation' => ['decision' => null, 'history' => [], 'automatedStatus' => null, 'policy' => null,
                     'pendingReview' => null, 'source' => null, 'rule' => null,
                     'explanationComplete' => null, 'categories' => null, 'flaggedCategories' => [], 'regions' => [], 'raw' => null,
                     'timeline' => null],
@@ -1416,11 +1613,13 @@ final class MockServerClient
      * a text asset's own text or the text found in it, to the most CalmLens reads of one post. Only
      * the references CalmLens uses are kept: the most recent ones, newest first, while at most
      * `CONTEXT_USED_ITEMS` posts and `CONTEXT_USED_CHARACTERS` characters allow, returned oldest
-     * first. The newest is always kept.
+     * first; the newest is always kept. References to assets the project doesn't have count for
+     * nothing and are listed in `missingItems`; a post whose content isn't retained is refused with
+     * `context/content-not-retained`. Null when nothing sent counts.
      *
-     * @return list<array{assetId: string}>
+     * @return array{items: list<array{assetId: string}>, missingItems?: list<array{assetId: string}>}|null
      */
-    private function selectContext(mixed $items): array
+    private function selectContext(mixed $items): ?array
     {
         if (!is_array($items) || !array_is_list($items)) {
             self::invalid('validation/invalid-type', 'context.items');
@@ -1439,10 +1638,15 @@ final class MockServerClient
             }
         }
         $posts = [];
+        $missing = [];
         foreach ($items as ['assetId' => $id]) {
             $asset = $this->assets[$id] ?? null;
             if ($asset === null || $asset['projectId'] !== $this->projectId) {
-                self::fail(ErrorCodes::CONTEXT_ASSET_NOT_FOUND, details: ['assetId' => $id]);
+                $missing[] = ['assetId' => $id];
+                continue;
+            }
+            if (($this->processingOptions[$id]['retainContent'] ?? false) !== true) {
+                self::fail(ErrorCodes::CONTEXT_CONTENT_NOT_RETAINED, details: ['assetId' => $id]);
             }
             $posts[] = [['assetId' => $id], $this->contextText($asset)];
         }
@@ -1457,7 +1661,10 @@ final class MockServerClient
             array_unshift($selected, $item);
             $characters += $length;
         }
-        return $selected;
+        if ($selected === [] && $missing === []) {
+            return null;
+        }
+        return ['items' => $selected] + ($missing === [] ? [] : ['missingItems' => $missing]);
     }
 
     /**
@@ -1586,6 +1793,12 @@ final class MockServerClient
      * upload asked for age estimation.
      */
     private function decided(array $asset, MockDecision $decision): array
+    {
+        $next = $this->settle($asset, $decision);
+        return $this->assets[$next['id']] = $this->recordModerated($next);
+    }
+
+    private function settle(array $asset, MockDecision $decision): array
     {
         // Read before the outcome removes content kept only for processing.
         $image = $asset['type'] === 'image' && $asset['content']['status'] !== 'removed' ? ($this->content[$asset['id']]['bytes'] ?? null) : null;
@@ -1804,10 +2017,13 @@ final class MockServerClient
      */
     /**
      * POST /assets/:id/decision, like the API: the body is validated, an asset still uploading or
-     * processing is refused, a pending asset can only be blocked or purged, the same status is refused and purged
-     * content can only be blocked. The status changes and a manual review is added; purging removes
-     * the content (after an `asset.content-removed` event), and an `asset.<status>` event records
-     * the reviewer's decision with its note.
+     * processing is refused, a pending asset can only be blocked or purged, and purged content can
+     * only be blocked. The same status settles a review the asset is waiting for, recorded as a
+     * `decided` entry that leaves the decision as it is, and is refused when none is waiting.
+     * Otherwise the status changes and a `decided` entry is added; purging removes the content
+     * (after an `asset.content-removed` event), and an `asset.<status>` event records the reviewer's
+     * decision with its note and categories. Settling a waiting review also sends
+     * `asset.review-completed`. Categories are kept for restricting decisions, each once.
      */
     private function reviewerDecision(array $asset, array $json): array
     {
@@ -1828,6 +2044,7 @@ final class MockServerClient
         if ($decision === 'purged' && ($json['confirmPurge'] ?? null) !== true) {
             self::invalid('validation/invalid-value', 'confirmPurge');
         }
+        $categories = self::decisionCategories($json['categories'] ?? null, $decision);
         if ($asset['upload']['status'] === 'uploading' || $asset['classification']['status'] === 'processing') {
             self::fail(ErrorCodes::ASSET_PROCESSING);
         }
@@ -1839,33 +2056,88 @@ final class MockServerClient
         if ($decision === $status) {
             // Like the API: agreeing with the decision a queued review waits on settles the review,
             // leaving the decision as it is.
-            if ($asset['classification']['moderation']['pendingReview'] === null) {
+            $waiting = $this->pendingReviewOf($asset);
+            if ($waiting === null) {
                 self::fail(ErrorCodes::ASSET_DECISION_UNCHANGED);
             }
             $asset['classification']['moderation']['pendingReview'] = null;
-            return $this->assets[$asset['id']] = $asset;
+            unset($this->pendingReviews[$asset['id']]);
+            $asset = $this->assets[$asset['id']] = self::withHistory($asset,
+                $this->decidedEntry(($this->now)(), $decision, $status, false, $note, $categories, $waiting['id']));
+            $this->reviewCompleted($asset, $waiting['id'], $decision, false, $categories, $note);
+            return $asset;
         }
         if (!$restrictive && $status === 'purged') {
             self::fail(ErrorCodes::ASSET_CONTENT_PURGED);
         }
+        $waiting = $this->pendingReviewOf($asset);
         $asset['classification']['moderation']['decision'] = $decision;
         // Like the API: an app's own decision settles a review the asset is waiting for.
         $asset['classification']['moderation']['pendingReview'] = null;
-        $asset['classification']['moderation']['manualReviews'][] = self::review(($this->createId)('rev'), $decision, $note, ($this->now)());
+        unset($this->pendingReviews[$asset['id']]);
+        $asset = self::withHistory($asset, $this->decidedEntry(($this->now)(), $decision, $status, true, $note, $categories, $waiting['id'] ?? null));
         $asset = $this->assets[$asset['id']] = $this->touch($asset);
         if ($decision === 'purged') {
-            $asset = $this->requestedRemoval($asset);
+            $asset = $this->requestedRemoval($asset, historyReason: 'policy');
         }
+        $facts = [['key' => 'asset-type', 'value' => $asset['type']],
+            ['key' => 'asset-name', 'value' => $asset['name'], 'url' => 'https://calmlens.com/go/asset/' . $asset['id']],
+            ['key' => 'reviewer-name', 'value' => self::API_KEY_REVIEWER_NAME]];
+        if ($categories !== []) {
+            $facts[] = ['key' => 'reviewer-categories', 'value' => $categories];
+        }
+        $facts[] = ['key' => 'note', 'value' => $note];
         $this->enqueueEvent(['type' => 'asset.' . $decision, 'severity' => in_array($decision, ['allowed', 'limited'], true) ? 'low' : 'high',
-            'title' => 'asset.' . $decision, 'assetId' => $asset['id'],
-            'facts' => [['key' => 'asset-type', 'value' => $asset['type']],
-                ['key' => 'asset-name', 'value' => $asset['name'], 'url' => 'https://calmlens.com/go/asset/' . $asset['id']], ['key' => 'note', 'value' => $note]]]);
+            'title' => 'asset.' . $decision, 'assetId' => $asset['id'], 'facts' => $facts]);
+        if ($waiting !== null) {
+            $this->reviewCompleted($asset, $waiting['id'], $decision, true, $categories, $note);
+        }
         return $asset;
     }
 
-    private function requestedRemoval(array $asset, ?string $batchId = null): array
+    /**
+     * A decision's `categories`, like the API: each a category, at most one of each, and none kept
+     * for `allowed`.
+     *
+     * @return list<string>
+     */
+    private static function decisionCategories(mixed $categories, string $decision): array
+    {
+        if ($categories === null) {
+            return [];
+        }
+        if (!is_array($categories) || !array_is_list($categories)) {
+            self::invalid('validation/invalid-type', 'categories');
+        }
+        foreach ($categories as $index => $category) {
+            if (!is_string($category) || !in_array($category, Classification::CATEGORIES, true)) {
+                self::invalid('validation/invalid-value', "categories.$index");
+            }
+        }
+        if (count(array_unique($categories)) !== count($categories)) {
+            self::invalid('validation/custom', 'categories');
+        }
+        return $decision === 'allowed' ? [] : $categories;
+    }
+
+    /** `asset.review-completed` for a queued review a decision settled (ReviewCompletedEvent.ts). */
+    private function reviewCompleted(array $asset, string $reviewId, string $decision, bool $applied, array $categories, ?string $note): void
+    {
+        $facts = [self::nameFact($asset), ['key' => 'asset-type', 'value' => $asset['type']], ['key' => 'review-id', 'value' => $reviewId],
+            ['key' => 'decision', 'value' => $decision], ['key' => 'applied-to-asset', 'value' => $applied],
+            ['key' => 'reviewer-name', 'value' => self::API_KEY_REVIEWER_NAME]];
+        if ($categories !== []) {
+            $facts[] = ['key' => 'reviewer-categories', 'value' => $categories];
+        }
+        $facts[] = ['key' => 'note', 'value' => $note];
+        $this->enqueueEvent(['type' => 'asset.review-completed', 'severity' => 'low', 'assetId' => $asset['id'], 'facts' => $facts]);
+    }
+
+    private function requestedRemoval(array $asset, ?string $batchId = null, string $historyReason = 'requested'): array
     {
         unset($this->content[$asset['id']]);
+        // Like the API, a `content-removed` history entry: purged (`policy`) or on request.
+        $asset = self::withHistory($asset, self::historyEntry('content-removed', ($this->now)(), self::API_KEY_ACTOR) + ['reason' => $historyReason]);
         if ($asset['content']['status'] !== 'removed') {
             $asset = $this->touch($this->removeContent($asset, 'requested'));
         } else {
@@ -1886,89 +2158,27 @@ final class MockServerClient
      * in a `batch-id` fact. Mock assets carry no safety holds, so none is skipped.
      */
     /**
-     * Signs an asset URL like the API (`POST /projects/:projectId/signed-asset-urls`): a grant to
-     * one asset, by ID or external ID, until it expires, ending in the resource it was signed for and
-     * serving the original only when signed for it. The mock's grant is readable (`encodeGrant`),
-     * and only the mock's CDN accepts it.
+     * The grant a signed URL's asset segment (`sig_…`) carries, when the client's API key signed it
+     * for the mock's project: its asset (an ID, or `ext:` and an external ID), whether it grants the
+     * original and its expiry in Unix milliseconds. Null for any other segment.
+     *
+     * @return ?array{asset: string, original: bool, expiresAt: int}
      */
-    private function signAssetUrl(array $json): array
+    private function verifiedGrant(string $segment): ?array
     {
-        // Like the API's schema, it takes only these fields, and none of them takes null.
-        $fields = ['assetId', 'externalId', 'expiresIn', 'resource'];
-        foreach (array_keys($json) as $key) {
-            if (!in_array($key, $fields, true)) {
-                self::invalid('validation/unknown-field', (string) $key);
-            }
-        }
-        foreach ($fields as $field) {
-            if (array_key_exists($field, $json) && $json[$field] === null) {
-                self::invalid('validation/invalid-type', $field);
-            }
-        }
-        if (array_key_exists('assetId', $json) === array_key_exists('externalId', $json)) {
-            self::fail(ErrorCodes::INVALID_REQUEST, 400, 'Send either assetId or externalId',
-                ['issues' => [['path' => '', 'message' => 'Send either assetId or externalId', 'code' => 'custom']]]);
-        }
-        $expiresIn = $json['expiresIn'] ?? Cdn::DEFAULT_SIGNED_URL_EXPIRES_IN;
-        if (!is_int($expiresIn) && !(is_float($expiresIn) && is_finite($expiresIn) && floor($expiresIn) === $expiresIn)) {
-            self::invalid('validation/invalid-type', 'expiresIn');
-        }
-        if ($expiresIn < 1) {
-            self::invalid('validation/too-small', 'expiresIn');
-        }
-        if ($expiresIn > Cdn::MAX_SIGNED_URL_EXPIRES_IN) {
-            self::invalid('validation/too-big', 'expiresIn');
-        }
-        $resource = $json['resource'] ?? null;
-        if ($resource !== null && (!is_string($resource) || !array_key_exists($resource, self::SIGNED_RESOURCE_PATHS))) {
-            self::invalid('validation/invalid-value', 'resource');
-        }
-        $asset = null;
-        if (array_key_exists('externalId', $json)) {
-            foreach ($this->assets as $candidate) {
-                if (($candidate['externalId'] ?? null) === $json['externalId']) {
-                    $asset = $candidate;
-                    break;
-                }
-            }
-        } elseif (is_string($json['assetId'])) {
-            $asset = $this->assets[$json['assetId']] ?? null;
-        }
-        if ($asset === null) {
-            self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found');
-        }
-        if (($asset['content']['safetyHold'] ?? null) !== null) {
-            self::fail(ErrorCodes::ASSET_HELD, null, 'This asset is held', ['hold' => 'safety']);
-        }
-        $expiresAt = ($this->now)() + (int) $expiresIn * 1000;
-        return ['url' => $this->cdnBaseUrl . '/assets/' . Values::component($this->projectId) . '/'
-            . self::encodeGrant($asset['id'], $resource === 'original', $expiresAt)
-            . ($resource === null ? '' : '/' . self::SIGNED_RESOURCE_PATHS[$resource]), 'expiresAt' => $expiresAt];
-    }
-
-    /**
-     * The mock's grant, the asset segment of a URL `signAssetUrl` signs: `sig_` and the lowercase
-     * hex of the UTF-8 string `{assetId}.{1|0}.{expiresAt}`, its asset, original access and expiry.
-     * Every SDK's mock writes it the same way. It is readable, not signed, as the mock has no
-     * secret to keep.
-     */
-    private static function encodeGrant(string $assetId, bool $original, int $expiresAt): string
-    {
-        return 'sig_' . bin2hex($assetId . '.' . ($original ? '1' : '0') . '.' . $expiresAt);
-    }
-
-    /** @return ?array{assetId: string, original: bool, expiresAt: int} a grant, or null for a segment the mock didn't sign */
-    private static function decodeGrant(string $segment): ?array
-    {
-        $hex = substr($segment, strlen('sig_'));
-        if (!preg_match('/^(?:[0-9a-f]{2})+$/D', $hex)) {
+        $body = substr($segment, strlen(AssetGrantSigner::PREFIX));
+        $bytes = preg_match('/^[A-Za-z0-9_-]+$/D', $body) ? base64_decode(strtr($body, '-_', '+/'), true) : false;
+        if ($bytes === false || strlen($bytes) <= AssetGrantSigner::MAC_BYTES) {
             return null;
         }
-        $text = (string) hex2bin($hex);
-        if (preg_match('//u', $text) !== 1 || !preg_match('/^(.+)\.([01])\.(\d+)$/sD', $text, $match)) {
+        $parts = explode('.', substr($bytes, 0, -AssetGrantSigner::MAC_BYTES), 5);
+        if (count($parts) !== 5 || $parts[0] !== 'k1' || !in_array($parts[3], ['', 'o'], true) || !preg_match('/^[0-9a-z]{1,10}$/D', $parts[2])) {
             return null;
         }
-        return ['assetId' => $match[1], 'original' => $match[2] === '1', 'expiresAt' => (int) $match[3]];
+        $expiry = (int) base_convert($parts[2], 36, 10);
+        // Like the CDN, only a grant the key signed, byte for byte, counts.
+        $expected = AssetGrantSigner::sign($this->apiKey, $this->projectId, $parts[4], $parts[3] === 'o', $expiry);
+        return hash_equals($expected, $segment) ? ['asset' => $parts[4], 'original' => $parts[3] === 'o', 'expiresAt' => $expiry * 1000] : null;
     }
 
     /**
@@ -2707,8 +2917,8 @@ final class MockServerClient
     }
 
     /**
-     * Without `cursor` the page is empty and its `nextCursor` is now, like the API; `pageSize` is 1
-     * to 100, 50 by default. `types` (comma-separated event types) and `assetId` narrow the feed.
+     * Without `cursor` the page is empty and its `nextCursor` is now, like the API, unless `since`
+     * (Unix milliseconds) starts it at the first event from then; `pageSize` is 1 to 100, 50 by default. `types` (comma-separated event types) and `assetId` narrow the feed.
      * Cursors are `mock_<n>~<filters>`: the feed position when taken and the filters they were
      * issued with, so a cursor used with other filters is `cursor/invalid`, like the API's. The
      * mock's key holds every permission, so no event type is excluded.
@@ -2731,14 +2941,32 @@ final class MockServerClient
         $filter = rtrim(strtr(base64_encode(Values::json([$unique, $assetId])), '+/', '-_'), '=');
         $matches = fn (array $event): bool => ($types === [] || in_array($event['type'] ?? null, $types, true))
             && ($assetId === null || ($event['resource']['id'] ?? null) === $assetId);
-        if (!isset($query['cursor']) || $query['cursor'] === '') {
+        $continuing = isset($query['cursor']) && $query['cursor'] !== '';
+        // Like the API, `since` starts the feed at that time (0 reads every event kept), not with a cursor.
+        if (isset($query['since'])) {
+            if (!is_string($query['since']) || !preg_match('/^-?\d{1,15}$/D', $query['since'])) {
+                self::invalid('validation/invalid-type', 'since');
+            }
+            if ((int) $query['since'] < 0) {
+                self::invalid('validation/too-small', 'since');
+            }
+            if ($continuing) {
+                self::fail(ErrorCodes::INVALID_REQUEST, 400, 'Send either cursor or since',
+                    ['issues' => [['path' => 'since', 'message' => 'Send either cursor or since', 'code' => 'custom']]]);
+            }
+            $next = 0;
+            while ($next < count($this->events) && $this->events[$next]['createdAt'] < (int) $query['since']) {
+                $next++;
+            }
+        } elseif (!$continuing) {
             return ['items' => [], 'nextCursor' => 'mock_' . count($this->events) . '~' . $filter, 'hasMore' => false, 'excludedTypes' => []];
-        }
-        if (!preg_match('/^mock_(\d+)~(.*)$/D', (string) $query['cursor'], $match) || $match[2] !== $filter || (int) $match[1] > count($this->events)) {
-            self::fail(ErrorCodes::INVALID_CURSOR, null, 'The cursor is invalid or belongs to a different query.');
+        } else {
+            if (!preg_match('/^mock_(\d+)~(.*)$/D', (string) $query['cursor'], $match) || $match[2] !== $filter || (int) $match[1] > count($this->events)) {
+                self::fail(ErrorCodes::INVALID_CURSOR, null, 'The cursor is invalid or belongs to a different query.');
+            }
+            $next = (int) $match[1];
         }
         $items = [];
-        $next = (int) $match[1];
         while ($next < count($this->events) && count($items) < $size) {
             $event = $this->events[$next++];
             if ($matches($event)) {
@@ -2893,13 +3121,19 @@ final class MockServerClient
             case 'GET ':
                 return $this->toPolicy($policy);
             case 'PATCH ':
+                // Like the API, `settings` is a JSON Merge Patch, and the patched settings are checked whole.
+                $settings = null;
                 if (array_key_exists('settings', $json)) {
-                    self::checkPolicySettings($json['settings']);
+                    if (!is_array($json['settings']) || ($json['settings'] !== [] && array_is_list($json['settings']))) {
+                        self::invalid('validation/invalid-type', 'settings');
+                    }
+                    $settings = self::mergePatch($policy['settings'], $json['settings']);
+                    self::checkPolicySettings($settings);
                 }
                 return $this->savePolicy($policy, $json['revision'] ?? null, array_filter([
                     'name' => is_string($json['name'] ?? null) ? trim($json['name']) : null,
                     'description' => is_string($json['description'] ?? null) ? $json['description'] : null,
-                    'settings' => $json['settings'] ?? null,
+                    'settings' => $settings,
                 ], fn ($value) => $value !== null) + [
                     // Saving a `live` policy pins it.
                     'followsPreset' => false,
@@ -3143,6 +3377,36 @@ final class MockServerClient
         return $this->toProjectSettings();
     }
 
+    /** Changes the settings `settings` sends, as a JSON Merge Patch, keeping the rest: `null` returns a setting to its default. */
+    private function patchProjectSettings(array $json): array
+    {
+        $settings = $json['settings'] ?? null;
+        if (!is_array($settings) || ($settings !== [] && array_is_list($settings))) {
+            self::invalid('validation/invalid-type', 'settings');
+        }
+        return $this->updateProjectSettings(['settings' => self::mergePatch($this->projectSettingsValues, $settings)] + $json);
+    }
+
+    /**
+     * `$target` with `$patch` applied as a JSON Merge Patch (RFC 7396), like the API's PATCH endpoints:
+     * objects merge member by member, `null` removes a member, and anything else (lists included) replaces it.
+     */
+    private static function mergePatch(mixed $target, mixed $patch): mixed
+    {
+        if (!is_array($patch) || ($patch !== [] && array_is_list($patch))) {
+            return $patch;
+        }
+        $result = is_array($target) && ($target === [] || !array_is_list($target)) ? $target : [];
+        foreach ($patch as $key => $value) {
+            if ($value === null) {
+                unset($result[$key]);
+            } else {
+                $result[$key] = self::mergePatch($result[$key] ?? null, $value);
+            }
+        }
+        return $result;
+    }
+
     private function toMetadataFields(): array
     {
         return ['projectId' => $this->projectId, 'revision' => $this->settingsRevision, 'fields' => $this->metadataFieldList];
@@ -3187,10 +3451,25 @@ final class MockServerClient
         return $this->toMetadataFields();
     }
 
+    /** Whether the client's key may download assets in the folder (`assets:download`). */
     private function canDownload(?string $folderId): bool
     {
-        foreach ($this->grants as $grant) {
-            if (!is_array($grant) || !in_array('assets:download', (array) ($grant['actions'] ?? []), true)) {
+        return $this->hasGrant($folderId, 'assets:download');
+    }
+
+    /**
+     * Whether the client's key may share assets in the folder (`assets:share`), as the URLs it
+     * signs need: always for the default mock key, which has no grant list, else as its grants allow.
+     */
+    private function canShare(?string $folderId): bool
+    {
+        return $this->grants === null || $this->hasGrant($folderId, 'assets:share');
+    }
+
+    private function hasGrant(?string $folderId, string $action): bool
+    {
+        foreach ($this->grants ?? [] as $grant) {
+            if (!is_array($grant) || !in_array($action, (array) ($grant['actions'] ?? []), true)) {
                 continue;
             }
             if (($grant['folderId'] ?? null) === null) {
@@ -3248,15 +3527,17 @@ final class MockServerClient
             }
             return null;
         };
-        if (str_starts_with($assetSegment, 'sig_')) {
-            $grant = self::decodeGrant($assetSegment);
-            if ($grant === null) {
-                return $this->json(403, ['code' => ErrorCodes::SIGNED_URL_INVALID, 'message' => "The signed asset URL's grant is invalid"]);
+        $invalidGrant = fn () => $this->json(403, ['code' => ErrorCodes::SIGNED_URL_INVALID, 'message' => "The signed asset URL's grant is invalid"]);
+        if (str_starts_with($assetSegment, AssetGrantSigner::PREFIX)) {
+            $grant = $this->verifiedGrant($assetSegment);
+            // The CDN refuses a grant expiring more than 24 hours (and a minute's clock skew) ahead.
+            if ($grant === null || $grant['expiresAt'] > ($this->now)() + (Cdn::MAX_SIGNED_URL_EXPIRES_IN + 60) * 1000) {
+                return $invalidGrant();
             }
             if ($grant['expiresAt'] <= ($this->now)()) {
                 return $this->json(403, ['code' => ErrorCodes::SIGNED_URL_EXPIRED, 'message' => 'The signed URL has expired']);
             }
-            $asset = $find('id', $grant['assetId']);
+            $asset = str_starts_with($grant['asset'], 'ext:') ? $find('externalId', substr($grant['asset'], strlen('ext:'))) : $find('id', $grant['asset']);
         } elseif (str_starts_with($assetSegment, 'ext:')) {
             $externalId = rawurldecode(substr($assetSegment, strlen('ext:')));
             $asset = $externalId === '' ? null : $find('externalId', $externalId);
@@ -3265,6 +3546,10 @@ final class MockServerClient
         }
         if ($asset === null || !in_array($resource, self::PATH_RESOURCES, true)) {
             return $notFound();
+        }
+        // Like the CDN, a grant counts only while its key may share the asset's folder.
+        if ($grant !== null && !$this->canShare($asset['folderId'] ?? null)) {
+            return $invalidGrant();
         }
         if ($resource === 'original' && $grant !== null && !$grant['original']) {
             return $this->json(403, ['code' => ErrorCodes::SIGNED_URL_ORIGINAL_NOT_GRANTED, 'message' => "This signed asset URL doesn't grant the original file"]);

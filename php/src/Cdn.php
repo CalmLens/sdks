@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace CalmLens;
 
+use CalmLens\Internal\AssetGrantSigner;
+use CalmLens\Internal\Session;
 use CalmLens\Internal\Transforms;
 use CalmLens\Internal\Values;
 use CalmLens\Model\AssetInfo;
@@ -26,7 +28,14 @@ final class Cdn extends Resource
 {
     protected const OPERATIONS = 'cdn';
 
-    /** A signed URL's lifetime in seconds when `expiresIn` is omitted: 15 minutes, sent explicitly. */
+    public function __construct(Session $session, #[\SensitiveParameter] private string $apiKey)
+    {
+        parent::__construct($session);
+    }
+
+    public function __debugInfo(): array { return ['apiKey' => '[REDACTED]']; }
+
+    /** A signed URL's lifetime in seconds when `expiresIn` is omitted: 15 minutes. */
     public const DEFAULT_SIGNED_URL_EXPIRES_IN = 900;
     /** The longest signed URL lifetime in seconds the API accepts: 24 hours. */
     public const MAX_SIGNED_URL_EXPIRES_IN = 86400;
@@ -116,50 +125,44 @@ final class Cdn extends Resource
 
     /**
      * Signs a private asset's URL on your server, so browsers and apps can load it without an API
-     * key until it expires. It is signed for `resource` (`rendered` unless one is given) and ends in
-     * it; only a URL signed for `original` serves the exact upload, and any other serves every other
-     * resource beneath its grant.
+     * key until it expires. It is signed locally with the API key, sending nothing: the CDN serves it
+     * while the key exists, belongs to the URL's project and has the Share assets permission
+     * (`assets:share`) on the asset's folder, so revoking the key stops every URL it signed. It is
+     * signed for `resource` (`rendered` unless one is given) and ends in it; only a URL signed for
+     * `original` serves the exact upload, and any other serves every other resource beneath its
+     * grant.
      *
      * Name the asset by exactly one of `assetId` and `externalId`; `projectId` defaults to the
      * client's project. `expiresIn` is the lifetime in whole seconds, from 1 to 86400
-     * (`DEFAULT_SIGNED_URL_EXPIRES_IN`, 15 minutes, when omitted). `lens`, `transform` and
-     * `viewerClaims` aren't part of the grant: they are appended exactly as `getAssetUrl` appends
-     * them, and can be changed later without signing again. The options are checked
-     * before anything is sent.
+     * (`DEFAULT_SIGNED_URL_EXPIRES_IN`, 15 minutes, when omitted); `expiresAt` is when it ends, in
+     * Unix milliseconds rounded up to the second. `lens`, `transform` and `viewerClaims` aren't part
+     * of the grant: they are appended exactly as `getAssetUrl` appends them, and can be changed later
+     * without signing again.
      *
      * @param array{
      *     assetId?: string, externalId?: string, expiresIn?: int, projectId?: string,
      *     resource?: CdnResource, lens?: string, transform?: string|array<string, mixed>,
      *     viewerClaims?: ViewerClaims,
      * } $params
-     * @param RequestOptions $requestOptions
      * @return SignedAssetUrl
      */
-    public function signAssetUrl(array $params, array $requestOptions = []): SignedAssetUrl
+    public function signAssetUrl(array $params): SignedAssetUrl
     {
-        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        Values::knownOptions($params, 'cdn.signAssetUrl');
+        $api = Values::withoutNulls($params, 'cdn.signAssetUrl');
         $expiresIn = $api['expiresIn'] ?? self::DEFAULT_SIGNED_URL_EXPIRES_IN;
         if (!is_int($expiresIn) || $expiresIn < 1 || $expiresIn > self::MAX_SIGNED_URL_EXPIRES_IN) {
             Values::invalid('expiresIn must be a whole number of seconds from 1 to ' . self::MAX_SIGNED_URL_EXPIRES_IN);
         }
         self::assetSegment($api);
         // The location is appended to the signed URL: check it before signing.
-        self::appendLocation('', $api);
+        $location = self::appendLocation('', $api);
         $project = Values::segment($api['projectId'] ?? $this->session->projectId);
-        $body = (array_key_exists('assetId', $api) ? ['assetId' => $api['assetId']] : ['externalId' => $api['externalId']])
-            + ['expiresIn' => $expiresIn, 'resource' => $api['resource'] ?? 'rendered'];
-        $signed = $this->session->request('POST', '/projects/' . $project . '/signed-asset-urls', body: $body, options: $request);
-        if (!is_string($signed['url'] ?? null) || $signed['url'] === '') {
-            throw CalmLensException::create('sdk/invalid-response', 'The API returned no signed asset URL');
-        }
-        // The API returns the URL ending in its resource; the selector and claims follow it.
-        $resourcePath = '/' . self::RESOURCE_PATHS[$api['resource'] ?? 'rendered'];
-        if (!str_ends_with($signed['url'], $resourcePath)) {
-            throw CalmLensException::create('sdk/invalid-response', "The signed asset URL doesn't end in the resource it was signed for");
-        }
-        $url = $signed['url'] . substr(self::appendLocation('', $api), strlen($resourcePath));
-        return SignedAssetUrl::constructFrom(['url' => $url, 'expiresAt' => $signed['expiresAt'] ?? null])
-            ->withLastResponse($this->session->lastResponse);
+        $asset = array_key_exists('assetId', $api) ? $api['assetId'] : 'ext:' . $api['externalId'];
+        // The grant carries its expiry rounded up to the second; the result reports that second.
+        $expiry = intdiv(($this->session->wallClock)() + $expiresIn * 1000 + 999, 1000);
+        $token = AssetGrantSigner::sign($this->apiKey, $project, $asset, ($api['resource'] ?? 'rendered') === 'original', $expiry);
+        return SignedAssetUrl::constructFrom(['url' => $this->session->cdnBaseUrl . '/assets/' . $project . '/' . $token . $location, 'expiresAt' => $expiry * 1000]);
     }
 
     /**

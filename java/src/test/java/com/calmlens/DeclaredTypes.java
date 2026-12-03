@@ -429,13 +429,16 @@ final class DeclaredTypes {
     if (schema.has("type") && "null".equals(schema.get("type").getAsString())) return new Nullable(null, true);
     String key = schema.has("anyOf") ? "anyOf" : schema.has("oneOf") ? "oneOf" : null;
     if (key == null) return new Nullable(schema, false);
-    JsonArray rest = new JsonArray();
+    // A branch may allow null itself (merged union fields: a string in one branch, a nullable string in another).
+    Set<JsonObject> kept = new LinkedHashSet<>();
     boolean allowsNull = false;
     for (JsonElement branch : schema.getAsJsonArray(key)) {
-      JsonObject object = branch.getAsJsonObject();
-      if (object.has("type") && object.get("type").isJsonPrimitive() && "null".equals(object.get("type").getAsString())) allowsNull = true;
-      else rest.add(object);
+      Nullable split = nullable(branch.getAsJsonObject(), inside);
+      allowsNull |= split.allowsNull();
+      if (split.schema() != null) kept.add(split.schema());
     }
+    JsonArray rest = new JsonArray();
+    kept.forEach(rest::add);
     if (!allowsNull) return new Nullable(schema, false);
     if (rest.isEmpty()) return new Nullable(null, true);
     if (rest.size() == 1) return new Nullable(rest.get(0).getAsJsonObject(), true);

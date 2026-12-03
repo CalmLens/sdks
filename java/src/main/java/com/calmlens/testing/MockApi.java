@@ -133,7 +133,8 @@ final class MockApi {
   /** The key's grants once {@link MockCalmLensServerClient#setApiKeyGrants} replaced them, else null. */
   JsonArray grants;
 
-  MockApi(String projectId, String apiBase, String cdnBase, MockCalmLensServerClient.Options options) {
+  MockApi(String projectId, String apiBase, String cdnBase, MockCalmLensServerClient.Options options, String clientApiKey) {
+    this.clientApiKey = clientApiKey;
     this.projectId = projectId;
     this.apiBase = apiBase;
     this.cdnBase = cdnBase;
@@ -141,6 +142,9 @@ final class MockApi {
   }
 
   long now() { return options.now.getAsLong(); }
+
+  /** The mock client's API key, which signs the asset URLs the mock CDN accepts. */
+  private final String clientApiKey;
 
   String createId(String prefix) { return options.createId.apply(prefix); }
 
@@ -175,7 +179,7 @@ final class MockApi {
       "assets.listChildren", "assets.iterateChildren", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
       "assets.classify", "assets.uploadPart", "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
       "assets.retrieveByExternalId", "assets.removeContent",
-      "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "cdn.signAssetUrl", "events.list", "events.pages",
+      "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update", "hashLists.delete",
       "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry", "hashLists.removeEntry",
@@ -184,7 +188,7 @@ final class MockApi {
       "lenses.list", "lenses.iterate", "lenses.create", "lenses.retrieve", "lenses.update", "lenses.delete",
       "ensureLens", "ensureLenses",
       "uploadPresets.list", "uploadPresets.iterate", "uploadPresets.ensure", "uploadPresets.delete",
-      "projectSettings.get", "projectSettings.update",
+      "projectSettings.get", "projectSettings.update", "projectSettings.patch",
       "metadataFields.list", "metadataFields.ensure", "metadataFields.delete");
 
   /** A request URL's path after the API or CDN base URL, with its segments decoded. */
@@ -240,6 +244,7 @@ final class MockApi {
         case "PUT upload-presets" -> Set.of("uploadPresets.ensure");
         case "GET settings" -> Set.of("projectSettings.get");
         case "PUT settings" -> Set.of("projectSettings.update");
+        case "PATCH settings" -> Set.of("projectSettings.patch");
         case "GET metadata-fields" -> Set.of("metadataFields.list");
         case "PUT metadata-fields" -> Set.of("metadataFields.ensure");
         case "GET folders" -> Set.of("folders.list", "folders.iterate");
@@ -251,7 +256,6 @@ final class MockApi {
         case "GET assets/search" -> Set.of("assets.search");
         case "GET assets" -> Set.of("assets.list", "assets.iterate");
         case "POST assets/batch" -> Set.of("assets.batch");
-        case "POST signed-asset-urls" -> Set.of("cdn.signAssetUrl");
         case "POST assets" -> "false".equals(request.query().get("wait")) ? Set.of("assets.create")
             : isTextUpload(request) ? Set.of("text.classify") : Set.of("assets.classify");
         default -> Set.of();
@@ -532,6 +536,7 @@ final class MockApi {
         case "PUT upload-presets": return ensureUploadPresets(body, now);
         case "GET settings": return toProjectSettings();
         case "PUT settings": return updateProjectSettings(body);
+        case "PATCH settings": return patchProjectSettings(body);
         case "GET metadata-fields": return toMetadataFields();
         case "PUT metadata-fields": return ensureMetadataFields(body);
         case "GET folders": return listFolders(q);
@@ -555,7 +560,6 @@ final class MockApi {
         }
         case "POST assets": return createAsset(upload, q, body, raw, now);
         case "POST assets/batch": return batch(body, now);
-        case "POST signed-asset-urls": return signAssetUrl(body, now);
         default: break;
       }
       if (parts.size() == 5 && parts.get(2).equals("assets") && parts.get(4).equals("timeline") && method.equals("GET"))
@@ -587,9 +591,6 @@ final class MockApi {
     }
     throw unsupported(method, "/" + String.join("/", parts));
   }
-
-  /** Who decides through the mock: its API key, {@link MockCalmLensServerClient#MOCK_API_KEY_ID}. */
-  static JsonObject mockApiKeyDecider() { return API_KEY_ACTOR.deepCopy(); }
 
   JsonObject asset(String id) throws Failure {
     JsonObject asset = storage.assets.get(id);
@@ -705,6 +706,76 @@ final class MockApi {
     if (code == null) return;
     if (code.equals(ErrorCodes.UPLOAD_TOO_LARGE)) throw Failure.of(code, Map.of("limitBytes", MAX_IMAGE_BYTES, "source", "plan"));
     throw new Failure(code);
+  }
+
+  /** The nonces of the upload tokens that created an asset: each token uploads one. */
+  private final Set<String> usedUploadTokens = new HashSet<>();
+  /** The longest a signed upload token lives, in seconds, and the clock difference the API allows. */
+  private static final long UPLOAD_TOKEN_MAX_TTL_MS = 3_600_000L, UPLOAD_TOKEN_CLOCK_SKEW_MS = 60_000L;
+
+  /**
+   * A browser upload through an upload preset, as {@code POST /upload-presets/:id/assets} receives
+   * it (PresetUploads.ts), in the API's order: the preset must exist and be on, the page's origin
+   * be allowed, the token (when there is one) verify against the client's API key for this preset
+   * and not be expired, and a {@code token} preset needs one. A token uploads one asset, and its
+   * external ID is the upload's. The upload then goes through the preset like an API-key upload
+   * naming it, queued for processing.
+   */
+  JsonObject presetUpload(String presetId, String token, String origin, String name, byte[] content, String contentType) throws Failure {
+    JsonObject preset = configuredPresets.values().stream().filter(p -> presetId.equals(str(p, "id"))).findFirst()
+        .orElseThrow(() -> new Failure(ErrorCodes.UPLOAD_PRESET_NOT_FOUND, "Upload preset not found"));
+    if (!bool(preset, "enabled")) throw new Failure(ErrorCodes.UPLOAD_PRESET_DISABLED);
+    JsonElement origins = preset.get("allowedOrigins");
+    if (origins instanceof JsonArray allowed && !allowed.isEmpty()
+        && (origin == null || !allowed.contains(new JsonPrimitive(origin.toLowerCase(java.util.Locale.ROOT)))))
+      throw new Failure(ErrorCodes.UPLOAD_PRESET_ORIGIN_NOT_ALLOWED);
+    JsonObject claims = token == null ? null : verifyUploadToken(token, presetId);
+    if ("token".equals(str(preset, "access")) && claims == null) throw new Failure(ErrorCodes.UPLOAD_PRESET_TOKEN_REQUIRED);
+    String nonce = claims == null ? null : str(claims, "n");
+    if (nonce != null && usedUploadTokens.contains(nonce)) throw new Failure(ErrorCodes.UPLOAD_TOKEN_USED);
+    JsonObject fields = new JsonObject();
+    fields.addProperty("name", name);
+    fields.addProperty("uploadPresetId", presetId);
+    if (claims != null && str(claims, "x") != null) fields.addProperty("externalId", str(claims, "x"));
+    JsonObject query = new JsonObject();
+    query.addProperty("wait", false);
+    query.addProperty("contentType", contentType);
+    if (nonce != null) usedUploadTokens.add(nonce);
+    try {
+      return createAsset("content", query, fields, content, now());
+    } catch (Failure refused) {
+      // Like the API, a refused upload frees its token again.
+      if (nonce != null) usedUploadTokens.remove(nonce);
+      throw refused;
+    }
+  }
+
+  /** An upload token's claims, when the client's API key signed it for {@code presetId} and it is still good. */
+  private JsonObject verifyUploadToken(String token, String presetId) throws Failure {
+    int dot = token.lastIndexOf('.');
+    if (!token.startsWith("clut_") || dot < 5) throw new Failure(ErrorCodes.UPLOAD_TOKEN_INVALID);
+    String body = token.substring(5, dot), signature = token.substring(dot + 1);
+    JsonObject claims;
+    try {
+      claims = com.google.gson.JsonParser.parseString(new String(java.util.Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8)).getAsJsonObject();
+    } catch (RuntimeException unreadable) {
+      throw new Failure(ErrorCodes.UPLOAD_TOKEN_INVALID);
+    }
+    if (!presetId.equals(str(claims, "u")) || !(claims.get("e") instanceof JsonPrimitive e) || !e.isNumber())
+      throw new Failure(ErrorCodes.UPLOAD_TOKEN_INVALID);
+    long now = now(), expiresAt = e.getAsLong();
+    if (expiresAt <= now) throw new Failure(ErrorCodes.UPLOAD_TOKEN_EXPIRED);
+    if (expiresAt > now + UPLOAD_TOKEN_MAX_TTL_MS + UPLOAD_TOKEN_CLOCK_SKEW_MS) throw new Failure(ErrorCodes.UPLOAD_TOKEN_INVALID);
+    try {
+      String secret = java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(clientApiKey.getBytes(StandardCharsets.UTF_8)));
+      javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+      mac.init(new javax.crypto.spec.SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+      byte[] expected = java.util.HexFormat.of().formatHex(mac.doFinal(("calmlens-upload-token:v1:" + body).getBytes(StandardCharsets.UTF_8))).getBytes(StandardCharsets.UTF_8);
+      if (!MessageDigest.isEqual(expected, signature.getBytes(StandardCharsets.UTF_8))) throw new Failure(ErrorCodes.UPLOAD_TOKEN_INVALID);
+    } catch (java.security.GeneralSecurityException impossible) {
+      throw new IllegalStateException(impossible);
+    }
+    return claims;
   }
 
   private JsonObject createAsset(String upload, JsonObject q, JsonObject body, byte[] raw, long now) throws Failure {
@@ -826,7 +897,7 @@ final class MockApi {
     asset.add("upload", uploadState);
     JsonObject moderation = new JsonObject();
     moderation.add("decision", JsonNull.INSTANCE);
-    moderation.add("manualReviews", new JsonArray());
+    moderation.add("history", new JsonArray());
     // Like the API, the decision's fields are null until moderation decides.
     for (String undecided : List.of("automatedStatus", "policy", "pendingReview", "source", "rule", "explanationComplete", "categories"))
       moderation.add(undecided, JsonNull.INSTANCE);
@@ -983,6 +1054,53 @@ final class MockApi {
    * when the upload asked for age estimation.
    */
   private void decided(JsonObject asset, MockDecision decision) {
+    settle(asset, decision);
+    recordModerated(asset);
+  }
+
+  /**
+   * Like the API's history (AssetHistory.ts): a decided asset's history starts with its automated
+   * decision ({@code moderated}), then the review queue entry it caused ({@code review-requested}).
+   */
+  private void recordModerated(JsonObject asset) {
+    JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
+    String decision = str(moderation, "decision");
+    if (decision == null) return;
+    long at = asset.getAsJsonObject("classification").get("completedAt").getAsLong();
+    JsonObject moderated = historyEntry("moderated", at, AUTOMATED_ACTOR);
+    moderated.addProperty("decision", decision);
+    moderated.add("source", nullable(str(moderation, "source")));
+    moderated.add("categories", moderation.get("flaggedCategories").deepCopy());
+    addHistory(asset, moderated);
+    JsonObject review = pendingReviewOf(asset);
+    if (review == null) return;
+    JsonObject requested = historyEntry("review-requested", review.get("createdAt").getAsLong(), AUTOMATED_ACTOR);
+    requested.addProperty("reviewId", str(review, "id"));
+    requested.addProperty("reason", str(review, "reason"));
+    JsonElement uncertain = path(moderation, "pendingReview.uncertainCategories");
+    requested.add("uncertainCategories", uncertain instanceof JsonArray list ? list.deepCopy() : new JsonArray());
+    addHistory(asset, requested);
+  }
+
+  /** A history entry of {@code type}; the mock's actors have no names. */
+  static JsonObject historyEntry(String type, long at, JsonObject actor) {
+    JsonObject entry = new JsonObject();
+    entry.addProperty("type", type);
+    entry.addProperty("at", at);
+    JsonObject named = actor.deepCopy();
+    named.add("name", JsonNull.INSTANCE);
+    entry.add("actor", named);
+    return entry;
+  }
+
+  /** Appends to the asset's {@code classification.moderation.history}. */
+  static void addHistory(JsonObject asset, JsonObject entry) {
+    JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
+    if (!(moderation.get("history") instanceof JsonArray)) moderation.add("history", new JsonArray());
+    moderation.getAsJsonArray("history").add(entry);
+  }
+
+  private void settle(JsonObject asset, MockDecision decision) {
     long now = now();
     // Read before the outcome removes content kept only for processing.
     byte[] image = "image".equals(str(asset, "type")) ? storedBytes(asset) : null;
@@ -1178,9 +1296,9 @@ final class MockApi {
   /** The most earlier posts a reply's context may reference. */
   private static final int CONTEXT_MAX_ITEMS = 20;
   /** The most recent earlier posts CalmLens uses. */
-  private static final int CONTEXT_USED_ITEMS = 5;
+  private static final int CONTEXT_USED_ITEMS = 10;
   /** The most characters (Unicode code points) of earlier posts CalmLens uses. */
-  private static final int CONTEXT_USED_CHARACTERS = 2_000;
+  private static final int CONTEXT_USED_CHARACTERS = 8_000;
   /** The most characters of one earlier post's text CalmLens reads. */
   private static final int CONTEXT_MAX_ITEM_CHARACTERS = 2_000;
 
@@ -1188,8 +1306,10 @@ final class MockApi {
    * Like the API, a reply's context references the project's own assets, each read for its text:
    * a text asset's own text or the text found in it. Only the references CalmLens uses are kept:
    * walking from the newest, at most {@link #CONTEXT_USED_ITEMS} posts within
-   * {@link #CONTEXT_USED_CHARACTERS} code points, oldest first; the newest is always kept. Null
-   * when there are none.
+   * {@link #CONTEXT_USED_CHARACTERS} code points, oldest first; the newest is always kept.
+   * References to assets the project doesn't have count for nothing and are listed in {@code
+   * missingItems}; a post whose content isn't retained is refused with {@code
+   * context/content-not-retained}. Null when nothing sent counts.
    */
   private JsonElement usedContext(JsonElement context) throws Failure {
     if (context == null || context.isJsonNull()) return JsonNull.INSTANCE;
@@ -1209,11 +1329,19 @@ final class MockApi {
     }
     List<String> ids = new ArrayList<>();
     List<Integer> lengths = new ArrayList<>();
+    JsonArray missing = new JsonArray();
     for (JsonElement item : items) {
       JsonElement id = item.getAsJsonObject().get("assetId");
       JsonObject post = storage.assets.get(id.getAsString());
-      if (post == null || !projectId.equals(str(post, "projectId")))
-        throw Failure.of(ErrorCodes.CONTEXT_ASSET_NOT_FOUND, Map.of("assetId", id.getAsString()));
+      if (post == null || !projectId.equals(str(post, "projectId"))) {
+        JsonObject reference = new JsonObject();
+        reference.addProperty("assetId", id.getAsString());
+        missing.add(reference);
+        continue;
+      }
+      JsonObject options = processingOptions.get(id.getAsString());
+      if (options == null || !bool(options, "retainContent"))
+        throw Failure.of(ErrorCodes.CONTEXT_CONTENT_NOT_RETAINED, Map.of("assetId", id.getAsString()));
       String text = contextText(post);
       ids.add(id.getAsString());
       lengths.add(text.codePointCount(0, text.length()));
@@ -1225,7 +1353,7 @@ final class MockApi {
       selected.addFirst(ids.get(index));
       characters += lengths.get(index);
     }
-    if (selected.isEmpty()) return JsonNull.INSTANCE;
+    if (selected.isEmpty() && missing.isEmpty()) return JsonNull.INSTANCE;
     JsonArray used = new JsonArray();
     for (String id : selected) {
       JsonObject item = new JsonObject();
@@ -1234,6 +1362,7 @@ final class MockApi {
     }
     JsonObject result = new JsonObject();
     result.add("items", used);
+    if (!missing.isEmpty()) result.add("missingItems", missing);
     return result;
   }
 
@@ -1555,7 +1684,7 @@ final class MockApi {
         deleteAssetTree(str(asset, "id"));
         lifecycle("asset.deleted", asset, API_KEY_ACTOR, batchId);
       } else {
-        removeContent(asset, now, API_KEY_ACTOR, batchId);
+        removeContent(asset, now, API_KEY_ACTOR, batchId, "requested");
       }
     }
     JsonObject queued = new JsonObject();
@@ -1588,8 +1717,12 @@ final class MockApi {
    * asset.content-removed event is recorded for {@code actor} either way, with the {@code
    * batch-id} fact when a batch removed it.
    */
-  private JsonObject removeContent(JsonObject asset, long now, JsonObject actor, String batchId) {
+  private JsonObject removeContent(JsonObject asset, long now, JsonObject actor, String batchId, String reason) {
     storage.content.remove(str(asset, "id"));
+    // Like the API, a {@code content-removed} history entry: purged ({@code policy}) or on request.
+    JsonObject removed = historyEntry("content-removed", now, actor);
+    removed.addProperty("reason", reason);
+    addHistory(asset, removed);
     asset.add("context", JsonNull.INSTANCE);
     JsonObject content = asset.getAsJsonObject("content");
     if (!"removed".equals(str(content, "status"))) {
@@ -1609,15 +1742,17 @@ final class MockApi {
 
   private static final Set<String> DECISIONS = Set.of("allowed", "limited", "age-restricted", "blocked", "purged");
   private static final int MAX_DECISION_NOTE_LENGTH = 1499;
+  private static final int MAX_REPORTER_ID_LENGTH = 256;
 
   /**
    * POST /assets/:id/decision, like the API: the body is validated, an asset still uploading or
    * processing is refused, a pending asset can only be blocked or purged, and purged content can
    * only be blocked. The same status settles a review the asset is waiting for, leaving the
    * decision as it is, and is refused when none is waiting. Otherwise the status changes, any
-   * waiting review is settled, a manual review is added, purging removes the
+   * waiting review is settled, a {@code decided} history entry is added, purging removes the
    * content (with its {@code asset.content-removed} event) and an {@code asset.<status>} event
-   * records the reviewer's decision.
+   * records the reviewer's decision. Settling a waiting review also sends {@code
+   * asset.review-completed}. Categories are kept for restricting decisions, each once.
    */
   private JsonObject decide(JsonObject asset, JsonObject body, long now) throws Failure {
     String decision = str(body, "decision");
@@ -1628,6 +1763,7 @@ final class MockApi {
     if (note.isEmpty()) throw Failure.validation("validation/too-small", "note");
     if (note.length() > MAX_DECISION_NOTE_LENGTH) throw Failure.validation("validation/too-big", "note");
     if (decision.equals("purged") && !bool(body, "confirmPurge")) throw Failure.validation("validation/invalid-value", "confirmPurge");
+    JsonArray categories = decisionCategories(body.get("categories"), decision);
     if ("uploading".equals(str(asset.getAsJsonObject("upload"), "status"))
         || "processing".equals(str(asset.getAsJsonObject("classification"), "status")))
       throw new Failure(ErrorCodes.ASSET_PROCESSING);
@@ -1637,31 +1773,82 @@ final class MockApi {
     if (decision.equals(status)) {
       // Like the API: agreeing with the decision a queued review waits on settles the review,
       // leaving the decision as it is.
-      if (moderation.get("pendingReview") == null || moderation.get("pendingReview").isJsonNull())
-        throw new Failure(ErrorCodes.ASSET_DECISION_UNCHANGED);
+      JsonObject waiting = pendingReviewOf(asset);
+      if (waiting == null) throw new Failure(ErrorCodes.ASSET_DECISION_UNCHANGED);
       moderation.add("pendingReview", JsonNull.INSTANCE);
+      pendingReviews.remove(str(asset, "id"));
+      addHistory(asset, decidedEntry(now, decision, status, false, note, categories, str(waiting, "id")));
+      reviewCompleted(asset, str(waiting, "id"), decision, false, categories, note);
       return asset;
     }
     if (!decision.equals("purged") && !decision.equals("blocked") && "purged".equals(status)) throw new Failure(ErrorCodes.ASSET_CONTENT_PURGED);
+    JsonObject waiting = pendingReviewOf(asset);
     moderation.addProperty("decision", decision);
     // Like the API: an app's own decision settles a review the asset is waiting for.
     moderation.add("pendingReview", JsonNull.INSTANCE);
-    JsonObject review = new JsonObject();
-    review.addProperty("id", createId("rev"));
-    review.addProperty("decision", decision);
-    review.addProperty("note", note);
-    review.add("decidedBy", mockApiKeyDecider());
-    review.addProperty("reviewedAt", now);
-    review.addProperty("applied", true);
-    if (!(moderation.get("manualReviews") instanceof JsonArray)) moderation.add("manualReviews", new JsonArray());
-    moderation.getAsJsonArray("manualReviews").add(review);
+    pendingReviews.remove(str(asset, "id"));
+    String reviewId = waiting == null ? null : str(waiting, "id");
+    addHistory(asset, decidedEntry(now, decision, status, true, note, categories, reviewId));
     asset.addProperty("updatedAt", now);
-    if (decision.equals("purged")) removeContent(asset, now, API_KEY_ACTOR, null);
+    if (decision.equals("purged")) removeContent(asset, now, API_KEY_ACTOR, null, "policy");
     String name = str(asset, "name"), type = str(asset, "type");
-    recordEvent("asset." + decision, decision.equals("allowed") || decision.equals("limited") ? "low" : "high", API_KEY_ACTOR, asset, java.util.Arrays.asList(
+    List<EventFact> facts = new ArrayList<>(java.util.Arrays.asList(
         EventFact.of("asset-type", type, null),
-        EventFact.of("asset-name", name, "https://calmlens.com/go/asset/" + str(asset, "id")), EventFact.of("note", note, null)));
+        EventFact.of("asset-name", name, "https://calmlens.com/go/asset/" + str(asset, "id")),
+        EventFact.of("reviewer-name", MockCalmLensServerClient.MOCK_API_KEY_REVIEWER_NAME, null)));
+    if (!categories.isEmpty()) facts.add(EventFact.of("reviewer-categories", categoryList(categories), null));
+    facts.add(EventFact.of("note", note, null));
+    recordEvent("asset." + decision, decision.equals("allowed") || decision.equals("limited") ? "low" : "high", API_KEY_ACTOR, asset, facts);
+    if (reviewId != null) reviewCompleted(asset, reviewId, decision, true, categories, note);
     return asset;
+  }
+
+  /**
+   * A decision's {@code categories}, like the API: each a category, at most one of each, and none
+   * kept for {@code allowed}.
+   */
+  private static JsonArray decisionCategories(JsonElement raw, String decision) throws Failure {
+    JsonArray categories = new JsonArray();
+    if (raw == null) return categories;
+    if (!(raw instanceof JsonArray list)) throw Failure.validation("validation/invalid-type", "categories");
+    Set<String> seen = new HashSet<>();
+    for (int i = 0; i < list.size(); i++) {
+      JsonElement item = list.get(i);
+      String category = item.isJsonPrimitive() && item.getAsJsonPrimitive().isString() ? item.getAsString() : null;
+      if (category == null || !MockClassification.CATEGORIES.contains(category)) throw Failure.validation("validation/invalid-value", "categories." + i);
+      if (!seen.add(category)) throw Failure.validation("validation/custom", "categories");
+    }
+    if (!decision.equals("allowed")) list.forEach(categories::add);
+    return categories;
+  }
+
+  private static List<String> categoryList(JsonArray categories) {
+    List<String> names = new ArrayList<>();
+    categories.forEach(category -> names.add(category.getAsString()));
+    return names;
+  }
+
+  /** A reviewer's {@code decided} history entry by the mock's API key. */
+  private static JsonObject decidedEntry(long now, String decision, String previous, boolean applied, String note, JsonArray categories, String reviewId) {
+    JsonObject entry = historyEntry("decided", now, API_KEY_ACTOR);
+    entry.addProperty("decision", decision);
+    entry.add("previousDecision", nullable(previous));
+    entry.addProperty("applied", applied);
+    entry.add("note", nullable(note));
+    entry.add("categories", categories.deepCopy());
+    entry.add("reviewId", nullable(reviewId));
+    entry.add("appealId", JsonNull.INSTANCE);
+    return entry;
+  }
+
+  /** {@code asset.review-completed} for a queued review a decision settled (ReviewCompletedEvent.ts). */
+  private void reviewCompleted(JsonObject asset, String reviewId, String decision, boolean applied, JsonArray categories, String note) {
+    List<EventFact> facts = new ArrayList<>(List.of(assetNameFact(asset), EventFact.of("asset-type", str(asset, "type"), null),
+        EventFact.of("review-id", reviewId, null), EventFact.of("decision", decision, null),
+        EventFact.of("applied-to-asset", applied, null), EventFact.of("reviewer-name", MockCalmLensServerClient.MOCK_API_KEY_REVIEWER_NAME, null)));
+    if (!categories.isEmpty()) facts.add(EventFact.of("reviewer-categories", categoryList(categories), null));
+    facts.add(EventFact.of("note", note, null));
+    recordEvent("asset.review-completed", "low", API_KEY_ACTOR, asset, facts);
   }
 
   /** The review the queue holds for each asset waiting for one, by asset ID. */
@@ -1682,6 +1869,17 @@ final class MockApi {
     return pendingReviews.computeIfAbsent(id, assetId -> review(assetId, str(waiting, "reason"), null, waiting.get("requestedAt").getAsLong()));
   }
 
+  /** The ID of the review the queue holds for an asset, or null when none is waiting. */
+  String waitingReviewId(JsonObject asset) {
+    JsonObject waiting = pendingReviewOf(asset);
+    return waiting == null ? null : str(waiting, "id");
+  }
+
+  /** Forgets the review a decision settled. */
+  void settleReview(JsonObject asset) {
+    pendingReviews.remove(str(asset, "id"));
+  }
+
   private JsonObject review(String assetId, String reason, String note, long createdAt) {
     JsonObject review = new JsonObject();
     review.addProperty("id", createId("rev"));
@@ -1697,9 +1895,11 @@ final class MockApi {
    * POST /assets/:id/review-requests, like the API (publicPostAssetReviewRequest.ts): the note is
    * validated, a held asset is {@code asset/held}, and a child asset, one not yet decided and a
    * purged one or one whose content is gone are {@code asset/not-reviewable} with that {@code
-   * reason}. A review already waiting is returned unchanged with 200; otherwise a {@code reported}
-   * review joins the queue with 201, the asset's {@code pendingReview} is set and {@code
-   * asset.review-requested} is recorded with the API key as its actor.
+   * reason}. Every report adds a {@code reported} history entry and sends {@code asset.reported}.
+   * A review already waiting is returned with 200, the report joining it; otherwise a {@code
+   * reported} review joins the queue with 201, the asset's {@code pendingReview} is set, and a
+   * {@code review-requested} entry and {@code asset.review-requested} follow, with the API key as
+   * their actor. The response's {@code note} is this report's.
    */
   private JsonObject requestReview(JsonObject asset, JsonObject body, long now) throws Failure {
     JsonElement rawNote = body.get("note");
@@ -1710,6 +1910,14 @@ final class MockApi {
       if (note.isEmpty()) throw Failure.validation("validation/too-small", "note");
       if (note.length() > MAX_DECISION_NOTE_LENGTH) throw Failure.validation("validation/too-big", "note");
     }
+    JsonElement rawReporter = body.get("reporterId");
+    String reporterId = null;
+    if (rawReporter != null) {
+      if (!rawReporter.isJsonPrimitive() || !rawReporter.getAsJsonPrimitive().isString()) throw Failure.validation("validation/invalid-type", "reporterId");
+      reporterId = rawReporter.getAsString().strip();
+      if (reporterId.isEmpty()) throw Failure.validation("validation/too-small", "reporterId");
+      if (reporterId.length() > MAX_REPORTER_ID_LENGTH) throw Failure.validation("validation/too-big", "reporterId");
+    }
     if (held(asset)) throw Failure.of(ErrorCodes.ASSET_HELD, Map.of("hold", "safety"));
     JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
     String decision = str(moderation, "decision");
@@ -1719,7 +1927,12 @@ final class MockApi {
             : "purged".equals(decision) || "removed".equals(str(asset.getAsJsonObject("content"), "status")) ? "content-unavailable" : null;
     if (refusal != null) throw Failure.of(ErrorCodes.ASSET_NOT_REVIEWABLE, Map.of("reason", refusal));
     JsonObject waiting = pendingReviewOf(asset);
-    if (waiting != null) return waiting.deepCopy();
+    if (waiting != null) {
+      reported(asset, str(waiting, "id"), note, reporterId, now);
+      JsonObject answer = waiting.deepCopy();
+      answer.add("note", nullable(note));
+      return answer;
+    }
     JsonObject review = review(str(asset, "id"), "reported", note, now);
     pendingReviews.put(str(asset, "id"), review);
     JsonObject pendingReview = new JsonObject();
@@ -1730,103 +1943,99 @@ final class MockApi {
     List<EventFact> facts = new ArrayList<>(List.of(assetNameFact(asset), EventFact.of("asset-type", str(asset, "type"), null),
         EventFact.of("review-id", str(review, "id"), null), EventFact.of("automated-status", decision, null),
         EventFact.of("review-reason", "reported", null), EventFact.of("uncertain-categories", List.of(), null)));
-    if (note != null) facts.add(EventFact.of("note", note, null));
+    // The report, then the queue entry it caused, at the same time.
+    reported(asset, str(review, "id"), note, reporterId, now);
+    JsonObject requested = historyEntry("review-requested", now, API_KEY_ACTOR);
+    requested.addProperty("reviewId", str(review, "id"));
+    requested.addProperty("reason", "reported");
+    requested.add("uncertainCategories", new JsonArray());
+    addHistory(asset, requested);
     recordEvent("asset.review-requested", "low", API_KEY_ACTOR, asset, facts);
     created = true;
     return review.deepCopy();
   }
 
-  /**
-   * The mock's grant, the asset segment of a URL {@code signAssetUrl} signs: {@code sig_} and the
-   * lowercase hex of the UTF-8 string {@code {assetId}.{1|0}.{expiresAt}}, its asset, original
-   * access and expiry. Every SDK's mock writes it the same way. It is readable, not signed, as the
-   * mock has no secret to keep.
-   */
-  static String encodeMockGrant(String assetId, boolean original, long expiresAt) {
-    return "sig_" + java.util.HexFormat.of().formatHex((assetId + "." + (original ? 1 : 0) + "." + expiresAt).getBytes(StandardCharsets.UTF_8));
+  /** A report: its {@code reported} history entry and {@code asset.reported} event. */
+  private void reported(JsonObject asset, String reviewId, String note, String reporterId, long now) {
+    JsonObject entry = historyEntry("reported", now, API_KEY_ACTOR);
+    entry.addProperty("reviewId", reviewId);
+    entry.add("note", nullable(note));
+    entry.add("reporterId", nullable(reporterId));
+    addHistory(asset, entry);
+    recordEvent("asset.reported", "low", API_KEY_ACTOR, asset, List.of(assetNameFact(asset), EventFact.of("asset-type", str(asset, "type"), null),
+        EventFact.of("review-id", reviewId, null), EventFact.of("note", note, null), EventFact.of("reporter-id", reporterId, null)));
   }
 
-  /** A grant the mock signed. */
-  record MockGrant(String assetId, boolean original, long expiresAt) {}
+  /** A key-signed grant the mock CDN accepted. */
+  record MockGrant(String assetId, String externalId, boolean original, long expiresAt) {}
 
-  private static final Pattern MOCK_GRANT = Pattern.compile("(.+)\\.([01])\\.(\\d+)", Pattern.DOTALL);
+  private static final Pattern GRANT_PAYLOAD = Pattern.compile("k1\\.([0-9A-Za-z_-]+)\\.([0-9a-z]+)\\.(o?)\\.(.+)", Pattern.DOTALL);
 
-  /** Reads a mock grant, or null for a segment the mock didn't sign. */
-  static MockGrant decodeMockGrant(String segment) {
-    String hex = segment.substring("sig_".length());
-    if (!hex.matches("(?:[0-9a-f]{2})+")) return null;
-    String text;
+  /**
+   * Reads a grant {@code cdn.signAssetUrl} signed with the mock client's key for this project, as
+   * the CDN does: null for a segment the key didn't sign. Its asset is {@code ext:} and the
+   * external ID as uploaded, or the asset ID.
+   */
+  MockGrant decodeGrant(String segment) {
+    byte[] signed;
     try {
-      text = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(java.util.HexFormat.of().parseHex(hex))).toString();
+      signed = Base64.getUrlDecoder().decode(segment.substring("sig_".length()));
+    } catch (IllegalArgumentException invalid) {
+      return null;
+    }
+    if (signed.length <= 16) return null;
+    String payload;
+    try {
+      payload = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(signed, 0, signed.length - 16)).toString();
     } catch (java.nio.charset.CharacterCodingException invalid) {
       return null;
     }
-    java.util.regex.Matcher match = MOCK_GRANT.matcher(text);
+    java.util.regex.Matcher match = GRANT_PAYLOAD.matcher(payload);
     if (!match.matches()) return null;
+    long expiry;
     try {
-      return new MockGrant(match.group(1), match.group(2).equals("1"), Long.parseLong(match.group(3)));
+      expiry = Long.parseLong(match.group(2), 36);
     } catch (NumberFormatException tooLong) {
       return null;
     }
+    String asset = match.group(4);
+    boolean original = match.group(3).equals("o");
+    String expected = ClientAccess.Holder.get().signAssetGrant(clientApiKey, projectId, asset, original, expiry);
+    if (!java.security.MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), segment.getBytes(StandardCharsets.UTF_8))) return null;
+    boolean external = asset.startsWith("ext:");
+    if (external ? asset.length() == 4 : !asset.matches("[0-9A-Za-z_-]+")) return null;
+    return new MockGrant(external ? null : asset, external ? asset.substring(4) : null, original, expiry * 1000);
   }
 
-  /** Where the API's signed URL for each resource ends. */
-  private static final Map<String, String> SIGNED_RESOURCE_PATHS = Map.of(
-      "original", "original", "rendered", "rendered", "preview", "preview", "placeholder", "placeholder",
-      "hls", "hls/index.m3u8", "embed", "embed", "info", "info");
+
+
+  /** Like the API, {@code waitFor} is {@code decision} and {@code waitTimeout} 1 to 30 seconds. */
+  private static void checkDecisionWait(JsonObject q) throws Failure {
+    String waitFor = str(q, "waitFor");
+    if (waitFor != null && !waitFor.equals("decision")) throw Failure.validation("validation/invalid-value", "waitFor");
+    String waitTimeout = str(q, "waitTimeout");
+    if (waitTimeout == null) return;
+    if (!waitTimeout.matches("\\d{1,9}")) throw Failure.validation("validation/invalid-type", "waitTimeout");
+    if (Integer.parseInt(waitTimeout) < 1) throw Failure.validation("validation/too-small", "waitTimeout");
+    if (Integer.parseInt(waitTimeout) > 30) throw Failure.validation("validation/too-big", "waitTimeout");
+  }
 
   /**
-   * Signs an asset URL like the API ({@code POST /projects/:projectId/signed-asset-urls}): a grant
-   * to one asset, by ID or external ID, until it expires, ending in the resource it was signed for
-   * and serving the original only when signed for it. The mock's grant is readable (its asset, original access and expiry), unlike the CDN's, and
-   * only the mock's CDN accepts it.
+   * How long the API would hold this response: a retrieve that waits for a decision ({@code
+   * waitFor=decision}) of an asset still unsettled is held for its whole {@code waitTimeout} (30
+   * seconds by default), as the mock decides nothing while it waits. Zero for any other response.
    */
-  private JsonObject signAssetUrl(JsonObject body, long now) throws Failure {
-    // Like the API's schema, it takes only these fields, and none of them takes null.
-    List<String> fields = List.of("assetId", "externalId", "expiresIn", "resource");
-    for (String key : body.keySet())
-      if (!fields.contains(key)) throw Failure.validation("validation/unknown-field", key);
-    for (String key : fields)
-      if (body.has(key) && body.get(key).isJsonNull()) throw Failure.validation("validation/invalid-type", key);
-    if (body.has("assetId") == body.has("externalId")) {
-      Map<String, Object> issue = new java.util.LinkedHashMap<>();
-      issue.put("path", "");
-      issue.put("message", "Send either assetId or externalId");
-      issue.put("code", "custom");
-      throw new Failure(ErrorCodes.INVALID_REQUEST, 400, "Send either assetId or externalId", Map.of("issues", List.of(issue)));
+  static java.time.Duration heldFor(MockCalmLensServerClient.Request request, Transport.Response response, byte[] body) {
+    if (!request.method().equals("GET") || response.status() != 200 || !"decision".equals(request.query().get("waitFor"))
+        || !request.path().matches(".*/assets/[^/]+")) return java.time.Duration.ZERO;
+    try {
+      String status = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("classification").get("status").getAsString();
+      if (status.equals("completed") || status.equals("failed")) return java.time.Duration.ZERO;
+    } catch (RuntimeException unreadable) {
+      return java.time.Duration.ZERO;
     }
-    long expiresIn = 15 * 60;
-    if (body.has("expiresIn")) {
-      JsonElement value = body.get("expiresIn");
-      if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber() || value.getAsDouble() != Math.rint(value.getAsDouble()))
-        throw Failure.validation("validation/invalid-type", "expiresIn");
-      if (value.getAsDouble() < 1) throw Failure.validation("validation/too-small", "expiresIn");
-      if (value.getAsDouble() > 24 * 60 * 60) throw Failure.validation("validation/too-big", "expiresIn");
-      expiresIn = value.getAsLong();
-    }
-    String resource = null;
-    if (body.has("resource")) {
-      JsonElement value = body.get("resource");
-      if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString() || !SIGNED_RESOURCE_PATHS.containsKey(value.getAsString()))
-        throw Failure.validation("validation/invalid-value", "resource");
-      resource = value.getAsString();
-    }
-    boolean original = "original".equals(resource);
-    JsonObject asset;
-    if (body.has("externalId")) {
-      JsonElement externalId = body.get("externalId");
-      asset = projectAssets().stream().filter(candidate -> externalId.equals(candidate.get("externalId"))).findFirst()
-          .orElseThrow(() -> new Failure(ErrorCodes.ASSET_NOT_FOUND, "Asset not found"));
-    } else {
-      asset = asset(body.get("assetId").isJsonPrimitive() ? body.get("assetId").getAsString() : body.get("assetId").toString());
-    }
-    if (held(asset)) throw Failure.of(ErrorCodes.ASSET_HELD, Map.of("hold", "safety"));
-    long expiresAt = now + expiresIn * 1000;
-    JsonObject signed = new JsonObject();
-    signed.addProperty("url", cdnBase + "/assets/" + ClientAccess.Holder.get().encodeComponent(projectId) + "/" + encodeMockGrant(str(asset, "id"), original, expiresAt)
-        + (resource == null ? "" : "/" + SIGNED_RESOURCE_PATHS.get(resource)));
-    signed.addProperty("expiresAt", expiresAt);
-    return signed;
+    String wait = request.query().get("waitTimeout");
+    return java.time.Duration.ofSeconds(wait == null ? 30 : Long.parseLong(wait));
   }
 
   private JsonElement assetRoute(String method, String id, String suffix, JsonObject q, JsonObject body, byte[] raw, long now)
@@ -1836,6 +2045,7 @@ final class MockApi {
       checkMetadata(body.get("metadata"));
       if (body.has("name") && body.get("name").isJsonNull()) throw Failure.validation("validation/invalid-type", "name");
     }
+    if (method.equals("GET") && suffix.isEmpty()) checkDecisionWait(q);
     JsonObject asset = asset(id);
     switch (method + " " + suffix) {
       case "GET ": return asset;
@@ -1846,7 +2056,7 @@ final class MockApi {
         uploads.remove(id);
         lifecycle("asset.deleted", asset, API_KEY_ACTOR, null);
         return null;
-      case "DELETE content": return removeContent(asset, now, API_KEY_ACTOR, null);
+      case "DELETE content": return removeContent(asset, now, API_KEY_ACTOR, null, "requested");
       case "POST retry":
         if (!"failed".equals(str(asset.getAsJsonObject("classification"), "status"))
             || !path(asset, "classification.moderation.decision").isJsonNull())
@@ -2638,6 +2848,29 @@ final class MockApi {
     return toProjectSettings();
   }
 
+  /**
+   * Applies a JSON Merge Patch to the settings, as {@code PATCH /settings} does: only the settings
+   * it sends change, and null returns one to its default. Only a real change takes a new revision.
+   */
+  private JsonObject patchProjectSettings(JsonObject body) throws Failure {
+    checkSettingsRevision(body.get("revision"));
+    if (!(body.get("settings") instanceof JsonObject patch)) throw Failure.validation("validation/invalid-type", "settings");
+    JsonObject replaced = new JsonObject();
+    replaced.add("settings", mergePatch(projectSettingsValues, patch));
+    return updateProjectSettings(replaced);
+  }
+
+  /** {@code target} with {@code patch} applied as RFC 7396 describes, leaving both unchanged. */
+  static JsonElement mergePatch(JsonElement target, JsonElement patch) {
+    if (!(patch instanceof JsonObject members)) return patch == null ? JsonNull.INSTANCE : patch.deepCopy();
+    JsonObject result = target instanceof JsonObject object ? object.deepCopy() : new JsonObject();
+    for (Map.Entry<String, JsonElement> member : members.entrySet()) {
+      if (member.getValue().isJsonNull()) result.remove(member.getKey());
+      else result.add(member.getKey(), mergePatch(result.get(member.getKey()), member.getValue()));
+    }
+    return result;
+  }
+
   private JsonObject toMetadataFields() {
     JsonArray fields = new JsonArray();
     metadataFieldList.forEach(field -> fields.add(field.deepCopy()));
@@ -2717,7 +2950,7 @@ final class MockApi {
     JsonObject categories = new JsonObject();
     for (String category : MockClassification.CATEGORIES) {
       JsonObject settings = new JsonObject();
-      settings.addProperty("action", category.equals("personal-information") || category.equals("profanity") ? "allow" : "block");
+      settings.addProperty("action", List.of("personal-information", "profanity").contains(category) ? "allow" : "block");
       settings.add("allowances", new JsonArray());
       settings.add("restrictions", new JsonArray());
       categories.add(category, settings);
@@ -2846,11 +3079,14 @@ final class MockApi {
     switch (method + " " + action) {
       case "GET ": return toPolicy(policy);
       case "PATCH ":
-        if (body.has("settings") && !body.get("settings").isJsonNull()) checkPolicySettings(body.get("settings"));
+        // The settings are a JSON Merge Patch; the patched settings are checked whole.
+        JsonElement patched = body.has("settings") && !body.get("settings").isJsonNull()
+            ? mergePatch(policy.get("settings"), body.get("settings")) : null;
+        if (patched != null) checkPolicySettings(patched);
         return savePolicy(policy, body, now, saved -> {
           if (str(body, "name") != null) saved.addProperty("name", str(body, "name").trim());
           if (str(body, "description") != null) saved.addProperty("description", str(body, "description"));
-          if (body.has("settings") && !body.get("settings").isJsonNull()) saved.add("settings", body.get("settings").deepCopy());
+          if (patched != null) saved.add("settings", patched);
           // Saving a live policy pins it.
           saved.addProperty("followsPreset", false);
         });
@@ -3012,7 +3248,28 @@ final class MockApi {
     int position = feed.size();
     String cursor = str(q, "cursor");
     boolean continuing = cursor != null && !cursor.isEmpty();
-    if (continuing) {
+    // Like the API, since starts the feed at that time (0 reads every event kept), not with a cursor.
+    JsonElement sinceValue = q.get("since");
+    if (sinceValue != null && !sinceValue.isJsonNull()) {
+      long since;
+      try {
+        since = Long.parseLong(sinceValue.getAsString());
+      } catch (NumberFormatException | UnsupportedOperationException invalid) {
+        throw Failure.validation("validation/invalid-type", "since");
+      }
+      if (since < 0) throw Failure.validation("validation/too-small", "since");
+      if (continuing) {
+        Map<String, Object> issue = new LinkedHashMap<>();
+        issue.put("path", "since");
+        issue.put("message", "Send either cursor or since");
+        issue.put("code", "custom");
+        throw new Failure(ErrorCodes.INVALID_REQUEST, 400, "Send either cursor or since", Map.of("issues", List.of(issue)));
+      }
+      position = 0;
+      while (position < feed.size() && feed.get(position).get("createdAt").getAsLong() < since) position++;
+      continuing = true;
+    }
+    if (cursor != null && !cursor.isEmpty()) {
       Matcher match = Pattern.compile("mock_(\\d{1,9})~(.*)").matcher(cursor);
       if (!match.matches() || !match.group(2).equals(filter) || Integer.parseInt(match.group(1)) > feed.size())
         throw new Failure(ErrorCodes.INVALID_CURSOR, "The cursor is invalid or belongs to a different query.");
@@ -3073,10 +3330,13 @@ final class MockApi {
     MockGrant grant = null;
     String assetId = null, externalId = null;
     if (segment.startsWith("sig_")) {
-      grant = decodeMockGrant(segment);
+      grant = parts.get(1).equals(projectId) ? decodeGrant(segment) : null;
       if (grant == null) return error(new Failure(ErrorCodes.SIGNED_URL_INVALID, 403, "The signed asset URL's grant is invalid"));
+      // The CDN refuses a grant expiring more than 24 hours (and a minute's clock skew) ahead.
+      if (grant.expiresAt() > now() + 86_460_000L) return error(new Failure(ErrorCodes.SIGNED_URL_INVALID, 403, "The signed asset URL's grant is invalid"));
       if (grant.expiresAt() <= now()) return error(new Failure(ErrorCodes.SIGNED_URL_EXPIRED, 403, "The signed URL has expired"));
       assetId = grant.assetId();
+      externalId = grant.externalId();
     } else if (segment.startsWith("ext:")) {
       try {
         externalId = URLDecoder.decode(segment.substring("ext:".length()).replace("+", "%2B"), StandardCharsets.UTF_8);
@@ -3091,6 +3351,9 @@ final class MockApi {
         .filter(a -> wantedId != null ? wantedId.equals(str(a, "id")) : !wantedExternalId.isEmpty() && wantedExternalId.equals(str(a, "externalId")))
         .findFirst().orElse(null);
     if (asset == null) return error(notFound);
+    // Like the CDN, a grant counts only while its key may share the asset's folder.
+    if (grant != null && !canShare(str(asset, "folderId")))
+      return error(new Failure(ErrorCodes.SIGNED_URL_INVALID, 403, "The signed asset URL's grant is invalid"));
     if (resource.equals("original") && grant != null && !grant.original())
       return error(new Failure(ErrorCodes.SIGNED_URL_ORIGINAL_NOT_GRANTED, 403, "This signed asset URL doesn't grant the original file"));
     Failure notAvailable = new Failure("asset/not-available", 403, "Asset is not available");
@@ -3292,7 +3555,18 @@ final class MockApi {
     return request.method().equals("HEAD") ? new Transport.Response(200, response.headers(), new byte[0]) : response;
   }
 
-  private boolean canDownload(String folderId, String apiKey) {
+  /**
+   * Whether the mock client's key may share assets in the folder ({@code assets:share}): always for
+   * a key without grants ({@code mock-key}), else as its grants allow.
+   */
+  private boolean canShare(String folderId) {
+    if (grants == null && !clientApiKey.startsWith("sk_test_")) return true;
+    return hasGrant(folderId, clientApiKey, "assets:share");
+  }
+
+  private boolean canDownload(String folderId, String apiKey) { return hasGrant(folderId, apiKey, "assets:download"); }
+
+  private boolean hasGrant(String folderId, String apiKey, String wanted) {
     // A request without the API key, as a browser sends it, has no grants.
     if (apiKey == null) return false;
     JsonArray granted = grants;
@@ -3307,9 +3581,9 @@ final class MockApi {
     try {
       for (JsonElement element : granted) {
         JsonObject grant = element.getAsJsonObject();
-        boolean download = false;
-        for (JsonElement action : grant.getAsJsonArray("actions")) download |= action.getAsString().equals("assets:download");
-        if (!download) continue;
+        boolean allows = false;
+        for (JsonElement action : grant.getAsJsonArray("actions")) allows |= action.getAsString().equals(wanted);
+        if (!allows) continue;
         String folder = str(grant, "folderId");
         if (folder == null) return true;
         Set<String> seen = new HashSet<>();

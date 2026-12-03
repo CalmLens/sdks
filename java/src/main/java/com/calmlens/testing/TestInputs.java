@@ -42,6 +42,7 @@ import javax.crypto.spec.SecretKeySpec;
  * byte[] faces = TestInputs.paintTestImage(TestInputs.ADULT_FACE, testInputKey).png();
  * byte[] png = TestInputs.paintTestImage("violence", testInputKey).png();
  * String phrase = TestInputs.generateMediaTestCode("violence", testInputKey);
+ * String username = TestInputs.generateCompactTestCode("harassment", testInputKey);
  * }</pre>
  *
  * <p>An invalid key, scenario or signal throws {@link CalmLensException} with {@link
@@ -77,7 +78,8 @@ public final class TestInputs {
       "hate", new int[] {144, 80, 216},
       "criminal-activity", new int[] {224, 184, 40},
       "personal-information", new int[] {48, 128, 224},
-      "profanity", new int[] {136, 192, 48});
+      "profanity", new int[] {136, 192, 48},
+      "spam", new int[] {160, 96, 40});
 
   /** No findings. */
   public static final TestInput CLEAN = new TestInput(List.of());
@@ -103,6 +105,11 @@ public final class TestInputs {
   public static final TestInput ONE_FACE = detected(List.of(person(2500, 1500, 5000, 8500)), List.of(face(3500, 2000, 3000, 3500, null)));
   /** Person and face detection that found nobody. */
   public static final TestInput NO_FACE = detected(List.of(), List.of());
+  /**
+   * A QR code and a line of text holding the known test links ({@link TestInput.Links#FOUND}): link
+   * detection reports the QR code's link, and with OCR on the text's link too.
+   */
+  public static final TestInput LINK = new TestInput(List.of()).withDetections(new TestInput.Detections(null, null, TestInput.Links.FOUND));
   /** One person with one face estimated as an adult. */
   public static final TestInput ADULT_FACE = detected(List.of(person(2500, 1500, 5000, 8500)), List.of(face(3500, 2000, 3000, 3500, TestInput.FaceAge.ADULT)));
   /** One person with one face estimated as a minor. */
@@ -113,14 +120,14 @@ public final class TestInputs {
       List.of(face(1200, 2500, 1400, 2000, null), face(4300, 2500, 1400, 2000, null), face(7400, 2500, 1400, 2000, null)));
 
   /**
-   * The signals {@link #testInputForSignal(String, Kind)} accepts: the 8 categories and {@code
+   * The signals {@link #testInputForSignal(String, Kind)} accepts: the moderation categories and {@code
    * sexual.involving-minors}, {@code harassment.insult}, {@code sexual.adult}, {@code
    * hate.regional-symbol} and {@code violence.graphic}.
    */
   public static final List<String> SIGNALS = Stream.concat(MockClassification.CATEGORIES.stream(),
       Stream.of("sexual.involving-minors", "harassment.insult", "sexual.adult", "hate.regional-symbol", "violence.graphic")).toList();
 
-  /** The signals {@link #generateMediaTestCode(String, String)} accepts: the 8 categories and {@code violence.graphic}. */
+  /** The signals {@link #generateMediaTestCode(String, String)} accepts: the moderation categories and {@code violence.graphic}. */
   public static final List<String> MEDIA_SIGNALS = Stream.concat(MockClassification.CATEGORIES.stream(), Stream.of("violence.graphic")).toList();
 
   /**
@@ -131,11 +138,33 @@ public final class TestInputs {
       .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
           entry -> entry.getValue().stream().filter(q -> !MockClassification.INPUT_QUALIFIERS.contains(q)).toList()));
 
+  /** Each compact code signal's two-character alias, the part of the code after {@code clt_}. */
+  private static final Map<String, String> COMPACT_ALIASES = compactAliases(
+      "clean", "cl", "sexual", "sx", "violence", "vi", "self-harm", "sh", "harassment", "ha", "hate", "ht",
+      "criminal-activity", "ca", "personal-information", "pi", "profanity", "pf", "spam", "sp",
+      "sexual.involving-minors", "sm", "harassment.insult", "hi", "sexual.adult", "sa", "hate.regional-symbol", "hr",
+      "violence.graphic", "vg");
+
+  /**
+   * The signals {@link #generateCompactTestCode(String, String)} accepts: {@code clean}, every
+   * signal of {@link #SIGNALS}.
+   */
+  public static final List<String> COMPACT_SIGNALS = List.copyOf(COMPACT_ALIASES.keySet());
+
+  /** Every compact code's length in characters. */
+  public static final int COMPACT_CODE_LENGTH = 23;
+
   private static final List<String> ACTIONS = List.of("limit", "age-restrict", "block");
   private static final List<String> REGIONS = List.of("DE", "AT", "FR", "GB", "EU", "AU", "BR");
   private static final List<String> REGIONAL_ACTIONS = List.of("limit", "age-restrict", "block");
   private static final Pattern KEY = Pattern.compile("[a-f0-9]{32}");
   private static final String[] WORDS = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "alpha", "bravo", "charlie", "delta", "echo", "foxtrot"};
+  private static Map<String, String> compactAliases(String... pairs) {
+    Map<String, String> aliases = new LinkedHashMap<>();
+    for (int i = 0; i < pairs.length; i += 2) aliases.put(pairs[i], pairs[i + 1]);
+    return java.util.Collections.unmodifiableMap(aliases);
+  }
+
   private static TestInput one(String category, String... qualifiers) {
     return new TestInput(List.of(new TestInput.Instance(category, List.of(qualifiers))));
   }
@@ -210,6 +239,25 @@ public final class TestInputs {
   }
 
   /**
+   * Returns the compact code for a signal, for fields too short for a text code, such as display
+   * names and usernames: {@code clt_}, the signal's alias and 16 hexadecimal characters, 23
+   * characters in all. CalmLens recognises it only as the whole text (surrounding whitespace aside,
+   * in any case), never inside other text or in images, as the scenario of {@link
+   * #testInputForSignal(String)} ({@link #CLEAN} for {@code clean}).
+   *
+   * @param signal one of {@link #COMPACT_SIGNALS}
+   * @param testInputKey the project's secret test input key from the portal
+   * @return the code, such as {@code clt_ha_0123456789abcdef}
+   * @throws CalmLensException {@link ErrorCodes#SDK_INVALID_ARGUMENT} for an invalid key or signal
+   */
+  public static String generateCompactTestCode(String signal, String testInputKey) {
+    checkKey(testInputKey);
+    String alias = signal == null ? null : COMPACT_ALIASES.get(signal);
+    if (alias == null) throw invalid("Unsupported compact test signal " + signal);
+    return "clt_" + alias + "_" + tag(testInputKey, "calmlens-test:compact:" + signal).substring(0, 16);
+  }
+
+  /**
    * Returns the phrase that triggers a signal in audio or video: read it aloud, or show it as
    * large, high-contrast text in a frame.
    *
@@ -281,17 +329,19 @@ public final class TestInputs {
       if (instance == null || !in(MockClassification.CATEGORIES, instance.category())) throw invalid("Each instance needs a CalmLens category");
       if (instance.score() != null && !(Double.isFinite(instance.score()) && instance.score() >= 0 && instance.score() <= 1))
         throw invalid("Score must be a number from 0 to 1");
+      if (instance.uncertain() && instance.score() != null) throw invalid("Give an uncertain instance no score: it is scored at the policy threshold");
       if (instance.action() != null && !in(ACTIONS, instance.action())) throw invalid("Action must be one of " + String.join(", ", ACTIONS));
-      if (instance.qualifiers() == null) throw missingQualifiers(instance.category());
-      if (instance.qualifiers().size() > 64) throw invalid("An instance has at most 64 qualifiers");
-      for (int i = 0; i < instance.qualifiers().size(); i++)
-        checkQualifier(instance.category(), instance.qualifiers().get(i), instance.qualifiers().subList(0, i));
+      List<String> qualifiers = qualifiersOf(instance);
+      if (qualifiers.size() > 64) throw invalid("An instance has at most 64 qualifiers");
+      for (int i = 0; i < qualifiers.size(); i++)
+        checkQualifier(instance.category(), qualifiers.get(i), qualifiers.subList(0, i));
       if (instance.action() != null) withAction++;
     }
     if (withAction != 0 && withAction != input.instances().size()) throw invalid("Set an action for every instance or omit all actions");
     List<String> unassessed = input.unassessedCategories();
     if (unassessed != null) {
-      if (unassessed.size() > MockClassification.CATEGORIES.size()) throw invalid("A test scenario has at most 8 unassessed categories");
+      if (unassessed.size() > MockClassification.CATEGORIES.size())
+        throw invalid("A test scenario has at most " + MockClassification.CATEGORIES.size() + " unassessed categories");
       Set<String> seen = new HashSet<>();
       for (String category : unassessed)
         if (!in(MockClassification.CATEGORIES, category) || !seen.add(category)
@@ -356,18 +406,26 @@ public final class TestInputs {
       json.append("{\"category\":\"").append(instance.category()).append("\",");
       if (instance.score() != null) json.append("\"score\":").append(jsNumber(instance.score())).append(',');
       if (instance.action() != null) json.append("\"action\":\"").append(instance.action()).append("\",");
-      json.append("\"qualifiers\":").append(strings(instance.qualifiers())).append('}');
+      json.append("\"qualifiers\":").append(strings(qualifiersOf(instance)));
+      if (instance.uncertain()) json.append(",\"uncertain\":true");
+      json.append('}');
     }
     json.append(']');
     TestInput.Detections detections = input.detections();
     if (detections != null) {
       json.append(",\"detections\":{");
-      if (detections.people() != null) json.append("\"people\":").append(detectionList(detections.people(), person -> detection(person.box(), person.confidence(), null)));
-      if (detections.faces() != null)
-        json.append(detections.people() != null ? "," : "").append("\"faces\":").append(detectionList(detections.faces(), face -> detection(face.box(), face.confidence(), face.age())));
-      json.append('}');
+      List<String> parts = new ArrayList<>();
+      if (detections.people() != null) parts.add("\"people\":" + detectionList(detections.people(), person -> detection(person.box(), person.confidence(), null)));
+      if (detections.faces() != null) parts.add("\"faces\":" + detectionList(detections.faces(), face -> detection(face.box(), face.confidence(), face.age())));
+      if (detections.links() != null) parts.add("\"links\":" + (detections.links() == TestInput.Links.FOUND ? "true" : "\"unavailable\""));
+      json.append(String.join(",", parts)).append('}');
     }
     return json.append('}').toString();
+  }
+
+  /** An instance's qualifiers: none when it lists none. */
+  private static List<String> qualifiersOf(TestInput.Instance instance) {
+    return instance.qualifiers() == null ? List.of() : instance.qualifiers();
   }
 
   private static <T> String detectionList(TestInput.DetectionList<T> list, java.util.function.Function<T, String> entry) {
@@ -456,21 +514,6 @@ public final class TestInputs {
     details.put("reason", reason);
     if (reason.equals("unknown-qualifier")) details.put("allowed", allowed);
     throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, message, details, 0, Map.of(), null, null, null);
-  }
-
-  /**
-   * Refuses an instance without a qualifier list (an empty list gives none): its details name the
-   * {@code category}, the {@code reason} {@code missing-qualifiers} and the {@code allowed} list.
-   */
-  private static CalmLensException missingQualifiers(String category) {
-    List<String> allowed = QUALIFIERS.get(category);
-    Map<String, Object> details = new LinkedHashMap<>();
-    details.put("category", category);
-    details.put("reason", "missing-qualifiers");
-    details.put("allowed", allowed);
-    return CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT,
-        "A " + category + " instance needs qualifiers; list any of " + String.join(", ", allowed) + ", or an empty list",
-        details, 0, Map.of(), null, null, null);
   }
 
   private static CalmLensException invalid(String message) { return CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, message); }

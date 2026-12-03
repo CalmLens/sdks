@@ -13,11 +13,14 @@ use CalmLens\SdkErrorCodes;
  * formats match the JavaScript SDK's
  * `calmlens/test-inputs` byte for byte.
  *
- * A scenario is an array with the API's keys: up to 128 `instances` (each a `category`, the
- * category's content `qualifiers` that apply, and optionally a `score` from 0 to 1 and an
- * `action`, set on every instance or on none), the `unassessedCategories` CalmLens reports as not
- * assessed (none may have instances), up to one of the `regionalActions` per region, and
- * optionally the person and face `detections` to report instead of running detection.
+ * A scenario is an array with the API's keys: up to 128 `instances` (each a `category`,
+ * optionally the category's content `qualifiers` that apply, none when left out, and optionally
+ * a `score` from 0 to 1 and an `action`, set on every instance or on none; `'uncertain' => true`
+ * in place of a score makes the instance borderline: it scores the policy's threshold, so its
+ * category takes its action and the decision falls inside any human review uncertainty margin),
+ * the `unassessedCategories` CalmLens reports as not assessed (none may have instances), up to
+ * one of the `regionalActions` per region, and optionally the person, face and link `detections`
+ * to report instead of running detection.
  * Input-type qualifiers such as `sexual-text` are automatic. Every method checks its scenario and
  * key and throws `InvalidArgumentException` (`sdk/invalid-argument`) for one the API would reject.
  *
@@ -28,14 +31,18 @@ use CalmLens\SdkErrorCodes;
  * height at most 10000) and optionally a `confidence` from 0 to 100; a face may also have an
  * `age`: one of `Classification::TEST_FACE_AGE_PRESETS` (`'adult'` or `'minor'`) or a range
  * `['low' => …, 'high' => …]` of whole years from 0 to `Classification::TEST_FACE_AGE_MAX` (120).
+ * `detections` may also have `links`: `true` for an image whose link detection finds a QR code
+ * holding `https://example.com/calmlens-test/qr-code` and, with OCR on, a line of text holding
+ * `https://example.com/calmlens-test/text`, or `'unavailable'` to report link detection as not
+ * evaluated.
  *
- * @phpstan-type TestInstance array{category: string, score?: int|float, action?: string, qualifiers: list<string>}
+ * @phpstan-type TestInstance array{category: string, score?: int|float, action?: string, qualifiers?: list<string>, uncertain?: true}
  * @phpstan-type TestRegionalAction array{region: string, action: string}
  * @phpstan-type TestDetectionBox array{int, int, int, int}
  * @phpstan-type TestDetectedPerson array{box: TestDetectionBox, confidence?: int}
  * @phpstan-type TestFaceAge 'adult'|'minor'|array{low: int, high: int}
  * @phpstan-type TestDetectedFace array{box: TestDetectionBox, confidence?: int, age?: TestFaceAge}
- * @phpstan-type TestDetections array{people?: list<TestDetectedPerson>|'unavailable', faces?: list<TestDetectedFace>|'unavailable'}
+ * @phpstan-type TestDetections array{people?: list<TestDetectedPerson>|'unavailable', faces?: list<TestDetectedFace>|'unavailable', links?: true|'unavailable'}
  * @phpstan-type TestInput array{regionalActions?: list<TestRegionalAction>, unassessedCategories?: list<string>, instances: list<TestInstance>, detections?: TestDetections}
  */
 final class TestInputs
@@ -44,9 +51,9 @@ final class TestInputs
      * Ready-made scenarios: a clean input, `limited` (insults at a person, which the built-in
      * General and Learning and support policies limit and Kids and Teen-safe block), adult images
      * and text, regional delivery, content blocked only in Germany, mixed instances in one
-     * category, and person and face detections: one person with one face (`oneFace`), nobody
+     * category, person and face detections: one person with one face (`oneFace`), nobody
      * (`noFace`), one face estimated as an adult (`adultFace`) or a minor (`minorFace`), and three
-     * people side by side (`group`).
+     * people side by side (`group`), and an image holding the known test links (`link`).
      *
      * @var array<string, TestInput>
      */
@@ -68,6 +75,7 @@ final class TestInputs
             'people' => [['box' => [2500, 1500, 5000, 8500]]], 'faces' => [['box' => [3500, 2000, 3000, 3500]]],
         ]],
         'noFace' => ['instances' => [], 'detections' => ['people' => [], 'faces' => []]],
+        'link' => ['instances' => [], 'detections' => ['links' => true]],
         'adultFace' => ['instances' => [], 'detections' => [
             'people' => [['box' => [2500, 1500, 5000, 8500]]], 'faces' => [['box' => [3500, 2000, 3000, 3500], 'age' => 'adult']],
         ]],
@@ -87,11 +95,25 @@ final class TestInputs
     public const MEDIA_SIGNALS = [...Classification::CATEGORIES, 'violence.graphic'];
 
     /**
+     * The signals `generateCompactTestCode` accepts, each with the alias its codes carry: `clean`
+     * and every one of `TEXT_SIGNALS`.
+     */
+    public const COMPACT_SIGNALS = [
+        'clean' => 'cl', 'sexual' => 'sx', 'violence' => 'vi', 'self-harm' => 'sh', 'harassment' => 'ha', 'hate' => 'ht',
+        'criminal-activity' => 'ca', 'personal-information' => 'pi', 'profanity' => 'pf', 'spam' => 'sp',
+        'sexual.involving-minors' => 'sm', 'harassment.insult' => 'hi', 'sexual.adult' => 'sa', 'hate.regional-symbol' => 'hr',
+        'violence.graphic' => 'vg',
+    ];
+
+    /** Every compact code's length in characters. */
+    public const COMPACT_CODE_LENGTH = 23;
+
+    /**
      * Why a scenario's qualifier is refused, as the `sdk/invalid-argument` error's `details['reason']`:
      * not one of the instance's category (`details['allowed']` lists those it may give), one the
      * input type sets, such as `sexual-text`, or one given twice.
      */
-    public const QUALIFIER_ERRORS = ['missing' => 'missing-qualifiers', 'unknown' => 'unknown-qualifier', 'automatic' => 'input-type-qualifier', 'repeated' => 'repeated-qualifier'];
+    public const QUALIFIER_ERRORS = ['unknown' => 'unknown-qualifier', 'automatic' => 'input-type-qualifier', 'repeated' => 'repeated-qualifier'];
 
     private const ACTIONS = ['limit', 'age-restrict', 'block'];
     private const REGIONS = ['DE', 'AT', 'FR', 'GB', 'EU', 'AU', 'BR'];
@@ -100,6 +122,7 @@ final class TestInputs
     private const COLOURS = [
         'sexual' => [232, 80, 160], 'violence' => [224, 56, 64], 'self-harm' => [24, 168, 152], 'harassment' => [240, 128, 48],
         'hate' => [144, 80, 216], 'criminal-activity' => [224, 184, 40], 'personal-information' => [48, 128, 224], 'profanity' => [136, 192, 48],
+        'spam' => [160, 96, 40],
     ];
     private const HEX_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot'];
     private function __construct()
@@ -170,6 +193,22 @@ final class TestInputs
     }
 
     /**
+     * A compact code for a signal (one of `COMPACT_SIGNALS`), signed with `$testInputKey`, for
+     * fields too short for a text code, such as display names and usernames: `clt_`, the signal's
+     * alias and 16 hexadecimal characters, `COMPACT_CODE_LENGTH` characters in all. CalmLens
+     * recognises it only as the whole text (surrounding whitespace aside, in any case), never inside
+     * other text or in images, as the signal's text scenario (`testInputForSignal`, or `clean`).
+     */
+    public static function generateCompactTestCode(string $signal, #[\SensitiveParameter] string $testInputKey): string
+    {
+        self::checkKey($testInputKey);
+        if (!array_key_exists($signal, self::COMPACT_SIGNALS)) {
+            throw self::invalid("Unsupported compact test signal: $signal");
+        }
+        return 'clt_' . self::COMPACT_SIGNALS[$signal] . '_' . substr(self::tag($testInputKey, "calmlens-test:compact:$signal"), 0, 16);
+    }
+
+    /**
      * A phrase to read aloud in audio, or show as large, high-contrast text in a video frame, for
      * one of `MEDIA_SIGNALS`, signed with `$testInputKey`: the project's secret test input key
      * from the portal.
@@ -221,6 +260,7 @@ final class TestInputs
             is_array($value) && array_is_list($value) && !($object && $value === []) => '[' . implode(',', array_map(static fn (mixed $item): string => self::canonical($item), $value)) . ']',
             is_array($value) => '{' . implode(',', array_map(static fn (string $key, mixed $item): string => "\"$key\":" . self::canonical($item, $key === 'detections'), array_keys($value), $value)) . '}',
             is_string($value) => "\"$value\"",
+            is_bool($value) => $value ? 'true' : 'false',
             is_int($value) => (string) $value,
             default => self::jsNumber((float) $value),
         };
@@ -306,14 +346,7 @@ final class TestInputs
         }
         $instances = [];
         foreach (self::list($fields['instances'], 'instances', 128) as $item) {
-            // An instance of a known category without qualifiers is told which it may list.
-            if (is_array($item) && !array_key_exists('qualifiers', $item)
-                && in_array($item['category'] ?? null, Classification::CATEGORIES, true)) {
-                $allowed = self::qualifiersFor($item['category']);
-                throw self::invalidQualifier("A {$item['category']} instance needs qualifiers: list any of " . implode(', ', $allowed) . ', or none',
-                    ['category' => $item['category'], 'allowed' => $allowed], 'missing');
-            }
-            $entry = self::fields($item, 'An instance', ['category', 'qualifiers'], ['score', 'action']);
+            $entry = self::fields($item, 'An instance', ['category'], ['score', 'action', 'qualifiers', 'uncertain']);
             $category = $entry['category'];
             if (!in_array($category, Classification::CATEGORIES, true)) {
                 throw self::invalid('An instance needs a category of ' . implode(', ', Classification::CATEGORIES));
@@ -332,9 +365,18 @@ final class TestInputs
                 }
                 $instance['action'] = $entry['action'];
             }
-            $qualifiers = self::list($entry['qualifiers'], 'qualifiers', 64);
+            $qualifiers = self::list($entry['qualifiers'] ?? [], 'qualifiers', 64);
             self::checkQualifiers($category, $qualifiers);
             $instance['qualifiers'] = $qualifiers;
+            if (array_key_exists('uncertain', $entry)) {
+                if ($entry['uncertain'] !== true) {
+                    throw self::invalid("An instance's uncertain must be true, or left out");
+                }
+                if (isset($instance['score'])) {
+                    throw self::invalid('Give an uncertain instance no score: it is scored at the policy threshold');
+                }
+                $instance['uncertain'] = true;
+            }
             $instances[] = $instance;
         }
         if (count(array_unique(array_map(static fn (array $instance): bool => isset($instance['action']), $instances))) > 1) {
@@ -366,7 +408,7 @@ final class TestInputs
      */
     private static function detections(mixed $value): array
     {
-        $fields = self::fields($value, 'detections', [], ['people', 'faces']);
+        $fields = self::fields($value, 'detections', [], ['people', 'faces', 'links']);
         $result = [];
         foreach (['people' => false, 'faces' => true] as $name => $face) {
             if (!array_key_exists($name, $fields)) {
@@ -378,6 +420,12 @@ final class TestInputs
             }
             $result[$name] = array_map(static fn (mixed $item): array => self::detection($item, $face),
                 self::list($fields[$name], "detections.$name", Classification::TEST_DETECTIONS_MAX));
+        }
+        if (array_key_exists('links', $fields)) {
+            if ($fields['links'] !== true && $fields['links'] !== 'unavailable') {
+                throw self::invalid("detections.links must be true or 'unavailable'");
+            }
+            $result['links'] = $fields['links'];
         }
         return $result;
     }

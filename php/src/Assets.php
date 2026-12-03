@@ -38,6 +38,7 @@ use Psr\Http\Message\StreamInterface;
  * }
  *
  * @phpstan-import-type AssetContextParams from Types
+ * @phpstan-import-type Category from Types
  * @phpstan-import-type MetadataValue from Types
  * @phpstan-import-type RequestOptions from Types
  * @phpstan-import-type UploadContent from Types
@@ -49,7 +50,15 @@ final class Assets extends Resource
 
     /** Seconds `waitForDecision` polls before `sdk/timeout`; 0 checks once. */
     public const DEFAULT_DECISION_TIMEOUT = 60;
-    /** Seconds before `waitForDecision`'s second check; each later wait is 1.5 times longer, at most 2 seconds. */
+    /**
+     * The longest `waitTimeout` a `retrieve` that waits for a decision takes, in seconds, and what
+     * each `waitForDecision` check sends at most.
+     */
+    public const DECISION_WAIT_MAX = 30;
+    /**
+     * Seconds before the `waitForDecision` check after one answered pending before its
+     * `waitTimeout` passed; each later wait is 1.5 times longer, at most 2 seconds.
+     */
     public const DECISION_FIRST_INTERVAL = 0.5;
     public const DECISION_INTERVAL_FACTOR = 1.5;
     public const DECISION_MAX_INTERVAL = 2;
@@ -179,14 +188,28 @@ final class Assets extends Resource
     }
 
     /**
-     * @param array{assetId: string} $params
+     * The asset. With `waitFor: 'decision'` the API holds the answer until the asset is decided or
+     * `waitTimeout` seconds (1–30, 30 unless set) pass, then answers either way; the request waits
+     * for it at least that long plus `Internal\Session::HELD_RESPONSE_TIMEOUT_MARGIN`, whatever the
+     * client's timeout.
+     *
+     * @param array{assetId: string, waitFor?: 'decision', waitTimeout?: int} $params
      * @param RequestOptions $requestOptions
      * @return Asset
      */
     public function retrieve(array $params, array $requestOptions = []): Asset
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
-        return $this->model(Asset::class, $this->session->request('GET', $this->path($api, 'assets', 'assetId'), options: $request));
+        $query = array_intersect_key($api, ['waitFor' => true, 'waitTimeout' => true]);
+        if (isset($query['waitFor']) && $query['waitFor'] !== 'decision') {
+            Values::invalid("waitFor must be 'decision'");
+        }
+        if (isset($query['waitTimeout']) && (!is_int($query['waitTimeout']) || $query['waitTimeout'] < 1 || $query['waitTimeout'] > self::DECISION_WAIT_MAX)) {
+            Values::invalid('waitTimeout must be a whole number of seconds from 1 to ' . self::DECISION_WAIT_MAX);
+        }
+        $hold = isset($query['waitFor']) ? $query['waitTimeout'] ?? self::DECISION_WAIT_MAX : null;
+        return $this->model(Asset::class, $this->session->request('GET', $this->path($api, 'assets', 'assetId'), $query, options: $request,
+            holdSeconds: $hold));
     }
 
     /**
@@ -234,13 +257,15 @@ final class Assets extends Resource
 
     /**
      * Records a reviewer's decision: `decision` (`allowed`, `limited`, `age-restricted`, `blocked`
-     * or `purged`) becomes the moderation status and a manual review with the required `note` is
-     * added. An asset still pending moderation can only be blocked or purged; purging deletes the
-     * stored content and needs `'confirmPurge' => true` and the `assets:delete` permission.
+     * or `purged`) becomes the moderation status, and a `decided` entry with the required `note`
+     * and any `categories` the reviewer says the asset breaks (each once) is added to
+     * `classification.moderation.history`. An asset still pending moderation can only be blocked or
+     * purged; purging deletes the stored content and needs `'confirmPurge' => true` and the
+     * `assets:delete` permission.
      *
      * @param array{
      *     assetId: string, decision: 'allowed'|'limited'|'age-restricted'|'blocked'|'purged', note: string,
-     *     confirmPurge?: true,
+     *     confirmPurge?: true, categories?: list<Category>,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Asset
@@ -254,15 +279,18 @@ final class Assets extends Resource
 
     /**
      * Sends an asset to the project's human review queue, such as when one of your app's users
-     * reports it, with an optional `note` (1 to 1499 characters) reviewers see. It doesn't change
-     * how the asset is delivered: a reviewer's decision does. Returns the review: a new one with the
-     * reason `reported` (HTTP 201, sending `asset.review-requested`), or the one already waiting for
-     * the asset (HTTP 200), unchanged; `getLastResponse()->status` tells them apart. Fails with
+     * reports it, with an optional `note` (1 to 1499 characters) reviewers see and your opaque
+     * `reporterId` for who reported it (up to 256 characters). It doesn't change how the asset is
+     * delivered: a reviewer's decision does. Every call records a `reported` entry in the asset's
+     * history and sends `asset.reported`. Returns the review: a new one with the reason `reported`
+     * (HTTP 201, sending `asset.review-requested`), or the one already waiting for the asset (HTTP
+     * 200), which the report joins; `getLastResponse()->status` tells them apart. The review's
+     * `note` is this report's. Fails with
      * `asset/not-reviewable` (`details['reason']` `child-asset`, `not-moderated` or
      * `content-unavailable`), or `asset/held` while the asset is under a safety hold. Retried only
      * with an `idempotencyKey` request option, which makes a repeat safe.
      *
-     * @param array{assetId: string, note?: string} $params
+     * @param array{assetId: string, note?: string, reporterId?: string} $params
      * @param RequestOptions $requestOptions
      * @return AssetReviewRequest
      */
@@ -395,6 +423,17 @@ final class Assets extends Resource
 
     /** @return array<string, mixed> the uploaded asset */
     private function submit(array $params, array $requestOptions, bool $wait, string $operation): array
+    {
+        try {
+            return $this->submitAsset($params, $requestOptions, $wait, $operation);
+        } catch (CalmLensException $error) {
+            // So a caller can look the upload up after a timeout (`retrieveByExternalId`).
+            $error->recordRequest(externalId: is_string($params['externalId'] ?? null) ? $params['externalId'] : null);
+            throw $error;
+        }
+    }
+
+    private function submitAsset(array $params, array $requestOptions, bool $wait, string $operation): array
     {
         [$api, $request] = $this->split($params, $wait ? 'classify' : 'create', $requestOptions);
         $this->session->operation = $operation;
@@ -608,8 +647,12 @@ final class Assets extends Resource
     /**
      * Retrieves an asset until it is settled, its `classification.status` `completed` (with its
      * decision in `classification.moderation.decision`) or `failed`, and returns it. A `queued` or
-     * `processing` asset is still waiting, even when a reviewer has already decided it. Waits 0.5
-     * seconds before the second check and 1.5 times longer each time, at most 2 seconds. Throws
+     * `processing` asset is still waiting, even when a reviewer has already decided it. Each check
+     * asks the API to hold its answer until the decision (`retrieve`'s `waitFor: 'decision'`) for
+     * the whole seconds left, at most 30; with under a second left it checks plainly. A check held
+     * its whole `waitTimeout` is followed at once; one answered pending sooner (a mock, or a proxy
+     * that doesn't hold) by a wait, 0.5 seconds and then 1.5 times longer each time, at most 2
+     * seconds. Throws
      * `TimeoutException` (`sdk/timeout`, with the asset's statuses in `details`) once `timeout`
      * seconds (default 60) pass without it settling; 0 checks once. A `deadlineMs` request option
      * also ends the wait, before a check that would start after it.
@@ -633,11 +676,18 @@ final class Assets extends Resource
         $delay = self::DECISION_FIRST_INTERVAL;
         [$api, $request] = $this->split($options, 'retrieve', $requestOptions);
         $path = $this->path($api, 'assets', 'assetId');
+        $call = $request[Session::DEADLINE] ?? null;
         $classification = [];
         $status = null;
         do {
+            // Each check asks the API to hold its answer for the whole seconds left, at most
+            // DECISION_WAIT_MAX; with under a second left, a plain check.
+            $left = min($deadline, $call instanceof CallDeadline ? $call->at : INF) - ($this->session->clock)();
+            $hold = $timeout > 0 && $left >= 1 ? (int) min(self::DECISION_WAIT_MAX, floor($left)) : null;
+            $checked = ($this->session->clock)();
             try {
-                $asset = $this->session->request('GET', $path, options: $request, deadline: $timeout > 0 ? $deadline : null);
+                $asset = $this->session->request('GET', $path, $hold === null ? [] : ['waitFor' => 'decision', 'waitTimeout' => $hold],
+                    options: $request, deadline: $timeout > 0 ? $deadline : null, holdSeconds: $hold);
             } catch (CalmLensException $error) {
                 if ($error->errorCode !== 'sdk/timeout' || $timeout == 0 || ($this->session->clock)() < $deadline) {
                     throw $error;
@@ -656,11 +706,16 @@ final class Assets extends Resource
             if ($remaining <= 0) {
                 break;
             }
-            $wait = min($delay, $remaining);
+            // A check the API held for its whole waitTimeout is followed at once; one answered
+            // pending sooner, after a wait.
+            $held = $hold !== null && ($this->session->clock)() - $checked >= $hold;
+            $wait = $held ? 0 : min($delay, $remaining);
             // The next check must start before the call's deadline, too.
-            $call = $request[Session::DEADLINE] ?? null;
             if ($call instanceof CallDeadline && ($this->session->clock)() + $wait >= $call->at) {
                 break;
+            }
+            if ($held) {
+                continue;
             }
             ($this->session->sleep)($wait);
             $delay = min($delay * self::DECISION_INTERVAL_FACTOR, self::DECISION_MAX_INTERVAL);

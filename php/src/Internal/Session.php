@@ -24,6 +24,11 @@ final class Session
     public const RETRY_MAX_DELAY_MS = 8000;
     /** A `Retry-After` longer than this is returned to the caller instead of waited out. */
     public const RETRY_AFTER_MAX_MS = 60000;
+    /**
+     * Seconds beyond its `waitTimeout` that a request the API may hold waits for its answer,
+     * whatever the client's timeout.
+     */
+    public const HELD_RESPONSE_TIMEOUT_MARGIN = 10;
     private const RETRYABLE_STATUSES = [429, 500, 502, 503, 504];
 
     private ClientInterface $http;
@@ -31,6 +36,8 @@ final class Session
     public \Closure $sleep;
     /** Monotonic seconds; replaced by the mock together with `sleep`. */
     public \Closure $clock;
+    /** Unix milliseconds that signed asset URLs expire by; replaced by the mock with its own clock. */
+    public \Closure $wallClock;
     /** Leaves multipart size checks to the API; set by the mock so its stand-in answers them in the API's order. */
     public bool $deferUploadChecks = false;
     /** Content larger than this that the client can read again is uploaded in parts of this size. */
@@ -86,6 +93,7 @@ final class Session
         }
         $this->sleep = static function (float $seconds): void { usleep((int) round($seconds * 1_000_000)); };
         $this->clock = static fn (): float => hrtime(true) / 1e9;
+        $this->wallClock = static fn (): int => (int) floor(microtime(true) * 1000);
         self::validateOptions($defaults, 'sdk/invalid-config');
     }
 
@@ -185,10 +193,13 @@ final class Session
 
     /**
      * Sends an API request and returns its decoded JSON body (null for an empty delete). `$upload`
-     * marks a binary upload, whose deadline is `uploadTimeout` (none unless set).
+     * marks a binary upload, whose deadline is `uploadTimeout` (none unless set). `$holdSeconds` is
+     * how long the API may hold the answer: each attempt waits at least that plus
+     * `HELD_RESPONSE_TIMEOUT_MARGIN`.
      */
     public function request(string $method, string $path, array $query = [], mixed $body = null,
-        ?StreamInterface $raw = null, array $headers = [], bool $idempotent = false, array $options = [], bool $upload = false, ?float $deadline = null): mixed
+        ?StreamInterface $raw = null, array $headers = [], bool $idempotent = false, array $options = [], bool $upload = false, ?float $deadline = null,
+        ?int $holdSeconds = null): mixed
     {
         self::validateOptions($options);
         $options = $this->startDeadline($options);
@@ -219,7 +230,16 @@ final class Session
         if ($upload) {
             $settings['timeout'] = $options['uploadTimeout'] ?? $options['timeout'] ?? $this->defaults['uploadTimeout'] ?? null;
         }
-        $response = $this->execute($method, $url, $headers, $raw, $settings, deadline: $deadline);
+        if ($holdSeconds !== null && $settings['timeout'] !== null) {
+            // The API may hold the answer for up to $holdSeconds: wait at least that long and the margin.
+            $settings['timeout'] = max($settings['timeout'], $holdSeconds + self::HELD_RESPONSE_TIMEOUT_MARGIN);
+        }
+        try {
+            $response = $this->execute($method, $url, $headers, $raw, $settings, deadline: $deadline);
+        } catch (CalmLensException $error) {
+            $error->recordRequest(idempotencyKey: $headers['Idempotency-Key'] ?? null);
+            throw $error;
+        }
         $status = $response->getStatusCode();
         $bytes = $this->readBounded($response, $settings['maxResponseBytes']);
         $this->lastResponse = self::apiResponse($response, idempotencyKey: $headers['Idempotency-Key'] ?? null);

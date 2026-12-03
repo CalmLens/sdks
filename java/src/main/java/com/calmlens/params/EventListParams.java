@@ -12,6 +12,7 @@ public final class EventListParams extends ApiParams {
   private final @Nullable Integer pageSize;
   private final @Nullable List<EventType> types;
   private final @Nullable String assetId;
+  private final @Nullable Long since;
 
   private EventListParams(Builder builder) {
     super(builder);
@@ -19,6 +20,7 @@ public final class EventListParams extends ApiParams {
     this.pageSize = builder.pageSize;
     this.types = builder.types;
     this.assetId = builder.assetId;
+    this.since = builder.since;
   }
 
   /** @return a builder with nothing set */
@@ -36,12 +38,16 @@ public final class EventListParams extends ApiParams {
   /** @return only events about this asset; empty when unset */
   public java.util.Optional<String> getAssetId() { return java.util.Optional.ofNullable(assetId); }
 
+  /** @return where the feed starts, in milliseconds since the Unix epoch, instead of now; empty when unset */
+  public java.util.Optional<Long> getSince() { return java.util.Optional.ofNullable(since); }
+
   /** Builds {@link EventListParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String cursor;
     private @Nullable Integer pageSize;
     private @Nullable List<EventType> types;
     private @Nullable String assetId;
+    private @Nullable Long since;
 
     private Builder() {}
 
@@ -68,6 +74,14 @@ public final class EventListParams extends ApiParams {
      * @return this builder
      */
     public Builder setAssetId(@Nullable String value) { this.assetId = value; return this; }
+
+    /**
+     * @param value start the feed at this time, in milliseconds since the Unix epoch, instead of now:
+     *     the first page comes at once, oldest first, and its {@code nextCursor} continues from there.
+     *     {@code 0} reads every event kept (90 days). Not with {@code cursor}; null unsets it
+     * @return this builder
+     */
+    public Builder setSince(@Nullable Long value) { this.since = value; return this; }
 
     /**
      * @return the params

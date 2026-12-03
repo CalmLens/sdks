@@ -1,7 +1,7 @@
 package com.calmlens.models;
 
 /**
- * A reviewer's decision in an asset's review history ({@code classification.moderation.manualReviews[].decision}). A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
+ * A moderation decision, such as a reviewer's in an asset's history ({@code classification.moderation.history[].decision}). A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
  * CalmLensObject#getRawJsonObject()} still has it.
  */
 public enum AssetModerationDecision implements ApiEnum {

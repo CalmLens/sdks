@@ -68,6 +68,11 @@ class TestInputsTest {
         json.getAsJsonArray().forEach(item -> entries.add(context.deserialize(item, entry)));
         return TestInput.DetectionList.of(entries);
       })
+      .registerTypeAdapter(TestInput.Links.class, (JsonDeserializer<TestInput.Links>) (json, type, context) -> {
+        if (json.getAsJsonPrimitive().isBoolean() && json.getAsBoolean()) return TestInput.Links.FOUND;
+        if (json.getAsString().equals("unavailable")) return TestInput.Links.UNAVAILABLE;
+        throw new JsonParseException("links is true or \"unavailable\"");
+      })
       .create();
 
   private static TestInput input(JsonElement json) { return SCENARIOS.fromJson(json, TestInput.class); }
@@ -260,20 +265,56 @@ class TestInputsTest {
     });
   }
 
-  /** An instance without a qualifier list (null in Java) is refused like the contract's missing one. */
+  /** An instance without qualifiers (null in Java) has none: it signs as an empty list. */
+  @TestFactory
+  Stream<DynamicTest> instancesWithoutQualifiersSignAsNone() throws Exception {
+    JsonArray cases = fixture().getAsJsonArray("defaultQualifiers");
+    List<DynamicTest> tests = new ArrayList<>();
+    for (int i = 0; i < cases.size(); i++) {
+      JsonObject c = cases.get(i).getAsJsonObject();
+      tests.add(DynamicTest.dynamicTest("default qualifiers " + i, () -> {
+        TestInput input = input(c.get("input"));
+        assertTrue(input.instances().stream().allMatch(instance -> instance.qualifiers() == null), c.toString());
+        String code = TestInputs.generateTestTextCode(input, c.get("key").getAsString());
+        assertEquals(c.get("code").getAsString(), code);
+        String payload = code.substring(code.lastIndexOf(' ') + 1, code.length() - 1);
+        assertEquals(c.get("canonical"), com.google.gson.JsonParser.parseString(new String(Base64.getUrlDecoder().decode(payload), StandardCharsets.UTF_8)));
+      }));
+    }
+    assertFalse(tests.isEmpty(), "no fixture cases");
+    return tests.stream();
+  }
+
   @Test
-  void missingQualifiersListTheCategorysQualifiers() throws Exception {
-    JsonObject missing = null;
-    for (JsonElement rejection : fixture().getAsJsonArray("rejections"))
-      if (rejection.getAsJsonObject().get("name").getAsString().equals("missing qualifiers")) missing = rejection.getAsJsonObject();
-    assertNotNull(missing, "no missing qualifiers rejection");
-    JsonObject found = missing;
-    String category = found.getAsJsonObject("input").getAsJsonArray("instances").get(0).getAsJsonObject().get("category").getAsString();
-    TestInput input = new TestInput(null, null, List.of(new TestInput.Instance(category, null, null, null)), null);
-    CalmLensException error = assertThrows(CalmLensException.class,
-        () -> TestInputs.generateTestTextCode(input, found.get("key").getAsString()));
-    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, error.getCode());
-    assertEquals(found.get("details"), new Gson().toJsonTree(error.getDetails()));
+  void compactSignalsMatchTheFixture() throws Exception {
+    JsonObject compact = fixture().getAsJsonObject("compactCodes");
+    assertEquals(List.copyOf(compact.getAsJsonObject("aliases").keySet()), TestInputs.COMPACT_SIGNALS);
+    assertEquals(compact.get("length").getAsInt(), TestInputs.COMPACT_CODE_LENGTH);
+  }
+
+  @TestFactory
+  Stream<DynamicTest> compactCodes() throws Exception {
+    JsonArray codes = fixture().getAsJsonObject("compactCodes").getAsJsonArray("codes");
+    List<DynamicTest> tests = new ArrayList<>();
+    for (int i = 0; i < codes.size(); i++) {
+      JsonObject c = codes.get(i).getAsJsonObject();
+      tests.add(DynamicTest.dynamicTest(i + ": " + c.get("signal").getAsString(), () -> {
+        String signal = c.get("signal").getAsString();
+        assertEquals(c.get("code").getAsString(), TestInputs.generateCompactTestCode(signal, c.get("key").getAsString()));
+        // The scenario the code stands for is the signal's text scenario.
+        assertEquals(input(c.get("input")), signal.equals("clean") ? TestInputs.CLEAN : TestInputs.testInputForSignal(signal));
+      }));
+    }
+    assertFalse(tests.isEmpty(), "no fixture cases");
+    return tests.stream();
+  }
+
+  @Test
+  void compactCodesRefuseUnknownSignalsAndInvalidKeys() {
+    for (String[] call : List.of(new String[] {"gore", KEY}, new String[] {null, KEY}, new String[] {"harassment", KEY.toUpperCase()}, new String[] {"harassment", null})) {
+      CalmLensException error = assertThrows(CalmLensException.class, () -> TestInputs.generateCompactTestCode(call[0], call[1]), java.util.Arrays.toString(call));
+      assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, error.getCode());
+    }
   }
 
   /** Each kind of qualifier mistake has its own reason, and an unknown one lists the allowed qualifiers. */

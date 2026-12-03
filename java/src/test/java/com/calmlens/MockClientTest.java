@@ -91,7 +91,9 @@ class MockClientTest {
     assertEquals(2, decided.requests().size());
     assertEquals(0, decided.remainingResponses());
 
-    // Checks at 0, 0.5, 1.25, 2.375, 4.0625, 6.0625 and 8.0625s (at most 2s apart), then stop at the 10s deadline.
+    // One long-poll for the whole seconds left of the 10 s (9 once the call has started), which the
+    // mock holds without sleeping; with under a second left, plain checks after the backoff's
+    // skipped waits (500 ms, then the rest), then the timeout.
     MockCalmLensServerClient pending = new MockCalmLensServerClient();
     for (int i = 0; i < 9; i++) pending.enqueue(200, asset("asset-1", "processing", "pending"));
     long started = System.nanoTime();
@@ -104,8 +106,9 @@ class MockClientTest {
     details.put("classificationStatus", "processing");
     details.put("moderationDecision", null);
     assertEquals(details, error.getDetails());
-    assertEquals(7, pending.requests().size());
-    assertEquals(2, pending.remainingResponses());
+    assertEquals(List.of(Map.of("waitFor", "decision", "waitTimeout", "9"), Map.of(), Map.of()),
+        pending.requests().stream().map(request -> request.query()).toList());
+    assertEquals(6, pending.remainingResponses());
   }
 
   @Test void mocksWithRetriesRetryLikeTheRealClientWithoutWaiting() {
@@ -140,6 +143,33 @@ class MockClientTest {
         AssetDecideParams.builder().setDecision(AssetModerationDecision.BLOCKED).setNote("spam").build())).getCode());
   }
 
+  /** After a timeout, a write's error names its idempotency key and an upload's its external ID, so the caller can find out whether it landed. */
+  @Test void aFailedWriteNamesItsIdempotencyKeyAndAnUploadItsExternalId() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient();
+    mock.failRequests("timeout");
+    TimeoutException upload = assertThrows(TimeoutException.class, () -> mock.client().assets().create(AssetCreateParams.builder().setName("a.txt")
+        .setExternalId("post-1").setContent(Content.bytes("hi".getBytes(StandardCharsets.UTF_8), "text/plain")).build(),
+        RequestOptions.builder().setIdempotencyKey("upload-1").build()));
+    assertEquals("upload-1", upload.getIdempotencyKey().orElseThrow());
+    assertEquals("post-1", upload.getExternalId().orElseThrow());
+    // The key the client generated is named too, and the key the request carried.
+    TimeoutException text = assertThrows(TimeoutException.class, () -> mock.client().text().classify("hello"));
+    String generated = text.getIdempotencyKey().orElseThrow();
+    assertEquals(generated, mock.requests().get(mock.requests().size() - 1).headers().get("Idempotency-Key"));
+    assertTrue(text.getExternalId().isEmpty());
+    // A read sends no key.
+    TimeoutException read = assertThrows(TimeoutException.class, () -> mock.client().folders().list());
+    assertTrue(read.getIdempotencyKey().isEmpty());
+  }
+
+  /** D20: a text without a name is named after its external ID, else "text". */
+  @Test void aTextIsNamedAfterItsExternalId() {
+    CalmLensServerClient client = new MockCalmLensServerClient().client();
+    assertEquals("posts/42", client.text().classify(TextClassifyParams.builder().setText("hi").setExternalId("posts/42").build()).getName());
+    assertEquals("text", client.text().classify("hi").getName());
+    assertEquals("mine", client.text().classify(TextClassifyParams.builder().setText("hi").setExternalId("posts/43").setName("mine").build()).getName());
+  }
+
   /** {@code failRequests} fails every request, so a number of times is refused rather than ignored. */
   @Test void failRequestsRefusesANumberOfTimes() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient();
@@ -152,18 +182,43 @@ class MockClientTest {
   /** Like the API, a reply keeps the references whose text fits the characters CalmLens reads, each post read up to its own cap. */
   @Test void theMockKeepsTheContextReferencesWhoseTextFits() {
     CalmLensServerClient client = new MockCalmLensServerClient().client();
-    String image = client.assets().create("photo.png", new byte[] {1}, "image/png").getId();
-    String older = client.text().classify("a".repeat(1500)).getId();
-    String newer = client.text().classify("é".repeat(400)).getId();
-    String longer = client.text().classify("b".repeat(2500)).getId();
-    java.util.function.Function<List<String>, List<String>> reply = ids -> client.text().classify(TextClassifyParams.builder().setText("Same to you")
-        .setContext(ModerationContextParams.of(ids.stream().map(ModerationContextItemParams::of).toList())).build())
-        .getContext().orElseThrow().getItems().stream().map(ModerationContextItem::getAssetId).toList();
-    // Characters are code points: 1,500 and 400 fit in 2,000, though the newer post's UTF-8 bytes would not.
-    assertEquals(List.of(older, newer), reply.apply(List.of(older, newer)));
-    assertEquals(List.of(longer), reply.apply(List.of(older, longer)));
-    // A post is read to 2,000 characters, which leaves room for one without text.
-    assertEquals(List.of(image, longer), reply.apply(List.of(image, longer)));
+    List<String> full = new java.util.ArrayList<>();
+    for (int i = 0; i < 5; i++) full.add(client.text().classify(String.valueOf((char) ('a' + i)).repeat(2000)).getId());
+    String accented = client.text().classify("é".repeat(2000)).getId();
+    String longer = client.text().classify("z".repeat(2500)).getId();
+    java.util.function.Function<List<String>, List<String>> reply = ids -> reply(client, ids).getItems().stream().map(ModerationContextItem::getAssetId).toList();
+    // 8,000 characters hold the newest four full posts.
+    assertEquals(full.subList(1, 5), reply.apply(full));
+    // Characters are code points: four posts of 2,000 fit, though the accented post's UTF-8 bytes would not.
+    assertEquals(List.of(full.get(0), full.get(1), full.get(2), accented), reply.apply(List.of(full.get(0), full.get(1), full.get(2), accented)));
+    // A post is read to 2,000 characters, so the longer one still leaves room for three more.
+    assertEquals(List.of(full.get(0), full.get(1), full.get(2), longer), reply.apply(List.of(full.get(0), full.get(1), full.get(2), longer)));
+    // Posts without text count no characters, and at most the newest ten are used.
+    List<String> images = new java.util.ArrayList<>();
+    for (int i = 0; i < 12; i++) images.add(client.assets().create("photo.png", new byte[] {1}, "image/png").getId());
+    assertEquals(images.subList(2, 12), reply.apply(images));
+  }
+
+  private static ModerationContext reply(CalmLensServerClient client, List<String> ids) {
+    return client.text().classify(TextClassifyParams.builder().setText("Same to you")
+        .setContext(ModerationContextParams.of(ids.stream().map(ModerationContextItemParams::of).toList())).build()).getContext().orElseThrow();
+  }
+
+  /** Like the API, a reference the project doesn't have is listed as missing, and a post whose content isn't kept is refused. */
+  @Test void theMockListsMissingContextAndRefusesUnretainedPosts() {
+    CalmLensServerClient client = new MockCalmLensServerClient().client();
+    String kept = client.text().classify("hello").getId();
+    String unknown = "asset_00000000000000000000";
+    ModerationContext context = reply(client, List.of(unknown, kept));
+    assertEquals(List.of(kept), context.getItems().stream().map(ModerationContextItem::getAssetId).toList());
+    assertEquals(List.of(unknown), context.getMissingItems().orElseThrow().stream().map(ModerationContextItem::getAssetId).toList());
+    assertTrue(reply(client, List.of(kept)).getMissingItems().isEmpty());
+    String unretained = client.assets().create(AssetCreateParams.builder().setName("old.txt")
+        .setContent(Content.bytes("bye".getBytes(StandardCharsets.UTF_8), "text/plain"))
+        .setProcessingOptions(ProcessingOptionsParams.builder().setRetainContent(false).build()).build()).getId();
+    ApiException refused = assertThrows(ApiException.class, () -> reply(client, List.of(kept, unretained)));
+    assertEquals(ErrorCodes.CONTEXT_CONTENT_NOT_RETAINED, refused.getCode());
+    assertEquals(unretained, refused.getDetails().get("assetId"));
   }
 
   /** The shared scenarios serve bytes; Java also serves text, as UTF-8, and refuses a URL or type no site could answer with. */

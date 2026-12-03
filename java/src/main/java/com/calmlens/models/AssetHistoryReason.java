@@ -1,0 +1,33 @@
+package com.calmlens.models;
+
+/**
+ * Why a {@code review-requested} entry joined the human review queue ({@code sampled}, {@code uncertain} or {@code reported}), or why a {@code content-removed} entry's content was deleted ({@code policy} or {@code requested}). A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
+ * CalmLensObject#getRawJsonObject()} still has it.
+ */
+public enum AssetHistoryReason implements ApiEnum {
+  /** Picked by the project's sample rate. */
+  SAMPLED("sampled"),
+  /** A category's policy score was close to the threshold or its evidence was missing. */
+  UNCERTAIN("uncertain"),
+  /** Reported by the project's app. */
+  REPORTED("reported"),
+  /** Purged. */
+  POLICY("policy"),
+  /** Deleted on request. */
+  REQUESTED("requested"),
+  /** A value this SDK version doesn't know. It can't be sent. */
+  UNKNOWN(null);
+
+  private final String value;
+
+  AssetHistoryReason(String value) { this.value = value; }
+
+  /** @return the API value, or null for {@link #UNKNOWN} */
+  @Override public String getValue() { return value; }
+
+  /**
+   * @param value an API value, such as {@code "sampled"}
+   * @return the matching constant, or {@link #UNKNOWN}
+   */
+  public static AssetHistoryReason fromValue(String value) { return ApiEnum.fromValue(AssetHistoryReason.class, value); }
+}

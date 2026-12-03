@@ -266,6 +266,66 @@ final class TestInputsTest extends TestCase
         }
     }
 
+    public static function defaultQualifiers(): array
+    {
+        return self::cases('defaultQualifiers', static fn (array $case): string => json_encode($case['input'], JSON_THROW_ON_ERROR));
+    }
+
+    /** An instance that leaves out `qualifiers` has none: it signs as the canonical empty list. */
+    #[DataProvider('defaultQualifiers')]
+    public function testAnInstanceWithoutQualifiersSignsAsNone(array $case): void
+    {
+        $code = TestInputs::generateTestTextCode($case['input'], $case['key']);
+        self::assertSame($case['code'], $code);
+        $payload = substr($code, strrpos($code, ' ') + 1, -1);
+        self::assertSame($case['canonical'], json_decode(base64_decode(strtr($payload, '-_', '+/')), true, 512, JSON_THROW_ON_ERROR));
+    }
+
+    public function testCompactSignalsMatchTheFixture(): void
+    {
+        $compact = self::fixture()['compactCodes'];
+        self::assertSame($compact['aliases'], TestInputs::COMPACT_SIGNALS);
+        self::assertSame($compact['length'], TestInputs::COMPACT_CODE_LENGTH);
+    }
+
+    public static function compactCodeCases(): array
+    {
+        $cases = [];
+        foreach (self::fixture()['compactCodes']['codes'] as $case) {
+            $cases["{$case['signal']} {$case['key']}"] = [$case];
+        }
+        return $cases;
+    }
+
+    #[DataProvider('compactCodeCases')]
+    public function testCompactCodeMatchesTheFixture(array $case): void
+    {
+        self::assertSame($case['code'], TestInputs::generateCompactTestCode($case['signal'], $case['key']));
+        // The scenario it stands for is the signal's text scenario.
+        $scenario = $case['signal'] === 'clean' ? TestInputs::PRESETS['clean'] : TestInputs::testInputForSignal($case['signal']);
+        self::assertSame(self::canon($case['input']), self::canon($scenario));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function refusedCompactCalls(): iterable
+    {
+        yield 'unknown signal' => ['gore', str_repeat('a', 32)];
+        yield 'media-only spelling' => ['violence graphic', str_repeat('a', 32)];
+        yield 'uppercase key' => ['harassment', str_repeat('A', 32)];
+        yield 'short key' => ['harassment', str_repeat('a', 31)];
+    }
+
+    #[DataProvider('refusedCompactCalls')]
+    public function testCompactCodesRefuseUnknownSignalsAndInvalidKeys(string $signal, string $key): void
+    {
+        try {
+            TestInputs::generateCompactTestCode($signal, $key);
+            self::fail('the compact code was generated');
+        } catch (InvalidArgumentException $error) {
+            self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, $error->errorCode);
+        }
+    }
+
     #[DataProvider('rejections')]
     public function testRejectedScenarioRaisesInvalidArgument(array $case): void
     {

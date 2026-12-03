@@ -10,7 +10,7 @@ import java.util.Optional;
  */
 public final class AssetModeration extends CalmLensObject {
   private AssetModerationDecision decision;
-  @Required private List<AssetReview> manualReviews;
+  @Required private List<AssetHistoryEntry> history;
   private AssetModerationDecision automatedStatus;
   private DecisionPolicy policy;
   private AssetPendingReview pendingReview;
@@ -28,8 +28,8 @@ public final class AssetModeration extends CalmLensObject {
   /** @return the moderation decision in force, which also decides delivery; empty when the API sends none */
   public Optional<AssetModerationDecision> getDecision() { return Optional.ofNullable(decision); }
 
-  /** @return manualReviews */
-  public List<AssetReview> getManualReviews() { return required(manualReviews, "manualReviews"); }
+  /** @return what happened to the asset's moderation, oldest first: the automated decision, each time it joined the human review queue, every report, every reviewer's decision and content removals */
+  public List<AssetHistoryEntry> getHistory() { return required(history, "history"); }
 
   /** @return the policy's own outcome before any reviewer decision: {@code allowed}, {@code limited}, {@code age-restricted}, {@code blocked} or {@code purged}; null before a decision; empty when the API sends none */
   public Optional<AssetModerationDecision> getAutomatedStatus() { return Optional.ofNullable(automatedStatus); }

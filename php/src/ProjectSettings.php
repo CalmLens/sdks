@@ -8,7 +8,8 @@ use CalmLens\Model\ProjectSettingsResource;
 
 /**
  * The project's settings, with defaults filled in. `update` replaces them: settings left out
- * return to their defaults. Send the `revision` you read to refuse a change made since
+ * return to their defaults. `patch` changes only the settings it names, as a JSON merge patch.
+ * Send the `revision` you read to refuse a change made since
  * (`project-settings/revision-conflict`). The settings share their revision with the metadata fields.
  *
  * @phpstan-import-type RequestOptions from Types
@@ -58,5 +59,42 @@ final class ProjectSettings extends Resource
             $api['settings'] = (object) $api['settings'];
         }
         return $this->model(ProjectSettingsResource::class, $this->session->request('PUT', $this->session->project('settings'), body: (object) $api, options: $request));
+    }
+
+    /**
+     * Changes only the `settings` it names, as a JSON merge patch (RFC 7396), optionally at a
+     * `revision`: a setting left out keeps its value, a nested object such as `humanReview` merges
+     * the same way, and `null` returns a setting to its default (a `remoteUrlRule` needs both its
+     * `mode` and `domains`, so send the whole rule, or `null` to remove it). Switching on AI media search takes
+     * the `searchIndexingBudgetUnits` you agree to spend indexing existing assets.
+     *
+     * @param array{
+     *     revision?: int,
+     *     settings: array{
+     *         retainContent?: ?bool, optOutJurisdictions?: list<'EU'>|null, blockUnmoderatedAssets?: ?bool,
+     *         storeSensitiveMetadata?: ?bool, streamingEnabled?: ?bool,
+     *         aiMediaSearchEnabled?: ?bool,
+     *         remoteUrlRule?: array{mode?: 'allow'|'deny'|null, domains?: list<string>|null}|null,
+     *         humanReview?: array{
+     *             allowedSamplePercent?: int|float|null, restrictedSamplePercent?: int|float|null,
+     *             uncertaintyMarginPercent?: int|float|null, reviewMissingEvidence?: ?bool,
+     *         }|null,
+     *     },
+     *     searchIndexingBudgetUnits?: int|float,
+     * } $params
+     * @param RequestOptions $requestOptions
+     * @return ProjectSettingsResource
+     */
+    public function patch(array $params, array $requestOptions = []): ProjectSettingsResource
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        if (is_array($api['settings'] ?? null)) {
+            $settings = $api['settings'];
+            if (is_array($settings['humanReview'] ?? null)) {
+                $settings['humanReview'] = (object) $settings['humanReview'];
+            }
+            $api['settings'] = (object) $settings;
+        }
+        return $this->model(ProjectSettingsResource::class, $this->session->request('PATCH', $this->session->project('settings'), body: (object) $api, options: $request));
     }
 }

@@ -15,6 +15,7 @@ final class Category
     public const CRIMINAL_ACTIVITY = 'criminal-activity';
     public const PERSONAL_INFORMATION = 'personal-information';
     public const PROFANITY = 'profanity';
+    public const SPAM = 'spam';
 
     private function __construct() {}
 }

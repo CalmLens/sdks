@@ -11,6 +11,6 @@ public final class PolicySettings extends CalmLensObject {
 
   private PolicySettings() {}
 
-  /** @return the settings of every category, by category: {@code sexual}, {@code violence}, {@code self-harm}, {@code harassment}, {@code hate}, {@code criminal-activity}, {@code personal-information} and {@code profanity} */
+  /** @return the settings of every category, by category: {@code sexual}, {@code violence}, {@code self-harm}, {@code harassment}, {@code hate}, {@code criminal-activity}, {@code personal-information}, {@code profanity} and {@code spam} */
   public Map<String, PolicyCategorySettings> getCategorySettings() { return required(categorySettings, "categorySettings"); }
 }

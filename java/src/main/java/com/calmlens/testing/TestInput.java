@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * A test scenario for {@link TestInputs}: the qualifying instances found, and optionally regional
- * delivery actions, categories left unassessed and person and face detection results. A null list
+ * delivery actions, categories left unassessed and person, face and link detection results. A null list
  * or value is left out of the signed scenario; an empty list is sent as an empty list. {@link TestInputs#generateTestTextCode(TestInput,
  * String)} checks the scenario.
  *
@@ -29,7 +29,7 @@ import java.util.List;
  * @param regionalActions delivery actions in up to 7 regions, each listed once, or null
  * @param unassessedCategories categories reported as not evaluated, none with instances, or null
  * @param instances the qualifying instances, at most 128
- * @param detections the person and face detection results to report, or null
+ * @param detections the person, face and link detection results to report, or null
  */
 public record TestInput(List<RegionalAction> regionalActions, List<String> unassessedCategories, List<Instance> instances, Detections detections) {
   /** Copies the lists so the record stays immutable. */
@@ -57,30 +57,50 @@ public record TestInput(List<RegionalAction> regionalActions, List<String> unass
   /**
    * One qualifying instance of a category.
    *
-   * @param category one of the 8 moderation categories, such as {@code harassment}
+   * @param category one of the moderation categories, such as {@code harassment}
    * @param score the confidence from 0 to 1, or null for the default
    * @param action {@code limit}, {@code age-restrict} or {@code block}, or null to let
    *     the project's policy decide; either every instance of a scenario has an action or none does
-   * @param qualifiers unique qualifiers of the category, at most 64; qualifiers the input type sets,
-   *     such as {@code sexual-text}, are added automatically and cannot be listed
+   * @param qualifiers unique qualifiers of the category, at most 64, or null for none; qualifiers
+   *     the input type sets, such as {@code sexual-text}, are added automatically and cannot be listed
+   * @param uncertain whether the instance is borderline: it scores the policy's threshold, so its
+   *     category takes its action and the decision falls inside any human review uncertainty
+   *     margin; an uncertain instance has no {@code score}
    */
-  public record Instance(String category, Double score, String action, List<String> qualifiers) {
+  public record Instance(String category, Double score, String action, List<String> qualifiers, boolean uncertain) {
     /** Copies the list so the record stays immutable. */
     public Instance {
       qualifiers = copy(qualifiers);
     }
 
+    /** @param category the category, with no qualifiers */
+    public Instance(String category) { this(category, null, null, null, false); }
+
     /**
      * @param category the category
-     * @param qualifiers its qualifiers
+     * @param qualifiers its qualifiers, or null for none
      */
-    public Instance(String category, List<String> qualifiers) { this(category, null, null, qualifiers); }
+    public Instance(String category, List<String> qualifiers) { this(category, null, null, qualifiers, false); }
+
+    /**
+     * @param category the category
+     * @param score from 0 to 1, or null
+     * @param action the action, or null
+     * @param qualifiers its qualifiers, or null for none
+     */
+    public Instance(String category, Double score, String action, List<String> qualifiers) { this(category, score, action, qualifiers, false); }
 
     /** @param score from 0 to 1, or null @return a copy with this score */
-    public Instance withScore(Double score) { return new Instance(category, score, action, qualifiers); }
+    public Instance withScore(Double score) { return new Instance(category, score, action, qualifiers, uncertain); }
 
     /** @param action the action, or null @return a copy with this action */
-    public Instance withAction(String action) { return new Instance(category, score, action, qualifiers); }
+    public Instance withAction(String action) { return new Instance(category, score, action, qualifiers, uncertain); }
+
+    /** @param qualifiers the qualifiers, or null for none @return a copy with these qualifiers */
+    public Instance withQualifiers(List<String> qualifiers) { return new Instance(category, score, action, qualifiers, uncertain); }
+
+    /** @param uncertain whether the instance is borderline @return a copy that is, or isn't, uncertain */
+    public Instance withUncertain(boolean uncertain) { return new Instance(category, score, action, qualifiers, uncertain); }
   }
 
   /**
@@ -92,8 +112,8 @@ public record TestInput(List<RegionalAction> regionalActions, List<String> unass
   public record RegionalAction(String region, String action) {}
 
   /**
-   * The person and face detection results a test image or text code reports, as if the features
-   * had run. Test results, such as age ranges, are for testing only; never use them for real
+   * The person, face and link detection results a test image or text code reports, as if the
+   * features had run. Test results, such as age ranges, are for testing only; never use them for real
    * decisions.
    *
    * <pre>{@code
@@ -106,8 +126,32 @@ public record TestInput(List<RegionalAction> regionalActions, List<String> unass
    *     as not evaluated, or null to leave it out
    * @param faces the faces found, {@link DetectionList#unavailable()} to report face detection as
    *     not evaluated, or null to leave it out
+   * @param links {@link Links#FOUND} for a test image whose link detection and OCR find the known
+   *     test links, {@link Links#UNAVAILABLE} to report link detection as not evaluated, or null to
+   *     leave it out
    */
-  public record Detections(DetectionList<Person> people, DetectionList<Face> faces) {}
+  public record Detections(DetectionList<Person> people, DetectionList<Face> faces, Links links) {
+    /**
+     * @param people the people found, or null
+     * @param faces the faces found, or null
+     */
+    public Detections(DetectionList<Person> people, DetectionList<Face> faces) { this(people, faces, null); }
+
+    /** @param links the link detection result, or null @return a copy with this result */
+    public Detections withLinks(Links links) { return new Detections(people, faces, links); }
+  }
+
+  /**
+   * The link detection result a test image reports. With {@link #FOUND}, link detection finds a QR
+   * code holding {@code https://example.com/calmlens-test/qr-code} and, when OCR is on too, a line
+   * of text holding {@code https://example.com/calmlens-test/text}.
+   */
+  public enum Links {
+    /** The known test links are found ({@code true}). */
+    FOUND,
+    /** Link detection is reported as not evaluated ({@code "unavailable"}). */
+    UNAVAILABLE
+  }
 
   /**
    * A detection result: the entries found, at most 32, or unavailable (the feature was not

@@ -71,9 +71,10 @@ import java.util.function.LongSupplier;
  * {@code allowed} ones, serves age-restricted ones only with {@code
  * ViewerClaims.builder().setAgeConfirmed(true).build()} whatever the key, and serves private ones only to an API key
  * with the {@code assets:download} grant (see {@link #createMockApiKey}) or beneath a URL from
- * {@code cdn.signAssetUrl}. The mock signs asset URLs beneath the client's CDN base URL with a
- * readable grant, which its CDN accepts until it expires; the {@code original} resource only in a
- * URL signed for it. It also finds assets by external ID ({@code ext:}) and serves the
+ * {@code cdn.signAssetUrl}. Its CDN accepts the URLs the client signs with its own API key, as the
+ * CDN does: until they expire, while the key may share the asset ({@code assets:share}, which a key
+ * without grants has, see {@link Grant#share()}), and the {@code original} resource only in a URL
+ * signed for it. It also finds assets by external ID ({@code ext:}) and serves the
  * {@code info} resource. {@link #fetchCdn} loads its CDN URLs as a browser would.
  *
  * <p>Queued responses take precedence, in order: {@link #enqueue(int, Object)}, {@link
@@ -292,6 +293,9 @@ public final class MockCalmLensServerClient implements AutoCloseable {
 
     /** @return {@code assets:download} for the whole project */
     public static Grant download() { return new Grant(List.of("assets:download"), null, true); }
+
+    /** @return {@code assets:share} for the whole project: the key may sign asset URLs */
+    public static Grant share() { return new Grant(List.of("assets:share"), null, true); }
   }
 
   /**
@@ -374,6 +378,24 @@ public final class MockCalmLensServerClient implements AutoCloseable {
   }
 
   /**
+   * Signs an asset URL like {@code client.cdn().signAssetUrl}, with the same validation, at a fixed
+   * time, so a test can compare exact URLs.
+   *
+   * @param apiKey the API key that signs it
+   * @param cdnBaseUrl the CDN base URL, such as {@code https://cdn.calmlens.com/v1}
+   * @param projectId the project the URL is for unless {@code options} names another
+   * @param options the asset, lifetime, resource and the location beneath the grant
+   * @param now the signing time, in milliseconds since the Unix epoch
+   * @return the signed URL and its expiry
+   */
+  public static SignedAssetUrl signAssetUrl(String apiKey, String cdnBaseUrl, String projectId, CdnSignAssetUrlParams options, long now) {
+    if (apiKey == null || apiKey.isEmpty()) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "An API key is required");
+    CalmLensServerClient signer = CalmLensServerClient.builder().apiKey(apiKey).projectId(projectId).cdnBaseUrl(cdnBaseUrl).build();
+    ClientAccess.Holder.get().setClock(signer, () -> now);
+    return signer.cdn().signAssetUrl(options);
+  }
+
+  /**
    * Replaces the grants of the mock's API key, as editing the key in the portal would: later
    * requests, such as {@code cdn.serve}, use them. The key itself stays the same, so the
    * idempotency keys it used still replay.
@@ -388,6 +410,12 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * your key's own ID.
    */
   public static final String MOCK_API_KEY_ID = "key_mock0000000000000000";
+  /**
+   * How decision and review events name the mock API key as the reviewer ({@code reviewer-name}),
+   * as CalmLens names a key without a name. Mock keys have none, so its history actor's {@code
+   * name} is null.
+   */
+  public static final String MOCK_API_KEY_REVIEWER_NAME = "An API key";
 
   /**
    * Which requests {@link #failNextRequest(String, FailureOptions)} and {@link
@@ -635,7 +663,9 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     client = ClientAccess.Holder.get().build(builder, this::send, delay -> skippedNanos.addAndGet(delay.toNanos()),
         () -> System.nanoTime() + skippedNanos.get(), 0, true);
     projectId = client.getProjectId();
-    api = new MockApi(projectId, client.getBaseUrl(), client.getCdnBaseUrl(), Objects.requireNonNull(options, "options").copy());
+    api = new MockApi(projectId, client.getBaseUrl(), client.getCdnBaseUrl(), Objects.requireNonNull(options, "options").copy(),
+        ClientAccess.Holder.get().apiKey(client));
+    ClientAccess.Holder.get().setClock(client, api::now);
   }
 
   private static Map<String, List<String>> headers(Object... pairs) {
@@ -762,8 +792,68 @@ public final class MockCalmLensServerClient implements AutoCloseable {
   }
 
   /**
+   * What a browser sends when it uploads through an upload preset: the file and, as the page sends
+   * them, the upload token your server signed ({@code uploadTokens().sign}) and the page's origin.
+   *
+   * @param name the file's name
+   * @param content the file's bytes
+   * @param contentType the file's content type, such as {@code image/png}
+   * @param token the upload token, or null for a preset anyone may upload through
+   * @param origin the page's origin, such as {@code https://app.example.com}, or null
+   */
+  public record BrowserUpload(String name, byte[] content, String contentType, @org.jspecify.annotations.Nullable String token,
+      @org.jspecify.annotations.Nullable String origin) {
+    /**
+     * @param name the file's name
+     * @param content the file's bytes
+     * @param contentType the file's content type
+     * @return an upload without a token or origin
+     */
+    public static BrowserUpload of(String name, byte[] content, String contentType) {
+      return new BrowserUpload(name, content, contentType, null, null);
+    }
+
+    /** @param value the upload token @return this upload with it */
+    public BrowserUpload withToken(@org.jspecify.annotations.Nullable String value) { return new BrowserUpload(name, content, contentType, value, origin); }
+
+    /** @param value the page's origin @return this upload with it */
+    public BrowserUpload withOrigin(@org.jspecify.annotations.Nullable String value) { return new BrowserUpload(name, content, contentType, token, value); }
+
+    @Override public String toString() { return "BrowserUpload[name=" + name + ", contentType=" + contentType + ", origin=" + origin + "]"; }
+  }
+
+  /**
+   * Simulates a browser uploading through an upload preset, as CalmLens receives it at {@code POST
+   * /upload-presets/:id/assets}: the preset (made with {@code uploadPresets().ensure}) must be on and
+   * allow the page's origin, its upload token must be one this client's API key signed for the
+   * preset and still good, and a preset that needs a token refuses an upload without one. Each token
+   * uploads one asset, under the external ID it was signed for. The asset then goes through the
+   * preset (its folder, visibility, content types, size and processing options) and is processed
+   * like any upload, with its {@code asset.uploaded} event. It isn't one of {@link #requests()}.
+   *
+   * @param uploadPresetId the preset's ID
+   * @param upload the file, token and origin
+   * @return the stored asset, as your server sees it
+   * @throws ApiException the API's code for a refused upload, such as {@link
+   *     ErrorCodes#UPLOAD_PRESET_TOKEN_REQUIRED}, {@link ErrorCodes#UPLOAD_TOKEN_INVALID}, {@link
+   *     ErrorCodes#UPLOAD_TOKEN_EXPIRED}, {@link ErrorCodes#UPLOAD_TOKEN_USED} or {@link
+   *     ErrorCodes#UPLOAD_PRESET_ORIGIN_NOT_ALLOWED}
+   */
+  public synchronized Asset receiveBrowserUpload(String uploadPresetId, BrowserUpload upload) {
+    Objects.requireNonNull(uploadPresetId, "uploadPresetId");
+    Objects.requireNonNull(upload, "upload");
+    try {
+      JsonObject asset = api.presetUpload(uploadPresetId, upload.token(), upload.origin(), upload.name(), upload.content().clone(), upload.contentType());
+      return Json.GSON.fromJson(api.publish(asset), Asset.class);
+    } catch (MockApi.Failure refused) {
+      Transport.Response response = MockApi.error(refused);
+      throw CalmLensException.of(refused.code, refused.getMessage(), refused.details, refused.status, response.headers(), null, null, null);
+    }
+  }
+
+  /**
    * Gives an asset a reviewer's decision ({@code allowed}, {@code limited}, {@code
-   * age-restricted}, {@code blocked} or {@code purged}): it records a manual review and adds the
+   * age-restricted}, {@code blocked} or {@code purged}): it records a {@code decided} history entry and adds the
    * matching {@code asset.<status>} event with the event catalog's severity
    * ({@code low} for {@code allowed} and {@code limited}, {@code high} otherwise) and a {@code
    * user} actor. {@code purged} removes the content with reason {@code requested}, adding an
@@ -784,18 +874,28 @@ public final class MockCalmLensServerClient implements AutoCloseable {
       throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "decision must be allowed, limited, age-restricted, blocked or purged");
     JsonObject asset = stored(assetId);
     long now = api.now();
+    String previous = MockApi.str(asset.getAsJsonObject("classification").getAsJsonObject("moderation"), "decision");
+    boolean removes = outcome == Outcome.PURGED && !"removed".equals(MockApi.str(asset.getAsJsonObject("content"), "status"));
+    String reviewId = api.waitingReviewId(asset);
     api.applyOutcome(asset, outcome, "requested", now, null);
     // Like the API: the human review queue's decision settles its review.
     asset.getAsJsonObject("classification").getAsJsonObject("moderation").add("pendingReview", JsonNull.INSTANCE);
-    JsonObject review = new JsonObject();
-    review.addProperty("id", api.createId("rev"));
+    api.settleReview(asset);
+    // A reviewer in the queue decides, recorded in the asset's history.
+    JsonObject review = MockApi.historyEntry("decided", now, MockApi.USER_ACTOR);
     review.addProperty("decision", outcome.value());
-    review.add("note", null);
-    // The review is the mock API key's.
-    review.add("decidedBy", MockApi.mockApiKeyDecider());
-    review.addProperty("reviewedAt", now);
+    review.add("previousDecision", previous == null ? JsonNull.INSTANCE : new com.google.gson.JsonPrimitive(previous));
     review.addProperty("applied", true);
-    asset.getAsJsonObject("classification").getAsJsonObject("moderation").getAsJsonArray("manualReviews").add(review);
+    review.add("note", JsonNull.INSTANCE);
+    review.add("categories", new com.google.gson.JsonArray());
+    review.add("reviewId", reviewId == null ? JsonNull.INSTANCE : new com.google.gson.JsonPrimitive(reviewId));
+    review.add("appealId", JsonNull.INSTANCE);
+    MockApi.addHistory(asset, review);
+    if (removes) {
+      JsonObject removed = MockApi.historyEntry("content-removed", now, MockApi.USER_ACTOR);
+      removed.addProperty("reason", "policy");
+      MockApi.addHistory(asset, removed);
+    }
     String name = MockApi.str(asset, "name"), type = MockApi.str(asset, "type");
     if (outcome == Outcome.PURGED)
       api.recordEvent("asset.content-removed", "low", MockApi.USER_ACTOR, asset, List.of(EventFact.of("asset-name", name, "https://calmlens.com/go/asset/" + assetId), EventFact.of("asset-type", type, null)));
@@ -810,7 +910,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * Finishes processing a pending asset as the moderation pipeline would, asking {@link
    * Options#moderate} for the decision with trigger {@link Trigger#COMPLETE}. It records the
    * pipeline's events ({@code asset.classified} and the automated {@code asset.<status>}, or
-   * {@code asset.failed}) and no manual review.
+   * {@code asset.failed}) and no reviewer decision.
    *
    * @param assetId a stored asset whose classification is {@code processing}
    * @return the asset
@@ -943,7 +1043,11 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     synchronized (this) {
       recorded.status = response.status();
     }
-    return response;
+    // A long-poll for a decision the mock hasn't made answers when its wait is over: the mock's
+    // clock skips the wait instead of sleeping through it.
+    byte[] body = response.body().readAllBytes();
+    skippedNanos.addAndGet(MockApi.heldFor(recorded.request, response, body).toNanos());
+    return new Transport.Response(response.status(), response.headers(), body);
   }
 
   private Transport.Response answer(Request captured) throws IOException, InterruptedException {

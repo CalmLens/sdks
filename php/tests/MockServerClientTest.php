@@ -9,8 +9,10 @@ use CalmLens\Model\Asset;
 use CalmLens\Model\Event;
 use CalmLens\Model\EventCollection;
 use CalmLens\Model\EventResource;
-use CalmLens\Model\ManualReview;
+use CalmLens\Model\AssetHistoryEntry;
 use CalmLens\SdkErrorCodes;
+use CalmLens\ServerClient;
+use CalmLens\Webhooks;
 use CalmLens\Testing\MockDecision;
 use CalmLens\Testing\MockModerationInput;
 use CalmLens\Testing\MockServerClient;
@@ -82,25 +84,29 @@ final class MockServerClientTest extends TestCase
     }
 
     /** A grant serves until its expiry, then the CDN refuses it; a held asset can't be signed. */
-    public function testSignedAssetUrlExpiresAndHeldAssetsAreNotSigned(): void
+    public function testSignedAssetUrlsExpireByTheMocksClockAndNeedTheKeyThatSignedThem(): void
     {
         $now = 1000;
         $mock = new MockServerClient(now: function () use (&$now): int { return $now; });
         $asset = $mock->decide(self::image($mock, 'private')['id'], 'allowed');
         $signed = $mock->client()->cdn->signAssetUrl(['assetId' => $asset['id'], 'expiresIn' => 60, 'resource' => 'original']);
         self::assertSame(61000, $signed['expiresAt']);
+        // Signing sends nothing: the only request is the upload.
+        self::assertSame(['/projects/project-1/assets'], array_map(fn ($request) => $request->path, $mock->requests()));
         $now = $signed['expiresAt'] - 1;
         self::assertSame('png-bytes', (string) $mock->fetchCdn($signed['url'])->getBody());
         $now = $signed['expiresAt'];
         $expired = $mock->fetchCdn($signed['url']);
         self::assertSame([403, ErrorCodes::SIGNED_URL_EXPIRED], [$expired->getStatusCode(), json_decode((string) $expired->getBody(), true)['code']]);
-        $mock->assets[$asset['id']]['content']['safetyHold'] = ['reason' => 'csam-suspected'];
-        try {
-            $mock->client()->cdn->signAssetUrl(['assetId' => $asset['id']]);
-            self::fail('Signed a held asset');
-        } catch (CalmLensException $error) {
-            self::assertSame(ErrorCodes::ASSET_HELD, $error->errorCode);
-        }
+        $now = 1000;
+        // A grant another key signed, or one whose key may no longer share the asset, is refused.
+        $other = MockServerClient::signAssetUrl('another-key', strstr($signed['url'], '/assets/', true), $asset['projectId'],
+            ['assetId' => $asset['id'], 'resource' => 'original'], $now);
+        $refused = $mock->fetchCdn($other['url']);
+        self::assertSame([403, ErrorCodes::SIGNED_URL_INVALID], [$refused->getStatusCode(), json_decode((string) $refused->getBody(), true)['code']]);
+        $mock->setApiKeyGrants([['actions' => ['assets:download'], 'folderId' => null, 'includeSubfolders' => true]]);
+        $unshared = $mock->fetchCdn($signed['url']);
+        self::assertSame([403, ErrorCodes::SIGNED_URL_INVALID], [$unshared->getStatusCode(), json_decode((string) $unshared->getBody(), true)['code']]);
     }
 
     /** Only a URL signed for the original serves it, and each URL ends in its resource. */
@@ -500,22 +506,22 @@ final class MockServerClientTest extends TestCase
         self::assertSame(['landing'], $client->assets->retrieve(['assetId' => $site['id']])['tags']);
     }
 
-    public function testReviewsRecordTheDecidingApiKeyWithoutPersonalData(): void
+    public function testDecisionsAreRecordedInTheHistoryUnderTheMockApiKey(): void
     {
         $mock = new MockServerClient();
         $client = $mock->client();
         $asset = $client->assets->classify(['name' => 'photo.png', 'content' => ['data' => 'png-bytes', 'type' => 'image/png']]);
-        $client->assets->decide(['assetId' => $asset['id'], 'decision' => 'blocked', 'note' => '  Spam  ']);
-        $reviews = $mock->decide($asset['id'], 'limited')['classification']['moderation']['manualReviews'];
-        foreach ($reviews as $review) {
-            self::assertMatchesRegularExpression('/^rev_/', $review['id']);
-            self::assertIsInt($review['reviewedAt']);
-        }
-        // Through the API and the test hook alike, the review is the mock API key's.
-        $apiKey = ['type' => 'api-key', 'id' => MockServerClient::API_KEY_ID];
-        self::assertSame([['decision' => 'blocked', 'note' => 'Spam', 'decidedBy' => $apiKey, 'applied' => true],
-            ['decision' => 'limited', 'note' => null, 'decidedBy' => $apiKey, 'applied' => true]],
-            array_map(fn (ManualReview $review) => array_diff_key($review->toArray(), ['id' => true, 'reviewedAt' => true]), $reviews));
+        $client->assets->decide(['assetId' => $asset['id'], 'decision' => 'blocked', 'note' => '  Spam  ', 'categories' => ['spam']]);
+        $decided = array_values(array_filter($mock->decide($asset['id'], 'limited')['classification']['moderation']['history'],
+            fn (AssetHistoryEntry $entry) => $entry['type'] === AssetHistoryEntry::TYPE_DECIDED));
+        // The API decision is the mock API key's; the queue hook stands for a person in the portal.
+        self::assertSame([
+            ['actor' => ['type' => 'api-key', 'id' => MockServerClient::API_KEY_ID, 'name' => null],
+                'decision' => 'blocked', 'previousDecision' => 'allowed', 'applied' => true, 'note' => 'Spam', 'categories' => ['spam']],
+            ['actor' => ['type' => 'user', 'id' => null, 'name' => null],
+                'decision' => 'limited', 'previousDecision' => 'blocked', 'applied' => true, 'note' => null, 'categories' => []],
+        ], array_map(fn (AssetHistoryEntry $entry) => array_intersect_key($entry->toArray(),
+            array_flip(['actor', 'decision', 'previousDecision', 'applied', 'note', 'categories'])), $decided));
     }
 
     public function testAssetsLeaveOutTheProcessingOptionsTheyWereUploadedWith(): void
@@ -643,16 +649,34 @@ final class MockServerClientTest extends TestCase
         $mock = new MockServerClient();
         $client = $mock->client();
         $post = fn (string $text): string => $client->text->classify(['text' => $text])->id;
-        $image = self::image($mock)->id;
-        [$older, $newer] = [$post(str_repeat('a', 1500)), $post(str_repeat('é', 400))];
-        $long = $post(str_repeat('b', 2500));
         $reply = fn (array $ids) => array_map(fn ($item) => $item->assetId,
             $client->text->classify(['text' => 'Same to you', 'context' => ['items' => array_map(fn ($id) => ['assetId' => $id], $ids)]])->context->items);
-        // Characters are code points: 1,500 and 400 fit in 2,000, though the newer post's UTF-8 bytes would not.
-        self::assertSame([$older, $newer], $reply([$older, $newer]));
-        self::assertSame([$long], $reply([$older, $long]));
-        // A post is read to 2,000 characters, which leaves room for one without text.
-        self::assertSame([$image, $long], $reply([$image, $long]));
+        // A post is read to 2,000 characters (code points, not UTF-8 bytes), and 8,000 fit: the newest four of five.
+        $long = [$post(str_repeat('a', 2500)), $post(str_repeat('é', 2000)), $post(str_repeat('b', 2000)), $post(str_repeat('c', 2000)), $post(str_repeat('d', 2000))];
+        self::assertSame(array_slice($long, 1), $reply($long));
+        // At most the ten newest posts count, whatever their length.
+        $short = array_map(fn (int $n) => $post("post $n"), range(1, 11));
+        self::assertSame(array_slice($short, 1), $reply($short));
+    }
+
+    public function testTheMockListsMissingContextAndRefusesUnretainedPosts(): void
+    {
+        $client = (new MockServerClient())->client();
+        $kept = $client->text->classify(['text' => 'hello'])->id;
+        $unknown = 'asset_00000000000000000000';
+        $reply = fn (array $ids) => $client->text->classify(['text' => 'Same to you',
+            'context' => ['items' => array_map(fn ($id) => ['assetId' => $id], $ids)]])->context;
+        $context = $reply([$unknown, $kept]);
+        self::assertSame([[$kept], [$unknown]], [array_column($context->toArray()['items'], 'assetId'), array_column($context->toArray()['missingItems'], 'assetId')]);
+        self::assertArrayNotHasKey('missingItems', $reply([$kept])->toArray());
+        $unretained = $client->assets->create(['name' => 'old.txt', 'content' => ['data' => 'bye', 'type' => 'text/plain'],
+            'processingOptions' => ['retainContent' => false]])->id;
+        try {
+            $reply([$kept, $unretained]);
+            self::fail('Used a post whose content is not kept');
+        } catch (CalmLensException $error) {
+            self::assertSame([ErrorCodes::CONTEXT_CONTENT_NOT_RETAINED, ['assetId' => $unretained]], [$error->errorCode, $error->details]);
+        }
     }
 
     /** The SDK refuses these types itself, so each is sent past it, straight to the mock, as another client could. */
@@ -958,5 +982,196 @@ final class MockServerClientTest extends TestCase
         self::assertSame([], $mock->client()->folders->list()['items']);
         self::assertSame(0, $mock->pending());
     }
-}
 
+    public function testAFailedWriteNamesItsIdempotencyKeyAndAnUploadItsExternalId(): void
+    {
+        $mock = (new MockServerClient())->failRequests('timeout');
+        $client = $mock->client();
+        $upload = self::error(fn () => $client->assets->create(['name' => 'a.txt', 'externalId' => 'post-1',
+            'content' => ['data' => 'hi', 'type' => 'text/plain']], ['idempotencyKey' => 'upload-1']));
+        self::assertSame([SdkErrorCodes::TIMEOUT, 'upload-1', 'post-1'], [$upload->errorCode, $upload->idempotencyKey(), $upload->externalId()]);
+        // The key the client generated is named too: the one the request carried.
+        $text = self::error(fn () => $client->text->classify(['text' => 'hello']));
+        $requests = $mock->requests();
+        $sent = end($requests)->request->getHeaderLine('Idempotency-Key');
+        self::assertNotSame('', $sent);
+        self::assertSame([$sent, null], [$text->idempotencyKey(), $text->externalId()]);
+        // A read sends no key.
+        self::assertNull(self::error(fn () => $client->folders->list())->idempotencyKey());
+    }
+
+    /** D20: a text without a name is named after its external ID, else `text`. */
+    public function testATextIsNamedAfterItsExternalId(): void
+    {
+        $client = (new MockServerClient())->client();
+        self::assertSame(['posts/42', 'text', 'mine'], [
+            $client->text->classify(['text' => 'hi', 'externalId' => 'posts/42'])->name,
+            $client->text->classify(['text' => 'hi'])->name,
+            $client->text->classify(['text' => 'hi', 'externalId' => 'posts/43', 'name' => 'mine'])->name,
+        ]);
+    }
+
+    public function testTheEventsFeedStartsAtATime(): void
+    {
+        $now = 1000;
+        $mock = new MockServerClient(now: function () use (&$now): int { return $now; });
+        $client = $mock->client();
+        $first = $client->assets->create(['name' => 'first.txt', 'content' => ['plainText' => 'First']]);
+        $now = 5000;
+        $second = $client->assets->create(['name' => 'second.txt', 'content' => ['plainText' => 'Second']]);
+        $third = $client->assets->create(['name' => 'third.txt', 'content' => ['plainText' => 'Third']]);
+        $page = $client->events->list(['since' => 5000, 'pageSize' => 1]);
+        self::assertSame(['5000', '1'], [$mock->requests()[array_key_last($mock->requests())]->query['since'], $mock->requests()[array_key_last($mock->requests())]->query['pageSize']]);
+        $events = iterator_to_array($page->autoPagingIterator(), false);
+        self::assertSame([$second['id'], $third['id']], array_map(fn ($event) => $event->resource->id, $events));
+        // Later pages follow the cursor alone.
+        self::assertArrayNotHasKey('since', $mock->requests()[array_key_last($mock->requests())]->query);
+        self::assertSame($first['id'], $client->events->list(['since' => 0])['items'][0]->resource->id);
+        $both = self::error(fn () => $client->events->list(['since' => 0, 'cursor' => $page['nextCursor']]));
+        self::assertSame([ErrorCodes::INVALID_REQUEST, 'since'], [$both->errorCode, $both->details['issues'][0]['path']]);
+    }
+
+    public function testPatchingSettingsChangesOnlyWhatItNames(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $before = $client->projectSettings->get()->toArray();
+        $patched = $client->projectSettings->patch(['settings' => ['streamingEnabled' => !$before['settings']['streamingEnabled'],
+            'humanReview' => ['uncertaintyMarginPercent' => 7]]])->toArray();
+        $sent = $mock->requests()[array_key_last($mock->requests())];
+        self::assertSame(['PATCH', ['settings' => ['streamingEnabled' => !$before['settings']['streamingEnabled'], 'humanReview' => ['uncertaintyMarginPercent' => 7]]]],
+            [$sent->method, $sent->body()]);
+        $expected = $before['settings'];
+        $expected['streamingEnabled'] = !$before['settings']['streamingEnabled'];
+        $expected['humanReview']['uncertaintyMarginPercent'] = 7;
+        self::assertEquals($expected, $patched['settings']);
+        // Null returns a setting to its default.
+        self::assertSame($before['settings']['streamingEnabled'],
+            $client->projectSettings->patch(['settings' => ['streamingEnabled' => null]])->toArray()['settings']['streamingEnabled']);
+    }
+
+    public function testUpdatingAPolicyMergesItsSettings(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $policy = $client->policies->create(['name' => 'Chat', 'presetId' => 'general-community']);
+        $before = $policy->toArray()['settings']['categorySettings'];
+        self::assertSame('allow', $before['profanity']['action']);
+        $updated = $client->policies->update(['policyId' => $policy['id'], 'revision' => $policy['revision'],
+            'settings' => ['categorySettings' => ['profanity' => ['action' => 'block']]]])->toArray()['settings']['categorySettings'];
+        self::assertSame(['categorySettings' => ['profanity' => ['action' => 'block']]], $mock->requests()[array_key_last($mock->requests())]->body()['settings']);
+        $expected = $before;
+        $expected['profanity']['action'] = 'block';
+        self::assertSame($expected, $updated);
+    }
+
+    public function testReportsAndDecisionsAreRecordedInTheAssetsHistory(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $asset = $mock->completeProcessing($client->assets->create(['name' => 'photo.png', 'content' => ['data' => 'png-bytes', 'type' => 'image/png']])['id'], 'allowed');
+        $start = $client->events->list()['nextCursor'];
+        $first = $client->assets->requestReview(['assetId' => $asset['id'], 'note' => 'rude', 'reporterId' => ' member-881 ']);
+        $second = $client->assets->requestReview(['assetId' => $asset['id'], 'note' => 'again']);
+        // A report joining the waiting review answers with that review and its own note.
+        self::assertSame([$first['id'], 'again'], [$second['id'], $second['note']]);
+        self::assertSame(ErrorCodes::INVALID_REQUEST, self::code(fn () => $client->assets->requestReview(['assetId' => $asset['id'], 'reporterId' => str_repeat('x', 257)])));
+        $decided = $client->assets->decide(['assetId' => $asset['id'], 'decision' => 'blocked', 'note' => 'slur', 'categories' => ['hate']]);
+        $history = array_map(fn ($entry) => $entry->toArray(), $decided['classification']['moderation']['history']);
+        self::assertSame(['moderated', 'reported', 'review-requested', 'reported', 'decided'], array_column($history, 'type'));
+        self::assertSame(['member-881', null], [$history[1]['reporterId'], $history[3]['reporterId']]);
+        self::assertSame(['reported', $first['id']], [$history[2]['reason'], $history[3]['reviewId']]);
+        self::assertSame(['blocked', 'allowed', true, 'slur', ['hate'], $first['id'], 'api-key'],
+            [$history[4]['decision'], $history[4]['previousDecision'], $history[4]['applied'], $history[4]['note'], $history[4]['categories'],
+                $history[4]['reviewId'], $history[4]['actor']['type']]);
+        self::assertNull($decided['classification']['moderation']['pendingReview']);
+        $events = $client->events->list(['cursor' => $start])['items'];
+        self::assertSame(['asset.reported', 'asset.review-requested', 'asset.reported', 'asset.blocked', 'asset.review-completed'],
+            array_map(fn ($event) => $event->type, $events));
+        self::assertSame(['member-881', $first['id']], [Webhooks::eventFact($events[0], 'reporter-id'), Webhooks::eventFact($events[2], 'review-id')]);
+        self::assertSame([['hate'], MockServerClient::API_KEY_REVIEWER_NAME], [Webhooks::eventFact($events[3], 'reviewer-categories'), Webhooks::eventFact($events[3], 'reviewer-name')]);
+        self::assertTrue(Webhooks::eventFact($events[4], 'applied-to-asset'));
+        // Categories must be the API's, and allowing keeps none.
+        self::assertSame(ErrorCodes::INVALID_REQUEST, self::code(fn () => $client->assets->decide(['assetId' => $asset['id'], 'decision' => 'limited', 'categories' => ['made-up']])));
+    }
+
+    public function testConfirmingTheDecisionAReviewWaitsOnIsRecordedWithoutChangingIt(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $asset = $mock->completeProcessing($client->assets->create(['name' => 'photo.png', 'content' => ['data' => 'png-bytes', 'type' => 'image/png']])['id'], 'allowed');
+        $review = $client->assets->requestReview(['assetId' => $asset['id']]);
+        $start = $client->events->list()['nextCursor'];
+        $confirmed = $client->assets->decide(['assetId' => $asset['id'], 'decision' => 'allowed', 'note' => 'fine', 'categories' => ['hate']]);
+        $decision = $confirmed['classification']['moderation']['history'][3]->toArray();
+        self::assertSame(['decided', 'allowed', 'allowed', false, [], $review['id']],
+            [$decision['type'], $decision['decision'], $decision['previousDecision'], $decision['applied'], $decision['categories'], $decision['reviewId']]);
+        self::assertSame(['allowed', null], [$confirmed['classification']['moderation']['decision'], $confirmed['classification']['moderation']['pendingReview']]);
+        $events = $client->events->list(['cursor' => $start])['items'];
+        self::assertSame(['asset.review-completed'], array_map(fn ($event) => $event->type, $events));
+        self::assertFalse(Webhooks::eventFact($events[0], 'applied-to-asset'));
+        // Without a waiting review the same decision changes nothing and is refused.
+        self::assertSame(ErrorCodes::ASSET_DECISION_UNCHANGED, self::code(fn () => $client->assets->decide(['assetId' => $asset['id'], 'decision' => 'allowed', 'note' => 'fine'])));
+    }
+
+    public function testRemovingContentIsRecordedInTheAssetsHistory(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $asset = $mock->completeProcessing($client->assets->create(['name' => 'photo.png', 'content' => ['data' => 'png-bytes', 'type' => 'image/png']])['id'], 'allowed');
+        $removed = $client->assets->removeContent(['assetId' => $asset['id']]);
+        $entry = end($removed->toArray()['classification']['moderation']['history']);
+        self::assertSame(['content-removed', 'requested', 'api-key'], [$entry['type'], $entry['reason'], $entry['actor']['type']]);
+        // A purge removes the content by policy.
+        $other = $mock->completeProcessing($client->assets->create(['name' => 'b.png', 'content' => ['data' => 'png-bytes', 'type' => 'image/png']])['id'], 'allowed');
+        $purged = $client->assets->decide(['assetId' => $other['id'], 'decision' => 'purged', 'note' => 'illegal', 'confirmPurge' => true])->toArray()['classification']['moderation']['history'];
+        self::assertSame([['decided', null], ['content-removed', 'policy']], array_map(fn ($entry) => [$entry['type'], $entry['reason'] ?? null], array_slice($purged, -2)));
+    }
+    /** Fix 19: a browser's upload through a token preset arrives like CalmLens receives it, with the token's rules. */
+    public function testABrowserUploadThroughAPresetArrivesWithItsTokensRules(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $folder = $client->folders->create(['name' => 'Avatars']);
+        $preset = $client->uploadPresets->ensure(['uploadPresets' => [['key' => 'avatars', 'name' => 'Avatars',
+            'folderId' => $folder['id'], 'allowedOrigins' => ['https://app.example']]]])['uploadPresets'][0];
+        $token = $client->uploadTokens->sign(['uploadPresetId' => $preset['id'], 'externalId' => 'avatar-1'])['token'];
+        $photo = ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png', 'origin' => 'https://app.example'];
+        $sent = count($mock->requests());
+        $start = $client->events->list()['nextCursor'];
+        $asset = $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $token]);
+        self::assertSame([$preset['id'], 'avatar-1', $folder['id']], [$asset['uploadPresetId'], $asset['externalId'], $asset['folderId']]);
+        // The server sees it like any upload: stored, with its event, and not one of the client's requests.
+        self::assertSame($sent + 1, count($mock->requests()));
+        self::assertSame($asset['id'], $client->assets->retrieveByExternalId(['externalId' => 'avatar-1'])['id']);
+        $uploaded = $client->events->list(['cursor' => $start])['items'][0];
+        self::assertSame(['asset.uploaded', $asset['id']], [$uploaded->type, $uploaded->resource->id]);
+        // Each token uploads one asset, a token preset needs one, and only allowed pages may upload.
+        self::assertSame(ErrorCodes::UPLOAD_TOKEN_USED, self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $token])));
+        self::assertSame(ErrorCodes::UPLOAD_PRESET_TOKEN_REQUIRED, self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo)));
+        $fresh = $client->uploadTokens->sign(['uploadPresetId' => $preset['id']])['token'];
+        self::assertSame(ErrorCodes::UPLOAD_PRESET_ORIGIN_NOT_ALLOWED,
+            self::code(fn () => $mock->receiveBrowserUpload($preset['id'], ['token' => $fresh, 'origin' => 'https://other.example'] + $photo)));
+        // A token another key signed, or signed for another preset, is invalid; an expired one is expired.
+        $foreign = (new ServerClient('another-key', 'project-1'))->uploadTokens->sign(['uploadPresetId' => $preset['id']])['token'];
+        self::assertSame(ErrorCodes::UPLOAD_TOKEN_INVALID, self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $foreign])));
+        $expired = MockServerClient::signUploadToken('mock-key', ['uploadPresetId' => $preset['id'], 'expiresIn' => 1],
+            (int) floor(microtime(true) * 1000) - 2000, 'nonce-expired')['token'];
+        self::assertSame(ErrorCodes::UPLOAD_TOKEN_EXPIRED, self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $expired])));
+        // A refused upload leaves its token unused.
+        self::assertSame(ErrorCodes::UNSUPPORTED_UPLOAD_TYPE, self::code(fn () => $mock->receiveBrowserUpload($preset['id'],
+            ['name' => 'x.exe', 'type' => 'application/x-msdownload', 'token' => $fresh] + $photo)));
+        self::assertNull($mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $fresh])['externalId']);
+    }
+
+    /** A preset anyone may upload through takes a browser upload without a token. */
+    public function testABrowserUploadNeedsNoTokenWhenAnyoneMayUpload(): void
+    {
+        $mock = new MockServerClient();
+        $preset = $mock->client()->uploadPresets->ensure(['uploadPresets' => [['key' => 'open', 'name' => 'Open', 'access' => 'anyone',
+            'dailyUploadLimit' => 100]]])['uploadPresets'][0];
+        self::assertSame($preset['id'], $mock->receiveBrowserUpload($preset['id'], ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png'])['uploadPresetId']);
+        self::assertSame(ErrorCodes::UPLOAD_PRESET_NOT_FOUND, self::code(fn () => $mock->receiveBrowserUpload('preset_00000000000000000000',
+            ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png'])));
+    }
+}

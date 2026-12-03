@@ -31,10 +31,13 @@ final class Events extends Resource
      * is now. `excludedTypes` lists the event types the feed never includes, because the API key
      * lacks the permission to see them. `types` (a list of event types, such as `asset.blocked`)
      * and `assetId` narrow the feed to those types or one asset's events; a cursor belongs to the
-     * filters it was issued with, so pass the same ones with each `cursor`.
+     * filters it was issued with, so pass the same ones with each `cursor`. `since` (Unix
+     * milliseconds, 0 or more) starts the feed at a time instead: the first page holds the events
+     * from then on, and later pages follow its `nextCursor` alone. Send it without `cursor`; the API
+     * refuses both (`validation/invalid-request`).
      *
      * @param array{
-     *     cursor?: string, pageSize?: int, types?: list<EventType>, assetId?: string,
+     *     cursor?: string, since?: int, pageSize?: int, types?: list<EventType>, assetId?: string,
      * } $params
      * @param RequestOptions $requestOptions
      * @return EventCollection
@@ -55,14 +58,16 @@ final class Events extends Resource
             // The API takes the types as one comma-separated value.
             $api['types'] = $types === [] ? null : implode(',', $types);
         }
-        return $this->collection(EventCollection::class, null, $this->session->request('GET', $this->session->project('events'), query: $api, options: $request), fn (array $next) => $this->list($next, $requestOptions), $params);
+        // Later pages follow the cursor alone: it already starts after `since`.
+        return $this->collection(EventCollection::class, null, $this->session->request('GET', $this->session->project('events'), query: $api, options: $request),
+            fn (array $next) => $this->list(array_diff_key($next, ['since' => true]), $requestOptions), $params);
     }
 
     /**
      * Yields every event from `cursor` until `hasMore` is false. To work page by page, such as to save
      * each page's `nextCursor` and resume from it, iterate `list()->autoPagingPages()`.
      *
-     * @param array{cursor?: string, pageSize?: int, types?: list<EventType>, assetId?: string} $params
+     * @param array{cursor?: string, since?: int, pageSize?: int, types?: list<EventType>, assetId?: string} $params
      * @param RequestOptions $requestOptions
      * @return \Generator<int, Event>
      */

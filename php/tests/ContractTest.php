@@ -940,6 +940,8 @@ final class ContractTest extends TestCase
             'waitForDecisionFirstIntervalMs' => Assets::DECISION_FIRST_INTERVAL * 1000,
             'waitForDecisionIntervalFactor' => Assets::DECISION_INTERVAL_FACTOR,
             'waitForDecisionMaxIntervalMs' => Assets::DECISION_MAX_INTERVAL * 1000,
+            'waitForDecisionWaitTimeoutSeconds' => Assets::DECISION_WAIT_MAX,
+            'heldResponseTimeoutMarginMs' => Session::HELD_RESPONSE_TIMEOUT_MARGIN * 1000,
             'ensureLensesBatchSize' => ServerClient::ENSURE_LENSES_BATCH_SIZE,
             'partSizeBytes' => $session->partSizeBytes,
         ];

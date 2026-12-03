@@ -42,6 +42,7 @@ final class Event extends CalmLensObject
     public const TYPE_ASSET_CONTENT_REMOVED = 'asset.content-removed';
     public const TYPE_ASSET_RETRIED = 'asset.retried';
     public const TYPE_ASSET_REVIEW_REQUESTED = 'asset.review-requested';
+    public const TYPE_ASSET_REPORTED = 'asset.reported';
     public const TYPE_ASSET_REVIEW_COMPLETED = 'asset.review-completed';
     public const TYPE_ASSET_HASH_MATCHED = 'asset.hash-matched';
     public const TYPE_USAGE_FREE_UPLOADS_EXHAUSTED = 'usage.free-uploads-exhausted';

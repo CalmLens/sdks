@@ -52,7 +52,7 @@ class StatefulMockTest {
         java.lang.reflect.Field thumbhash = type.getDeclaredField("MOCK_THUMBHASH");
         thumbhash.setAccessible(true);
         MOCK_THUMBHASH = (String) thumbhash.get(null);
-        CREATE = type.getDeclaredConstructor(String.class, String.class, String.class, Options.class);
+        CREATE = type.getDeclaredConstructor(String.class, String.class, String.class, Options.class, String.class);
         CREATE.setAccessible(true);
         ANSWER = type.getDeclaredMethod("answer", MockCalmLensServerClient.Request.class);
         ANSWER.setAccessible(true);
@@ -64,7 +64,7 @@ class StatefulMockTest {
     private final Object api;
 
     MockApi(String projectId, String apiBase, String cdnBase, Options options) throws Exception {
-      api = CREATE.newInstance(projectId, apiBase, cdnBase, options);
+      api = CREATE.newInstance(projectId, apiBase, cdnBase, options, "mock-key");
     }
 
     Transport.Response answer(MockCalmLensServerClient.Request request) throws Exception {
@@ -121,6 +121,115 @@ class StatefulMockTest {
   /** The events after {@code cursor}, oldest first. */
   private static List<Event> eventsAfter(MockCalmLensServerClient mock, String cursor) {
     return mock.client().events().list(EventListParams.builder().setCursor(cursor).setPageSize(100).build()).getItems();
+  }
+
+  /** An event's fact values by key. */
+  private static java.util.Map<String, Object> facts(Event event) {
+    java.util.Map<String, Object> values = new java.util.HashMap<>();
+    event.getFacts().forEach(fact -> values.put(fact.getKey(), fact.getValue()));
+    return values;
+  }
+
+  /** {@code since} starts the feed at a time instead of a cursor, and the two can't be combined. */
+  @Test void theEventsFeedStartsAtATime() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    mock.client().assets().create(kept("first.png").build());
+    Asset second = mock.client().assets().create(kept("second.png").build());
+    List<Event> all = mock.client().events().list(EventListParams.builder().setSince(0L).setPageSize(100).build()).getItems();
+    Event secondUpload = all.stream().filter(event -> event.getResource().map(resource -> second.getId().equals(resource.getId())).orElse(false))
+        .findFirst().orElseThrow();
+    long since = secondUpload.getCreatedAt().toEpochMilli();
+    List<Event> later = mock.client().events().list(EventListParams.builder().setSince(since).setPageSize(100).build()).getItems();
+    assertEquals(all.stream().filter(event -> event.getCreatedAt().toEpochMilli() >= since).map(Event::getId).toList(), later.stream().map(Event::getId).toList());
+    assertTrue(later.size() < all.size());
+    BadRequestException both = assertThrows(BadRequestException.class, () -> mock.client().events().list(EventListParams.builder()
+        .setSince(since).setCursor(mock.client().events().list().getNextCursor()).build()));
+    assertEquals(ErrorCodes.INVALID_REQUEST, both.getCode());
+  }
+
+  @Test void reportsAndDecisionsAreRecordedInTheAssetsHistory() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Asset asset = mock.client().assets().create(kept("photo.png").build());
+    mock.completeProcessing(asset.getId(), MockDecision.of("allowed"));
+    String start = mock.client().events().list().getNextCursor();
+    AssetReviewRequest first = mock.client().assets().requestReview(asset.getId(),
+        AssetRequestReviewParams.builder().setNote("rude").setReporterId("member-881").build());
+    // A second report joins the waiting review, and the answer carries its own note.
+    AssetReviewRequest second = mock.client().assets().requestReview(asset.getId(), AssetRequestReviewParams.builder().setNote("again").build());
+    assertEquals(first.getId(), second.getId());
+    assertEquals("again", second.getNote().orElseThrow());
+    Asset decided = mock.client().assets().decide(asset.getId(), AssetDecideParams.builder().setDecision(AssetModerationDecision.BLOCKED)
+        .setNote("slur").setCategories(List.of(ModerationCategory.HATE)).build());
+
+    List<AssetHistoryEntry> history = decided.getClassification().getModeration().getHistory();
+    assertEquals(List.of(AssetHistoryEntryType.MODERATED, AssetHistoryEntryType.REPORTED, AssetHistoryEntryType.REVIEW_REQUESTED,
+        AssetHistoryEntryType.REPORTED, AssetHistoryEntryType.DECIDED), history.stream().map(AssetHistoryEntry::getType).toList());
+    assertSame(AssetModerationDecision.ALLOWED, history.get(0).getDecision().orElseThrow());
+    assertSame(ActorType.AUTOMATED, history.get(0).getActor().getType());
+    assertEquals("member-881", history.get(1).getReporterId().orElseThrow());
+    assertSame(AssetHistoryReason.REPORTED, history.get(2).getReason().orElseThrow());
+    assertTrue(history.get(3).getReporterId().isEmpty());
+    AssetHistoryEntry decision = history.get(4);
+    assertEquals(List.of(ModerationCategory.HATE), decision.getCategories().orElseThrow());
+    assertSame(AssetModerationDecision.ALLOWED, decision.getPreviousDecision().orElseThrow());
+    assertEquals(first.getId(), decision.getReviewId().orElseThrow());
+    assertTrue(decision.getApplied().orElseThrow());
+    assertSame(ActorType.API_KEY, decision.getActor().getType());
+    assertEquals(MockCalmLensServerClient.MOCK_API_KEY_ID, decision.getActor().getId().orElseThrow());
+    assertTrue(decided.getClassification().getModeration().getPendingReview().isEmpty());
+
+    List<Event> events = eventsAfter(mock, start);
+    assertEquals(List.of(EventType.ASSET_REPORTED, EventType.ASSET_REVIEW_REQUESTED, EventType.ASSET_REPORTED, EventType.ASSET_BLOCKED,
+        EventType.ASSET_REVIEW_COMPLETED), events.stream().map(Event::getType).toList());
+    assertEquals("member-881", facts(events.get(0)).get("reporter-id"));
+    assertEquals(first.getId(), facts(events.get(2)).get("review-id"));
+    assertEquals(List.of("hate"), facts(events.get(3)).get("reviewer-categories"));
+    assertEquals(MockCalmLensServerClient.MOCK_API_KEY_REVIEWER_NAME, facts(events.get(3)).get("reviewer-name"));
+    assertEquals(Boolean.TRUE, facts(events.get(4)).get("applied-to-asset"));
+  }
+
+  @Test void theQueuesDecisionIsAReviewersAndSettlesTheWaitingReview() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Asset asset = mock.client().assets().create(kept("photo.png").build());
+    mock.completeProcessing(asset.getId(), MockDecision.of("allowed"));
+    String reviewId = mock.client().assets().requestReview(asset.getId()).getId();
+    List<AssetHistoryEntry> history = mock.decide(asset.getId(), Outcome.PURGED).getClassification().getModeration().getHistory();
+    AssetHistoryEntry decision = history.get(history.size() - 2), removal = history.get(history.size() - 1);
+    assertSame(AssetHistoryEntryType.DECIDED, decision.getType());
+    assertSame(ActorType.USER, decision.getActor().getType());
+    assertTrue(decision.getActor().getId().isEmpty());
+    assertEquals(reviewId, decision.getReviewId().orElseThrow());
+    assertSame(AssetHistoryEntryType.CONTENT_REMOVED, removal.getType());
+    assertSame(ActorType.USER, removal.getActor().getType());
+  }
+
+  @Test void confirmingTheDecisionAReviewWaitsOnIsRecordedWithoutChangingIt() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Asset asset = mock.client().assets().create(kept("photo.png").build());
+    mock.completeProcessing(asset.getId(), MockDecision.of("allowed"));
+    mock.client().assets().requestReview(asset.getId());
+    String start = mock.client().events().list().getNextCursor();
+    Asset confirmed = mock.client().assets().decide(asset.getId(), AssetDecideParams.builder().setDecision(AssetModerationDecision.ALLOWED)
+        .setNote("fine").setCategories(List.of(ModerationCategory.HATE)).build());
+    AssetHistoryEntry decision = confirmed.getClassification().getModeration().getHistory().get(3);
+    assertSame(AssetHistoryEntryType.DECIDED, decision.getType());
+    assertFalse(decision.getApplied().orElseThrow());
+    // Allowing keeps no categories.
+    assertEquals(List.of(), decision.getCategories().orElseThrow());
+    assertSame(AssetModerationDecision.ALLOWED, decision(confirmed).orElseThrow());
+    List<Event> events = eventsAfter(mock, start);
+    assertEquals(List.of(EventType.ASSET_REVIEW_COMPLETED), events.stream().map(Event::getType).toList());
+    assertEquals(Boolean.FALSE, facts(events.get(0)).get("applied-to-asset"));
+  }
+
+  @Test void removingContentIsRecordedInTheAssetsHistory() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Asset asset = mock.client().assets().create(kept("photo.png").build());
+    mock.completeProcessing(asset.getId(), MockDecision.of("allowed"));
+    Asset removed = mock.client().assets().removeContent(asset.getId());
+    AssetHistoryEntry entry = removed.getClassification().getModeration().getHistory().get(1);
+    assertSame(AssetHistoryEntryType.CONTENT_REMOVED, entry.getType());
+    assertSame(AssetHistoryReason.REQUESTED, entry.getReason().orElseThrow());
   }
 
   @Test void everyAssetTheMockReturnsHasTheSequenceOfItsLatestEvent() {
@@ -452,16 +561,6 @@ class StatefulMockTest {
     assertIssue(update, "metadata.0.id", "validation/invalid-type");
     JsonObject name = raw(api, "PATCH", "/assets/asset_missing", java.util.Map.of(), null, "{\"name\":null}");
     assertIssue(name, "name", "validation/invalid-type");
-    // A signed asset URL's body is checked before the asset is looked up.
-    String sign = "/projects/project-1/signed-asset-urls";
-    assertIssue(raw(api, "POST", sign, java.util.Map.of(), null, "{\"assetId\":\"asset_missing\",\"resource\":null}"), "resource", "validation/invalid-type");
-    assertIssue(raw(api, "POST", sign, java.util.Map.of(), null, "{\"assetId\":\"asset_missing\",\"original\":true}"), "original", "validation/unknown-field");
-    assertIssue(raw(api, "POST", sign, java.util.Map.of(), null, "{\"assetId\":\"asset_missing\",\"resource\":\"thumbnail\"}"), "resource", "validation/invalid-value");
-    assertIssue(raw(api, "POST", sign, java.util.Map.of(), null, "{\"assetId\":\"asset_missing\",\"expiresIn\":1.5}"), "expiresIn", "validation/invalid-type");
-    assertIssue(raw(api, "POST", sign, java.util.Map.of(), null, "{\"assetId\":\"asset_missing\",\"expiresIn\":0}"), "expiresIn", "validation/too-small");
-    assertIssue(raw(api, "POST", sign, java.util.Map.of(), null, "{\"assetId\":\"asset_missing\",\"expiresIn\":86401}"), "expiresIn", "validation/too-big");
-    assertIssue(raw(api, "POST", sign, java.util.Map.of(), null, "{\"assetId\":\"asset_missing\",\"externalId\":\"post-1\"}"), "", "custom");
-    assertEquals(ErrorCodes.ASSET_NOT_FOUND, raw(api, "POST", sign, java.util.Map.of(), null, "{\"assetId\":\"asset_missing\"}").get("code").getAsString());
   }
 
   /** Pages of a filtered feed keep their filters: a cursor sent without them would be refused. */
@@ -616,8 +715,12 @@ class StatefulMockTest {
     ApiException held = assertThrows(ApiException.class, () -> mock.client().assets().listTimeline(asset.getId(), null));
     assertEquals(ErrorCodes.ASSET_HELD, held.getCode());
     assertEquals(java.util.Map.of("hold", "safety"), held.getDetails());
-    assertEquals(ErrorCodes.ASSET_HELD, assertThrows(ApiException.class,
-        () -> mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId(asset.getId()).build())).getCode());
+    // A URL the client signs is refused like every other while the hold lasts.
+    try (CdnResponse signed = mock.fetchCdn(mock.client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId(asset.getId()).build()).getUrl())) {
+      assertEquals(403, signed.status());
+      assertEquals("asset/not-available", JsonParser.parseString(new String(signed.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
+          .getAsJsonObject().get("code").getAsString());
+    }
     assertSame(AssetAvailability.UNAVAILABLE, mock.client().cdn().getAssetInfo(
         mock.client().cdn().getAssetUrl(CdnRequestParams.builder().setAssetId(asset.getId()).build())).getAvailability());
     Asset decided = mock.decide(asset.getId(), Outcome.LIMITED);
@@ -631,6 +734,55 @@ class StatefulMockTest {
     Asset decided = mock.completeProcessing(queued.getId(), MockDecision.of("allowed").pendingReview("sampled"));
     assertEquals(decided.getClassification().getCompletedAt().orElseThrow().toEpochMilli(),
         decided.getClassification().getModeration().getPendingReview().orElseThrow().getRequestedAt());
+  }
+
+  /** Fix 19: a browser's upload through a token preset arrives like CalmLens receives it, with the token's rules. */
+  @Test void aBrowserUploadThroughAPresetArrivesWithItsTokensRules() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Avatars").build());
+    UploadPreset preset = mock.client().uploadPresets().ensure(List.of(UploadPresetParams.builder().setKey("avatars").setName("Avatars")
+        .setFolderId(folder.getId()).setAllowedOrigins(List.of("https://app.example")).build())).getUploadPresets().get(0);
+    String token = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploadPresetId(preset.getId()).setExternalId("avatar-1").build()).getToken();
+    MockCalmLensServerClient.BrowserUpload photo = MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png").withOrigin("https://app.example");
+
+    String start = mock.client().events().list().getNextCursor();
+    Asset asset = mock.receiveBrowserUpload(preset.getId(), photo.withToken(token));
+    assertEquals(Optional.of(preset.getId()), asset.getUploadPresetId());
+    assertEquals(Optional.of("avatar-1"), asset.getExternalId());
+    assertEquals(Optional.of(folder.getId()), asset.getFolderId());
+    // The server sees it like any upload: stored and processed.
+    assertEquals(asset.getId(), mock.client().assets().retrieveByExternalId("avatar-1").getId());
+    Event uploaded = eventsAfter(mock, start).get(0);
+    assertSame(EventType.ASSET_UPLOADED, uploaded.getType());
+    assertEquals(asset.getId(), uploaded.getResource().orElseThrow().getId());
+
+    // Each token uploads one asset, a token preset needs one, and only allowed pages may upload.
+    assertEquals(ErrorCodes.UPLOAD_TOKEN_USED, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(token))).getCode());
+    assertEquals(ErrorCodes.UPLOAD_PRESET_TOKEN_REQUIRED, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo)).getCode());
+    String fresh = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploadPresetId(preset.getId()).build()).getToken();
+    assertEquals(ErrorCodes.UPLOAD_PRESET_ORIGIN_NOT_ALLOWED, assertThrows(ApiException.class,
+        () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(fresh).withOrigin("https://other.example"))).getCode());
+    // A token another key signed, or signed for another preset, is invalid; an expired one is expired.
+    String foreign = CalmLensServerClient.builder().apiKey("another-key").projectId("project-1").build().uploadTokens()
+        .sign(UploadTokenSignParams.builder().setUploadPresetId(preset.getId()).build()).getToken();
+    assertEquals(ErrorCodes.UPLOAD_TOKEN_INVALID, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(foreign))).getCode());
+    String expiring = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploadPresetId(preset.getId()).setExpiresIn(1).build()).getToken();
+    assertEquals(ErrorCodes.UPLOAD_TOKEN_EXPIRED, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(expiring))).getCode());
+    // A refused upload leaves its token unused.
+    assertEquals(ErrorCodes.UNSUPPORTED_UPLOAD_TYPE, assertThrows(ApiException.class,
+        () -> mock.receiveBrowserUpload(preset.getId(), MockCalmLensServerClient.BrowserUpload.of("x.exe", PNG, "application/x-msdownload").withOrigin("https://app.example").withToken(fresh))).getCode());
+    assertEquals(Optional.empty(), mock.receiveBrowserUpload(preset.getId(), photo.withToken(fresh)).getExternalId());
+  }
+
+  /** A preset anyone may upload through takes a browser upload without a token. */
+  @Test void aBrowserUploadNeedsNoTokenWhenAnyoneMayUpload() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    UploadPreset preset = mock.client().uploadPresets().ensure(List.of(UploadPresetParams.builder().setKey("open").setName("Open")
+        .setAccess(UploadPresetAccess.ANYONE).setDailyUploadLimit(100).build())).getUploadPresets().get(0);
+    Asset asset = mock.receiveBrowserUpload(preset.getId(), MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png"));
+    assertEquals(Optional.of(preset.getId()), asset.getUploadPresetId());
+    assertEquals(ErrorCodes.UPLOAD_PRESET_NOT_FOUND, assertThrows(ApiException.class,
+        () -> mock.receiveBrowserUpload("preset_00000000000000000000", MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png"))).getCode());
   }
 
   @Test void aPresetWithoutAFolderKeepsTheUploadsOwn() {

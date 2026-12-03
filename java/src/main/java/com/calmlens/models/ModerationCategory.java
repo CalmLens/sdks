@@ -13,6 +13,7 @@ public enum ModerationCategory implements ApiEnum {
   CRIMINAL_ACTIVITY("criminal-activity"),
   PERSONAL_INFORMATION("personal-information"),
   PROFANITY("profanity"),
+  SPAM("spam"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

@@ -9,7 +9,7 @@ public final class PolicyUpdateParams extends ApiParams {
   @Required private final @Nullable Integer revision;
   private final @Nullable String name;
   private final @Nullable String description;
-  private final @Nullable PolicySettingsParams settings;
+  private final @Nullable PolicySettingsPatchParams settings;
 
   private PolicyUpdateParams(Builder builder) {
     super(builder);
@@ -31,15 +31,15 @@ public final class PolicyUpdateParams extends ApiParams {
   /** @return the description; empty when unset */
   public java.util.Optional<String> getDescription() { return java.util.Optional.ofNullable(description); }
 
-  /** @return the complete new settings, which replace the policy's settings whole; empty when unset, which keeps them */
-  public java.util.Optional<PolicySettingsParams> getSettings() { return java.util.Optional.ofNullable(settings); }
+  /** @return the changes to the settings, as a JSON Merge Patch; empty when unset, which keeps them */
+  public java.util.Optional<PolicySettingsPatchParams> getSettings() { return java.util.Optional.ofNullable(settings); }
 
   /** Builds {@link PolicyUpdateParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable Integer revision;
     private @Nullable String name;
     private @Nullable String description;
-    private @Nullable PolicySettingsParams settings;
+    private @Nullable PolicySettingsPatchParams settings;
 
     private Builder() {}
 
@@ -62,12 +62,12 @@ public final class PolicyUpdateParams extends ApiParams {
     public Builder setDescription(@Nullable String value) { this.description = value; return this; }
 
     /**
-     * @param value the complete new settings, defining every category: they replace the policy's settings whole,
-     *     since there is no partial update. To change one category, start from the retrieved policy's settings
-     *     ({@code policies().retrieve}) and change that category; null unsets it, which keeps the current settings
+     * @param value the changes to the settings, as a JSON Merge Patch: only the categories and options you set
+     *     change, and a list (such as a category's allowances) replaces the current one whole. The patched
+     *     settings must still define every category; null unsets it, which keeps the current settings
      * @return this builder
      */
-    public Builder setSettings(@Nullable PolicySettingsParams value) { this.settings = value; return this; }
+    public Builder setSettings(@Nullable PolicySettingsPatchParams value) { this.settings = value; return this; }
 
     /**
      * @return the params

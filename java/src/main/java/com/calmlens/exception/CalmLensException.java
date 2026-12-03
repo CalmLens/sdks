@@ -52,6 +52,10 @@ public class CalmLensException extends RuntimeException {
   private final transient @Nullable ServerTiming serverTiming;
   /** How long the attempt that raised this took, in milliseconds; the client records it (internal.Attempts). */
   private volatile @Nullable Double attemptDurationMs;
+  /** The write's {@code Idempotency-Key}; the client records it (internal.ErrorTags). */
+  private volatile @Nullable String idempotencyKey;
+  /** The upload's external ID; the client records it (internal.ErrorTags). */
+  private volatile @Nullable String externalId;
 
   /**
    * Creates the exception. The SDK raises these itself; construct one only to test your handling.
@@ -117,6 +121,23 @@ public class CalmLensException extends RuntimeException {
 
   /** @return extra structured information from the API error body; never null */
   public Map<String, Object> getDetails() { return details == null ? Map.of() : details; }
+
+  /**
+   * The {@code Idempotency-Key} the failed write was sent with. After a timeout or a lost
+   * connection the write may still have landed: repeat it with this key in {@code
+   * RequestOptions.idempotencyKey}, which replays the result if it did.
+   *
+   * @return the key; empty for a read, or a failure raised before sending
+   */
+  public Optional<String> getIdempotencyKey() { return Optional.ofNullable(idempotencyKey); }
+
+  /**
+   * The {@code externalId} the failed upload was sent with. After a timeout or a lost connection,
+   * look the asset up with {@code assets().retrieveByExternalId} to find out whether it was created.
+   *
+   * @return the external ID; empty for other calls and uploads without one
+   */
+  public Optional<String> getExternalId() { return Optional.ofNullable(externalId); }
 
   /** @return the HTTP status, or 0 when the failure did not come from an HTTP response */
   public int getStatus() { return status; }

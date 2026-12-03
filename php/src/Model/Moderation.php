@@ -7,10 +7,10 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * An asset's moderation decision: `decision`, and the evidence and reviews behind it.
+ * An asset's moderation decision: `decision`, the evidence behind it, and its `history`.
  *
  * @property-read null|self::DECISION_* $decision
- * @property-read list<ManualReview> $manualReviews
+ * @property-read list<AssetHistoryEntry> $history
  * @property-read null|self::AUTOMATED_STATUS_* $automatedStatus
  * @property-read null|self::SOURCE_* $source
  * @property-read null|ModerationPolicy $policy
@@ -43,7 +43,7 @@ final class Moderation extends CalmLensObject
     public const SOURCE_MANDATORY_RULE = 'mandatory-rule';
 
     protected const FIELDS = [
-        'manualReviews' => [ManualReview::class],
+        'history' => [AssetHistoryEntry::class],
         'policy' => ModerationPolicy::class,
         'pendingReview' => PendingReview::class,
         'categories' => ['*' => CategoryModeration::class],

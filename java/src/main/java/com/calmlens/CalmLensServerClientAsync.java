@@ -222,6 +222,20 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<Asset> retrieve(String assetId, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().retrieve(assetId, requestOptions)); }
 
     /**
+     * {@link CalmLensServerClient.AssetService#retrieve(String, AssetRetrieveParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Asset> retrieve(String assetId, @Nullable AssetRetrieveParams params) { return run(() -> sync.assets().retrieve(assetId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#retrieve(String, AssetRetrieveParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Asset> retrieve(String assetId, @Nullable AssetRetrieveParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().retrieve(assetId, params, requestOptions)); }
+
+    /**
      * {@link CalmLensServerClient.AssetService#retrieveByExternalId(String)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
@@ -990,6 +1004,20 @@ public final class CalmLensServerClientAsync {
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<ProjectSettingsResource> update(ProjectSettingsUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.projectSettings().update(params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.ProjectSettingsService#patch(ProjectSettingsPatchParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<ProjectSettingsResource> patch(ProjectSettingsPatchParams params) { return run(() -> sync.projectSettings().patch(params)); }
+
+    /**
+     * {@link CalmLensServerClient.ProjectSettingsService#patch(ProjectSettingsPatchParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<ProjectSettingsResource> patch(ProjectSettingsPatchParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.projectSettings().patch(params, requestOptions)); }
   }
 
   /** {@link CalmLensServerClient.MetadataFieldService}, asynchronous. */
@@ -1118,12 +1146,6 @@ public final class CalmLensServerClientAsync {
      */
     public CompletableFuture<SignedAssetUrl> signAssetUrl(CdnSignAssetUrlParams params) { return run(() -> sync.cdn().signAssetUrl(params)); }
 
-    /**
-     * {@link CalmLensServerClient.CdnService#signAssetUrl(CdnSignAssetUrlParams, RequestOptions)}, run on the async executor.
-     *
-     * @return the result, or the exception the call throws
-     */
-    public CompletableFuture<SignedAssetUrl> signAssetUrl(CdnSignAssetUrlParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.cdn().signAssetUrl(params, requestOptions)); }
 
     /**
      * {@link CalmLensServerClient.CdnService#getAssetInfo(String)}, run on the async executor.

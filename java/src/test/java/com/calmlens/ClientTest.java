@@ -70,7 +70,7 @@ class ClientTest {
     asset.put("upload", Map.of("status", "completed"));
     Map<String, Object> moderation = new LinkedHashMap<>();
     moderation.put("decision", "pending".equals(decision) ? null : decision);
-    moderation.put("manualReviews", List.of());
+    moderation.put("history", List.of());
     moderation.put("flaggedCategories", List.of());
     moderation.put("regions", List.of());
     Map<String, Object> classified = new LinkedHashMap<>();

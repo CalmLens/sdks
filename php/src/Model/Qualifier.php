@@ -40,6 +40,11 @@ final class Qualifier
     public const PROFANITY_EDUCATIONAL = 'profanity-educational';
     public const PROFANITY_FICTIONAL = 'profanity-fictional';
     public const PROFANITY_SUPPORT_PREVENTION = 'profanity-support-prevention';
+    public const SPAM_PROMOTION = 'spam-promotion';
+    public const SPAM_REPETITIVE = 'spam-repetitive';
+    public const SPAM_OFF_PLATFORM = 'spam-off-platform';
+    public const SPAM_DOCUMENTARY = 'spam-documentary';
+    public const SPAM_EDUCATIONAL = 'spam-educational';
     public const SEXUAL_NUDITY = 'sexual-nudity';
     public const SEXUAL_ACTIVITY = 'sexual-activity';
     public const SEXUAL_EXPLICIT_LANGUAGE = 'sexual-explicit-language';

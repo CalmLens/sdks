@@ -4,6 +4,7 @@ import com.calmlens.exception.*;
 import com.calmlens.internal.ClientAccess.TransformProblems;
 import com.calmlens.internal.ClientAccess.TransformSelector;
 import com.calmlens.internal.Attempts;
+import com.calmlens.internal.ErrorTags;
 import com.calmlens.internal.Json;
 import com.calmlens.internal.Sleeper;
 import com.calmlens.internal.Timeouts;
@@ -169,7 +170,17 @@ public final class CalmLensServerClient implements AutoCloseable {
   public static final int DEFAULT_UPLOAD_TOKEN_EXPIRES_IN_SECONDS = 600;
   /** {@code assets.waitForDecision}'s timeout when none is given. */
   public static final Duration DEFAULT_DECISION_TIMEOUT = Duration.ofSeconds(60);
-  /** The wait before {@code waitForDecision}'s second check. */
+  /**
+   * The longest {@code waitTimeout} an {@code assets.retrieve} that waits for a decision takes, and
+   * what each {@code waitForDecision} check sends at most.
+   */
+  public static final Duration MAX_DECISION_WAIT = Duration.ofSeconds(30);
+  /**
+   * How much longer than its {@code waitTimeout} a request the API may hold waits for its response,
+   * whatever the client's timeout.
+   */
+  public static final Duration HELD_RESPONSE_TIMEOUT_MARGIN = Duration.ofSeconds(10);
+  /** The wait before the check after one answered pending before its {@code waitTimeout} passed. */
   public static final Duration DECISION_POLL_FIRST_DELAY = Duration.ofMillis(500);
   /** How much longer each {@code waitForDecision} wait is than the one before. */
   public static final double DECISION_POLL_DELAY_FACTOR = 1.5;
@@ -282,6 +293,8 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final System.Logger.Level logLevel;
   /** Leaves multipart size checks to the API; set by the mock so its API answers them in the API's order. */
   private boolean deferUploadChecks;
+  /** The wall clock that signed URLs and upload tokens expire by: the system's, or a mock's. */
+  private LongSupplier currentTimeMillis = System::currentTimeMillis;
 
   static {
     com.calmlens.internal.ClientAccess.Holder.install(new com.calmlens.internal.ClientAccess() {
@@ -294,6 +307,14 @@ public final class CalmLensServerClient implements AutoCloseable {
 
       @Override public SignedUploadToken signUploadToken(String apiKey, UploadTokenSignParams params, long now, String nonce) {
         return CalmLensServerClient.signUploadToken(apiKey, params, now, nonce);
+      }
+
+      @Override public String apiKey(CalmLensServerClient client) { return client.apiKey; }
+
+      @Override public void setClock(CalmLensServerClient client, LongSupplier currentTimeMillis) { client.currentTimeMillis = currentTimeMillis; }
+
+      @Override public String signAssetGrant(String apiKey, String projectId, String asset, boolean original, long expirySeconds) {
+        return CalmLensServerClient.signAssetGrant(apiKey, projectId, asset, original, expirySeconds);
       }
 
       @Override public CalmLensException transportError(Throwable failure) { return CalmLensServerClient.transportError(failure); }
@@ -350,6 +371,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     this.lensCache = base.lensCache;
     this.asyncExecutor = base.asyncExecutor;
     this.deferUploadChecks = base.deferUploadChecks;
+    this.currentTimeMillis = base.currentTimeMillis;
     this.extraHeaders = extraHeaders;
     this.extraQuery = extraQuery;
     this.extraBody = extraBody;
@@ -1363,6 +1385,17 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   private Reply execute(Call call, java.util.function.LongSupplier remainingBudget) {
+    try {
+      return attempts(call, remainingBudget);
+    } catch (CalmLensException failure) {
+      // A write's failure names the Idempotency-Key it was sent with, so a caller can repeat it
+      // safely, or find out whether it landed, after a timeout or a lost connection.
+      ErrorTags.idempotencyKey(failure, call.headers().get("Idempotency-Key"));
+      throw failure;
+    }
+  }
+
+  private Reply attempts(Call call, java.util.function.LongSupplier remainingBudget) {
     for (int attempt = 0; ; attempt++) {
       Duration attemptTimeout = withinDeadline(call).timeout();
       if (remainingBudget != null) {
@@ -1734,6 +1767,16 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   /** Uploads an asset; {@code wait} says whether the API waits for the decision before answering. */
   private Asset submit(@Nullable AssetCreateParams options, boolean wait, @Nullable String key) {
+    try {
+      return submitAsset(options, wait, key);
+    } catch (CalmLensException failure) {
+      // An upload's failure names its external ID, so a caller can look up whether it landed.
+      if (options != null) ErrorTags.externalId(failure, options.getExternalId().orElse(null));
+      throw failure;
+    }
+  }
+
+  private Asset submitAsset(@Nullable AssetCreateParams options, boolean wait, @Nullable String key) {
     if (options == null) throw payloadError("Either file content, URL, or multipart part is required");
     JsonObject o = encode(options);
     if (List.of("content", "part", "url").stream().noneMatch(k -> o.has(k) && !o.get(k).isJsonNull()))
@@ -1890,7 +1933,26 @@ public final class CalmLensServerClient implements AutoCloseable {
     return decode(upload(path, query, body, null, "part", key, text), Asset.class);
   }
 
-  /** Polls an asset until it is settled; see {@link AssetService#waitForDecision(String, Duration, RequestOptions)}. */
+  /**
+   * A retrieve that waits for the decision ({@code waitFor=decision}) up to {@code wait} (the API's
+   * longest when the query gives no {@code waitTimeout}), whose attempts may take that long plus
+   * {@link #HELD_RESPONSE_TIMEOUT_MARGIN} to answer.
+   */
+  private Call decisionWait(String assetId, JsonObject query, Duration wait) {
+    JsonObject sent = withExtras(query.deepCopy(), extraQuery);
+    sent.addProperty("waitFor", "decision");
+    Duration held = wait.plus(HELD_RESPONSE_TIMEOUT_MARGIN);
+    Duration attempt = timeout.compareTo(held) > 0 ? timeout : held;
+    return new Call("GET", baseUrl + "/assets/" + id(assetId) + query(sent), baseHeaders("application/json"), null, attempt, true);
+  }
+
+  /**
+   * Waits for an asset's decision with long-polls: each check asks the API to hold its answer for
+   * the whole seconds left, at most {@link #MAX_DECISION_WAIT} (a plain retrieve with under a second
+   * left). A check held its whole {@code waitTimeout} is followed at once; one answered pending
+   * sooner by a wait that grows from {@link #DECISION_POLL_FIRST_DELAY}; see {@link
+   * AssetService#waitForDecision(String, Duration, RequestOptions)}.
+   */
   private Asset awaitDecision(String assetId, @Nullable Duration timeout) {
     id(assetId);
     Duration limit = timeout == null ? DEFAULT_DECISION_TIMEOUT : timeout;
@@ -1900,16 +1962,21 @@ public final class CalmLensServerClient implements AutoCloseable {
     long started = nanoTime.getAsLong();
     long budget = limitNanos;
     java.util.function.LongSupplier timeLeft = () -> budget - (nanoTime.getAsLong() - started);
-    String path = baseUrl + "/assets/" + id(assetId);
-    Call lookup = new Call("GET", path, baseHeaders("application/json"), null, this.timeout, true);
+    Call lookup = new Call("GET", baseUrl + "/assets/" + id(assetId), baseHeaders("application/json"), null, this.timeout, true);
     Asset last = null;
     long delay = DECISION_POLL_FIRST_DELAY.toNanos();
     for (;;) {
       if (Thread.currentThread().isInterrupted())
         throw CalmLensException.of(ErrorCodes.SDK_CANCELLED, "Interrupted while waiting for a decision");
+      long left = limit.isZero() ? 0 : timeLeft.getAsLong();
+      if (deadlineAt != null) left = Math.min(left, deadlineAt - nanoTime.getAsLong());
+      // Whole seconds of the time left, so no hold outlasts it.
+      long wait = Math.min(MAX_DECISION_WAIT.toSeconds(), Math.max(0, left) / 1_000_000_000L);
+      long sent = nanoTime.getAsLong();
       Asset asset;
       try {
-        asset = decode(execute(lookup, limit.isZero() ? null : timeLeft), Asset.class);
+        Call check = wait > 0 ? decisionWait(assetId, waitTimeout(wait), Duration.ofSeconds(wait)) : lookup;
+        asset = decode(execute(check, limit.isZero() ? null : timeLeft), Asset.class);
       } catch (TimeoutException failure) {
         if (limit.isZero() || timeLeft.getAsLong() > 0) throw failure;
         break;
@@ -1919,11 +1986,13 @@ public final class CalmLensServerClient implements AutoCloseable {
       if (isSettled(asset)) return asset;
       last = asset;
       if (remaining <= 0) break;
-      long wait = Math.min(delay, remaining);
+      // A check the API held for its whole waitTimeout is followed at once.
+      if (wait > 0 && nanoTime.getAsLong() - sent >= wait * 1_000_000_000L) continue;
+      long pause = Math.min(delay, remaining);
       // The next check must start before the call's deadline, too.
-      if (deadlineAt != null && nanoTime.getAsLong() + wait >= deadlineAt) break;
+      if (deadlineAt != null && nanoTime.getAsLong() + pause >= deadlineAt) break;
       try {
-        sleeper.sleep(Duration.ofNanos(wait));
+        sleeper.sleep(Duration.ofNanos(pause));
       } catch (InterruptedException interrupted) {
         Thread.currentThread().interrupt();
         throw CalmLensException.of(ErrorCodes.SDK_CANCELLED, "Interrupted while waiting for a decision", interrupted);
@@ -1935,6 +2004,13 @@ public final class CalmLensServerClient implements AutoCloseable {
     details.put("classificationStatus", last == null ? null : last.getClassification().getStatus().getValue());
     details.put("moderationDecision", last == null ? null : last.getClassification().getModeration().getDecision().map(AssetModerationDecision::getValue).orElse(null));
     throw CalmLensException.of(ErrorCodes.SDK_TIMEOUT, "Asset " + assetId + " did not settle within " + limit, details, 0, null, null, null, null);
+  }
+
+  /** The query of a check the API holds up to {@code seconds}. */
+  private static JsonObject waitTimeout(long seconds) {
+    JsonObject query = new JsonObject();
+    query.addProperty("waitTimeout", seconds);
+    return query;
   }
 
   /** Whether the asset is settled: its {@code classification.status} is {@code completed} or {@code failed}. */
@@ -1967,6 +2043,36 @@ public final class CalmLensServerClient implements AutoCloseable {
 
 
 
+
+  /**
+   * A key-signed asset grant's token, {@code sig_} and base64url of the payload {@code
+   * k1.<key ID>.<expiry, base 36>.<o or nothing>.<asset>} followed by the first 16 bytes of its
+   * HMAC-SHA256, as packages/shared/src/AssetUrlSigning.ts signs it. The secret is the hex SHA-256
+   * of the API key, which CalmLens stores as the key's hash, and the key ID the first 9 bytes of a
+   * hash of that secret.
+   *
+   * @param asset the asset ID, or {@code ext:} and the external ID as uploaded
+   * @param expirySeconds when the grant expires, in seconds since the Unix epoch
+   */
+  static String signAssetGrant(String apiKey, String projectId, String asset, boolean original, long expirySeconds) {
+    try {
+      MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+      String secret = HexFormat.of().formatHex(sha256.digest(apiKey.getBytes(StandardCharsets.UTF_8)));
+      byte[] keyHash = MessageDigest.getInstance("SHA-256").digest(("calmlens-asset-grant-key-id:v1:" + secret).getBytes(StandardCharsets.UTF_8));
+      Base64.Encoder base64 = Base64.getUrlEncoder().withoutPadding();
+      String keyId = base64.encodeToString(java.util.Arrays.copyOf(keyHash, 9));
+      String payload = String.join(".", "k1", keyId, Long.toString(expirySeconds, 36), original ? "o" : "", asset);
+      Mac mac = Mac.getInstance("HmacSHA256");
+      mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+      byte[] signature = mac.doFinal(("calmlens-asset-grant-key:v1\n" + projectId + "\n" + payload).getBytes(StandardCharsets.UTF_8));
+      byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+      byte[] signed = java.util.Arrays.copyOf(bytes, bytes.length + 16);
+      System.arraycopy(signature, 0, signed, bytes.length, 16);
+      return "sig_" + base64.encodeToString(signed);
+    } catch (java.security.GeneralSecurityException unavailable) {
+      throw new IllegalStateException("SHA-256 or HmacSHA256 is unavailable", unavailable);
+    }
+  }
 
   /**
    * Signs an upload token at {@code now} (epoch milliseconds) with {@code nonce}. The claims are
@@ -2220,16 +2326,45 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /** @param assetId the asset @return the asset */
-    public Asset retrieve(String assetId) { return retrieve(assetId, null); }
+    public Asset retrieve(String assetId) { return retrieve(assetId, (RequestOptions) null); }
 
     /**
      * @param assetId the asset
      * @param requestOptions deadlines, retries and headers for this call
      * @return the asset
      */
-    public Asset retrieve(String assetId, @Nullable RequestOptions requestOptions) {
+    public Asset retrieve(String assetId, @Nullable RequestOptions requestOptions) { return retrieve(assetId, null, requestOptions); }
+
+    /**
+     * Retrieves the asset, optionally waiting for its decision: with {@code waitFor} {@link
+     * AssetWaitFor#DECISION}, the API holds the response until the asset's {@code
+     * classification.status} is {@code completed} or {@code failed}, or until {@code waitTimeout}
+     * seconds (1 to 30, default 30) pass, when it returns the asset as it then is. The request's
+     * timeout is lengthened to outlast the wait.
+     *
+     * @param assetId the asset
+     * @param params what to wait for, or null to answer at once
+     * @return the asset
+     */
+    public Asset retrieve(String assetId, @Nullable AssetRetrieveParams params) { return retrieve(assetId, params, null); }
+
+    /**
+     * @param assetId the asset
+     * @param params what to wait for, or null to answer at once
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the asset
+     * @see #retrieve(String, AssetRetrieveParams)
+     */
+    public Asset retrieve(String assetId, @Nullable AssetRetrieveParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "assets.retrieve");
-      return c.decode(c.json("GET", "/assets/" + id(assetId), null, null), Asset.class);
+      JsonObject query = encode(params);
+      if (query.has("waitTimeout")) {
+        long wait = query.get("waitTimeout").getAsLong();
+        if (wait < 1 || wait > MAX_DECISION_WAIT.toSeconds()) throw argument("waitTimeout must be a whole number of seconds from 1 to 30");
+      }
+      if (!query.has("waitFor")) return c.decode(c.json("GET", "/assets/" + id(assetId), query.isEmpty() ? null : query, null), Asset.class);
+      Duration wait = query.has("waitTimeout") ? Duration.ofSeconds(query.get("waitTimeout").getAsLong()) : MAX_DECISION_WAIT;
+      return c.decode(c.execute(c.decisionWait(assetId, query, wait), null), Asset.class);
     }
 
     /**
@@ -2276,9 +2411,10 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Retrieves the asset until it is settled, its {@code classification.status} {@code completed}
      * (with its decision in {@code classification.moderation.decision}) or {@code failed}, and
      * returns it. A {@code queued} or {@code processing} asset is still waiting, even when a
-     * reviewer has already decided it. It waits 0.5 seconds before the second check and 1.5 times
-     * longer each time after that, up to 2 seconds, never past the timeout (60 seconds by default).
-     * Webhooks report decisions without polling.
+     * reviewer has already decided it. Each check is a long-poll: a retrieve the API holds until the
+     * decision or for up to {@link #MAX_DECISION_WAIT} ({@code waitFor=decision}), repeated until
+     * the timeout (60 seconds by default), and no check waits past it. Webhooks report decisions
+     * without polling.
      *
      * @param assetId the asset
      * @param timeout how long to wait; {@link #DEFAULT_DECISION_TIMEOUT} when null, and zero checks once
@@ -2328,9 +2464,9 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
-     * Records a reviewer's decision: the moderation decision becomes {@code decision}, a manual
-     * review with the note is added to {@code classification.moderation.manualReviews}, and an
-     * {@code asset.<status>} event is recorded. An asset still pending moderation can only be
+     * Records a reviewer's decision: the moderation decision becomes {@code decision}, a
+     * {@code decided} entry with the note and any categories is added to
+     * {@code classification.moderation.history}, and an {@code asset.<status>} event is recorded. An asset still pending moderation can only be
      * blocked or purged; purging deletes the stored content and needs the {@code assets:delete}
      * permission.
      *
@@ -2353,9 +2489,11 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * Sends an asset to the project's human review queue, such as when one of your app's users
-     * reports it. It doesn't change how the asset is delivered: a reviewer's decision does. Returns
-     * the review: a new one (HTTP 201, reason {@code reported}, sending {@code
-     * asset.review-requested}), or the one already waiting for the asset (HTTP 200), unchanged.
+     * reports it. It doesn't change how the asset is delivered: a reviewer's decision does. Every
+     * call records a {@code reported} entry in the asset's history and sends {@code
+     * asset.reported}. Returns the review: a new one (HTTP 201, reason {@code reported}, sending
+     * {@code asset.review-requested}), or the one already waiting for the asset (HTTP 200), which
+     * the report joins. The review's {@code note} is this report's.
      *
      * @param assetId the asset
      * @return the review
@@ -2591,7 +2729,8 @@ public final class CalmLensServerClient implements AutoCloseable {
       if (params == null || params.getText().map(String::isBlank).orElse(true)) throw argument("Text to classify must be a non-empty string");
       JsonObject o = encode(params);
       String text = o.remove("text").getAsString();
-      if (!o.has("name")) o.addProperty("name", "text");
+      // Like every SDK, a text without a name is named after its external ID, else "text".
+      if (!o.has("name")) o.addProperty("name", str(o, "externalId", "").isEmpty() ? "text" : str(o, "externalId", ""));
       o.add("content", Json.GSON.toJsonTree(Content.text(text)));
       AssetCreateParams upload = Json.GSON.fromJson(o, AssetCreateParams.class);
       // assets.classify's upload, reported as this call's text.classify.
@@ -2610,7 +2749,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * @return the token and when it expires
      */
     public SignedUploadToken sign(UploadTokenSignParams params) {
-      return signUploadToken(apiKey, params, System.currentTimeMillis(), UUID.randomUUID().toString());
+      return signUploadToken(apiKey, params, currentTimeMillis.getAsLong(), UUID.randomUUID().toString());
     }
   }
 
@@ -3208,6 +3347,26 @@ public final class CalmLensServerClient implements AutoCloseable {
       CalmLensServerClient c = with(requestOptions, "projectSettings.update");
       return c.decode(c.json("PUT", project("settings"), null, encode(required(params))), ProjectSettingsResource.class);
     }
+
+    /**
+     * Changes some of the project's settings: {@code settings} is a JSON Merge Patch, so only the
+     * settings you set change, {@code humanReview} merges option by option, lists replace the
+     * current one whole, and a cleared setting returns to its default.
+     *
+     * @param params the changes and, optionally, the revision you read
+     * @return the saved settings
+     */
+    public ProjectSettingsResource patch(ProjectSettingsPatchParams params) { return patch(params, null); }
+
+    /**
+     * @param params the changes and, optionally, the revision you read
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the saved settings
+     */
+    public ProjectSettingsResource patch(ProjectSettingsPatchParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projectSettings.patch");
+      return c.decode(c.json("PATCH", project("settings"), null, encode(required(params))), ProjectSettingsResource.class);
+    }
   }
 
   /**
@@ -3444,27 +3603,26 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
-     * Signs a private asset's URL on your server, so browsers and apps can load it without an API
-     * key until it expires. It is signed for {@code resource} ({@code rendered} unless one is set)
-     * and ends in it, with the lens, transform and viewer claims appended as {@link #getAssetUrl}
-     * appends them; only
-     * a URL signed for {@code original} serves the exact upload, and any other serves every other
-     * resource beneath its grant. The params are checked before anything is sent; the lifetime
-     * defaults to {@link #DEFAULT_SIGNED_URL_EXPIRES_IN_SECONDS}.
+     * Signs a private asset's URL on your server with this client's API key, so browsers and apps
+     * can load it without an API key until it expires. Makes no request: the CDN checks the
+     * signature against the key, and serves the asset only while the key is active, belongs to the
+     * URL's project and has the Share assets permission ({@code assets:share}) on the asset's
+     * folder, so revoking the key stops every URL it signed. It is signed for {@code resource}
+     * ({@code rendered} unless one is set) and ends in it, with the lens, transform and viewer
+     * claims appended as {@link #getAssetUrl} appends them; only a URL signed for {@code original}
+     * serves the exact upload, and any other serves every other resource beneath its grant. The
+     * lifetime defaults to {@link #DEFAULT_SIGNED_URL_EXPIRES_IN_SECONDS} and is at most 24 hours.
      *
      * @param params the asset, lifetime, resource and the location beneath the grant
      * @return the signed URL and its expiry
      * @throws com.calmlens.exception.InvalidArgumentException for invalid params
      */
-    public SignedAssetUrl signAssetUrl(CdnSignAssetUrlParams params) { return signAssetUrl(params, null); }
+    public SignedAssetUrl signAssetUrl(CdnSignAssetUrlParams params) {
+      return signAssetUrlAt(params, currentTimeMillis.getAsLong());
+    }
 
-    /**
-     * @param params the asset, lifetime, resource and the location beneath the grant
-     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return the signed URL and its expiry
-     */
-    public SignedAssetUrl signAssetUrl(CdnSignAssetUrlParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "cdn.signAssetUrl");
+    /** {@link #signAssetUrl} at {@code nowMillis}, for tests. */
+    SignedAssetUrl signAssetUrlAt(CdnSignAssetUrlParams params, long nowMillis) {
       JsonObject o = encode(required(params));
       Object transform = params.getTransform().orElse(null);
       assetSegment(o);
@@ -3473,25 +3631,16 @@ public final class CalmLensServerClient implements AutoCloseable {
         expiresIn = o.get("expiresIn").getAsLong();
         if (expiresIn < 1 || expiresIn > MAX_SIGNED_URL_EXPIRES_IN_SECONDS) throw argument("expiresIn must be a whole number of seconds from 1 to 86400");
       }
-      // The location is appended to the signed URL: check it before signing.
-      appendAssetLocation("", o, transform);
-      JsonObject body = new JsonObject();
-      if (o.has("assetId")) body.add("assetId", o.get("assetId"));
-      else body.add("externalId", o.get("externalId"));
-      body.addProperty("expiresIn", expiresIn);
-      body.addProperty("resource", resourceOf(o));
-      String path = "/projects/" + id(str(o, "projectId", projectId)) + "/signed-asset-urls";
-      Reply reply = c.json("POST", path, null, body);
-      SignedAssetUrl signed = c.decode(reply, SignedAssetUrl.class);
-      if (signed.getUrl().isEmpty())
-        throw CalmLensException.of(ErrorCodes.SDK_INVALID_RESPONSE, "The API returned no signed asset URL", null, 200, Map.of(), null, null, null);
-      // The API returns the URL ending in its resource; the selector and claims follow it.
-      String resourcePath = "/" + CDN_RESOURCE_PATHS.get(resourceOf(o));
-      if (!signed.getUrl().endsWith(resourcePath))
-        throw CalmLensException.of(ErrorCodes.SDK_INVALID_RESPONSE, "The signed asset URL doesn't end in the resource it was signed for", null, 200, Map.of(), null, null, null);
-      JsonObject located = object(reply).deepCopy();
-      located.addProperty("url", signed.getUrl() + appendAssetLocation("", o, transform).substring(resourcePath.length()));
-      return Json.GSON.fromJson(located, SignedAssetUrl.class);
+      String location = appendAssetLocation("", o, transform);
+      String project = id(str(o, "projectId", projectId));
+      String asset = o.has("assetId") && !o.get("assetId").isJsonNull() ? id(o.get("assetId").getAsString()) : "ext:" + o.get("externalId").getAsString();
+      // The grant carries its expiry rounded up to the second; the result reports that second.
+      long expirySeconds = Math.floorDiv(nowMillis + expiresIn * 1000 + 999, 1000);
+      String token = signAssetGrant(apiKey, project, asset, resourceOf(o).equals("original"), expirySeconds);
+      JsonObject signed = new JsonObject();
+      signed.addProperty("url", cdnBaseUrl + "/assets/" + project + "/" + token + location);
+      signed.addProperty("expiresAt", expirySeconds * 1000);
+      return Json.GSON.fromJson(signed, SignedAssetUrl.class);
     }
 
     /**
