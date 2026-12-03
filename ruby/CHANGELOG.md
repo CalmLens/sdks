@@ -1,5 +1,11 @@
 # @calmlens/sdk-ruby
 
+## 0.38.3
+
+### Patch Changes
+
+- 2211f24: A test input instance without a `qualifiers` list (`null` in Java) is still `sdk/invalid-argument`, and its details now name the `category`, a `reason` of `missing-qualifiers` and the category's qualifiers in `allowed`, as an unknown qualifier's do. Give an empty list for an instance with no qualifiers. The JavaScript, Python, Ruby and PHP qualifier error constants include the new reason. Rust's `EventType` lists only the event types the API sends.
+
 ## 0.38.2
 
 No changes in this release.
