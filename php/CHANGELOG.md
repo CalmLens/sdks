@@ -1,5 +1,11 @@
 # @calmlens/sdk-php
 
+## 0.39.0
+
+### Minor Changes
+
+- 45498c5: Every request attempt now reports the time CalmLens spent on it, read from the `Server-Timing` header (its total, phases and whether it was a cold start), and the rest of the attempt's time, spent outside CalmLens. In Java, `RequestEvent` and `CalmLensException` have `getServerTiming()` and `getClientOverheadMs()`; in PHP, `onAttempt` events have `serverTiming` and `clientOverheadMs`, and `CalmLensException` has `serverTiming()` and `clientOverheadMs()`. Attempt log lines show the server time, its largest phases and the client overhead. Both are empty for timeouts, connection failures and mock clients.
+
 ## 0.38.3
 
 ### Patch Changes
