@@ -1278,8 +1278,12 @@ const (
 	// audio and video, or the viewer for its type. It takes no Lens, Transform or
 	// TransformOptions.
 	ResourceEmbed CDNResource = "embed"
-	// ResourcePlaceholder is a small blurred PNG, public for every asset whatever its visibility
-	// or moderation status. It takes no Lens, Transform or TransformOptions, and needs no age confirmation.
+	// ResourcePlaceholder is a small blurred PNG to show in place of an asset the viewer may not
+	// see. A public asset's is served whatever the decision; a private asset's needs a signed URL
+	// or download permission. It returns asset/not-available until the asset's preview is made,
+	// shortly after upload, and for purged assets, removed or held content and assets blocked in
+	// the viewer's region. It takes no Lens, Transform or TransformOptions, and needs no age
+	// confirmation.
 	ResourcePlaceholder CDNResource = "placeholder"
 	// ResourceInfo is the asset's display info as JSON (AssetInfo): its type, size, rendered file,
 	// preview and stream, and whether the viewer its claims describe can see it. CDN.GetAssetInfo

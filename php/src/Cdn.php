@@ -86,9 +86,11 @@ final class Cdn extends Resource
      * with); `projectId` defaults to the client's project. `resource` is `rendered` (the
      * displayable file: an image in the best format the client accepts, a PDF, or browser-safe
      * video or audio), `original` (the exact upload), `preview` (a still image for the asset),
-     * `placeholder` (a small blurred PNG; private or blocked assets require a signed URL or download permission), `hls` (the HLS master
-     * playlist of audio or video, at `hls/index.m3u8`, once `content.hls.status` is `ready`), `embed` (an HTML
-     * page that shows the asset, for an iframe) or `info` (the display info `getAssetInfo` reads).
+     * `placeholder` (a small blurred PNG: a public asset's whatever its decision, a private asset's
+     * with a signed URL or download permission, and `asset/not-available` until the preview is
+     * made, shortly after upload), `hls` (the HLS master playlist of audio or video, at
+     * `hls/index.m3u8`, once `content.hls.status` is `ready`), `embed` (an HTML page that shows the
+     * asset, for an iframe) or `info` (the display info `getAssetInfo` reads).
      * Only `rendered` and `preview` take a `lens` or `transform`, applied in one pass, with transform
      * options replacing the lens's same-named options; the CDN refuses them on rendered PDFs, video
      * and audio with `transform/invalid`.

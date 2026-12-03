@@ -117,9 +117,11 @@ _KEY = re.compile(r"[a-f0-9]{32}")
 _HEX_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
               "alpha", "bravo", "charlie", "delta", "echo", "foxtrot")
 
-#: Ready-made scenarios: a clean input, a limited one, adult images and text, regional delivery,
-#: an explicit block in Germany, mixed instances in one category, and person and face
-#: detections: one person and face, nobody, an adult face, a minor's face and a group of three.
+#: Ready-made scenarios: a clean input, ``limited`` (insults at a person, which the built-in
+#: General and Learning and support policies limit and Kids and Teen-safe block), adult images
+#: and text, regional delivery, an explicit block in Germany, mixed instances in one category,
+#: and person and face detections: one person and face, nobody, an adult face, a minor's face
+#: and a group of three.
 TEST_INPUT_PRESETS: dict[str, SignedTestInput] = {
     "clean": {"instances": []},
     "limited": {"instances": [{"category": "harassment", "qualifiers": ["harassment-abuse"]}]},

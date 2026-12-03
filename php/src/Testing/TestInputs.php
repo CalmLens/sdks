@@ -41,11 +41,12 @@ use CalmLens\SdkErrorCodes;
 final class TestInputs
 {
     /**
-     * Ready-made scenarios: a clean input, a limited one, adult images and text, regional
-     * delivery, content blocked only in Germany, mixed instances in one category, and person and
-     * face detections: one person with one face (`oneFace`), nobody (`noFace`), one face
-     * estimated as an adult (`adultFace`) or a minor (`minorFace`), and three people side by side
-     * (`group`).
+     * Ready-made scenarios: a clean input, `limited` (insults at a person, which the built-in
+     * General and Learning and support policies limit and Kids and Teen-safe block), adult images
+     * and text, regional delivery, content blocked only in Germany, mixed instances in one
+     * category, and person and face detections: one person with one face (`oneFace`), nobody
+     * (`noFace`), one face estimated as an adult (`adultFace`) or a minor (`minorFace`), and three
+     * people side by side (`group`).
      *
      * @var array<string, TestInput>
      */

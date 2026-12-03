@@ -11,7 +11,11 @@ public enum CdnResource implements ApiEnum {
   RENDERED("rendered"),
   /** A still image that stands for the asset. It takes a lens or transform. */
   PREVIEW("preview"),
-  /** A small blurred PNG, public for every asset whatever its visibility or moderation status. */
+  /**
+   * A small blurred PNG to show in place of an asset the viewer may not see: a public asset's
+   * whatever its decision, a private asset's with a signed URL or download permission. It answers
+   * {@code asset/not-available} until the asset's preview is made, shortly after upload.
+   */
   PLACEHOLDER("placeholder"),
   /** The adaptive stream of audio or video, its HLS master playlist at {@code hls/index.m3u8}. */
   HLS("hls"),

@@ -710,8 +710,9 @@ string_enum! {
         /// Preview. An HTML page that shows the asset, for an iframe: a player for audio and
         /// video, or the viewer for its type.
         Embed = "embed",
-        /// A small blurred PNG made from the preview, public whatever the asset's visibility or
-        /// moderation; it needs no age confirmation.
+        /// A small blurred PNG made from the preview: a public asset's whatever its decision, a
+        /// private asset's with a signed URL or download permission. It needs no age confirmation,
+        /// and answers `asset/not-available` until the preview is made, shortly after upload.
         Placeholder = "placeholder",
         /// The asset's display info as JSON ([`AssetInfo`]), read with
         /// [`CdnClient::get_asset_info`](crate::CdnClient::get_asset_info).

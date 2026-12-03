@@ -118,8 +118,9 @@ LensType = Literal["image", "video", "audio", "document", "website"]
 #: A resource beneath an asset's CDN URL: ``original`` (the exact upload; under a signed URL only
 #: one signed for it), ``rendered`` (the displayable file: an image in the
 #: best format the client accepts, a PDF, or browser-safe video or audio), ``preview`` (a still
-#: image that stands for the asset), ``placeholder`` (a small blurred PNG made from the preview,
-#: served publicly for every asset whatever its visibility or moderation status), ``hls`` (the HLS
+#: image that stands for the asset), ``placeholder`` (a small blurred PNG made from the preview: a
+#: public asset's whatever its decision, a private asset's with a signed URL or download permission,
+#: and ``asset/not-available`` until the preview is made, shortly after upload), ``hls`` (the HLS
 #: master playlist of audio or video at ``hls/index.m3u8``, once ``content.hls.status`` is ``ready``; its
 #: playlists and segments are the other files beneath ``hls/``), ``embed`` (an HTML page that shows
 #: the asset, for an iframe) or ``info`` (the asset's display info, see :class:`AssetInfo`). Lenses

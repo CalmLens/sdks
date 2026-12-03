@@ -59,9 +59,11 @@ module CalmLens
     end
     person = { 'box' => [2500, 1500, 5000, 8500] }
     face = ->(age = nil) { { 'box' => [3500, 2000, 3000, 3500], **(age ? { 'age' => age } : {}) } }
-    # Ready-made scenarios (deeply frozen): a clean input, a limited one, adult images and text,
-    # regional delivery, delivery blocked in Germany, mixed instances in one category, and test
-    # images with one person and face, nobody, an adult's face, a minor's face and a group of three.
+    # Ready-made scenarios (deeply frozen): a clean input, `limited` (insults at a person, which the
+    # built-in General and Learning and support policies limit and Kids and Teen-safe block), adult
+    # images and text, regional delivery, delivery blocked in Germany, mixed instances in one
+    # category, and test images with one person and face, nobody, an adult's face, a minor's face
+    # and a group of three.
     PRESETS = deep_freeze.call(
       clean: { 'instances' => [] },
       limited: one.call('harassment', 'harassment-abuse'),

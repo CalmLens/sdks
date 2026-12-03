@@ -545,11 +545,12 @@ export interface IdempotencyOptions {
 /**
  * What a resource URL beneath an asset URL serves: the `original` file exactly as uploaded (with a
  * signed URL, only one signed for `original`); the `rendered` file for display (an image in the
- * best format the client accepts, a PDF, or browser-safe video or audio); the `preview` still;
- * the blurred `placeholder` PNG (private or blocked assets require a signed URL or download permission); the `hls` stream of audio or video (its
- * master playlist); the `embed` page, which shows the asset in an iframe; or the `info` JSON that
- * `getAssetInfo` reads. Lenses and transforms apply to `preview`, and to `rendered` when it is an
- * image; the other resources take none.
+ * best format the client accepts, a PDF, or browser-safe video or audio); the `preview` still; the
+ * blurred `placeholder` PNG (a public asset's whatever its decision, a private asset's with a
+ * signed URL or download permission, and `asset/not-available` until the preview is made, shortly
+ * after upload); the `hls` stream of audio or video (its master playlist); the `embed` page, which
+ * shows the asset in an iframe; or the `info` JSON that `getAssetInfo` reads. Lenses and transforms
+ * apply to `preview`, and to `rendered` when it is an image; the other resources take none.
  */
 export type CdnResource = keyof typeof ASSET_RESOURCE_PATHS;
 

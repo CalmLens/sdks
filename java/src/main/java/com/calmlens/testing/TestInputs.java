@@ -81,7 +81,10 @@ public final class TestInputs {
 
   /** No findings. */
   public static final TestInput CLEAN = new TestInput(List.of());
-  /** Harassment abuse, which the built-in policies limit. */
+  /**
+   * Insults aimed at a person (harassment abuse), which the built-in General and Learning and
+   * support policies limit and the Kids and Teen-safe policies block.
+   */
   public static final TestInput LIMITED = one("harassment", "harassment-abuse");
   /** Pornographic media, for an image. */
   public static final TestInput ADULT_IMAGE = one("sexual", "sexual-pornographic-media");
