@@ -81,6 +81,7 @@ import type {
   PostHashListEntryBody,
 } from "../contract/PublicApiSchemas.js";
 import type { UploadPreset } from "../contract/UploadPreset.js";
+import type { ServerTiming } from "./CalmLensServerTiming";
 
 // ---- Models -------------------------------------------------------------------------------
 
@@ -392,7 +393,18 @@ export interface RequestAttempt {
   status: number | null;
   /** The `X-Request-Id` header, or `null`. */
   requestId: string | null;
+  /** How long the attempt took, in milliseconds. */
   durationMs: number;
+  /**
+   * The time CalmLens spent on the request, from its `Server-Timing` header, or `null` when no
+   * response arrived or it had no timing.
+   */
+  serverTiming: ServerTiming | null;
+  /**
+   * `durationMs` minus the server's `totalMs`: time spent outside CalmLens, such as the network,
+   * TLS, sending the body and your own machine. `null` when `serverTiming` is.
+   */
+  clientOverheadMs: number | null;
   /** The error's code when the attempt failed, such as `sdk/timeout` or `asset/not-found`. */
   errorCode: string | null;
 }

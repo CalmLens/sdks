@@ -41,6 +41,7 @@ export type {
   ListPromise,
 } from "./client/CalmLensPagination";
 export { AUTO_PAGING_TO_ARRAY_MAX } from "./client/CalmLensPagination";
+export type { ServerTiming } from "./client/CalmLensServerTiming";
 export type {
   AddHashListEntryOptions,
   AppInfo,

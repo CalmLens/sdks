@@ -21,6 +21,7 @@ import {
   PROFILE_PATTERN,
   readCredentials,
 } from "./login";
+import { DEFAULT_PING_COUNT, formatPingAttempt, formatPingSummary, ping } from "./ping";
 
 const HELP = `CalmLens CLI
 
@@ -31,6 +32,7 @@ Usage:
   calmlens trigger [sexual|violence|self-harm|harassment|hate|criminal-activity|clean] [options]
   calmlens plan [--config <path>] [--prune] [--detailed-exitcode]
   calmlens apply [--config <path>] [--prune]
+  calmlens ping [--count <n>] [--api-url <url>]
 
 Install it with \`brew install calmlens/sdks/calmlens\` (after
 \`brew tap calmlens/sdks https://github.com/CalmLens/sdks\`), the install script at
@@ -57,6 +59,9 @@ Commands:
   apply     Make the changes plan prints. Each is sent with the revision just read, so a
             change made meanwhile in the portal or by another deploy is refused, not lost.
             See https://calmlens.com/docs/guides/configuration-as-code.
+  ping      Time round trips to the API's health check, which needs no API key, and
+            print each one's time, the server's own time (from Server-Timing) and the
+            rest, spent outside CalmLens: a baseline for your network.
 
 Options:
   --forward-to <url>     Local webhook URL, e.g. http://localhost:3000/api/webhooks/calmlens
@@ -75,8 +80,9 @@ Options:
   --api-url <url>        API base URL (default: $CALMLENS_BASE_URL or https://api.calmlens.com/v1)
   --profile <name>       Use, or sign in to, a named login, so several projects can be signed in
                          at once (default: $CALMLENS_PROFILE, else the default login)
-  --json                 For listen, trigger, plan and apply: print JSON on stdout (listen: one
-                         line per delivery attempt) and messages on stderr
+  --json                 For listen, trigger, plan, apply and ping: print JSON on stdout
+                         (listen: one line per delivery attempt) and messages on stderr
+  --count <n>            For ping: how many round trips (default: 5, up to 100)
   --detailed-exitcode    For plan: exit 0 with no changes, 2 with changes and 1 on an error
   --log-level <level>    Log the CLI's API requests to stderr: off, info (retries and failures)
                          or debug (every request) (default: $CALMLENS_LOG, else off)
@@ -130,6 +136,7 @@ const main = async () => {
       json: { type: "boolean" },
       "detailed-exitcode": { type: "boolean" },
       "log-level": { type: "string" },
+      count: { type: "string" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
     },
@@ -192,6 +199,31 @@ const main = async () => {
           ? "Signed out here, but CalmLens couldn't be reached: revoke the key in the portal under API keys.\n"
           : "You're not signed in.\n",
     );
+    return;
+  }
+
+  if (command === "ping") {
+    const count = Number(values.count ?? DEFAULT_PING_COUNT);
+    if (!Number.isInteger(count) || count < 1 || count > 100)
+      fail("--count must be a whole number from 1 to 100.");
+    const stored =
+      values["api-url"] || process.env.CALMLENS_BASE_URL
+        ? undefined
+        : await readCredentials(profile);
+    const baseUrl =
+      values["api-url"] ?? process.env.CALMLENS_BASE_URL ?? stored?.apiUrl ?? DEFAULT_API_URL;
+    say(`Pinging ${baseUrl.replace(/\/+$/, "")}/health-check ${count} times\n`);
+    try {
+      const result = await ping({
+        baseUrl,
+        count,
+        onAttempt: (attempt, index) => say(formatPingAttempt(attempt, index)),
+      });
+      if (json) printJson(result);
+      else say(formatPingSummary(result));
+    } catch (error) {
+      fail(`Ping failed: ${describeError(error)}`);
+    }
     return;
   }
 

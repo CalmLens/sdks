@@ -1,6 +1,7 @@
 import { CalmLensError, MAX_ERROR_BODY_LENGTH, SDK_ERROR_CODES } from "./CalmLensError";
 import { type CalmLensLogger, describeAttempt, type LogLevel } from "./CalmLensLogging";
 import { withLastResponse } from "./CalmLensPagination";
+import { getClientOverheadMs, parseServerTiming } from "./CalmLensServerTiming";
 import type { AppInfo, RequestAttempt } from "./CalmLensTypes";
 import { getUserAgent, isBrowserRuntime } from "./CalmLensVersion";
 
@@ -367,7 +368,15 @@ export class CalmLensTransport {
       const report = (
         outcome: { response?: Response; error?: CalmLensError },
         delayMs: number | null,
-      ) =>
+      ) => {
+        const durationMs = Math.max(0, now() - started);
+        const serverTiming = parseServerTiming(
+          (outcome.response?.headers ?? outcome.error?.headers)?.get("server-timing"),
+        );
+        const clientOverheadMs = getClientOverheadMs(durationMs, serverTiming);
+        // The error a call throws carries its final attempt's timing.
+        if (outcome.error && delayMs === null)
+          Object.assign(outcome.error, { serverTiming, clientOverheadMs });
         this.report({
           operation: request.operation ?? null,
           method: request.method,
@@ -377,9 +386,12 @@ export class CalmLensTransport {
           status: outcome.response?.status ?? outcome.error?.status ?? null,
           requestId:
             outcome.response?.headers.get("x-request-id") ?? outcome.error?.requestId ?? null,
-          durationMs: Math.max(0, now() - started),
+          durationMs,
+          serverTiming,
+          clientOverheadMs,
           errorCode: outcome.error?.code ?? null,
         });
+      };
       let response: Response;
       try {
         // Not `throwIfAborted()`: React Native's AbortSignal doesn't have it.

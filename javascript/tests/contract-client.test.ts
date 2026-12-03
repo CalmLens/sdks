@@ -433,8 +433,13 @@ describe("scripted client cases", () => {
           cdnFetch: fetchImpl,
           ...(clientCase.cancelAfterRequests ? { signal: abort.signal } : {}),
           ...(clientCase.attempts && {
-            onAttempt: ({ durationMs: _duration, ...attempt }: Record<string, unknown>) =>
-              attempts.push(attempt),
+            // Timing varies; testdata/server-timing.json checks how it is read.
+            onAttempt: ({
+              durationMs: _duration,
+              serverTiming: _serverTiming,
+              clientOverheadMs: _overhead,
+              ...attempt
+            }: Record<string, unknown>) => attempts.push(attempt),
           }),
           ...(clientCase.logs && {
             logLevel: clientCase.logs.level,

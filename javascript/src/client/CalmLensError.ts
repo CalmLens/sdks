@@ -1,4 +1,5 @@
 import { API_ERROR_CODES, type ApiErrorCode } from "./CalmLensErrorCodes";
+import type { ServerTiming } from "./CalmLensServerTiming";
 
 export type CalmLensErrorDetails = Record<string, unknown>;
 
@@ -52,6 +53,10 @@ export interface CalmLensErrorOptions {
   retryAfter?: number;
   /** The response body as text, cut to its first 4 KiB, for API errors. */
   body?: string;
+  /** The final attempt's server timing (see `RequestAttempt.serverTiming`). */
+  serverTiming?: ServerTiming | null;
+  /** The final attempt's time outside CalmLens (see `RequestAttempt.clientOverheadMs`). */
+  clientOverheadMs?: number | null;
 }
 
 /**
@@ -186,6 +191,13 @@ export class CalmLensError extends Error {
   readonly headers?: Headers;
   /** Seconds to wait before retrying, from the `Retry-After` response header. */
   readonly retryAfter?: number;
+  /**
+   * The time CalmLens spent on the final attempt, from its `Server-Timing` header; `null` for a
+   * timeout, a connection failure or a response without timing.
+   */
+  readonly serverTiming!: ServerTiming | null;
+  /** The final attempt's time outside CalmLens, or `null` when `serverTiming` is. */
+  readonly clientOverheadMs!: number | null;
 
   constructor(
     code: CalmLensErrorCode | (string & {}) | { id: string; defaultMessage?: string },
@@ -211,6 +223,8 @@ export class CalmLensError extends Error {
     this.requestId = options.requestId;
     this.headers = options.headers;
     this.retryAfter = options.retryAfter;
+    this.serverTiming = options.serverTiming ?? null;
+    this.clientOverheadMs = options.clientOverheadMs ?? null;
     Object.defineProperty(this, BRAND, { value: true });
   }
 

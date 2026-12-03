@@ -57,8 +57,19 @@ export const describeAttempt = (attempt: RequestAttempt): string => {
     `[calmlens] ${attempt.operation ?? "request"} ${attempt.method} ${attempt.path}`,
     `attempt ${attempt.attempt}`,
     outcome,
-    `${attempt.durationMs}ms`,
+    `${Math.round(attempt.durationMs)}ms`,
   ];
+  const { serverTiming, clientOverheadMs } = attempt;
+  if (serverTiming && clientOverheadMs !== null) {
+    // The three largest phases say where the server's time went.
+    const phases = Object.entries(serverTiming.phases)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 3)
+      .map(([name, ms]) => `${name} ${Math.round(ms)}ms`);
+    const server = `server ${Math.round(serverTiming.totalMs)}ms${serverTiming.cold ? " cold" : ""}`;
+    parts.push(phases.length ? `${server} (${phases.join(", ")})` : server);
+    parts.push(`client ${Math.round(clientOverheadMs)}ms`);
+  }
   if (attempt.requestId) parts.push(`request ${attempt.requestId}`);
   if (attempt.delayMs !== null) parts.push(`retrying in ${attempt.delayMs}ms`);
   return parts.join(" · ");
