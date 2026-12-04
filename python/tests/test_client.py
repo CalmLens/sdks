@@ -190,7 +190,7 @@ class ClientTests(ClientTestCase):
                         {"data": io.StringIO("text mode")}):
             with self.subTest(payload=payload), self.assertRaises(CalmLensInvalidArgumentError) as raised:
                 self.client.assets.create(name='x', content={'type': 'text/plain', **payload})
-            self.assertEqual(raised.exception.code, error_codes.INVALID_UPLOAD_PAYLOAD)
+            self.assertEqual(raised.exception.code, error_codes.UPLOAD_PAYLOAD_INVALID)
         self.assertEqual(self.calls, [])
 
     def test_seekable_streams_are_sized_and_streamed(self):
@@ -211,7 +211,7 @@ class ClientTests(ClientTestCase):
         with self.assertRaises(CalmLensInvalidArgumentError) as raised:
             self.client.assets.create(name="x", content={"data": io.BytesIO(b"ab"), "sizeInBytes": 3,
                                                          "type": "text/plain"})
-        self.assertEqual(raised.exception.code, error_codes.INVALID_UPLOAD_PAYLOAD)
+        self.assertEqual(raised.exception.code, error_codes.UPLOAD_PAYLOAD_INVALID)
 
         def reading_transport(request, timeout):
             request.body.read()
@@ -219,7 +219,7 @@ class ClientTests(ClientTestCase):
         client = CalmLensServerClient(api_key="key", project_id="p", transport=reading_transport)
         with self.assertRaises(CalmLensInvalidArgumentError) as raised:
             client.assets.create(name="x", content={"data": Unseekable(b"ab"), "sizeInBytes": 3, "type": "text/plain"})
-        self.assertEqual(raised.exception.code, error_codes.INVALID_UPLOAD_PAYLOAD)
+        self.assertEqual(raised.exception.code, error_codes.UPLOAD_PAYLOAD_INVALID)
 
     def test_multipart_sends_total_size_and_no_part_wait(self):
         size = 5 * 1024 * 1024
@@ -236,9 +236,9 @@ class ClientTests(ClientTestCase):
         mib = 1024 * 1024
         cases = [
             ("create", {"name": "x.mp4", "part": {"data": b"x" * mib, "type": "video/mp4"}},
-             error_codes.INVALID_UPLOAD_PAYLOAD),
+             error_codes.UPLOAD_PAYLOAD_INVALID),
             ("upload_part", {"assetId": "a", "part": {"data": b"x" * mib, "partNumber": 2}},
-             error_codes.INVALID_UPLOAD_PAYLOAD),
+             error_codes.UPLOAD_PAYLOAD_INVALID),
             ("create", {"name": "x.png", "part": {"data": b"x" * (21 * mib), "type": "image/png"}},
              error_codes.UPLOAD_TOO_LARGE),
         ]
@@ -563,7 +563,7 @@ class WaitForDecisionTests(ClientTestCase):
 
 class RetryTests(ClientTestCase):
     def test_uploads_are_retried_with_the_same_idempotency_key(self):
-        in_progress = ({"code": error_codes.IDEMPOTENT_REQUEST_IN_PROGRESS}, 409, {"Retry-After": "1"})
+        in_progress = ({"code": error_codes.IDEMPOTENCY_REQUEST_IN_PROGRESS}, 409, {"Retry-After": "1"})
         self.script = [in_progress, TimeoutError("slow"), (ASSET,)]
         stream = io.BytesIO(b"hello")
         self.client.assets.create(name="x", content={"data": stream, "type": "text/plain"})
@@ -662,7 +662,7 @@ class AutomaticMultipartTests(ClientTestCase):
 
     def test_parts_the_api_already_has_are_skipped(self):
         data = b"x" * (3 * 5 * MIB + 1)
-        wrong = {"code": error_codes.INVALID_UPLOAD_PART_NUMBER, "message": "Expected part 4",
+        wrong = {"code": error_codes.UPLOAD_PART_INVALID_NUMBER, "message": "Expected part 4",
                  "details": {"expectedPartNumber": 4, "receivedPartNumber": 2}}
         self.script = [(self.result,), (wrong, 400), (self.result,)]
         self.client.assets.create(name="v.mp4", content={"data": data, "type": "video/mp4"}, options={"idempotency_key": "K"})
@@ -671,7 +671,7 @@ class AutomaticMultipartTests(ClientTestCase):
 
     def interrupt(self, data, key="K"):
         """Start a split upload with ``key`` whose second part fails, then forget its requests."""
-        self.script = [(self.result,), ({"code": error_codes.INVALID_UPLOAD_PAYLOAD}, 400)]
+        self.script = [(self.result,), ({"code": error_codes.UPLOAD_PAYLOAD_INVALID}, 400)]
         with self.assertRaises(CalmLensError):
             self.client.assets.create(name="v.mp4", content={"data": data, "type": "video/mp4"},
                                       options={"idempotency_key": key})
@@ -720,11 +720,11 @@ class AutomaticMultipartTests(ClientTestCase):
         self.assertEqual((asset["id"], len(self.calls), self.probes), ("a1", 1, ["K"]))
 
     def test_an_expected_part_outside_the_upload_is_raised(self):
-        wrong = {"code": error_codes.INVALID_UPLOAD_PART_NUMBER, "details": {"expectedPartNumber": 3}}
+        wrong = {"code": error_codes.UPLOAD_PART_INVALID_NUMBER, "details": {"expectedPartNumber": 3}}
         self.script = [(self.result,), (wrong, 400)]
         with self.assertRaises(CalmLensError) as raised:
             self.client.assets.create(name="v.mp4", content={"data": b"x" * (5 * MIB + 1), "type": "video/mp4"})
-        self.assertEqual((raised.exception.code, len(self.calls)), (error_codes.INVALID_UPLOAD_PART_NUMBER, 2))
+        self.assertEqual((raised.exception.code, len(self.calls)), (error_codes.UPLOAD_PART_INVALID_NUMBER, 2))
 
     def test_a_completed_upload_is_read_back_when_the_final_part_finds_it_closed(self):
         completed = {**self.result, "upload": {"status": "completed"}, "name": "done"}

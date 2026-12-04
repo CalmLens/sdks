@@ -285,17 +285,17 @@ Object.defineProperty(class SendableError extends Error {
 ErrorCode.DEFAULT_CODE;
 // packages/shared/src/PublicErrorCodes.ts
 const PUBLIC_ERROR_CODES = {
-	INVALID_VIEWER_CLAIMS: new ErrorCode({
+	VIEWER_CLAIMS_INVALID: new ErrorCode({
 		id: "viewer-claims/invalid",
 		defaultMessage: "Supply a viewerClaims object with an optional region and boolean ageConfirmed.",
 		status: 400
 	}),
-	AGE_CONFIRMATION_REQUIRED: new ErrorCode({
+	VIEWER_AGE_CONFIRMATION_REQUIRED: new ErrorCode({
 		id: "viewer/age-confirmation-required",
 		defaultMessage: "Your application has not confirmed age-restricted delivery for this viewer.",
 		status: 403
 	}),
-	INVALID_VIEWER_REGION: new ErrorCode({
+	VIEWER_REGION_INVALID: new ErrorCode({
 		id: "viewer-region/invalid",
 		defaultMessage: "Supply the viewer's ISO country code, such as DE or GB.",
 		status: 400
@@ -305,7 +305,7 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Supply the viewer region when regional delivery controls apply.",
 		status: 403
 	}),
-	REGIONAL_EVIDENCE_REQUIRED: new ErrorCode({
+	ASSET_REGIONAL_EVIDENCE_REQUIRED: new ErrorCode({
 		id: "asset/regional-evidence-required",
 		defaultMessage: "This asset needs moderation evidence for the newly served jurisdiction.",
 		status: 403
@@ -325,77 +325,77 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "This signed asset URL doesn't grant the original file. Sign a URL for the original resource.",
 		status: 403
 	}),
-	INVALID_REQUEST: new ErrorCode({
+	VALIDATION_INVALID_REQUEST: new ErrorCode({
 		id: "validation/invalid-request",
 		defaultMessage: "The request's parameters, query or body are invalid. details.issues lists each problem, with its path and issue code.",
 		status: 400
 	}),
-	INVALID_TYPE: new ErrorCode({
+	VALIDATION_INVALID_TYPE: new ErrorCode({
 		id: "validation/invalid-type",
 		defaultMessage: "Issue code in details.issues: a field has the wrong type.",
 		status: 400
 	}),
-	TOO_SMALL: new ErrorCode({
+	VALIDATION_TOO_SMALL: new ErrorCode({
 		id: "validation/too-small",
 		defaultMessage: "Issue code in details.issues: a value is below its minimum.",
 		status: 400
 	}),
-	TOO_BIG: new ErrorCode({
+	VALIDATION_TOO_BIG: new ErrorCode({
 		id: "validation/too-big",
 		defaultMessage: "Issue code in details.issues: a value is above its maximum.",
 		status: 400
 	}),
-	INVALID_FORMAT: new ErrorCode({
+	VALIDATION_INVALID_FORMAT: new ErrorCode({
 		id: "validation/invalid-format",
 		defaultMessage: "Issue code in details.issues: a string is not in the required format, such as an ID or URL.",
 		status: 400
 	}),
-	INVALID_VALUE: new ErrorCode({
+	VALIDATION_INVALID_VALUE: new ErrorCode({
 		id: "validation/invalid-value",
 		defaultMessage: "Issue code in details.issues: a field has a value it cannot take.",
 		status: 400
 	}),
-	UNKNOWN_FIELD: new ErrorCode({
+	VALIDATION_UNKNOWN_FIELD: new ErrorCode({
 		id: "validation/unknown-field",
 		defaultMessage: "Issue code in details.issues: the request has a field this endpoint does not accept.",
 		status: 400
 	}),
-	UNSUPPORTED_CONTENT_TYPE: new ErrorCode({
+	REQUEST_UNSUPPORTED_CONTENT_TYPE: new ErrorCode({
 		id: "request/unsupported-content-type",
 		defaultMessage: "Send the request body as application/json.",
 		status: 415
 	}),
-	INVALID_FILTER: new ErrorCode({
+	FILTER_INVALID: new ErrorCode({
 		id: "filter/invalid",
 		defaultMessage: "The filter has invalid syntax or names a field that can't be filtered.",
 		status: 400
 	}),
-	UNSUPPORTED_ORDERING_FIELD: new ErrorCode({
+	ORDERING_UNSUPPORTED_FIELD: new ErrorCode({
 		id: "ordering/unsupported-field",
 		defaultMessage: "The list cannot be ordered by this field.",
 		status: 400
 	}),
-	ROUTE_NOT_FOUND: new ErrorCode({
+	REQUEST_ROUTE_NOT_FOUND: new ErrorCode({
 		id: "request/route-not-found",
 		defaultMessage: "No endpoint matches this method and path.",
 		status: 404
 	}),
-	INTERNAL_ERROR: new ErrorCode({
+	SERVER_INTERNAL_ERROR: new ErrorCode({
 		id: "server/internal-error",
 		defaultMessage: "An internal error occurred. Retry later, and quote requestId to support.",
 		status: 500
 	}),
-	UNAUTHENTICATED: new ErrorCode({
+	AUTH_UNAUTHENTICATED: new ErrorCode({
 		id: "auth/unauthenticated",
 		defaultMessage: "Authentication required.",
 		status: 401
 	}),
-	TOKEN_EXPIRED: new ErrorCode({
+	SESSION_TOKEN_EXPIRED: new ErrorCode({
 		id: "session-token/expired",
 		defaultMessage: "The session token has expired. Sign in again.",
 		status: 401
 	}),
-	INVALID_TOKEN: new ErrorCode({
+	SESSION_TOKEN_INVALID: new ErrorCode({
 		id: "session-token/invalid",
 		defaultMessage: "The session token is invalid. Sign in again.",
 		status: 401
@@ -405,12 +405,12 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Search is temporarily unavailable. Retry later.",
 		status: 503
 	}),
-	INVALID_TRANSFORM: new ErrorCode({
+	TRANSFORM_INVALID: new ErrorCode({
 		id: "transform/invalid",
 		defaultMessage: "The transform names an unknown type or is not a valid selector.",
 		status: 400
 	}),
-	INVALID_TRANSFORM_OPTIONS: new ErrorCode({
+	TRANSFORM_OPTIONS_INVALID: new ErrorCode({
 		id: "transform-options/invalid",
 		defaultMessage: "The transform's options are invalid for its type.",
 		status: 400
@@ -420,17 +420,17 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The remote URL redirected too many times.",
 		status: 400
 	}),
-	INVALID_CURSOR: new ErrorCode({
+	CURSOR_INVALID: new ErrorCode({
 		id: "cursor/invalid",
 		defaultMessage: "The cursor is invalid or belongs to a different query.",
 		status: 400
 	}),
-	MISSING_API_KEY: new ErrorCode({
+	API_KEY_MISSING: new ErrorCode({
 		id: "api-key/missing",
 		defaultMessage: "Authentication required. Send your project API key in the X-Api-Key header.",
 		status: 401
 	}),
-	INVALID_API_KEY: new ErrorCode({
+	API_KEY_INVALID: new ErrorCode({
 		id: "api-key/invalid",
 		defaultMessage: "The API key is invalid, revoked or expired. Create a key under Developer → API Keys.",
 		status: 401
@@ -445,7 +445,7 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "API keys are only accepted by the public API at /v1.",
 		status: 403
 	}),
-	PERMISSION_DENIED: new ErrorCode({
+	AUTH_PERMISSION_DENIED: new ErrorCode({
 		id: "auth/permission-denied",
 		defaultMessage: "This API key lacks a permission the request needs (details.permission names it, such as assets:download for an asset's folder, and details.role the least role that includes it), or the resource belongs to another project.",
 		status: 403
@@ -465,7 +465,7 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The audio or video is longer than allowed: details.durationSeconds is what its file states and details.limitSeconds the limit. Trim it or split it into separate uploads; before billing is set up, setting it up raises the limit.",
 		status: 422
 	}),
-	INVALID_IMAGE: new ErrorCode({
+	IMAGE_INVALID: new ErrorCode({
 		id: "image/invalid",
 		defaultMessage: "The image is corrupt or cannot be decoded. Upload a valid image file.",
 		status: 422
@@ -475,27 +475,27 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The image exceeds a processing limit: details.limit is `bytes`, `pixels` or `dimension`. Reduce its size before uploading.",
 		status: 422
 	}),
-	FREE_UPLOADS_EXHAUSTED: new ErrorCode({
+	USAGE_FREE_UPLOADS_EXHAUSTED: new ErrorCode({
 		id: "usage/free-uploads-exhausted",
 		defaultMessage: "This project's organisation has used its free uploads. Set up billing to continue uploading.",
 		status: 403
 	}),
-	WEBSITE_BILLING_REQUIRED: new ErrorCode({
+	PAYMENT_BILLING_REQUIRED: new ErrorCode({
 		id: "payment/billing-required",
 		defaultMessage: "Set up billing to upload websites.",
 		status: 409
 	}),
-	UPLOADS_PAUSED: new ErrorCode({
+	USAGE_UPLOADS_PAUSED: new ErrorCode({
 		id: "usage/uploads-paused",
 		defaultMessage: "This upload would pass its organisation's usage limits, so it was refused. See details.reason; an owner can review them in Billing.",
 		status: 402
 	}),
-	UNSUPPORTED_UPLOAD_TYPE: new ErrorCode({
+	UPLOAD_UNSUPPORTED_TYPE: new ErrorCode({
 		id: "upload/unsupported-type",
 		defaultMessage: "The file type is not accepted. details.source is `calmlens` when CalmLens cannot store and process it (use a concrete MIME type such as image/png, application/pdf or text/plain) or `preset` when the upload preset doesn't allow it (details.contentType and details.allowedContentTypes say what was sent and what it accepts).",
 		status: 415
 	}),
-	INVALID_UPLOAD_PAYLOAD: new ErrorCode({
+	UPLOAD_PAYLOAD_INVALID: new ErrorCode({
 		id: "upload-payload/invalid",
 		defaultMessage: "Upload payload is invalid.",
 		status: 400
@@ -505,7 +505,7 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Send the asset's name and fields in the request body (the JSON body, or the options part of a multipart/form-data upload), not in the query string.",
 		status: 400
 	}),
-	USE_UPLOAD_PART: new ErrorCode({
+	UPLOAD_USE_UPLOAD_PART: new ErrorCode({
 		id: "upload/use-upload-part",
 		defaultMessage: "Use uploadPart for multipart upload parts after the first part",
 		status: 409
@@ -515,7 +515,7 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Asset is not accepting additional parts",
 		status: 409
 	}),
-	INVALID_UPLOAD_PART_NUMBER: new ErrorCode({
+	UPLOAD_PART_INVALID_NUMBER: new ErrorCode({
 		id: "upload-part/invalid-number",
 		defaultMessage: "Multipart upload part number is invalid.",
 		status: 409
@@ -530,22 +530,22 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The uploaded parts do not add up to the totalSizeInBytes declared when the multipart upload started.",
 		status: 400
 	}),
-	INVALID_IDEMPOTENCY_KEY: new ErrorCode({
+	IDEMPOTENCY_INVALID_KEY: new ErrorCode({
 		id: "idempotency/invalid-key",
 		defaultMessage: "The Idempotency-Key header must be 1 to 255 printable ASCII characters, such as a UUID.",
 		status: 400
 	}),
 	IDEMPOTENCY_KEY_REUSED: new ErrorCode({
 		id: "idempotency/key-reused",
-		defaultMessage: "This Idempotency-Key was already used for a different request. Use a new key for each distinct request.",
+		defaultMessage: "This Idempotency-Key was already used for a different request. details.differences names the request fields that differ from the first, such as body.name, query.sizeInBytes or options.name. Use a new key for each distinct request.",
 		status: 409
 	}),
-	IDEMPOTENT_REQUEST_IN_PROGRESS: new ErrorCode({
+	IDEMPOTENCY_REQUEST_IN_PROGRESS: new ErrorCode({
 		id: "idempotency/request-in-progress",
 		defaultMessage: "A request with this Idempotency-Key is still being processed. Retry after the Retry-After delay to receive its result.",
 		status: 409
 	}),
-	NO_RENDERED_VERSION: new ErrorCode({
+	ASSET_NO_RENDERED_VERSION: new ErrorCode({
 		id: "asset/no-rendered-version",
 		defaultMessage: "This asset has no such resource: text and spreadsheets have no rendered version or preview, and documents, audio and video get theirs once processing makes them. Check the asset's `content.rendered` and `content.preview`, or request its original resource instead.",
 		status: 404
@@ -630,7 +630,7 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Support ticket not found.",
 		status: 404
 	}),
-	DUPLICATE_EXTERNAL_ID: new ErrorCode({
+	ASSET_DUPLICATE_EXTERNAL_ID: new ErrorCode({
 		id: "asset/duplicate-external-id",
 		defaultMessage: "An asset with this externalId already exists in the project.",
 		status: 409
@@ -640,7 +640,7 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Folder not found",
 		status: 404
 	}),
-	DUPLICATE_FOLDER_NAME: new ErrorCode({
+	FOLDER_DUPLICATE_NAME: new ErrorCode({
 		id: "folder/duplicate-name",
 		defaultMessage: "A folder with this name already exists in this location.",
 		status: 409
@@ -840,7 +840,7 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The upload token has already been used. Each token uploads one asset.",
 		status: 409
 	}),
-	INVALID_REMOTE_URL: new ErrorCode({
+	REMOTE_URL_INVALID: new ErrorCode({
 		id: "remote-url/invalid",
 		defaultMessage: "Remote URLs must use HTTP or HTTPS and cannot target private networks, localhost names or URL credentials.",
 		status: 400
@@ -896,8 +896,8 @@ const PUBLIC_ERROR_CODES = {
 		status: 409
 	})
 };
-PUBLIC_ERROR_CODES.INVALID_REQUEST;
-PUBLIC_ERROR_CODES.INTERNAL_ERROR;
-PUBLIC_ERROR_CODES.MISSING_API_KEY, PUBLIC_ERROR_CODES.INVALID_API_KEY, PUBLIC_ERROR_CODES.API_KEY_PROJECT_MISMATCH, PUBLIC_ERROR_CODES.PERMISSION_DENIED;
-PUBLIC_ERROR_CODES.INVALID_IDEMPOTENCY_KEY, PUBLIC_ERROR_CODES.IDEMPOTENCY_KEY_REUSED, PUBLIC_ERROR_CODES.IDEMPOTENT_REQUEST_IN_PROGRESS;
+PUBLIC_ERROR_CODES.VALIDATION_INVALID_REQUEST;
+PUBLIC_ERROR_CODES.SERVER_INTERNAL_ERROR;
+PUBLIC_ERROR_CODES.API_KEY_MISSING, PUBLIC_ERROR_CODES.API_KEY_INVALID, PUBLIC_ERROR_CODES.API_KEY_PROJECT_MISMATCH, PUBLIC_ERROR_CODES.AUTH_PERMISSION_DENIED;
+PUBLIC_ERROR_CODES.IDEMPOTENCY_INVALID_KEY, PUBLIC_ERROR_CODES.IDEMPOTENCY_KEY_REUSED, PUBLIC_ERROR_CODES.IDEMPOTENCY_REQUEST_IN_PROGRESS;
 export { PUBLIC_ERROR_CODES };

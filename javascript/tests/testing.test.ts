@@ -309,7 +309,7 @@ describe("MockCalmLensServerClient", () => {
           partNumber: 2,
         },
       }),
-    ).rejects.toMatchObject({ code: PUBLIC_ERROR_CODES.USE_UPLOAD_PART.getId() });
+    ).rejects.toMatchObject({ code: PUBLIC_ERROR_CODES.UPLOAD_USE_UPLOAD_PART.getId() });
 
     for (const options of [
       {
@@ -328,7 +328,7 @@ describe("MockCalmLensServerClient", () => {
     ]) {
       const error = await client.assets.create(options as never).catch((caught) => caught);
       expect(error).toBeInstanceOf(CalmLensError);
-      expect(error.code).toBe(PUBLIC_ERROR_CODES.INVALID_UPLOAD_PAYLOAD.getId());
+      expect(error.code).toBe(PUBLIC_ERROR_CODES.UPLOAD_PAYLOAD_INVALID.getId());
     }
   });
 
@@ -352,7 +352,7 @@ describe("MockCalmLensServerClient", () => {
     ] as const) {
       const error = await client.assets.create(options as never).catch((caught) => caught);
       expect(error).toBeInstanceOf(CalmLensError);
-      expect(error.code).toBe(PUBLIC_ERROR_CODES.UNSUPPORTED_UPLOAD_TYPE.getId());
+      expect(error.code).toBe(PUBLIC_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE.getId());
       expect(error.details).toEqual({ mimeType, source: "calmlens" });
     }
     // Untyped JavaScript may leave the type out; only a typed Blob in { data } supplies one.
@@ -363,7 +363,7 @@ describe("MockCalmLensServerClient", () => {
     ]) {
       const error = await client.assets.create(options as never).catch((caught) => caught);
       expect(error).toBeInstanceOf(CalmLensError);
-      expect(error.code).toBe(PUBLIC_ERROR_CODES.UNSUPPORTED_UPLOAD_TYPE.getId());
+      expect(error.code).toBe(PUBLIC_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE.getId());
       expect(error.details.source).toBe("calmlens");
     }
     expect(client.calls).toHaveLength(0);
@@ -735,7 +735,7 @@ describe("MockCalmLensServerClient", () => {
           { status: 404 },
         )) as typeof fetch,
     });
-    const invalidPayload = PUBLIC_ERROR_CODES.INVALID_UPLOAD_PAYLOAD.getId();
+    const invalidPayload = PUBLIC_ERROR_CODES.UPLOAD_PAYLOAD_INVALID.getId();
     const invalidArgument = "sdk/invalid-argument";
     const cases: Array<
       [string, (client: CalmLensServerClient | MockCalmLensServerClient) => Promise<unknown>]
@@ -785,7 +785,7 @@ describe("MockCalmLensServerClient", () => {
 
     // 2. Reject duplicate name at same level
     await expect(client.folders.create({ name: "Marketing" })).rejects.toMatchObject({
-      code: PUBLIC_ERROR_CODES.DUPLICATE_FOLDER_NAME.getId(),
+      code: PUBLIC_ERROR_CODES.FOLDER_DUPLICATE_NAME.getId(),
     });
 
     // 3. Create nested child folder

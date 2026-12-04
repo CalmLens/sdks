@@ -77,7 +77,7 @@ import org.jspecify.annotations.Nullable;
  * retries, idempotency key and headers. Failures are {@link CalmLensException}s, one subclass per
  * kind of failure. Reads ({@code GET}), uploads and any other write with an {@code Idempotency-Key},
  * which every write honours, are retried with jittered backoff on network failures, HTTP 429, 500, 502,
- * 503 and 504 and {@link ErrorCodes#IDEMPOTENT_REQUEST_IN_PROGRESS}, honouring {@code Retry-After}.
+ * 503 and 504 and {@link ErrorCodes#IDEMPOTENCY_REQUEST_IN_PROGRESS}, honouring {@code Retry-After}.
  * Requests never follow redirects.
  */
 public final class CalmLensServerClient implements AutoCloseable {
@@ -487,7 +487,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   private static CalmLensException argument(String message) { return CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, message); }
 
-  private static CalmLensException payloadError(String message) { return CalmLensException.of(ErrorCodes.INVALID_UPLOAD_PAYLOAD, message); }
+  private static CalmLensException payloadError(String message) { return CalmLensException.of(ErrorCodes.UPLOAD_PAYLOAD_INVALID, message); }
 
   private static String baseUrl(String option, String value) {
     URI uri;
@@ -1294,7 +1294,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   /**
    * The caller's key, or a new one. The API decides which keys are valid ({@link
-   * ErrorCodes#INVALID_IDEMPOTENCY_KEY}); only values no HTTP header can carry are refused here.
+   * ErrorCodes#IDEMPOTENCY_INVALID_KEY}); only values no HTTP header can carry are refused here.
    */
   private static String idempotencyKey(String key) {
     if (key == null) return UUID.randomUUID().toString();
@@ -1672,7 +1672,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   private static void checkMimeType(String type) {
     if (!isAcceptedUploadMimeType(type))
-      throw CalmLensException.of(ErrorCodes.UNSUPPORTED_UPLOAD_TYPE, rejectedUploadMimeTypeMessage(type), Map.of("mimeType", type, "source", "calmlens"), 0, null, null, null, null);
+      throw CalmLensException.of(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, rejectedUploadMimeTypeMessage(type), Map.of("mimeType", type, "source", "calmlens"), 0, null, null, null, null);
   }
 
   /**
@@ -1753,7 +1753,7 @@ public final class CalmLensServerClient implements AutoCloseable {
         for (int i = 0; i < data.length; i++) {
           int b;
           try { b = values.get(i).getAsBigDecimal().intValueExact(); }
-          catch (ArithmeticException | NumberFormatException | UnsupportedOperationException e) { throw CalmLensException.of(ErrorCodes.INVALID_UPLOAD_PAYLOAD, "Expected integer bytes", e); }
+          catch (ArithmeticException | NumberFormatException | UnsupportedOperationException e) { throw CalmLensException.of(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "Expected integer bytes", e); }
           if (b < 0 || b > 255) throw payloadError("Expected bytes between 0 and 255");
           data[i] = (byte) b;
         }
@@ -1763,7 +1763,7 @@ public final class CalmLensServerClient implements AutoCloseable {
         String text = encoded.get("base64").getAsString().replaceFirst("^.*;base64,", "").replaceAll("\\s", "");
         if (multipart && text.length() % 4 != 0) throw payloadError("Split bytes before base64-encoding each part");
         try { body = Transport.Body.ofBytes(Base64.getDecoder().decode(text)); }
-        catch (IllegalArgumentException e) { throw CalmLensException.of(ErrorCodes.INVALID_UPLOAD_PAYLOAD, "Invalid base64", e); }
+        catch (IllegalArgumentException e) { throw CalmLensException.of(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "Invalid base64", e); }
       }
       case "data" -> body = Transport.Body.ofBytes(given);
       case "file" -> {
@@ -1829,7 +1829,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     Content content = (multipart ? options.getPart() : options.getContent()).orElse(null);
     JsonObject encoded = o.getAsJsonObject(multipart ? "part" : "content");
     if (multipart && encoded.has("partNumber") && encoded.get("partNumber").getAsLong() > 1)
-      throw CalmLensException.of(ErrorCodes.USE_UPLOAD_PART, "Use uploadPart for multipart upload parts after the first part");
+      throw CalmLensException.of(ErrorCodes.UPLOAD_USE_UPLOAD_PART, "Use uploadPart for multipart upload parts after the first part");
     boolean text = encoded.has("plainText") && !encoded.get("plainText").isJsonNull();
     // Like the API, plain text content without a type is text/plain; a part needs one.
     String type = str(encoded, "type", text && !multipart ? "text/plain" : "");
@@ -1934,7 +1934,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       } catch (CalmLensException error) {
         if (error.isLocal()) throw error;
         Object expected = error.getDetails().get("expectedPartNumber");
-        if (ErrorCodes.INVALID_UPLOAD_PART_NUMBER.equals(error.getCode()) && expected instanceof Number n
+        if (ErrorCodes.UPLOAD_PART_INVALID_NUMBER.equals(error.getCode()) && expected instanceof Number n
             && n.doubleValue() == Math.rint(n.doubleValue()) && n.longValue() > number && n.longValue() <= count) {
           // The parts before the expected one arrived, but their responses were lost.
           number = n.longValue();
@@ -1970,7 +1970,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     JsonObject o = encode(options);
     JsonObject part = o.getAsJsonObject("part");
     if (!part.has("partNumber") || part.get("partNumber").getAsLong() < 1)
-      throw CalmLensException.of(ErrorCodes.INVALID_UPLOAD_PART_NUMBER, "partNumber must be a positive integer");
+      throw CalmLensException.of(ErrorCodes.UPLOAD_PART_INVALID_NUMBER, "partNumber must be a positive integer");
     Transport.Body body = payload(options.getPart().get(), part, true);
     checkPartSize(body.length(), flag(part, "isFinal"), false);
     JsonObject query = new JsonObject();
@@ -2418,7 +2418,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * Retrieves the project's asset that has this {@code externalId}, such as the one an {@link
-     * ErrorCodes#DUPLICATE_EXTERNAL_ID} error names in its {@code assetId} detail.
+     * ErrorCodes#ASSET_DUPLICATE_EXTERNAL_ID} error names in its {@code assetId} detail.
      *
      * @param externalId the external ID the asset was uploaded or updated with
      * @return the asset

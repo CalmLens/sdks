@@ -54,17 +54,17 @@ func TestClientRetriesAKeyedFolderCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if err = c.FailNextRequest(RequestFailure{Code: calmlens.CodeInternalError, Operation: "folders.create"}); err != nil {
+	if err = c.FailNextRequest(RequestFailure{Code: calmlens.CodeServerInternalError, Operation: "folders.create"}); err != nil {
 		t.Fatal(err)
 	}
 	folder, err := c.Folders.Create(ctx, calmlens.CreateFolderOptions{Name: "Photos", Params: calmlens.Params{IdempotencyKey: "folder-1", MaxRetries: calmlens.Ptr(1)}})
 	if err != nil || len(c.DatabaseStorage.Folders) != 1 || folder.LastResponse.IdempotencyKey != "folder-1" {
 		t.Fatal(folder, err)
 	}
-	if err = c.FailNextRequest(RequestFailure{Code: calmlens.CodeInternalError, Operation: "folders.create"}); err != nil {
+	if err = c.FailNextRequest(RequestFailure{Code: calmlens.CodeServerInternalError, Operation: "folders.create"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = c.Folders.Create(ctx, calmlens.CreateFolderOptions{Name: "Videos", Params: calmlens.Params{MaxRetries: calmlens.Ptr(1)}}); calmlens.CodeOf(err) != calmlens.CodeInternalError {
+	if _, err = c.Folders.Create(ctx, calmlens.CreateFolderOptions{Name: "Videos", Params: calmlens.Params{MaxRetries: calmlens.Ptr(1)}}); calmlens.CodeOf(err) != calmlens.CodeServerInternalError {
 		t.Fatal(err)
 	}
 }

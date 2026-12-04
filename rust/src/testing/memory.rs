@@ -487,7 +487,7 @@ fn raised(error: crate::Error) -> Failure {
     failure
 }
 fn invalid(message: &str) -> Failure {
-    fail(ErrorCode::InvalidUploadPayload, message)
+    fail(ErrorCode::UploadPayloadInvalid, message)
 }
 /// Whether `value` is an asset ID as the API's schema accepts it: `asset_` and 20 base62
 /// characters.
@@ -534,7 +534,7 @@ pub(super) fn merge_patch(target: &mut Value, patch: &Value) {
 
 fn validation(issue: &str, path: &str) -> Failure {
     let message = format!("Invalid {path}");
-    let mut failure = fail(ErrorCode::InvalidRequest, &message);
+    let mut failure = fail(ErrorCode::ValidationInvalidRequest, &message);
     failure.details = json!({
         "issues": [{ "path": path, "message": message, "code": format!("validation/{issue}") }],
     });
@@ -577,7 +577,7 @@ fn timeline_page(asset: &Value, q: &HashMap<String, String>) -> Outcome<Value> {
         return Err(failure);
     }
     if q.contains_key("cursor") {
-        return Err(fail(ErrorCode::InvalidCursor, "Invalid cursor"));
+        return Err(fail(ErrorCode::CursorInvalid, "Invalid cursor"));
     }
     Ok(json!({ "items": [], "nextCursor": null, "hasMore": false }))
 }
@@ -873,7 +873,7 @@ fn read_upload_form(content_type: &str, raw: &[u8]) -> Outcome<UploadForm> {
     let media_type = content_type.split(';').next().unwrap_or("").trim();
     if !media_type.eq_ignore_ascii_case("multipart/form-data") {
         let mut failure = fail(
-            ErrorCode::UnsupportedContentType,
+            ErrorCode::RequestUnsupportedContentType,
             "Send a raw upload as multipart/form-data: an options part, then a file part.",
         );
         failure.details = json!({
@@ -1865,7 +1865,7 @@ impl Backend {
             });
         }
         if header(headers, "x-api-key") != self.options.api_key {
-            return Ok(fail(ErrorCode::InvalidApiKey, "The API key is invalid").response());
+            return Ok(fail(ErrorCode::ApiKeyInvalid, "The API key is invalid").response());
         }
         let content_type = header(headers, "content-type");
         let is_json = content_type == "application/json";
@@ -1919,7 +1919,7 @@ impl Backend {
         if raw_key.is_some() {
             if !valid_idempotency_key(key) {
                 return Ok(
-                    fail(ErrorCode::InvalidIdempotencyKey, "Invalid Idempotency-Key").response(),
+                    fail(ErrorCode::IdempotencyInvalidKey, "Invalid Idempotency-Key").response(),
                 );
             }
             if let Some((saved, response)) = self.replays.get(key) {
@@ -2124,7 +2124,7 @@ impl Backend {
         });
         if taken {
             return Err(fail(
-                ErrorCode::DuplicateFolderName,
+                ErrorCode::FolderDuplicateName,
                 "A folder with this name already exists in this location",
             ));
         }
@@ -2739,7 +2739,7 @@ impl Backend {
                 .strip_suffix(&format!("_mock{filters}"))
                 .and_then(|n| n.parse::<usize>().ok())
                 .filter(|n| *n <= events.len())
-                .ok_or_else(|| fail(ErrorCode::InvalidCursor, "Invalid cursor"))?,
+                .ok_or_else(|| fail(ErrorCode::CursorInvalid, "Invalid cursor"))?,
         };
         let mut items = Vec::new();
         let mut next = start;
@@ -3265,7 +3265,7 @@ impl Backend {
         }
         if !website && !is_accepted_upload_mime_type(mime) {
             let mut failure = fail(
-                ErrorCode::UnsupportedUploadType,
+                ErrorCode::UploadUnsupportedType,
                 invalid_upload_mime_type(mime).message(),
             );
             failure.details = json!({ "mimeType": mime, "source": "calmlens" });
@@ -3438,7 +3438,7 @@ impl Backend {
         match holder {
             Some(holder) => {
                 let mut failure = fail(
-                    ErrorCode::DuplicateExternalId,
+                    ErrorCode::AssetDuplicateExternalId,
                     "An asset with this externalId already exists",
                 );
                 failure.details = json!({ "assetId": holder["id"] });
@@ -3600,7 +3600,7 @@ impl Backend {
         // Like the API: an upload has at most 10,000 parts.
         if received_number != Some(expected) || expected > MAX_UPLOAD_PARTS {
             let mut failure = fail(
-                ErrorCode::InvalidUploadPartNumber,
+                ErrorCode::UploadPartInvalidNumber,
                 &format!("Expected part {expected}"),
             );
             failure.details = json!({
@@ -3754,7 +3754,7 @@ impl Backend {
             || custom("asset/not-available", 403, "Asset is not available").response();
         let no_rendered_version = || {
             custom(
-                ErrorCode::NoRenderedVersion.as_str(),
+                ErrorCode::AssetNoRenderedVersion.as_str(),
                 404,
                 "This asset has no such resource",
             )
@@ -3762,7 +3762,7 @@ impl Backend {
         };
         let invalid_transform = || {
             custom(
-                ErrorCode::InvalidTransform.as_str(),
+                ErrorCode::TransformInvalid.as_str(),
                 400,
                 "Invalid transform selector",
             )
@@ -3973,7 +3973,7 @@ impl Backend {
         let restricted = !public;
         if restricted && !can_download() {
             let mut failure = fail(
-                ErrorCode::PermissionDenied,
+                ErrorCode::AuthPermissionDenied,
                 "This API key needs assets:download permission for this asset's folder.",
             );
             failure.details = json!({ "permission": "assets:download", "role": "viewer" });
@@ -4014,7 +4014,7 @@ impl Backend {
             if !unknown.is_empty() || !invalid.is_empty() {
                 let keys = [unknown, invalid].concat().join(", ");
                 return custom(
-                    ErrorCode::InvalidTransformOptions.as_str(),
+                    ErrorCode::TransformOptionsInvalid.as_str(),
                     400,
                     &format!("Invalid transform options: {keys}"),
                 )
@@ -4486,7 +4486,7 @@ fn keyset_page(
                         }
                     })
             })
-            .ok_or_else(|| fail(ErrorCode::InvalidCursor, "Invalid cursor"))?;
+            .ok_or_else(|| fail(ErrorCode::CursorInvalid, "Invalid cursor"))?;
         let boundary: Map<String, Value> = ordering
             .iter()
             .map(|(field, _)| field.clone())
@@ -4552,7 +4552,7 @@ const RESERVED: &[char] = &[
     '"', '\'', '(', ')', ';', ',', '=', '!', '~', '<', '>', ' ', '\n', '\t', '\r',
 ];
 fn invalid_filter() -> Failure {
-    fail(ErrorCode::InvalidFilter, "Invalid filter")
+    fail(ErrorCode::FilterInvalid, "Invalid filter")
 }
 /// Walks `text` outside quotes (honouring `\` escapes), calling `visit` with each character's
 /// index, the character and the parenthesis depth before it.

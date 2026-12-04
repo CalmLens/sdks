@@ -391,7 +391,7 @@ class MockTest < Minitest::Test
   def test_the_mock_refuses_a_raw_upload_that_is_not_an_upload_form
     mock = CalmLens::MockServerClient.new
     response = raw_upload(mock, 'wait=false&contentType=image%2Fpng', 'hello', 'image/png')
-    assert_equal [415, CalmLens::ErrorCodes::UNSUPPORTED_CONTENT_TYPE], [response.status, JSON.parse(response.body)['code']]
+    assert_equal [415, CalmLens::ErrorCodes::REQUEST_UNSUPPORTED_CONTENT_TYPE], [response.status, JSON.parse(response.body)['code']]
     assert_empty mock.state.assets
   end
 

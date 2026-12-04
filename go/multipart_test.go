@@ -124,7 +124,7 @@ func TestADroppedPartIsRetriedWithItsKeyAndAPartTheAPIHasIsSkipped(t *testing.T)
 		reply{err: errors.New("connection reset")},
 		uploadReply("uploading", 2),
 		// Part 3's response was lost before: the API asks for part 4.
-		apiErrorReply(CodeInvalidUploadPartNumber, 409, JSON{"expectedPartNumber": 4, "receivedPartNumber": 3}),
+		apiErrorReply(CodeUploadPartInvalidNumber, 409, JSON{"expectedPartNumber": 4, "receivedPartNumber": 3}),
 		uploadReply("completed", nil),
 	)
 	file := fileOf(16 * mib)
@@ -145,10 +145,10 @@ func TestADroppedPartIsRetriedWithItsKeyAndAPartTheAPIHasIsSkipped(t *testing.T)
 }
 
 func TestARepeatedCallAfterAFailedPartChecksProgressAndSendsOnlyMissingParts(t *testing.T) {
-	c, h := splitClient(t, 5*mib, uploadReply("uploading", 1), apiErrorReply(CodeInvalidUploadPayload, 400, JSON{}))
+	c, h := splitClient(t, 5*mib, uploadReply("uploading", 1), apiErrorReply(CodeUploadPayloadInvalid, 400, JSON{}))
 	file := fileOf(16 * mib)
 	options := SubmitAssetOptions{Name: "report.pdf", Content: &Content{Type: "application/pdf", Bytes: file}, Params: Params{IdempotencyKey: "resume"}}
-	if _, err := c.Assets.Create(context.Background(), options); CodeOf(err) != CodeInvalidUploadPayload {
+	if _, err := c.Assets.Create(context.Background(), options); CodeOf(err) != CodeUploadPayloadInvalid {
 		t.Fatal(err)
 	}
 	// The progress check finds parts 1 to 3 recorded, so only part 4 goes.
@@ -238,9 +238,9 @@ func TestPartSizeAndSplitUploadLimits(t *testing.T) {
 }
 
 func TestMultipartResumeOfCompletedUploadSendsNoFileBytes(t *testing.T) {
-	c, h := splitClient(t, 5*mib, uploadReply("uploading", 1), uploadReply("uploading", 2), apiErrorReply(CodeInvalidUploadPayload, 400, JSON{}))
+	c, h := splitClient(t, 5*mib, uploadReply("uploading", 1), uploadReply("uploading", 2), apiErrorReply(CodeUploadPayloadInvalid, 400, JSON{}))
 	options := SubmitAssetOptions{Name: "report.pdf", Content: &Content{Type: "application/pdf", Bytes: fileOf(11 * mib)}, Params: Params{IdempotencyKey: "finished"}}
-	if _, err := c.Assets.Create(context.Background(), options); CodeOf(err) != CodeInvalidUploadPayload {
+	if _, err := c.Assets.Create(context.Background(), options); CodeOf(err) != CodeUploadPayloadInvalid {
 		t.Fatal(err)
 	}
 	h.calls, h.bodies, h.next = nil, nil, []reply{uploadReply("completed", nil)}

@@ -602,7 +602,7 @@ class ContractTest {
       tests.add(DynamicTest.dynamicTest(type, () -> {
         CalmLensException error = assertThrows(CalmLensException.class, () -> refusing().assets().create(
             AssetCreateParams.builder().setName("x").setContent(Content.base64("aGVsbG8=", type)).build()));
-        assertEquals(ErrorCodes.UNSUPPORTED_UPLOAD_TYPE, error.getCode());
+        assertEquals(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, error.getCode());
         assertEquals(Map.of("mimeType", type, "source", "calmlens"), error.getDetails());
       }));
     }

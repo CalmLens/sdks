@@ -5,112 +5,112 @@ package calmlens
 // Error codes the CalmLens API returns in Error.Code. Compare against these constants
 // rather than string literals; new codes may be added at any time.
 const (
-	// CodeInvalidViewerClaims is returned with HTTP 400.
-	CodeInvalidViewerClaims ErrorCode = "viewer-claims/invalid"
-	// CodeAgeConfirmationRequired is returned with HTTP 403.
-	CodeAgeConfirmationRequired ErrorCode = "viewer/age-confirmation-required"
-	// CodeInvalidViewerRegion is returned with HTTP 400.
-	CodeInvalidViewerRegion ErrorCode = "viewer-region/invalid"
+	// CodeViewerClaimsInvalid is returned with HTTP 400.
+	CodeViewerClaimsInvalid ErrorCode = "viewer-claims/invalid"
+	// CodeViewerAgeConfirmationRequired is returned with HTTP 403.
+	CodeViewerAgeConfirmationRequired ErrorCode = "viewer/age-confirmation-required"
+	// CodeViewerRegionInvalid is returned with HTTP 400.
+	CodeViewerRegionInvalid ErrorCode = "viewer-region/invalid"
 	// CodeViewerRegionRequired is returned with HTTP 403.
 	CodeViewerRegionRequired ErrorCode = "viewer/region-required"
-	// CodeRegionalEvidenceRequired is returned with HTTP 403.
-	CodeRegionalEvidenceRequired ErrorCode = "asset/regional-evidence-required"
+	// CodeAssetRegionalEvidenceRequired is returned with HTTP 403.
+	CodeAssetRegionalEvidenceRequired ErrorCode = "asset/regional-evidence-required"
 	// CodeSignedURLExpired is returned with HTTP 403.
 	CodeSignedURLExpired ErrorCode = "signed-url/expired"
 	// CodeSignedURLInvalid is returned with HTTP 403.
 	CodeSignedURLInvalid ErrorCode = "signed-url/invalid"
 	// CodeSignedURLOriginalNotGranted is returned with HTTP 403.
 	CodeSignedURLOriginalNotGranted ErrorCode = "signed-url/original-not-granted"
-	// CodeInvalidRequest is returned with HTTP 400.
-	CodeInvalidRequest ErrorCode = "validation/invalid-request"
-	// CodeInvalidType is returned with HTTP 400.
-	CodeInvalidType ErrorCode = "validation/invalid-type"
-	// CodeTooSmall is returned with HTTP 400.
-	CodeTooSmall ErrorCode = "validation/too-small"
-	// CodeTooBig is returned with HTTP 400.
-	CodeTooBig ErrorCode = "validation/too-big"
-	// CodeInvalidFormat is returned with HTTP 400.
-	CodeInvalidFormat ErrorCode = "validation/invalid-format"
-	// CodeInvalidValue is returned with HTTP 400.
-	CodeInvalidValue ErrorCode = "validation/invalid-value"
-	// CodeUnknownField is returned with HTTP 400.
-	CodeUnknownField ErrorCode = "validation/unknown-field"
-	// CodeUnsupportedContentType is returned with HTTP 415.
-	CodeUnsupportedContentType ErrorCode = "request/unsupported-content-type"
-	// CodeInvalidFilter is returned with HTTP 400.
-	CodeInvalidFilter ErrorCode = "filter/invalid"
-	// CodeUnsupportedOrderingField is returned with HTTP 400.
-	CodeUnsupportedOrderingField ErrorCode = "ordering/unsupported-field"
-	// CodeRouteNotFound is returned with HTTP 404.
-	CodeRouteNotFound ErrorCode = "request/route-not-found"
-	// CodeInternalError is returned with HTTP 500.
-	CodeInternalError ErrorCode = "server/internal-error"
-	// CodeUnauthenticated is returned with HTTP 401.
-	CodeUnauthenticated ErrorCode = "auth/unauthenticated"
-	// CodeTokenExpired is returned with HTTP 401.
-	CodeTokenExpired ErrorCode = "session-token/expired"
-	// CodeInvalidToken is returned with HTTP 401.
-	CodeInvalidToken ErrorCode = "session-token/invalid"
+	// CodeValidationInvalidRequest is returned with HTTP 400.
+	CodeValidationInvalidRequest ErrorCode = "validation/invalid-request"
+	// CodeValidationInvalidType is returned with HTTP 400.
+	CodeValidationInvalidType ErrorCode = "validation/invalid-type"
+	// CodeValidationTooSmall is returned with HTTP 400.
+	CodeValidationTooSmall ErrorCode = "validation/too-small"
+	// CodeValidationTooBig is returned with HTTP 400.
+	CodeValidationTooBig ErrorCode = "validation/too-big"
+	// CodeValidationInvalidFormat is returned with HTTP 400.
+	CodeValidationInvalidFormat ErrorCode = "validation/invalid-format"
+	// CodeValidationInvalidValue is returned with HTTP 400.
+	CodeValidationInvalidValue ErrorCode = "validation/invalid-value"
+	// CodeValidationUnknownField is returned with HTTP 400.
+	CodeValidationUnknownField ErrorCode = "validation/unknown-field"
+	// CodeRequestUnsupportedContentType is returned with HTTP 415.
+	CodeRequestUnsupportedContentType ErrorCode = "request/unsupported-content-type"
+	// CodeFilterInvalid is returned with HTTP 400.
+	CodeFilterInvalid ErrorCode = "filter/invalid"
+	// CodeOrderingUnsupportedField is returned with HTTP 400.
+	CodeOrderingUnsupportedField ErrorCode = "ordering/unsupported-field"
+	// CodeRequestRouteNotFound is returned with HTTP 404.
+	CodeRequestRouteNotFound ErrorCode = "request/route-not-found"
+	// CodeServerInternalError is returned with HTTP 500.
+	CodeServerInternalError ErrorCode = "server/internal-error"
+	// CodeAuthUnauthenticated is returned with HTTP 401.
+	CodeAuthUnauthenticated ErrorCode = "auth/unauthenticated"
+	// CodeSessionTokenExpired is returned with HTTP 401.
+	CodeSessionTokenExpired ErrorCode = "session-token/expired"
+	// CodeSessionTokenInvalid is returned with HTTP 401.
+	CodeSessionTokenInvalid ErrorCode = "session-token/invalid"
 	// CodeSearchUnavailable is returned with HTTP 503.
 	CodeSearchUnavailable ErrorCode = "search/unavailable"
-	// CodeInvalidTransform is returned with HTTP 400.
-	CodeInvalidTransform ErrorCode = "transform/invalid"
-	// CodeInvalidTransformOptions is returned with HTTP 400.
-	CodeInvalidTransformOptions ErrorCode = "transform-options/invalid"
+	// CodeTransformInvalid is returned with HTTP 400.
+	CodeTransformInvalid ErrorCode = "transform/invalid"
+	// CodeTransformOptionsInvalid is returned with HTTP 400.
+	CodeTransformOptionsInvalid ErrorCode = "transform-options/invalid"
 	// CodeRemoteURLTooManyRedirects is returned with HTTP 400.
 	CodeRemoteURLTooManyRedirects ErrorCode = "remote-url/too-many-redirects"
-	// CodeInvalidCursor is returned with HTTP 400.
-	CodeInvalidCursor ErrorCode = "cursor/invalid"
-	// CodeMissingAPIKey is returned with HTTP 401.
-	CodeMissingAPIKey ErrorCode = "api-key/missing"
-	// CodeInvalidAPIKey is returned with HTTP 401.
-	CodeInvalidAPIKey ErrorCode = "api-key/invalid"
+	// CodeCursorInvalid is returned with HTTP 400.
+	CodeCursorInvalid ErrorCode = "cursor/invalid"
+	// CodeAPIKeyMissing is returned with HTTP 401.
+	CodeAPIKeyMissing ErrorCode = "api-key/missing"
+	// CodeAPIKeyInvalid is returned with HTTP 401.
+	CodeAPIKeyInvalid ErrorCode = "api-key/invalid"
 	// CodeAPIKeyProjectMismatch is returned with HTTP 403.
 	CodeAPIKeyProjectMismatch ErrorCode = "api-key/project-mismatch"
 	// CodeAPIKeyNotAccepted is returned with HTTP 403.
 	CodeAPIKeyNotAccepted ErrorCode = "api-key/not-accepted"
-	// CodePermissionDenied is returned with HTTP 403.
-	CodePermissionDenied ErrorCode = "auth/permission-denied"
+	// CodeAuthPermissionDenied is returned with HTTP 403.
+	CodeAuthPermissionDenied ErrorCode = "auth/permission-denied"
 	// CodeUploadTooLarge is returned with HTTP 413.
 	CodeUploadTooLarge ErrorCode = "upload/too-large"
 	// CodeDocumentTooManyItems is returned with HTTP 422.
 	CodeDocumentTooManyItems ErrorCode = "document/too-many-items"
 	// CodeMediaDurationLimit is returned with HTTP 422.
 	CodeMediaDurationLimit ErrorCode = "media/duration-limit"
-	// CodeInvalidImage is returned with HTTP 422.
-	CodeInvalidImage ErrorCode = "image/invalid"
+	// CodeImageInvalid is returned with HTTP 422.
+	CodeImageInvalid ErrorCode = "image/invalid"
 	// CodeImageTooLarge is returned with HTTP 422.
 	CodeImageTooLarge ErrorCode = "image/too-large"
-	// CodeFreeUploadsExhausted is returned with HTTP 403.
-	CodeFreeUploadsExhausted ErrorCode = "usage/free-uploads-exhausted"
-	// CodeWebsiteBillingRequired is returned with HTTP 409.
-	CodeWebsiteBillingRequired ErrorCode = "payment/billing-required"
-	// CodeUploadsPaused is returned with HTTP 402.
-	CodeUploadsPaused ErrorCode = "usage/uploads-paused"
-	// CodeUnsupportedUploadType is returned with HTTP 415.
-	CodeUnsupportedUploadType ErrorCode = "upload/unsupported-type"
-	// CodeInvalidUploadPayload is returned with HTTP 400.
-	CodeInvalidUploadPayload ErrorCode = "upload-payload/invalid"
+	// CodeUsageFreeUploadsExhausted is returned with HTTP 403.
+	CodeUsageFreeUploadsExhausted ErrorCode = "usage/free-uploads-exhausted"
+	// CodePaymentBillingRequired is returned with HTTP 409.
+	CodePaymentBillingRequired ErrorCode = "payment/billing-required"
+	// CodeUsageUploadsPaused is returned with HTTP 402.
+	CodeUsageUploadsPaused ErrorCode = "usage/uploads-paused"
+	// CodeUploadUnsupportedType is returned with HTTP 415.
+	CodeUploadUnsupportedType ErrorCode = "upload/unsupported-type"
+	// CodeUploadPayloadInvalid is returned with HTTP 400.
+	CodeUploadPayloadInvalid ErrorCode = "upload-payload/invalid"
 	// CodeUploadOptionsInQuery is returned with HTTP 400.
 	CodeUploadOptionsInQuery ErrorCode = "upload/options-in-query"
-	// CodeUseUploadPart is returned with HTTP 409.
-	CodeUseUploadPart ErrorCode = "upload/use-upload-part"
+	// CodeUploadUseUploadPart is returned with HTTP 409.
+	CodeUploadUseUploadPart ErrorCode = "upload/use-upload-part"
 	// CodeUploadNotOpen is returned with HTTP 409.
 	CodeUploadNotOpen ErrorCode = "upload/not-open"
-	// CodeInvalidUploadPartNumber is returned with HTTP 409.
-	CodeInvalidUploadPartNumber ErrorCode = "upload-part/invalid-number"
+	// CodeUploadPartInvalidNumber is returned with HTTP 409.
+	CodeUploadPartInvalidNumber ErrorCode = "upload-part/invalid-number"
 	// CodeUploadMissing is returned with HTTP 409.
 	CodeUploadMissing ErrorCode = "upload/missing"
 	// CodeUploadSizeMismatch is returned with HTTP 400.
 	CodeUploadSizeMismatch ErrorCode = "upload/size-mismatch"
-	// CodeInvalidIdempotencyKey is returned with HTTP 400.
-	CodeInvalidIdempotencyKey ErrorCode = "idempotency/invalid-key"
+	// CodeIdempotencyInvalidKey is returned with HTTP 400.
+	CodeIdempotencyInvalidKey ErrorCode = "idempotency/invalid-key"
 	// CodeIdempotencyKeyReused is returned with HTTP 409.
 	CodeIdempotencyKeyReused ErrorCode = "idempotency/key-reused"
-	// CodeIdempotentRequestInProgress is returned with HTTP 409.
-	CodeIdempotentRequestInProgress ErrorCode = "idempotency/request-in-progress"
-	// CodeNoRenderedVersion is returned with HTTP 404.
-	CodeNoRenderedVersion ErrorCode = "asset/no-rendered-version"
+	// CodeIdempotencyRequestInProgress is returned with HTTP 409.
+	CodeIdempotencyRequestInProgress ErrorCode = "idempotency/request-in-progress"
+	// CodeAssetNoRenderedVersion is returned with HTTP 404.
+	CodeAssetNoRenderedVersion ErrorCode = "asset/no-rendered-version"
 	// CodeAssetNotFound is returned with HTTP 404.
 	CodeAssetNotFound ErrorCode = "asset/not-found"
 	// CodeAssetNotAvailable is returned with HTTP 403.
@@ -143,12 +143,12 @@ const (
 	CodeAssetNotReviewable ErrorCode = "asset/not-reviewable"
 	// CodeSupportTicketNotFound is returned with HTTP 404.
 	CodeSupportTicketNotFound ErrorCode = "support-ticket/not-found"
-	// CodeDuplicateExternalID is returned with HTTP 409.
-	CodeDuplicateExternalID ErrorCode = "asset/duplicate-external-id"
+	// CodeAssetDuplicateExternalID is returned with HTTP 409.
+	CodeAssetDuplicateExternalID ErrorCode = "asset/duplicate-external-id"
 	// CodeFolderNotFound is returned with HTTP 404.
 	CodeFolderNotFound ErrorCode = "folder/not-found"
-	// CodeDuplicateFolderName is returned with HTTP 409.
-	CodeDuplicateFolderName ErrorCode = "folder/duplicate-name"
+	// CodeFolderDuplicateName is returned with HTTP 409.
+	CodeFolderDuplicateName ErrorCode = "folder/duplicate-name"
 	// CodeFolderNotEmpty is returned with HTTP 409.
 	CodeFolderNotEmpty ErrorCode = "folder/not-empty"
 	// CodeFolderParentCycle is returned with HTTP 409.
@@ -227,8 +227,8 @@ const (
 	CodeUploadTokenExpired ErrorCode = "upload-token/expired"
 	// CodeUploadTokenUsed is returned with HTTP 409.
 	CodeUploadTokenUsed ErrorCode = "upload-token/used"
-	// CodeInvalidRemoteURL is returned with HTTP 400.
-	CodeInvalidRemoteURL ErrorCode = "remote-url/invalid"
+	// CodeRemoteURLInvalid is returned with HTTP 400.
+	CodeRemoteURLInvalid ErrorCode = "remote-url/invalid"
 	// CodeRemoteURLUnavailable is returned with HTTP 422.
 	CodeRemoteURLUnavailable ErrorCode = "remote-url/unavailable"
 	// CodeAppealNotFound is returned with HTTP 404.
@@ -252,59 +252,59 @@ const (
 )
 
 var publicErrorStatuses = map[ErrorCode]int{
-	CodeInvalidViewerClaims:               400,
-	CodeAgeConfirmationRequired:           403,
-	CodeInvalidViewerRegion:               400,
+	CodeViewerClaimsInvalid:               400,
+	CodeViewerAgeConfirmationRequired:     403,
+	CodeViewerRegionInvalid:               400,
 	CodeViewerRegionRequired:              403,
-	CodeRegionalEvidenceRequired:          403,
+	CodeAssetRegionalEvidenceRequired:     403,
 	CodeSignedURLExpired:                  403,
 	CodeSignedURLInvalid:                  403,
 	CodeSignedURLOriginalNotGranted:       403,
-	CodeInvalidRequest:                    400,
-	CodeInvalidType:                       400,
-	CodeTooSmall:                          400,
-	CodeTooBig:                            400,
-	CodeInvalidFormat:                     400,
-	CodeInvalidValue:                      400,
-	CodeUnknownField:                      400,
-	CodeUnsupportedContentType:            415,
-	CodeInvalidFilter:                     400,
-	CodeUnsupportedOrderingField:          400,
-	CodeRouteNotFound:                     404,
-	CodeInternalError:                     500,
-	CodeUnauthenticated:                   401,
-	CodeTokenExpired:                      401,
-	CodeInvalidToken:                      401,
+	CodeValidationInvalidRequest:          400,
+	CodeValidationInvalidType:             400,
+	CodeValidationTooSmall:                400,
+	CodeValidationTooBig:                  400,
+	CodeValidationInvalidFormat:           400,
+	CodeValidationInvalidValue:            400,
+	CodeValidationUnknownField:            400,
+	CodeRequestUnsupportedContentType:     415,
+	CodeFilterInvalid:                     400,
+	CodeOrderingUnsupportedField:          400,
+	CodeRequestRouteNotFound:              404,
+	CodeServerInternalError:               500,
+	CodeAuthUnauthenticated:               401,
+	CodeSessionTokenExpired:               401,
+	CodeSessionTokenInvalid:               401,
 	CodeSearchUnavailable:                 503,
-	CodeInvalidTransform:                  400,
-	CodeInvalidTransformOptions:           400,
+	CodeTransformInvalid:                  400,
+	CodeTransformOptionsInvalid:           400,
 	CodeRemoteURLTooManyRedirects:         400,
-	CodeInvalidCursor:                     400,
-	CodeMissingAPIKey:                     401,
-	CodeInvalidAPIKey:                     401,
+	CodeCursorInvalid:                     400,
+	CodeAPIKeyMissing:                     401,
+	CodeAPIKeyInvalid:                     401,
 	CodeAPIKeyProjectMismatch:             403,
 	CodeAPIKeyNotAccepted:                 403,
-	CodePermissionDenied:                  403,
+	CodeAuthPermissionDenied:              403,
 	CodeUploadTooLarge:                    413,
 	CodeDocumentTooManyItems:              422,
 	CodeMediaDurationLimit:                422,
-	CodeInvalidImage:                      422,
+	CodeImageInvalid:                      422,
 	CodeImageTooLarge:                     422,
-	CodeFreeUploadsExhausted:              403,
-	CodeWebsiteBillingRequired:            409,
-	CodeUploadsPaused:                     402,
-	CodeUnsupportedUploadType:             415,
-	CodeInvalidUploadPayload:              400,
+	CodeUsageFreeUploadsExhausted:         403,
+	CodePaymentBillingRequired:            409,
+	CodeUsageUploadsPaused:                402,
+	CodeUploadUnsupportedType:             415,
+	CodeUploadPayloadInvalid:              400,
 	CodeUploadOptionsInQuery:              400,
-	CodeUseUploadPart:                     409,
+	CodeUploadUseUploadPart:               409,
 	CodeUploadNotOpen:                     409,
-	CodeInvalidUploadPartNumber:           409,
+	CodeUploadPartInvalidNumber:           409,
 	CodeUploadMissing:                     409,
 	CodeUploadSizeMismatch:                400,
-	CodeInvalidIdempotencyKey:             400,
+	CodeIdempotencyInvalidKey:             400,
 	CodeIdempotencyKeyReused:              409,
-	CodeIdempotentRequestInProgress:       409,
-	CodeNoRenderedVersion:                 404,
+	CodeIdempotencyRequestInProgress:      409,
+	CodeAssetNoRenderedVersion:            404,
 	CodeAssetNotFound:                     404,
 	CodeAssetNotAvailable:                 403,
 	CodeProjectNotFound:                   404,
@@ -321,9 +321,9 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeAssetContentPurged:                409,
 	CodeAssetNotReviewable:                409,
 	CodeSupportTicketNotFound:             404,
-	CodeDuplicateExternalID:               409,
+	CodeAssetDuplicateExternalID:          409,
 	CodeFolderNotFound:                    404,
-	CodeDuplicateFolderName:               409,
+	CodeFolderDuplicateName:               409,
 	CodeFolderNotEmpty:                    409,
 	CodeFolderParentCycle:                 409,
 	CodeLensNotFound:                      404,
@@ -363,7 +363,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeUploadTokenInvalid:                401,
 	CodeUploadTokenExpired:                401,
 	CodeUploadTokenUsed:                   409,
-	CodeInvalidRemoteURL:                  400,
+	CodeRemoteURLInvalid:                  400,
 	CodeRemoteURLUnavailable:              422,
 	CodeAppealNotFound:                    404,
 	CodeAppealJudgmentNotFound:            404,

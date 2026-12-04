@@ -471,7 +471,7 @@ class _Failure(Exception):
 def _duplicate_external_id(holder: Mapping[str, Any]) -> _Failure:
     """``asset/duplicate-external-id``, naming the stored asset that holds the external ID in
     ``details["assetId"]``, like the API."""
-    return _Failure(error_codes.DUPLICATE_EXTERNAL_ID, details={"assetId": holder["id"]})
+    return _Failure(error_codes.ASSET_DUPLICATE_EXTERNAL_ID, details={"assetId": holder["id"]})
 
 
 @dataclass(frozen=True)
@@ -537,10 +537,10 @@ def _parse_sort(value: Any, fields: tuple[str, ...], most: int) -> list[dict[str
     for part in (item.strip() for item in str(value).split(",")):
         field = part.removeprefix("-")
         if not _SORT_FIELD.fullmatch(part) or field not in fields or any(rule["field"] == field for rule in sort):
-            raise _invalid_field(error_codes.INVALID_VALUE, "sort")
+            raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "sort")
         sort.append({"field": field, "direction": "desc" if part.startswith("-") else "asc"})
     if len(sort) > most:
-        raise _invalid_field(error_codes.INVALID_VALUE, "sort")
+        raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "sort")
     return sort
 
 
@@ -1042,12 +1042,12 @@ def _upload_form(raw: bytes | None, content_type: str) -> tuple[str, bytes]:
     text and the file's bytes."""
     media_type = content_type.split(";")[0].strip()
     if media_type.lower() != "multipart/form-data":
-        raise _Failure(error_codes.UNSUPPORTED_CONTENT_TYPE,
+        raise _Failure(error_codes.REQUEST_UNSUPPORTED_CONTENT_TYPE,
                        "Send a raw upload as multipart/form-data: an options part, then a file part.", 415,
                        {"contentType": media_type or None})
     boundary = re.search(r';\s*boundary=(?:"([^"]+)"|([^;\s]+))', content_type, re.I)
     if boundary is None:
-        raise _Failure(error_codes.INVALID_UPLOAD_PAYLOAD, "The multipart/form-data Content-Type needs a boundary")
+        raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "The multipart/form-data Content-Type needs a boundary")
     delimiter = b"\r\n--" + (boundary.group(1) or boundary.group(2)).encode()
     body = b"\r\n" + (raw or b"")
     parts: list[tuple[str | None, bytes]] = []
@@ -1066,16 +1066,16 @@ def _upload_form(raw: bytes | None, content_type: str) -> tuple[str, bytes]:
         parts.append((name.group(1) if name else None, body[header_end + 4:following]))
         at = following
     if at == -1:
-        raise _Failure(error_codes.INVALID_UPLOAD_PAYLOAD, "The upload body ended before its closing boundary")
+        raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "The upload body ended before its closing boundary")
     if [name for name, _ in parts] != ["options", "file"]:
-        raise _Failure(error_codes.INVALID_UPLOAD_PAYLOAD, "The upload form must hold an options part, then a file part")
+        raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "The upload form must hold an options part, then a file part")
     return parts[0][1].decode("utf-8", "replace"), parts[1][1]
 
 
 def _invalid_field(code: str, path: str) -> _Failure:
     """A request the API's schema refuses: ``validation/invalid-request`` with HTTP 400, listing the
     field and its issue ``code`` (such as ``validation/too-big``) in ``details.issues``."""
-    return _Failure(error_codes.INVALID_REQUEST, f"Invalid {path}", 400,
+    return _Failure(error_codes.VALIDATION_INVALID_REQUEST, f"Invalid {path}", 400,
                     {"issues": [{"path": path, "message": f"Invalid {path}", "code": code}]})
 
 
@@ -2068,11 +2068,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         replay_only = next((v for k, v in headers.items() if k.lower() == "idempotency-replay-only"), "") == "true"
         if replay_only and (key is None or upload != "part" or not form or parts[-1] == "part"
                             or str(query.get("partNumber")) != "1"):
-            return self._failure_response(_Failure(error_codes.INVALID_REQUEST))
+            return self._failure_response(_Failure(error_codes.VALIDATION_INVALID_REQUEST))
         with self._state_lock:
             if key is not None:
                 if not _IDEMPOTENCY_KEY.fullmatch(key):
-                    return self._failure_response(_Failure(error_codes.INVALID_IDEMPOTENCY_KEY))
+                    return self._failure_response(_Failure(error_codes.IDEMPOTENCY_INVALID_KEY))
                 saved = self._idempotent.get(key)
                 if saved is not None:
                     if saved[0] != fingerprint:
@@ -2126,7 +2126,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         for folder in self.database_storage.folders.values():
             if folder["projectId"] == self.project_id and folder["id"] != exclude and folder["name"] == name \
                     and folder.get("parentId") == parent_id:
-                raise _Failure(error_codes.DUPLICATE_FOLDER_NAME,
+                raise _Failure(error_codes.FOLDER_DUPLICATE_NAME,
                                f'A folder named "{name}" already exists in this location.')
 
     def _project_assets(self) -> list[dict[str, Any]]:
@@ -2155,11 +2155,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._dispatch_lens(method, identifier, body)
         if resource == "upload-presets":
             if method != "DELETE" or suffix:
-                raise _Failure(error_codes.ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+                raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
             return self._delete_upload_preset(identifier)
         if resource == "hash-list-entries":
             if method != "DELETE" or suffix:
-                raise _Failure(error_codes.ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+                raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
             entry = self.database_storage.hash_list_entries.get(identifier)
             if not entry or entry["projectId"] != self.project_id:
                 raise _Failure(error_codes.HASH_LIST_ENTRY_NOT_FOUND)
@@ -2189,7 +2189,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if resource == "metadata-fields":
             if len(parts) > 1:
                 if method != "DELETE" or len(parts) > 2:
-                    raise _Failure(error_codes.ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+                    raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
                 return self._delete_metadata_field(parts[1], query)
             return self._metadata_fields_view() if method == "GET" else self._ensure_metadata_fields(body)
         if resource == "folders":
@@ -2283,7 +2283,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         except ValueError:
             options = None
         if not isinstance(options, dict):
-            raise _Failure(error_codes.INVALID_UPLOAD_PAYLOAD, "The options part must be a JSON object with the asset's fields")
+            raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "The options part must be a JSON object with the asset's fields")
         unknown = next((key for key in options if key not in _UPLOAD_OPTION_KEYS), None)
         if unknown is not None:
             raise _invalid_field("validation/unknown-field", unknown)
@@ -2409,7 +2409,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         allowed = preset["allowedContentTypes"]
         mime = options.get("contentType")
         if allowed and mime is not None and not _is_file_accepted(options.get("name"), mime, allowed):
-            raise _Failure(error_codes.UNSUPPORTED_UPLOAD_TYPE, details={
+            raise _Failure(error_codes.UPLOAD_UNSUPPORTED_TYPE, details={
                 "source": "preset", "contentType": mime, "allowedContentTypes": allowed})
         limit = preset["maxSizeInBytes"]
         if limit and size is not None and size > limit:
@@ -2755,7 +2755,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         expected = (asset["upload"].get("partsReceived") or 0) + 1
         number = query.get("partNumber")
         if number != expected or cast(int, number) > _MAX_UPLOAD_PARTS:
-            raise _Failure(error_codes.INVALID_UPLOAD_PART_NUMBER, f"Expected part {expected}",
+            raise _Failure(error_codes.UPLOAD_PART_INVALID_NUMBER, f"Expected part {expected}",
                            details={"expectedPartNumber": expected, "receivedPartNumber": number})
         final = bool(query.get("isFinal"))
         received = (asset["content"].get("sizeInBytes") or 0) + len(raw or b"")
@@ -2764,7 +2764,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if failure:
             raise self._size_failure(failure)
         if not final and len(raw or b"") < 5 * _MIB:
-            raise _Failure(error_codes.INVALID_UPLOAD_PAYLOAD, "Multipart upload parts must be at least 5MiB except "
+            raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "Multipart upload parts must be at least 5MiB except "
                                                                "the final part.")
         self.image_storage.content[asset["id"]]["parts"][number] = raw or b""
         asset["content"]["sizeInBytes"] = received
@@ -2950,7 +2950,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _create_hash_list(self, body: dict[str, Any], now: int) -> dict[str, Any]:
         name, description, action = body.get("name"), body.get("description"), body.get("action")
         if not isinstance(name, str) or not name.strip() or action not in _HASH_LIST_ACTIONS:
-            raise _Failure(error_codes.INVALID_UPLOAD_PAYLOAD, "A hash list needs a name and an action of flag or block")
+            raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "A hash list needs a name and an action of flag or block")
         hash_list = {"id": self.create_id("hl"), "projectId": self.project_id, "name": name.strip(),
                      "description": description if isinstance(description, str) else None, "action": action,
                      "createdAt": now, "updatedAt": now}
@@ -2990,14 +2990,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
         quality = quality if isinstance(quality, int) and not isinstance(quality, bool) else None
         asset_id = body.get("assetId") if isinstance(body.get("assetId"), str) else None
         if (hash_value is None) == (asset_id is None):
-            raise _Failure(error_codes.INVALID_UPLOAD_PAYLOAD, "Send either hash or assetId")
+            raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "Send either hash or assetId")
         if asset_id is not None:
             content = self._asset(asset_id)["content"]
             if not content.get("perceptualHash"):
                 raise _Failure(error_codes.HASH_LIST_ASSET_NOT_HASHED)
             hash_value, quality = content["perceptualHash"], content.get("perceptualHashQuality")
         if not _PDQ_HASH.fullmatch(cast(str, hash_value)):
-            raise _Failure(error_codes.INVALID_UPLOAD_PAYLOAD, "Use a PDQ hash of 64 hexadecimal characters")
+            raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "Use a PDQ hash of 64 hexadecimal characters")
         entries = self.database_storage.hash_list_entries
         existing = next((e for e in entries.values() if e["hashListId"] == hash_list["id"] and e["hash"] == hash_value),
                         None)
@@ -3093,7 +3093,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                               settings=copy.deepcopy(policy["baseline"]))
             return self._save_policy(policy, body.get("revision"), values)
         if action:
-            raise _Failure(error_codes.ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+            raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
         if method == "GET":
             return self._policy_view(policy)
         if method == "DELETE":
@@ -3116,7 +3116,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         named = isinstance(name, str) and bool(name.strip())
         if (settings is None) == (preset_id is None) or (preset_id is not None and preset_id not in _MOCK_PRESET_NAMES) \
                 or (preset_id is None and not named):
-            raise _Failure(error_codes.INVALID_VALUE, "Send settings with a name, or presetId")
+            raise _Failure(error_codes.VALIDATION_INVALID_VALUE, "Send settings with a name, or presetId")
         if preset_id is None:
             _check_policy_settings(settings)
         description = body["description"] if isinstance(body.get("description"), str) else ""
@@ -3338,7 +3338,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         else:
             found = re.fullmatch(r"mock_([0-9]+)~(.*)", str(cursor))
             if not found or found.group(2) != filters or int(found.group(1)) > len(events):
-                raise _Failure(error_codes.INVALID_CURSOR)
+                raise _Failure(error_codes.CURSOR_INVALID)
             following = int(found.group(1))
         page: list[Any] = []
         while following < len(events) and len(page) < size:
@@ -3358,7 +3358,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if asset["content"].get("safetyHold"):
             raise _Failure(error_codes.ASSET_HELD, details={"hold": "safety"})
         if query.get("cursor") is not None:
-            raise _Failure(error_codes.INVALID_CURSOR)
+            raise _Failure(error_codes.CURSOR_INVALID)
         return {"items": [], "nextCursor": None, "hasMore": False}
 
     def _search(self, query: dict[str, Any]) -> dict[str, Any]:
@@ -3408,7 +3408,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             try:
                 matches = _rsql(query["filter"])
             except _InvalidFilter:
-                raise _Failure(error_codes.INVALID_FILTER, "Invalid filter") from None
+                raise _Failure(error_codes.FILTER_INVALID, "Invalid filter") from None
             items = [item for item in items if matches(item)]
         if not any(o["field"] == "id" for o in ordering):
             ordering.append({"field": "id", "direction": ordering[0]["direction"]})
@@ -3427,7 +3427,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                for o, value in zip(ordering, values)):
                     raise ValueError("Invalid cursor")
             except (ValueError, TypeError, AttributeError):
-                raise _Failure(error_codes.INVALID_CURSOR) from None
+                raise _Failure(error_codes.CURSOR_INVALID) from None
 
             def follows(item: dict[str, Any]) -> bool:
                 for order, boundary in zip(ordering, values):
@@ -3451,7 +3451,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         project, segment, resource = unquote(segments[1]), segments[2], segments[3]
         selector_path = segments[4:]
         no_rendered_version = _Failure("asset/no-rendered-version", "This asset has no such resource", 404)
-        invalid_transform = _Failure(error_codes.INVALID_TRANSFORM, "Invalid transform selector", 400)
+        invalid_transform = _Failure(error_codes.TRANSFORM_INVALID, "Invalid transform selector", 400)
         # Like the CDN, the adaptive stream's files sit beneath ``/hls/`` (its master playlist is
         # ``/hls/index.m3u8``); the mock prepares no stream, so it has none. Otherwise the selector
         # after the resource is read; the original, the embed page and the info take none.
@@ -3560,7 +3560,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             private = asset["visibility"] != "public"
             if private and not authorised:
                 return self._failure_response(_Failure(
-                    error_codes.PERMISSION_DENIED,
+                    error_codes.AUTH_PERMISSION_DENIED,
                     "This API key needs assets:download permission for this asset’s folder.", 403))
             # The embed page shows any asset that may be delivered, as its viewer for the asset's
             # type or a notice that the type has none.
@@ -3582,7 +3582,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 unknown_keys, invalid_keys = _check_transform_options(transform_options)
                 if unknown_keys or invalid_keys:
                     return self._failure_response(_Failure(
-                        error_codes.INVALID_TRANSFORM_OPTIONS,
+                        error_codes.TRANSFORM_OPTIONS_INVALID,
                         f"Invalid transform options: {', '.join([*unknown_keys, *invalid_keys])}", 400))
             # The bytes: the upload, which stands in for its own rendered file and an image's
             # preview, or the placeholder PNG for a still the mock doesn't make.
@@ -3626,7 +3626,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         try:
             claims = json.loads(query.get("viewerClaims", "{}"))
         except ValueError:
-            return self._failure_response(_Failure(error_codes.INVALID_VIEWER_CLAIMS, "Invalid viewer claims", 400))
+            return self._failure_response(_Failure(error_codes.VIEWER_CLAIMS_INVALID, "Invalid viewer claims", 400))
         content, classification = asset["content"], asset["classification"]
         status = classification["moderation"].get("decision")
         restricted = private or status in ("blocked", "purged")

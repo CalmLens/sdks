@@ -129,7 +129,7 @@ const toUploadData = (
   const data = assetToData(payload);
   if (data instanceof Response) {
     if (!data.body) {
-      throw new CalmLensError(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, {
+      throw new CalmLensError(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, {
         message: "Response upload data must have a body",
       });
     }
@@ -226,7 +226,7 @@ const setOptionalQueryValue = (params: URLSearchParams, key: string, value: unkn
 /** Refuses a type the API won't accept, or a missing one, with `upload/unsupported-type`. */
 const assertValidUploadMimeType = (mimeType: unknown) => {
   if (typeof mimeType !== "string" || !isAcceptedUploadMimeType(mimeType)) {
-    throw new CalmLensError(API_ERROR_CODES.UNSUPPORTED_UPLOAD_TYPE, {
+    throw new CalmLensError(API_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE, {
       message:
         typeof mimeType === "string" && mimeType
           ? getRejectedUploadMimeTypeError(mimeType)
@@ -239,7 +239,7 @@ const assertValidUploadMimeType = (mimeType: unknown) => {
 const isImageMimeType = (mimeType: string) => mimeType.toLowerCase().startsWith("image/");
 
 export const invalidPayload = (message: string) =>
-  new CalmLensError(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, { message });
+  new CalmLensError(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, { message });
 
 export const assertDeclaredPayloadSize = (
   payload: AssetBinaryPayloadInput & { sizeInBytes?: number },
@@ -372,7 +372,7 @@ export const prepareSubmitAssetOptions = (
     throw invalidPayload("isFinal is only valid for multipart uploads");
   }
   if ("part" in options && options.part.partNumber && options.part.partNumber > 1) {
-    throw new CalmLensError(API_ERROR_CODES.USE_UPLOAD_PART, {
+    throw new CalmLensError(API_ERROR_CODES.UPLOAD_USE_UPLOAD_PART, {
       message: "Use uploadPart for multipart upload parts after the first part",
     });
   }
@@ -960,7 +960,7 @@ export class CalmLensConnection {
           const expected = error.details?.expectedPartNumber;
           // The API already has the parts before `expected`: their responses were lost.
           if (
-            error.code === API_ERROR_CODES.INVALID_UPLOAD_PART_NUMBER &&
+            error.code === API_ERROR_CODES.UPLOAD_PART_INVALID_NUMBER &&
             typeof expected === "number" &&
             expected > partNumber &&
             expected <= count

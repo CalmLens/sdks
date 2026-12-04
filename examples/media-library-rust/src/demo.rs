@@ -429,7 +429,7 @@ impl DemoStore {
         }
         self.require_folder(parent)?;
         if self.sibling_named(parent, name, None) {
-            return Err(api(ErrorCode::DuplicateFolderName));
+            return Err(api(ErrorCode::FolderDuplicateName));
         }
         let mut folder = Folder::new(
             format!("demo-folder-{}", random_hex(6)),
@@ -450,7 +450,7 @@ impl DemoStore {
             .parent_id
             .clone();
         if self.sibling_named(parent.as_deref(), name, Some(id)) {
-            return Err(api(ErrorCode::DuplicateFolderName));
+            return Err(api(ErrorCode::FolderDuplicateName));
         }
         let folder = self.folder_mut(id)?;
         folder.name = name.into();
@@ -477,7 +477,7 @@ impl DemoStore {
                 .clone();
         }
         if self.sibling_named(parent, &name, Some(id)) {
-            return Err(api(ErrorCode::DuplicateFolderName));
+            return Err(api(ErrorCode::FolderDuplicateName));
         }
         let folder = self.folder_mut(id)?;
         folder.parent_id = parent.map(str::to_string);
@@ -527,7 +527,7 @@ impl DemoStore {
             .iter()
             .any(|entry| entry.asset.external_id.as_deref() == Some(&upload.external_id))
         {
-            return Err(api(ErrorCode::DuplicateExternalId));
+            return Err(api(ErrorCode::AssetDuplicateExternalId));
         }
         let mut asset = Asset::new(
             format!("demo-asset-{}", random_hex(6)),

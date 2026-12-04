@@ -97,7 +97,7 @@ describe("content given as a Blob or File", () => {
     const code = await codeOf(() =>
       client.assets.create({ name: "photo", content: new Blob([bytesOf(10)]) }),
     );
-    expect(code).toBe(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD);
+    expect(code).toBe(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID);
     expect(sent).toHaveLength(0);
   });
 
@@ -135,7 +135,7 @@ describe("content given as a Blob or File", () => {
       const code = await codeOf(() => client.assets.create(options as never));
       expect({ name: options.name, code }).toEqual({
         name: options.name,
-        code: API_ERROR_CODES.UNSUPPORTED_UPLOAD_TYPE,
+        code: API_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE,
       });
     }
     expect(sent).toHaveLength(0);

@@ -11,15 +11,15 @@ import java.util.Optional;
 public final class ErrorCodes {
   private ErrorCodes() {}
   /** {@code viewer-claims/invalid} (HTTP 400). */
-  public static final String INVALID_VIEWER_CLAIMS = "viewer-claims/invalid";
+  public static final String VIEWER_CLAIMS_INVALID = "viewer-claims/invalid";
   /** {@code viewer/age-confirmation-required} (HTTP 403). */
-  public static final String AGE_CONFIRMATION_REQUIRED = "viewer/age-confirmation-required";
+  public static final String VIEWER_AGE_CONFIRMATION_REQUIRED = "viewer/age-confirmation-required";
   /** {@code viewer-region/invalid} (HTTP 400). */
-  public static final String INVALID_VIEWER_REGION = "viewer-region/invalid";
+  public static final String VIEWER_REGION_INVALID = "viewer-region/invalid";
   /** {@code viewer/region-required} (HTTP 403). */
   public static final String VIEWER_REGION_REQUIRED = "viewer/region-required";
   /** {@code asset/regional-evidence-required} (HTTP 403). */
-  public static final String REGIONAL_EVIDENCE_REQUIRED = "asset/regional-evidence-required";
+  public static final String ASSET_REGIONAL_EVIDENCE_REQUIRED = "asset/regional-evidence-required";
   /** {@code signed-url/expired} (HTTP 403). */
   public static final String SIGNED_URL_EXPIRED = "signed-url/expired";
   /** {@code signed-url/invalid} (HTTP 403). */
@@ -27,55 +27,55 @@ public final class ErrorCodes {
   /** {@code signed-url/original-not-granted} (HTTP 403). */
   public static final String SIGNED_URL_ORIGINAL_NOT_GRANTED = "signed-url/original-not-granted";
   /** {@code validation/invalid-request} (HTTP 400). */
-  public static final String INVALID_REQUEST = "validation/invalid-request";
+  public static final String VALIDATION_INVALID_REQUEST = "validation/invalid-request";
   /** {@code validation/invalid-type} (HTTP 400). */
-  public static final String INVALID_TYPE = "validation/invalid-type";
+  public static final String VALIDATION_INVALID_TYPE = "validation/invalid-type";
   /** {@code validation/too-small} (HTTP 400). */
-  public static final String TOO_SMALL = "validation/too-small";
+  public static final String VALIDATION_TOO_SMALL = "validation/too-small";
   /** {@code validation/too-big} (HTTP 400). */
-  public static final String TOO_BIG = "validation/too-big";
+  public static final String VALIDATION_TOO_BIG = "validation/too-big";
   /** {@code validation/invalid-format} (HTTP 400). */
-  public static final String INVALID_FORMAT = "validation/invalid-format";
+  public static final String VALIDATION_INVALID_FORMAT = "validation/invalid-format";
   /** {@code validation/invalid-value} (HTTP 400). */
-  public static final String INVALID_VALUE = "validation/invalid-value";
+  public static final String VALIDATION_INVALID_VALUE = "validation/invalid-value";
   /** {@code validation/unknown-field} (HTTP 400). */
-  public static final String UNKNOWN_FIELD = "validation/unknown-field";
+  public static final String VALIDATION_UNKNOWN_FIELD = "validation/unknown-field";
   /** {@code request/unsupported-content-type} (HTTP 415). */
-  public static final String UNSUPPORTED_CONTENT_TYPE = "request/unsupported-content-type";
+  public static final String REQUEST_UNSUPPORTED_CONTENT_TYPE = "request/unsupported-content-type";
   /** {@code filter/invalid} (HTTP 400). */
-  public static final String INVALID_FILTER = "filter/invalid";
+  public static final String FILTER_INVALID = "filter/invalid";
   /** {@code ordering/unsupported-field} (HTTP 400). */
-  public static final String UNSUPPORTED_ORDERING_FIELD = "ordering/unsupported-field";
+  public static final String ORDERING_UNSUPPORTED_FIELD = "ordering/unsupported-field";
   /** {@code request/route-not-found} (HTTP 404). */
-  public static final String ROUTE_NOT_FOUND = "request/route-not-found";
+  public static final String REQUEST_ROUTE_NOT_FOUND = "request/route-not-found";
   /** {@code server/internal-error} (HTTP 500). */
-  public static final String INTERNAL_ERROR = "server/internal-error";
+  public static final String SERVER_INTERNAL_ERROR = "server/internal-error";
   /** {@code auth/unauthenticated} (HTTP 401). */
-  public static final String UNAUTHENTICATED = "auth/unauthenticated";
+  public static final String AUTH_UNAUTHENTICATED = "auth/unauthenticated";
   /** {@code session-token/expired} (HTTP 401). */
-  public static final String TOKEN_EXPIRED = "session-token/expired";
+  public static final String SESSION_TOKEN_EXPIRED = "session-token/expired";
   /** {@code session-token/invalid} (HTTP 401). */
-  public static final String INVALID_TOKEN = "session-token/invalid";
+  public static final String SESSION_TOKEN_INVALID = "session-token/invalid";
   /** {@code search/unavailable} (HTTP 503). */
   public static final String SEARCH_UNAVAILABLE = "search/unavailable";
   /** {@code transform/invalid} (HTTP 400). */
-  public static final String INVALID_TRANSFORM = "transform/invalid";
+  public static final String TRANSFORM_INVALID = "transform/invalid";
   /** {@code transform-options/invalid} (HTTP 400). */
-  public static final String INVALID_TRANSFORM_OPTIONS = "transform-options/invalid";
+  public static final String TRANSFORM_OPTIONS_INVALID = "transform-options/invalid";
   /** {@code remote-url/too-many-redirects} (HTTP 400). */
   public static final String REMOTE_URL_TOO_MANY_REDIRECTS = "remote-url/too-many-redirects";
   /** {@code cursor/invalid} (HTTP 400). */
-  public static final String INVALID_CURSOR = "cursor/invalid";
+  public static final String CURSOR_INVALID = "cursor/invalid";
   /** {@code api-key/missing} (HTTP 401). */
-  public static final String MISSING_API_KEY = "api-key/missing";
+  public static final String API_KEY_MISSING = "api-key/missing";
   /** {@code api-key/invalid} (HTTP 401). */
-  public static final String INVALID_API_KEY = "api-key/invalid";
+  public static final String API_KEY_INVALID = "api-key/invalid";
   /** {@code api-key/project-mismatch} (HTTP 403). */
   public static final String API_KEY_PROJECT_MISMATCH = "api-key/project-mismatch";
   /** {@code api-key/not-accepted} (HTTP 403). */
   public static final String API_KEY_NOT_ACCEPTED = "api-key/not-accepted";
   /** {@code auth/permission-denied} (HTTP 403). */
-  public static final String PERMISSION_DENIED = "auth/permission-denied";
+  public static final String AUTH_PERMISSION_DENIED = "auth/permission-denied";
   /** {@code upload/too-large} (HTTP 413). */
   public static final String UPLOAD_TOO_LARGE = "upload/too-large";
   /** {@code document/too-many-items} (HTTP 422). */
@@ -83,39 +83,39 @@ public final class ErrorCodes {
   /** {@code media/duration-limit} (HTTP 422). */
   public static final String MEDIA_DURATION_LIMIT = "media/duration-limit";
   /** {@code image/invalid} (HTTP 422). */
-  public static final String INVALID_IMAGE = "image/invalid";
+  public static final String IMAGE_INVALID = "image/invalid";
   /** {@code image/too-large} (HTTP 422). */
   public static final String IMAGE_TOO_LARGE = "image/too-large";
   /** {@code usage/free-uploads-exhausted} (HTTP 403). */
-  public static final String FREE_UPLOADS_EXHAUSTED = "usage/free-uploads-exhausted";
+  public static final String USAGE_FREE_UPLOADS_EXHAUSTED = "usage/free-uploads-exhausted";
   /** {@code payment/billing-required} (HTTP 409). */
   public static final String BILLING_REQUIRED = "payment/billing-required";
   /** {@code usage/uploads-paused} (HTTP 402). */
-  public static final String UPLOADS_PAUSED = "usage/uploads-paused";
+  public static final String USAGE_UPLOADS_PAUSED = "usage/uploads-paused";
   /** {@code upload/unsupported-type} (HTTP 415). */
-  public static final String UNSUPPORTED_UPLOAD_TYPE = "upload/unsupported-type";
+  public static final String UPLOAD_UNSUPPORTED_TYPE = "upload/unsupported-type";
   /** {@code upload-payload/invalid} (HTTP 400). */
-  public static final String INVALID_UPLOAD_PAYLOAD = "upload-payload/invalid";
+  public static final String UPLOAD_PAYLOAD_INVALID = "upload-payload/invalid";
   /** {@code upload/options-in-query} (HTTP 400): an upload named asset fields in its query string. */
   public static final String UPLOAD_OPTIONS_IN_QUERY = "upload/options-in-query";
   /** {@code upload/use-upload-part} (HTTP 409). */
-  public static final String USE_UPLOAD_PART = "upload/use-upload-part";
+  public static final String UPLOAD_USE_UPLOAD_PART = "upload/use-upload-part";
   /** {@code upload/not-open} (HTTP 409). */
   public static final String UPLOAD_NOT_OPEN = "upload/not-open";
   /** {@code upload-part/invalid-number} (HTTP 409). */
-  public static final String INVALID_UPLOAD_PART_NUMBER = "upload-part/invalid-number";
+  public static final String UPLOAD_PART_INVALID_NUMBER = "upload-part/invalid-number";
   /** {@code upload/missing} (HTTP 409). */
   public static final String UPLOAD_MISSING = "upload/missing";
   /** {@code upload/size-mismatch} (HTTP 400). */
   public static final String UPLOAD_SIZE_MISMATCH = "upload/size-mismatch";
   /** {@code idempotency/invalid-key} (HTTP 400). */
-  public static final String INVALID_IDEMPOTENCY_KEY = "idempotency/invalid-key";
+  public static final String IDEMPOTENCY_INVALID_KEY = "idempotency/invalid-key";
   /** {@code idempotency/key-reused} (HTTP 409). */
   public static final String IDEMPOTENCY_KEY_REUSED = "idempotency/key-reused";
   /** {@code idempotency/request-in-progress} (HTTP 409). */
-  public static final String IDEMPOTENT_REQUEST_IN_PROGRESS = "idempotency/request-in-progress";
+  public static final String IDEMPOTENCY_REQUEST_IN_PROGRESS = "idempotency/request-in-progress";
   /** {@code asset/no-rendered-version} (HTTP 404). */
-  public static final String NO_RENDERED_VERSION = "asset/no-rendered-version";
+  public static final String ASSET_NO_RENDERED_VERSION = "asset/no-rendered-version";
   /** {@code asset/not-found} (HTTP 404). */
   public static final String ASSET_NOT_FOUND = "asset/not-found";
   /** {@code asset/not-available} (HTTP 403). */
@@ -149,11 +149,11 @@ public final class ErrorCodes {
   /** {@code support-ticket/not-found} (HTTP 404). */
   public static final String SUPPORT_TICKET_NOT_FOUND = "support-ticket/not-found";
   /** {@code asset/duplicate-external-id} (HTTP 409). */
-  public static final String DUPLICATE_EXTERNAL_ID = "asset/duplicate-external-id";
+  public static final String ASSET_DUPLICATE_EXTERNAL_ID = "asset/duplicate-external-id";
   /** {@code folder/not-found} (HTTP 404). */
   public static final String FOLDER_NOT_FOUND = "folder/not-found";
   /** {@code folder/duplicate-name} (HTTP 409). */
-  public static final String DUPLICATE_FOLDER_NAME = "folder/duplicate-name";
+  public static final String FOLDER_DUPLICATE_NAME = "folder/duplicate-name";
   /** {@code folder/not-empty} (HTTP 409). */
   public static final String FOLDER_NOT_EMPTY = "folder/not-empty";
   /** {@code folder/parent-cycle} (HTTP 409). */
@@ -233,7 +233,7 @@ public final class ErrorCodes {
   /** {@code upload-token/used} (HTTP 409). */
   public static final String UPLOAD_TOKEN_USED = "upload-token/used";
   /** {@code remote-url/invalid} (HTTP 400). */
-  public static final String INVALID_REMOTE_URL = "remote-url/invalid";
+  public static final String REMOTE_URL_INVALID = "remote-url/invalid";
   /** {@code remote-url/unavailable} (HTTP 422). */
   public static final String REMOTE_URL_UNAVAILABLE = "remote-url/unavailable";
   /** {@code appeal/not-found} (HTTP 404). */
@@ -279,59 +279,59 @@ public final class ErrorCodes {
   public static final String SDK_INVALID_WEBHOOK_PAYLOAD = "sdk/invalid-webhook-payload";
 
   private static final Map<String, Integer> STATUSES = Map.ofEntries(
-      Map.entry(INVALID_VIEWER_CLAIMS, 400),
-      Map.entry(AGE_CONFIRMATION_REQUIRED, 403),
-      Map.entry(INVALID_VIEWER_REGION, 400),
+      Map.entry(VIEWER_CLAIMS_INVALID, 400),
+      Map.entry(VIEWER_AGE_CONFIRMATION_REQUIRED, 403),
+      Map.entry(VIEWER_REGION_INVALID, 400),
       Map.entry(VIEWER_REGION_REQUIRED, 403),
-      Map.entry(REGIONAL_EVIDENCE_REQUIRED, 403),
+      Map.entry(ASSET_REGIONAL_EVIDENCE_REQUIRED, 403),
       Map.entry(SIGNED_URL_EXPIRED, 403),
       Map.entry(SIGNED_URL_INVALID, 403),
       Map.entry(SIGNED_URL_ORIGINAL_NOT_GRANTED, 403),
-      Map.entry(INVALID_REQUEST, 400),
-      Map.entry(INVALID_TYPE, 400),
-      Map.entry(TOO_SMALL, 400),
-      Map.entry(TOO_BIG, 400),
-      Map.entry(INVALID_FORMAT, 400),
-      Map.entry(INVALID_VALUE, 400),
-      Map.entry(UNKNOWN_FIELD, 400),
-      Map.entry(UNSUPPORTED_CONTENT_TYPE, 415),
-      Map.entry(INVALID_FILTER, 400),
-      Map.entry(UNSUPPORTED_ORDERING_FIELD, 400),
-      Map.entry(ROUTE_NOT_FOUND, 404),
-      Map.entry(INTERNAL_ERROR, 500),
-      Map.entry(UNAUTHENTICATED, 401),
-      Map.entry(TOKEN_EXPIRED, 401),
-      Map.entry(INVALID_TOKEN, 401),
+      Map.entry(VALIDATION_INVALID_REQUEST, 400),
+      Map.entry(VALIDATION_INVALID_TYPE, 400),
+      Map.entry(VALIDATION_TOO_SMALL, 400),
+      Map.entry(VALIDATION_TOO_BIG, 400),
+      Map.entry(VALIDATION_INVALID_FORMAT, 400),
+      Map.entry(VALIDATION_INVALID_VALUE, 400),
+      Map.entry(VALIDATION_UNKNOWN_FIELD, 400),
+      Map.entry(REQUEST_UNSUPPORTED_CONTENT_TYPE, 415),
+      Map.entry(FILTER_INVALID, 400),
+      Map.entry(ORDERING_UNSUPPORTED_FIELD, 400),
+      Map.entry(REQUEST_ROUTE_NOT_FOUND, 404),
+      Map.entry(SERVER_INTERNAL_ERROR, 500),
+      Map.entry(AUTH_UNAUTHENTICATED, 401),
+      Map.entry(SESSION_TOKEN_EXPIRED, 401),
+      Map.entry(SESSION_TOKEN_INVALID, 401),
       Map.entry(SEARCH_UNAVAILABLE, 503),
-      Map.entry(INVALID_TRANSFORM, 400),
-      Map.entry(INVALID_TRANSFORM_OPTIONS, 400),
+      Map.entry(TRANSFORM_INVALID, 400),
+      Map.entry(TRANSFORM_OPTIONS_INVALID, 400),
       Map.entry(REMOTE_URL_TOO_MANY_REDIRECTS, 400),
-      Map.entry(INVALID_CURSOR, 400),
-      Map.entry(MISSING_API_KEY, 401),
-      Map.entry(INVALID_API_KEY, 401),
+      Map.entry(CURSOR_INVALID, 400),
+      Map.entry(API_KEY_MISSING, 401),
+      Map.entry(API_KEY_INVALID, 401),
       Map.entry(API_KEY_PROJECT_MISMATCH, 403),
       Map.entry(API_KEY_NOT_ACCEPTED, 403),
-      Map.entry(PERMISSION_DENIED, 403),
+      Map.entry(AUTH_PERMISSION_DENIED, 403),
       Map.entry(UPLOAD_TOO_LARGE, 413),
-      Map.entry(INVALID_IMAGE, 422),
+      Map.entry(IMAGE_INVALID, 422),
       Map.entry(IMAGE_TOO_LARGE, 422),
       Map.entry(DOCUMENT_TOO_MANY_ITEMS, 422),
       Map.entry(MEDIA_DURATION_LIMIT, 422),
-      Map.entry(FREE_UPLOADS_EXHAUSTED, 403),
+      Map.entry(USAGE_FREE_UPLOADS_EXHAUSTED, 403),
       Map.entry(BILLING_REQUIRED, 409),
-      Map.entry(UPLOADS_PAUSED, 402),
-      Map.entry(UNSUPPORTED_UPLOAD_TYPE, 415),
-      Map.entry(INVALID_UPLOAD_PAYLOAD, 400),
+      Map.entry(USAGE_UPLOADS_PAUSED, 402),
+      Map.entry(UPLOAD_UNSUPPORTED_TYPE, 415),
+      Map.entry(UPLOAD_PAYLOAD_INVALID, 400),
       Map.entry(UPLOAD_OPTIONS_IN_QUERY, 400),
-      Map.entry(USE_UPLOAD_PART, 409),
+      Map.entry(UPLOAD_USE_UPLOAD_PART, 409),
       Map.entry(UPLOAD_NOT_OPEN, 409),
-      Map.entry(INVALID_UPLOAD_PART_NUMBER, 409),
+      Map.entry(UPLOAD_PART_INVALID_NUMBER, 409),
       Map.entry(UPLOAD_MISSING, 409),
       Map.entry(UPLOAD_SIZE_MISMATCH, 400),
-      Map.entry(INVALID_IDEMPOTENCY_KEY, 400),
+      Map.entry(IDEMPOTENCY_INVALID_KEY, 400),
       Map.entry(IDEMPOTENCY_KEY_REUSED, 409),
-      Map.entry(IDEMPOTENT_REQUEST_IN_PROGRESS, 409),
-      Map.entry(NO_RENDERED_VERSION, 404),
+      Map.entry(IDEMPOTENCY_REQUEST_IN_PROGRESS, 409),
+      Map.entry(ASSET_NO_RENDERED_VERSION, 404),
       Map.entry(ASSET_NOT_FOUND, 404),
       Map.entry(ASSET_NOT_AVAILABLE, 403),
       Map.entry(ASSET_CHILD_NOT_DELETABLE, 409),
@@ -348,9 +348,9 @@ public final class ErrorCodes {
       Map.entry(ASSET_CONTENT_PURGED, 409),
       Map.entry(ASSET_NOT_REVIEWABLE, 409),
       Map.entry(SUPPORT_TICKET_NOT_FOUND, 404),
-      Map.entry(DUPLICATE_EXTERNAL_ID, 409),
+      Map.entry(ASSET_DUPLICATE_EXTERNAL_ID, 409),
       Map.entry(FOLDER_NOT_FOUND, 404),
-      Map.entry(DUPLICATE_FOLDER_NAME, 409),
+      Map.entry(FOLDER_DUPLICATE_NAME, 409),
       Map.entry(FOLDER_NOT_EMPTY, 409),
       Map.entry(FOLDER_PARENT_CYCLE, 409),
       Map.entry(LENS_NOT_FOUND, 404),
@@ -390,7 +390,7 @@ public final class ErrorCodes {
       Map.entry(UPLOAD_TOKEN_INVALID, 401),
       Map.entry(UPLOAD_TOKEN_EXPIRED, 401),
       Map.entry(UPLOAD_TOKEN_USED, 409),
-      Map.entry(INVALID_REMOTE_URL, 400),
+      Map.entry(REMOTE_URL_INVALID, 400),
       Map.entry(REMOTE_URL_UNAVAILABLE, 422),
       Map.entry(APPEAL_NOT_FOUND, 404),
       Map.entry(APPEAL_JUDGMENT_NOT_FOUND, 404),

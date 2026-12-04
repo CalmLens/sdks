@@ -29,7 +29,7 @@ func payload(content Content, multipart bool) (io.Reader, *int64, error) {
 		}
 	}
 	if count != 1 {
-		return nil, nil, invalid(CodeInvalidUploadPayload, "Supply exactly one payload representation")
+		return nil, nil, invalid(CodeUploadPayloadInvalid, "Supply exactly one payload representation")
 	}
 	var raw []byte
 	var reader io.Reader
@@ -48,13 +48,13 @@ func payload(content Content, multipart bool) (io.Reader, *int64, error) {
 			return r
 		}, text)
 		if multipart && len(text)%4 != 0 {
-			return nil, nil, invalid(CodeInvalidUploadPayload, "Split bytes before base64-encoding each part")
+			return nil, nil, invalid(CodeUploadPayloadInvalid, "Split bytes before base64-encoding each part")
 		}
 		text += strings.Repeat("=", (4-len(text)%4)%4)
 		var err error
 		raw, err = base64.StdEncoding.DecodeString(text)
 		if err != nil {
-			return nil, nil, invalid(CodeInvalidUploadPayload, "Invalid base64")
+			return nil, nil, invalid(CodeUploadPayloadInvalid, "Invalid base64")
 		}
 	case content.Bytes != nil:
 		raw = content.Bytes
@@ -65,16 +65,16 @@ func payload(content Content, multipart bool) (io.Reader, *int64, error) {
 	if reader == nil {
 		actual := int64(len(raw))
 		if size != nil && *size != actual {
-			return nil, nil, invalid(CodeInvalidUploadPayload, "sizeInBytes must match the payload byte length")
+			return nil, nil, invalid(CodeUploadPayloadInvalid, "sizeInBytes must match the payload byte length")
 		}
 		size = &actual
 		reader = bytes.NewReader(raw)
 	}
 	if size != nil && *size < 0 {
-		return nil, nil, invalid(CodeInvalidUploadPayload, "sizeInBytes cannot be negative")
+		return nil, nil, invalid(CodeUploadPayloadInvalid, "sizeInBytes cannot be negative")
 	}
 	if multipart && size == nil {
-		return nil, nil, invalid(CodeInvalidUploadPayload, "Multipart streams require sizeInBytes")
+		return nil, nil, invalid(CodeUploadPayloadInvalid, "Multipart streams require sizeInBytes")
 	}
 	return reader, size, nil
 }
@@ -82,7 +82,7 @@ func payload(content Content, multipart bool) (io.Reader, *int64, error) {
 // partSize refuses a non-final multipart part under 5 MiB.
 func partSize(content Content, size *int64) error {
 	if !content.IsFinal && *size < 5*1024*1024 {
-		return invalid(CodeInvalidUploadPayload, "Multipart upload parts must be at least 5MiB except the final part.")
+		return invalid(CodeUploadPayloadInvalid, "Multipart upload parts must be at least 5MiB except the final part.")
 	}
 	return nil
 }
@@ -270,7 +270,7 @@ func (s *AssetsService) Classify(ctx context.Context, options SubmitAssetOptions
 		return nil, paramsErr
 	}
 	if options.Content != nil && options.Content.PlainText != nil && strings.TrimSpace(*options.Content.PlainText) == "" {
-		return nil, invalid(CodeInvalidUploadPayload, "Text to classify must be a non-empty string")
+		return nil, invalid(CodeUploadPayloadInvalid, "Text to classify must be a non-empty string")
 	}
 	return s.submit(ctx, options, true)
 }
@@ -306,7 +306,7 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 	// The upload's requests each send their own key, derived from options.IdempotencyKey.
 	ctx = withoutIdempotencyKey(ctx)
 	if options.Name == "" {
-		return nil, invalid(CodeInvalidUploadPayload, "Asset name is required")
+		return nil, invalid(CodeUploadPayloadInvalid, "Asset name is required")
 	}
 	count := 0
 	for _, present := range []bool{options.Content != nil, options.Part != nil, options.URL != ""} {
@@ -315,7 +315,7 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 		}
 	}
 	if count != 1 {
-		return nil, invalid(CodeInvalidUploadPayload, "Supply exactly one of content, part, or URL")
+		return nil, invalid(CodeUploadPayloadInvalid, "Supply exactly one of content, part, or URL")
 	}
 	if options.TotalSizeInBytes != nil && (options.Part == nil || *options.TotalSizeInBytes <= 0) {
 		return nil, invalid(CodeSDKInvalidArgument, "TotalSizeInBytes must be positive and is only used with Part")
@@ -343,16 +343,16 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 	mime := normalizeUploadMimeType(content.Type)
 	if !acceptedUploadMimeType(content.Type) {
 		return nil, &Error{
-			Code:    CodeUnsupportedUploadType,
+			Code:    CodeUploadUnsupportedType,
 			Message: mime + " is not a valid upload file type. Uploads must use a concrete file MIME type that CalmLens can store and process, such as image/png, image/jpeg, application/pdf, or text/plain.",
 			Details: JSON{"mimeType": content.Type, "source": "calmlens"},
 		}
 	}
 	if multipart && content.PartNumber > 1 {
-		return nil, invalid(CodeUseUploadPart, "Use uploadPart for multipart upload parts after the first part")
+		return nil, invalid(CodeUploadUseUploadPart, "Use uploadPart for multipart upload parts after the first part")
 	}
 	if multipart && content.PartNumber < 0 {
-		return nil, invalid(CodeInvalidUploadPartNumber, "Part number must be positive")
+		return nil, invalid(CodeUploadPartInvalidNumber, "Part number must be positive")
 	}
 	image := multipart && strings.HasPrefix(mime, "image/") && !s.c.deferUploadChecks
 	// Like the API: a declared image total is checked first, then a single final part as the
@@ -632,7 +632,7 @@ func (s *AssetsService) submitInParts(ctx context.Context, params url.Values, fi
 		var apiErr *Error
 		if err != nil && errors.As(err, &apiErr) {
 			// The API already has the parts before the one it expects: their responses were lost.
-			if expected, ok := partNumber(apiErr.Details["expectedPartNumber"]); ok && apiErr.Code == CodeInvalidUploadPartNumber && expected > n && expected <= count {
+			if expected, ok := partNumber(apiErr.Details["expectedPartNumber"]); ok && apiErr.Code == CodeUploadPartInvalidNumber && expected > n && expected <= count {
 				n = expected
 				continue
 			}
@@ -685,7 +685,7 @@ func (s *AssetsService) uploadPart(ctx context.Context, options UploadAssetPartO
 	}
 	part := options.Part
 	if part.PartNumber < 1 {
-		return nil, invalid(CodeInvalidUploadPartNumber, "Part number must be positive")
+		return nil, invalid(CodeUploadPartInvalidNumber, "Part number must be positive")
 	}
 	raw, size, err := payload(part, true)
 	if err != nil {

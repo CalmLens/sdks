@@ -197,7 +197,7 @@ impl Backend {
             let name = options.get("name").map_or("", text);
             if !allowed.is_null() && !allows_type(allowed, name, content_type) {
                 let mut failure = fail(
-                    ErrorCode::UnsupportedUploadType,
+                    ErrorCode::UploadUnsupportedType,
                     "This upload preset doesn't accept this type of file",
                 );
                 failure.details = json!({

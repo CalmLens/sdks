@@ -65,26 +65,26 @@ func checkPolicySettings(settings any) error {
 	object, _ := settings.(map[string]any)
 	categories, ok := object["categorySettings"].(map[string]any)
 	if !ok {
-		return validation(calmlens.CodeInvalidType, "settings.categorySettings")
+		return validation(calmlens.CodeValidationInvalidType, "settings.categorySettings")
 	}
 	for _, category := range mockCategories {
 		path := "settings.categorySettings." + category
 		value, ok := categories[category].(map[string]any)
 		if !ok {
-			return validation(calmlens.CodeInvalidType, path)
+			return validation(calmlens.CodeValidationInvalidType, path)
 		}
 		for _, key := range []string{"allowances", "restrictions"} {
 			if _, ok := value[key].([]any); !ok {
-				return validation(calmlens.CodeInvalidType, path+"."+key)
+				return validation(calmlens.CodeValidationInvalidType, path+"."+key)
 			}
 		}
 		if _, ok := value["action"].(string); !ok {
-			return validation(calmlens.CodeInvalidValue, path+".action")
+			return validation(calmlens.CodeValidationInvalidValue, path+".action")
 		}
 	}
 	for key := range categories {
 		if !slices.Contains(mockCategories, key) {
-			return validation(calmlens.CodeUnknownField, "settings.categorySettings."+key)
+			return validation(calmlens.CodeValidationUnknownField, "settings.categorySettings."+key)
 		}
 	}
 	return nil
@@ -238,7 +238,7 @@ func (m *MockServerClient) createPolicy(body calmlens.JSON) (any, error) {
 	preset, isPreset := body["presetId"].(string)
 	_, known := mockPresetNames[preset]
 	if hasSettings == isPreset || isPreset && !known || !isPreset && name == "" {
-		return nil, fail(calmlens.CodeInvalidValue)
+		return nil, fail(calmlens.CodeValidationInvalidValue)
 	}
 	description, _ := body["description"].(string)
 	if isPreset {

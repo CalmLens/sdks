@@ -69,7 +69,7 @@ class MockClientTest {
   }
 
   @Test void queuedErrorsUseTheApiStatusAndBodyShape() {
-    for (String code : List.of(ErrorCodes.ASSET_NOT_FOUND, ErrorCodes.ASSET_HELD, ErrorCodes.INVALID_API_KEY, ErrorCodes.DUPLICATE_EXTERNAL_ID)) {
+    for (String code : List.of(ErrorCodes.ASSET_NOT_FOUND, ErrorCodes.ASSET_HELD, ErrorCodes.API_KEY_INVALID, ErrorCodes.ASSET_DUPLICATE_EXTERNAL_ID)) {
       MockCalmLensServerClient mock = new MockCalmLensServerClient().enqueueError(code);
       ApiException error = assertThrows(ApiException.class, () -> mock.client().assets().retrieve("a"));
       assertEquals(code, error.getCode());
@@ -113,7 +113,7 @@ class MockClientTest {
 
   @Test void mocksWithRetriesRetryLikeTheRealClientWithoutWaiting() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(builder("key", "project-1").maxRetries(2))
-        .enqueueError(ErrorCodes.IDEMPOTENT_REQUEST_IN_PROGRESS)
+        .enqueueError(ErrorCodes.IDEMPOTENCY_REQUEST_IN_PROGRESS)
         .enqueue(200, asset("asset-1", "completed", "allowed"));
     long started = System.nanoTime();
     assertEquals("asset-1", mock.client().text().classify("hello").getId());

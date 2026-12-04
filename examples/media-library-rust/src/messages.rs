@@ -104,9 +104,9 @@ pub fn explain(code: &ErrorCode) -> Option<&'static str> {
         ErrorCode::FolderParentCycle => {
             "A folder cannot move inside itself or one of its subfolders."
         }
-        ErrorCode::DuplicateFolderName => "A folder with that name already exists there.",
+        ErrorCode::FolderDuplicateName => "A folder with that name already exists there.",
         ErrorCode::FolderNotFound => "That folder no longer exists.",
-        ErrorCode::DuplicateExternalId => "Another asset already uses that catalogue ID.",
+        ErrorCode::AssetDuplicateExternalId => "Another asset already uses that catalogue ID.",
         ErrorCode::AssetNotFound => "That asset no longer exists.",
         _ => return None,
     })

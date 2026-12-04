@@ -188,6 +188,6 @@ class CalmLensException extends \RuntimeException implements Exception\Exception
     public function isRetryable(): bool
     {
         return in_array($this->status, [429, 500, 502, 503, 504], true)
-            || in_array($this->errorCode, [SdkErrorCodes::TIMEOUT, SdkErrorCodes::TRANSPORT_ERROR, ErrorCodes::IDEMPOTENT_REQUEST_IN_PROGRESS], true);
+            || in_array($this->errorCode, [SdkErrorCodes::TIMEOUT, SdkErrorCodes::TRANSPORT_ERROR, ErrorCodes::IDEMPOTENCY_REQUEST_IN_PROGRESS], true);
     }
 }

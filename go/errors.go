@@ -54,8 +54,8 @@ type Error struct {
 	// Message is a human-readable description. Do not match on it.
 	Message string `json:"message"`
 	// Details holds structured details from the API that tell an error code's cases apart, such
-	// as "issues" (each issue's "path", "message" and issue "code", such as CodeTooBig) for
-	// CodeInvalidRequest, or local details such as "cursor" for a repeated iterator cursor. It is nil when there are none,
+	// as "issues" (each issue's "path", "message" and issue "code", such as CodeValidationTooBig) for
+	// CodeValidationInvalidRequest, or local details such as "cursor" for a repeated iterator cursor. It is nil when there are none,
 	// as for transport failures.
 	Details JSON `json:"details"`
 	// Status is the HTTP status, or 0 when no response was received.
@@ -136,11 +136,11 @@ func (e *Error) Retryable() bool {
 	case 429, 500, 502, 503, 504:
 		return true
 	}
-	return e.Code == CodeSDKTransportError || e.Code == CodeSDKTimeout || e.Code == CodeIdempotentRequestInProgress
+	return e.Code == CodeSDKTransportError || e.Code == CodeSDKTimeout || e.Code == CodeIdempotencyRequestInProgress
 }
 
 // Local reports whether the SDK raised the error itself, with no HTTP response: before sending
-// (an invalid argument or option, or content it checks first, such as CodeUnsupportedUploadType),
+// (an invalid argument or option, or content it checks first, such as CodeUploadUnsupportedType),
 // or because no response arrived (a timeout, a cancellation or a connection failure). The code is
 // the one the API would use; Status is 0 and RequestID is empty, so branch on Code.
 func (e *Error) Local() bool { return e.Status == 0 }

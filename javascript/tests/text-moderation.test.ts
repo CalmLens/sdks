@@ -153,7 +153,7 @@ describe("assets.classify", () => {
       .catch((e) => e);
 
     expect(error).toBeInstanceOf(CalmLensError);
-    expect(error.code).toBe(PUBLIC_ERROR_CODES.INVALID_UPLOAD_PAYLOAD.getId());
+    expect(error.code).toBe(PUBLIC_ERROR_CODES.UPLOAD_PAYLOAD_INVALID.getId());
   });
 
   test("is available on the mock client", async () => {

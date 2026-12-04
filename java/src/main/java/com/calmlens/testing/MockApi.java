@@ -80,7 +80,7 @@ final class MockApi {
       issue.put("path", path);
       issue.put("message", "Invalid " + path);
       issue.put("code", code);
-      return new Failure(ErrorCodes.INVALID_REQUEST, 400, "Invalid " + path, Map.of("issues", List.of(issue)));
+      return new Failure(ErrorCodes.VALIDATION_INVALID_REQUEST, 400, "Invalid " + path, Map.of("issues", List.of(issue)));
     }
   }
 
@@ -320,7 +320,7 @@ final class MockApi {
     String key = WRITE_METHODS.contains(request.method()) ? request.header("Idempotency-Key") : null;
     // HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
     if (key != null) key = key.replaceAll("^[ \\t\\r\\n]+|[ \\t\\r\\n]+$", "");
-    if (key != null && !IDEMPOTENCY_KEY.matcher(key).matches()) return error(new Failure(ErrorCodes.INVALID_IDEMPOTENCY_KEY));
+    if (key != null && !IDEMPOTENCY_KEY.matcher(key).matches()) return error(new Failure(ErrorCodes.IDEMPOTENCY_INVALID_KEY));
     String type = request.header("Content-Type");
     String upload = Objects.requireNonNullElse(request.header("X-CalmLens-Upload"), "");
     boolean create = request.method().equals("POST") && parts.size() == 3 && parts.get(0).equals("projects") && parts.get(2).equals("assets");
@@ -337,7 +337,7 @@ final class MockApi {
     // asset that key started, as it is now, and never starts an upload.
     boolean replayOnly = "true".equals(request.header("Idempotency-Replay-Only"));
     if (replayOnly && (key == null || !upload.equals("part") || form == null || !"1".equals(request.query().get("partNumber"))))
-      return error(new Failure(ErrorCodes.INVALID_REQUEST, "A replay-only check must be an upload's first part"));
+      return error(new Failure(ErrorCodes.VALIDATION_INVALID_REQUEST, "A replay-only check must be an upload's first part"));
     if (key != null && idempotent.containsKey(key)) {
       Saved saved = idempotent.get(key);
       if (!saved.fingerprint().equals(fingerprint)) return error(new Failure(ErrorCodes.IDEMPOTENCY_KEY_REUSED));
@@ -370,11 +370,11 @@ final class MockApi {
           if (!UploadForm.isForm(type)) {
             Map<String, Object> details = new LinkedHashMap<>();
             details.put("contentType", media.isEmpty() ? null : media);
-            throw new Failure(ErrorCodes.UNSUPPORTED_CONTENT_TYPE, 415, "Send a raw upload as multipart/form-data: an options part, then a file part.", details);
+            throw new Failure(ErrorCodes.REQUEST_UNSUPPORTED_CONTENT_TYPE, 415, "Send a raw upload as multipart/form-data: an options part, then a file part.", details);
           }
           UploadForm.Parsed parsed;
           try { parsed = form != null ? form : UploadForm.read(Objects.requireNonNullElse(raw, new byte[0]), type); }
-          catch (IllegalArgumentException invalid) { throw new Failure(ErrorCodes.INVALID_UPLOAD_PAYLOAD, invalid.getMessage()); }
+          catch (IllegalArgumentException invalid) { throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, invalid.getMessage()); }
           body = uploadOptions(parsed.options());
           raw = parsed.file();
         }
@@ -397,10 +397,10 @@ final class MockApi {
     JsonElement parsed;
     try { parsed = JsonParser.parseString(text); } catch (RuntimeException invalid) { parsed = null; }
     if (parsed == null || !parsed.isJsonObject())
-      throw new Failure(ErrorCodes.INVALID_UPLOAD_PAYLOAD, "The options part must be a JSON object with the asset's fields");
+      throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "The options part must be a JSON object with the asset's fields");
     JsonObject options = parsed.getAsJsonObject();
     for (String key : options.keySet())
-      if (!UploadForm.OPTION_KEYS.contains(key)) throw Failure.validation(ErrorCodes.UNKNOWN_FIELD, key);
+      if (!UploadForm.OPTION_KEYS.contains(key)) throw Failure.validation(ErrorCodes.VALIDATION_UNKNOWN_FIELD, key);
     if (!(options.get("name") instanceof JsonPrimitive name) || !name.isString()) throw Failure.validation("validation/invalid-type", "name");
     return options;
   }
@@ -480,7 +480,7 @@ final class MockApi {
     JsonElement value = object.get(key);
     if (value == null || value.isJsonNull()) return fallback;
     if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber() || value.getAsLong() < min || value.getAsLong() > max)
-      throw new Failure(ErrorCodes.INVALID_UPLOAD_PAYLOAD, name + " must be from " + min + " to " + max);
+      throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, name + " must be from " + min + " to " + max);
     return value.getAsLong();
   }
 
@@ -814,7 +814,7 @@ final class MockApi {
     String mime = rawUpload ? Objects.requireNonNullElse(str(t, "contentType"), "") : fetched != null ? fetched.type() : "";
     // Like the API: content and a first part must have a type it can moderate; a URL is exempt.
     if (hasContent && !ClientAccess.Holder.get().isAcceptedUploadMimeType(mime))
-      throw new Failure(ErrorCodes.UNSUPPORTED_UPLOAD_TYPE, 415, ClientAccess.Holder.get().rejectedUploadMimeTypeMessage(mime), Map.of("mimeType", mime, "source", "calmlens"));
+      throw new Failure(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, 415, ClientAccess.Holder.get().rejectedUploadMimeTypeMessage(mime), Map.of("mimeType", mime, "source", "calmlens"));
     long size = raw == null ? 0 : raw.length;
     if (str(o, "uploadPresetId") != null) {
       JsonElement declaredTotal = t.get("totalSizeInBytes");
@@ -833,7 +833,7 @@ final class MockApi {
         check(totalSizeError(total, size, true));
         check(imageSizeError(kind, size, true));
       }
-      if (!last && size < MIN_PART_BYTES) throw new Failure(ErrorCodes.INVALID_UPLOAD_PAYLOAD, "Multipart upload parts must be at least 5MiB except the final part.");
+      if (!last && size < MIN_PART_BYTES) throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "Multipart upload parts must be at least 5MiB except the final part.");
       if (!last) check(totalSizeError(total, size, false));
     }
     if (str(o, "folderId") != null) folder(str(o, "folderId"));
@@ -972,7 +972,7 @@ final class MockApi {
       List<String> allowed = new ArrayList<>();
       preset.getAsJsonArray("allowedContentTypes").forEach(type -> allowed.add(type.getAsString()));
       if (!isFileAccepted(str(fields, "name"), contentType, allowed))
-        throw Failure.of(ErrorCodes.UNSUPPORTED_UPLOAD_TYPE, Map.of("source", "preset", "contentType", contentType, "allowedContentTypes", allowed));
+        throw Failure.of(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, Map.of("source", "preset", "contentType", contentType, "allowedContentTypes", allowed));
     }
     if (size != null && !preset.get("maxSizeInBytes").isJsonNull() && preset.get("maxSizeInBytes").getAsLong() > 0 && size > preset.get("maxSizeInBytes").getAsLong())
       throw Failure.of(ErrorCodes.UPLOAD_TOO_LARGE, Map.of("limitBytes", preset.get("maxSizeInBytes").getAsLong(), "source", "preset"));
@@ -1388,7 +1388,7 @@ final class MockApi {
       if (id == null || !id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString())
         throw Failure.validation("validation/invalid-type", "context.items." + index);
       if (!ASSET_ID_PATTERN.matcher(id.getAsString()).matches())
-        throw Failure.validation(ErrorCodes.INVALID_FORMAT, "context.items." + index + ".assetId");
+        throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "context.items." + index + ".assetId");
     }
     List<String> ids = new ArrayList<>();
     List<Integer> lengths = new ArrayList<>();
@@ -1579,7 +1579,7 @@ final class MockApi {
       Map<String, Object> details = new LinkedHashMap<>();
       details.put("expectedPartNumber", expected);
       details.put("receivedPartNumber", number);
-      throw new Failure(ErrorCodes.INVALID_UPLOAD_PART_NUMBER, ErrorCodes.httpStatus(ErrorCodes.INVALID_UPLOAD_PART_NUMBER).orElse(409), "Expected part " + expected, details);
+      throw new Failure(ErrorCodes.UPLOAD_PART_INVALID_NUMBER, ErrorCodes.httpStatus(ErrorCodes.UPLOAD_PART_INVALID_NUMBER).orElse(409), "Expected part " + expected, details);
     }
     byte[] part = raw == null ? new byte[0] : raw;
     boolean last = bool(q, "isFinal");
@@ -1587,7 +1587,7 @@ final class MockApi {
     Long total = open.has("total") ? open.get("total").getAsLong() : null;
     String sizeError = imageSizeError(str(asset, "type"), received, last);
     check(sizeError != null ? sizeError : totalSizeError(total, received, last));
-    if (!last && part.length < MIN_PART_BYTES) throw new Failure(ErrorCodes.INVALID_UPLOAD_PAYLOAD, "Multipart upload parts must be at least 5MiB except the final part.");
+    if (!last && part.length < MIN_PART_BYTES) throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "Multipart upload parts must be at least 5MiB except the final part.");
     stored.parts().put((int) number, part.clone());
     asset.getAsJsonObject("content").addProperty("sizeInBytes", received);
     upload.add("partsReceived", last ? JsonNull.INSTANCE : new JsonPrimitive(number));
@@ -1666,7 +1666,7 @@ final class MockApi {
 
   /** {@code asset/duplicate-external-id}, naming the stored asset that holds the external ID in {@code details.assetId}, like the API. */
   private static Failure duplicateExternalId(JsonObject holder) {
-    return Failure.of(ErrorCodes.DUPLICATE_EXTERNAL_ID, Map.of("assetId", str(holder, "id")));
+    return Failure.of(ErrorCodes.ASSET_DUPLICATE_EXTERNAL_ID, Map.of("assetId", str(holder, "id")));
   }
 
   /** The {@code resource.sequence} of an asset's latest event, or 0 before its first. */
@@ -2194,7 +2194,7 @@ final class MockApi {
     return asset -> alternatives.stream().anyMatch(group -> group.stream().allMatch(test -> test.test(asset)));
   }
 
-  private static Failure invalidFilter() { return new Failure(ErrorCodes.INVALID_FILTER, "Invalid filter"); }
+  private static Failure invalidFilter() { return new Failure(ErrorCodes.FILTER_INVALID, "Invalid filter"); }
 
   /** Splits on {@code separator} outside quotes and parentheses (groups and {@code =in=(...)} lists). */
   private static List<String> split(String text, char separator) throws Failure {
@@ -2342,13 +2342,13 @@ final class MockApi {
       String part = raw.strip();
       String field = part.startsWith("-") ? part.substring(1) : part;
       if (!SORT_FIELD.matcher(part).matches() || !fields.contains(field) || !seen.add(field))
-        throw Failure.validation(ErrorCodes.INVALID_VALUE, "sort");
+        throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "sort");
       JsonObject clause = new JsonObject();
       clause.addProperty("field", field);
       clause.addProperty("direction", part.startsWith("-") ? "desc" : "asc");
       clauses.add(clause);
     }
-    if (clauses.size() > max) throw Failure.validation(ErrorCodes.INVALID_VALUE, "sort");
+    if (clauses.size() > max) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "sort");
     return clauses;
   }
 
@@ -2368,7 +2368,7 @@ final class MockApi {
   private JsonObject timeline(JsonObject asset, JsonObject q) throws Failure {
     bounded(q, "pageSize", DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
     if (held(asset)) throw Failure.of(ErrorCodes.ASSET_HELD, Map.of("hold", "safety"));
-    if (q.has("cursor")) throw new Failure(ErrorCodes.INVALID_CURSOR, "The cursor is invalid or belongs to a different query.");
+    if (q.has("cursor")) throw new Failure(ErrorCodes.CURSOR_INVALID, "The cursor is invalid or belongs to a different query.");
     JsonObject page = new JsonObject();
     page.add("items", new JsonArray());
     page.add("nextCursor", JsonNull.INSTANCE);
@@ -2420,7 +2420,7 @@ final class MockApi {
           if (!(value instanceof JsonPrimitive primitive) || (id ? !primitive.isString() : !primitive.isNumber())) throw new IllegalArgumentException("Invalid cursor");
         }
       } catch (RuntimeException invalid) {
-        throw new Failure(ErrorCodes.INVALID_CURSOR, "The cursor is invalid or belongs to a different query.");
+        throw new Failure(ErrorCodes.CURSOR_INVALID, "The cursor is invalid or belongs to a different query.");
       }
       JsonArray boundary = values;
       remaining = remaining.stream().filter(item -> {
@@ -2532,7 +2532,7 @@ final class MockApi {
   private void unique(String name, String parentId, String exclude) throws Failure {
     for (JsonObject folder : projectFolders())
       if (!str(folder, "id").equals(exclude) && Objects.equals(str(folder, "name"), name) && Objects.equals(str(folder, "parentId"), parentId))
-        throw new Failure(ErrorCodes.DUPLICATE_FOLDER_NAME, "A folder named \"" + name + "\" already exists in this location.");
+        throw new Failure(ErrorCodes.FOLDER_DUPLICATE_NAME, "A folder named \"" + name + "\" already exists in this location.");
   }
 
   /**
@@ -2572,7 +2572,7 @@ final class MockApi {
         boundary.add(field, parsed.get("value"));
         boundary.add("id", parsed.get("id"));
       } catch (RuntimeException invalid) {
-        throw new Failure(ErrorCodes.INVALID_CURSOR, "The cursor is invalid or belongs to a different query.");
+        throw new Failure(ErrorCodes.CURSOR_INVALID, "The cursor is invalid or belongs to a different query.");
       }
       Comparator<JsonObject> keyset = order;
       found = found.stream().filter(f -> keyset.compare(f, boundary) > 0).collect(Collectors.toList());
@@ -2618,7 +2618,7 @@ final class MockApi {
 
   private JsonObject createFolder(JsonObject body, long now) throws Failure {
     String parentId = str(body, "parentId"), name = str(body, "name");
-    if (name == null || name.isEmpty()) throw new Failure(ErrorCodes.INVALID_UPLOAD_PAYLOAD, "Folder name is required");
+    if (name == null || name.isEmpty()) throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "Folder name is required");
     if (parentId != null) folder(parentId);
     unique(name, parentId, null);
     JsonObject folder = new JsonObject();
@@ -2686,7 +2686,7 @@ final class MockApi {
     String name = str(body, "name");
     String action = hashListAction(body);
     if (name == null || name.isBlank() || action == null)
-      throw new Failure(ErrorCodes.INVALID_UPLOAD_PAYLOAD, "A hash list needs a name and an action of flag or block");
+      throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "A hash list needs a name and an action of flag or block");
     JsonObject list = new JsonObject();
     list.addProperty("id", createId("hl"));
     list.addProperty("projectId", projectId);
@@ -2724,7 +2724,7 @@ final class MockApi {
         JsonElement rawQuality = body.get("quality");
         JsonElement quality = rawQuality != null && rawQuality.isJsonPrimitive() && rawQuality.getAsJsonPrimitive().isNumber() ? rawQuality : JsonNull.INSTANCE;
         String assetId = str(body, "assetId");
-        if ((hash == null) == (assetId == null)) throw new Failure(ErrorCodes.INVALID_UPLOAD_PAYLOAD, "Send either hash or assetId");
+        if ((hash == null) == (assetId == null)) throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "Send either hash or assetId");
         if (assetId != null) {
           JsonObject content = asset(assetId).getAsJsonObject("content");
           String perceptualHash = str(content, "perceptualHash");
@@ -2733,7 +2733,7 @@ final class MockApi {
           JsonElement hashQuality = content.get("perceptualHashQuality");
           quality = hashQuality == null ? JsonNull.INSTANCE : hashQuality;
         }
-        if (!PDQ_HASH.matcher(hash).matches()) throw new Failure(ErrorCodes.INVALID_UPLOAD_PAYLOAD, "Use a PDQ hash of 64 hexadecimal characters");
+        if (!PDQ_HASH.matcher(hash).matches()) throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "Use a PDQ hash of 64 hexadecimal characters");
         for (JsonObject existing : storage.hashListEntries.values())
           if (id.equals(str(existing, "hashListId")) && hash.equals(str(existing, "hash"))) return existing;
         JsonObject entry = new JsonObject();
@@ -3051,7 +3051,7 @@ final class MockApi {
       }
       JsonElement action = value.getAsJsonObject().get("action");
       if (action == null || !action.isJsonPrimitive() || !action.getAsJsonPrimitive().isString())
-        throw Failure.validation(ErrorCodes.INVALID_VALUE, path + ".action");
+        throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, path + ".action");
     }
     for (String key : byCategory.keySet())
       if (!MockClassification.CATEGORIES.contains(key)) throw Failure.validation("validation/unknown-field", "settings.categorySettings." + key);
@@ -3124,7 +3124,7 @@ final class MockApi {
     boolean hasSettings = settings != null && !settings.isJsonNull();
     if (hasSettings == (preset != null) || preset != null && !PRESET_NAMES.containsKey(preset)
         || preset == null && (name == null || name.isBlank()))
-      throw new Failure(ErrorCodes.INVALID_VALUE, "Send settings with a name, or presetId");
+      throw new Failure(ErrorCodes.VALIDATION_INVALID_VALUE, "Send settings with a name, or presetId");
     if (preset == null) checkPolicySettings(settings);
     String description = str(body, "description");
     JsonObject policy = newPolicy(name != null && !name.isBlank() ? name.trim() : PRESET_NAMES.get(preset),
@@ -3306,9 +3306,9 @@ final class MockApi {
     String typesValue = str(q, "types");
     List<String> types = typesValue == null ? List.of() : List.of(typesValue.split(",", -1));
     if (typesValue != null && types.stream().anyMatch(type -> !EVENT_TYPE.matcher(type).matches()))
-      throw Failure.validation(ErrorCodes.INVALID_VALUE, "types");
+      throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "types");
     String assetId = str(q, "assetId");
-    if (assetId != null && !ASSET_ID_PATTERN.matcher(assetId).matches()) throw Failure.validation(ErrorCodes.INVALID_FORMAT, "assetId");
+    if (assetId != null && !ASSET_ID_PATTERN.matcher(assetId).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "assetId");
     JsonArray filters = new JsonArray();
     JsonArray sortedTypes = new JsonArray();
     new java.util.TreeSet<>(types).forEach(sortedTypes::add);
@@ -3336,7 +3336,7 @@ final class MockApi {
         issue.put("path", "since");
         issue.put("message", "Send either cursor or since");
         issue.put("code", "custom");
-        throw new Failure(ErrorCodes.INVALID_REQUEST, 400, "Send either cursor or since", Map.of("issues", List.of(issue)));
+        throw new Failure(ErrorCodes.VALIDATION_INVALID_REQUEST, 400, "Send either cursor or since", Map.of("issues", List.of(issue)));
       }
       position = 0;
       while (position < feed.size() && feed.get(position).get("createdAt").getAsLong() < since) position++;
@@ -3345,7 +3345,7 @@ final class MockApi {
     if (cursor != null && !cursor.isEmpty()) {
       Matcher match = Pattern.compile("mock_(\\d{1,9})~(.*)").matcher(cursor);
       if (!match.matches() || !match.group(2).equals(filter) || Integer.parseInt(match.group(1)) > feed.size())
-        throw new Failure(ErrorCodes.INVALID_CURSOR, "The cursor is invalid or belongs to a different query.");
+        throw new Failure(ErrorCodes.CURSOR_INVALID, "The cursor is invalid or belongs to a different query.");
       position = Integer.parseInt(match.group(1));
     }
     JsonArray items = new JsonArray();
@@ -3384,8 +3384,8 @@ final class MockApi {
     for (String part : request.url().split("\\?", 2)[0].substring(cdnBase.length()).split("/")) if (!part.isEmpty()) raw.add(part);
     String segment = raw.get(2);
     List<String> selectorPath = raw.subList(4, raw.size());
-    Failure invalidTransform = new Failure(ErrorCodes.INVALID_TRANSFORM, 400, "Invalid transform selector");
-    Failure noRenderedVersion = new Failure(ErrorCodes.NO_RENDERED_VERSION, 404, "This asset has no such resource");
+    Failure invalidTransform = new Failure(ErrorCodes.TRANSFORM_INVALID, 400, "Invalid transform selector");
+    Failure noRenderedVersion = new Failure(ErrorCodes.ASSET_NO_RENDERED_VERSION, 404, "This asset has no such resource");
     // Like the CDN, the selector after the resource is read as sent (still percent-encoded); the
     // original and the embed page take none. Beneath /hls/ are the stream's playlists and
     // segments, not a selector.
@@ -3475,7 +3475,7 @@ final class MockApi {
     }
     boolean isPrivate = !isPublic;
     if (isPrivate && grant == null && !canDownload(str(asset, "folderId"), apiKey))
-      return error(new Failure(ErrorCodes.PERMISSION_DENIED, 403, "This API key needs assets:download permission for this asset’s folder."));
+      return error(new Failure(ErrorCodes.AUTH_PERMISSION_DENIED, 403, "This API key needs assets:download permission for this asset’s folder."));
     // The embed page shows any asset that may be delivered, as its viewer for the asset's type or a
     // notice that the type has none.
     if (resource.equals("embed")) {
@@ -3497,7 +3497,7 @@ final class MockApi {
       if (!problems.isEmpty()) {
         List<String> keys = new ArrayList<>(problems.unknownKeys());
         keys.addAll(problems.invalidKeys());
-        return error(new Failure(ErrorCodes.INVALID_TRANSFORM_OPTIONS, 400, "Invalid transform options: " + String.join(", ", keys)));
+        return error(new Failure(ErrorCodes.TRANSFORM_OPTIONS_INVALID, 400, "Invalid transform options: " + String.join(", ", keys)));
       }
     }
     // The bytes: the upload, which stands in for its own rendered file and an image's preview, or
@@ -3543,7 +3543,7 @@ final class MockApi {
     try {
       claims = JsonParser.parseString(request.query().getOrDefault("viewerClaims", "{}")).getAsJsonObject();
     } catch (RuntimeException invalid) {
-      return error(new Failure(ErrorCodes.INVALID_VIEWER_CLAIMS, 400, "Invalid viewer claims"));
+      return error(new Failure(ErrorCodes.VIEWER_CLAIMS_INVALID, 400, "Invalid viewer claims"));
     }
     String status = str(asset.getAsJsonObject("classification").getAsJsonObject("moderation"), "decision");
     JsonObject content = asset.getAsJsonObject("content");

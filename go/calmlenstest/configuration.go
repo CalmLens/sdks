@@ -186,7 +186,7 @@ func (m *MockServerClient) applyUploadPreset(options calmlens.JSON, hasContent b
 	if hasContent {
 		allowed, _ := preset["allowedContentTypes"].([]any)
 		if len(allowed) > 0 && !acceptedByPreset(text(options["name"]), mime, allowed) {
-			failure := fail(calmlens.CodeUnsupportedUploadType).(*apiError)
+			failure := fail(calmlens.CodeUploadUnsupportedType).(*apiError)
 			failure.details = calmlens.JSON{"source": "preset", "contentType": mime, "allowedContentTypes": allowed}
 			return nil, failure
 		}

@@ -114,13 +114,13 @@ final class ClientTest extends TestCase
 
     public static function invalidUploads(): iterable
     {
-        yield [['name' => 'x', 'content' => ['type' => 'text/plain', 'data' => 'a', 'base64' => 'YQ==']], ErrorCodes::INVALID_UPLOAD_PAYLOAD];
-        yield [['name' => 'x', 'content' => ['type' => 'application/octet-stream', 'data' => 'a']], ErrorCodes::UNSUPPORTED_UPLOAD_TYPE];
-        yield [['name' => 'x', 'content' => ['type' => 'text/plain', 'data' => 'a', 'sizeInBytes' => 2]], ErrorCodes::INVALID_UPLOAD_PAYLOAD];
-        yield [['name' => 'x', 'content' => ['type' => 'text/plain', 'base64' => '!!!']], ErrorCodes::INVALID_UPLOAD_PAYLOAD];
-        yield [['name' => 'x', 'part' => ['type' => 'text/plain', 'data' => 'a']], ErrorCodes::INVALID_UPLOAD_PAYLOAD];
+        yield [['name' => 'x', 'content' => ['type' => 'text/plain', 'data' => 'a', 'base64' => 'YQ==']], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
+        yield [['name' => 'x', 'content' => ['type' => 'application/octet-stream', 'data' => 'a']], ErrorCodes::UPLOAD_UNSUPPORTED_TYPE];
+        yield [['name' => 'x', 'content' => ['type' => 'text/plain', 'data' => 'a', 'sizeInBytes' => 2]], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
+        yield [['name' => 'x', 'content' => ['type' => 'text/plain', 'base64' => '!!!']], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
+        yield [['name' => 'x', 'part' => ['type' => 'text/plain', 'data' => 'a']], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
         yield [['name' => 'x', 'part' => ['type' => 'image/png', 'data' => 'a', 'isFinal' => true], 'totalSizeInBytes' => 21 * 1024 * 1024], ErrorCodes::UPLOAD_TOO_LARGE];
-        yield [['name' => 'x', 'part' => ['type' => 'text/plain', 'data' => 'a', 'partNumber' => 2, 'isFinal' => true]], ErrorCodes::USE_UPLOAD_PART];
+        yield [['name' => 'x', 'part' => ['type' => 'text/plain', 'data' => 'a', 'partNumber' => 2, 'isFinal' => true]], ErrorCodes::UPLOAD_USE_UPLOAD_PART];
     }
 
     #[DataProvider('invalidUploads')]
@@ -178,7 +178,7 @@ final class ClientTest extends TestCase
                 self::fail('Expected byte count mismatch');
             }]));
             $stream = new NoSeekStream(Utils::streamFor('abc'));
-            $this->error(ErrorCodes::INVALID_UPLOAD_PAYLOAD, fn () => $client->assets->create(['name' => 'x', 'content' => ['type' => 'text/plain', 'data' => $stream, 'sizeInBytes' => $size]]));
+            $this->error(ErrorCodes::UPLOAD_PAYLOAD_INVALID, fn () => $client->assets->create(['name' => 'x', 'content' => ['type' => 'text/plain', 'data' => $stream, 'sizeInBytes' => $size]]));
         }
     }
 
@@ -368,7 +368,7 @@ final class ClientTest extends TestCase
         $missing = $this->error('asset/not-found', fn () => $client->assets->retrieve(['assetId' => 'a']));
         self::assertInstanceOf(Exception\NotFoundException::class, $missing);
         self::assertSame(['req-1', true, null], [$missing->requestId, $missing->isNotFound(), $missing->retryAfter()]);
-        $limited = $this->error(ErrorCodes::FREE_UPLOADS_EXHAUSTED, fn () => $client->assets->retrieve(['assetId' => 'a']));
+        $limited = $this->error(ErrorCodes::USAGE_FREE_UPLOADS_EXHAUSTED, fn () => $client->assets->retrieve(['assetId' => 'a']));
         self::assertInstanceOf(Exception\RateLimitException::class, $limited);
         self::assertSame(0.0, $limited->retryAfter());
         $gateway = $this->error('sdk/http-error', fn () => $client->assets->retrieve(['assetId' => 'a']));

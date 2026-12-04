@@ -115,7 +115,7 @@ pub(super) fn serve_info(
         Some(raw) => match serde_json::from_str::<Value>(raw) {
             Ok(claims) => claims,
             Err(_) => {
-                return fail(ErrorCode::InvalidViewerClaims, "Invalid viewer claims").response()
+                return fail(ErrorCode::ViewerClaimsInvalid, "Invalid viewer claims").response()
             }
         },
     };

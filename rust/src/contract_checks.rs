@@ -198,7 +198,7 @@ pub(crate) fn invalid_upload_mime_type(mime_type: &str) -> crate::Error {
     details.insert("mimeType".into(), mime_type.into());
     details.insert("source".into(), "calmlens".into());
     crate::Error::new(
-        crate::ErrorCode::UnsupportedUploadType,
+        crate::ErrorCode::UploadUnsupportedType,
         format!(
             "{} is not a valid upload file type. Uploads must use a concrete file MIME type that \
              CalmLens can store and process, such as image/png, image/jpeg, application/pdf, or \

@@ -363,7 +363,7 @@ class ClientTest {
 
   @Test void argumentAndConfigurationErrorsHaveTheirOwnCodes() {
     CalmLensServerClient client = client(request -> fail("Validation made an HTTP request"));
-    assertEquals(ErrorCodes.INVALID_UPLOAD_PAYLOAD, assertThrows(CalmLensException.class,
+    assertEquals(ErrorCodes.UPLOAD_PAYLOAD_INVALID, assertThrows(CalmLensException.class,
         () -> client.assets().create(AssetCreateParams.builder().setName("x").setContent(Content.base64("!", "text/plain")).build())).getCode());
     assertEquals("https://cdn.calmlens.com/v1/assets/project-1/x/rendered/@one,format=avif,%5Bx%5D",
         client.cdn().getAssetUrl(CdnRequestParams.builder().setAssetId("x").setResource(CdnResource.RENDERED).setLens("one").setTransform("format=avif,[x]").build()));
@@ -390,9 +390,9 @@ class ClientTest {
     CalmLensServerClient client = client(request -> fail("A refused part made an HTTP request"));
     int mib = 1024 * 1024;
     Map<String, org.junit.jupiter.api.function.Executable> refusals = new LinkedHashMap<>();
-    refusals.put(ErrorCodes.INVALID_UPLOAD_PAYLOAD + " first", () -> client.assets().create(AssetCreateParams.builder().setName("clip.mp4")
+    refusals.put(ErrorCodes.UPLOAD_PAYLOAD_INVALID + " first", () -> client.assets().create(AssetCreateParams.builder().setName("clip.mp4")
         .setPart(Content.bytes(new byte[mib], "video/mp4").withPartNumber(1).withIsFinal(false)).build()));
-    refusals.put(ErrorCodes.INVALID_UPLOAD_PAYLOAD + " later", () -> client.assets().uploadPart("asset-1",
+    refusals.put(ErrorCodes.UPLOAD_PAYLOAD_INVALID + " later", () -> client.assets().uploadPart("asset-1",
         AssetUploadPartParams.builder().setPart(Content.bytes(new byte[mib], "video/mp4").withPartNumber(2).withIsFinal(false)).build()));
     refusals.put(ErrorCodes.UPLOAD_TOO_LARGE, () -> client.assets().create(AssetCreateParams.builder().setName("large.png")
         .setPart(Content.bytes(new byte[21 * mib], "image/png").withPartNumber(1).withIsFinal(false)).build()));

@@ -440,7 +440,7 @@ impl Error {
     }
     /// Whether the SDK raised this error itself, with no HTTP response: before sending (an
     /// invalid argument or option, or content it checks first, such as
-    /// [`ErrorCode::UnsupportedUploadType`]), or because no response arrived (a timeout or a
+    /// [`ErrorCode::UploadUnsupportedType`]), or because no response arrived (a timeout or a
     /// connection failure). The code is the one the API would use; [`status`](Self::status) and
     /// [`request_id`](Self::request_id) are `None`, so branch on [`code`](Self::code).
     pub fn is_local(&self) -> bool {
@@ -462,7 +462,7 @@ impl Error {
         [
             ErrorCode::TransportError,
             ErrorCode::Timeout,
-            ErrorCode::IdempotentRequestInProgress,
+            ErrorCode::IdempotencyRequestInProgress,
         ]
         .contains(&self.inner.code)
             || self
@@ -489,7 +489,7 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 #[cfg(feature = "async")]
 pub(crate) fn invalid_payload(message: impl Into<String>) -> Error {
-    Error::new(ErrorCode::InvalidUploadPayload, message)
+    Error::new(ErrorCode::UploadPayloadInvalid, message)
 }
 #[cfg(feature = "async")]
 pub(crate) fn invalid_argument(message: impl Into<String>) -> Error {

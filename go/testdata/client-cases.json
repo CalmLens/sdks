@@ -13827,7 +13827,7 @@
           "status": 409,
           "body": {
             "code": "idempotency/key-reused",
-            "message": "This Idempotency-Key was already used for a different request. Use a new key for each distinct request.",
+            "message": "This Idempotency-Key was already used for a different request. details.differences names the request fields that differ from the first, such as body.name, query.sizeInBytes or options.name. Use a new key for each distinct request.",
             "requestId": "req-1",
             "details": {}
           },

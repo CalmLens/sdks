@@ -24,7 +24,7 @@ module CalmLens
         test = Parser.new(Lexer.new(expression.to_s).tokens).parse
         items.select { |item| test.call(item) }
       rescue Invalid
-        raise Failure.new(ErrorCodes::INVALID_FILTER, 'Invalid filter', status: 400)
+        raise Failure.new(ErrorCodes::FILTER_INVALID, 'Invalid filter', status: 400)
       end
 
       # A test for one comparison, refusing a field or operator the API doesn't accept.

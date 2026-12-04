@@ -996,13 +996,13 @@ class _LimitedReader(io.RawIOBase):
         wanted = amount if self._remaining is None else min(amount, self._remaining)
         data = self._stream.read(wanted)
         if not isinstance(data, (bytes, bytearray)):
-            raise CalmLensInvalidArgumentError(error_codes.INVALID_UPLOAD_PAYLOAD,
+            raise CalmLensInvalidArgumentError(error_codes.UPLOAD_PAYLOAD_INVALID,
                                           "Upload streams must be opened in binary mode")
         if self._remaining is None:
             return bytes(data)
         if not data:
             raise CalmLensInvalidArgumentError(
-                error_codes.INVALID_UPLOAD_PAYLOAD,
+                error_codes.UPLOAD_PAYLOAD_INVALID,
                 f"The stream ended after {cast(int, self._size) - self._remaining} of {self._size} bytes "
                 "(sizeInBytes)")
         self._remaining -= len(data)
@@ -1109,53 +1109,53 @@ def _payload(payload: object, multipart: bool = False, part_size: bool = True) -
         raise _invalid("content must be a dict")
     legacy = [k for k in ("uint8Array", "buffer", "bytes") if k in payload]
     if legacy:
-        raise _invalid(f"Use data= for raw bytes or a binary file (not {legacy[0]})", error_codes.INVALID_UPLOAD_PAYLOAD)
+        raise _invalid(f"Use data= for raw bytes or a binary file (not {legacy[0]})", error_codes.UPLOAD_PAYLOAD_INVALID)
     keys = [k for k in _PAYLOAD_KEYS if k in payload]
     if len(keys) != 1:
-        raise _invalid("Supply exactly one of plainText, base64 or data", error_codes.INVALID_UPLOAD_PAYLOAD)
+        raise _invalid("Supply exactly one of plainText, base64 or data", error_codes.UPLOAD_PAYLOAD_INVALID)
     key = keys[0]
     value = payload[key]
     declared = payload.get("sizeInBytes")
     if declared is not None and (type(declared) is not int or declared < 0):
-        raise _invalid("sizeInBytes must be a non-negative integer", error_codes.INVALID_UPLOAD_PAYLOAD)
+        raise _invalid("sizeInBytes must be a non-negative integer", error_codes.UPLOAD_PAYLOAD_INVALID)
     body: _Body
     if key in ("plainText", "base64") and not isinstance(value, str):
-        raise _invalid(f"{key} must be a string", error_codes.INVALID_UPLOAD_PAYLOAD)
+        raise _invalid(f"{key} must be a string", error_codes.UPLOAD_PAYLOAD_INVALID)
     if key == "plainText":
         body = _Body(value.encode("utf-8"))
     elif key == "base64":
         raw = "".join(value.split(";base64,", 1)[-1].split())
         if multipart and len(raw) % 4:
-            raise _invalid("Split bytes before base64-encoding each part", error_codes.INVALID_UPLOAD_PAYLOAD)
+            raise _invalid("Split bytes before base64-encoding each part", error_codes.UPLOAD_PAYLOAD_INVALID)
         try:
             body = _Body(base64.b64decode(raw + "=" * (-len(raw) % 4), validate=True))
         except (ValueError, TypeError) as error:
-            raise _invalid("Invalid base64", error_codes.INVALID_UPLOAD_PAYLOAD) from error
+            raise _invalid("Invalid base64", error_codes.UPLOAD_PAYLOAD_INVALID) from error
     elif isinstance(value, (bytes, bytearray, memoryview)):
         body = _Body(bytes(value))
     elif hasattr(value, "read"):
         if isinstance(value, io.TextIOBase):
-            raise _invalid("Open upload files in binary mode ('rb')", error_codes.INVALID_UPLOAD_PAYLOAD)
+            raise _invalid("Open upload files in binary mode ('rb')", error_codes.UPLOAD_PAYLOAD_INVALID)
         available = _stream_size(value)
         if declared is None and available is None and multipart:
             raise _invalid("sizeInBytes is required for multipart parts from streams that cannot seek (pipes, "
-                           "sockets, generators)", error_codes.INVALID_UPLOAD_PAYLOAD)
+                           "sockets, generators)", error_codes.UPLOAD_PAYLOAD_INVALID)
         # A stream of unknown length is sent with chunked encoding and no sizeInBytes.
         size = declared if declared is not None else available
         if available is not None and size is not None and available < size:
             raise _invalid(f"sizeInBytes is {size} but the stream has {available} bytes left",
-                           error_codes.INVALID_UPLOAD_PAYLOAD)
+                           error_codes.UPLOAD_PAYLOAD_INVALID)
         body = _Body(stream=value, size=size)
     else:
         raise _invalid(f"data must be bytes, bytearray, memoryview or a binary file, not {type(value).__name__}",
-                       error_codes.INVALID_UPLOAD_PAYLOAD)
+                       error_codes.UPLOAD_PAYLOAD_INVALID)
     if body.stream is None:
         body.size = len(cast(bytes, body.data))
         if declared is not None and declared != body.size:
-            raise _invalid("sizeInBytes must match the payload byte length", error_codes.INVALID_UPLOAD_PAYLOAD)
+            raise _invalid("sizeInBytes must match the payload byte length", error_codes.UPLOAD_PAYLOAD_INVALID)
     if part_size and multipart and not payload.get("isFinal", False) and cast(int, body.size) < 5 * 1024 * 1024:
         raise _invalid("Multipart upload parts must be at least 5MiB except the final part.",
-                       error_codes.INVALID_UPLOAD_PAYLOAD)
+                       error_codes.UPLOAD_PAYLOAD_INVALID)
     return body
 
 
@@ -1213,7 +1213,7 @@ def _is_accepted_upload_mime_type(mime_type: str) -> bool:
 def _invalid_upload_mime_type(mime_type: object) -> CalmLensInvalidArgumentError:
     normalized = _normalize_upload_mime_type(mime_type) if isinstance(mime_type, str) else ""
     return CalmLensInvalidArgumentError(
-        error_codes.UNSUPPORTED_UPLOAD_TYPE,
+        error_codes.UPLOAD_UNSUPPORTED_TYPE,
         f"{normalized or 'A missing type'} is not a valid upload file type. Uploads must use a concrete file "
         "MIME type that CalmLens can store and process, such as image/png, image/jpeg, application/pdf, or "
         "text/plain.", {"mimeType": mime_type, "source": "calmlens"})
@@ -2206,7 +2206,7 @@ class Assets:
         payload = merged.get("content")
         if isinstance(payload, Mapping) and "plainText" in payload and (
                 not isinstance(payload["plainText"], str) or not payload["plainText"].strip()):
-            raise _invalid("Text to classify must be a non-empty string", error_codes.INVALID_UPLOAD_PAYLOAD)
+            raise _invalid("Text to classify must be a non-empty string", error_codes.UPLOAD_PAYLOAD_INVALID)
         return self._submit(merged, True, idempotency_key)
 
     def _submit(self, options: dict[str, Any], wait: bool, idempotency_key: str | None) -> Asset:
@@ -2219,10 +2219,10 @@ class Assets:
 
     def _send_upload(self, options: dict[str, Any], wait: bool, key: str, resume: bool) -> Asset:
         if not options.get("name"):
-            raise _invalid("Asset name is required", error_codes.INVALID_UPLOAD_PAYLOAD)
+            raise _invalid("Asset name is required", error_codes.UPLOAD_PAYLOAD_INVALID)
         if sum(k in options for k in ("content", "part", "url")) != 1 or "isFinal" in options:
             raise _invalid("Supply exactly one of content, part, or url; isFinal belongs in part",
-                           error_codes.INVALID_UPLOAD_PAYLOAD)
+                           error_codes.UPLOAD_PAYLOAD_INVALID)
         if "url" in options:
             return _expect_asset(self._c._request("POST", self._c._project("assets"), query={"wait": wait},
                                                   body=options, idempotency_key=key))
@@ -2236,12 +2236,12 @@ class Assets:
             raise _invalid_upload_mime_type(mime)
         normalized = _normalize_upload_mime_type(mime)
         if multipart and payload.get("partNumber", 1) != 1:
-            raise CalmLensInvalidArgumentError(error_codes.USE_UPLOAD_PART,
+            raise CalmLensInvalidArgumentError(error_codes.UPLOAD_USE_UPLOAD_PART,
                                           "Use upload_part for multipart upload parts after the first part")
         total = options.get("totalSizeInBytes")
         if total is not None and (not multipart or type(total) is not int or total <= 0):
             raise _invalid("total_size_in_bytes is a positive integer for multipart uploads",
-                           error_codes.INVALID_UPLOAD_PAYLOAD)
+                           error_codes.UPLOAD_PAYLOAD_INVALID)
         checked = not self._c._defer_upload_checks
         if checked and multipart and normalized.startswith("image/") and total is not None:
             # Like the API, a declared image total is checked before the part itself.
@@ -2352,7 +2352,7 @@ class Assets:
                 asset = self._send_part(asset_id, number, final, piece(number), None, f"{key}:part-{number}")
             except CalmLensAPIError as error:
                 expected = error.details.get("expectedPartNumber")
-                if (error.code == error_codes.INVALID_UPLOAD_PART_NUMBER and type(expected) is int
+                if (error.code == error_codes.UPLOAD_PART_INVALID_NUMBER and type(expected) is int
                         and number < expected <= count):
                     # The parts before ``expected`` arrived, but their responses were lost.
                     number = expected
@@ -2389,7 +2389,7 @@ class Assets:
         if not isinstance(payload, Mapping):
             raise _invalid("part must be a dict")
         if type(payload.get("partNumber")) is not int or payload["partNumber"] < 1:
-            raise CalmLensInvalidArgumentError(error_codes.INVALID_UPLOAD_PART_NUMBER)
+            raise CalmLensInvalidArgumentError(error_codes.UPLOAD_PART_INVALID_NUMBER)
         body = _payload(payload, True, not self._c._defer_upload_checks)
         return self._send_part(cast(str, asset), payload["partNumber"], bool(payload.get("isFinal", False)), body,
                                None if merged.get("wait") is None else bool(merged["wait"]),

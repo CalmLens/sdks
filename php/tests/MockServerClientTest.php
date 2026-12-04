@@ -245,15 +245,15 @@ final class MockServerClientTest extends TestCase
             'processingOptions' => ['retainContent' => true]]);
         self::assertSame([null, null], [$clip['classification']['progress'], $clip['classification']['moderation']['timeline']]);
         $mock->assets[$clip['id']]['content']['safetyHold'] = ['placedAt' => 1, 'reason' => 'suspected-illegal-content', 'disposedAt' => null];
-        foreach ([101 => ErrorCodes::TOO_BIG, 0 => ErrorCodes::TOO_SMALL] as $size => $issue) {
+        foreach ([101 => ErrorCodes::VALIDATION_TOO_BIG, 0 => ErrorCodes::VALIDATION_TOO_SMALL] as $size => $issue) {
             $error = self::error(fn () => $client->assets->listTimeline(['assetId' => $clip['id'], 'pageSize' => $size]));
-            self::assertSame([ErrorCodes::INVALID_REQUEST, [['path' => 'pageSize', 'code' => $issue]]],
+            self::assertSame([ErrorCodes::VALIDATION_INVALID_REQUEST, [['path' => 'pageSize', 'code' => $issue]]],
                 [$error->errorCode, array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $error->details['issues'])]);
         }
         $held = self::error(fn () => $client->assets->listTimeline(['assetId' => $clip['id'], 'cursor' => 'x']));
         self::assertSame([ErrorCodes::ASSET_HELD, 'safety'], [$held->errorCode, $held->details['hold']]);
-        $mock->failNextRequest(ErrorCodes::INTERNAL_ERROR, 'assets.listTimeline');
-        self::assertSame(ErrorCodes::INTERNAL_ERROR, self::code(fn () => $client->assets->listTimeline(['assetId' => $clip['id']])));
+        $mock->failNextRequest(ErrorCodes::SERVER_INTERNAL_ERROR, 'assets.listTimeline');
+        self::assertSame(ErrorCodes::SERVER_INTERNAL_ERROR, self::code(fn () => $client->assets->listTimeline(['assetId' => $clip['id']])));
     }
 
     public function testASafetyHoldWithholdsTheRenderingAndRefusesEveryCdnResource(): void
@@ -296,7 +296,7 @@ final class MockServerClientTest extends TestCase
         $http = (fn () => $this->http)->call((fn () => $this->session)->call($client));
         $base = 'https://cdn.calmlens.invalid/v1/assets/project-1';
         // The selector is refused before the asset is looked up; the stream has neither a master nor a media playlist.
-        $cases = [["$base/missing/embed/@thumbnail", 400, ErrorCodes::INVALID_TRANSFORM],
+        $cases = [["$base/missing/embed/@thumbnail", 400, ErrorCodes::TRANSFORM_INVALID],
             ["$base/{$video['id']}/hls/index.m3u8", 404, 'asset/no-rendered-version'],
             ["$base/{$video['id']}/hls/video-720p.m3u8", 404, 'asset/no-rendered-version']];
         foreach ($cases as [$url, $status, $code]) {
@@ -332,7 +332,7 @@ final class MockServerClientTest extends TestCase
         $mock = new MockServerClient();
         $client = $mock->client();
         $mock->failNextRequest()->failNextRequest('timeout')
-            ->failNextRequest(new CalmLensException(ErrorCodes::FREE_UPLOADS_EXHAUSTED, 'Slow down', 429, ['limit' => 5], ['Retry-After' => '7']));
+            ->failNextRequest(new CalmLensException(ErrorCodes::USAGE_FREE_UPLOADS_EXHAUSTED, 'Slow down', 429, ['limit' => 5], ['Retry-After' => '7']));
         try {
             $client->assets->list();
             self::fail('Expected a transport error');
@@ -345,7 +345,7 @@ final class MockServerClientTest extends TestCase
             $client->assets->list();
             self::fail('Expected an API error');
         } catch (Exception\RateLimitException $error) {
-            self::assertSame([ErrorCodes::FREE_UPLOADS_EXHAUSTED, 429, 7.0, 5], [$error->errorCode, $error->status, $error->retryAfter(), $error->details['limit']]);
+            self::assertSame([ErrorCodes::USAGE_FREE_UPLOADS_EXHAUSTED, 429, 7.0, 5], [$error->errorCode, $error->status, $error->retryAfter(), $error->details['limit']]);
             self::assertStringStartsWith('mock-', (string) $error->requestId);
         }
         self::assertCount(0, $mock->assets);
@@ -364,7 +364,7 @@ final class MockServerClientTest extends TestCase
         // The shared scenarios cover unknown operations and transport errors with details or retryAfter.
         self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, self::code(fn () => $mock->failNextRequest('disconnect')));
         self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, self::code(fn () => $mock->failNextRequest(new \RuntimeException('down'), details: ['reason' => 'x'])));
-        self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, self::code(fn () => $mock->failNextRequest(ErrorCodes::FREE_UPLOADS_EXHAUSTED, retryAfter: -1)));
+        self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, self::code(fn () => $mock->failNextRequest(ErrorCodes::USAGE_FREE_UPLOADS_EXHAUSTED, retryAfter: -1)));
         self::assertSame(0, $mock->pending());
     }
 
@@ -579,9 +579,9 @@ final class MockServerClientTest extends TestCase
         $mock = new MockServerClient();
         $response = self::http($mock)->request('POST', 'https://api.calmlens.invalid/v1/projects/project-1/assets?contentType=image%2Fpng',
             ['http_errors' => false, 'body' => 'png', 'headers' => ['Content-Type' => 'image/png', 'X-CalmLens-Upload' => 'content']]);
-        self::assertSame([415, ErrorCodes::UNSUPPORTED_CONTENT_TYPE, ['contentType' => 'image/png']], self::outcome($response));
+        self::assertSame([415, ErrorCodes::REQUEST_UNSUPPORTED_CONTENT_TYPE, ['contentType' => 'image/png']], self::outcome($response));
         $unknown = self::sendForm(self::http($mock), '?contentType=image%2Fpng', '{"name":"x","colour":"red"}', 'png', 'image/png');
-        self::assertSame([400, ErrorCodes::INVALID_REQUEST], array_slice(self::outcome($unknown), 0, 2));
+        self::assertSame([400, ErrorCodes::VALIDATION_INVALID_REQUEST], array_slice(self::outcome($unknown), 0, 2));
         self::assertSame('validation/unknown-field', self::outcome($unknown)[2]['issues'][0]['code']);
         self::assertSame([], $mock->assets);
     }
@@ -640,7 +640,7 @@ final class MockServerClientTest extends TestCase
         self::assertSame('plaintext-document', json_decode((string) $raw->getBody(), true)['type']);
         // Other content still needs its type.
         $error = self::code(fn () => $mock->client()->assets->create(['name' => 'photo', 'content' => ['base64' => 'cG5n']]));
-        self::assertSame(ErrorCodes::UNSUPPORTED_UPLOAD_TYPE, $error);
+        self::assertSame(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, $error);
     }
 
     /** Like the API, a reply keeps the references whose text fits the characters CalmLens reads, each post read up to its own cap. */
@@ -688,7 +688,7 @@ final class MockServerClientTest extends TestCase
         foreach ($fixture['refused'] as $type) {
             $response = self::sendForm($http, '?sizeInBytes=5&contentType=' . rawurlencode($type), '{"name":"x"}', 'hello', $type);
             $body = json_decode((string) $response->getBody(), true);
-            self::assertSame([415, ErrorCodes::UNSUPPORTED_UPLOAD_TYPE, ['mimeType' => $type, 'source' => 'calmlens']],
+            self::assertSame([415, ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, ['mimeType' => $type, 'source' => 'calmlens']],
                 [$response->getStatusCode(), $body['code'] ?? null, $body['details'] ?? null], $type);
         }
         self::assertSame([], $mock->assets);
@@ -721,7 +721,7 @@ final class MockServerClientTest extends TestCase
         $mock = new MockServerClient();
         $client = $mock->client();
         $error = self::error(fn () => $client->events->list(['types' => ['asset.uploaded', 'not a type']]));
-        self::assertSame([ErrorCodes::INVALID_REQUEST, ['types']], [$error->errorCode, array_column($error->details['issues'], 'path')]);
+        self::assertSame([ErrorCodes::VALIDATION_INVALID_REQUEST, ['types']], [$error->errorCode, array_column($error->details['issues'], 'path')]);
         self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, self::code(fn () => $client->events->list(['types' => ['asset.uploaded,asset.blocked']])));
         self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, self::code(fn () => $client->events->list(['types' => 'asset.uploaded'])));
         $start = $client->events->list(['types' => ['asset.deleted']]);
@@ -756,10 +756,10 @@ final class MockServerClientTest extends TestCase
     {
         self::assertContains($operation, MockServerClient::OPERATIONS);
         $mock = new MockServerClient();
-        $mock->failNextRequest(ErrorCodes::INTERNAL_ERROR, $operation);
+        $mock->failNextRequest(ErrorCodes::SERVER_INTERNAL_ERROR, $operation);
         $mock->client()->lenses->list();
         self::assertSame(1, $mock->pending());
-        self::assertSame(ErrorCodes::INTERNAL_ERROR, self::code(fn () => $call($mock->client())));
+        self::assertSame(ErrorCodes::SERVER_INTERNAL_ERROR, self::code(fn () => $call($mock->client())));
         self::assertSame(0, $mock->pending());
     }
 
@@ -928,7 +928,7 @@ final class MockServerClientTest extends TestCase
                 $attempt();
                 self::fail("Expected $label to refuse the duplicate external ID");
             } catch (Exception\ConflictException $error) {
-                self::assertSame([ErrorCodes::DUPLICATE_EXTERNAL_ID, ['assetId' => $holder['id']]], [$error->errorCode, $error->details], $label);
+                self::assertSame([ErrorCodes::ASSET_DUPLICATE_EXTERNAL_ID, ['assetId' => $holder['id']]], [$error->errorCode, $error->details], $label);
             }
         }
     }
@@ -1028,7 +1028,7 @@ final class MockServerClientTest extends TestCase
         self::assertArrayNotHasKey('since', $mock->requests()[array_key_last($mock->requests())]->query);
         self::assertSame($first['id'], $client->events->list(['since' => 0])['items'][0]->resource->id);
         $both = self::error(fn () => $client->events->list(['since' => 0, 'cursor' => $page['nextCursor']]));
-        self::assertSame([ErrorCodes::INVALID_REQUEST, 'since'], [$both->errorCode, $both->details['issues'][0]['path']]);
+        self::assertSame([ErrorCodes::VALIDATION_INVALID_REQUEST, 'since'], [$both->errorCode, $both->details['issues'][0]['path']]);
     }
 
     public function testPatchingSettingsChangesOnlyWhatItNames(): void
@@ -1075,7 +1075,7 @@ final class MockServerClientTest extends TestCase
         $second = $client->assets->requestReview(['assetId' => $asset['id'], 'note' => 'again']);
         // A report joining the waiting review answers with that review and its own note.
         self::assertSame([$first['id'], 'again'], [$second['id'], $second['note']]);
-        self::assertSame(ErrorCodes::INVALID_REQUEST, self::code(fn () => $client->assets->requestReview(['assetId' => $asset['id'], 'reporterId' => str_repeat('x', 257)])));
+        self::assertSame(ErrorCodes::VALIDATION_INVALID_REQUEST, self::code(fn () => $client->assets->requestReview(['assetId' => $asset['id'], 'reporterId' => str_repeat('x', 257)])));
         $decided = $client->assets->decide(['assetId' => $asset['id'], 'decision' => 'blocked', 'note' => 'slur', 'categories' => ['hate']]);
         $history = array_map(fn ($entry) => $entry->toArray(), $decided['classification']['moderation']['history']);
         self::assertSame(['moderated', 'reported', 'review-requested', 'reported', 'decided'], array_column($history, 'type'));
@@ -1092,7 +1092,7 @@ final class MockServerClientTest extends TestCase
         self::assertSame([['hate'], MockServerClient::API_KEY_REVIEWER_NAME], [Webhooks::eventFact($events[3], 'reviewer-categories'), Webhooks::eventFact($events[3], 'reviewer-name')]);
         self::assertTrue(Webhooks::eventFact($events[4], 'applied-to-asset'));
         // Categories must be the API's, and allowing keeps none.
-        self::assertSame(ErrorCodes::INVALID_REQUEST, self::code(fn () => $client->assets->decide(['assetId' => $asset['id'], 'decision' => 'limited', 'categories' => ['made-up']])));
+        self::assertSame(ErrorCodes::VALIDATION_INVALID_REQUEST, self::code(fn () => $client->assets->decide(['assetId' => $asset['id'], 'decision' => 'limited', 'categories' => ['made-up']])));
     }
 
     public function testConfirmingTheDecisionAReviewWaitsOnIsRecordedWithoutChangingIt(): void
@@ -1159,7 +1159,7 @@ final class MockServerClientTest extends TestCase
             (int) floor(microtime(true) * 1000) - 2000, 'nonce-expired')['token'];
         self::assertSame(ErrorCodes::UPLOAD_TOKEN_EXPIRED, self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $expired])));
         // A refused upload leaves its token unused.
-        self::assertSame(ErrorCodes::UNSUPPORTED_UPLOAD_TYPE, self::code(fn () => $mock->receiveBrowserUpload($preset['id'],
+        self::assertSame(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, self::code(fn () => $mock->receiveBrowserUpload($preset['id'],
             ['name' => 'x.exe', 'type' => 'application/x-msdownload', 'token' => $fresh] + $photo)));
         self::assertNull($mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $fresh])['externalId']);
     }

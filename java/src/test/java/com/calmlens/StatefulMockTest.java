@@ -144,7 +144,7 @@ class StatefulMockTest {
     assertTrue(later.size() < all.size());
     BadRequestException both = assertThrows(BadRequestException.class, () -> mock.client().events().list(EventListParams.builder()
         .setSince(since).setCursor(mock.client().events().list().getNextCursor()).build()));
-    assertEquals(ErrorCodes.INVALID_REQUEST, both.getCode());
+    assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, both.getCode());
   }
 
   @Test void reportsAndDecisionsAreRecordedInTheAssetsHistory() {
@@ -293,12 +293,12 @@ class StatefulMockTest {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Asset holder = mock.client().assets().create(kept("a.png").setExternalId("post-1").build());
     ConflictException created = assertThrows(ConflictException.class, () -> mock.client().assets().create(kept("b.png").setExternalId("post-1").build()));
-    assertEquals(ErrorCodes.DUPLICATE_EXTERNAL_ID, created.getCode());
+    assertEquals(ErrorCodes.ASSET_DUPLICATE_EXTERNAL_ID, created.getCode());
     assertEquals(java.util.Map.of("assetId", holder.getId()), created.getDetails());
     Asset other = mock.client().assets().create(kept("c.png").build());
     ConflictException updated = assertThrows(ConflictException.class,
         () -> mock.client().assets().update(other.getId(), AssetUpdateParams.builder().setExternalId("post-1").build()));
-    assertEquals(ErrorCodes.DUPLICATE_EXTERNAL_ID, updated.getCode());
+    assertEquals(ErrorCodes.ASSET_DUPLICATE_EXTERNAL_ID, updated.getCode());
     assertEquals(java.util.Map.of("assetId", holder.getId()), updated.getDetails());
   }
 
@@ -443,7 +443,7 @@ class StatefulMockTest {
 
   /** A schema refusal: {@code validation/invalid-request} whose one issue names the field and its issue code. */
   private static void assertIssue(JsonObject refused, String path, String code) {
-    assertEquals(ErrorCodes.INVALID_REQUEST, refused.get("code").getAsString(), path);
+    assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, refused.get("code").getAsString(), path);
     com.google.gson.JsonArray issues = refused.getAsJsonObject("details").getAsJsonArray("issues");
     assertEquals(1, issues.size(), path);
     assertEquals(path, issues.get(0).getAsJsonObject().get("path").getAsString());
@@ -500,9 +500,9 @@ class StatefulMockTest {
     java.util.Map<String, String> plain = java.util.Map.of("Content-Type", "text/plain", "X-CalmLens-Upload", "content");
     JsonObject bare = send(api, "POST", assets, java.util.Map.of("contentType", "text/plain"), plain, "hello".getBytes(java.nio.charset.StandardCharsets.UTF_8));
     assertEquals(415, bare.get("status").getAsInt());
-    assertEquals(ErrorCodes.UNSUPPORTED_CONTENT_TYPE, bare.get("code").getAsString());
+    assertEquals(ErrorCodes.REQUEST_UNSUPPORTED_CONTENT_TYPE, bare.get("code").getAsString());
     // Options the API's strict schema doesn't know are refused.
-    assertIssue(raw(api, "POST", assets, java.util.Map.of("contentType", "text/plain"), "content", "{\"name\":\"x\",\"wait\":true}"), "wait", ErrorCodes.UNKNOWN_FIELD);
+    assertIssue(raw(api, "POST", assets, java.util.Map.of("contentType", "text/plain"), "content", "{\"name\":\"x\",\"wait\":true}"), "wait", ErrorCodes.VALIDATION_UNKNOWN_FIELD);
 
     // The fields come from the options part and the file from the file part.
     JsonObject stored = raw(api, "POST", assets, java.util.Map.of("contentType", "text/plain"), "content", "{\"name\":\"note.txt\",\"authorId\":\"user-1\"}");
@@ -541,7 +541,7 @@ class StatefulMockTest {
     for (String type : List.of("application/zip", "application/octet-stream", "font/woff2")) {
       JsonObject refused = raw(api, "POST", "/projects/project-1/assets", java.util.Map.of("contentType", type), "content", null);
       assertEquals(415, refused.get("status").getAsInt(), type);
-      assertEquals(ErrorCodes.UNSUPPORTED_UPLOAD_TYPE, refused.get("code").getAsString(), type);
+      assertEquals(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, refused.get("code").getAsString(), type);
       assertEquals(type, refused.getAsJsonObject("details").get("mimeType").getAsString(), type);
       assertEquals("calmlens", refused.getAsJsonObject("details").get("source").getAsString(), type);
     }
@@ -631,7 +631,7 @@ class StatefulMockTest {
     }
     try (CdnResponse hls = mock.client().cdn().serve(CdnRequestParams.builder().setAssetId(audio.getId()).setResource(CdnResource.HLS).build())) {
       assertEquals(404, hls.status());
-      assertEquals(ErrorCodes.NO_RENDERED_VERSION, JsonParser.parseString(new String(hls.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
+      assertEquals(ErrorCodes.ASSET_NO_RENDERED_VERSION, JsonParser.parseString(new String(hls.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
           .getAsJsonObject().get("code").getAsString());
     }
     MockApi api = new MockApi("project-1", "https://api.calmlens.com/v1", "https://cdn.calmlens.com/v1", deterministic());
@@ -769,7 +769,7 @@ class StatefulMockTest {
     String expiring = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploadPresetId(preset.getId()).setExpiresIn(1).build()).getToken();
     assertEquals(ErrorCodes.UPLOAD_TOKEN_EXPIRED, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(expiring))).getCode());
     // A refused upload leaves its token unused.
-    assertEquals(ErrorCodes.UNSUPPORTED_UPLOAD_TYPE, assertThrows(ApiException.class,
+    assertEquals(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, assertThrows(ApiException.class,
         () -> mock.receiveBrowserUpload(preset.getId(), MockCalmLensServerClient.BrowserUpload.of("x.exe", PNG, "application/x-msdownload").withOrigin("https://app.example").withToken(fresh))).getCode());
     assertEquals(Optional.empty(), mock.receiveBrowserUpload(preset.getId(), photo.withToken(fresh)).getExternalId());
   }

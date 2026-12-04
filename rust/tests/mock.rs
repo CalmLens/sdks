@@ -77,7 +77,7 @@ async fn api_errors_have_a_message_and_queued_api_errors_their_status() {
         .await
         .unwrap_err();
     assert_eq!(error.status().map(|status| status.as_u16()), Some(500));
-    assert_eq!(error.code(), &ErrorCode::InternalError);
+    assert_eq!(error.code(), &ErrorCode::ServerInternalError);
 }
 
 #[tokio::test]
@@ -85,12 +85,12 @@ async fn validation_happens_before_the_transport() {
     let mock = MockServerClient::new().unwrap();
     mock.enqueue(200, json!({"id":"one"}));
     let blank = mock.assets().classify(SubmitAsset::text(" ")).await;
-    assert_eq!(blank.unwrap_err().code(), &ErrorCode::InvalidUploadPayload);
+    assert_eq!(blank.unwrap_err().code(), &ErrorCode::UploadPayloadInvalid);
     // An upload with no name and no content.
     let unnamed = mock.assets().create(SubmitAsset::from_url("", "")).await;
     assert_eq!(
         unnamed.unwrap_err().code(),
-        &ErrorCode::InvalidUploadPayload
+        &ErrorCode::UploadPayloadInvalid
     );
     let octet = mock
         .assets()
@@ -100,7 +100,7 @@ async fn validation_happens_before_the_transport() {
         ))
         .await;
     let octet = octet.unwrap_err();
-    assert_eq!(octet.code(), &ErrorCode::UnsupportedUploadType);
+    assert_eq!(octet.code(), &ErrorCode::UploadUnsupportedType);
     assert_eq!(octet.details().get("source"), Some(&json!("calmlens")));
     let unnumbered = mock
         .assets()
@@ -108,7 +108,7 @@ async fn validation_happens_before_the_transport() {
         .await;
     assert_eq!(
         unnumbered.unwrap_err().code(),
-        &ErrorCode::InvalidUploadPartNumber
+        &ErrorCode::UploadPartInvalidNumber
     );
     assert!(mock.requests().is_empty());
     assert_eq!(mock.remaining_responses(), 1);
@@ -151,8 +151,8 @@ async fn multipart_sizes_are_refused_before_the_transport_without_a_status() {
     assert_eq!(
         codes,
         [
-            (ErrorCode::InvalidUploadPayload, None),
-            (ErrorCode::InvalidUploadPayload, None),
+            (ErrorCode::UploadPayloadInvalid, None),
+            (ErrorCode::UploadPayloadInvalid, None),
             (ErrorCode::UploadTooLarge, None),
         ]
     );
@@ -223,7 +223,7 @@ async fn declared_payload_sizes_are_checked_for_first_and_later_parts() {
                         assert_eq!(common::upload_form(&request).1.body, b"hello");
                     }
                 } else {
-                    assert_eq!(result.unwrap_err().code(), &ErrorCode::InvalidUploadPayload);
+                    assert_eq!(result.unwrap_err().code(), &ErrorCode::UploadPayloadInvalid);
                     assert_eq!(mock.requests().len(), before);
                 }
             }
@@ -576,7 +576,7 @@ fn json_content_options_decode_to_native_payloads() {
     let both = common::input::<SubmitAsset>(
         json!({"name":"x","content":{"base64":"aGk=","plainText":"hi","type":"text/plain"}}),
     );
-    assert_eq!(both.unwrap_err().code(), &ErrorCode::InvalidUploadPayload);
+    assert_eq!(both.unwrap_err().code(), &ErrorCode::UploadPayloadInvalid);
 }
 
 fn enqueue_status(

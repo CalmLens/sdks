@@ -620,15 +620,15 @@ module CalmLens
 
       # `asset/duplicate-external-id`, naming the stored asset that holds the external ID in
       # `details['assetId']`, like the API.
-      def duplicate_external_id!(holder) = fail!(ErrorCodes::DUPLICATE_EXTERNAL_ID, details: { 'assetId' => holder['id'] })
+      def duplicate_external_id!(holder) = fail!(ErrorCodes::ASSET_DUPLICATE_EXTERNAL_ID, details: { 'assetId' => holder['id'] })
 
-      def route_not_found!(method, parts) = fail!(ErrorCodes::ROUTE_NOT_FOUND, "No route for #{method} /#{parts.join('/')}")
+      def route_not_found!(method, parts) = fail!(ErrorCodes::REQUEST_ROUTE_NOT_FOUND, "No route for #{method} /#{parts.join('/')}")
 
       # A request the API's schema refuses: `validation/invalid-request` with HTTP 400, listing the
       # field and its issue code (such as `validation/too-big`) in `details.issues`.
       def invalid!(code, path)
         message = "Invalid #{path}"
-        raise Failure.new(ErrorCodes::INVALID_REQUEST, message,
+        raise Failure.new(ErrorCodes::VALIDATION_INVALID_REQUEST, message,
                           details: { 'issues' => [{ 'path' => path, 'message' => message, 'code' => code }] }, status: 400)
       end
 
@@ -671,7 +671,7 @@ module CalmLens
         type = options['contentType']
         return if type.nil? || Internal.accepted_upload_mime_type?(type)
 
-        fail!(ErrorCodes::UNSUPPORTED_UPLOAD_TYPE, "#{type} is not a valid upload file type",
+        fail!(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, "#{type} is not a valid upload file type",
               details: { 'mimeType' => type, 'source' => 'calmlens' })
       end
 
@@ -698,7 +698,7 @@ module CalmLens
         # Like the API, every write (POST, PUT, PATCH, DELETE) runs under its key; reads ignore it.
         return dispatch(method, parts, request) unless (key || replay_only) && !%w[GET HEAD].include?(method)
 
-        fail!(ErrorCodes::INVALID_IDEMPOTENCY_KEY) unless key&.match?(IDEMPOTENCY_KEY)
+        fail!(ErrorCodes::IDEMPOTENCY_INVALID_KEY) unless key&.match?(IDEMPOTENCY_KEY)
         idempotent(method, relative, parts, request, key, replay_only:)
       end
 
@@ -736,7 +736,7 @@ module CalmLens
       def check_replay_only(parts, request, form)
         return if request[:upload] == 'part' && form && parts.last != 'part' && request[:query]['partNumber'].to_s == '1'
 
-        raise Failure.new(ErrorCodes::INVALID_REQUEST, "A replay-only check must be an upload's first part")
+        raise Failure.new(ErrorCodes::VALIDATION_INVALID_REQUEST, "A replay-only check must be an upload's first part")
       end
 
       # A replay-only check's answer: the asset the saved response's upload started, as it is now.
@@ -755,7 +755,7 @@ module CalmLens
 
         JSON.parse(value)
       rescue JSON::ParserError
-        fail!(ErrorCodes::INVALID_UPLOAD_PAYLOAD, "#{key} is not valid JSON")
+        fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, "#{key} is not valid JSON")
       end
 
       def dispatch(method, parts, request)
@@ -953,7 +953,7 @@ module CalmLens
 
         match = query['cursor'].to_s.match(/\Amock_(\d+)~(.*)\z/)
         position = match && match[2] == filter ? Integer(match[1], 10) : nil
-        fail!(ErrorCodes::INVALID_CURSOR) unless position && position <= feed.size
+        fail!(ErrorCodes::CURSOR_INVALID) unless position && position <= feed.size
         position
       end
 
@@ -1291,7 +1291,7 @@ module CalmLens
       def check_part_size(size, final)
         return if final || size >= MIN_PART
 
-        fail!(ErrorCodes::INVALID_UPLOAD_PAYLOAD, 'Multipart upload parts must be at least 5MiB except the final part.')
+        fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, 'Multipart upload parts must be at least 5MiB except the final part.')
       end
 
       # `POST .../assets` as the API reads it. Asset fields in the query are refused; then the
@@ -1348,7 +1348,7 @@ module CalmLens
         allowed = preset['allowedContentTypes']
         type = fields['contentType']
         if allowed && type && allowed.none? { |pattern| preset_accepts?(pattern, fields['name'], type) }
-          fail!(ErrorCodes::UNSUPPORTED_UPLOAD_TYPE,
+          fail!(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE,
                 details: { 'source' => 'preset', 'contentType' => type, 'allowedContentTypes' => allowed })
         end
         limit = preset['maxSizeInBytes']
@@ -1403,11 +1403,12 @@ module CalmLens
       def form_fields(body, content_type)
         mime = content_type.to_s.split(';').first.to_s.strip.downcase
         unless mime == 'multipart/form-data'
-          fail!(ErrorCodes::UNSUPPORTED_CONTENT_TYPE, 'Send a raw upload as multipart/form-data: an options part, then a file part.',
+          fail!(ErrorCodes::REQUEST_UNSUPPORTED_CONTENT_TYPE,
+                'Send a raw upload as multipart/form-data: an options part, then a file part.',
                 details: { 'contentType' => mime.empty? ? nil : mime })
         end
         form = FakeAPI.upload_form(body, content_type)
-        fail!(ErrorCodes::INVALID_UPLOAD_PAYLOAD, 'The upload form must hold an options part, then a file part') unless form
+        fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, 'The upload form must hold an options part, then a file part') unless form
 
         options = begin
           JSON.parse(form[0])
@@ -1415,7 +1416,7 @@ module CalmLens
           nil
         end
         unless options.is_a?(Hash)
-          fail!(ErrorCodes::INVALID_UPLOAD_PAYLOAD, "The options part must be a JSON object with the asset's fields")
+          fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, "The options part must be a JSON object with the asset's fields")
         end
         unknown = options.keys.find { |name| !Assets::UPLOAD_OPTION_KEYS.include?(name) }
         invalid!('validation/unknown-field', unknown) if unknown
@@ -1880,7 +1881,7 @@ module CalmLens
         number = query['partNumber']
         expected = item['upload']['partsReceived'].to_i + 1
         unless number == expected && number <= MAX_PARTS
-          fail!(ErrorCodes::INVALID_UPLOAD_PART_NUMBER, "Expected part #{expected}",
+          fail!(ErrorCodes::UPLOAD_PART_INVALID_NUMBER, "Expected part #{expected}",
                 details: { 'expectedPartNumber' => expected, 'receivedPartNumber' => number })
         end
         final = query['isFinal'] == true
@@ -1936,11 +1937,11 @@ module CalmLens
       def unique_name(name, parent_id, exclude = nil)
         return unless project_folders.any? { |other| other['id'] != exclude && other['name'] == name && other['parentId'] == parent_id }
 
-        fail!(ErrorCodes::DUPLICATE_FOLDER_NAME, "A folder named \"#{name}\" already exists in this location.")
+        fail!(ErrorCodes::FOLDER_DUPLICATE_NAME, "A folder named \"#{name}\" already exists in this location.")
       end
 
       def create_folder(json)
-        fail!(ErrorCodes::INVALID_UPLOAD_PAYLOAD, 'Folder name is required') if json['name'].to_s.empty?
+        fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, 'Folder name is required') if json['name'].to_s.empty?
         check_folder(json['parentId']) if json['parentId']
         unique_name(json['name'], json['parentId'])
         now = @now.call
@@ -2044,7 +2045,7 @@ module CalmLens
         name, preset_id, settings = json.values_at('name', 'presetId', 'settings')
         named = name.is_a?(String) && !name.strip.empty?
         if settings.nil? == preset_id.nil? || (preset_id && !PRESET_NAMES.key?(preset_id)) || (preset_id.nil? && !named)
-          fail!(ErrorCodes::INVALID_VALUE, 'Send settings with a name, or presetId')
+          fail!(ErrorCodes::VALIDATION_INVALID_VALUE, 'Send settings with a name, or presetId')
         end
         check_policy_settings(settings) unless preset_id
         description = json['description'].is_a?(String) ? json['description'] : ''
@@ -2135,7 +2136,7 @@ module CalmLens
       def create_hash_list(json)
         name = json['name']
         unless name.is_a?(String) && !name.strip.empty? && hash_list_action?(json['action'])
-          fail!(ErrorCodes::INVALID_UPLOAD_PAYLOAD, 'A hash list needs a name and an action of flag or block')
+          fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, 'A hash list needs a name and an action of flag or block')
         end
         now = @now.call
         item = { 'id' => @create_id.call('hl'), 'projectId' => @project_id, 'name' => name.strip,
@@ -2174,7 +2175,7 @@ module CalmLens
         hash = json['hash'].is_a?(String) ? json['hash'].strip.downcase : nil
         quality = json['quality'].is_a?(Numeric) ? json['quality'] : nil
         asset_id = json['assetId'].is_a?(String) ? json['assetId'] : nil
-        fail!(ErrorCodes::INVALID_UPLOAD_PAYLOAD, 'Send either hash or assetId') if hash.nil? == asset_id.nil?
+        fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, 'Send either hash or assetId') if hash.nil? == asset_id.nil?
         if asset_id
           asset = @state.assets[asset_id]
           fail!(ErrorCodes::ASSET_NOT_FOUND) unless asset && asset['projectId'] == @project_id
@@ -2183,7 +2184,7 @@ module CalmLens
           hash = content['perceptualHash']
           quality = content['perceptualHashQuality']
         end
-        fail!(ErrorCodes::INVALID_UPLOAD_PAYLOAD, 'Use a PDQ hash of 64 hexadecimal characters') unless hash.match?(/\A\h{64}\z/)
+        fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, 'Use a PDQ hash of 64 hexadecimal characters') unless hash.match?(/\A\h{64}\z/)
 
         existing = @state.hash_list_entries.values.find { |entry| entry['hashListId'] == list['id'] && entry['hash'] == hash }
         return existing if existing
@@ -2212,7 +2213,7 @@ module CalmLens
         fail!(ErrorCodes::ASSET_NOT_FOUND) unless item
         check_range(query.fetch('pageSize', DEFAULT_PAGE_SIZE), 'pageSize', MAX_PAGE_SIZE)
         fail!(ErrorCodes::ASSET_HELD, details: { 'hold' => 'safety' }) if item['content']['safetyHold']
-        fail!(ErrorCodes::INVALID_CURSOR) if query.key?('cursor')
+        fail!(ErrorCodes::CURSOR_INVALID) if query.key?('cursor')
 
         { 'items' => [], 'nextCursor' => nil, 'hasMore' => false }
       end
@@ -2260,10 +2261,10 @@ module CalmLens
         values = parsed.is_a?(Hash) ? parsed['values'] : nil
         valid = parsed.is_a?(Hash) && parsed['scope'] == signature && values.is_a?(Array) && values.size == ordering.size &&
                 values.zip(ordering).all? { |value, o| text_fields.include?(o['field']) ? value.is_a?(String) : value.is_a?(Numeric) }
-        fail!(ErrorCodes::INVALID_CURSOR) unless valid
+        fail!(ErrorCodes::CURSOR_INVALID) unless valid
         values
       rescue ArgumentError, JSON::ParserError, EncodingError
-        fail!(ErrorCodes::INVALID_CURSOR)
+        fail!(ErrorCodes::CURSOR_INVALID)
       end
 
       def after_cursor?(item, values, ordering)
@@ -2404,7 +2405,7 @@ module CalmLens
                                                     'cache-control' => restricted ? 'private, no-store' : 'public, no-cache',
                                                     'cache-tag' => "asset-#{item['id']}" })
       rescue JSON::ParserError
-        error(ErrorCodes::INVALID_VIEWER_CLAIMS, 'Invalid viewer claims', status: 400)
+        error(ErrorCodes::VIEWER_CLAIMS_INVALID, 'Invalid viewer claims', status: 400)
       end
 
       # Whether a viewer can see an asset's content now, decided as the other resources decide it.
@@ -2474,7 +2475,7 @@ module CalmLens
         return invalid_transform if !still && selector
 
         refused = selector ? TransformRules.check(selector).flatten : []
-        return error(ErrorCodes::INVALID_TRANSFORM_OPTIONS, "Invalid transform options: #{refused.join(', ')}", status: 400) if refused.any?
+        return error(ErrorCodes::TRANSFORM_OPTIONS_INVALID, "Invalid transform options: #{refused.join(', ')}", status: 400) if refused.any?
 
         bytes, type = resource_body(item, resource, stored)
         return not_available unless bytes
@@ -2504,7 +2505,7 @@ module CalmLens
         end
         return if item['visibility'] == 'public' || authorised
 
-        error(ErrorCodes::PERMISSION_DENIED, 'This API key needs assets:download permission for this asset’s folder.', status: 403)
+        error(ErrorCodes::AUTH_PERMISSION_DENIED, 'This API key needs assets:download permission for this asset’s folder.', status: 403)
       end
 
       # A resource's bytes and Content-Type: the upload, which stands in for its own rendered file
@@ -2542,7 +2543,7 @@ module CalmLens
                                            'cache-tag' => "asset-#{item['id']}", 'x-content-type-options' => 'nosniff' })
       end
 
-      def invalid_transform = error(ErrorCodes::INVALID_TRANSFORM, 'Invalid transform selector', status: 400)
+      def invalid_transform = error(ErrorCodes::TRANSFORM_INVALID, 'Invalid transform selector', status: 400)
 
       def no_rendered_version = error('asset/no-rendered-version', 'This asset has no such resource', status: 404)
 

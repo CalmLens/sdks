@@ -60,7 +60,7 @@ class MockUploadPresetTest < Minitest::Test
     error = assert_raises(CalmLens::APIError) do
       mock.receive_preset_upload(preset['id'], "\x89PNG".b, name: 'a.png', content_type: 'image/png')
     end
-    assert_equal CalmLens::ErrorCodes::UNSUPPORTED_UPLOAD_TYPE, error.code
+    assert_equal CalmLens::ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, error.code
     queued = mock.receive_preset_upload(preset['id'], 'hi', name: 'a.txt', wait: false)
     assert_equal ['plaintext-document', preset['id']], queued.to_h.values_at('type', 'uploadPresetId')
     uploaded = mock.events.list(since: 0)['items'].select { |event| event['type'] == 'asset.uploaded' }

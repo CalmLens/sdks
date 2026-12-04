@@ -169,13 +169,16 @@ async fn a_safety_hold_withholds_the_timeline_resources_and_rendering() {
         .list_timeline(ListTimeline::new(decided.id.clone()).page_size(101))
         .await
         .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::InvalidRequest);
+    assert_eq!(error.code(), &ErrorCode::ValidationInvalidRequest);
     assert_eq!(
         (
             &error.details()["issues"][0]["path"],
             &error.details()["issues"][0]["code"]
         ),
-        (&json!("pageSize"), &json!(ErrorCode::TooBig.as_str()))
+        (
+            &json!("pageSize"),
+            &json!(ErrorCode::ValidationTooBig.as_str())
+        )
     );
     let hold = json!({"placedAt": 1, "reason": "suspected-illegal-content", "disposedAt": null});
     mock.with_storage(|storage| {
@@ -536,13 +539,13 @@ async fn update_patches_and_search_matches_keywords() {
 async fn queued_responses_come_before_the_in_memory_state() {
     let mock = MockServerClient::in_memory(options()).unwrap();
     let first = mock.assets().create(named("x")).await.unwrap();
-    mock.enqueue_api_error(ErrorCode::UploadsPaused, "limit");
+    mock.enqueue_api_error(ErrorCode::UsageUploadsPaused, "limit");
     let error = mock
         .assets()
         .retrieve(RetrieveAsset::new(&first.id))
         .await
         .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::UploadsPaused);
+    assert_eq!(error.code(), &ErrorCode::UsageUploadsPaused);
     assert_eq!(mock.remaining_responses(), 0);
     assert_eq!(
         mock.assets()
@@ -584,7 +587,7 @@ async fn enqueued_events_fill_in_their_fields_and_join_the_feed() {
         .list(ListEvents::new().cursor("bogus"))
         .await
         .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::InvalidCursor);
+    assert_eq!(error.code(), &ErrorCode::CursorInvalid);
 }
 
 /// The shared scenarios cover filtering by type and asset and cursors bound to their filters;
@@ -601,13 +604,20 @@ async fn the_events_feed_refuses_unknown_types_and_an_empty_types_list_filters_n
             .list(ListEvents::new().types(types.clone()))
             .await
             .unwrap_err();
-        assert_eq!(error.code(), &ErrorCode::InvalidRequest, "{types:?}");
+        assert_eq!(
+            error.code(),
+            &ErrorCode::ValidationInvalidRequest,
+            "{types:?}"
+        );
         assert_eq!(
             (
                 &error.details()["issues"][0]["path"],
                 &error.details()["issues"][0]["code"]
             ),
-            (&json!("types"), &json!(ErrorCode::InvalidValue.as_str())),
+            (
+                &json!("types"),
+                &json!(ErrorCode::ValidationInvalidValue.as_str())
+            ),
             "{types:?}"
         );
     }
@@ -865,7 +875,7 @@ async fn iterating_presets_pages_oldest_first_and_fails_with_the_listing() {
     );
 
     mock.fail_next_request(
-        MockFailure::Api(ErrorCode::InternalError),
+        MockFailure::Api(ErrorCode::ServerInternalError),
         MockFailureOptions::new().operation("uploadPresets.iterate"),
     )
     .unwrap();
@@ -875,7 +885,7 @@ async fn iterating_presets_pages_oldest_first_and_fails_with_the_listing() {
         .try_collect::<Vec<_>>()
         .await
         .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::InternalError);
+    assert_eq!(error.code(), &ErrorCode::ServerInternalError);
 }
 
 /// Settings left out return to their defaults, so a change to one setting starts from those read.
@@ -1120,7 +1130,7 @@ async fn duplicate_external_ids_name_the_asset_holding_them() {
         .create(named("second").external_id("post-1"))
         .await
         .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::DuplicateExternalId);
+    assert_eq!(error.code(), &ErrorCode::AssetDuplicateExternalId);
     assert_eq!(error.details()["assetId"], json!(holder.id));
 
     let other = mock.assets().create(named("third")).await.unwrap();
@@ -1129,7 +1139,7 @@ async fn duplicate_external_ids_name_the_asset_holding_them() {
         .update(UpdateAsset::new(&other.id).external_id("post-1"))
         .await
         .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::DuplicateExternalId);
+    assert_eq!(error.code(), &ErrorCode::AssetDuplicateExternalId);
     assert_eq!(error.details()["assetId"], json!(holder.id));
 }
 
@@ -1438,7 +1448,7 @@ async fn retries_a_keyed_folder_rename() {
         .unwrap();
     let fail = || {
         mock.fail_next_request(
-            MockFailure::Api(ErrorCode::InternalError),
+            MockFailure::Api(ErrorCode::ServerInternalError),
             MockFailureOptions::new().operation("folders.update"),
         )
         .unwrap()
@@ -1466,7 +1476,7 @@ async fn retries_a_keyed_folder_rename() {
         .update(UpdateFolder::new(&folder.id).name("Images"))
         .await
         .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::InternalError);
+    assert_eq!(error.code(), &ErrorCode::ServerInternalError);
 }
 
 /// `ensure_lenses` sends more lenses than one request takes in several, each with a key of its
@@ -1635,7 +1645,7 @@ async fn the_history_records_reports_and_decisions() {
         .request_review(RequestAssetReview::new(&asset.id).reporter_id(" "))
         .await
         .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::InvalidRequest);
+    assert_eq!(error.code(), &ErrorCode::ValidationInvalidRequest);
     let removed = mock
         .assets()
         .remove_content(AssetId::new(&asset.id))
@@ -1884,7 +1894,7 @@ async fn an_upload_error_names_its_key_and_external_id() {
     );
     assert!(!error.details().contains_key("idempotencyKey"));
     mock.fail_next_request(
-        MockFailure::Api(ErrorCode::DuplicateExternalId),
+        MockFailure::Api(ErrorCode::AssetDuplicateExternalId),
         MockFailureOptions::new(),
     )
     .unwrap();
@@ -1893,7 +1903,7 @@ async fn an_upload_error_names_its_key_and_external_id() {
         .classify(ClassifyText::new("hi"))
         .await
         .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::DuplicateExternalId);
+    assert_eq!(error.code(), &ErrorCode::AssetDuplicateExternalId);
     assert_eq!(error.external_id(), None);
     let key = mock
         .requests()

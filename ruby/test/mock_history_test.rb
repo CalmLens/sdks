@@ -18,7 +18,7 @@ class MockHistoryTest < Minitest::Test
     event = mock.events.list(since: 0).items.find { |item| item.type == 'asset.blocked' }
     assert_equal [%w[spam harassment], 'An API key'], CalmLens.get_event_facts(event).values_at('reviewer-categories', 'reviewer-name')
     error = assert_raises(CalmLens::APIError) { mock.assets.decide(asset['id'], decision: 'allowed', note: 'x', categories: %w[spam spam]) }
-    assert_equal CalmLens::ErrorCodes::INVALID_REQUEST, error.code
+    assert_equal CalmLens::ErrorCodes::VALIDATION_INVALID_REQUEST, error.code
   end
 
   def test_reports_join_the_history_and_an_api_decision_settles_the_waiting_review

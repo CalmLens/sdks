@@ -48,9 +48,9 @@ func readUploadForm(headers http.Header, raw []byte) (options string, file []byt
 		if base := strings.TrimSpace(strings.Split(contentType, ";")[0]); base != "" {
 			declared = base
 		}
-		return "", nil, &apiError{code: calmlens.CodeUnsupportedContentType, status: http.StatusUnsupportedMediaType, details: calmlens.JSON{"contentType": declared}}
+		return "", nil, &apiError{code: calmlens.CodeRequestUnsupportedContentType, status: http.StatusUnsupportedMediaType, details: calmlens.JSON{"contentType": declared}}
 	}
-	invalid := fail(calmlens.CodeInvalidUploadPayload)
+	invalid := fail(calmlens.CodeUploadPayloadInvalid)
 	if params["boundary"] == "" {
 		return "", nil, invalid
 	}
@@ -101,7 +101,7 @@ func readUploadForm(headers http.Header, raw []byte) (options string, file []byt
 func formOptions(text string) (calmlens.JSON, error) {
 	var options calmlens.JSON
 	if err := json.Unmarshal([]byte(text), &options); err != nil || options == nil {
-		return nil, fail(calmlens.CodeInvalidUploadPayload)
+		return nil, fail(calmlens.CodeUploadPayloadInvalid)
 	}
 	for key := range options {
 		known := false

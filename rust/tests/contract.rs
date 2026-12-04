@@ -1142,7 +1142,7 @@ async fn refuses_upload_mime_types_the_api_refuses() {
                 ))
                 .await
                 .unwrap_err();
-            assert_eq!(error.code(), &ErrorCode::UnsupportedUploadType, "{kind}");
+            assert_eq!(error.code(), &ErrorCode::UploadUnsupportedType, "{kind}");
             assert_eq!(
                 error.details().get("mimeType"),
                 Some(&json!(kind)),
@@ -1172,7 +1172,7 @@ async fn validation_and_urls() {
             .await
             .unwrap_err()
             .code(),
-        &ErrorCode::InvalidUploadPayload
+        &ErrorCode::UploadPayloadInvalid
     );
     let both = CdnRequest::asset("x")
         .resource(CdnResource::Rendered)

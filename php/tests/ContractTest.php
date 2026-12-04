@@ -1020,7 +1020,7 @@ final class ContractTest extends TestCase
             self::offlineClient()->assets->create(['name' => 'x', 'content' => ['data' => 'hello', 'type' => $type]]);
             self::fail('Expected upload/unsupported-type');
         } catch (CalmLensException $error) {
-            self::assertSame([ErrorCodes::UNSUPPORTED_UPLOAD_TYPE, ['mimeType' => $type, 'source' => 'calmlens']], [$error->errorCode, $error->details]);
+            self::assertSame([ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, ['mimeType' => $type, 'source' => 'calmlens']], [$error->errorCode, $error->details]);
         }
     }
 

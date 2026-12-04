@@ -167,7 +167,7 @@ class AutomaticMultipartTest {
           if (index == 1) return Fixtures.json(503, "{}", Map.of("Retry-After", List.of("0")));
           // Part 3's response was lost before: the API asks for part 4.
           if ("3".equals(request.query().get("partNumber")))
-            return apiError(ErrorCodes.INVALID_UPLOAD_PART_NUMBER, 409, "{\"expectedPartNumber\":4,\"receivedPartNumber\":3}");
+            return apiError(ErrorCodes.UPLOAD_PART_INVALID_NUMBER, 409, "{\"expectedPartNumber\":4,\"receivedPartNumber\":3}");
           return uploadResponse(request);
         }), delay -> {}, System::nanoTime, CalmLensServerClient.DEFAULT_MAX_RETRIES, false);
     Asset result = client.assets().create(upload("report.pdf", Content.bytes(fileOf(16 * MIB), "application/pdf")),

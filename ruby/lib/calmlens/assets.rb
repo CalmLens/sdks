@@ -337,7 +337,7 @@ module CalmLens
       call(options, __method__) do |api, request|
         content = api['content']
         if content.is_a?(Hash) && content.key?('plainText') && (!content['plainText'].is_a?(String) || content['plainText'].strip.empty?)
-          raise Internal.invalid('Text to classify must be a non-empty string', ErrorCodes::INVALID_UPLOAD_PAYLOAD)
+          raise Internal.invalid('Text to classify must be a non-empty string', ErrorCodes::UPLOAD_PAYLOAD_INVALID)
         end
 
         submit(api, request, true)
@@ -362,7 +362,7 @@ module CalmLens
         number = part['partNumber']
         unless number.is_a?(Integer) && number.positive?
           raise Internal.invalid('partNumber must be a positive Integer',
-                                 ErrorCodes::INVALID_UPLOAD_PART_NUMBER)
+                                 ErrorCodes::UPLOAD_PART_INVALID_NUMBER)
         end
 
         body = UploadBody.from(part, multipart: true, part_size: !@session.defer_upload_checks)
@@ -439,10 +439,10 @@ module CalmLens
     end
 
     def send_upload(options, request_options, wait)
-      raise Internal.invalid('Asset name is required', ErrorCodes::INVALID_UPLOAD_PAYLOAD) if options['name'].to_s.empty?
+      raise Internal.invalid('Asset name is required', ErrorCodes::UPLOAD_PAYLOAD_INVALID) if options['name'].to_s.empty?
       unless %w[content part url].one? { |key| options.key?(key) } && !options.key?('isFinal')
         raise Internal.invalid('Supply exactly one of content, part, or url; isFinal belongs in part',
-                               ErrorCodes::INVALID_UPLOAD_PAYLOAD)
+                               ErrorCodes::UPLOAD_PAYLOAD_INVALID)
       end
       if options.key?('url')
         return expect_asset(request('POST', project('assets'), query: { 'wait' => wait }, body: options,
@@ -451,13 +451,13 @@ module CalmLens
 
       multipart = options.key?('part')
       content = options.fetch(multipart ? 'part' : 'content')
-      raise Internal.invalid('Upload content must be a Hash', ErrorCodes::INVALID_UPLOAD_PAYLOAD) unless content.is_a?(Hash)
+      raise Internal.invalid('Upload content must be a Hash', ErrorCodes::UPLOAD_PAYLOAD_INVALID) unless content.is_a?(Hash)
 
       # As the API does, `content` text without a type is `text/plain`.
       content = content.merge('type' => 'text/plain') if !multipart && content.key?('plainText') && content['type'].nil?
       mime = check_mime(content['type'])
       if multipart && content.fetch('partNumber', 1) != 1
-        raise Internal.invalid('Use uploadPart for multipart upload parts after the first part', ErrorCodes::USE_UPLOAD_PART)
+        raise Internal.invalid('Use uploadPart for multipart upload parts after the first part', ErrorCodes::UPLOAD_USE_UPLOAD_PART)
       end
 
       body = UploadBody.from(content, multipart: multipart, part_size: !@session.defer_upload_checks)
@@ -560,7 +560,7 @@ module CalmLens
                             request_options.merge(idempotency_key: "#{key}:part-#{number}"))
         rescue Error => e
           expected = e.details.is_a?(Hash) ? e.details['expectedPartNumber'] : nil
-          if e.code == ErrorCodes::INVALID_UPLOAD_PART_NUMBER && expected.is_a?(Integer) && expected > number && expected <= count
+          if e.code == ErrorCodes::UPLOAD_PART_INVALID_NUMBER && expected.is_a?(Integer) && expected > number && expected <= count
             number = expected
             next
           end
@@ -587,7 +587,7 @@ module CalmLens
     def first_part_query(options, content, mime, body)
       total = options['totalSizeInBytes']
       unless total.nil? || (total.is_a?(Integer) && total.positive?)
-        raise Internal.invalid('totalSizeInBytes must be a positive Integer', ErrorCodes::INVALID_UPLOAD_PAYLOAD)
+        raise Internal.invalid('totalSizeInBytes must be a positive Integer', ErrorCodes::UPLOAD_PAYLOAD_INVALID)
       end
 
       final = content.fetch('isFinal', false)
@@ -615,7 +615,7 @@ module CalmLens
     def check_mime(type)
       mime = type.to_s.split(';').first.to_s.strip.downcase
       unless Internal.accepted_upload_mime_type?(mime)
-        raise InvalidArgumentError.new(ErrorCodes::UNSUPPORTED_UPLOAD_TYPE,
+        raise InvalidArgumentError.new(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE,
                                        "#{mime} is not a valid upload file type. Uploads must use a concrete file MIME " \
                                        'type that CalmLens can store and process, such as image/png, image/jpeg, ' \
                                        'application/pdf, or text/plain.', details: { 'mimeType' => type, 'source' => 'calmlens' })

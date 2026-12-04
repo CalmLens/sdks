@@ -16,18 +16,18 @@ module CalmLens
     # String or IO). IO input is streamed, never read into memory.
     # @param part_size [Boolean] check that a multipart part other than the last has 5 MiB.
     def self.from(content, multipart:, part_size: true)
-      raise Internal.invalid('Upload content must be a Hash', ErrorCodes::INVALID_UPLOAD_PAYLOAD) unless content.is_a?(Hash)
+      raise Internal.invalid('Upload content must be a Hash', ErrorCodes::UPLOAD_PAYLOAD_INVALID) unless content.is_a?(Hash)
 
       keys = PAYLOAD_KEYS.select { |key| content.key?(key) }
-      raise Internal.invalid('Supply exactly one payload representation', ErrorCodes::INVALID_UPLOAD_PAYLOAD) unless keys.size == 1
+      raise Internal.invalid('Supply exactly one payload representation', ErrorCodes::UPLOAD_PAYLOAD_INVALID) unless keys.size == 1
 
       body = build(keys.first, content.fetch(keys.first), content['sizeInBytes'], multipart)
       if content.key?('sizeInBytes') && content['sizeInBytes'] != body.size
-        raise Internal.invalid('sizeInBytes must match the payload byte length', ErrorCodes::INVALID_UPLOAD_PAYLOAD)
+        raise Internal.invalid('sizeInBytes must match the payload byte length', ErrorCodes::UPLOAD_PAYLOAD_INVALID)
       end
       if part_size && multipart && !content.fetch('isFinal', false) && body.size && body.size < MIN_PART_BYTES
         raise Internal.invalid('Multipart upload parts must be at least 5MiB except the final part.',
-                               ErrorCodes::INVALID_UPLOAD_PAYLOAD)
+                               ErrorCodes::UPLOAD_PAYLOAD_INVALID)
       end
       body
     end
@@ -35,7 +35,7 @@ module CalmLens
     def self.build(kind, value, declared, multipart)
       case kind
       when 'plainText'
-        raise Internal.invalid('plainText must be a String', ErrorCodes::INVALID_UPLOAD_PAYLOAD) unless value.is_a?(String)
+        raise Internal.invalid('plainText must be a String', ErrorCodes::UPLOAD_PAYLOAD_INVALID) unless value.is_a?(String)
 
         new(value.encode(Encoding::UTF_8).b)
       when 'base64' then new(decode64(value, multipart))
@@ -43,21 +43,21 @@ module CalmLens
         return new(value.b) if value.is_a?(String)
         return new(IOReader.new(value, stream_size(value, declared))) if value.respond_to?(:read)
 
-        raise Internal.invalid('Expected a binary String or IO', ErrorCodes::INVALID_UPLOAD_PAYLOAD)
+        raise Internal.invalid('Expected a binary String or IO', ErrorCodes::UPLOAD_PAYLOAD_INVALID)
       end
     end
 
     def self.decode64(value, multipart)
-      raise Internal.invalid('base64 must be a String', ErrorCodes::INVALID_UPLOAD_PAYLOAD) unless value.is_a?(String)
+      raise Internal.invalid('base64 must be a String', ErrorCodes::UPLOAD_PAYLOAD_INVALID) unless value.is_a?(String)
 
       raw = value.split(';base64,').last.to_s.gsub(/\s/, '')
       if multipart && raw.length % 4 != 0
-        raise Internal.invalid('Split bytes before base64-encoding each part', ErrorCodes::INVALID_UPLOAD_PAYLOAD)
+        raise Internal.invalid('Split bytes before base64-encoding each part', ErrorCodes::UPLOAD_PAYLOAD_INVALID)
       end
 
       (raw + ('=' * ((4 - (raw.length % 4)) % 4))).unpack1('m0')
     rescue ArgumentError
-      raise Internal.invalid('Invalid base64', ErrorCodes::INVALID_UPLOAD_PAYLOAD)
+      raise Internal.invalid('Invalid base64', ErrorCodes::UPLOAD_PAYLOAD_INVALID)
     end
 
     # The bytes left in a sized stream (a File, Tempfile or StringIO), the declared size, or nil when
@@ -162,7 +162,7 @@ module CalmLens
           extra = @io.read(1)
           unless extra.nil? || extra.empty?
             raise Internal.invalid('The stream holds more bytes than sizeInBytes',
-                                   ErrorCodes::INVALID_UPLOAD_PAYLOAD)
+                                   ErrorCodes::UPLOAD_PAYLOAD_INVALID)
           end
 
           buffer&.clear
@@ -170,7 +170,7 @@ module CalmLens
         end
         chunk = @io.read([length || @remaining, @remaining].min)
         if chunk.nil? || chunk.empty?
-          raise Internal.invalid('The stream ended before sizeInBytes bytes', ErrorCodes::INVALID_UPLOAD_PAYLOAD)
+          raise Internal.invalid('The stream ended before sizeInBytes bytes', ErrorCodes::UPLOAD_PAYLOAD_INVALID)
         end
 
         @remaining -= chunk.bytesize

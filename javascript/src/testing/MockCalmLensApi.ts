@@ -554,7 +554,7 @@ class ApiFailure {
  * `details.assetId`, like the API.
  */
 const duplicateExternalId = (holder: Asset) =>
-  fail(API_ERROR_CODES.DUPLICATE_EXTERNAL_ID, { details: { assetId: holder.id } });
+  fail(API_ERROR_CODES.ASSET_DUPLICATE_EXTERNAL_ID, { details: { assetId: holder.id } });
 
 const fail = (
   code: ApiErrorCode,
@@ -622,7 +622,7 @@ const readApiKeyGrant = async (
 };
 
 const invalidField = (code: string, path: string) =>
-  new ApiFailure(400, API_ERROR_CODES.INVALID_REQUEST, `Invalid ${path}`, {
+  new ApiFailure(400, API_ERROR_CODES.VALIDATION_INVALID_REQUEST, `Invalid ${path}`, {
     issues: [{ path, message: `Invalid ${path}`, code }],
   });
 
@@ -667,13 +667,13 @@ const readUploadForm = (request: MockRequest): UploadForm => {
   if (contentType.split(";")[0]!.trim().toLowerCase() !== "multipart/form-data") {
     throw new ApiFailure(
       415,
-      API_ERROR_CODES.UNSUPPORTED_CONTENT_TYPE,
+      API_ERROR_CODES.REQUEST_UNSUPPORTED_CONTENT_TYPE,
       "Send a raw upload as multipart/form-data: an options part, then a file part.",
       { contentType: contentType.split(";")[0]!.trim() || null },
     );
   }
   const boundary = /;\s*boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(contentType);
-  const invalid = (message: string) => fail(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, { message });
+  const invalid = (message: string) => fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, { message });
   if (!boundary) throw invalid("The multipart/form-data Content-Type needs a boundary");
   const encoder = new TextEncoder();
   const delimiter = encoder.encode(`\r\n--${boundary[1] ?? boundary[2]}`);
@@ -1671,7 +1671,7 @@ export class MockCalmLensApi {
     const { url, headers } = request;
     const isPresetUpload = request.segments[0] === "upload-presets";
     if (!isPresetUpload && headers.get("x-api-key") !== this.apiKey) {
-      return this.failureResponse(fail(API_ERROR_CODES.INVALID_API_KEY), url);
+      return this.failureResponse(fail(API_ERROR_CODES.API_KEY_INVALID), url);
     }
     // HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
     // Only writes read it.
@@ -1711,11 +1711,11 @@ export class MockCalmLensApi {
         request.segments.at(-1) === "part" ||
         request.query.get("partNumber") !== "1")
     ) {
-      return this.failureResponse(fail(API_ERROR_CODES.INVALID_REQUEST), url);
+      return this.failureResponse(fail(API_ERROR_CODES.VALIDATION_INVALID_REQUEST), url);
     }
     if (key !== undefined) {
       if (!isValidIdempotencyKey(key)) {
-        return this.failureResponse(fail(API_ERROR_CODES.INVALID_IDEMPOTENCY_KEY), url);
+        return this.failureResponse(fail(API_ERROR_CODES.IDEMPOTENCY_INVALID_KEY), url);
       }
       const saved = this.idempotentResults.get(key);
       if (saved) {
@@ -1921,7 +1921,7 @@ export class MockCalmLensApi {
       if (!this.hashListEntries.delete(id)) throw fail(API_ERROR_CODES.HASH_LIST_ENTRY_NOT_FOUND);
       return [200, {}];
     }
-    throw fail(API_ERROR_CODES.ROUTE_NOT_FOUND, {
+    throw fail(API_ERROR_CODES.REQUEST_ROUTE_NOT_FOUND, {
       message: `No route for ${method} /${segments.join("/")}`,
     });
   }
@@ -2016,7 +2016,7 @@ export class MockCalmLensApi {
       (preset !== undefined && !(preset in MOCK_PRESET_NAMES)) ||
       (preset === undefined && (typeof name !== "string" || !name.trim()))
     ) {
-      throw fail(API_ERROR_CODES.INVALID_VALUE, {
+      throw fail(API_ERROR_CODES.VALIDATION_INVALID_VALUE, {
         message: "Send settings with a name, or presetId",
       });
     }
@@ -2124,7 +2124,7 @@ export class MockCalmLensApi {
   private createHashList(body: Record<string, unknown>): HashList {
     const { name, description, action } = body;
     if (typeof name !== "string" || !name.trim() || (action !== "flag" && action !== "block")) {
-      throw fail(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, {
+      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, {
         message: "A hash list needs a name and an action of flag or block",
       });
     }
@@ -2197,7 +2197,7 @@ export class MockCalmLensApi {
     let quality = typeof body.quality === "number" ? body.quality : null;
     const assetId = typeof body.assetId === "string" ? body.assetId : undefined;
     if ((hash === undefined) === (assetId === undefined)) {
-      throw fail(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, {
+      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, {
         message: "Send either hash or assetId",
       });
     }
@@ -2208,7 +2208,7 @@ export class MockCalmLensApi {
       quality = content.perceptualHashQuality ?? null;
     }
     if (!/^[0-9a-f]{64}$/.test(hash!)) {
-      throw fail(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, {
+      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, {
         message: "Use a PDQ hash of 64 hexadecimal characters",
       });
     }
@@ -2282,7 +2282,7 @@ export class MockCalmLensApi {
     path?: string,
   ): Error =>
     (code === "cursor/invalid"
-      ? fail(API_ERROR_CODES.INVALID_CURSOR)
+      ? fail(API_ERROR_CODES.CURSOR_INVALID)
       : invalidField(code, path ?? "pageSize")) as unknown as Error;
 
   /**
@@ -2514,7 +2514,7 @@ export class MockCalmLensApi {
     try {
       assets = filterAssets(assets, filter);
     } catch (error) {
-      if (error instanceof MockInvalidFilter) throw fail(API_ERROR_CODES.INVALID_FILTER);
+      if (error instanceof MockInvalidFilter) throw fail(API_ERROR_CODES.FILTER_INVALID);
       throw error;
     }
     return createPage(assets, page, {
@@ -2570,7 +2570,7 @@ export class MockCalmLensApi {
     if (asset.content.safetyHold) {
       throw fail(API_ERROR_CODES.ASSET_HELD, { details: { hold: "safety" } });
     }
-    if (query.get("cursor") !== null) throw fail(API_ERROR_CODES.INVALID_CURSOR);
+    if (query.get("cursor") !== null) throw fail(API_ERROR_CODES.CURSOR_INVALID);
     return { items: [], nextCursor: null, hasMore: false };
   }
 
@@ -2777,12 +2777,12 @@ export class MockCalmLensApi {
     try {
       options = JSON.parse(form.options);
     } catch {
-      throw fail(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, {
+      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, {
         message: "The options part must be a JSON object with the asset's fields",
       });
     }
     if (!options || typeof options !== "object" || Array.isArray(options)) {
-      throw fail(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, {
+      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, {
         message: "The options part must be a JSON object with the asset's fields",
       });
     }
@@ -2847,7 +2847,7 @@ export class MockCalmLensApi {
         preset.allowedContentTypes.join(","),
       )
     ) {
-      throw fail(API_ERROR_CODES.UNSUPPORTED_UPLOAD_TYPE, {
+      throw fail(API_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE, {
         details: {
           source: "preset",
           contentType,
@@ -2877,7 +2877,7 @@ export class MockCalmLensApi {
 
   private async storeAsset(fields: UploadFields, queue: boolean): Promise<Asset> {
     if (!fields.name)
-      throw fail(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, { message: "Asset name is required" });
+      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, { message: "Asset name is required" });
     // A URL upload fetches the URL: a served URL's content is stored and typed by its content
     // type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
     const served = fields.url === undefined ? undefined : this.servedContent(fields.url);
@@ -2886,7 +2886,7 @@ export class MockCalmLensApi {
     const contentType = fetched ? fetched.type : fields.contentType;
     const bytes = fetched?.bytes ?? fields.bytes ?? new Uint8Array(0);
     if (contentType !== undefined && !isAcceptedUploadMimeType(contentType)) {
-      throw fail(API_ERROR_CODES.UNSUPPORTED_UPLOAD_TYPE, {
+      throw fail(API_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE, {
         message: getRejectedUploadMimeTypeError(contentType),
         details: { mimeType: contentType, source: "calmlens" },
       });
@@ -2897,7 +2897,7 @@ export class MockCalmLensApi {
         ? inferAssetType(contentType ?? "")
         : urlAssetType(fields.url);
     if (part) {
-      if (part.partNumber > 1) throw fail(API_ERROR_CODES.USE_UPLOAD_PART);
+      if (part.partNumber > 1) throw fail(API_ERROR_CODES.UPLOAD_USE_UPLOAD_PART);
       // Like the API, a declared total is checked before anything is stored, then a single final
       // part is checked as the whole upload, then the part itself.
       const partSize = bytes.byteLength;
@@ -2915,7 +2915,7 @@ export class MockCalmLensApi {
         { multipart: true, isFinal: part.isFinal },
       );
       if (!validation.ok) {
-        throw fail(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, { message: validation.error });
+        throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, { message: validation.error });
       }
       if (!part.isFinal) {
         const totalError = this.multipartTotalSizeError(part.totalSizeInBytes, partSize, false);
@@ -3060,7 +3060,7 @@ export class MockCalmLensApi {
     if (asset.upload.status !== "uploading") throw fail(API_ERROR_CODES.UPLOAD_NOT_OPEN);
     const expectedPartNumber = (asset.upload.partsReceived ?? 0) + 1;
     if (partNumber !== expectedPartNumber) {
-      throw fail(API_ERROR_CODES.INVALID_UPLOAD_PART_NUMBER, {
+      throw fail(API_ERROR_CODES.UPLOAD_PART_INVALID_NUMBER, {
         message: `Expected part ${expectedPartNumber}`,
         details: { expectedPartNumber, receivedPartNumber: partNumber },
       });
@@ -3073,7 +3073,7 @@ export class MockCalmLensApi {
     if (sizeError) throw this.sizeFailure(sizeError);
     const validation = validateAssetPayload({ uint8Array: bytes }, { multipart: true, isFinal });
     if (!validation.ok) {
-      throw fail(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, { message: validation.error });
+      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, { message: validation.error });
     }
 
     await this.imageStorage.putPart(assetId, { uint8Array: bytes, partNumber, isFinal });
@@ -3749,7 +3749,7 @@ export class MockCalmLensApi {
         preset.allowedContentTypes.join(","),
       )
     ) {
-      throw fail(API_ERROR_CODES.UNSUPPORTED_UPLOAD_TYPE, {
+      throw fail(API_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE, {
         details: {
           source: "preset",
           contentType: fields.contentType ?? "",
@@ -3823,9 +3823,14 @@ export class MockCalmLensApi {
       const since = this.integer(query, "since", 0);
       if (since < 0) throw invalidField("validation/too-small", "since");
       if (cursor) {
-        throw new ApiFailure(400, API_ERROR_CODES.INVALID_REQUEST, "Send either cursor or since", {
-          issues: [{ path: "since", message: "Send either cursor or since", code: "custom" }],
-        });
+        throw new ApiFailure(
+          400,
+          API_ERROR_CODES.VALIDATION_INVALID_REQUEST,
+          "Send either cursor or since",
+          {
+            issues: [{ path: "since", message: "Send either cursor or since", code: "custom" }],
+          },
+        );
       }
       const start = this.eventFeed.findIndex((event) => event.createdAt >= since);
       return this.eventsPage(
@@ -3846,7 +3851,7 @@ export class MockCalmLensApi {
     const match = /^mock_(\d+)~(.*)$/.exec(cursor);
     const position = match && match[2] === filter ? Number(match[1]) : Number.NaN;
     if (!Number.isSafeInteger(position) || position > this.eventFeed.length) {
-      throw fail(API_ERROR_CODES.INVALID_CURSOR);
+      throw fail(API_ERROR_CODES.CURSOR_INVALID);
     }
     return this.eventsPage(position, pageSize, filter, matches);
   }
@@ -3922,7 +3927,7 @@ export class MockCalmLensApi {
   private async createFolder(body: Record<string, unknown>): Promise<Folder> {
     const name = body.name;
     if (typeof name !== "string" || !name) {
-      throw fail(API_ERROR_CODES.INVALID_UPLOAD_PAYLOAD, { message: "Folder name is required" });
+      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, { message: "Folder name is required" });
     }
     const parentId = (body.parentId as string | null | undefined) ?? null;
     if (parentId) await this.findOwnFolder(parentId);
@@ -4011,7 +4016,7 @@ export class MockCalmLensApi {
         folder.name === name,
     );
     if (duplicate) {
-      throw fail(API_ERROR_CODES.DUPLICATE_FOLDER_NAME, {
+      throw fail(API_ERROR_CODES.FOLDER_DUPLICATE_NAME, {
         message: `A folder named "${name}" already exists in this location.`,
       });
     }

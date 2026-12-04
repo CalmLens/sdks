@@ -205,15 +205,15 @@ func TestErrorsCarryTheIdempotencyKeyAndExternalID(t *testing.T) {
 		t.Fatalf("upload timeout: %v %+v", err, sdkErr)
 	}
 	// An API error too, with the key the SDK generated and sent.
-	h.next = []reply{{status: 409, result: JSON{"code": CodeDuplicateExternalID}}}
+	h.next = []reply{{status: 409, result: JSON{"code": CodeAssetDuplicateExternalID}}}
 	_, err = c.Text.Classify(ctx, ClassifyTextOptions{Text: "hi", Params: noRetries})
-	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeDuplicateExternalID || sdkErr.IdempotencyKey == "" || sdkErr.IdempotencyKey != h.last().Header.Get("Idempotency-Key") || sdkErr.ExternalID != "" {
+	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeAssetDuplicateExternalID || sdkErr.IdempotencyKey == "" || sdkErr.IdempotencyKey != h.last().Header.Get("Idempotency-Key") || sdkErr.ExternalID != "" {
 		t.Fatalf("generated key: %+v, sent %q", sdkErr, h.last().Header.Get("Idempotency-Key"))
 	}
 	// A failed part carries the upload's key, not the part's own.
-	h.next = []reply{{status: 200, result: JSON{"id": "asset_1", "upload": JSON{"status": "uploading"}}}, {status: 400, result: JSON{"code": CodeInvalidRequest}}}
+	h.next = []reply{{status: 200, result: JSON{"id": "asset_1", "upload": JSON{"status": "uploading"}}}, {status: 400, result: JSON{"code": CodeValidationInvalidRequest}}}
 	_, err = c.Assets.Create(ctx, SubmitAssetOptions{Name: "clip.mp4", ExternalID: Ptr("clip-1"), Content: &Content{Type: "video/mp4", Bytes: fileOf(12 * mib)}, Params: Params{MaxRetries: Ptr(0), IdempotencyKey: "clip-upload"}})
-	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeInvalidRequest || h.last().Header.Get("Idempotency-Key") == "clip-upload" || sdkErr.IdempotencyKey != "clip-upload" || sdkErr.ExternalID != "clip-1" {
+	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeValidationInvalidRequest || h.last().Header.Get("Idempotency-Key") == "clip-upload" || sdkErr.IdempotencyKey != "clip-upload" || sdkErr.ExternalID != "clip-1" {
 		t.Fatalf("part error: %v %+v, sent %q", err, sdkErr, h.last().Header.Get("Idempotency-Key"))
 	}
 	h.next = []reply{{err: context.DeadlineExceeded}}
@@ -299,7 +299,7 @@ func TestMultipartLeavesTheWaitChoiceToTheServer(t *testing.T) {
 	// A part under 5 MiB that is not the last is refused before sending; a small final image part
 	// that is the whole upload is sent.
 	_, err = other.Assets.UploadPart(ctx, UploadAssetPartOptions{AssetID: "a", Part: Content{PartNumber: 2, Bytes: make([]byte, 1024)}})
-	if CodeOf(err) != CodeInvalidUploadPayload || len(h2.calls) != 2 {
+	if CodeOf(err) != CodeUploadPayloadInvalid || len(h2.calls) != 2 {
 		t.Fatal(err)
 	}
 	_, err = c.Assets.Create(ctx, SubmitAssetOptions{Name: "x.png", Part: &Content{Type: "image/png", IsFinal: true, Bytes: make([]byte, 1024)}})

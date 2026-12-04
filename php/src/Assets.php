@@ -419,7 +419,7 @@ final class Assets extends Resource
     private function classifyAs(array $params, array $requestOptions, string $operation): Asset
     {
         if (isset($params['content']['plainText']) && (!is_string($params['content']['plainText']) || trim($params['content']['plainText']) === '')) {
-            Values::invalid('Text must not be blank', ErrorCodes::INVALID_UPLOAD_PAYLOAD);
+            Values::invalid('Text must not be blank', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
         }
         return Asset::constructFrom($this->submit($params, $requestOptions, true, $operation))->withLastResponse($this->session->lastResponse);
     }
@@ -442,7 +442,7 @@ final class Assets extends Resource
         $this->session->operation = $operation;
         if (!is_string($api['name'] ?? null) || $api['name'] === ''
             || count(array_intersect(['content', 'part', 'url'], array_keys($api))) !== 1 || array_key_exists('isFinal', $api)) {
-            Values::invalid('Supply a name and exactly one of content, part or url', ErrorCodes::INVALID_UPLOAD_PAYLOAD);
+            Values::invalid('Supply a name and exactly one of content, part or url', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
         }
         if (array_key_exists('url', $api)) {
             return self::asset($this->session->request('POST', $this->session->project('assets'), query: ['wait' => $wait], body: $api, idempotent: true, options: $request));
@@ -450,7 +450,7 @@ final class Assets extends Resource
         $multipart = array_key_exists('part', $api);
         $content = $api[$multipart ? 'part' : 'content'];
         if (!is_array($content)) {
-            Values::invalid(($multipart ? 'part' : 'content') . ' must be an array', ErrorCodes::INVALID_UPLOAD_PAYLOAD);
+            Values::invalid(($multipart ? 'part' : 'content') . ' must be an array', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
         }
         // As the API does, `content` text without a type is `text/plain`.
         if (!$multipart && array_key_exists('plainText', $content) && !isset($content['type'])) {
@@ -459,15 +459,15 @@ final class Assets extends Resource
         $mime = $content['type'] ?? null;
         if ($mime === null) {
             Values::invalid('The content type is missing: give its MIME type, such as image/png, as type',
-                ErrorCodes::UNSUPPORTED_UPLOAD_TYPE, ['source' => 'calmlens']);
+                ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, ['source' => 'calmlens']);
         }
         if (!is_string($mime) || preg_match('/[\r\n]/', $mime)) {
-            Values::invalid('Invalid content type', ErrorCodes::UNSUPPORTED_UPLOAD_TYPE, ['source' => 'calmlens']);
+            Values::invalid('Invalid content type', ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, ['source' => 'calmlens']);
         }
         $baseMime = strtolower(trim(explode(';', $mime)[0]));
         Values::checkUploadMimeType($mime);
         if ($multipart && ($content['partNumber'] ?? 1) !== 1) {
-            Values::invalid('Use uploadPart for subsequent parts', ErrorCodes::USE_UPLOAD_PART);
+            Values::invalid('Use uploadPart for subsequent parts', ErrorCodes::UPLOAD_USE_UPLOAD_PART);
         }
         $direct = !$multipart && !$this->session->deferUploadChecks;
         $image = str_starts_with($baseMime, 'image/');
@@ -550,7 +550,7 @@ final class Assets extends Resource
         if ($multipart) {
             if ($total !== null && (!is_int($total) || $total <= 0
                 || (!$this->session->deferUploadChecks && $total < $size))) {
-                Values::invalid('Invalid totalSizeInBytes', ErrorCodes::INVALID_UPLOAD_PAYLOAD);
+                Values::invalid('Invalid totalSizeInBytes', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
             }
             if (str_starts_with($baseMime, 'image/') && !$this->session->deferUploadChecks) {
                 if (($total ?? $size) > self::MAX_MULTIPART_IMAGE_BYTES) {
@@ -621,7 +621,7 @@ final class Assets extends Resource
                     options: ['idempotencyKey' => "$key:part-$number"] + $request, upload: true));
             } catch (CalmLensException $error) {
                 $expected = $error->details['expectedPartNumber'] ?? null;
-                if ($error->errorCode === ErrorCodes::INVALID_UPLOAD_PART_NUMBER && is_int($expected) && $expected > $number && $expected <= $count) {
+                if ($error->errorCode === ErrorCodes::UPLOAD_PART_INVALID_NUMBER && is_int($expected) && $expected > $number && $expected <= $count) {
                     // The parts before `expected` arrived, but their responses were lost.
                     $number = $expected;
                     continue;
@@ -652,7 +652,7 @@ final class Assets extends Resource
         $path = $this->path($api, 'assets', 'assetId');
         $part = $api['part'] ?? null;
         if (!is_array($part) || !is_int($part['partNumber'] ?? null) || $part['partNumber'] < 1) {
-            Values::invalid('partNumber must be positive', ErrorCodes::INVALID_UPLOAD_PART_NUMBER);
+            Values::invalid('partNumber must be positive', ErrorCodes::UPLOAD_PART_INVALID_NUMBER);
         }
         $body = UploadBody::from($part, true, !$this->session->deferUploadChecks);
         $query = ['partNumber' => $part['partNumber'], 'isFinal' => $part['isFinal'] ?? false, 'sizeInBytes' => $body->getSize()];

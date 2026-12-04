@@ -120,7 +120,7 @@ module CalmLens
 
     # Codes that may succeed when the same request is repeated, whatever the status.
     RETRYABLE_CODES = [SdkErrorCodes::TRANSPORT_ERROR, SdkErrorCodes::TIMEOUT,
-                       ErrorCodes::IDEMPOTENT_REQUEST_IN_PROGRESS].freeze
+                       ErrorCodes::IDEMPOTENCY_REQUEST_IN_PROGRESS].freeze
     # HTTP statuses that may succeed when the same request is repeated.
     RETRYABLE_STATUSES = [429, 500, 502, 503, 504].freeze
     private_constant :RETRYABLE_CODES, :RETRYABLE_STATUSES

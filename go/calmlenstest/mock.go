@@ -290,7 +290,7 @@ func detections(found []any) []any {
 // RequestFailure is how FailNextRequest fails a request.
 type RequestFailure struct {
 	// Code is FailureTransportError, FailureTimeout or an API error code, such as
-	// calmlens.CodeFreeUploadsExhausted, which the mock answers with its HTTP status.
+	// calmlens.CodeUsageFreeUploadsExhausted, which the mock answers with its HTTP status.
 	Code calmlens.ErrorCode
 	// Err, instead of Code, is the transport error the request fails with: the client returns a
 	// *calmlens.Error with code sdk/transport-error wrapping it, or sdk/timeout for
@@ -1375,7 +1375,7 @@ func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response
 		return response(req, status, header, contentType, data), nil
 	}
 	if req.Header.Get("X-Api-Key") != m.options.APIKey {
-		return m.jsonResponse(req, header, nil, fail(calmlens.CodeInvalidAPIKey)), nil
+		return m.jsonResponse(req, header, nil, fail(calmlens.CodeAPIKeyInvalid)), nil
 	}
 	// HTTP stacks trim header values, so the API sees the key without surrounding whitespace. Every
 	// write (POST, PUT, PATCH or DELETE) reads it, as the API's do; reads ignore it.
@@ -1396,7 +1396,7 @@ func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response
 	fingerprint := strings.Join([]string{req.Method, req.URL.EscapedPath(), req.URL.RawQuery, contentType, req.Header.Get("X-Calmlens-Upload"), strconv.Itoa(length), compared}, "\n")
 	if idempotent && len(req.Header.Values("Idempotency-Key")) > 0 {
 		if !validIdempotencyKey(key) {
-			return m.jsonResponse(req, header, nil, fail(calmlens.CodeInvalidIdempotencyKey)), nil
+			return m.jsonResponse(req, header, nil, fail(calmlens.CodeIdempotencyInvalidKey)), nil
 		}
 		if saved, ok := m.replays[key]; ok {
 			if saved.fingerprint != fingerprint {
@@ -1647,7 +1647,7 @@ func (m *MockServerClient) jsonResponse(req *http.Request, header http.Header, r
 	if err != nil {
 		var failure *apiError
 		if !errors.As(err, &failure) {
-			failure = &apiError{code: calmlens.CodeInvalidUploadPayload, status: http.StatusBadRequest}
+			failure = &apiError{code: calmlens.CodeUploadPayloadInvalid, status: http.StatusBadRequest}
 		}
 		status = failure.status
 		// The API's error body: requestId repeats the X-Request-Id header, and details is always
@@ -1699,7 +1699,7 @@ func response(req *http.Request, status int, header http.Header, contentType str
 // duplicateExternalID is asset/duplicate-external-id naming holder, the stored asset that has the
 // external ID, in details["assetId"], like the API.
 func duplicateExternalID(holder calmlens.JSON) error {
-	failure := fail(calmlens.CodeDuplicateExternalID).(*apiError)
+	failure := fail(calmlens.CodeAssetDuplicateExternalID).(*apiError)
 	failure.details = calmlens.JSON{"assetId": holder["id"]}
 	return failure
 }
@@ -1723,7 +1723,7 @@ func (m *MockServerClient) folder(id string) (calmlens.JSON, error) {
 func (m *MockServerClient) unique(name, parent, exclude any) error {
 	for id, f := range m.DatabaseStorage.Folders {
 		if id != exclude && f["projectId"] == m.options.ProjectID && f["name"] == name && f["parentId"] == parent {
-			return fail(calmlens.CodeDuplicateFolderName)
+			return fail(calmlens.CodeFolderDuplicateName)
 		}
 	}
 	return nil
@@ -1741,7 +1741,7 @@ func number(value any) float64 {
 	return n
 }
 
-var errUnknownRoute = &apiError{code: calmlens.CodeRouteNotFound, status: http.StatusNotFound}
+var errUnknownRoute = &apiError{code: calmlens.CodeRequestRouteNotFound, status: http.StatusNotFound}
 
 // checkMetadata refuses metadata the API's schema refuses: it is null or a list of { id, value }
 // objects with a string id and any JSON value.
@@ -1772,7 +1772,7 @@ func checkMetadata(metadata any) error {
 // listing the field and its issue code (such as validation/too-big) in details.issues.
 func validation(code calmlens.ErrorCode, path string) error {
 	issue := calmlens.JSON{"path": path, "message": "Invalid " + path, "code": code}
-	return &apiError{code: calmlens.CodeInvalidRequest, status: http.StatusBadRequest, details: calmlens.JSON{"issues": []any{issue}}}
+	return &apiError{code: calmlens.CodeValidationInvalidRequest, status: http.StatusBadRequest, details: calmlens.JSON{"issues": []any{issue}}}
 }
 
 // intRange reads an integer query parameter that must be within [low, high], or fallback when
@@ -1822,7 +1822,7 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 	body := calmlens.JSON{}
 	if jsonBody(headers) && len(raw) > 0 {
 		if err := json.Unmarshal(raw, &body); err != nil {
-			return nil, fail(calmlens.CodeInvalidUploadPayload)
+			return nil, fail(calmlens.CodeUploadPayloadInvalid)
 		}
 	}
 	now := m.options.Now()
@@ -1935,7 +1935,7 @@ func (m *MockServerClient) listTimeline(id string, q url.Values) (any, error) {
 		return nil, &apiError{code: calmlens.CodeAssetHeld, status: http.StatusLocked, details: calmlens.JSON{"hold": "safety"}}
 	}
 	if q.Has("cursor") {
-		return nil, fail(calmlens.CodeInvalidCursor)
+		return nil, fail(calmlens.CodeCursorInvalid)
 	}
 	return calmlens.JSON{"items": []any{}, "nextCursor": nil, "hasMore": false}, nil
 }
@@ -1980,7 +1980,7 @@ func (m *MockServerClient) listEvents(q url.Values) (any, error) {
 	switch {
 	case q.Has("since") && cursor != "":
 		issue := calmlens.JSON{"path": "since", "message": "Send either cursor or since", "code": "custom"}
-		return nil, &apiError{code: calmlens.CodeInvalidRequest, status: http.StatusBadRequest, details: calmlens.JSON{"issues": []any{issue}}}
+		return nil, &apiError{code: calmlens.CodeValidationInvalidRequest, status: http.StatusBadRequest, details: calmlens.JSON{"issues": []any{issue}}}
 	case q.Has("since"):
 		since, err := strconv.ParseInt(q.Get("since"), 10, 64)
 		if err != nil {
@@ -2000,7 +2000,7 @@ func (m *MockServerClient) listEvents(q url.Values) (any, error) {
 		var err error
 		position, err = strconv.Atoi(sequence)
 		if !ok || rest != filters || err != nil || position < 0 || position > len(m.events) {
-			return nil, fail(calmlens.CodeInvalidCursor)
+			return nil, fail(calmlens.CodeCursorInvalid)
 		}
 	}
 	events := []calmlens.JSON{}
@@ -2039,7 +2039,7 @@ func (m *MockServerClient) ensureLenses(body calmlens.JSON, now int64) (any, err
 	for _, value := range definitions {
 		definition, ok := value.(map[string]any)
 		if !ok {
-			return nil, fail(calmlens.CodeInvalidUploadPayload)
+			return nil, fail(calmlens.CodeUploadPayloadInvalid)
 		}
 		old := m.lenses[text(definition["identifier"])]
 		if old == nil {
@@ -2175,7 +2175,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		}
 		raw = file
 		if size := q.Get("sizeInBytes"); size != "" && size != strconv.Itoa(len(raw)) {
-			return nil, fail(calmlens.CodeInvalidUploadPayload)
+			return nil, fail(calmlens.CodeUploadPayloadInvalid)
 		}
 	} else if body["content"] != nil || body["part"] != nil {
 		field := "content"
@@ -2219,7 +2219,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		return nil, err
 	}
 	if text(options["name"]) == "" {
-		return nil, fail(calmlens.CodeInvalidUploadPayload)
+		return nil, fail(calmlens.CodeUploadPayloadInvalid)
 	}
 	// A URL upload fetches the URL: a served URL's content is stored and typed by its content
 	// type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
@@ -2233,7 +2233,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	}
 	// Like the API: content and a multipart upload's first part need a type CalmLens can moderate.
 	if hasContent && !contract.AcceptedUploadMimeType(mime) {
-		return nil, &apiError{code: calmlens.CodeUnsupportedUploadType, status: http.StatusUnsupportedMediaType, details: calmlens.JSON{"mimeType": mime, "source": "calmlens"}}
+		return nil, &apiError{code: calmlens.CodeUploadUnsupportedType, status: http.StatusUnsupportedMediaType, details: calmlens.JSON{"mimeType": mime, "source": "calmlens"}}
 	}
 	kind := contentAssetType(mime)
 	switch {
@@ -2250,7 +2250,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		if declared := declaredTotal; declared != "" {
 			size, err := strconv.ParseInt(declared, 10, 64)
 			if err != nil {
-				return nil, fail(calmlens.CodeInvalidUploadPayload)
+				return nil, fail(calmlens.CodeUploadPayloadInvalid)
 			}
 			total = &size
 		}
@@ -2407,11 +2407,11 @@ func (m *MockServerClient) usedContext(value any) (any, error) {
 	}
 	data, err := json.Marshal(value)
 	if err != nil {
-		return nil, fail(calmlens.CodeInvalidUploadPayload)
+		return nil, fail(calmlens.CodeUploadPayloadInvalid)
 	}
 	var context calmlens.ModerationContext
 	if err = json.Unmarshal(data, &context); err != nil {
-		return nil, fail(calmlens.CodeInvalidUploadPayload)
+		return nil, fail(calmlens.CodeUploadPayloadInvalid)
 	}
 	for i, item := range context.Items {
 		if !assetIDPattern.MatchString(item.AssetID) {
@@ -2485,7 +2485,7 @@ func imageSizeError(kind string, size int64, final bool) error {
 // partSizeError is the API's rule for a part: at least 5 MiB unless it is the last.
 func partSizeError(size int, final bool) error {
 	if !final && size < minMultipartPart {
-		return fail(calmlens.CodeInvalidUploadPayload)
+		return fail(calmlens.CodeUploadPayloadInvalid)
 	}
 	return nil
 }
@@ -3227,12 +3227,12 @@ func (m *MockServerClient) uploadPart(a calmlens.JSON, id string, q url.Values, 
 		return fail(calmlens.CodeUploadNotOpen)
 	}
 	if size := q.Get("sizeInBytes"); size != "" && size != strconv.Itoa(len(raw)) {
-		return fail(calmlens.CodeInvalidUploadPayload)
+		return fail(calmlens.CodeUploadPayloadInvalid)
 	}
 	part, _ := strconv.Atoi(q.Get("partNumber"))
 	expected := int(number(progress["partsReceived"])) + 1
 	if part != expected || part > maxUploadParts {
-		failure := fail(calmlens.CodeInvalidUploadPartNumber).(*apiError)
+		failure := fail(calmlens.CodeUploadPartInvalidNumber).(*apiError)
 		failure.details = calmlens.JSON{"expectedPartNumber": expected, "receivedPartNumber": part}
 		return failure
 	}
@@ -3333,7 +3333,7 @@ func (m *MockServerClient) listFolders(q url.Values) (any, error) {
 
 func (m *MockServerClient) createFolder(body calmlens.JSON, now int64) (any, error) {
 	if text(body["name"]) == "" {
-		return nil, fail(calmlens.CodeInvalidUploadPayload)
+		return nil, fail(calmlens.CodeUploadPayloadInvalid)
 	}
 	if id := text(body["parentId"]); id != "" {
 		if _, err := m.folder(id); err != nil {
@@ -3424,7 +3424,7 @@ func (m *MockServerClient) page(include func(calmlens.JSON) bool, q url.Values, 
 	var filter filterNode
 	if expression := q.Get("filter"); expression != "" {
 		if filter, err = parseFilter(expression); err != nil {
-			return nil, fail(calmlens.CodeInvalidFilter)
+			return nil, fail(calmlens.CodeFilterInvalid)
 		}
 	}
 	items := []calmlens.JSON{}
@@ -3535,11 +3535,11 @@ func keysetPage(items []calmlens.JSON, ordering []sortRule, encoded, scope strin
 		raw, err := base64.StdEncoding.DecodeString(encoded)
 		var cursor pageCursor
 		if err != nil || json.Unmarshal(raw, &cursor) != nil || cursor.Scope != string(signature) || len(cursor.Values) != len(ordering) {
-			return nil, fail(calmlens.CodeInvalidCursor)
+			return nil, fail(calmlens.CodeCursorInvalid)
 		}
 		for i, order := range ordering {
 			if _, isText := cursor.Values[i].(string); isText != (order.Field == "id" || order.Field == "name") {
-				return nil, fail(calmlens.CodeInvalidCursor)
+				return nil, fail(calmlens.CodeCursorInvalid)
 			}
 		}
 		remaining := []calmlens.JSON{}
@@ -3735,10 +3735,10 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 		return status, data, "application/json"
 	}
 	noRenderedVersion := func() (int, []byte, string) {
-		return errorBody(http.StatusNotFound, calmlens.CodeNoRenderedVersion, "This asset has no such resource")
+		return errorBody(http.StatusNotFound, calmlens.CodeAssetNoRenderedVersion, "This asset has no such resource")
 	}
 	invalidTransform := func() (int, []byte, string) {
-		return errorBody(http.StatusBadRequest, calmlens.CodeInvalidTransform, "Invalid transform selector")
+		return errorBody(http.StatusBadRequest, calmlens.CodeTransformInvalid, "Invalid transform selector")
 	}
 	resource := ""
 	if len(parts) >= 4 {
@@ -3888,7 +3888,7 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 	}
 	restricted := text(asset["visibility"]) != string(calmlens.VisibilityPublic)
 	if restricted && !canDownload() {
-		return errorBody(http.StatusForbidden, calmlens.CodePermissionDenied, "This API key needs assets:download permission for this asset's folder.")
+		return errorBody(http.StatusForbidden, calmlens.CodeAuthPermissionDenied, "This API key needs assets:download permission for this asset's folder.")
 	}
 	// The embed page shows any asset that may be delivered, as its viewer for the asset's type or
 	// a notice that the type has none.
@@ -3914,7 +3914,7 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 	if transform != nil {
 		unknownKeys, invalidKeys := contract.CheckTransformOptions(transform)
 		if keys := append(unknownKeys, invalidKeys...); len(keys) > 0 {
-			return errorBody(http.StatusBadRequest, calmlens.CodeInvalidTransformOptions, "Invalid transform options: "+strings.Join(keys, ", "))
+			return errorBody(http.StatusBadRequest, calmlens.CodeTransformOptionsInvalid, "Invalid transform options: "+strings.Join(keys, ", "))
 		}
 	}
 	// The bytes: the upload, which stands in for its own rendered file and an image's preview,
@@ -3995,7 +3995,7 @@ func (m *MockServerClient) serveInfo(req *http.Request, asset calmlens.JSON, aut
 	}
 	claims := map[string]any{}
 	if raw := req.URL.Query().Get("viewerClaims"); raw != "" && json.Unmarshal([]byte(raw), &claims) != nil {
-		return errorBody(http.StatusBadRequest, calmlens.CodeInvalidViewerClaims, "Invalid viewer claims")
+		return errorBody(http.StatusBadRequest, calmlens.CodeViewerClaimsInvalid, "Invalid viewer claims")
 	}
 	content := section(asset, "content")
 	classification := section(asset, "classification")
@@ -4168,7 +4168,7 @@ func validHashListAction(value any) bool {
 func (m *MockServerClient) createHashList(body calmlens.JSON, now int64) (any, error) {
 	name, _ := body["name"].(string)
 	if strings.TrimSpace(name) == "" || !validHashListAction(body["action"]) {
-		return nil, fail(calmlens.CodeInvalidUploadPayload)
+		return nil, fail(calmlens.CodeUploadPayloadInvalid)
 	}
 	var description any
 	if value, ok := body["description"].(string); ok {
@@ -4240,7 +4240,7 @@ func (m *MockServerClient) addHashListEntry(id string, body calmlens.JSON, now i
 	hash, hasHash := body["hash"].(string)
 	assetID, hasAsset := body["assetId"].(string)
 	if hasHash == hasAsset {
-		return nil, fail(calmlens.CodeInvalidUploadPayload)
+		return nil, fail(calmlens.CodeUploadPayloadInvalid)
 	}
 	hash = strings.ToLower(strings.TrimSpace(hash))
 	var quality any
@@ -4260,7 +4260,7 @@ func (m *MockServerClient) addHashListEntry(id string, body calmlens.JSON, now i
 		hash, quality, source = text(content["perceptualHash"]), content["perceptualHashQuality"], assetID
 	}
 	if !pdqHash.MatchString(hash) {
-		return nil, fail(calmlens.CodeInvalidUploadPayload)
+		return nil, fail(calmlens.CodeUploadPayloadInvalid)
 	}
 	for _, entry := range m.DatabaseStorage.HashListEntries {
 		if entry["hashListId"] == id && entry["hash"] == hash {

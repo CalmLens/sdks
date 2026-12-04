@@ -76,7 +76,7 @@ final class Values
     public static function checkUploadMimeType(string $mimeType): void
     {
         if (!self::acceptedUploadMimeType($mimeType)) {
-            self::invalid(self::refusedUploadMimeTypeMessage($mimeType), ErrorCodes::UNSUPPORTED_UPLOAD_TYPE,
+            self::invalid(self::refusedUploadMimeTypeMessage($mimeType), ErrorCodes::UPLOAD_UNSUPPORTED_TYPE,
                 ['mimeType' => $mimeType, 'source' => 'calmlens']);
         }
     }

@@ -155,7 +155,7 @@ func TestUploadPresetAppliesToAMultipartFirstPart(t *testing.T) {
 		t.Fatal(err)
 	}
 	var refused *calmlens.Error
-	if _, err = c.Assets.Create(ctx, first(5, "application/pdf")); !errors.As(err, &refused) || refused.Code != calmlens.CodeUnsupportedUploadType || refused.Details["source"] != "preset" {
+	if _, err = c.Assets.Create(ctx, first(5, "application/pdf")); !errors.As(err, &refused) || refused.Code != calmlens.CodeUploadUnsupportedType || refused.Details["source"] != "preset" {
 		t.Fatal(err)
 	}
 	asset, err := c.Assets.Create(ctx, first(5, "image/png"))
@@ -359,7 +359,7 @@ func TestMockRefusesFailuresItCannotInject(t *testing.T) {
 		"code and error":                   {Code: FailureTimeout, Err: errors.New("offline")},
 		"details on a transport error":     {Err: errors.New("offline"), Details: calmlens.JSON{"reason": "slow"}},
 		"Retry-After on a transport error": {Err: errors.New("offline"), RetryAfter: calmlens.Ptr(time.Second)},
-		"fractional Retry-After":           {Code: calmlens.CodeFreeUploadsExhausted, RetryAfter: calmlens.Ptr(1500 * time.Millisecond)},
+		"fractional Retry-After":           {Code: calmlens.CodeUsageFreeUploadsExhausted, RetryAfter: calmlens.Ptr(1500 * time.Millisecond)},
 	} {
 		if err := c.FailNextRequest(RequestFailure{Code: FailureTimeout}, failure); calmlens.CodeOf(err) != calmlens.CodeSDKInvalidArgument {
 			t.Errorf("%s: got %v, want sdk/invalid-argument", name, err)
@@ -664,10 +664,10 @@ func TestMockServesTheEmbedPageOfAnyAssetButNoHLSStream(t *testing.T) {
 		code   calmlens.ErrorCode
 	}{
 		// A selector after the embed page is refused before the asset is looked up.
-		{"/missing/embed/width=10", http.StatusBadRequest, calmlens.CodeInvalidTransform},
+		{"/missing/embed/width=10", http.StatusBadRequest, calmlens.CodeTransformInvalid},
 		// The mock prepares no stream, so neither its master playlist nor anything beneath it is served.
-		{"/" + audio.ID + "/hls/index.m3u8", http.StatusNotFound, calmlens.CodeNoRenderedVersion},
-		{"/" + audio.ID + "/hls/video-0/index.m3u8", http.StatusNotFound, calmlens.CodeNoRenderedVersion},
+		{"/" + audio.ID + "/hls/index.m3u8", http.StatusNotFound, calmlens.CodeAssetNoRenderedVersion},
+		{"/" + audio.ID + "/hls/video-0/index.m3u8", http.StatusNotFound, calmlens.CodeAssetNoRenderedVersion},
 	} {
 		req, _ := http.NewRequest("GET", m.options.CDNBaseURL+"/assets/"+m.options.ProjectID+tc.path, nil)
 		res, err := transport{m}.RoundTrip(req)
@@ -720,7 +720,7 @@ func TestMockSafetyHoldWithholdsEveryResourceAndTheTimeline(t *testing.T) {
 		}
 	}
 	// The page size is checked first, then the hold.
-	if _, err = c.Assets.ListTimeline(ctx, calmlens.ListAssetTimelineOptions{AssetID: a.ID, PageSize: 101}); calmlens.CodeOf(err) != calmlens.CodeInvalidRequest {
+	if _, err = c.Assets.ListTimeline(ctx, calmlens.ListAssetTimelineOptions{AssetID: a.ID, PageSize: 101}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
 		t.Fatal(err)
 	}
 	var held *calmlens.Error
@@ -740,7 +740,7 @@ func TestMockEventsFeedRefusesMalformedFiltersAndEnqueuedEventsHaveActors(t *tes
 		t.Helper()
 		_, err := c.Events.List(ctx, options)
 		var apiErr *calmlens.Error
-		if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeInvalidRequest || !reflect.DeepEqual(withoutIssueMessages(apiErr.Details), issue(string(code), path)) {
+		if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeValidationInvalidRequest || !reflect.DeepEqual(withoutIssueMessages(apiErr.Details), issue(string(code), path)) {
 			t.Fatalf("%+v: got %v, want %s at %s", options, err, code, path)
 		}
 	}
@@ -904,7 +904,7 @@ func TestMockDecideValidatesLikeTheAPI(t *testing.T) {
 			}
 			return
 		}
-		if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeInvalidRequest || !reflect.DeepEqual(withoutIssueMessages(apiErr.Details), issue(string(code), path)) {
+		if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeValidationInvalidRequest || !reflect.DeepEqual(withoutIssueMessages(apiErr.Details), issue(string(code), path)) {
 			t.Fatalf("%+v: got %v %v, want %s at %q", options, err, apiErr, code, path)
 		}
 	}
@@ -981,20 +981,20 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 		code                      calmlens.ErrorCode
 		details                   map[string]any
 	}{
-		{"JSON metadata object", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":{"a":1}}`, calmlens.CodeInvalidRequest, issue("validation/invalid-type", "metadata")},
-		{"raw upload metadata item not an object", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":["source"]}`), calmlens.CodeInvalidRequest, issue("validation/invalid-type", "metadata.0")},
-		{"raw upload metadata id not a string", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":[{"id":7,"value":1}]}`), calmlens.CodeInvalidRequest, issue("validation/invalid-type", "metadata.0.id")},
-		{"raw upload metadata without a value", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":[{"id":"source"}]}`), calmlens.CodeInvalidRequest, issue("validation/invalid-value", "metadata.0.value")},
-		{"upload form option the API doesn't know", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","colour":"red"}`), calmlens.CodeInvalidRequest, issue("validation/unknown-field", "colour")},
-		{"upload form with its file first", "POST", assets, "contentType=text%2Fplain", upload("content"), fileFirst, calmlens.CodeInvalidUploadPayload, map[string]any{}},
-		{"raw upload that isn't a form", "POST", assets, "contentType=text%2Fplain", http.Header{"X-Calmlens-Upload": {"content"}, "Content-Type": {"text/plain"}}, "hello", calmlens.CodeUnsupportedContentType, map[string]any{"contentType": "text/plain"}},
+		{"JSON metadata object", "POST", assets, "wait=true", jsonHeader, `{"name":"x","url":"https://example.com","metadata":{"a":1}}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata")},
+		{"raw upload metadata item not an object", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":["source"]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata.0")},
+		{"raw upload metadata id not a string", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":[{"id":7,"value":1}]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata.0.id")},
+		{"raw upload metadata without a value", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":[{"id":"source"}]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "metadata.0.value")},
+		{"upload form option the API doesn't know", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","colour":"red"}`), calmlens.CodeValidationInvalidRequest, issue("validation/unknown-field", "colour")},
+		{"upload form with its file first", "POST", assets, "contentType=text%2Fplain", upload("content"), fileFirst, calmlens.CodeUploadPayloadInvalid, map[string]any{}},
+		{"raw upload that isn't a form", "POST", assets, "contentType=text%2Fplain", http.Header{"X-Calmlens-Upload": {"content"}, "Content-Type": {"text/plain"}}, "hello", calmlens.CodeRequestUnsupportedContentType, map[string]any{"contentType": "text/plain"}},
 		{"upload form with fields in its query", "POST", assets, "contentType=text%2Fplain&tags=d&authorId=u", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadOptionsInQuery, map[string]any{"fields": []any{"tags", "authorId"}}},
 		{"JSON text with fields in its query", "POST", assets, "wait=true&context=" + url.QueryEscape(`{"items":[]}`), jsonHeader, `{"name":"x","content":{"plainText":"hi","type":"text/plain"}}`, calmlens.CodeUploadOptionsInQuery, map[string]any{"fields": []any{"context"}}},
-		{"update metadata object", "PATCH", "/assets/missing", "", jsonHeader, `{"metadata":{"a":1}}`, calmlens.CodeInvalidRequest, issue("validation/invalid-type", "metadata")},
-		{"update null name", "PATCH", "/assets/missing", "", jsonHeader, `{"name":null}`, calmlens.CodeInvalidRequest, issue("validation/invalid-type", "name")},
-		{"raw upload of a refused type", "POST", assets, "contentType=application%2Fzip", upload("content"), form(`{"name":"x"}`), calmlens.CodeUnsupportedUploadType, map[string]any{"mimeType": "application/zip", "source": "calmlens"}},
-		{"first part of a refused type", "POST", assets, "isFinal=true&contentType=application%2Fx-made-up", upload("part"), form(`{"name":"x"}`), calmlens.CodeUnsupportedUploadType, map[string]any{"mimeType": "application/x-made-up", "source": "calmlens"}},
-		{"text of a refused type", "POST", assets, "wait=true", jsonHeader, `{"name":"x","content":{"plainText":"hi","type":"application/x-made-up"}}`, calmlens.CodeUnsupportedUploadType, map[string]any{"mimeType": "application/x-made-up", "source": "calmlens"}},
+		{"update metadata object", "PATCH", "/assets/missing", "", jsonHeader, `{"metadata":{"a":1}}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata")},
+		{"update null name", "PATCH", "/assets/missing", "", jsonHeader, `{"name":null}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "name")},
+		{"raw upload of a refused type", "POST", assets, "contentType=application%2Fzip", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadUnsupportedType, map[string]any{"mimeType": "application/zip", "source": "calmlens"}},
+		{"first part of a refused type", "POST", assets, "isFinal=true&contentType=application%2Fx-made-up", upload("part"), form(`{"name":"x"}`), calmlens.CodeUploadUnsupportedType, map[string]any{"mimeType": "application/x-made-up", "source": "calmlens"}},
+		{"text of a refused type", "POST", assets, "wait=true", jsonHeader, `{"name":"x","content":{"plainText":"hi","type":"application/x-made-up"}}`, calmlens.CodeUploadUnsupportedType, map[string]any{"mimeType": "application/x-made-up", "source": "calmlens"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1230,8 +1230,8 @@ func TestMockDuplicateExternalIDNamesTheAssetThatHasIt(t *testing.T) {
 	refused := func(err error) {
 		t.Helper()
 		var apiErr *calmlens.Error
-		if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeDuplicateExternalID || apiErr.Status != http.StatusConflict || !reflect.DeepEqual(apiErr.Details, calmlens.JSON{"assetId": holder.ID}) {
-			t.Fatalf("got %v, want %s naming %s", err, calmlens.CodeDuplicateExternalID, holder.ID)
+		if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeAssetDuplicateExternalID || apiErr.Status != http.StatusConflict || !reflect.DeepEqual(apiErr.Details, calmlens.JSON{"assetId": holder.ID}) {
+			t.Fatalf("got %v, want %s naming %s", err, calmlens.CodeAssetDuplicateExternalID, holder.ID)
 		}
 	}
 	_, err = text("b", calmlens.Ptr("post-1"))
@@ -1535,7 +1535,7 @@ func TestMockEventsSince(t *testing.T) {
 	if err != nil || len(page.Items) != 0 {
 		t.Fatal(page, err)
 	}
-	if _, err = c.Events.List(ctx, calmlens.ListEventsOptions{Cursor: page.NextCursor, Since: calmlens.Ptr(int64(0))}); calmlens.CodeOf(err) != calmlens.CodeInvalidRequest {
+	if _, err = c.Events.List(ctx, calmlens.ListEventsOptions{Cursor: page.NextCursor, Since: calmlens.Ptr(int64(0))}); calmlens.CodeOf(err) != calmlens.CodeValidationInvalidRequest {
 		t.Fatal(err)
 	}
 }

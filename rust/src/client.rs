@@ -1178,7 +1178,7 @@ impl ServerClient {
         }
         if multipart && content.part_number.is_some_and(|number| number != 1) {
             return Err(Error::new(
-                ErrorCode::UseUploadPart,
+                ErrorCode::UploadUseUploadPart,
                 "Use uploadPart for multipart upload parts after the first part",
             ));
         }
@@ -1325,7 +1325,7 @@ impl ServerClient {
         let part_number = options.part.part_number.unwrap_or(0);
         if part_number < 1 {
             return Err(Error::new(
-                ErrorCode::InvalidUploadPartNumber,
+                ErrorCode::UploadPartInvalidNumber,
                 "Multipart upload part number is invalid.",
             ));
         }
@@ -1500,7 +1500,7 @@ impl ServerClient {
                         .details()
                         .get("expectedPartNumber")
                         .and_then(serde_json::Value::as_u64);
-                    if *error.code() == ErrorCode::InvalidUploadPartNumber {
+                    if *error.code() == ErrorCode::UploadPartInvalidNumber {
                         // The parts before `expected` arrived, but their responses were lost.
                         if let Some(expected) = expected
                             .filter(|expected| *expected > u64::from(number))

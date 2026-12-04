@@ -269,7 +269,7 @@ class MockTests(unittest.TestCase):
                                   processing_options={"retainContent": True}, visibility="public")
         with self.assertRaises(CalmLensAPIError) as raised:
             c.assets.list_timeline(asset_id=asset["id"], cursor="anything")
-        self.assertEqual(raised.exception.code, error_codes.INVALID_CURSOR)
+        self.assertEqual(raised.exception.code, error_codes.CURSOR_INVALID)
         c.database_storage.assets[asset["id"]]["content"]["safetyHold"] = {"placedAt": 1, "reason": "suspected-illegal-content"}
         with self.assertRaises(CalmLensAPIError) as raised:
             c.assets.list_timeline(asset_id=asset["id"])
@@ -515,7 +515,7 @@ class MockTests(unittest.TestCase):
                          ["asset.reported", "asset.review-requested", "asset.reported", "asset.review-completed"])
         with self.assertRaises(CalmLensAPIError) as raised:
             c.assets.request_review(asset_id=asset["id"], reporter_id="  ")
-        self.assertEqual(raised.exception.code, error_codes.INVALID_REQUEST)
+        self.assertEqual(raised.exception.code, error_codes.VALIDATION_INVALID_REQUEST)
 
     def test_events_since_start_from_that_time_and_continue_by_cursor(self):
         clock = [1000]
@@ -529,7 +529,7 @@ class MockTests(unittest.TestCase):
                          [2000, 3000])
         with self.assertRaises(CalmLensBadRequestError) as raised:
             c.events.list(since=0, cursor=page.next_cursor)
-        self.assertEqual(raised.exception.code, error_codes.INVALID_REQUEST)
+        self.assertEqual(raised.exception.code, error_codes.VALIDATION_INVALID_REQUEST)
 
     def test_retrieve_waiting_for_a_decision_waits_out_the_time_for_a_pending_asset(self):
         c = MockCalmLensServerClient(mock_options={"moderate": lambda *_: "pending"})
@@ -545,12 +545,12 @@ class MockTests(unittest.TestCase):
         with self.assertRaises(CalmLensAPIError) as raised:
             c.assets.classify(name="b", content={"plainText": "b", "type": "text/plain"}, external_id="post-1")
         self.assertEqual((raised.exception.code, raised.exception.status, raised.exception.details),
-                         (error_codes.DUPLICATE_EXTERNAL_ID, 409, {"assetId": holder.id}))
+                         (error_codes.ASSET_DUPLICATE_EXTERNAL_ID, 409, {"assetId": holder.id}))
         other = c.assets.classify(name="c", content={"plainText": "c", "type": "text/plain"})
         with self.assertRaises(CalmLensAPIError) as raised:
             c.assets.update(asset_id=other.id, external_id="post-1")
         self.assertEqual((raised.exception.code, raised.exception.details),
-                         (error_codes.DUPLICATE_EXTERNAL_ID, {"assetId": holder.id}))
+                         (error_codes.ASSET_DUPLICATE_EXTERNAL_ID, {"assetId": holder.id}))
 
     def test_filtered_event_pages_follow_their_filters_and_refuse_malformed_ones(self):
         c = self.client
@@ -566,7 +566,7 @@ class MockTests(unittest.TestCase):
                 c.events.list(cursor=cursor, **query)
             self.assertEqual((raised.exception.code,
                               [(issue["path"], issue["code"]) for issue in raised.exception.details["issues"]]),
-                             (error_codes.INVALID_REQUEST, [(path, code)]))
+                             (error_codes.VALIDATION_INVALID_REQUEST, [(path, code)]))
 
     def test_refuses_raw_uploads_of_types_the_api_refuses_and_stores_nothing(self):
         # The client refuses these before sending, so the request goes straight to the mock's transport.
@@ -581,7 +581,7 @@ class MockTests(unittest.TestCase):
                 with self.client.transport(request, 1) as response:
                     self.assertEqual(response.status, 415)
                     body = json.loads(response.read())
-                self.assertEqual(body["code"], error_codes.UNSUPPORTED_UPLOAD_TYPE)
+                self.assertEqual(body["code"], error_codes.UPLOAD_UNSUPPORTED_TYPE)
                 self.assertEqual(body["details"], {"mimeType": mime_type, "source": "calmlens"})
                 self.assertEqual(self.client.database_storage.assets, {})
 
@@ -599,7 +599,7 @@ class MockTests(unittest.TestCase):
              {"Content-Type": "application/json"}, 400, error_codes.UPLOAD_OPTIONS_IN_QUERY, {"fields": ["context"]}),
             (urlencode({"wait": "false", "contentType": "application/pdf", "sizeInBytes": 4}), b"%PDF",
              {"Content-Type": "application/pdf", "X-CalmLens-Upload": "content"},
-             415, error_codes.UNSUPPORTED_CONTENT_TYPE, {"contentType": "application/pdf"}),
+             415, error_codes.REQUEST_UNSUPPORTED_CONTENT_TYPE, {"contentType": "application/pdf"}),
         ]
         for query, data, headers, status, code, details in cases:
             with self.subTest(code=code, query=query):
@@ -632,7 +632,7 @@ class MockTests(unittest.TestCase):
                     self.assertEqual(response.status, 400)
                     answer = json.loads(response.read())
                 self.assertEqual((answer["code"], [(issue["path"], issue["code"]) for issue in answer["details"]["issues"]]),
-                                 (error_codes.INVALID_REQUEST, [(path, code)]))
+                                 (error_codes.VALIDATION_INVALID_REQUEST, [(path, code)]))
 
     def test_errors_have_the_real_status_and_request_id(self):
         with self.assertRaises(CalmLensAPIError) as raised:
@@ -874,7 +874,7 @@ class MockProjectConfigurationTests(unittest.TestCase):
                          (error_codes.UPLOAD_TOO_LARGE, "preset"))
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.receive_preset_upload(preset["id"], b"\x89PNG", name="a.png", content_type="image/png")
-        self.assertEqual(raised.exception.code, error_codes.UNSUPPORTED_UPLOAD_TYPE)
+        self.assertEqual(raised.exception.code, error_codes.UPLOAD_UNSUPPORTED_TYPE)
         queued = self.client.receive_preset_upload(preset["id"], "hi", name="a.txt", wait=False)
         self.assertEqual((queued["type"], queued["uploadPresetId"]), ("plaintext-document", preset["id"]))
         uploaded = [event for event in self.client.events.iter(since=0) if event["type"] == "asset.uploaded"]

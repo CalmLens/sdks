@@ -296,7 +296,7 @@ impl Backend {
             }
             _ => {
                 return Err(fail(
-                    ErrorCode::InvalidValue,
+                    ErrorCode::ValidationInvalidValue,
                     "Send settings with a name, or presetId",
                 ))
             }

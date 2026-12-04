@@ -14,7 +14,7 @@ pub fn fixture(name: &str) -> Value {
 /// Decodes JSON options into a native options type.
 pub fn input<T: DeserializeOwned>(value: Value) -> calmlens::Result<T> {
     serde_json::from_value(value).map_err(|cause| {
-        calmlens::Error::new(calmlens::ErrorCode::InvalidUploadPayload, cause.to_string())
+        calmlens::Error::new(calmlens::ErrorCode::UploadPayloadInvalid, cause.to_string())
             .with_source(cause)
     })
 }

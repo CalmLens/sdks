@@ -51,7 +51,7 @@ MAX_ERROR_BODY_CHARACTERS = 16 * 1024
 
 _RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 _RETRYABLE_CODES = frozenset({error_codes.SDK_TRANSPORT_ERROR, error_codes.SDK_TIMEOUT,
-                              error_codes.IDEMPOTENT_REQUEST_IN_PROGRESS})
+                              error_codes.IDEMPOTENCY_REQUEST_IN_PROGRESS})
 
 
 def _parse_retry_after(value: str | None) -> int | None:

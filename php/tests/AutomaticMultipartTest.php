@@ -156,9 +156,9 @@ final class AutomaticMultipartTest extends TestCase
     {
         $failing = true;
         $client = self::scripted($sent, function (array $request) use (&$failing) {
-            return $failing && ($request['query']['partNumber'] ?? null) === '3' ? self::apiError(ErrorCodes::INTERNAL_ERROR) : null;
+            return $failing && ($request['query']['partNumber'] ?? null) === '3' ? self::apiError(ErrorCodes::SERVER_INTERNAL_ERROR) : null;
         }, replayOnly: $replayOnly);
-        self::assertSame(ErrorCodes::INTERNAL_ERROR, self::errorCode(fn () => $client->assets->create(['name' => $name, 'content' => ['bytes' => $file,
+        self::assertSame(ErrorCodes::SERVER_INTERNAL_ERROR, self::errorCode(fn () => $client->assets->create(['name' => $name, 'content' => ['bytes' => $file,
             'type' => 'application/pdf']], ['idempotencyKey' => $key])));
         $failing = false;
         $sent = [];
@@ -210,7 +210,7 @@ final class AutomaticMultipartTest extends TestCase
             }
             // Part 3's response was lost before: the API asks for part 4.
             return ($request['query']['partNumber'] ?? null) === '3'
-                ? self::apiError(ErrorCodes::INVALID_UPLOAD_PART_NUMBER, ['expectedPartNumber' => 4, 'receivedPartNumber' => 3]) : null;
+                ? self::apiError(ErrorCodes::UPLOAD_PART_INVALID_NUMBER, ['expectedPartNumber' => 4, 'receivedPartNumber' => 3]) : null;
         }, maxRetries: 1);
         $asset = $client->assets->create(['name' => 'report.pdf', 'content' => ['bytes' => $file, 'type' => 'application/pdf']],
             ['idempotencyKey' => 'upload-2']);
