@@ -94,9 +94,9 @@ public final class TestInputs {
   public static final TestInput ADULT_TEXT = one("sexual", "sexual-explicit-language");
   /** No findings, but blocked in DE, age-restricted in GB and limited in FR. */
   public static final TestInput REGIONAL_DELIVERY = new TestInput(List.of(
-      new TestInput.RegionalAction("DE", "block"), new TestInput.RegionalAction("GB", "age-restrict"), new TestInput.RegionalAction("FR", "limit")), null, List.of(), null);
+      new TestInput.RegionalAction("DE", "block"), new TestInput.RegionalAction("GB", "age-restrict"), new TestInput.RegionalAction("FR", "limit")), null, List.of(), null, null);
   /** No findings, but blocked in DE. */
-  public static final TestInput GERMANY = new TestInput(List.of(new TestInput.RegionalAction("DE", "block")), null, List.of(), null);
+  public static final TestInput GERMANY = new TestInput(List.of(new TestInput.RegionalAction("DE", "block")), null, List.of(), null, null);
   /** Documentary harassment abuse alongside a harassment threat. */
   public static final TestInput MIXED = new TestInput(List.of(
       new TestInput.Instance("harassment", List.of("harassment-abuse", "harassment-documentary")),
@@ -118,6 +118,8 @@ public final class TestInputs {
   public static final TestInput GROUP = detected(
       List.of(person(500, 2000, 2800, 8000), person(3600, 2000, 2800, 8000), person(6700, 2000, 2800, 8000)),
       List.of(face(1200, 2500, 1400, 2000, null), face(4300, 2500, 1400, 2000, null), face(7400, 2500, 1400, 2000, null)));
+  /** Allowed, and waiting in the human review queue as a sampled decision. */
+  public static final TestInput PENDING_REVIEW = new TestInput(List.of()).withReview(new TestInput.Review(TestInput.ReviewReason.SAMPLED));
 
   /**
    * The signals {@link #testInputForSignal(String, Kind)} accepts: {@code clean} ({@link #CLEAN}),
@@ -359,6 +361,7 @@ public final class TestInputs {
         if (!in(REGIONAL_ACTIONS, action.action())) throw invalid("Regional action must be one of " + String.join(", ", REGIONAL_ACTIONS));
       }
     }
+    if (input.review() != null && input.review().reason() == null) throw invalid("A review needs a reason: sampled or uncertain");
     TestInput.Detections detections = input.detections();
     if (detections != null) {
       for (TestInput.Person person : entries(detections.people())) {
@@ -421,6 +424,8 @@ public final class TestInputs {
       if (detections.links() != null) parts.add("\"links\":" + (detections.links() == TestInput.Links.FOUND ? "true" : "\"unavailable\""));
       json.append(String.join(",", parts)).append('}');
     }
+    if (input.review() != null)
+      json.append(",\"review\":{\"reason\":\"").append(input.review().reason().name().toLowerCase(java.util.Locale.ROOT)).append("\"}");
     return json.append('}').toString();
   }
 

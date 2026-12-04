@@ -360,6 +360,18 @@ func TestTestDetectionsRejectUnsupportedValues(t *testing.T) {
 	}
 }
 
+// A review reason only Go's string type can hold: the reported reason and others aren't routed ones.
+func TestTestInputReviewRefusesOtherReasons(t *testing.T) {
+	for _, reason := range []TestReviewReason{"reported", "", "Sampled"} {
+		input := TestInput{Instances: []TestInstance{}, Review: &TestReview{Reason: reason}}
+		_, err := GenerateTestTextCode(input, "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d")
+		var sdkError *calmlens.Error
+		if !errors.As(err, &sdkError) || sdkError.Code != calmlens.CodeSDKInvalidArgument {
+			t.Errorf("reason %q: error = %v, want %s", reason, err, calmlens.CodeSDKInvalidArgument)
+		}
+	}
+}
+
 func TestTestDetectionsNilListsAreSentEmpty(t *testing.T) {
 	const key = "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d"
 	empty, err := GenerateTestTextCode(TestInputPresets().NoFace, key)

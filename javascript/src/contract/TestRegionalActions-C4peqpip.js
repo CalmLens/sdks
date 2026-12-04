@@ -1061,6 +1061,14 @@ function isInputQualifier(qualifier) {
 	return MODERATION_QUALIFIER_INFO[qualifier].fromInput === true;
 }
 const getModerationQualifiers = (category) => MODERATION_QUALIFIERS_BY_CATEGORY[category] ?? [];
+// packages/shared/src/TestInputReview.ts
+/** The reasons a test input can give for joining the review queue, as routed reviews have. */
+const TEST_INPUT_REVIEW_REASONS = ["sampled", "uncertain"];
+/**
+* Puts the asset in the human review queue with `reason`, whatever its decision (a clean or
+* allowed one too), exactly as the random sample or uncertainty routing would.
+*/
+const TEST_INPUT_REVIEW_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({ reason: z.enum(TEST_INPUT_REVIEW_REASONS) }).strict());
 // packages/shared/src/TestRegionalActions.ts
 /** Authenticated test inputs can add regional delivery restrictions without inventing evidence. */
 const TEST_REGIONAL_ACTIONS_SCHEMA = /* @__PURE__ */ lazySchema(() => z.array(z.object({
@@ -1071,4 +1079,4 @@ const TEST_REGIONAL_ACTIONS_SCHEMA = /* @__PURE__ */ lazySchema(() => z.array(z.
 		"block"
 	])
 }).strict()).max(7).refine((entries) => new Set(entries.map((entry) => entry.region)).size === entries.length, "Choose each region once"));
-export { msg as a, isInputQualifier as i, MODERATION_QUALIFIERS as n, getModerationQualifiers as r, TEST_REGIONAL_ACTIONS_SCHEMA as t };
+export { isInputQualifier as a, getModerationQualifiers as i, TEST_INPUT_REVIEW_SCHEMA as n, msg as o, MODERATION_QUALIFIERS as r, TEST_REGIONAL_ACTIONS_SCHEMA as t };

@@ -36,6 +36,10 @@ use CalmLens\SdkErrorCodes;
  * `https://example.com/calmlens-test/text`, or `'unavailable'` to report link detection as not
  * evaluated.
  *
+ * `review` (`['reason' => 'sampled']` or `'uncertain'`) puts the asset in the human review queue
+ * with that reason whatever its decision, an allowed one too, as the random sample or uncertainty
+ * routing would.
+ *
  * @phpstan-type TestInstance array{category: string, score?: int|float, action?: string, qualifiers?: list<string>, uncertain?: true}
  * @phpstan-type TestRegionalAction array{region: string, action: string}
  * @phpstan-type TestDetectionBox array{int, int, int, int}
@@ -43,7 +47,8 @@ use CalmLens\SdkErrorCodes;
  * @phpstan-type TestFaceAge 'adult'|'minor'|array{low: int, high: int}
  * @phpstan-type TestDetectedFace array{box: TestDetectionBox, confidence?: int, age?: TestFaceAge}
  * @phpstan-type TestDetections array{people?: list<TestDetectedPerson>|'unavailable', faces?: list<TestDetectedFace>|'unavailable', links?: true|'unavailable'}
- * @phpstan-type TestInput array{regionalActions?: list<TestRegionalAction>, unassessedCategories?: list<string>, instances: list<TestInstance>, detections?: TestDetections}
+ * @phpstan-type TestReview array{reason: 'sampled'|'uncertain'}
+ * @phpstan-type TestInput array{regionalActions?: list<TestRegionalAction>, unassessedCategories?: list<string>, instances: list<TestInstance>, detections?: TestDetections, review?: TestReview}
  */
 final class TestInputs
 {
@@ -53,7 +58,8 @@ final class TestInputs
      * and text, regional delivery, content blocked only in Germany, mixed instances in one
      * category, person and face detections: one person with one face (`oneFace`), nobody
      * (`noFace`), one face estimated as an adult (`adultFace`) or a minor (`minorFace`), and three
-     * people side by side (`group`), and an image holding the known test links (`link`).
+     * people side by side (`group`), an image holding the known test links (`link`), and an
+     * allowed input waiting in the human review queue as a sampled decision (`pendingReview`).
      *
      * @var array<string, TestInput>
      */
@@ -86,6 +92,7 @@ final class TestInputs
             'people' => [['box' => [500, 2000, 2800, 8000]], ['box' => [3600, 2000, 2800, 8000]], ['box' => [6700, 2000, 2800, 8000]]],
             'faces' => [['box' => [1200, 2500, 1400, 2000]], ['box' => [4300, 2500, 1400, 2000]], ['box' => [7400, 2500, 1400, 2000]]],
         ]],
+        'pendingReview' => ['instances' => [], 'review' => ['reason' => 'sampled']],
     ];
 
     /**
@@ -333,7 +340,7 @@ final class TestInputs
      */
     private static function validate(mixed $scenario): array
     {
-        $fields = self::fields($scenario, 'The test scenario', ['instances'], ['regionalActions', 'unassessedCategories', 'detections']);
+        $fields = self::fields($scenario, 'The test scenario', ['instances'], ['regionalActions', 'unassessedCategories', 'detections', 'review']);
         $result = [];
         if (array_key_exists('regionalActions', $fields)) {
             $result['regionalActions'] = [];
@@ -401,6 +408,13 @@ final class TestInputs
         $result['instances'] = $instances;
         if (array_key_exists('detections', $fields)) {
             $result['detections'] = self::detections($fields['detections']);
+        }
+        if (array_key_exists('review', $fields)) {
+            $review = self::fields($fields['review'], 'review', ['reason']);
+            if (!in_array($review['reason'], ['sampled', 'uncertain'], true)) {
+                throw self::invalid("review.reason must be 'sampled' or 'uncertain'");
+            }
+            $result['review'] = ['reason' => $review['reason']];
         }
         return $result;
     }

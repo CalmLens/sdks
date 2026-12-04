@@ -36,8 +36,8 @@ pub use inputs::{
     generate_compact_test_code, generate_media_test_code, generate_test_text_code,
     paint_test_image, test_input_for_signal, TestAgeRange, TestDetectionList, TestDetections,
     TestFace, TestFaceAge, TestImage, TestInput, TestInputInstance, TestInputKind, TestInputPreset,
-    TestLink, TestLinkSet, TestLinks, TestPerson, TestRegionalAction, TestScenario,
-    MEDIA_TEST_SIGNALS, TEST_INPUT_SIGNALS, TEST_LINKS,
+    TestLink, TestLinkSet, TestLinks, TestPerson, TestRegionalAction, TestReview, TestReviewReason,
+    TestScenario, MEDIA_TEST_SIGNALS, TEST_INPUT_SIGNALS, TEST_LINKS,
 };
 pub use memory::{
     create_mock_api_key, MockApiKeyGrant, MockFailure, MockFailureOptions, MockOptions,

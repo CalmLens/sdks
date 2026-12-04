@@ -80,7 +80,7 @@ module CalmLens
 
       # Checks a scenario and returns it with camelCase String keys in canonical order.
       def validate(input)
-        input = fields(input, 'scenario', %w[regionalActions unassessedCategories instances detections], %w[instances])
+        input = fields(input, 'scenario', %w[regionalActions unassessedCategories instances detections review], %w[instances])
         instances = array(input['instances'], 'instances', 128).map { |instance| check_instance(instance) }
         with_action = instances.count { |instance| instance.key?('action') }
         check([0, instances.size].include?(with_action), 'Set an action for every instance or omit all actions')
@@ -104,7 +104,7 @@ module CalmLens
           checked['unassessedCategories'] = unassessed
         end
         checked['instances'] = instances
-        checked['detections'] = Detections.validate(input['detections']) if input.key?('detections')
+        { 'detections' => Detections, 'review' => Review }.each { |key, part| checked[key] = part.validate(input[key]) if input.key?(key) }
         checked
       end
 
@@ -158,6 +158,21 @@ module CalmLens
       def check(condition, message) = condition || raise(Internal.invalid(message))
     end
 
-    private_constant :Scenario, :ScenarioQualifiers
+    # Checks a test scenario's `review`: the human review the asset joins the queue for, whatever
+    # its decision.
+    # @api private
+    module Review
+      REASONS = %w[sampled uncertain].freeze
+
+      module_function
+
+      def validate(value)
+        value = Scenario.fields(value, 'review', %w[reason], %w[reason])
+        Scenario.check(REASONS.include?(value['reason']), "Review reason must be one of #{REASONS.join(', ')}")
+        { 'reason' => value['reason'] }
+      end
+    end
+
+    private_constant :Scenario, :ScenarioQualifiers, :Review
   end
 end

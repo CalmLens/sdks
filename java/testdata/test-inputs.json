@@ -114,6 +114,12 @@
         "links": true
       }
     },
+    "pendingReview": {
+      "instances": [],
+      "review": {
+        "reason": "sampled"
+      }
+    },
     "adultFace": {
       "instances": [],
       "detections": {
@@ -1509,6 +1515,17 @@
       "code": "<!calmlens-test d1a974938c232da65815fd03a14ad860 eyJpbnN0YW5jZXMiOltdLCJkZXRlY3Rpb25zIjp7ImxpbmtzIjp0cnVlfX0>"
     },
     {
+      "name": "preset pendingReview",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [],
+        "review": {
+          "reason": "sampled"
+        }
+      },
+      "code": "<!calmlens-test 889f3aa1430394d7a547cb4b8f4fc99f eyJpbnN0YW5jZXMiOltdLCJyZXZpZXciOnsicmVhc29uIjoic2FtcGxlZCJ9fQ>"
+    },
+    {
       "name": "preset adultFace",
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
       "input": {
@@ -1940,6 +1957,43 @@
         "instances": []
       },
       "code": "<!calmlens-test e27f44f1c31a343add729dd69c036176 eyJpbnN0YW5jZXMiOltdLCJkZXRlY3Rpb25zIjp7InBlb3BsZSI6W3siYm94IjpbMCwwLDUwMDAsNTAwMF19XSwibGlua3MiOnRydWV9fQ>"
+    },
+    {
+      "name": "reviewUncertain",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [],
+        "review": {
+          "reason": "uncertain"
+        }
+      },
+      "code": "<!calmlens-test 55dae5075bd2cee135ff8c0c460a7116 eyJpbnN0YW5jZXMiOltdLCJyZXZpZXciOnsicmVhc29uIjoidW5jZXJ0YWluIn19>"
+    },
+    {
+      "name": "reviewKeyOrder",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "review": {
+          "reason": "sampled"
+        },
+        "detections": {
+          "links": true
+        },
+        "instances": [
+          {
+            "category": "harassment",
+            "qualifiers": [],
+            "uncertain": true
+          }
+        ],
+        "regionalActions": [
+          {
+            "region": "DE",
+            "action": "limit"
+          }
+        ]
+      },
+      "code": "<!calmlens-test 23fab270fb6ed22705469750fda2d2b6 eyJyZWdpb25hbEFjdGlvbnMiOlt7InJlZ2lvbiI6IkRFIiwiYWN0aW9uIjoibGltaXQifV0sImluc3RhbmNlcyI6W3siY2F0ZWdvcnkiOiJoYXJhc3NtZW50IiwicXVhbGlmaWVycyI6W10sInVuY2VydGFpbiI6dHJ1ZX1dLCJkZXRlY3Rpb25zIjp7ImxpbmtzIjp0cnVlfSwicmV2aWV3Ijp7InJlYXNvbiI6InNhbXBsZWQifX0>"
     },
     {
       "name": "largest",
@@ -3507,6 +3561,21 @@
       "rgbaSha256": "cda1147f62df9c2917d4db649c9d21e57963d5b2ef5332d5acd4303b4a91c7a8"
     },
     {
+      "name": "preset pendingReview",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [],
+        "review": {
+          "reason": "sampled"
+        }
+      },
+      "width": 506,
+      "height": 506,
+      "cells": 23,
+      "levels": "rrrrrrrrrrrrrrrrrrrrrrrr102120332202302131022rr301311013213101103231rr133021333332020000133rr112102032310033001200rr212302103333011013032rr000112233031033201120rr211200233012313000232rr011132123033231031123rr033121011302333300331rr312232311323311100020rr023203111021220230312rr023221222211113333303rr003223013211211220023rr011010112320222033110rr210122313220213331300rr020003203202031231223rr122112003301200130203rr203222033232021220222rr031221213200212333000rr001120213110330221032rr210303012102130331310rrrrrrrrrrrrrrrrrrrrrrrr",
+      "rgbaSha256": "59d82e22c3393e0bd2a979cc7d6ad5964f224b10bacb4683e2ea5a64ebeb2968"
+    },
+    {
       "name": "preset adultFace",
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
       "input": {
@@ -3998,6 +4067,51 @@
       "cells": 25,
       "levels": "rrrrrrrrrrrrrrrrrrrrrrrrrr10213332313113212321320rr10110121002013313232332rr30222003230102031121200rr30331003300120021230210rr33330110130320001122330rr31033201120211200233012rr31311323201110210303213rr10101111220201002032233rr11111221322210103323002rr13031222010033120132232rr12223002302102031233121rr11002122222003222231131rr03203303012322111320212rr23222010130301222323200rr00103130121300321101311rr33122111013232311313023rr23021121213303323100133rr00033112330231212211213rr00221321311321013323032rr03101020001200031132002rr22001110121210300330102rr23103312302122003223102rr10112213221111112303120rrrrrrrrrrrrrrrrrrrrrrrrrr",
       "rgbaSha256": "b2fafbec8746fe658bc552a408190d8f46a996e85edf3686dbe28864cf65e392"
+    },
+    {
+      "name": "reviewUncertain",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "instances": [],
+        "review": {
+          "reason": "uncertain"
+        }
+      },
+      "width": 506,
+      "height": 506,
+      "cells": 23,
+      "levels": "rrrrrrrrrrrrrrrrrrrrrrrr102121100323203010201rr012302032202032122100rr130211232122102031032rr020201003310033001200rr212302103333011013032rr000112233031033201120rr211200233012313000232rr011132123033231031123rr033121011302333300331rr312232311323311100020rr023203110321000213303rr122011323210003013201rr111012002131211220023rr011010112320222033110rr210122313220213331201rr012100111230203200101rr331032121322133311313rr301223200023022230031rr033310122301233311331rr333201010011200303222rr321030030031030001020rrrrrrrrrrrrrrrrrrrrrrrr",
+      "rgbaSha256": "e5d944463429c4f4b2c9853a4812cc7b52adfbcef6bc5fc4354f6c4f2af4b977"
+    },
+    {
+      "name": "reviewKeyOrder",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "input": {
+        "review": {
+          "reason": "sampled"
+        },
+        "detections": {
+          "links": true
+        },
+        "instances": [
+          {
+            "category": "harassment",
+            "qualifiers": [],
+            "uncertain": true
+          }
+        ],
+        "regionalActions": [
+          {
+            "region": "DE",
+            "action": "limit"
+          }
+        ]
+      },
+      "width": 462,
+      "height": 462,
+      "cells": 33,
+      "levels": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1021112111302330013202000320000rr0211232320213302022133330120330rr1013222303310033001332211103003rr2120133130320031113310000323032rr2222100333330330210032021232202rr0132031120131121020020323321310rr2102203222120030231000211132031rr0132121030130112320121031021203rr2221013313102031110333131032122rr1203300032312021131212231111121rr3103013011013013123031123030030rr0320311222111103230001331212223rr1133201312102112331312022102023rr2300100101221203011313221012303rr0232100021321203303111231210322rr1220231300300201313302312313001rr0320031032211002330200123123230rr0112133010223300033120313201202rr3031100121120322320101221300221rr3122321111133100333312023021021rr2031120221030010021020010321321rr1013112333003002132330112303122rr1311122321123331212302133221210rr3233111113203332120012033120031rr1303233111233313122120203322111rr2213302223131232012032033131233rr0100232313320021102123303312301rr1312003213120033101003112310021rr2030010300121023211220010303121rr2231030020002330302233032310230rr3002230020023023101003112201310rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+      "rgbaSha256": "59672a7b7a2376d40208fa889633caeb7d4eb8bd6403e1617186262b5dd0e90c"
     },
     {
       "name": "detections",
@@ -8373,6 +8487,73 @@
         "detections": {
           "links": "found"
         }
+      },
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "kind": "text",
+      "typed": false
+    },
+    {
+      "name": "reported review reason",
+      "input": {
+        "instances": [],
+        "review": {
+          "reason": "reported"
+        }
+      },
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "kind": "text",
+      "typed": false
+    },
+    {
+      "name": "unknown review reason",
+      "input": {
+        "instances": [],
+        "review": {
+          "reason": "random"
+        }
+      },
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "kind": "text",
+      "typed": false
+    },
+    {
+      "name": "review without a reason",
+      "input": {
+        "instances": [],
+        "review": {}
+      },
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "kind": "text",
+      "typed": false
+    },
+    {
+      "name": "unknown review field",
+      "input": {
+        "instances": [],
+        "review": {
+          "reason": "sampled",
+          "note": "x"
+        }
+      },
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "kind": "text",
+      "typed": false
+    },
+    {
+      "name": "review as text",
+      "input": {
+        "instances": [],
+        "review": "sampled"
+      },
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "kind": "text",
+      "typed": false
+    },
+    {
+      "name": "null review",
+      "input": {
+        "instances": [],
+        "review": null
       },
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
       "kind": "text",

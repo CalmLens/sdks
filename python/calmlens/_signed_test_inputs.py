@@ -94,17 +94,28 @@ class SignedTestDetections(TypedDict, total=False):
     links: Literal[True, "unavailable"]
 
 
+#: Why a test input's asset joins the human review queue, as a routed review's reason.
+SignedTestReviewReason = Literal["sampled", "uncertain"]
+
+
+class SignedTestReview(TypedDict):
+    """Puts the asset in the human review queue with ``reason``, whatever its decision (an allowed
+    one too), as the random sample or uncertainty routing would."""
+    reason: SignedTestReviewReason
+
+
 class _SignedTestInputRequired(TypedDict):
     instances: list[SignedTestInstance]
 
 
 class SignedTestInput(_SignedTestInputRequired, total=False):
     """A test scenario: up to 128 instances, the categories CalmLens reports as not assessed
-    (none may have instances), up to one action per region, and the person and face detections
-    to report."""
+    (none may have instances), up to one action per region, the person and face detections
+    to report, and the human review the asset joins the queue for."""
     regionalActions: list[SignedTestRegionalAction]
     unassessedCategories: list[ClassificationCategory]
     detections: SignedTestDetections
+    review: SignedTestReview
 
 
 @dataclass(frozen=True)
@@ -120,6 +131,7 @@ class PaintedTestImage:
 _ACTIONS = ("limit", "age-restrict", "block")
 _REGIONS = ("DE", "AT", "FR", "GB", "EU", "AU", "BR")
 _REGIONAL_ACTIONS = ("limit", "age-restrict", "block")
+_REVIEW_REASONS = ("sampled", "uncertain")
 _KEY = re.compile(r"[a-f0-9]{32}")
 _HEX_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
               "alpha", "bravo", "charlie", "delta", "echo", "foxtrot")
@@ -127,8 +139,9 @@ _HEX_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "ei
 #: Ready-made scenarios: a clean input, ``limited`` (insults at a person, which the built-in
 #: General and Learning and support policies limit and Kids and Teen-safe block), adult images
 #: and text, regional delivery, an explicit block in Germany, mixed instances in one category,
-#: and person and face detections: one person and face, nobody, an adult face, a minor's face
-#: and a group of three.
+#: person and face detections (one person and face, nobody, an adult face, a minor's face and a
+#: group of three), the known links, and ``pending_review`` (allowed, and waiting in the human
+#: review queue as a sampled decision).
 TEST_INPUT_PRESETS: dict[str, SignedTestInput] = {
     "clean": {"instances": []},
     "limited": {"instances": [{"category": "harassment", "qualifiers": ["harassment-abuse"]}]},
@@ -152,6 +165,7 @@ TEST_INPUT_PRESETS: dict[str, SignedTestInput] = {
         "people": [{"box": [left, 2000, 2800, 8000]} for left in (500, 3600, 6700)],
         "faces": [{"box": [left, 2500, 1400, 2000]} for left in (1200, 4300, 7400)]}},
     "link": {"instances": [], "detections": {"links": True}},
+    "pending_review": {"instances": [], "review": {"reason": "sampled"}},
 }
 
 #: The links a test image that declares ``links`` holds: one in a QR code and one in its text, each
@@ -458,7 +472,7 @@ def _fields(value: object, name: str, required: tuple[str, ...], optional: tuple
 def _validate(scenario: object) -> dict[str, Any]:
     """Checks a scenario like the API and copies it in canonical key order."""
     fields = _fields(scenario, "The test scenario", ("instances",),
-                     ("regionalActions", "unassessedCategories", "detections"))
+                     ("regionalActions", "unassessedCategories", "detections", "review"))
     result: dict[str, Any] = {}
     if "regionalActions" in fields:
         regional = []
@@ -509,6 +523,11 @@ def _validate(scenario: object) -> dict[str, Any]:
     result["instances"] = instances
     if "detections" in fields:
         result["detections"] = _validate_detections(fields["detections"])
+    if "review" in fields:
+        review = _fields(fields["review"], "review", ("reason",), ())
+        if review["reason"] not in _REVIEW_REASONS:
+            raise _invalid(f"review.reason must be one of {', '.join(_REVIEW_REASONS)}")
+        result["review"] = {"reason": review["reason"]}
     return result
 
 

@@ -51,6 +51,7 @@ from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_I
                                   SignedTestDetectedPerson, SignedTestDetections, SignedTestFaceAge,
                                   SignedTestFaceAgePreset, SignedTestFaceAgeRange, SignedTestInput, SignedTestInstance,
                                   SignedTestRegion, SignedTestRegionalAction, SignedTestRegionalActionName,
+                                  SignedTestReview, SignedTestReviewReason,
                                   generate_media_test_code, generate_test_text_code, paint_test_image,
                                   signal_test_input, allowed_test_input_qualifiers, generate_compact_test_code,
                                   COMPACT_TEST_CODE_ALIASES, COMPACT_TEST_CODE_LENGTH, TEST_LINKS)
@@ -65,6 +66,7 @@ __all__ = ["MockCalmLensServerClient", "MOCK_PROJECT_ID", "MockRequest", "MockOp
            "mock_decision", "sign_upload_token", "sign_asset_url",
            "ClassificationTestSignal", "TestInputSignal", "SignedTestInput", "SignedTestInstance", "SignedTestAction",
            "SignedTestRegionalAction", "SignedTestRegion", "SignedTestRegionalActionName",
+           "SignedTestReview", "SignedTestReviewReason",
            "SignedTestDetections", "SignedTestDetectedPerson", "SignedTestDetectedFace", "SignedTestFaceAge",
            "SignedTestFaceAgePreset", "SignedTestFaceAgeRange", "TEST_INPUT_PRESETS",
            "TEST_INPUT_QUALIFIER_ERRORS", "allowed_test_input_qualifiers",

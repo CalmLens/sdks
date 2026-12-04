@@ -657,9 +657,11 @@ module CalmLens
     # report link detection as not evaluated.
     type test_detections = { ?"people" => Array[test_person] | "unavailable", ?"faces" => Array[test_face] | "unavailable",
                              ?"links" => true | "unavailable" }
+    # The human review a test asset joins the queue for, whatever its decision.
+    type test_review = { "reason" => "sampled" | "uncertain" }
     # A scenario with String keys; Symbol and snake_case keys are accepted as a plain Hash.
     type scenario = { ?"regionalActions" => Array[regional_action], ?"unassessedCategories" => Array[classification_category],
-                      "instances" => Array[test_instance], ?"detections" => test_detections }
+                      "instances" => Array[test_instance], ?"detections" => test_detections, ?"review" => test_review }
     type signal = "clean" | classification_category | "sexual.involving-minors" | "harassment.insult" | "sexual.adult"
                 | "hate.regional-symbol" | "violence.graphic"
     type media_signal = classification_category | "violence.graphic"

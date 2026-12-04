@@ -16,8 +16,8 @@ use std::fmt;
 use std::marker::PhantomData;
 
 /// A test scenario: the qualifying instances CalmLens reports for the input, optionally with
-/// regional delivery actions, categories it reports as not assessed and person and face
-/// detection results.
+/// regional delivery actions, categories it reports as not assessed, person and face
+/// detection results and a human review.
 ///
 /// An absent list (`None`) is left out of the signed payload; an empty one is written as `[]`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -35,6 +35,36 @@ pub struct TestInput {
     /// Person and face detection results for an input whose upload turns those features on.
     #[serde(default, deserialize_with = "present_object")]
     pub detections: Option<TestDetections>,
+    /// The human review the asset joins the queue for, whatever its decision.
+    #[serde(default, deserialize_with = "present_object")]
+    pub review: Option<TestReview>,
+}
+
+/// Puts a test asset in the human review queue with `reason` whatever its decision, an allowed
+/// one too, as the random sample or uncertainty routing would.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestReview {
+    /// Why the asset joins the queue.
+    pub reason: TestReviewReason,
+}
+
+/// Why a test asset joins the human review queue, as a routed review's reason.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TestReviewReason {
+    /// As the random sample would.
+    Sampled,
+    /// As an uncertain decision would.
+    Uncertain,
+}
+impl TestReviewReason {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Sampled => "sampled",
+            Self::Uncertain => "uncertain",
+        }
+    }
 }
 
 /// Person and face detection results in a [`TestInput`]. A list left out (`None`) reports no
@@ -410,10 +440,12 @@ pub enum TestInputPreset {
     Group,
     /// No instances, and the image declares the QR code and text links in [`TEST_LINKS`].
     Link,
+    /// No instances: allowed, and waiting in the human review queue as a sampled decision.
+    PendingReview,
 }
 impl TestInputPreset {
     /// Every preset.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Clean,
         Self::Limited,
         Self::AdultImage,
@@ -427,6 +459,7 @@ impl TestInputPreset {
         Self::MinorFace,
         Self::Group,
         Self::Link,
+        Self::PendingReview,
     ];
     /// The preset's scenario.
     pub fn input(self) -> TestInput {
@@ -440,7 +473,8 @@ impl TestInputPreset {
             | Self::AdultFace
             | Self::MinorFace
             | Self::Group
-            | Self::Link => vec![],
+            | Self::Link
+            | Self::PendingReview => vec![],
             Self::Limited => vec![one("harassment", &["harassment-abuse"])],
             Self::AdultImage => vec![one("sexual", &["sexual-pornographic-media"])],
             Self::AdultText => vec![one("sexual", &["sexual-explicit-language"])],
@@ -471,6 +505,9 @@ impl TestInputPreset {
             unassessed_categories: None,
             instances,
             detections: self.detections(),
+            review: (self == Self::PendingReview).then_some(TestReview {
+                reason: TestReviewReason::Sampled,
+            }),
         }
     }
 
@@ -976,6 +1013,12 @@ fn canonical_json(input: &TestInput) -> String {
     fields.push(format!(r#""instances":[{}]"#, instances.join(",")));
     if let Some(detections) = &input.detections {
         fields.push(format!(r#""detections":{}"#, detections_json(detections)));
+    }
+    if let Some(review) = input.review {
+        fields.push(format!(
+            r#""review":{{"reason":"{}"}}"#,
+            review.reason.as_str()
+        ));
     }
     format!("{{{}}}", fields.join(","))
 }

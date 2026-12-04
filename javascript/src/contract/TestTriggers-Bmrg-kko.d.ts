@@ -6,10 +6,10 @@ interface RgbaImage {
   rgba: Uint8Array | Uint8ClampedArray;
 }
 type ClassificationTestSignal = ClassificationCategory | "sexual.involving-minors" | "violence.graphic" | "harassment.insult" | "sexual.adult" | "hate.regional-symbol";
-/** A project's test input key: 32 hexadecimal characters only its members can see. */
-declare const TEST_INPUT_KEY_PATTERN: RegExp;
 /** A signal a text code or test image can stand for: a classification signal, or clean content. */
 type TestInputSignal = "clean" | ClassificationTestSignal;
+/** A project's test input key: 32 hexadecimal characters only its members can see. */
+declare const TEST_INPUT_KEY_PATTERN: RegExp;
 /** Category shortcuts are presets in the same instance-based format; `clean` is the clean preset. */
 declare function testInputForSignal(signal: TestInputSignal, kind?: "image" | "text"): TestInput;
 declare const getImageTestCategories: () => ClassificationTestSignal[];
@@ -131,6 +131,12 @@ declare const TEST_INPUT_SCHEMA: z.ZodObject<{
     }, z.core.$strict>>, z.ZodLiteral<"unavailable">]>>;
     links: z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<true>, z.ZodLiteral<"unavailable">]>>;
   }, z.core.$strict>>;
+  review: z.ZodOptional<z.ZodObject<{
+    reason: z.ZodEnum<{
+      sampled: "sampled";
+      uncertain: "uncertain";
+    }>;
+  }, z.core.$strict>>;
 }, z.core.$strict>;
 type TestInput = z.infer<typeof TEST_INPUT_SCHEMA>;
 /** A test input as given, before its defaults (an instance's empty `qualifiers`) are filled in. */
@@ -208,6 +214,12 @@ declare const TEST_INPUT_PRESETS: {
     instances: never[];
     detections: {
       links: true;
+    };
+  };
+  pendingReview: {
+    instances: never[];
+    review: {
+      reason: "sampled";
     };
   };
   adultFace: {
@@ -331,5 +343,8 @@ declare function detectTestImage(image: RgbaImage, key: string,
     }[] | undefined;
     links?: "unavailable" | true | undefined;
   } | undefined;
+  review?: {
+    reason: "sampled" | "uncertain";
+  } | undefined;
 } | undefined>;
-export { getImageTestCategories as _, TEST_DETECTION_BOX_MAX as a, testInputForSignal as b, TEST_INPUT_KEY_PATTERN as c, TestDetections as d, TestInput as f, generateTestTextCode as g, generateCompactTestCode as h, TEST_DETECTIONS_MAX as i, TEST_INPUT_PRESETS as l, detectTestTrigger as m, ClassificationTestSignal as n, TEST_FACE_AGE_MAX as o, detectTestImage as p, CompactTestSignal as r, TEST_FACE_AGE_PRESETS as s, COMPACT_TEST_SIGNALS as t, TEST_INPUT_QUALIFIER_ERRORS as u, getTestInputQualifiers as v, paintTestImage as y, TestInputSignal as x };
+export { generateTestTextCode as _, TEST_DETECTION_BOX_MAX as a, paintTestImage as b, TEST_INPUT_KEY_PATTERN as c, TestDetections as d, TestInput as f, generateCompactTestCode as g, detectTestTrigger as h, TEST_DETECTIONS_MAX as i, TEST_INPUT_PRESETS as l, detectTestImage as m, ClassificationTestSignal as n, TEST_FACE_AGE_MAX as o, TestInputSignal as p, CompactTestSignal as r, TEST_FACE_AGE_PRESETS as s, COMPACT_TEST_SIGNALS as t, TEST_INPUT_QUALIFIER_ERRORS as u, getImageTestCategories as v, testInputForSignal as x, getTestInputQualifiers as y };

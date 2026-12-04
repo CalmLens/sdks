@@ -68,6 +68,8 @@ class TestInputsTest {
         json.getAsJsonArray().forEach(item -> entries.add(context.deserialize(item, entry)));
         return TestInput.DetectionList.of(entries);
       })
+      .registerTypeAdapter(TestInput.ReviewReason.class, (JsonDeserializer<TestInput.ReviewReason>) (json, type, context) ->
+          TestInput.ReviewReason.valueOf(json.getAsString().toUpperCase(java.util.Locale.ROOT)))
       .registerTypeAdapter(TestInput.Links.class, (JsonDeserializer<TestInput.Links>) (json, type, context) -> {
         if (json.getAsJsonPrimitive().isBoolean() && json.getAsBoolean()) return TestInput.Links.FOUND;
         if (json.getAsString().equals("unavailable")) return TestInput.Links.UNAVAILABLE;
@@ -327,7 +329,7 @@ class TestInputsTest {
         new Mistake("harassment", List.of("sexual-text"), "unknown-qualifier"),
         new Mistake("sexual", List.of("sexual-text"), "input-type-qualifier"),
         new Mistake("harassment", List.of("harassment-abuse", "harassment-abuse"), "repeated-qualifier"))) {
-      TestInput input = new TestInput(null, null, List.of(new TestInput.Instance(m.category(), null, null, m.qualifiers())), null);
+      TestInput input = new TestInput(null, null, List.of(new TestInput.Instance(m.category(), null, null, m.qualifiers())), null, null);
       CalmLensException error = assertThrows(CalmLensException.class, () -> TestInputs.generateTestTextCode(input, "0123456789abcdef0123456789abcdef"));
       assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, error.getCode(), m.toString());
       Map<String, Object> expected = new LinkedHashMap<>();

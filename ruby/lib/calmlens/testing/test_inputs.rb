@@ -29,7 +29,9 @@ module CalmLens
   # Integer `confidence` from 0 to 100; a face may also have an `age`, `'adult'`, `'minor'` or
   # `{ 'low' => 30, 'high' => 40 }` (Integers from 0 to 120). `links` (optional) is `true` for a test
   # image whose QR scan and text recognition find the test links ({TEST_LINKS}), or `'unavailable'`
-  # to report link detection as not evaluated. Values are Strings, Numerics and `true`. An
+  # to report link detection as not evaluated. `review` (optional), `{ 'reason' => 'sampled' }` or
+  # `'uncertain'`, puts the asset in the human review queue with that reason whatever its decision,
+  # an allowed one too. Values are Strings, Numerics and `true`. An
   # absent list is left out of the signed scenario; an empty one is sent as `[]`. Anything else
   # raises `sdk/invalid-argument`.
   #
@@ -68,7 +70,8 @@ module CalmLens
     # built-in General and Learning and support policies limit and Kids and Teen-safe block), adult
     # images and text, regional delivery, delivery blocked in Germany, mixed instances in one
     # category, and test images with one person and face, nobody, an adult's face, a minor's face
-    # a group of three, and `link`, a test image holding the test links.
+    # a group of three, `link`, a test image holding the test links, and `pending_review`, allowed
+    # and waiting in the human review queue as a sampled decision.
     PRESETS = deep_freeze.call(
       clean: { 'instances' => [] },
       limited: one.call('harassment', 'harassment-abuse'),
@@ -84,11 +87,10 @@ module CalmLens
       no_face: { 'instances' => [], 'detections' => { 'people' => [], 'faces' => [] } },
       adult_face: { 'instances' => [], 'detections' => { 'people' => [person], 'faces' => [face.call('adult')] } },
       minor_face: { 'instances' => [], 'detections' => { 'people' => [person], 'faces' => [face.call('minor')] } },
-      group: { 'instances' => [], 'detections' => {
-        'people' => [500, 3600, 6700].map { |left| { 'box' => [left, 2000, 2800, 8000] } },
-        'faces' => [1200, 4300, 7400].map { |left| { 'box' => [left, 2500, 1400, 2000] } }
-      } },
-      link: { 'instances' => [], 'detections' => { 'links' => true } }
+      group: { 'instances' => [], 'detections' => { 'people' => [500, 3600, 6700].map { |left| { 'box' => [left, 2000, 2800, 8000] } },
+                                                    'faces' => [1200, 4300, 7400].map { |left| { 'box' => [left, 2500, 1400, 2000] } } } },
+      link: { 'instances' => [], 'detections' => { 'links' => true } },
+      pending_review: { 'instances' => [], 'review' => { 'reason' => 'sampled' } }
     )
     # The links a test image that declares `links` holds (deeply frozen): one in a QR code and one in
     # its text, each with its `box` (`[left, top, width, height]` in basis points of the image).

@@ -1,7 +1,7 @@
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { r as timingSafeEqual, t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
-import { a as msg, i as isInputQualifier, n as MODERATION_QUALIFIERS, r as getModerationQualifiers, t as TEST_REGIONAL_ACTIONS_SCHEMA } from "./TestRegionalActions-BdrqYz73.js";
+import { a as isInputQualifier, i as getModerationQualifiers, n as TEST_INPUT_REVIEW_SCHEMA, o as msg, r as MODERATION_QUALIFIERS, t as TEST_REGIONAL_ACTIONS_SCHEMA } from "./TestRegionalActions-C4peqpip.js";
 import * as z from "zod";
 // packages/shared/src/TestImageGrid.ts
 /**
@@ -568,7 +568,8 @@ const TEST_INPUT_SCHEMA = /* @__PURE__ */ lazySchema(() => z.object({
 			seen.add(qualifier);
 		});
 	})).max(128),
-	detections: TEST_DETECTIONS_SCHEMA.optional()
+	detections: TEST_DETECTIONS_SCHEMA.optional(),
+	review: TEST_INPUT_REVIEW_SCHEMA.optional()
 }).strict().superRefine((scenario, context) => {
 	if (scenario.instances.some((instance) => instance.action !== void 0) && scenario.instances.some((instance) => instance.action === void 0)) context.addIssue({
 		code: "custom",
@@ -652,6 +653,10 @@ const TEST_INPUT_PRESETS = {
 	link: {
 		instances: [],
 		detections: { links: true }
+	},
+	pendingReview: {
+		instances: [],
+		review: { reason: "sampled" }
 	},
 	adultFace: {
 		instances: [],

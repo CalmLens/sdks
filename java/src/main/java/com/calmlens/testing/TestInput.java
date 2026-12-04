@@ -18,7 +18,8 @@ import java.util.List;
 
 /**
  * A test scenario for {@link TestInputs}: the qualifying instances found, and optionally regional
- * delivery actions, categories left unassessed and person, face and link detection results. A null list
+ * delivery actions, categories left unassessed, person, face and link detection results and a human
+ * review. A null list
  * or value is left out of the signed scenario; an empty list is sent as an empty list. {@link TestInputs#generateTestTextCode(TestInput,
  * String)} checks the scenario.
  *
@@ -30,8 +31,10 @@ import java.util.List;
  * @param unassessedCategories categories reported as not evaluated, none with instances, or null
  * @param instances the qualifying instances, at most 128
  * @param detections the person, face and link detection results to report, or null
+ * @param review the human review the asset joins the queue for whatever its decision, or null
  */
-public record TestInput(List<RegionalAction> regionalActions, List<String> unassessedCategories, List<Instance> instances, Detections detections) {
+public record TestInput(List<RegionalAction> regionalActions, List<String> unassessedCategories, List<Instance> instances, Detections detections,
+    Review review) {
   /** Copies the lists so the record stays immutable. */
   public TestInput {
     regionalActions = copy(regionalActions);
@@ -40,19 +43,38 @@ public record TestInput(List<RegionalAction> regionalActions, List<String> unass
   }
 
   /** @param instances the qualifying instances, at most 128 */
-  public TestInput(List<Instance> instances) { this(null, null, instances, null); }
+  public TestInput(List<Instance> instances) { this(null, null, instances, null, null); }
 
   /** @param instances the qualifying instances @return a copy with these instances */
-  public TestInput withInstances(List<Instance> instances) { return new TestInput(regionalActions, unassessedCategories, instances, detections); }
+  public TestInput withInstances(List<Instance> instances) { return new TestInput(regionalActions, unassessedCategories, instances, detections, review); }
 
   /** @param regionalActions the regional delivery actions, or null @return a copy with these actions */
-  public TestInput withRegionalActions(List<RegionalAction> regionalActions) { return new TestInput(regionalActions, unassessedCategories, instances, detections); }
+  public TestInput withRegionalActions(List<RegionalAction> regionalActions) { return new TestInput(regionalActions, unassessedCategories, instances, detections, review); }
 
   /** @param unassessedCategories the unassessed categories, or null @return a copy with these categories */
-  public TestInput withUnassessedCategories(List<String> unassessedCategories) { return new TestInput(regionalActions, unassessedCategories, instances, detections); }
+  public TestInput withUnassessedCategories(List<String> unassessedCategories) { return new TestInput(regionalActions, unassessedCategories, instances, detections, review); }
 
   /** @param detections the detection results, or null @return a copy with these detection results */
-  public TestInput withDetections(Detections detections) { return new TestInput(regionalActions, unassessedCategories, instances, detections); }
+  public TestInput withDetections(Detections detections) { return new TestInput(regionalActions, unassessedCategories, instances, detections, review); }
+
+  /** @param review the human review, or null @return a copy with this review */
+  public TestInput withReview(Review review) { return new TestInput(regionalActions, unassessedCategories, instances, detections, review); }
+
+  /**
+   * Puts the test asset in the human review queue with {@code reason} whatever its decision, an
+   * allowed one too, as the random sample or uncertainty routing would.
+   *
+   * @param reason why the asset joins the queue
+   */
+  public record Review(ReviewReason reason) {}
+
+  /** Why a test asset joins the human review queue, as a routed review's reason. */
+  public enum ReviewReason {
+    /** As the random sample would ({@code "sampled"}). */
+    SAMPLED,
+    /** As an uncertain decision would ({@code "uncertain"}). */
+    UNCERTAIN
+  }
 
   /**
    * One qualifying instance of a category.

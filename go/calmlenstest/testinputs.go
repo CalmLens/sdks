@@ -19,8 +19,8 @@ import (
 )
 
 // TestInput is a test scenario: the qualifying instances found, and optionally regional delivery
-// actions, categories left unassessed and person and face detection results. A nil list is omitted
-// from the signed scenario; a non-nil empty list is sent as an empty list.
+// actions, categories left unassessed, person and face detection results and a human review. A nil
+// list is omitted from the signed scenario; a non-nil empty list is sent as an empty list.
 type TestInput struct {
 	// RegionalActions restrict delivery in up to 7 regions, each listed once.
 	RegionalActions []TestRegionalAction `json:"regionalActions"`
@@ -30,6 +30,24 @@ type TestInput struct {
 	Instances []TestInstance `json:"instances"`
 	// Detections are the person and face detection results to report, or nil for none.
 	Detections *TestDetections `json:"detections,omitempty"`
+	// Review puts the asset in the human review queue whatever its decision, or nil for none.
+	Review *TestReview `json:"review,omitempty"`
+}
+
+// TestReviewReason is why a test asset joins the human review queue, as a routed review's reason.
+type TestReviewReason string
+
+const (
+	// TestReviewSampled joins the queue as the random sample would.
+	TestReviewSampled TestReviewReason = "sampled"
+	// TestReviewUncertain joins the queue as an uncertain decision would.
+	TestReviewUncertain TestReviewReason = "uncertain"
+)
+
+// TestReview puts a test asset in the human review queue with Reason whatever its decision, an
+// allowed one too, as the random sample or uncertainty routing would.
+type TestReview struct {
+	Reason TestReviewReason `json:"reason"`
 }
 
 // TestInstance is one qualifying instance of a category.
@@ -90,6 +108,8 @@ type TestInputPresetSet struct {
 	MinorFace TestInput `json:"minorFace"`
 	// Group is three people, each with a face.
 	Group TestInput `json:"group"`
+	// PendingReview is allowed, and waiting in the human review queue as a sampled decision.
+	PendingReview TestInput `json:"pendingReview"`
 }
 
 // TestInputPresets returns the built-in test scenarios, freshly allocated so they can be edited.
@@ -125,6 +145,7 @@ func TestInputPresets() TestInputPresetSet {
 			People: TestPersonList{{Box: TestBox{500, 2000, 2800, 8000}}, {Box: TestBox{3600, 2000, 2800, 8000}}, {Box: TestBox{6700, 2000, 2800, 8000}}},
 			Faces:  TestFaceList{{Box: TestBox{1200, 2500, 1400, 2000}}, {Box: TestBox{4300, 2500, 1400, 2000}}, {Box: TestBox{7400, 2500, 1400, 2000}}},
 		}},
+		PendingReview: TestInput{Instances: []TestInstance{}, Review: &TestReview{Reason: TestReviewSampled}},
 	}
 }
 
@@ -306,6 +327,9 @@ func validateTestInput(input TestInput) error {
 			return invalidTestInput("Regional action must be one of %s, not %q", strings.Join(regionalTestActions, ", "), regional.Action)
 		}
 	}
+	if input.Review != nil && input.Review.Reason != TestReviewSampled && input.Review.Reason != TestReviewUncertain {
+		return invalidTestInput("Review reason must be sampled or uncertain, not %q", input.Review.Reason)
+	}
 	return validateTestDetections(input.Detections)
 }
 
@@ -353,6 +377,9 @@ func canonicalTestInput(input TestInput) []byte {
 	})
 	if input.Detections != nil {
 		b = appendTestDetections(append(b, `,"detections":`...), input.Detections)
+	}
+	if input.Review != nil {
+		b = append(b, `,"review":{"reason":"`+string(input.Review.Reason)+`"}`...)
 	}
 	return append(b, '}')
 }

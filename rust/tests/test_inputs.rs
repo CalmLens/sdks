@@ -48,6 +48,7 @@ fn presets_and_signal_shortcuts_match_the_contract() {
             "minorFace" => TestInputPreset::MinorFace,
             "group" => TestInputPreset::Group,
             "link" => TestInputPreset::Link,
+            "pendingReview" => TestInputPreset::PendingReview,
             other => panic!("unknown preset {other}"),
         };
         assert_eq!(
