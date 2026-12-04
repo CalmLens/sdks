@@ -1,1 +1,1 @@
-export { n as GRANTS_SCHEMA, r as permits } from "./Permissions-D3HgyEoQ.js";
+export { n as GRANTS_SCHEMA, r as permits } from "./Permissions-Dwk78TtG.js";
