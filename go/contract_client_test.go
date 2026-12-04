@@ -67,11 +67,6 @@ func (s *scriptedTransport) RoundTrip(req *http.Request) (*http.Response, error)
 		body, _ = io.ReadAll(req.Body)
 		req.Body.Close()
 	}
-	// Shared fixtures describe the upload itself. Go's metadata-only resume lookup has
-	// explicit body/progress/error coverage in multipart_test.go; these cases start fresh.
-	if req.Header.Get("Idempotency-Replay-Only") == "true" {
-		return (&scriptedResponse{Status: http.StatusNoContent}).response(req), nil
-	}
 	s.mu.Lock()
 	s.received = append(s.received, recordedRequest{method: req.Method, url: req.URL, header: req.Header.Clone(), body: body})
 	count := len(s.received)
@@ -372,7 +367,7 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		if err != nil {
 			return fixtureCall{}, err
 		}
-		return fixtureCall{result: response.Body, response: response.LastResponse}, nil
+		return fixtureCall{result: json.RawMessage(response.Body), response: response.LastResponse}, nil
 	case "assets.create":
 		return one(c.Assets.Create(ctx, fixtureSubmit(t, args)))
 	case "assets.classify":

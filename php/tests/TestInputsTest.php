@@ -302,8 +302,7 @@ final class TestInputsTest extends TestCase
     {
         self::assertSame($case['code'], TestInputs::generateCompactTestCode($case['signal'], $case['key']));
         // The scenario it stands for is the signal's text scenario.
-        $scenario = $case['signal'] === 'clean' ? TestInputs::PRESETS['clean'] : TestInputs::testInputForSignal($case['signal']);
-        self::assertSame(self::canon($case['input']), self::canon($scenario));
+        self::assertSame(self::canon($case['input']), self::canon(TestInputs::testInputForSignal($case['signal'])));
     }
 
     /** @return iterable<string, array{string, string}> */

@@ -327,6 +327,35 @@ MIN_PART_SIZE_BYTES = 5 * 1024 * 1024
 MAX_PART_SIZE_BYTES = 64 * 1024 * 1024
 #: The longest ``idempotency_key`` of an upload that is split: each part's key adds ``:part-<n>``.
 _MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240
+#: How many interrupted split uploads' keys a client remembers, the most recent kept.
+_MAX_INTERRUPTED_UPLOADS = 1000
+
+
+class _InterruptedUploads:
+    """The idempotency keys of split uploads this client started that didn't finish, so a later
+    call with the same key asks which parts the API stored before sending any. Thread-safe and
+    bounded to the most recent ``_MAX_INTERRUPTED_UPLOADS`` keys."""
+
+    def __init__(self) -> None:
+        self._keys: dict[str, None] = {}
+        self._lock = threading.Lock()
+
+    def add(self, key: str) -> None:
+        with self._lock:
+            self._keys.pop(key, None)
+            self._keys[key] = None
+            while len(self._keys) > _MAX_INTERRUPTED_UPLOADS:
+                del self._keys[next(iter(self._keys))]
+
+    def discard(self, key: str) -> None:
+        with self._lock:
+            self._keys.pop(key, None)
+
+    def __contains__(self, key: object) -> bool:
+        with self._lock:
+            return key in self._keys
+
+
 #: Seconds before the first retry; each later retry waits twice as long, up to ``_RETRY_MAX_DELAY``.
 #: Half of each wait is fixed and half random.
 _RETRY_BASE_DELAY = 0.5
@@ -387,6 +416,15 @@ class _Unset:
 
 #: Default for keyword arguments: distinguishes "not given" from an explicit ``None``.
 _UNSET: Any = _Unset()
+
+
+def _is_json_type(content_type: str | None) -> bool:
+    """Whether a ``Content-Type`` names JSON: ``application/json`` or a ``+json`` type. A response
+    without one counts as JSON, as the API always sends it."""
+    if content_type is None:
+        return True
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    return media_type == "application/json" or media_type.endswith("+json")
 
 
 def _json(value: Any) -> str:
@@ -1446,6 +1484,8 @@ class CalmLensServerClient:
                                      else _Transport(connect_timeout, ssl_context=ssl_context, proxy=proxy))
         self._lenses: dict[str, dict[str, Any]] = {}
         self._lens_lock = threading.RLock()
+        # Shared with ``with_options`` copies, as the lens cache is.
+        self._interrupted_uploads = _InterruptedUploads()
         self._sleep: Callable[[float], None] = time.sleep
         self._clock: Callable[[], float] = time.monotonic
         # Milliseconds since the epoch, for the expiry of the asset URLs it signs.
@@ -1545,7 +1585,7 @@ class CalmLensServerClient:
     def _request(self, method: str, path: str, *, query: Mapping[str, Any] | None = None, body: Any = None,
                  raw: _Body | _FormBody | None = None, headers: Mapping[str, str] | None = None,
                  idempotency_key: str | None = None, timeout: float | None = None,
-                 deadline: float | None = None) -> Any:
+                 deadline: float | None = None, text_fallback: bool = False) -> Any:
         operation, call = _CALL.get()
         request_headers = self._headers({**(headers or {}), **call.get("headers", {})})
         if idempotency_key is None and method not in ("GET", "HEAD"):
@@ -1632,9 +1672,13 @@ class CalmLensServerClient:
                     _LAST_RESPONSE.set(CalmLensResponse(status, response_headers, request_id, idempotency_key))
                     if not content and (status == 204 or method == "DELETE"):
                         return None
+                    if text_fallback and not _is_json_type(response_headers.get("content-type")):
+                        return content.decode("utf-8", "replace")
                     try:
                         return json.loads(content)
                     except (ValueError, UnicodeDecodeError) as cause:
+                        if text_fallback:
+                            return content.decode("utf-8", "replace")
                         raise _error(error_codes.SDK_INVALID_RESPONSE, f"Invalid JSON response (HTTP {status})",
                                      status=status, headers=response_headers) from cause
                 else:
@@ -1657,12 +1701,14 @@ class CalmLensServerClient:
         with the client's API key, retries (for ``GET`` and requests with an idempotency key) and
         errors. ``path`` is relative to ``base_url``, such as ``/projects/<id>/assets``. A JSON
         object comes back as a :class:`~calmlens.CalmLensObject` (with ``last_response``), other
-        JSON as it is, and an empty response as ``None``."""
+        JSON as it is, a body that isn't JSON (its ``Content-Type`` isn't JSON, or it doesn't parse
+        as JSON), such as ``GET /health-check``'s ``OK``, as its text (a ``str``), and an empty
+        response as ``None``."""
         if not isinstance(method, str) or method.upper() not in ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"):
             raise _invalid("method must be GET, HEAD, POST, PUT, PATCH or DELETE")
         if not isinstance(path, str) or not path.startswith("/") or "//" in path or "?" in path or "#" in path:
             raise _invalid("path must be an absolute path such as /assets/<id>, without a query")
-        result = self._request(method.upper(), path, query=query, body=body, headers=headers)
+        result = self._request(method.upper(), path, query=query, body=body, headers=headers, text_fallback=True)
         return _load(CalmLensObject, result) if isinstance(result, dict) else result
 
     @staticmethod
@@ -2253,9 +2299,11 @@ class Assets:
                          key: str, *, resume: bool) -> Asset:
         """Upload ``body`` as a multipart upload of ``part_size_bytes`` parts and return the final
         part's asset. Part ``n`` after the first carries the key ``<key>:part-<n>``. With ``resume``
-        (the caller chose the key), the call first asks which parts an earlier call with that key
-        stored, with the first part's options and an empty file (``Idempotency-Replay-Only``), and
-        sends only the missing parts."""
+        (the caller chose the key), a call whose key an earlier call on this client started and
+        didn't finish first asks which parts that call stored, with the first part's options and an
+        empty file (``Idempotency-Replay-Only``), and sends only the missing parts. Any other call
+        sends part 1 at once: resent with the same key (from another process, say), it is
+        replayed, not stored twice."""
         total, part_size = cast(int, body.size), self._c.part_size_bytes
         count = -(-total // part_size)
 
@@ -2273,9 +2321,24 @@ class Assets:
             return self._c._request("POST", self._c._project("assets"), query=query, raw=form, headers=headers,
                                     idempotency_key=key, timeout=self._c.upload_timeout)
 
+        interrupted = self._c._interrupted_uploads
+        try:
+            asset = self._send_parts(key, count, piece, first, send_first, probe=resume and key in interrupted)
+        except BaseException:
+            # Remembered whatever stopped it, so a repeated call resumes instead of resending.
+            if resume:
+                interrupted.add(key)
+            raise
+        interrupted.discard(key)
+        return asset
+
+    def _send_parts(self, key: str, count: int, piece: Callable[[int], _Body], first: _Body,
+                    send_first: Callable[[_Body, dict[str, str]], Any], *, probe: bool) -> Asset:
+        """Send the parts of :meth:`_upload_in_parts`'s upload, first asking which the API has
+        when ``probe`` is set."""
         # The check declares the first part's size but sends none of it; a 204 means no upload
         # has that key yet.
-        existing = send_first(_Body(b"", size=0), {"Idempotency-Replay-Only": "true"}) if resume else None
+        existing = send_first(_Body(b"", size=0), {"Idempotency-Replay-Only": "true"}) if probe else None
         asset = _expect_asset(existing if existing is not None else send_first(first, {}))
         asset_id = asset["id"]
         if existing is not None and asset.upload.status == "completed":

@@ -1,9 +1,7 @@
 package calmlens
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -176,12 +174,23 @@ type RequestOptions struct {
 // RawResponse is a response ServerClient.Request received.
 type RawResponse struct {
 	APIResource
-	// Body is the response body, JSON for every API route.
-	Body json.RawMessage
+	// Body is the response body as received, unparsed: JSON for most API routes, but any other
+	// content (such as GET /health-check's plain-text "OK") is kept as it is.
+	Body []byte
 }
 
-// Decode decodes the body into out, with numbers as json.Number where out holds any.
-func (r *RawResponse) Decode(out any) error { return decodeJSON(r.Body, out) }
+// Decode decodes the JSON body into out, with numbers as json.Number where out holds any. A body
+// that is not JSON fails with sdk/invalid-response.
+func (r *RawResponse) Decode(out any) error {
+	if err := decodeJSON(r.Body, out); err != nil {
+		failure := &Error{Code: CodeSDKInvalidResponse, Message: "Invalid JSON response", Cause: err}
+		if r.LastResponse != nil {
+			failure.Status, failure.RequestID, failure.Header = r.LastResponse.StatusCode, r.LastResponse.RequestID, r.LastResponse.Header
+		}
+		return failure
+	}
+	return nil
+}
 
 // Request sends an API request this SDK has no method for, such as a route added to the API after
 // it, with the client's API key, user agent, retries (for GET, HEAD and requests with an
@@ -202,10 +211,4 @@ func (c *ServerClient) Request(ctx context.Context, options RequestOptions) (*Ra
 		return nil, err
 	}
 	return &result, nil
-}
-
-// UnmarshalJSON keeps the body as it is.
-func (r *RawResponse) UnmarshalJSON(data []byte) error {
-	r.Body = bytes.Clone(data)
-	return nil
 }

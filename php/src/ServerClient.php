@@ -160,7 +160,8 @@ final class ServerClient
 
     /**
      * Sends an API request the SDK has no method for, with the client's API key, retries, timeouts
-     * and error mapping, and returns the response with its decoded JSON body (`json`). `$path` is
+     * and error mapping, and returns the response with its body as received (`body`, JSON or not,
+     * such as the `text/plain` of a health check), which `json()` decodes. `$path` is
      * beneath the base URL, such as `'/projects/' . $client->projectId . '/assets'`; `$query` becomes
      * the query string and an array or object `$body` the JSON body. Reads, and writes with an
      * `idempotencyKey`, are retried like the SDK's own.
@@ -175,9 +176,8 @@ final class ServerClient
             Values::invalid('Pass an HTTP method and a path beneath the base URL, starting with /, without a query');
         }
         $this->session->operation = null;
-        $json = $this->session->request($method, $path, query: $query, body: $body, options: $requestOptions);
-        $last = $this->session->lastResponse;
-        return new ApiResponse($last->status ?? 204, $last->headers ?? [], $last?->requestId, $json, $last?->idempotencyKey);
+        $this->session->request($method, $path, query: $query, body: $body, options: $requestOptions, unparsed: true);
+        return $this->session->lastResponse ?? throw new \LogicException('A raw request ended without a response');
     }
 
     /**

@@ -11,7 +11,7 @@ use futures_util::{stream::BoxStream, StreamExt, TryStreamExt};
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use serde::Serialize;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     fmt,
     sync::{Arc, Mutex},
     time::Duration,
@@ -417,6 +417,43 @@ struct Inner {
     /// Held while lenses are ensured, so concurrent calls for the same definitions send one
     /// request and the others answer from the cache it fills.
     ensuring: tokio::sync::Mutex<()>,
+    /// The keys of split uploads this client started with a key the caller chose that didn't
+    /// finish, most recent last, so a later call with the same key checks which parts the API
+    /// has before sending any. At most [`INTERRUPTED_UPLOADS`].
+    interrupted_uploads: Mutex<VecDeque<String>>,
+}
+
+/// How many interrupted split uploads a client remembers.
+const INTERRUPTED_UPLOADS: usize = 1000;
+
+/// Remembers a split upload's key as interrupted when dropped, unless it [`completed`]. Held
+/// from the first part's request, so an error or a cancelled call leaves the key remembered.
+///
+/// [`completed`]: InterruptedUpload::completed
+struct InterruptedUpload<'a> {
+    uploads: &'a Mutex<VecDeque<String>>,
+    key: Option<String>,
+}
+impl InterruptedUpload<'_> {
+    /// The upload finished: a later call with its key starts afresh.
+    fn completed(mut self) {
+        if let Some(key) = self.key.take() {
+            let mut uploads = self.uploads.lock().unwrap_or_else(|e| e.into_inner());
+            uploads.retain(|remembered| *remembered != key);
+        }
+    }
+}
+impl Drop for InterruptedUpload<'_> {
+    fn drop(&mut self) {
+        if let Some(key) = self.key.take() {
+            let mut uploads = self.uploads.lock().unwrap_or_else(|e| e.into_inner());
+            uploads.retain(|remembered| *remembered != key);
+            if uploads.len() >= INTERRUPTED_UPLOADS {
+                uploads.pop_front();
+            }
+            uploads.push_back(key);
+        }
+    }
 }
 
 /// The async CalmLens client.
@@ -554,6 +591,7 @@ impl ServerClient {
                 user_agent,
                 lenses: Mutex::new(HashMap::new()),
                 ensuring: tokio::sync::Mutex::new(()),
+                interrupted_uploads: Mutex::new(VecDeque::new()),
             }),
             timeout: None,
             max_retries: None,
@@ -582,8 +620,10 @@ impl ServerClient {
     }
     /// Sends any API request with the client's API key, retries and error mapping, for an
     /// endpoint this SDK version has no method for. `path` is relative to the base URL, such
-    /// as `/projects/{project_id}/assets`, and may carry a query. The response body is returned
-    /// as JSON (`null` when empty).
+    /// as `/projects/{project_id}/assets`, and may carry a query. A JSON response body is
+    /// returned parsed; any other body, such as the `text/plain` `OK` of `GET /health-check`
+    /// (or a JSON body that doesn't parse), is returned as its text in a
+    /// [`serde_json::Value::String`], and an empty body as `null`.
     pub async fn request(
         &self,
         method: Method,
@@ -597,11 +637,27 @@ impl ServerClient {
         if let Some(body) = body {
             request = request.json(body)?;
         }
-        let (status, headers, body) = self.send(request).await?;
+        let (_, headers, body) = self.send(request).await?;
         if body.is_empty() {
             return Ok(serde_json::Value::Null);
         }
-        decode(status, &headers, &body)
+        let is_json = headers
+            .get(http::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.split(';').next())
+            .map(|essence| {
+                let essence = essence.trim().to_ascii_lowercase();
+                essence == "application/json" || essence.ends_with("+json")
+            })
+            .unwrap_or(false);
+        if is_json {
+            if let Ok(value) = serde_json::from_slice(&body) {
+                return Ok(value);
+            }
+        }
+        Ok(serde_json::Value::String(
+            String::from_utf8_lossy(&body).into_owned(),
+        ))
     }
     /// A handle that retries repeatable requests up to `max_retries` times.
     pub fn with_max_retries(&self, max_retries: u32) -> Self {
@@ -1026,7 +1082,7 @@ impl ServerClient {
             .clone()
             .or_else(|| self.call_idempotency_key());
         // Only a key the caller chose can have started an upload an earlier call can resume.
-        let resumes = explicit_key.is_some();
+        let explicit = explicit_key.is_some();
         let idempotency_key = explicit_key.unwrap_or_else(uuid);
         // The asset's fields go in the body (the JSON body, or an upload form's options part),
         // never the query, which proxies and servers log. Null and unset values are left out.
@@ -1189,7 +1245,7 @@ impl ServerClient {
                     (query, &fields),
                     &content.mime_type,
                     (source, total),
-                    (idempotency_key, resumes),
+                    (idempotency_key, explicit),
                 )
                 .await;
         }
@@ -1322,17 +1378,20 @@ impl ServerClient {
     /// Uploads `bytes` as a multipart upload in `part_size_bytes` parts and returns the final
     /// part's asset. The first part goes as an upload form with the upload's `fields` and the
     /// transport values in `query`; part `n` after it carries the key `<key>:part-<n>`, so each
-    /// is retried safely. With `resumes` (the caller chose the key), it first asks which parts an
-    /// earlier call with that key stored, with the first part's options and an empty file
-    /// (`Idempotency-Replay-Only`), and sends only the missing parts. A part the API already has
-    /// is skipped, and a final part that finds the upload completed reads it back.
+    /// is retried safely. With `explicit` (the caller chose the key), a call that doesn't finish
+    /// leaves the key remembered on this client, and a later call with it first asks which parts
+    /// the interrupted upload stored, with the first part's options and an empty file
+    /// (`Idempotency-Replay-Only`), and sends only the missing parts. A fresh key sends part 1
+    /// straight away; resending it with a key the API knows is safe, as the API replays it. A part
+    /// the API already has is skipped, and a final part that finds the upload completed reads it
+    /// back.
     async fn submit_in_parts(
         &self,
         operation: &'static str,
         (mut query, fields): (Query, &serde_json::Map<String, serde_json::Value>),
         mime_type: &str,
         (source, total): (PartSource, u64),
-        (key, resumes): (String, bool),
+        (key, explicit): (String, bool),
     ) -> Result<Asset> {
         let part_size = self.inner.config.part_size_bytes;
         let count = u32::try_from(total.div_ceil(part_size))
@@ -1363,21 +1422,54 @@ impl ServerClient {
             request.deadline = Deadline::Upload;
             Ok(request)
         };
-        // The check declares the first part's size but sends none of its bytes.
-        let existing = if resumes {
-            let check = first_part(Bytes::new())?.header("idempotency-replay-only", "true")?;
-            self.call_replay_only(check).await?
-        } else {
-            None
-        };
-        let resumed = existing.is_some();
-        let mut asset = match existing {
-            Some(asset) => asset,
-            None => self.call_upload(first_part(piece(1).await?)?).await?,
-        };
-        if resumed && asset.upload.status == AssetUploadStatus::Completed {
-            return Ok(asset);
+        let uploads = &self.inner.interrupted_uploads;
+        let resumes = explicit
+            && uploads
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .contains(&key);
+        let interrupted = explicit.then(|| InterruptedUpload {
+            uploads,
+            key: Some(key.clone()),
+        });
+        let uploaded = async {
+            // The check declares the first part's size but sends none of its bytes.
+            let existing = if resumes {
+                let check = first_part(Bytes::new())?.header("idempotency-replay-only", "true")?;
+                self.call_replay_only(check).await?
+            } else {
+                None
+            };
+            let resumed = existing.is_some();
+            let asset = match existing {
+                Some(asset) => asset,
+                None => self.call_upload(first_part(piece(1).await?)?).await?,
+            };
+            if resumed && asset.upload.status == AssetUploadStatus::Completed {
+                return Ok(asset);
+            }
+            self.send_later_parts(asset, &key, count, &piece).await
         }
+        .await;
+        if let (Ok(_), Some(interrupted)) = (&uploaded, interrupted) {
+            interrupted.completed();
+        }
+        uploaded
+    }
+
+    /// Sends parts 2 to `count` of the split upload `asset` started with `key`, after the last
+    /// part the API has, and returns the final part's asset.
+    async fn send_later_parts<F, P>(
+        &self,
+        mut asset: Asset,
+        key: &str,
+        count: u32,
+        piece: &F,
+    ) -> Result<Asset>
+    where
+        F: Fn(u32) -> P,
+        P: std::future::Future<Output = Result<Bytes>>,
+    {
         let path = format!("/assets/{}/part", id(&asset.id)?);
         // Part 1 is stored by now: carry on after the last part the API has.
         let mut number = match asset.upload.parts_received {
@@ -1426,7 +1518,7 @@ impl ServerClient {
                             .await;
                     }
                     // The whole upload resumes with its own key, not the part's.
-                    return Err(error.with_idempotency_key(key.clone()));
+                    return Err(error.with_idempotency_key(key.to_owned()));
                 }
             }
         }
@@ -3448,5 +3540,32 @@ impl CdnResponse {
     /// The body as a stream of chunks.
     pub fn into_stream(self) -> BoxStream<'static, Result<Bytes>> {
         self.body.map_err(stream_error).boxed()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn interrupt(uploads: &Mutex<VecDeque<String>>, key: &str) {
+        drop(InterruptedUpload {
+            uploads,
+            key: Some(key.to_owned()),
+        });
+    }
+
+    #[test]
+    fn interrupted_uploads_keep_the_most_recent_keys() {
+        let uploads = Mutex::new(VecDeque::new());
+        for index in 0..=INTERRUPTED_UPLOADS {
+            interrupt(&uploads, &format!("key-{index}"));
+        }
+        // Interrupting key-1 again makes it the most recent, so key-2 is the oldest left.
+        interrupt(&uploads, "key-1");
+        let remembered = uploads.lock().unwrap();
+        assert_eq!(remembered.len(), INTERRUPTED_UPLOADS);
+        assert!(!remembered.contains(&"key-0".to_owned()));
+        assert_eq!(remembered.front().map(String::as_str), Some("key-2"));
+        assert_eq!(remembered.back().map(String::as_str), Some("key-1"));
     }
 }

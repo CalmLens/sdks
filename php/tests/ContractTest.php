@@ -529,11 +529,6 @@ final class ContractTest extends TestCase
         }
         $received = [];
         $handler = function (RequestInterface $request, array $options) use ($case, &$received) {
-            // The fixtures describe the upload itself, which starts fresh: a resume check finds no
-            // earlier upload. AutomaticMultipartTest covers the check and what it finds.
-            if ($request->getHeaderLine('Idempotency-Replay-Only') === 'true') {
-                return Create::promiseFor(new Response(204));
-            }
             // A large raw body is kept as its length and hash, all its check reads, so a file sent
             // in many parts isn't held in memory once for each.
             $content = (string) $request->getBody();
@@ -623,7 +618,7 @@ final class ContractTest extends TestCase
                     $result = self::runClientStep($client, $step['operation'], self::decodeArgs($step['args'] ?? []),
                         self::requestOptions($step['requestOptions'] ?? []), $step['stopAfter'] ?? null);
                     $object = $result instanceof \CalmLens\ApiResponse ? $result : self::$lastResult;
-                    $result = $result instanceof \CalmLens\ApiResponse ? $result->json : $result;
+                    $result = $result instanceof \CalmLens\ApiResponse ? $result->json() : $result;
                 } catch (CalmLensException|PartialResult $caught) {
                     $error = $caught;
                 }

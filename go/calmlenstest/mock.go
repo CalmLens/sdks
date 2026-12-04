@@ -2492,11 +2492,11 @@ func (m *MockServerClient) decisionFor(a calmlens.JSON, trigger string, queued b
 }
 
 // decide applies a moderation decision to a processing asset, with its report; a pending
-// decision leaves it processing. A decided image reports OCR and person and face detection when
-// its upload turned them on, and link detection unless it turned it off: the findings the
-// decision supplies (WithOCR, WithLinkDetection, WithPersonDetection, WithFaceDetection), and no
-// people or faces without them. Like the API, a face has its ageRange only when the upload asked
-// for age estimation.
+// decision leaves it processing. A decided image or text asset reports link detection unless its
+// upload turned it off (QR codes only for an image), and a decided image reports OCR and person
+// and face detection when its upload turned them on: the findings the decision supplies (WithOCR,
+// WithLinkDetection, WithPersonDetection, WithFaceDetection), and no people or faces without
+// them. Like the API, a face has its ageRange only when the upload asked for age estimation.
 func (m *MockServerClient) decide(a calmlens.JSON, decision *Decision) {
 	if decision.status == OutcomePending {
 		return
@@ -2508,13 +2508,28 @@ func (m *MockServerClient) decide(a calmlens.JSON, decision *Decision) {
 	}
 	m.applyOutcome(a, decision.status, string(calmlens.ContentRemovalReasonPolicy), decision.report(m.options.Now()))
 	classification := section(a, "classification")
-	if text(a["type"]) != string(calmlens.AssetTypeImage) || text(classification["status"]) != string(calmlens.ClassificationStatusCompleted) {
+	isImage, isText := text(a["type"]) == string(calmlens.AssetTypeImage), text(a["type"]) == string(calmlens.AssetTypePlaintextDocument)
+	if !(isImage || isText) || text(classification["status"]) != string(calmlens.ClassificationStatusCompleted) {
+		return
+	}
+	features := asJSON(m.processingOptions[a["id"].(string)]["features"])
+	if enabled, set := asJSON(features["linkDetection"])["enabled"].(bool); enabled || !set {
+		found := calmlens.JSON{"qrCodes": []any{}, "links": []any{}}
+		if decision.linkDetection != nil {
+			found = cloneJSON(decision.linkDetection).(calmlens.JSON)
+		}
+		if isText {
+			found["qrCodes"] = []any{}
+		}
+		found["status"] = string(calmlens.ResultEvaluated)
+		classification["linkDetection"] = found
+	}
+	if !isImage {
 		return
 	}
 	if hasImage {
 		m.matchHashLists(a, image)
 	}
-	features := asJSON(m.processingOptions[a["id"].(string)]["features"])
 	if enabled, _ := asJSON(features["ocr"])["enabled"].(bool); enabled {
 		regions := []any{}
 		if ocr := decision.ocr; ocr != nil {
@@ -2524,14 +2539,6 @@ func (m *MockServerClient) decide(a calmlens.JSON, decision *Decision) {
 			}
 		}
 		classification["ocr"] = calmlens.JSON{"status": string(calmlens.ResultEvaluated), "textRegions": regions}
-	}
-	if enabled, set := asJSON(features["linkDetection"])["enabled"].(bool); enabled || !set {
-		found := calmlens.JSON{"qrCodes": []any{}, "links": []any{}}
-		if decision.linkDetection != nil {
-			found = cloneJSON(decision.linkDetection).(calmlens.JSON)
-		}
-		found["status"] = string(calmlens.ResultEvaluated)
-		classification["linkDetection"] = found
 	}
 	if enabled, _ := asJSON(features["personDetection"])["enabled"].(bool); enabled {
 		classification["personDetection"] = calmlens.JSON{"status": string(calmlens.ResultEvaluated), "people": detections(decision.people)}

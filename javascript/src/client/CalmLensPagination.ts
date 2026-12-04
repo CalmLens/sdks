@@ -18,6 +18,12 @@ export interface CalmLensLastResponse {
  */
 export type CalmLensResponse<T> = T & { readonly lastResponse: CalmLensLastResponse };
 
+/**
+ * What `client.request<T>` resolves with: the text of a body that isn't JSON when `T` is
+ * `string`, otherwise the parsed JSON body with its `lastResponse`.
+ */
+export type CalmLensRawResult<T> = T extends string ? string : CalmLensResponse<T>;
+
 /** Attaches `lastResponse` to a parsed JSON result; other values are returned unchanged. */
 export const withLastResponse = <T>(value: T, lastResponse: CalmLensLastResponse): T => {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {

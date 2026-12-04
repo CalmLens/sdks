@@ -36,6 +36,7 @@ export type {
   AutoPaging,
   AutoPagingToArrayOptions,
   CalmLensLastResponse,
+  CalmLensRawResult,
   CalmLensResponse,
   ListPage,
   ListPromise,

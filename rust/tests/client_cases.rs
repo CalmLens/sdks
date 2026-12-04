@@ -116,26 +116,6 @@ fn last_response_json(response: Option<&LastResponse>) -> Value {
     })
 }
 
-/// Whether scripted request `index` is the first part of an upload the client split, sent
-/// with a caller's key: a later request sends a part under `<key>:part-<n>`.
-fn starts_split_upload(requests: &[Value], index: usize) -> bool {
-    let Some(request) = requests.get(index) else {
-        return false;
-    };
-    let first_part = request["query"]
-        .as_array()
-        .is_some_and(|query| query.contains(&json!(["partNumber", "1"])));
-    let Some(key) = request["headers"]["idempotency-key"].as_str() else {
-        return false;
-    };
-    first_part
-        && requests[index + 1..].iter().any(|later| {
-            later["headers"]["idempotency-key"]
-                .as_str()
-                .is_some_and(|later| later.starts_with(&format!("{key}:part-")))
-        })
-}
-
 fn enqueue(mock: &MockServerClient, response: &Value) {
     if response["transportError"] == true {
         return mock.enqueue_transport_error("connection reset");
@@ -596,16 +576,7 @@ async fn replay(file: &Value, case: &Value) {
             return;
         }
     };
-    // The fixtures describe the upload itself, which starts fresh: the resume check a split
-    // upload with a caller's key sends before its first part finds no earlier upload.
-    // tests/multipart.rs covers the check and what it finds.
-    let expected = case["requests"].as_array().unwrap();
-    for (index, response) in case["responses"].as_array().unwrap().iter().enumerate() {
-        if starts_split_upload(expected, index)
-            && (index == 0 || !starts_split_upload(expected, index - 1))
-        {
-            mock.enqueue_response(MockResponse::new(204));
-        }
+    for response in case["responses"].as_array().unwrap() {
         enqueue(&mock, response);
     }
     let logs = case.get("logs").map(|logs| {
@@ -654,11 +625,7 @@ async fn replay(file: &Value, case: &Value) {
             );
         }
     }
-    let requests: Vec<_> = mock
-        .requests()
-        .into_iter()
-        .filter(|request| request.header("idempotency-replay-only").is_none())
-        .collect();
+    let requests = mock.requests();
     let wanted = case["requests"].as_array().unwrap();
     assert_eq!(requests.len(), wanted.len(), "{name}: request count");
     let mut every = file["everyRequest"]["headers"].as_object().unwrap().clone();

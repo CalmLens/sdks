@@ -172,50 +172,92 @@ describe("automatic multipart uploads", () => {
     expect(sent[4]!.query.get("isFinal")).toBe("true");
   });
 
-  test("a repeated call with the same key asks what the API has and sends only the missing parts", async () => {
-    const { sent, fetch } = scripted(uploadResponse, () =>
-      Response.json(asset("asset-1", "uploading", 2)),
+  test("a first call with an explicit key sends part 1 without asking what the API has", async () => {
+    const { sent, fetch } = scripted(uploadResponse, () => new Response(null, { status: 204 }));
+    const client = new CalmLensServerClient({ apiKey: "key", projectId, fetch });
+    await client.assets.create({
+      name: "clip.mp4",
+      content: { uint8Array: fileOf(9 * MiB), type: "video/mp4" },
+      idempotencyKey: "upload-6",
+    });
+    expect(sent.map(({ replayOnly, key }) => [replayOnly, key])).toEqual([
+      [false, "upload-6"],
+      [false, "upload-6:part-2"],
+    ]);
+  });
+
+  test("a call that resumes a failed upload asks what the API has and sends only the missing parts", async () => {
+    let failPart3 = true;
+    const { sent, fetch } = scripted(
+      (request) => {
+        if (request.query.get("partNumber") === "3" && failPart3) {
+          failPart3 = false;
+          return apiError("internal/error", 500);
+        }
+        return uploadResponse(request);
+      },
+      () => Response.json(asset("asset-1", "uploading", 2)),
     );
     const client = new CalmLensServerClient({
       apiKey: "key",
       projectId,
       fetch,
       partSizeBytes: 5 * MiB,
+      maxRetries: 0,
     });
     const file = fileOf(16 * MiB);
-    const result = await client.assets.create({
+    const options = {
       name: "report.pdf",
       content: { uint8Array: file, type: "application/pdf" },
       idempotencyKey: "upload-4",
-    });
+    };
+    await expect(client.assets.create(options)).rejects.toMatchObject({ status: 500 });
+    const before = sent.length;
+    const result = await client.assets.create(options);
     expect(result.upload.status).toBe("completed");
+    const resumed = sent.slice(before);
     // The check carries the first part's options and declared size, but none of its bytes.
-    expect(sent[0]).toMatchObject({
+    expect(resumed[0]).toMatchObject({
       replayOnly: true,
       key: "upload-4",
       options: { name: "report.pdf" },
       body: new Uint8Array(0),
     });
-    expect(sent[0]!.query.get("partNumber")).toBe("1");
-    expect(sent[0]!.query.get("sizeInBytes")).toBe(String(5 * MiB));
-    expect(sent.slice(1).map(({ key }) => key)).toEqual(["upload-4:part-3", "upload-4:part-4"]);
-    expect(Buffer.concat(sent.slice(1).map(({ body }) => body))).toEqual(
+    expect(resumed[0]!.query.get("partNumber")).toBe("1");
+    expect(resumed[0]!.query.get("sizeInBytes")).toBe(String(5 * MiB));
+    expect(resumed.slice(1).map(({ key }) => key)).toEqual(["upload-4:part-3", "upload-4:part-4"]);
+    expect(Buffer.concat(resumed.slice(1).map(({ body }) => body))).toEqual(
       Buffer.from(file.subarray(10 * MiB)),
     );
+    // Once the upload completed, the key no longer counts as interrupted.
+    const after = sent.length;
+    await client.assets.create(options);
+    expect(sent[after]).toMatchObject({ replayOnly: false, key: "upload-4" });
   });
 
-  test("a repeated call whose upload completed sends no part", async () => {
-    const { sent, fetch } = scripted(uploadResponse, () =>
-      Response.json(asset("asset-1", "completed", null)),
+  test("a call that resumes an upload that completed sends no part", async () => {
+    let fail = true;
+    const { sent, fetch } = scripted(
+      (request) => {
+        if (request.path.endsWith("/part") && fail) {
+          fail = false;
+          return apiError("internal/error", 500);
+        }
+        return uploadResponse(request);
+      },
+      () => Response.json(asset("asset-1", "completed", null)),
     );
-    const client = new CalmLensServerClient({ apiKey: "key", projectId, fetch });
-    const result = await client.assets.create({
+    const client = new CalmLensServerClient({ apiKey: "key", projectId, fetch, maxRetries: 0 });
+    const options = {
       name: "clip.mp4",
       content: { uint8Array: fileOf(9 * MiB), type: "video/mp4" },
       idempotencyKey: "upload-5",
-    });
+    };
+    await expect(client.assets.create(options)).rejects.toMatchObject({ status: 500 });
+    const before = sent.length;
+    const result = await client.assets.create(options);
     expect(result.id).toBe("asset-1");
-    expect(sent.map(({ replayOnly }) => replayOnly)).toEqual([true]);
+    expect(sent.slice(before).map(({ replayOnly }) => replayOnly)).toEqual([true]);
   });
 
   test("a final part that finds the upload completed reads the asset back", async () => {

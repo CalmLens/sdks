@@ -348,8 +348,9 @@ impl MockDecision {
         self.ocr = Some((text.map(str::to_owned), regions));
         self
     }
-    /// The QR codes and links link detection finds in an image, reported as
-    /// `classification.linkDetection` unless the upload turns link detection off.
+    /// The QR codes and links link detection finds in an image or text asset, reported as
+    /// `classification.linkDetection` unless the upload turns link detection off. A text asset
+    /// reports only the links: QR codes apply to images alone.
     pub fn with_link_detection(
         mut self,
         qr_codes: &[DetectedQrCode],

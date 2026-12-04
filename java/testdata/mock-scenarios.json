@@ -16325,6 +16325,122 @@
       ]
     },
     {
+      "name": "a decision's links reach a text asset unless the upload turns link detection off",
+      "mock": {
+        "moderate": {
+          "byName": {
+            "plain.txt": "allowed",
+            "offer.txt": {
+              "status": "allowed",
+              "linkDetection": {
+                "qrCodes": [
+                  {
+                    "value": "https://example.com/qr",
+                    "box": {
+                      "left": 0.6,
+                      "top": 0.6,
+                      "width": 0.3,
+                      "height": 0.3
+                    }
+                  }
+                ],
+                "links": [
+                  {
+                    "url": "https://example.com/offer",
+                    "source": "text"
+                  }
+                ]
+              }
+            },
+            "offer-off.txt": {
+              "status": "allowed",
+              "linkDetection": {
+                "qrCodes": [],
+                "links": [
+                  {
+                    "url": "https://example.com/offer",
+                    "source": "text"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "plain.txt",
+            "content": {
+              "plainText": "Golden hour at the pier",
+              "type": "text/plain"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.linkDetection": {
+                "status": "evaluated",
+                "qrCodes": [],
+                "links": []
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "offer.txt",
+            "content": {
+              "plainText": "Community offer example.com/offer",
+              "type": "text/plain"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.linkDetection": {
+                "status": "evaluated",
+                "qrCodes": [],
+                "links": [
+                  {
+                    "url": "https://example.com/offer",
+                    "source": "text"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "offer-off.txt",
+            "content": {
+              "plainText": "Community offer example.com/offer",
+              "type": "text/plain"
+            },
+            "processingOptions": {
+              "features": {
+                "linkDetection": {
+                  "enabled": false
+                }
+              }
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.linkDetection": null
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "a decision's people and faces reach an image that turned the features on",
       "mock": {
         "moderate": {

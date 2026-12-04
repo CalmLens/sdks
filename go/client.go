@@ -176,6 +176,8 @@ type ServerClient struct {
 	logger *slog.Logger
 	// basePath is BaseURL's path, such as "/v1".
 	basePath string
+	// unfinished remembers the explicit keys of split uploads that stopped part-way.
+	unfinished *unfinishedUploads
 }
 
 // String describes the client without its API key. It takes a value so a dereferenced client
@@ -277,7 +279,7 @@ func NewServerClient(options Options) (*ServerClient, error) {
 	if options.MaxRetries != nil {
 		maxRetries = *options.MaxRetries
 	}
-	c := &ServerClient{options: options, maxRetries: maxRetries, http: doer, userAgent: userAgent + agent, logger: logger, basePath: base.EscapedPath(), lenses: &lensCache{lenses: map[string]Lens{}, lock: make(chan struct{}, 1)}, sleep: sleep, now: time.Now}
+	c := &ServerClient{options: options, maxRetries: maxRetries, http: doer, userAgent: userAgent + agent, logger: logger, basePath: base.EscapedPath(), lenses: &lensCache{lenses: map[string]Lens{}, lock: make(chan struct{}, 1)}, unfinished: newUnfinishedUploads(), sleep: sleep, now: time.Now}
 	c.services()
 	return c, nil
 }
@@ -633,7 +635,9 @@ func (c *ServerClient) attempt(ctx context.Context, method, endpoint string, hea
 		return nil
 	}
 	requestID := res.Header.Get("X-Request-Id")
-	if raw, ok := out.(*RawResponse); ok && len(data) == 0 {
+	if raw, ok := out.(*RawResponse); ok {
+		// Request keeps the body as it came, JSON or not; RawResponse.Decode parses it.
+		raw.Body = data
 		raw.setLastResponse(&APIResponse{StatusCode: res.StatusCode, Header: res.Header, RequestID: requestID, IdempotencyKey: headers.Get("Idempotency-Key")})
 		return nil
 	}

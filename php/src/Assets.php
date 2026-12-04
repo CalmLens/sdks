@@ -563,16 +563,19 @@ final class Assets extends Resource
     /**
      * Uploads `$body` in parts of `partSizeBytes` and returns the final part's asset. Part 1 goes
      * with the upload's fields; part n after it carries the Idempotency-Key `<key>:part-<n>`, so
-     * each part is retried on its own. With a caller's key, the call first asks which parts an
-     * earlier call with that key stored, with the first part's options and an empty file
-     * (`Idempotency-Replay-Only`), and sends only the missing parts. A part the API already has is
-     * skipped, and a final part that finds the upload completed reads the asset back.
+     * each part is retried on its own. When an earlier call on this client with the caller's key
+     * started an upload that didn't finish, this call first asks which parts it stored, with the
+     * first part's options and an empty file (`Idempotency-Replay-Only`), and sends only the
+     * missing parts; a first call sends part 1 at once, which the API replays if it already has it.
+     * A part the API already has is skipped, and a final part that finds the upload completed
+     * reads the asset back.
      */
     private function submitInParts(array $fields, array $query, string $mime, StreamInterface $body, array $request): array
     {
         $total = (int) $body->getSize();
         $partSize = $this->session->partSizeBytes;
         $count = intdiv($total + $partSize - 1, $partSize);
+        $explicit = isset($request['idempotencyKey']);
         $key = $request['idempotencyKey'] ?? Values::uuid();
         // Each part is a window on the source, so a retry rewinds to the part's own start.
         $piece = static function (int $number) use ($body, $partSize, $total): LimitStream {
@@ -581,7 +584,23 @@ final class Assets extends Resource
         };
         $query['sizeInBytes'] = min($partSize, $total);
         $query += ['partNumber' => 1, 'isFinal' => false, 'totalSizeInBytes' => $total];
-        $existing = isset($request['idempotencyKey']) ? $this->existingUpload($fields, $query, $mime, $request) : null;
+        try {
+            $asset = $this->sendParts($fields, $query, $mime, $piece, $count, $key, $request);
+        } catch (\Throwable $error) {
+            if ($explicit) {
+                $this->session->rememberInterruptedUpload($key);
+            }
+            throw $error;
+        }
+        $this->session->forgetInterruptedUpload($key);
+        return $asset;
+    }
+
+    /** `submitInParts`' requests, from the resume check, when one is due, to the final part. */
+    private function sendParts(array $fields, array $query, string $mime, \Closure $piece, int $count, string $key, array $request): array
+    {
+        $existing = isset($request['idempotencyKey']) && $this->session->wasInterrupted($key)
+            ? $this->existingUpload($fields, $query, $mime, $request) : null;
         if ($existing !== null && $existing['upload']['status'] === 'completed') {
             return $existing;
         }

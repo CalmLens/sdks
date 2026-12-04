@@ -13,6 +13,7 @@ import {
   generateTestTextCode as generateContractTestTextCode,
   paintTestImage as paintContractTestImage,
   type TestInput,
+  type TestInputSignal,
 } from "./contract/TestTriggers.js";
 
 export { MEDIA_TEST_SIGNALS } from "./contract/MediaTestTriggers.js";
@@ -33,6 +34,7 @@ export {
   TEST_INPUT_QUALIFIER_ERRORS,
   type TestDetections,
   type TestInput,
+  type TestInputSignal,
   testInputForSignal,
 } from "./contract/TestTriggers.js";
 
@@ -43,9 +45,9 @@ export const generateMediaTestCode = (
 ): Promise<string> =>
   withValidTestInputArguments(key, () => generateContractMediaTestCode(signal, key));
 
-/** A text code for `scenario`, signed with the project's test input key. */
+/** A text code for `scenario` (`clean` for none), signed with the project's test input key. */
 export const generateTestTextCode = (
-  scenario: TestInput | ClassificationTestSignal,
+  scenario: TestInput | TestInputSignal,
   key: string,
 ): Promise<string> =>
   withValidTestInputArguments(key, () => generateContractTestTextCode(scenario, key));
@@ -69,12 +71,12 @@ export interface TestImage {
 }
 
 /**
- * The test image for `scenario`, signed with the project's test input key. Upload its `png` bytes
+ * The test image for `scenario` (`clean` for none), signed with the project's test input key. Upload its `png` bytes
  * (or encode `rgba` in another format: the image survives lossy formats and resizing) as the whole
  * image, optionally on a plain single-colour border.
  */
 export const paintTestImage = async (
-  scenario: TestInput | ClassificationTestSignal,
+  scenario: TestInput | TestInputSignal,
   key: string,
 ): Promise<TestImage> => {
   const image = await withValidTestInputArguments(key, () => paintContractTestImage(scenario, key));

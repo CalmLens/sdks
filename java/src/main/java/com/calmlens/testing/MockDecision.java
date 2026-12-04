@@ -268,11 +268,12 @@ public final class MockDecision {
   }
 
   /**
-   * Sets the QR codes and links link detection finds in an image, reported as {@code
-   * classification.linkDetection} unless the upload turns link detection off.
+   * Sets the QR codes and links link detection finds in an image or a text asset, reported as {@code
+   * classification.linkDetection} unless the upload turns link detection off. QR codes apply only
+   * to images: a text asset reports the links and no QR codes.
    *
-   * @param qrCodes the decoded QR codes
-   * @param links the links found in the image's text and QR codes
+   * @param qrCodes the decoded QR codes, for an image
+   * @param links the links found in the image's text and QR codes, or in the text
    * @return this decision
    */
   public MockDecision withLinkDetection(List<QrCode> qrCodes, List<Link> links) {

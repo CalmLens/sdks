@@ -1,8 +1,9 @@
 package com.calmlens.params;
 
-import com.calmlens.internal.Patch;
-import com.calmlens.internal.Required;
+import com.calmlens.internal.Json.EpochMillis;
 import com.calmlens.models.EventType;
+import com.google.gson.annotations.JsonAdapter;
+import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -12,7 +13,7 @@ public final class EventListParams extends ApiParams {
   private final @Nullable Integer pageSize;
   private final @Nullable List<EventType> types;
   private final @Nullable String assetId;
-  private final @Nullable Long since;
+  @JsonAdapter(EpochMillis.class) private final @Nullable Instant since;
 
   private EventListParams(Builder builder) {
     super(builder);
@@ -38,8 +39,8 @@ public final class EventListParams extends ApiParams {
   /** @return only events about this asset; empty when unset */
   public java.util.Optional<String> getAssetId() { return java.util.Optional.ofNullable(assetId); }
 
-  /** @return where the feed starts, in milliseconds since the Unix epoch, instead of now; empty when unset */
-  public java.util.Optional<Long> getSince() { return java.util.Optional.ofNullable(since); }
+  /** @return where the feed starts instead of now; empty when unset */
+  public java.util.Optional<Instant> getSince() { return java.util.Optional.ofNullable(since); }
 
   /** Builds {@link EventListParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -47,7 +48,7 @@ public final class EventListParams extends ApiParams {
     private @Nullable Integer pageSize;
     private @Nullable List<EventType> types;
     private @Nullable String assetId;
-    private @Nullable Long since;
+    private @Nullable Instant since;
 
     private Builder() {}
 
@@ -76,12 +77,12 @@ public final class EventListParams extends ApiParams {
     public Builder setAssetId(@Nullable String value) { this.assetId = value; return this; }
 
     /**
-     * @param value start the feed at this time, in milliseconds since the Unix epoch, instead of now:
-     *     the first page comes at once, oldest first, and its {@code nextCursor} continues from there.
-     *     {@code 0} reads every event kept (90 days). Not with {@code cursor}; null unsets it
+     * @param value start the feed at this time instead of now, sent to the millisecond: the first
+     *     page comes at once, oldest first, and its {@code nextCursor} continues from there. {@link
+     *     Instant#EPOCH} reads every event kept (90 days). Not with {@code cursor}; null unsets it
      * @return this builder
      */
-    public Builder setSince(@Nullable Long value) { this.since = value; return this; }
+    public Builder setSince(@Nullable Instant value) { this.since = value; return this; }
 
     /**
      * @return the params

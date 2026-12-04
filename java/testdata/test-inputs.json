@@ -226,6 +226,7 @@
   },
   "signals": {
     "text": [
+      "clean",
       "sexual",
       "violence",
       "self-harm",
@@ -255,6 +256,20 @@
     ]
   },
   "signalInputs": [
+    {
+      "signal": "clean",
+      "kind": "text",
+      "input": {
+        "instances": []
+      }
+    },
+    {
+      "signal": "clean",
+      "kind": "image",
+      "input": {
+        "instances": []
+      }
+    },
     {
       "signal": "sexual",
       "kind": "text",
@@ -1239,6 +1254,12 @@
     }
   },
   "text": [
+    {
+      "name": "signal clean",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "signal": "clean",
+      "code": "<!calmlens-test 2de9d118693d05a1316362bebd58da77 eyJpbnN0YW5jZXMiOltdfQ>"
+    },
     {
       "name": "signal sexual",
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
@@ -3131,6 +3152,16 @@
     }
   ],
   "images": [
+    {
+      "name": "signal clean",
+      "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+      "signal": "clean",
+      "width": 494,
+      "height": 494,
+      "cells": 19,
+      "levels": "rrrrrrrrrrrrrrrrrrrr10212210111322321rr23011303223110200rr00022100033331000rr21013020312231312rr03023100330012002rr12302103333011013rr03200011223303103rr32011202112003231rr32122302131102011rr13211222310330100rr21211223221311120rr21123030031322213rr33220220300232331rr30211121312123213rr11210021113213333rr21301021111023021rr30211320332301310rrrrrrrrrrrrrrrrrrrr",
+      "rgbaSha256": "25a490a5fccc0d5229f07269ed7a862282586b31e2e3c3d6c7aeb58b1c073308"
+    },
     {
       "name": "signal sexual",
       "key": "1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",

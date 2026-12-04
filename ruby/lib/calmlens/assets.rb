@@ -303,8 +303,10 @@ module CalmLens
     # that can be read again (a binary String, base64, or a File, StringIO or other seekable IO) is
     # sent as a multipart upload in parts of that size. Each part carries the key
     # `<idempotency_key>:part-<n>` and is retried on its own; calling again with the same
-    # `idempotency_key` (at most 240 characters) resumes an interrupted upload. Pipes, sockets and
-    # text are sent in one request.
+    # `idempotency_key` (at most 240 characters) resumes an interrupted upload. When the upload with
+    # that key was interrupted on this client, the call first asks which parts the API has and sends
+    # only the rest; otherwise it starts with part 1, which the API replays if it already has it.
+    # Pipes, sockets and text are sent in one request.
     # @option options [String] :name
     # @option options [Hash] :content
     # @option options [Hash] :part `{type:, data:, is_final:}` for the first multipart part
@@ -427,14 +429,13 @@ module CalmLens
     # and the external ID, since the upload may have been created: sending it again with the key
     # replays it, and the external ID finds it.
     def submit(options, request_options, wait)
-      resumes = !request_options[:idempotency_key].nil?
       key = request_options[:idempotency_key] || SecureRandom.uuid
-      send_upload(options, request_options.merge(idempotency_key: key), wait, resumes)
+      send_upload(options, request_options.merge(idempotency_key: key), wait)
     rescue TimeoutError => e
       raise Internal.upload_timeout(e, key, options['externalId'])
     end
 
-    def send_upload(options, request_options, wait, resumes)
+    def send_upload(options, request_options, wait)
       raise Internal.invalid('Asset name is required', ErrorCodes::INVALID_UPLOAD_PAYLOAD) if options['name'].to_s.empty?
       unless %w[content part url].one? { |key| options.key?(key) } && !options.key?('isFinal')
         raise Internal.invalid('Supply exactly one of content, part, or url; isFinal belongs in part',
@@ -457,7 +458,7 @@ module CalmLens
       end
 
       body = UploadBody.from(content, multipart: multipart, part_size: !@session.defer_upload_checks)
-      return upload_in_parts(options, request_options, wait, mime, body, resumes) if !multipart && splits?(content, body)
+      return upload_in_parts(options, request_options, wait, mime, body) if !multipart && splits?(content, body)
 
       check_upload_size(mime, body.size) unless multipart || @session.defer_upload_checks
       part_query = first_part_query(options, content, mime, body) if multipart
@@ -511,10 +512,11 @@ module CalmLens
     end
 
     # Uploads `body` as a multipart upload of `part_size_bytes` parts and returns the final part's
-    # asset. Part `n` after the first carries the key `<key>:part-<n>`. With a caller's key, the call
-    # first asks which parts an earlier call with that key stored, with the first part's options and
-    # an empty file (`Idempotency-Replay-Only`), and sends only the missing parts.
-    def upload_in_parts(options, request_options, wait, mime, body, resumes)
+    # asset. Part `n` after the first carries the key `<key>:part-<n>`. When an earlier call on this
+    # client with the caller's key did not finish, the call first asks which parts it stored, with
+    # the first part's options and an empty file (`Idempotency-Replay-Only`), and sends only the
+    # missing parts. Any other call sends part 1 at once: the API replays a part it already has.
+    def upload_in_parts(options, request_options, wait, mime, body)
       key = request_options[:idempotency_key]
       if key.length > MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH
         raise Internal.invalid("idempotency_key can have at most #{MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters " \
@@ -531,12 +533,13 @@ module CalmLens
       type = options.dig('content', 'type')
       query = { 'wait' => wait, 'contentType' => type, 'sizeInBytes' => [part_size, total].min, 'partNumber' => 1,
                 'isFinal' => false, 'totalSizeInBytes' => total }
-      first_options = request_options.merge(idempotency_key: key)
-      existing = existing_upload(query, upload_fields(options), type, first_options) if resumes
-      return existing if existing&.upload&.status == 'completed'
+      @session.interrupted_uploads.track(key) do |interrupted|
+        existing = existing_upload(query, upload_fields(options), type, request_options) if interrupted
+        next existing if existing&.upload&.status == 'completed'
 
-      asset = existing || send_form(query, upload_fields(options), type, piece.call(1), true, first_options)
-      send_remaining_parts(asset, count, piece, key, request_options)
+        asset = existing || send_form(query, upload_fields(options), type, piece.call(1), true, request_options)
+        send_remaining_parts(asset, count, piece, key, request_options)
+      end
     end
 
     # Sends the parts after the last one the API has, to `count`. A part the API already has (its

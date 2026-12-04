@@ -128,11 +128,11 @@ func TestInputPresets() TestInputPresetSet {
 	}
 }
 
-// TestInputSignals returns the signals TestInputForSignal accepts: the categories and
-// sexual.involving-minors, harassment.insult, sexual.adult, hate.regional-symbol and
-// violence.graphic.
+// TestInputSignals returns the signals TestInputForSignal accepts: clean (no findings), the
+// categories and sexual.involving-minors, harassment.insult, sexual.adult, hate.regional-symbol
+// and violence.graphic.
 func TestInputSignals() []string {
-	return append(slices.Clone(mockCategories), "sexual.involving-minors", "harassment.insult", "sexual.adult", "hate.regional-symbol", "violence.graphic")
+	return append(append([]string{"clean"}, mockCategories...), "sexual.involving-minors", "harassment.insult", "sexual.adult", "hate.regional-symbol", "violence.graphic")
 }
 
 // MediaTestSignals returns the signals GenerateMediaTestCode accepts: the categories and
@@ -149,6 +149,8 @@ func TestInputForSignal(signal string, kind TestInputKind) (TestInput, error) {
 	}
 	presets := TestInputPresets()
 	switch signal {
+	case "clean":
+		return presets.Clean, nil
 	case "harassment.insult":
 		return presets.Limited, nil
 	case "sexual.adult":
@@ -177,8 +179,8 @@ var compactTestAliases = map[string]string{
 	"hate.regional-symbol": "hr", "violence.graphic": "vg",
 }
 
-// GenerateCompactTestCode returns the short text code for a signal: "clean" (no findings) or one
-// of TestInputSignals, standing for the scenario TestInputForSignal returns for text. It is 23
+// GenerateCompactTestCode returns the short text code for a signal, one of TestInputSignals
+// (such as "clean", no findings), standing for the scenario TestInputForSignal returns for text. It is 23
 // lowercase letters, digits and underscores, such as clt_sx_c09bdb38f41e6178, so it fits fields
 // too short for GenerateTestTextCode's codes, such as usernames. CalmLens recognises it only as
 // the whole of a text input (surrounding whitespace and letter case aside), never within other
@@ -186,7 +188,7 @@ var compactTestAliases = map[string]string{
 // invalid key or unknown signal is an sdk/invalid-argument error.
 func GenerateCompactTestCode(signal, testInputKey string) (string, error) {
 	alias, ok := compactTestAliases[signal]
-	if !ok || (signal != "clean" && !slices.Contains(TestInputSignals(), signal)) {
+	if !ok || !slices.Contains(TestInputSignals(), signal) {
 		return "", invalidTestInput("Unknown test signal %q", signal)
 	}
 	if err := checkTestInputKey(testInputKey); err != nil {

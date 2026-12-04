@@ -26,8 +26,9 @@ module CalmLens
 
     # `timeout` is the client's per-request read timeout, in seconds.
     attr_reader :project_id, :base_url, :cdn_base_url, :timeout
-    # Content larger than this many bytes that can be read again is uploaded in parts of this size.
-    attr_reader :part_size_bytes
+    # Content larger than `part_size_bytes` that can be read again is uploaded in parts of that size;
+    # `interrupted_uploads` holds the keys of such uploads that did not finish.
+    attr_reader :part_size_bytes, :interrupted_uploads
     # Leaves the upload size checks the API also makes (part and image sizes) to the API, so an
     # offline stand-in answers them like the API does. {MockServerClient} sets it.
     attr_accessor :defer_upload_checks
@@ -55,6 +56,7 @@ module CalmLens
       @last_response_key = :"calmlens_last_response_#{object_id}"
       @lenses = {}
       @lens_lock = Mutex.new
+      @interrupted_uploads = InterruptedUploads.new
     end
 
     def inspect = "#<#{self.class.name} project_id=#{@project_id.inspect} api_key=[REDACTED]>"
@@ -86,8 +88,10 @@ module CalmLens
     # @param idempotent [Boolean] send an `Idempotency-Key` (generated unless the caller gave one),
     #   reused across retries so the API runs the request at most once.
     # @param upload [Boolean] a binary upload: `upload_timeout`, when set, limits each attempt.
+    # @param any_body [Boolean] return a 2xx body that isn't JSON as its text rather than raising
+    #   `sdk/invalid-response` (the raw {ServerClient#request}).
     def request(method, path, request_options:, query: {}, body: nil, raw: nil, headers: {}, idempotent: false,
-                upload: false)
+                upload: false, any_body: false)
       url = @base_url + path
       params = Internal.query(query.merge(request_options.fetch(:extra_query, {}).transform_keys(&:to_s)))
       url += "?#{URI.encode_www_form(params)}" unless params.empty?
@@ -107,7 +111,7 @@ module CalmLens
       limit = request_options.fetch(:max_response_bytes, @max_response_bytes)
       deadline = request_options.fetch(:upload_timeout, @upload_timeout) if upload
       key = headers['Idempotency-Key']
-      execute(method, url, headers, raw, request_options, deadline: deadline) { |response| parse(method, response, limit, key) }
+      execute(method, url, headers, raw, request_options, deadline: deadline) { |response| parse(method, response, limit, key, any_body:) }
     end
 
     # A JSON body with the caller's `extra_body` fields added.
@@ -443,13 +447,15 @@ module CalmLens
                                status: response.status, headers: response.headers)
     end
 
-    def parse(method, response, limit, idempotency_key = nil)
+    # The parsed JSON body. With `any_body`, a body whose Content-Type isn't JSON, or that doesn't
+    # parse as JSON, is returned as its text instead (binary when it isn't UTF-8).
+    def parse(method, response, limit, idempotency_key = nil, any_body: false)
       Thread.current[@last_response_key] = LastResponse.new(status: response.status, headers: response.headers.dup.freeze,
                                                             request_id: response.request_id, idempotency_key: idempotency_key)
       text = read(response, limit).dup.force_encoding(Encoding::UTF_8)
       return nil if text.empty? && (response.status == 204 || method == 'DELETE')
 
-      JSON.parse(text)
+      any_body ? Internal.raw_body(text, response.content_type) : JSON.parse(text)
     rescue JSON::ParserError, EncodingError
       raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE, "Invalid JSON response (HTTP #{response.status})",
                                      status: response.status, headers: response.headers)
@@ -481,4 +487,40 @@ module CalmLens
     end
   end
   private_constant :Session
+
+  # The idempotency keys of uploads in parts a client started that did not finish (an error or
+  # cancellation), the most recent {LIMIT}, so a later call with the key first asks the API which
+  # parts it has. A generated key never comes back. Safe to share across threads.
+  class InterruptedUploads
+    LIMIT = 1000
+
+    def initialize
+      @keys = {}
+      @lock = Mutex.new
+    end
+
+    # Runs an upload under `key`, yielding whether an earlier upload under it was interrupted. The
+    # key is remembered unless the block returns.
+    def track(key)
+      finished = false
+      result = yield(@lock.synchronize { @keys.key?(key) })
+      finished = true
+      result
+    ensure
+      remember(key, finished)
+    end
+
+    private
+
+    def remember(key, finished)
+      @lock.synchronize do
+        @keys.delete(key)
+        next if finished
+
+        @keys[key] = true
+        @keys.shift while @keys.size > LIMIT
+      end
+    end
+  end
+  private_constant :InterruptedUploads
 end

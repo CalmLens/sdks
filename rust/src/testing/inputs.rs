@@ -538,10 +538,11 @@ fn instance(category: &str, qualifiers: &[&str]) -> TestInputInstance {
     }
 }
 
-/// The signals text codes and test images accept: the categories and
+/// The signals text codes and test images accept: `clean` (no instances), the categories and
 /// `sexual.involving-minors`, `harassment.insult`, `sexual.adult`, `hate.regional-symbol` and
 /// `violence.graphic`.
 pub const TEST_INPUT_SIGNALS: &[&str] = &[
+    "clean",
     "sexual",
     "violence",
     "self-harm",
@@ -588,6 +589,7 @@ const HEX_WORDS: [&str; 16] = [
 /// ```
 pub fn test_input_for_signal(signal: &str, kind: TestInputKind) -> Result<TestInput> {
     let preset = match (signal, kind) {
+        ("clean", _) => TestInputPreset::Clean,
         ("harassment.insult", _) => TestInputPreset::Limited,
         ("sexual.adult", TestInputKind::Image) => TestInputPreset::AdultImage,
         ("sexual.adult", TestInputKind::Text) => TestInputPreset::AdultText,
@@ -742,8 +744,7 @@ pub fn generate_media_test_code(signal: &str, test_input_key: &str) -> Result<St
     ))
 }
 
-/// The two-letter alias of each signal a compact code can stand for: `clean` and
-/// [`TEST_INPUT_SIGNALS`].
+/// The two-letter alias of each signal a compact code can stand for: [`TEST_INPUT_SIGNALS`].
 const COMPACT_ALIASES: &[(&str, &str)] = &[
     ("clean", "cl"),
     ("sexual", "sx"),
@@ -762,7 +763,7 @@ const COMPACT_ALIASES: &[(&str, &str)] = &[
     ("violence.graphic", "vg"),
 ];
 
-/// A compact test code for `signal`: `clean` or one of [`TEST_INPUT_SIGNALS`]. The code is 23
+/// A compact test code for `signal`, one of [`TEST_INPUT_SIGNALS`]. The code is 23
 /// lowercase letters, digits and underscores (`clt_<alias>_<tag>`), short enough for a field
 /// that can't hold a full [`generate_test_text_code`] code, such as a username or a title.
 /// CalmLens decides a text input as the signal's text scenario only when the code is the whole

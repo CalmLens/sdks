@@ -154,7 +154,8 @@ final class MockDecision
     }
 
     /**
-     * Sets evaluated QR codes and links for image uploads with link detection enabled.
+     * Sets the QR codes and links link detection finds, for image and text uploads that leave link
+     * detection on. QR codes apply only to images: a text asset reports just the links.
      *
      * @param list<array{value: string, box: array{left: int|float, top: int|float, width: int|float, height: int|float}}> $qrCodes
      * @param list<array{url: string, source: 'qr-code'|'text'}> $links

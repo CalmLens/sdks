@@ -1051,7 +1051,8 @@ final class MockApi {
    * MockDecision#withPersonDetection}, {@link MockDecision#withFaceDetection}), and no people or
    * faces without them: OCR, person and face detection when its upload turned them on, and link
    * detection unless its upload turned it off. Like the API, a face has its {@code ageRange} only
-   * when the upload asked for age estimation.
+   * when the upload asked for age estimation. A decided text asset reports link detection, unless
+   * its upload turned it off, with the decision's links and never any QR codes.
    */
   private void decided(JsonObject asset, MockDecision decision) {
     settle(asset, decision);
@@ -1106,7 +1107,17 @@ final class MockApi {
     byte[] image = "image".equals(str(asset, "type")) ? storedBytes(asset) : null;
     applyOutcome(asset, decision.status(), "policy", now, decision.report(now));
     JsonObject classification = asset.getAsJsonObject("classification");
-    if (!"completed".equals(str(classification, "status")) || !"image".equals(str(asset, "type"))) return;
+    if (!"completed".equals(str(classification, "status"))) return;
+    if ("plaintext-document".equals(str(asset, "type"))) {
+      // Link detection reads text too, but text holds no QR codes.
+      if (feature(asset, "linkDetection") != Boolean.FALSE) {
+        JsonObject links = evaluated("qrCodes");
+        links.add("links", decision.linksJson());
+        classification.add("linkDetection", links);
+      }
+      return;
+    }
+    if (!"image".equals(str(asset, "type"))) return;
     if (image != null) withHashMatches(asset, image);
     if (feature(asset, "ocr") == Boolean.TRUE) {
       JsonObject ocr = evaluated("textRegions");

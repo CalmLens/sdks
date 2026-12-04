@@ -120,12 +120,12 @@ public final class TestInputs {
       List.of(face(1200, 2500, 1400, 2000, null), face(4300, 2500, 1400, 2000, null), face(7400, 2500, 1400, 2000, null)));
 
   /**
-   * The signals {@link #testInputForSignal(String, Kind)} accepts: the moderation categories and {@code
-   * sexual.involving-minors}, {@code harassment.insult}, {@code sexual.adult}, {@code
-   * hate.regional-symbol} and {@code violence.graphic}.
+   * The signals {@link #testInputForSignal(String, Kind)} accepts: {@code clean} ({@link #CLEAN}),
+   * the moderation categories and {@code sexual.involving-minors}, {@code harassment.insult}, {@code
+   * sexual.adult}, {@code hate.regional-symbol} and {@code violence.graphic}.
    */
-  public static final List<String> SIGNALS = Stream.concat(MockClassification.CATEGORIES.stream(),
-      Stream.of("sexual.involving-minors", "harassment.insult", "sexual.adult", "hate.regional-symbol", "violence.graphic")).toList();
+  public static final List<String> SIGNALS = Stream.of(Stream.of("clean"), MockClassification.CATEGORIES.stream(),
+      Stream.of("sexual.involving-minors", "harassment.insult", "sexual.adult", "hate.regional-symbol", "violence.graphic")).flatMap(s -> s).toList();
 
   /** The signals {@link #generateMediaTestCode(String, String)} accepts: the moderation categories and {@code violence.graphic}. */
   public static final List<String> MEDIA_SIGNALS = Stream.concat(MockClassification.CATEGORIES.stream(), Stream.of("violence.graphic")).toList();
@@ -146,7 +146,7 @@ public final class TestInputs {
       "violence.graphic", "vg");
 
   /**
-   * The signals {@link #generateCompactTestCode(String, String)} accepts: {@code clean}, every
+   * The signals {@link #generateCompactTestCode(String, String)} accepts: every
    * signal of {@link #SIGNALS}.
    */
   public static final List<String> COMPACT_SIGNALS = List.copyOf(COMPACT_ALIASES.keySet());
@@ -189,6 +189,7 @@ public final class TestInputs {
     if (kind == null) throw invalid("Test input kind must be text or image");
     if (signal == null) throw invalid("A test signal is required");
     switch (signal) {
+      case "clean": return CLEAN;
       case "harassment.insult": return LIMITED;
       case "sexual.adult": return kind == Kind.IMAGE ? ADULT_IMAGE : ADULT_TEXT;
       // A Nazi symbol on public display, which German law restricts.

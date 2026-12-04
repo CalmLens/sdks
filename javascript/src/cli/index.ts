@@ -12,6 +12,7 @@ import {
   planConfiguration,
   readConfigurationState,
 } from "./configuration";
+import { commandHelp, globalHelp, isCliCommand } from "./help";
 import { createLocalSigningSecret, describeEventTypes, listen, unavailableWarning } from "./listen";
 import {
   credentialsPath,
@@ -22,73 +23,6 @@ import {
   readCredentials,
 } from "./login";
 import { DEFAULT_PING_COUNT, formatPingAttempt, formatPingSummary, ping } from "./ping";
-
-const HELP = `CalmLens CLI
-
-Usage:
-  calmlens login [--read-only] [--no-browser] [--profile <name>]
-  calmlens logout [--profile <name>]
-  calmlens listen --forward-to <url> [options]
-  calmlens trigger [sexual|violence|self-harm|harassment|hate|criminal-activity|clean] [options]
-  calmlens plan [--config <path>] [--prune] [--detailed-exitcode]
-  calmlens apply [--config <path>] [--prune]
-  calmlens ping [--count <n>] [--api-url <url>]
-
-Install it with \`brew install calmlens/sdks/calmlens\` (after
-\`brew tap calmlens/sdks https://github.com/CalmLens/sdks\`), the install script at
-https://calmlens.com/install.sh, a download from https://github.com/CalmLens/sdks/releases,
-or \`npm install -g calmlens\`. See https://calmlens.com/docs/guides/local-development.
-
-Commands:
-  login     Sign in through your browser and choose a project. The CLI keeps the key it
-            receives, so listen and trigger need no API key or project ID.
-  logout    Revoke and forget the key from login.
-  listen    Forward your project's events to a local webhook handler with the same flat
-            body (id, projectId, actor, type, severity, title, description, resource,
-            facts, createdAt) and headers (x-calmlens-delivery,
-            x-calmlens-timestamp, x-calmlens-signature: v1=...) as real deliveries. No
-            public URL needed. Like real deliveries, network errors, timeouts, 408, 425, 429
-            and 5xx responses are retried, up to 7 attempts with the same delivery ID, here
-            after 1, 2, 4, 8, 15 and 30 seconds (longer if Retry-After asks, up to 60).
-  trigger   Moderate a harmless test comment so CalmLens creates real events. Each trigger
-            counts as one upload. Test comments other than clean are signed with the
-            project's test input key (Project settings → Test inputs in the portal).
-  plan      Compare calmlens.config.json with the project: its policies (by name, with the
-            project's policy), upload presets (by key), lenses (by identifier), metadata
-            fields (by ID) and settings. Prints what apply would change and changes nothing.
-  apply     Make the changes plan prints. Each is sent with the revision just read, so a
-            change made meanwhile in the portal or by another deploy is refused, not lost.
-            See https://calmlens.com/docs/guides/configuration-as-code.
-  ping      Time round trips to the API's health check, which needs no API key, and
-            print each one's time, the server's own time (from Server-Timing) and the
-            rest, spent outside CalmLens: a baseline for your network.
-
-Options:
-  --forward-to <url>     Local webhook URL, e.g. http://localhost:3000/api/webhooks/calmlens
-  --events <types>       Comma-separated event types to forward (default: all)
-  --secret <secret>      Signing secret (default: $CALMLENS_WEBHOOK_SECRET, or a generated one)
-  --api-key <key>        Project API key (default: $CALMLENS_API_KEY, then your login)
-  --project-id <id>      Project ID (default: $CALMLENS_PROJECT_ID, then your login)
-  --read-only            For login: only allow the CLI to read
-  --no-browser           For login: print the link instead of opening it
-  --test-key <key>       Project's test input key, for trigger (default: $CALMLENS_TEST_INPUT_KEY)
-  --env-file <path>      Load environment variables from a file, e.g. .env.local
-  --interval <seconds>   Seconds between checks for new events (default: 2)
-  --config <path>        For plan and apply: the configuration file (default: calmlens.config.json)
-  --prune                For plan and apply: also delete upload presets, lenses and metadata
-                         fields the file doesn't list (never policies)
-  --api-url <url>        API base URL (default: $CALMLENS_BASE_URL or https://api.calmlens.com/v1)
-  --profile <name>       Use, or sign in to, a named login, so several projects can be signed in
-                         at once (default: $CALMLENS_PROFILE, else the default login)
-  --json                 For listen, trigger, plan, apply and ping: print JSON on stdout
-                         (listen: one line per delivery attempt) and messages on stderr
-  --count <n>            For ping: how many round trips (default: 5, up to 100)
-  --detailed-exitcode    For plan: exit 0 with no changes, 2 with changes and 1 on an error
-  --log-level <level>    Log the CLI's API requests to stderr: off, info (retries and failures)
-                         or debug (every request) (default: $CALMLENS_LOG, else off)
-  -v, --version          Show the CLI version
-  -h, --help             Show this help
-`;
 
 const TRIGGER_KINDS = [...CLASSIFICATION_CATEGORIES, "clean"] as const;
 
@@ -147,8 +81,15 @@ const main = async () => {
   }
   const [command, argument] = positionals;
 
+  // `calmlens <command> --help` and `calmlens help <command>` print that command's help.
+  const helpFor = command === "help" ? argument : values.help ? command : undefined;
+  if (helpFor !== undefined) {
+    if (!isCliCommand(helpFor)) fail(`Unknown command "${helpFor}".\n\n${globalHelp()}`);
+    process.stdout.write(commandHelp(helpFor as Parameters<typeof commandHelp>[0]));
+    return;
+  }
   if (values.help || !command || command === "help") {
-    process.stdout.write(HELP);
+    process.stdout.write(globalHelp());
     return;
   }
   if (values["env-file"]) {
@@ -382,7 +323,7 @@ const main = async () => {
     return;
   }
 
-  fail(`Unknown command "${command}".\n\n${HELP}`);
+  fail(`Unknown command "${command}".\n\n${globalHelp()}`);
 };
 
 main().catch((error) => fail(describeError(error)));

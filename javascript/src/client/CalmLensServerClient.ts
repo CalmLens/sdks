@@ -18,6 +18,7 @@ import { CalmLensError, invalidArgument, invalidConfig, SDK_ERROR_CODES } from "
 import { readEnv } from "./CalmLensLogging";
 import { NULLABLE_OPTION_KEYS, SERVER_OPTION_KEYS } from "./CalmLensOptionKeys";
 import {
+  type CalmLensRawResult,
   type CalmLensResponse,
   type CursorPageData,
   type ListPromise,
@@ -316,7 +317,12 @@ export default class CalmLensServerClient {
     requestOptions: RequestOptions | undefined,
     method: TransportRequest["method"],
     path: string,
-    options: { query?: Record<string, unknown>; body?: unknown; holdMs?: number } = {},
+    options: {
+      query?: Record<string, unknown>;
+      body?: unknown;
+      holdMs?: number;
+      textBodies?: boolean;
+    } = {},
   ): Promise<CalmLensResponse<T>> {
     return this.#connection
       .forCall(operation, requestOptions)
@@ -328,7 +334,9 @@ export default class CalmLensServerClient {
    * endpoints or fields this SDK version doesn't cover yet. `path` is relative to the base URL,
    * such as `/assets/asset_123`; `query` and `body` are sent as they are, without the option
    * check the other methods make. GET, HEAD and requests with an `idempotencyKey` are retried.
-   * Resolves with the parsed JSON body and its `lastResponse` (`undefined` for an empty body).
+   * Resolves with the parsed JSON body and its `lastResponse` (`undefined` for an empty body). A
+   * successful response whose Content-Type isn't JSON, such as `text/plain`, resolves as its text:
+   * a string, without `lastResponse`. Pass `string` as `T` for such an endpoint.
    */
   async request<T = unknown>(
     method: TransportRequest["method"],
@@ -343,7 +351,7 @@ export default class CalmLensServerClient {
       headers?: Record<string, string>;
     } = {},
     requestOptions?: RequestOptions,
-  ): Promise<CalmLensResponse<T>> {
+  ): Promise<CalmLensRawResult<T>> {
     const methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
     if (typeof method !== "string" || !methods.includes(method)) {
       throw invalidArgument(`method must be one of ${methods.join(", ")}`);
@@ -358,8 +366,8 @@ export default class CalmLensServerClient {
       { ...rest, ...((callHeaders || headers) && { headers: { ...callHeaders, ...headers } }) },
       method,
       path,
-      { query, body },
-    );
+      { query, body, textBodies: true },
+    ) as Promise<CalmLensRawResult<T>>;
   }
 
   /**

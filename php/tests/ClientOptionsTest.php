@@ -116,7 +116,7 @@ final class ClientOptionsTest extends TestCase
         $client = $this->client([self::json(['code' => 'server/internal', 'message' => 'x'], 503),
             self::json(['ok' => true], 200, ['X-Request-Id' => 'req-2']), self::json(['code' => 'asset/not-found', 'message' => 'No'], 404)]);
         $response = $client->request('get', '/projects/project-1/usage', ['period' => 'day']);
-        self::assertSame([200, 'req-2', ['ok' => true]], [$response->status, $response->requestId, $response->json]);
+        self::assertSame([200, 'req-2', ['ok' => true]], [$response->status, $response->requestId, $response->json()]);
         self::assertSame('https://api.calmlens.com/v1/projects/project-1/usage?period=day', (string) $this->sent[1]->getUri());
         self::assertSame('key', $this->sent[1]->getHeaderLine('X-Api-Key'));
         self::assertInstanceOf(Exception\NotFoundException::class, (function () use ($client) {
@@ -129,6 +129,14 @@ final class ClientOptionsTest extends TestCase
         self::assertSame('sdk/invalid-argument', self::code(fn () => $client->request('GET', 'https://elsewhere.test/x')));
         self::assertSame('sdk/invalid-argument', self::code(fn () => $client->request('GET', '//elsewhere.test/x')));
         self::assertCount(3, $this->sent);
+    }
+
+    public function testTheRawRequestKeepsABodyThatIsNotJson(): void
+    {
+        $client = $this->client([new Response(200, ['Content-Type' => 'text/plain'], 'OK')]);
+        $response = $client->request('GET', '/health-check');
+        self::assertSame([200, 'OK'], [$response->status, $response->body]);
+        self::assertSame('sdk/invalid-response', self::code(fn () => $response->json()));
     }
 
     public function testResultsKeepTheirResponseAndNestedObjectsDoNot(): void

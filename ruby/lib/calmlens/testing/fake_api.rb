@@ -1437,34 +1437,34 @@ module CalmLens
       # Without `moderate`, queued work stays pending until completed, which allows it.
       def default_moderation(trigger, queued) = queued && trigger != 'complete' ? 'pending' : 'allowed'
 
-      # Applies `decision` to `asset` with its report. The mock reads nothing in an image, so a
-      # decided image reports what the decision supplies ({MockDecision#with_ocr},
+      # Applies `decision` to `asset` with its report. The mock reads nothing in an image or text,
+      # so a decided image reports what the decision supplies ({MockDecision#with_ocr},
       # {MockDecision#with_link_detection}, {MockDecision#with_person_detection},
       # {MockDecision#with_face_detection}), and no people or faces without them, for the features
       # its upload ran: OCR and person and face detection when turned on, link detection unless
       # turned off. Like the API, a face has its `ageRange` only when the upload asked for age
-      # estimation.
+      # estimation. A decided text asset (`plaintext-document`) reports the decision's links, and
+      # never QR codes, unless its upload turned link detection off.
       def decided(asset, decision)
         # Read before the outcome removes content kept only for processing.
         image = asset['type'] == 'image' ? stored_bytes(asset) : nil
         apply_outcome(asset, decision.status, 'policy', decision.report(@now.call))
         classification = asset['classification']
-        return asset unless classification['status'] == 'completed' && asset['type'] == 'image'
-
-        match_hash_lists(asset, image) if image
+        return asset unless classification['status'] == 'completed' && %w[image plaintext-document].include?(asset['type'])
 
         processing = @processing_options[asset['id']]
         features = processing.is_a?(Hash) && processing['features'].is_a?(Hash) ? processing['features'] : {}
         setting = ->(name) { features[name].is_a?(Hash) ? features[name]['enabled'] : nil }
+        match_hash_lists(asset, image) if image
+        classification['linkDetection'] = link_detection(asset, decision) unless setting.call('linkDetection') == false
+        return asset if asset['type'] == 'plaintext-document'
+
         if setting.call('ocr') == true
           ocr = decision.ocr_findings || { 'text' => nil, 'textRegions' => [] }
           classification['ocr'] = { 'status' => 'evaluated', 'textRegions' => ocr['textRegions'] }
           if !ocr['text'].nil? && asset['content']['status'] == 'stored'
             asset['content']['extractedText'] = { 'type' => 'string', 'content' => ocr['text'] }
           end
-        end
-        unless setting.call('linkDetection') == false
-          classification['linkDetection'] = { 'status' => 'evaluated' }.merge(decision.link_findings || { 'qrCodes' => [], 'links' => [] })
         end
         if setting.call('personDetection') == true
           classification['personDetection'] = { 'status' => 'evaluated', 'people' => decision.person_findings || [] }
@@ -1475,6 +1475,14 @@ module CalmLens
           classification['faceDetection'] = { 'status' => 'evaluated', 'faces' => faces }
         end
         asset
+      end
+
+      # What link detection reports for a decided asset: the decision's findings, with no QR codes
+      # in a text asset.
+      def link_detection(asset, decision)
+        found = decision.link_findings || { 'qrCodes' => [], 'links' => [] }
+        found['qrCodes'] = [] if asset['type'] == 'plaintext-document'
+        { 'status' => 'evaluated' }.merge(found)
       end
 
       # Like the API, a reply's context references the project's own assets, each read for its text:

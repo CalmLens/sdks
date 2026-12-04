@@ -53,10 +53,14 @@ class ClientTestCase(unittest.TestCase):
         #: What a resume check (``Idempotency-Replay-Only``) finds. By default no earlier upload has
         #: its key: it is answered 204 and not recorded.
         self.replay_only = None
+        #: The idempotency keys of the resume checks sent, whatever they found.
+        self.probes = []
 
         def transport(request, timeout):
-            if request.get_header("Idempotency-Replay-Only") == "true" and self.replay_only is None:
-                return Response(b"", 204)
+            if request.get_header("Idempotency-Replay-Only") == "true":
+                self.probes.append(request.get_header("Idempotency-key"))
+                if self.replay_only is None:
+                    return Response(b"", 204)
             self.calls.append(request)
             data = request.body
             self.bodies.append(data.read() if hasattr(data, "read") else data)
@@ -665,12 +669,32 @@ class AutomaticMultipartTests(ClientTestCase):
         self.assertEqual([sent[1]["partNumber"] for sent in self.sent()], ["1", "2", "4"])
         self.assertEqual(self.sent()[-1][1]["isFinal"], "true")
 
+    def interrupt(self, data, key="K"):
+        """Start a split upload with ``key`` whose second part fails, then forget its requests."""
+        self.script = [(self.result,), ({"code": error_codes.INVALID_UPLOAD_PAYLOAD}, 400)]
+        with self.assertRaises(CalmLensError):
+            self.client.assets.create(name="v.mp4", content={"data": data, "type": "video/mp4"},
+                                      options={"idempotency_key": key})
+        self.calls.clear()
+        self.bodies.clear()
+
+    def test_a_first_call_with_a_new_key_sends_the_first_part_without_a_check(self):
+        data = b"x" * (5 * MIB + 1)
+        self.client.assets.create(name="v.mp4", content={"data": data, "type": "video/mp4"},
+                                  options={"idempotency_key": "K"})
+        self.assertEqual(self.probes, [])
+        self.assertEqual([sent[1]["partNumber"] for sent in self.sent()], ["1", "2"])
+        self.assertEqual(self.form(0)["bytes"], data[:5 * MIB])
+
     def test_a_repeated_call_with_the_same_key_sends_only_the_missing_parts(self):
         data = bytes(range(256)) * (3 * 5 * MIB // 256) + b"end"
+        self.interrupt(data)
+        self.assertEqual(self.probes, [])
         self.replay_only = {**self.result, "upload": {"status": "uploading", "partsReceived": 2}}
         self.script = [(self.replay_only,), (self.result,), (self.result,)]
         self.client.assets.create(name="v.mp4", content={"data": data, "type": "video/mp4"},
                                   options={"idempotency_key": "K"})
+        self.assertEqual(self.probes, ["K"])
         # The check declares the first part with its options but sends none of its bytes.
         self.assertEqual(self.calls[0].get_header("Idempotency-Replay-Only"), "true")
         self.assertEqual(self.sent()[0][1:], ({"wait": "false", "partNumber": "1", "isFinal": "false",
@@ -679,13 +703,21 @@ class AutomaticMultipartTests(ClientTestCase):
         self.assertEqual((self.form(0)["options"], self.form(0)["bytes"]), ({"name": "v.mp4"}, b""))
         self.assertEqual([sent[2] for sent in self.sent()[1:]], ["K:part-3", "K:part-4"])
         self.assertEqual(b"".join(self.bodies[1:]), data[10 * MIB:])
+        # Once the upload completes, the key is forgotten: another call with it checks nothing.
+        self.replay_only = None
+        self.client.assets.create(name="v.mp4", content={"data": data, "type": "video/mp4"},
+                                  options={"idempotency_key": "K"})
+        self.assertEqual(self.probes, ["K"])
 
     def test_a_repeated_call_whose_upload_completed_sends_no_part(self):
+        data = b"x" * (5 * MIB + 1)
+        self.interrupt(data)
         self.replay_only = {**self.result, "upload": {"status": "completed"}}
         self.script = [(self.replay_only,)]
-        asset = self.client.assets.create(name="v.mp4", content={"data": b"x" * (5 * MIB + 1), "type": "video/mp4"},
-                                          options={"idempotency_key": "K"})
-        self.assertEqual((asset["id"], len(self.calls)), ("a1", 1))
+        asset = self.client.with_options(timeout=30).assets.create(
+            name="v.mp4", content={"data": data, "type": "video/mp4"}, options={"idempotency_key": "K"})
+        # A ``with_options`` copy shares what the client remembers.
+        self.assertEqual((asset["id"], len(self.calls), self.probes), ("a1", 1, ["K"]))
 
     def test_an_expected_part_outside_the_upload_is_raised(self):
         wrong = {"code": error_codes.INVALID_UPLOAD_PART_NUMBER, "details": {"expectedPartNumber": 3}}
@@ -822,6 +854,25 @@ class RawRequestTests(ClientTestCase):
             self.client.request("POST", "/assets/a/future", body={"x": 1})
         with self.assertRaises(CalmLensInvalidArgumentError):
             self.client.request("GET", "https://elsewhere.test/x")
+
+    def test_request_returns_a_body_that_is_not_json_as_its_text(self):
+        self.script = [(b"OK", 200, {"Content-Type": "text/plain; charset=utf-8"}),
+                       (b"<html>up</html>", 200, {"Content-Type": "application/json"})]
+        self.assertEqual(self.client.request("GET", "/health-check"), "OK")
+        # A JSON content type whose body doesn't parse is still kept as its text.
+        self.assertEqual(self.client.request("GET", "/health-check"), "<html>up</html>")
+
+    def test_the_async_request_returns_a_body_that_is_not_json_as_its_text(self):
+        import asyncio
+        self.script = [(b"OK", 200, {"Content-Type": "text/plain"})]
+        async_client = calmlens.AsyncCalmLensServerClient.from_client(self.client)
+        self.assertEqual(asyncio.run(async_client.request("GET", "/health-check")), "OK")
+
+    def test_an_sdk_operation_still_refuses_a_body_that_is_not_json(self):
+        self.script = [(b"OK", 200, {"Content-Type": "text/plain"})]
+        with self.assertRaises(CalmLensError) as raised:
+            self.client.assets.retrieve(asset_id="a")
+        self.assertEqual((raised.exception.code, raised.exception.status), (error_codes.SDK_INVALID_RESPONSE, 200))
 
 
 class ClientSetupTests(unittest.TestCase):

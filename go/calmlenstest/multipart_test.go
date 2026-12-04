@@ -90,7 +90,8 @@ func TestMockResumesAnUploadWithTheSameKeyAfterAPartFails(t *testing.T) {
 	if _, err := c.Assets.Classify(ctx, options); calmlens.CodeOf(err) != calmlens.CodeIdempotencyKeyReused {
 		t.Fatal("changed metadata was accepted", err)
 	}
-	if requests := c.Requests()[before:]; len(requests) != 1 || len(requests[0].File) != 0 {
-		t.Fatal("rejected resume sent file bytes")
+	// The finished upload's key is no longer remembered, so part 1 goes again and the API refuses it.
+	if requests := c.Requests()[before:]; len(requests) != 1 || requests[0].Query.Get("partNumber") != "1" {
+		t.Fatal("a refused first part was followed by more requests", len(requests))
 	}
 }

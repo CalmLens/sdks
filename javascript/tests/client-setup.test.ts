@@ -257,6 +257,25 @@ describe("client.request", () => {
     expect(await requests[0]!.json()).toEqual({ unchecked: true });
   });
 
+  test("resolves a successful body that isn't JSON as its text", async () => {
+    const { fetchImpl } = recordingFetch(
+      () => new Response("OK", { headers: { "content-type": "text/plain; charset=utf-8" } }),
+    );
+    const client = new CalmLensServerClient({ apiKey, projectId, fetch: fetchImpl });
+    expect(await client.request<string>("GET", "/health-check")).toBe("OK");
+  });
+
+  test("still fails on a JSON body that doesn't parse", async () => {
+    const { fetchImpl } = recordingFetch(
+      () => new Response("{oops", { headers: { "content-type": "application/json" } }),
+    );
+    const client = new CalmLensServerClient({ apiKey, projectId, fetch: fetchImpl });
+    await expect(client.request("GET", "/beta/things")).rejects.toMatchObject({
+      code: "sdk/invalid-response",
+      status: 200,
+    });
+  });
+
   test("refuses a path that isn't relative to the base URL", async () => {
     const { fetchImpl, requests } = recordingFetch(() => Response.json({}));
     const client = new CalmLensServerClient({ apiKey, projectId, fetch: fetchImpl });

@@ -335,6 +335,20 @@ class ServerClientTest < Minitest::Test
                  client.assets.retrieve('a').to_h)
   end
 
+  # The raw request returns a body that isn't JSON as its text; an operation still refuses it.
+  def test_a_raw_request_returns_a_body_that_is_not_json_as_its_text
+    client, sent = scripted([200, 'OK', { 'content-type' => 'text/plain; charset=utf-8' }],
+                            [200, 'not json', { 'content-type' => 'application/json' }],
+                            [200, '{"status":"ok"}', { 'content-type' => 'application/json' }],
+                            [200, 'OK', { 'content-type' => 'text/plain' }])
+    assert_equal ['OK', 'not json'], [client.request('GET', '/health-check'), client.request('GET', '/health-check')]
+    json = client.request('GET', '/health-check')
+    assert_equal [{ 'status' => 'ok' }, 200], [json.to_h, json.last_response.status]
+    error = assert_raises(CalmLens::InvalidResponseError) { client.assets.retrieve('a') }
+    assert_equal CalmLens::SdkErrorCodes::INVALID_RESPONSE, error.code
+    assert_equal 4, sent.size
+  end
+
   def test_wait_for_decision_checks_until_decided_backing_off_up_to_two_seconds
     asset = lambda { |processing, moderation|
       [200,

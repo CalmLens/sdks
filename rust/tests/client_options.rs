@@ -149,6 +149,35 @@ async fn the_raw_request_reuses_auth_and_error_mapping() {
 }
 
 #[tokio::test]
+async fn the_raw_request_returns_a_non_json_body_as_text() {
+    let mock = MockServerClient::new().unwrap();
+    mock.enqueue_response(
+        MockResponse::new(200)
+            .header("content-type", "text/plain; charset=utf-8")
+            .body("OK"),
+    );
+    let value = mock
+        .client()
+        .request(http::Method::GET, "/health-check", None)
+        .await
+        .unwrap();
+    assert_eq!(value, json!("OK"));
+
+    // A typed operation still refuses a body that isn't its JSON.
+    mock.enqueue_response(
+        MockResponse::new(200)
+            .header("content-type", "text/plain")
+            .body("OK"),
+    );
+    let error = mock
+        .folders()
+        .retrieve(FolderId::new("fldr_1"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::InvalidResponse);
+}
+
+#[tokio::test]
 async fn results_keep_the_response_they_came_from() {
     let mock = MockServerClient::new().unwrap();
     mock.enqueue_response(

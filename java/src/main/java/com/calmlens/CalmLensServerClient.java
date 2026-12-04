@@ -245,6 +245,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final LongSupplier nanoTime;
   private final AtomicBoolean closed;
   private final LensCache lensCache;
+  private final InterruptedUploads interruptedUploads;
   /** The executor of {@link #async()} calls: the builder's, or a pool made on first use and shut down on close. */
   private final AsyncExecutor asyncExecutor;
 
@@ -339,6 +340,27 @@ public final class CalmLensServerClient implements AutoCloseable {
     final Map<String, java.util.concurrent.CompletableFuture<Void>> pending = new ConcurrentHashMap<>();
   }
 
+  /** How many interrupted split uploads a client remembers, most recent first. */
+  private static final int MAX_INTERRUPTED_UPLOADS = 1000;
+
+  /**
+   * The caller's idempotency keys of split uploads this client (and the clients derived from it)
+   * started but didn't finish, so a later call with the same key asks which parts the API has
+   * before sending any. Only the most recent {@link #MAX_INTERRUPTED_UPLOADS} are kept: a key
+   * forgotten, or a call in another process, sends part 1 again, which the API replays.
+   */
+  private static final class InterruptedUploads {
+    private final Map<String, Boolean> keys = new LinkedHashMap<>(16, 0.75f, true) {
+      @Override protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) { return size() > MAX_INTERRUPTED_UPLOADS; }
+    };
+
+    synchronized void add(String key) { keys.put(key, Boolean.TRUE); }
+
+    synchronized boolean contains(String key) { return keys.containsKey(key); }
+
+    synchronized void remove(String key) { keys.remove(key); }
+  }
+
   /**
    * A client for the production API with default options. Prefer {@link #builder()} or {@link #fromEnv()}.
    *
@@ -369,6 +391,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     this.nanoTime = base.nanoTime;
     this.closed = base.closed;
     this.lensCache = base.lensCache;
+    this.interruptedUploads = base.interruptedUploads;
     this.asyncExecutor = base.asyncExecutor;
     this.deferUploadChecks = base.deferUploadChecks;
     this.currentTimeMillis = base.currentTimeMillis;
@@ -402,6 +425,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       throw config("partSizeBytes must be from 5 MiB (5242880) to 64 MiB (67108864)");
     this.closed = new AtomicBoolean();
     this.lensCache = new LensCache();
+    this.interruptedUploads = new InterruptedUploads();
     this.asyncExecutor = new AsyncExecutor(options.asyncExecutor);
     this.extraHeaders = Map.of();
     this.extraQuery = Map.of();
@@ -856,7 +880,9 @@ public final class CalmLensServerClient implements AutoCloseable {
   /**
    * Sends a request to an API path the SDK has no method for yet, with this client's API key,
    * retries and error handling: a {@code GET} or {@code HEAD}, or a request with an idempotency key,
-   * is retried like the SDK's own calls. Non-2xx responses throw the same exceptions.
+   * is retried like the SDK's own calls. Non-2xx responses throw the same exceptions. A successful
+   * response's body is kept as it came, JSON or not, such as the health check's plain-text {@code
+   * OK}: {@link RawResponse#getBody()} reads it as JSON, {@link RawResponse#getBodyText()} as text.
    *
    * @param method the HTTP method, such as {@code GET}
    * @param path the path beneath the API base URL, such as {@code /projects/project-1/assets}
@@ -892,8 +918,8 @@ public final class CalmLensServerClient implements AutoCloseable {
     String idempotency = key(requestOptions);
     if (idempotency != null) headers.put("Idempotency-Key", idempotencyKey(idempotency));
     boolean retryable = verb.equals("GET") || verb.equals("HEAD") || idempotency != null;
-    Reply reply = c.execute(new Call(verb, baseUrl + path + query(queryJson), headers, payload, c.timeout, retryable));
-    return new RawResponse(new ApiResponse(reply.status(), reply.headers(), reply.idempotencyKey()), reply.json() == null ? JsonNull.INSTANCE : reply.json());
+    Reply reply = c.execute(new Call(verb, baseUrl + path + query(queryJson), headers, payload, c.timeout, retryable, true));
+    return new RawResponse(new ApiResponse(reply.status(), reply.headers(), reply.idempotencyKey()), reply.body());
   }
 
   /** Params as a JSON object: empty for null params. */
@@ -1281,7 +1307,12 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   // ------------------------------------------------------------------ Requests, retries and errors
 
-  private record Call(String method, String url, Map<String, String> headers, Transport.Body body, Duration timeout, boolean retryable) {}
+  /** A request to send; {@code raw} keeps a successful reply's body unparsed, for {@link #request}. */
+  private record Call(String method, String url, Map<String, String> headers, Transport.Body body, Duration timeout, boolean retryable, boolean raw) {
+    Call(String method, String url, Map<String, String> headers, Transport.Body body, Duration timeout, boolean retryable) {
+      this(method, url, headers, body, timeout, retryable, false);
+    }
+  }
 
   /** A response whose body has been read. */
   private record Reply(int status, Map<String, List<String>> headers, byte[] body, JsonElement json, @Nullable String idempotencyKey) {
@@ -1402,7 +1433,7 @@ public final class CalmLensServerClient implements AutoCloseable {
         Duration budget = Duration.ofNanos(decisionTimeLeft(remainingBudget));
         if (attemptTimeout == null || budget.compareTo(attemptTimeout) < 0) attemptTimeout = budget;
       }
-      Call current = new Call(call.method(), call.url(), call.headers(), call.body(), attemptTimeout, call.retryable());
+      Call current = new Call(call.method(), call.url(), call.headers(), call.body(), attemptTimeout, call.retryable(), call.raw());
       Transport.Response response;
       byte[] body;
       long started = System.nanoTime();
@@ -1432,7 +1463,8 @@ public final class CalmLensServerClient implements AutoCloseable {
       }
       if (remainingBudget != null) decisionTimeLeft(remainingBudget);
       if (body == null) throw tooLarge(response);
-      Reply reply = parse(response, body);
+      Reply reply = call.raw() && response.status() >= 200 && response.status() < 300
+          ? new Reply(response.status(), response.headers(), body, null) : parse(response, body);
       if (reply.status() >= 200 && reply.status() < 300) {
         report(call, attempt, started, reply.status(), reply.headers(), null, null);
         return new Reply(reply.status(), reply.headers(), reply.body(), reply.json(), call.headers().get("Idempotency-Key"));
@@ -1849,12 +1881,29 @@ public final class CalmLensServerClient implements AutoCloseable {
   /**
    * Uploads {@code body} as a multipart upload of {@code partSizeBytes} parts and returns the final
    * part's asset. Part 1 carries the upload's fields and {@code key}; part {@code n} after it
-   * carries {@code <key>:part-<n>}, so each is retried on its own. With a caller's {@code key}, the
-   * call first asks which parts an earlier call with that key stored, with the first part's options
-   * and an empty file ({@code Idempotency-Replay-Only}), and sends only the missing parts.
+   * carries {@code <key>:part-<n>}, so each is retried on its own. When an earlier call on this
+   * client with the caller's {@code key} failed or was cancelled after sending part 1, the call
+   * first asks which parts that call stored, with the first part's options and an empty file
+   * ({@code Idempotency-Replay-Only}), and sends only the missing parts.
    */
   private Asset uploadInParts(JsonObject fields, JsonObject query, Transport.Body body, String type, @Nullable String key) {
     String base = idempotencyKey(key);
+    if (key == null) return sendParts(fields, query, body, type, base, false);
+    boolean resume = interruptedUploads.contains(base);
+    try {
+      Asset asset = sendParts(fields, query, body, type, base, resume);
+      interruptedUploads.remove(base);
+      return asset;
+    } catch (RuntimeException | Error failure) {
+      // Remembered only once part 1 was attempted: a call refused before sending anything has no
+      // upload to resume. Checks on the content run before this method.
+      interruptedUploads.add(base);
+      throw failure;
+    }
+  }
+
+  /** {@link #uploadInParts}: with {@code resume}, asks first which parts the API has under {@code base}. */
+  private Asset sendParts(JsonObject fields, JsonObject query, Transport.Body body, String type, String base, boolean resume) {
     long total = body.length();
     long count = (total + partSizeBytes - 1) / partSizeBytes;
     Transport.Body first = body.slice(0, partSizeBytes);
@@ -1862,7 +1911,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     query.addProperty("partNumber", 1);
     query.addProperty("isFinal", false);
     query.addProperty("totalSizeInBytes", total);
-    Asset existing = key == null ? null : existingUpload(fields, query, type, base);
+    Asset existing = resume ? existingUpload(fields, query, type, base) : null;
     if (existing != null && existing.getUpload().getStatus() == UploadStatus.COMPLETED) return existing;
     Asset asset = existing;
     if (asset == null) {

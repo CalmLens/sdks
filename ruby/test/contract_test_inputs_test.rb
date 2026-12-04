@@ -159,7 +159,7 @@ class ContractTestInputsTest < Minitest::Test
     compact['codes'].each do |item|
       code = TestInputs.generate_compact_code(item['signal'], item['key'])
       assert_equal [item['code'], compact['length']], [code, code.size]
-      assert_equal item['input'], TestInputs.for_signal(item['signal']) unless item['signal'] == 'clean'
+      assert_equal item['input'], TestInputs.for_signal(item['signal'])
     end
     [['gore', KEY], ['clean', 'not-a-key']].each do |signal, key|
       error = assert_raises(CalmLens::InvalidArgumentError) { TestInputs.generate_compact_code(signal, key) }

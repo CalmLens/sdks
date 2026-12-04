@@ -31,15 +31,13 @@ class AutomaticMultipartTest < Minitest::Test
     [200, final ? asset('completed', nil) : asset('uploading', sent.query['partNumber'].to_i)]
   end
 
-  # A transport that records each request and answers with `respond.call(sent, index)`. Unless
-  # `replay_only` answers them, resume checks (`Idempotency-Replay-Only`) find no earlier upload and
-  # aren't recorded.
-  def scripted(respond = method(:upload_response).to_proc, replay_only: nil, **)
+  # A transport that records each request and answers with `respond.call(sent, index)`, and each
+  # resume check (`Idempotency-Replay-Only`) with `replay_only.call(sent)`: by default, no earlier
+  # upload (204).
+  def scripted(respond = method(:upload_response).to_proc, replay_only: ->(_) { [204, ''] }, **)
     sent = []
     transport = lambda do |request|
       checks = request.headers['Idempotency-Replay-Only'] == 'true'
-      next CalmLens::Response.new(status: 204, body: '', headers: {}) if checks && !replay_only
-
       uri = URI(request.url)
       body = request.body.respond_to?(:read) ? request.body.read.to_s : request.body.to_s
       type = request.headers['Content-Type'].to_s
@@ -166,11 +164,40 @@ class AutomaticMultipartTest < Minitest::Test
     assert_empty sent
   end
 
-  def test_a_repeated_call_with_the_same_key_sends_only_the_missing_parts
-    client, sent = scripted(replay_only: ->(_) { [200, asset('uploading', 2)] }, part_size_bytes: 5 * MIB)
+  # A call whose upload in parts fails after part 1 leaves its key to resume.
+  def interrupted(client, sent, options, failing_part)
+    error = assert_raises(CalmLens::APIError) { client.assets.create(**options) }
+    assert_equal 'server/rejected', error.code
+    assert_equal false, sent.any?(&:replay_only), 'a first call with a fresh key sends no resume check'
+    assert_equal failing_part.to_s, sent.last.query['partNumber']
+    sent.clear
+  end
+
+  def failing_part(number, after = nil)
+    calls = 0
+    lambda do |request|
+      calls += 1 if request.query['partNumber'] == number.to_s
+      next api_error('server/rejected', 400) if request.query['partNumber'] == number.to_s && calls == 1
+
+      after ? after.call(request) : upload_response(request)
+    end
+  end
+
+  def test_a_first_call_with_a_fresh_key_sends_part_one_without_a_resume_check
+    client, sent = scripted(part_size_bytes: 5 * MIB)
+    client.assets.create(name: 'report.pdf', content: { data: file_of(11 * MIB), type: 'application/pdf' },
+                         request_options: { idempotency_key: 'upload-fresh' })
+    assert_equal([[false, 'upload-fresh', '1'], [false, 'upload-fresh:part-2', '2'], [false, 'upload-fresh:part-3', '3']],
+                 sent.map { |request| [request.replay_only, request.key, request.query['partNumber']] })
+  end
+
+  def test_a_call_after_an_interrupted_one_with_the_same_key_sends_only_the_missing_parts
+    client, sent = scripted(failing_part(3), replay_only: ->(_) { [200, asset('uploading', 2)] }, part_size_bytes: 5 * MIB)
     file = file_of(16 * MIB)
-    asset = client.assets.create(name: 'report.pdf', content: { data: file, type: 'application/pdf' },
-                                 request_options: { idempotency_key: 'upload-4' })
+    options = { name: 'report.pdf', content: { data: file, type: 'application/pdf' }, request_options: { idempotency_key: 'upload-4' } }
+    interrupted(client, sent, options, 3)
+
+    asset = client.assets.create(**options)
     assert_equal 'completed', asset.to_h.dig('upload', 'status')
     # The check declares the first part with its options but sends none of its bytes.
     check = sent.first
@@ -178,13 +205,29 @@ class AutomaticMultipartTest < Minitest::Test
                  [check.replay_only, check.key, check.options, check.body, check.query['partNumber'], check.query['sizeInBytes']]
     assert_equal %w[upload-4:part-3 upload-4:part-4], sent.drop(1).map(&:key)
     assert_equal file.byteslice((10 * MIB)..), sent.drop(1).map(&:body).join
+
+    # The finished upload's key is forgotten: a third call checks nothing first.
+    sent.clear
+    client.assets.create(**options)
+    assert_equal [false, '1'], [sent.first.replay_only, sent.first.query['partNumber']]
   end
 
-  def test_a_repeated_call_whose_upload_completed_sends_no_part
-    client, sent = scripted(replay_only: ->(_) { [200, asset('completed', nil)] })
-    asset = client.assets.create(name: 'clip.mp4', content: { data: file_of(9 * MIB), type: 'video/mp4' },
-                                 request_options: { idempotency_key: 'upload-5' })
+  def test_a_call_after_an_interrupted_one_whose_upload_completed_sends_no_part
+    client, sent = scripted(failing_part(2), replay_only: ->(_) { [200, asset('completed', nil)] })
+    options = { name: 'clip.mp4', content: { data: file_of(9 * MIB), type: 'video/mp4' }, request_options: { idempotency_key: 'upload-5' } }
+    interrupted(client, sent, options, 2)
+    asset = client.assets.create(**options)
     assert_equal ['asset-1', [true]], [asset['id'], sent.map(&:replay_only)]
+  end
+
+  # Another key's interrupted upload doesn't make a fresh key check first.
+  def test_only_the_interrupted_key_is_checked
+    client, sent = scripted(failing_part(2))
+    interrupted(client, sent, { name: 'clip.mp4', content: { data: file_of(9 * MIB), type: 'video/mp4' },
+                                request_options: { idempotency_key: 'upload-6' } }, 2)
+    client.assets.create(name: 'clip.mp4', content: { data: file_of(9 * MIB), type: 'video/mp4' },
+                         request_options: { idempotency_key: 'upload-7' })
+    assert_equal([false, false], sent.map(&:replay_only))
   end
 
   def test_the_mock_joins_the_parts_and_resumes_with_the_same_key_after_a_failed_part

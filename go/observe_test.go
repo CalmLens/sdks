@@ -166,6 +166,29 @@ func TestRequestSendsARouteTheSDKHasNoMethodFor(t *testing.T) {
 	}
 }
 
+func TestRequestKeepsANonJSONBodyUnparsed(t *testing.T) {
+	doer := doerFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/plain"}, "X-Request-Id": {"req_ok"}}, Body: io.NopCloser(strings.NewReader("OK")), Request: r}, nil
+	})
+	c, err := NewServerClient(Options{APIKey: "key", ProjectID: "p", IgnoreEnvironment: true, HTTPClient: doer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := c.Request(context.Background(), RequestOptions{Method: "GET", Path: "/health-check"})
+	if err != nil || string(response.Body) != "OK" || response.LastResponse.StatusCode != 200 {
+		t.Fatal(response, err)
+	}
+	// Decoding is the caller's choice, and a body that isn't JSON fails there.
+	var decoded any
+	if err = response.Decode(&decoded); CodeOf(err) != CodeSDKInvalidResponse || err.(*Error).RequestID != "req_ok" {
+		t.Fatal(err)
+	}
+	// Operations that expect JSON still refuse it.
+	if _, err = c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a"}); CodeOf(err) != CodeSDKInvalidResponse {
+		t.Fatal(err)
+	}
+}
+
 func TestErrorsRecordTheRequestAndLogWithoutTheirBody(t *testing.T) {
 	var sent []*http.Request
 	c, err := NewServerClient(Options{APIKey: "key", ProjectID: "p", IgnoreEnvironment: true, MaxRetries: Ptr(0), HTTPClient: replies(&sent, `503 <html>proxy</html>`)})

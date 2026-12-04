@@ -8,8 +8,10 @@ interface RgbaImage {
 type ClassificationTestSignal = ClassificationCategory | "sexual.involving-minors" | "violence.graphic" | "harassment.insult" | "sexual.adult" | "hate.regional-symbol";
 /** A project's test input key: 32 hexadecimal characters only its members can see. */
 declare const TEST_INPUT_KEY_PATTERN: RegExp;
-/** Category shortcuts are presets in the same instance-based format. */
-declare function testInputForSignal(signal: ClassificationTestSignal, kind?: "image" | "text"): TestInput;
+/** A signal a text code or test image can stand for: a classification signal, or clean content. */
+type TestInputSignal = "clean" | ClassificationTestSignal;
+/** Category shortcuts are presets in the same instance-based format; `clean` is the clean preset. */
+declare function testInputForSignal(signal: TestInputSignal, kind?: "image" | "text"): TestInput;
 declare const getImageTestCategories: () => ClassificationTestSignal[];
 /** Each detection list holds at most this many entries; 32 faces fit a test image. */
 declare const TEST_DETECTIONS_MAX = 32;
@@ -244,7 +246,7 @@ declare const TEST_INPUT_PRESETS: {
     };
   };
 };
-declare function generateTestTextCode(scenario: TestInputDraft | ClassificationTestSignal, key: string): Promise<string>;
+declare function generateTestTextCode(scenario: TestInputDraft | TestInputSignal, key: string): Promise<string>;
 /**
  * Compact codes, for fields too short for a text code, such as display names and usernames:
  * `clt_<alias>_<tag>`, 23 characters of lowercase letters, digits and underscores. Each stands for
@@ -283,7 +285,7 @@ declare function detectTestTrigger(text: string, key: string): Promise<TestInput
  * bytes, big-endian), the 16-byte tag, then the payload (the scenario JSON). The reader rebuilds
  * the text code, so images and text share one verification.
  */
-declare function paintTestImage(scenario: TestInputDraft | ClassificationTestSignal, key: string): Promise<{
+declare function paintTestImage(scenario: TestInputDraft | TestInputSignal, key: string): Promise<{
   width: number;
   height: number;
   rgba: Uint8Array<ArrayBuffer>;
@@ -330,4 +332,4 @@ declare function detectTestImage(image: RgbaImage, key: string,
     links?: "unavailable" | true | undefined;
   } | undefined;
 } | undefined>;
-export { getImageTestCategories as _, TEST_DETECTION_BOX_MAX as a, testInputForSignal as b, TEST_INPUT_KEY_PATTERN as c, TestDetections as d, TestInput as f, generateTestTextCode as g, generateCompactTestCode as h, TEST_DETECTIONS_MAX as i, TEST_INPUT_PRESETS as l, detectTestTrigger as m, ClassificationTestSignal as n, TEST_FACE_AGE_MAX as o, detectTestImage as p, CompactTestSignal as r, TEST_FACE_AGE_PRESETS as s, COMPACT_TEST_SIGNALS as t, TEST_INPUT_QUALIFIER_ERRORS as u, getTestInputQualifiers as v, paintTestImage as y };
+export { getImageTestCategories as _, TEST_DETECTION_BOX_MAX as a, testInputForSignal as b, TEST_INPUT_KEY_PATTERN as c, TestDetections as d, TestInput as f, generateTestTextCode as g, generateCompactTestCode as h, TEST_DETECTIONS_MAX as i, TEST_INPUT_PRESETS as l, detectTestTrigger as m, ClassificationTestSignal as n, TEST_FACE_AGE_MAX as o, detectTestImage as p, CompactTestSignal as r, TEST_FACE_AGE_PRESETS as s, COMPACT_TEST_SIGNALS as t, TEST_INPUT_QUALIFIER_ERRORS as u, getTestInputQualifiers as v, paintTestImage as y, TestInputSignal as x };

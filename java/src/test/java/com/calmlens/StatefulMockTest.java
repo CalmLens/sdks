@@ -135,12 +135,12 @@ class StatefulMockTest {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     mock.client().assets().create(kept("first.png").build());
     Asset second = mock.client().assets().create(kept("second.png").build());
-    List<Event> all = mock.client().events().list(EventListParams.builder().setSince(0L).setPageSize(100).build()).getItems();
+    List<Event> all = mock.client().events().list(EventListParams.builder().setSince(java.time.Instant.EPOCH).setPageSize(100).build()).getItems();
     Event secondUpload = all.stream().filter(event -> event.getResource().map(resource -> second.getId().equals(resource.getId())).orElse(false))
         .findFirst().orElseThrow();
-    long since = secondUpload.getCreatedAt().toEpochMilli();
+    java.time.Instant since = secondUpload.getCreatedAt();
     List<Event> later = mock.client().events().list(EventListParams.builder().setSince(since).setPageSize(100).build()).getItems();
-    assertEquals(all.stream().filter(event -> event.getCreatedAt().toEpochMilli() >= since).map(Event::getId).toList(), later.stream().map(Event::getId).toList());
+    assertEquals(all.stream().filter(event -> !event.getCreatedAt().isBefore(since)).map(Event::getId).toList(), later.stream().map(Event::getId).toList());
     assertTrue(later.size() < all.size());
     BadRequestException both = assertThrows(BadRequestException.class, () -> mock.client().events().list(EventListParams.builder()
         .setSince(since).setCursor(mock.client().events().list().getNextCursor()).build()));

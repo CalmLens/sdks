@@ -28,6 +28,8 @@ SignedTestRegionalActionName = Literal["limit", "age-restrict", "block"]
 #: A shortcut for a common scenario: a category or one of the named signals.
 ClassificationTestSignal = Union[ClassificationCategory, Literal[
     "sexual.involving-minors", "violence.graphic", "harassment.insult", "sexual.adult", "hate.regional-symbol"]]
+#: A signal a text code or test image can stand for: ``clean`` (no findings) or a classification signal.
+TestInputSignal = Union[Literal["clean"], ClassificationTestSignal]
 
 
 class SignedTestRegionalAction(TypedDict):
@@ -160,7 +162,7 @@ TEST_LINKS: dict[str, dict[str, Any]] = {
 }
 
 #: The signals ``generate_test_text_code`` and ``paint_test_image`` accept.
-TEXT_TEST_SIGNALS: tuple[str, ...] = (*CATEGORIES, "sexual.involving-minors", "harassment.insult", "sexual.adult",
+TEXT_TEST_SIGNALS: tuple[str, ...] = ("clean", *CATEGORIES, "sexual.involving-minors", "harassment.insult", "sexual.adult",
                                       "hate.regional-symbol", "violence.graphic")
 #: The signals ``generate_media_test_code`` accepts.
 MEDIA_TEST_SIGNALS: tuple[str, ...] = (*CATEGORIES, "violence.graphic")
@@ -175,11 +177,14 @@ COMPACT_TEST_CODE_ALIASES: dict[str, str] = {
 COMPACT_TEST_CODE_LENGTH = 23
 
 
-def signal_test_input(signal: ClassificationTestSignal, kind: Literal["text", "image"] = "text") -> SignedTestInput:
+def signal_test_input(signal: TestInputSignal, kind: Literal["text", "image"] = "text") -> SignedTestInput:
     """The scenario a signal stands for in text (``kind="text"``) or in an image
-    (``kind="image"``). Raises ``sdk/invalid-argument`` for an unknown signal."""
+    (``kind="image"``); ``clean`` is the clean preset, with no findings. Raises
+    ``sdk/invalid-argument`` for an unknown signal."""
     preset: Mapping[str, Any]
-    if signal == "harassment.insult":
+    if signal == "clean":
+        preset = TEST_INPUT_PRESETS["clean"]
+    elif signal == "harassment.insult":
         preset = TEST_INPUT_PRESETS["limited"]
     elif signal == "sexual.adult":
         preset = TEST_INPUT_PRESETS["adult_image" if kind == "image" else "adult_text"]
@@ -196,7 +201,7 @@ def signal_test_input(signal: ClassificationTestSignal, kind: Literal["text", "i
     return cast(SignedTestInput, _validate(preset))
 
 
-def generate_test_text_code(scenario: SignedTestInput | ClassificationTestSignal, test_input_key: str) -> str:
+def generate_test_text_code(scenario: SignedTestInput | TestInputSignal, test_input_key: str) -> str:
     """A text code for a scenario or signal, signed with ``test_input_key``: the project's secret
     test input key from the portal settings. Submit the code as the whole text: CalmLens moderates
     text with anything else around it as ordinary content. Raises ``sdk/invalid-argument`` for an
@@ -206,7 +211,7 @@ def generate_test_text_code(scenario: SignedTestInput | ClassificationTestSignal
                       test_input_key)
 
 
-def generate_compact_test_code(signal: Literal["clean"] | ClassificationTestSignal, test_input_key: str) -> str:
+def generate_compact_test_code(signal: TestInputSignal, test_input_key: str) -> str:
     """A short text code for a signal, or ``clean`` for no findings, signed with
     ``test_input_key``: ``clt_<alias>_<tag>``, always 23 lowercase letters, digits and
     underscores, for fields too short for :func:`generate_test_text_code`'s codes, such as a
@@ -233,7 +238,7 @@ def generate_media_test_code(signal: ClassificationTestSignal, test_input_key: s
     return f"Calm Lens test {words} {re.sub(r'[.-]', ' ', signal)} end test"
 
 
-def paint_test_image(scenario: SignedTestInput | ClassificationTestSignal, test_input_key: str) -> PaintedTestImage:
+def paint_test_image(scenario: SignedTestInput | TestInputSignal, test_input_key: str) -> PaintedTestImage:
     """The test image for a scenario or signal, signed with ``test_input_key``: the project's
     secret test input key from the portal settings. Upload its ``png`` bytes (or encode ``rgba``
     in any format: the image survives lossy formats and resizing) as the whole image, optionally

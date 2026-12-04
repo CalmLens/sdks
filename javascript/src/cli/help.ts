@@ -1,0 +1,259 @@
+// The CLI's help: the global usage, and each command's own (`calmlens <command> --help` or
+// `calmlens help <command>`), both written from one table of commands and options.
+
+export const CLI_COMMANDS = [
+  "login",
+  "logout",
+  "listen",
+  "trigger",
+  "plan",
+  "apply",
+  "ping",
+] as const;
+export type CliCommand = (typeof CLI_COMMANDS)[number];
+
+/** Commands that call the API with a project's key. */
+const PROJECT_COMMANDS = ["listen", "trigger", "plan", "apply"] as const;
+/** Commands whose output `--json` turns into JSON. */
+const JSON_COMMANDS = ["listen", "trigger", "plan", "apply", "ping"] as const;
+
+const COMMANDS: Record<CliCommand, { usage: string; description: string }> = {
+  login: {
+    usage: "calmlens login [--read-only] [--no-browser] [--profile <name>]",
+    description: `Sign in through your browser and choose a project. The CLI keeps the key it
+receives, so listen and trigger need no API key or project ID.`,
+  },
+  logout: {
+    usage: "calmlens logout [--profile <name>]",
+    description: "Revoke and forget the key from login.",
+  },
+  listen: {
+    usage: "calmlens listen --forward-to <url> [options]",
+    description: `Forward your project's events to a local webhook handler with the same flat
+body (id, projectId, actor, type, severity, title, description, resource,
+facts, createdAt) and headers (x-calmlens-delivery,
+x-calmlens-timestamp, x-calmlens-signature: v1=...) as real deliveries. No
+public URL needed. Like real deliveries, network errors, timeouts, 408, 425, 429
+and 5xx responses are retried, up to 7 attempts with the same delivery ID, here
+after 1, 2, 4, 8, 15 and 30 seconds (longer if Retry-After asks, up to 60).`,
+  },
+  trigger: {
+    usage:
+      "calmlens trigger [sexual|violence|self-harm|harassment|hate|criminal-activity|clean] [options]",
+    description: `Moderate a harmless test comment so CalmLens creates real events. Each trigger
+counts as one upload. Test comments other than clean are signed with the
+project's test input key (Project settings → Test inputs in the portal).
+Without a kind, it triggers harassment.`,
+  },
+  plan: {
+    usage: "calmlens plan [--config <path>] [--prune] [--detailed-exitcode]",
+    description: `Compare calmlens.config.json with the project: its policies (by name, with the
+project's policy), upload presets (by key), lenses (by identifier), metadata
+fields (by ID) and settings. Prints what apply would change and changes nothing.`,
+  },
+  apply: {
+    usage: "calmlens apply [--config <path>] [--prune]",
+    description: `Make the changes plan prints. Each is sent with the revision just read, so a
+change made meanwhile in the portal or by another deploy is refused, not lost.
+See https://calmlens.com/docs/guides/configuration-as-code.`,
+  },
+  ping: {
+    usage: "calmlens ping [--count <n>] [--api-url <url>]",
+    description: `Time round trips to the API's health check, which needs no API key, and
+print each one's time, the server's own time (from Server-Timing) and the
+rest, spent outside CalmLens: a baseline for your network.`,
+  },
+};
+
+interface CliOption {
+  flag: string;
+  description: string;
+  /** The commands that take it; every command when absent. */
+  commands?: readonly CliCommand[];
+  /** For a command's own help, when it differs from the global description. */
+  per?: Partial<Record<CliCommand, string>>;
+}
+
+const OPTIONS: CliOption[] = [
+  {
+    flag: "--forward-to <url>",
+    description: "Local webhook URL, e.g. http://localhost:3000/api/webhooks/calmlens",
+    commands: ["listen"],
+  },
+  {
+    flag: "--events <types>",
+    description: "Comma-separated event types to forward (default: all)",
+    commands: ["listen"],
+  },
+  {
+    flag: "--secret <secret>",
+    description: "Signing secret (default: $CALMLENS_WEBHOOK_SECRET, or a generated one)",
+    commands: ["listen"],
+  },
+  {
+    flag: "--api-key <key>",
+    description: "Project API key (default: $CALMLENS_API_KEY, then your login)",
+    commands: PROJECT_COMMANDS,
+  },
+  {
+    flag: "--project-id <id>",
+    description: "Project ID (default: $CALMLENS_PROJECT_ID, then your login)",
+    commands: PROJECT_COMMANDS,
+  },
+  {
+    flag: "--read-only",
+    description: "Only allow the CLI to read",
+    commands: ["login"],
+  },
+  {
+    flag: "--no-browser",
+    description: "Print the link instead of opening it",
+    commands: ["login"],
+  },
+  {
+    flag: "--test-key <key>",
+    description: "Project's test input key (default: $CALMLENS_TEST_INPUT_KEY)",
+    commands: ["trigger"],
+  },
+  {
+    flag: "--env-file <path>",
+    description: "Load environment variables from a file, e.g. .env.local",
+  },
+  {
+    flag: "--interval <seconds>",
+    description: "Seconds between checks for new events (default: 2)",
+    commands: ["listen"],
+  },
+  {
+    flag: "--config <path>",
+    description: "The configuration file (default: calmlens.config.json)",
+    commands: ["plan", "apply"],
+  },
+  {
+    flag: "--prune",
+    description:
+      "Also delete upload presets, lenses and metadata fields the file doesn't list (never policies)",
+    commands: ["plan", "apply"],
+  },
+  {
+    flag: "--api-url <url>",
+    description: "API base URL (default: $CALMLENS_BASE_URL or https://api.calmlens.com/v1)",
+    commands: ["login", ...PROJECT_COMMANDS, "ping"],
+  },
+  {
+    flag: "--profile <name>",
+    description:
+      "Use, or sign in to, a named login, so several projects can be signed in at once (default: $CALMLENS_PROFILE, else the default login)",
+  },
+  {
+    flag: "--json",
+    description: "Print JSON on stdout and messages on stderr",
+    commands: JSON_COMMANDS,
+    per: {
+      listen: "Print one JSON line per delivery attempt on stdout and messages on stderr",
+    },
+  },
+  {
+    flag: "--count <n>",
+    description: "How many round trips (default: 5, up to 100)",
+    commands: ["ping"],
+  },
+  {
+    flag: "--detailed-exitcode",
+    description: "Exit 0 with no changes, 2 with changes and 1 on an error",
+    commands: ["plan"],
+  },
+  {
+    flag: "--log-level <level>",
+    description:
+      "Log the CLI's API requests to stderr: off, info (retries and failures) or debug (every request) (default: $CALMLENS_LOG, else off)",
+    commands: PROJECT_COMMANDS,
+  },
+  { flag: "-v, --version", description: "Show the CLI version", commands: [] },
+  { flag: "-h, --help", description: "Show this help" },
+];
+
+const WIDTH = 96;
+const FLAG_WIDTH = 23;
+
+/** `text` wrapped to the help's width, each line after the first indented by `indent`. */
+const wrap = (text: string, indent: number) => {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    if (line && indent + line.length + 1 + word.length > WIDTH) {
+      lines.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  lines.push(line);
+  return lines.join(`\n${" ".repeat(indent)}`);
+};
+
+const listCommands = (commands: readonly CliCommand[]) =>
+  commands.length === 1
+    ? commands[0]
+    : `${commands.slice(0, -1).join(", ")} and ${commands.at(-1)}`;
+
+/** Lowercases a description's first letter, but not an acronym's ("API base URL"). */
+const lowerFirst = (text: string) =>
+  /^[A-Z][a-z]/.test(text) ? `${text[0].toLowerCase()}${text.slice(1)}` : text;
+
+const optionLine = (flag: string, description: string) =>
+  `  ${flag.padEnd(FLAG_WIDTH)}${wrap(description, FLAG_WIDTH + 2)}`;
+
+const indent = (text: string, spaces: number) =>
+  text
+    .split("\n")
+    .map((line) => " ".repeat(spaces) + line)
+    .join("\n");
+
+/** The global usage: every command and option. */
+export const globalHelp = () =>
+  [
+    "CalmLens CLI",
+    "",
+    "Usage:",
+    ...CLI_COMMANDS.map((command) => `  ${COMMANDS[command].usage}`),
+    "",
+    "Install it with `brew install calmlens/sdks/calmlens` (after",
+    "`brew tap calmlens/sdks https://github.com/CalmLens/sdks`), the install script at",
+    "https://calmlens.com/install.sh, a download from https://github.com/CalmLens/sdks/releases,",
+    "or `npm install -g calmlens`. See https://calmlens.com/docs/guides/local-development.",
+    "",
+    "Commands:",
+    ...CLI_COMMANDS.map(
+      (command) =>
+        `  ${command.padEnd(10)}${indent(COMMANDS[command].description, 12).trimStart()}`,
+    ),
+    "",
+    "Options:",
+    ...OPTIONS.map(({ flag, description, commands }) =>
+      optionLine(
+        flag,
+        commands?.length && commands.length < CLI_COMMANDS.length
+          ? `For ${listCommands(commands)}: ${lowerFirst(description)}`
+          : description,
+      ),
+    ),
+    "",
+    "Run `calmlens help <command>` or `calmlens <command> --help` for one command's options.",
+    "",
+  ].join("\n");
+
+/** One command's usage, description and the options it takes. */
+export const commandHelp = (command: CliCommand) =>
+  [
+    `Usage: ${COMMANDS[command].usage}`,
+    "",
+    COMMANDS[command].description,
+    "",
+    "Options:",
+    ...OPTIONS.filter(({ commands }) => !commands || commands.includes(command)).map(
+      ({ flag, description, per }) => optionLine(flag, per?.[command] ?? description),
+    ),
+    "",
+  ].join("\n");
+
+export const isCliCommand = (value: string | undefined): value is CliCommand =>
+  (CLI_COMMANDS as readonly (string | undefined)[]).includes(value);

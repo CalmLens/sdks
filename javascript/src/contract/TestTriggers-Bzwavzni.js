@@ -424,9 +424,10 @@ const getTestInputTag = async (kind, signal, testInputKey) => {
 	if (!TEST_INPUT_KEY_PATTERN.test(testInputKey)) throw new TypeError("Invalid test input key");
 	return (await hmacSha256Hex(testInputKey, `calmlens-test:${kind}:${signal}`)).slice(0, 32);
 };
-/** Category shortcuts are presets in the same instance-based format. */
+/** Category shortcuts are presets in the same instance-based format; `clean` is the clean preset. */
 function testInputForSignal(signal, kind = "text") {
 	switch (signal) {
+		case "clean": return TEST_INPUT_PRESETS.clean;
 		case "harassment.insult": return TEST_INPUT_PRESETS.limited;
 		case "sexual.adult": return kind === "image" ? TEST_INPUT_PRESETS.adultImage : TEST_INPUT_PRESETS.adultText;
 		case "hate.regional-symbol": return { instances: [{
@@ -783,7 +784,7 @@ const COMPACT_TEST_SIGNALS = Object.keys(COMPACT_TEST_CODE_ALIASES);
 const COMPACT_CODE = /^clt_([a-z0-9]{2})_([a-f0-9]{16})$/;
 const compactTag = async (signal, key) => (await hmacSha256Hex(key, `calmlens-test:compact:${signal}`)).slice(0, 16);
 /** The scenario a compact code stands for. */
-const compactTestInput = (signal) => structuredClone(signal === "clean" ? TEST_INPUT_PRESETS.clean : testInputForSignal(signal));
+const compactTestInput = (signal) => structuredClone(testInputForSignal(signal));
 async function generateCompactTestCode(signal, key) {
 	if (!TEST_INPUT_KEY_PATTERN.test(key)) throw new TypeError("Invalid test input key");
 	if (!Object.hasOwn(COMPACT_TEST_CODE_ALIASES, signal)) throw new RangeError("Unsupported compact test signal");

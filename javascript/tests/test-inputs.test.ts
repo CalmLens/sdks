@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { crc32, inflateSync } from "node:zlib";
 import { CalmLensError, SDK_ERROR_CODES } from "../src/client/CalmLensError";
 import {
-  type ClassificationTestSignal,
   detectTestImage,
   detectTestTrigger,
   generateCompactTestCode,
@@ -13,6 +12,7 @@ import {
   TEST_INPUT_PRESETS,
   TEST_INPUT_QUALIFIER_ERRORS,
   type TestInput,
+  type TestInputSignal,
   testInputForSignal,
 } from "../src/test-inputs";
 import { testdata } from "./testdata";
@@ -29,7 +29,7 @@ test("rejects truncated image data and missing keys", async () => {
 
 // The shared contract every SDK replays (packages/sdk-contract/testInputs.ts).
 const fixture = testdata("test-inputs.json");
-const scenarioOf = (source: { input?: TestInput; signal?: ClassificationTestSignal }) =>
+const scenarioOf = (source: { input?: TestInput; signal?: TestInputSignal }) =>
   source.signal ?? (source.input as TestInput);
 /** The rejection's error code, or the rejection's name when the call succeeded. */
 const rejectionCode = (name: string, run: Promise<unknown>) =>

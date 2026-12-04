@@ -541,10 +541,41 @@ export const resolveConnectionOptions = <T extends ConnectionOptions>(
 });
 
 /** One client's transport, base URL and deadlines, and the requests both clients make. */
+/** The most interrupted split uploads a client remembers; the oldest is forgotten first. */
+const INTERRUPTED_UPLOADS_MAX = 1000;
+
+/**
+ * The explicit keys of split uploads this client started that did not finish, so only a call that
+ * resumes one asks the API which parts it has. Kept in memory, the most recent
+ * `INTERRUPTED_UPLOADS_MAX`; a resume in another process resends part 1, which the API replays.
+ */
+export class InterruptedUploads {
+  readonly #keys = new Set<string>();
+
+  has(key: string): boolean {
+    return this.#keys.has(key);
+  }
+
+  add(key: string): void {
+    // Re-adding moves the key to the newest end.
+    this.#keys.delete(key);
+    this.#keys.add(key);
+    if (this.#keys.size > INTERRUPTED_UPLOADS_MAX) {
+      this.#keys.delete(this.#keys.values().next().value as string);
+    }
+  }
+
+  delete(key: string): void {
+    this.#keys.delete(key);
+  }
+}
+
 export class CalmLensConnection {
   readonly transport: CalmLensTransport;
   /** Set by a mock client; see `MOCK_HOOKS`. */
   readonly hooks: MockHooks | undefined;
+  /** Shared by every call on the client. */
+  readonly interruptedUploads: InterruptedUploads;
 
   /** The call this connection's requests belong to; empty for the client's own connection. */
   readonly call: CallContext;
@@ -558,16 +589,23 @@ export class CalmLensConnection {
     }: {
       /** Whether `CALMLENS_LOG` may set the log level (the server client only). */
       readEnvironment?: boolean;
-      shared?: { transport: CalmLensTransport; hooks: MockHooks | undefined; call: CallContext };
+      shared?: {
+        transport: CalmLensTransport;
+        hooks: MockHooks | undefined;
+        interruptedUploads: InterruptedUploads;
+        call: CallContext;
+      };
     } = {},
   ) {
     if (shared) {
       this.transport = shared.transport;
       this.hooks = shared.hooks;
+      this.interruptedUploads = shared.interruptedUploads;
       this.call = shared.call;
       return;
     }
     this.call = {};
+    this.interruptedUploads = new InterruptedUploads();
     const resolveFetch = () => {
       const fetchImpl = this.options.fetch ?? globalThis.fetch;
       if (typeof fetchImpl !== "function") {
@@ -615,7 +653,12 @@ export class CalmLensConnection {
   /** This connection with `call` over its call's settings, sharing its transport. */
   withCall(call: Partial<CallContext>): CalmLensConnection {
     return new CalmLensConnection(this.options, undefined, {
-      shared: { transport: this.transport, hooks: this.hooks, call: { ...this.call, ...call } },
+      shared: {
+        transport: this.transport,
+        hooks: this.hooks,
+        interruptedUploads: this.interruptedUploads,
+        call: { ...this.call, ...call },
+      },
     });
   }
 
@@ -681,6 +724,7 @@ export class CalmLensConnection {
       headers,
       idempotencyKey,
       holdMs,
+      textBodies,
     }: {
       query?: Record<string, unknown>;
       body?: unknown;
@@ -688,6 +732,8 @@ export class CalmLensConnection {
       idempotencyKey?: string;
       /** How long the API may hold the response on purpose; the attempt's timeout covers it. */
       holdMs?: number;
+      /** Resolves a body whose Content-Type isn't JSON as its text. */
+      textBodies?: boolean;
     } = {},
   ): Promise<T> {
     const sent = this.callBody(method, body);
@@ -704,6 +750,7 @@ export class CalmLensConnection {
         ? Math.max(this.timeoutMs, holdMs + HOLD_TIMEOUT_MARGIN_MS)
         : this.timeoutMs,
       deadline: "body",
+      textBodies,
     });
   }
 
@@ -814,10 +861,12 @@ export class CalmLensConnection {
    * Uploads content larger than `partSizeBytes` in parts: the first to `uploadsPath` with the
    * upload's fields, the rest to `partPath(assetId)`. Each part carries its own Idempotency-Key
    * (`<key>:part-<n>`), so it is retried safely. With `resumes`, a repeated call with the same
-   * explicit key resumes the upload: it first asks which parts the API has, with the first part's
-   * options and an empty file (`Idempotency-Replay-Only`), and sends only the missing parts. A
-   * part the API already has is skipped, and a final part that finds the upload already completed
-   * reads it back with `retrieve`.
+   * explicit key resumes the upload. When this client remembers the key from a call that failed or
+   * was cancelled (`interruptedUploads`), it first asks which parts the API has, with the first
+   * part's options and an empty file (`Idempotency-Replay-Only`), and sends only the missing parts;
+   * otherwise it sends part 1, which the API replays if it has it. A part the API already has is
+   * skipped, and a final part that finds the upload already completed reads it back with
+   * `retrieve`.
    */
   async submitInParts(
     uploadsPath: string,
@@ -868,67 +917,80 @@ export class CalmLensConnection {
         wait,
         headers,
       );
-    // Only a key the caller chose can have started an upload already; a 204 means none did.
-    const existing =
-      resumes && explicitKey
-        ? await sendFirst(
-            { uint8Array: new Uint8Array(0) },
-            { ...authHeaders, "Idempotency-Replay-Only": "true" },
-          )
-        : undefined;
-    const first = existing ?? (await sendFirst(part(1), authHeaders));
-    const uploaded = expectUploadedAsset(first);
-    const assetId = uploaded.id;
-    onStarted?.(assetId);
-    if (existing && uploaded.upload.status === "completed") return first;
-    // The call's extraBody went with the first part's fields; later parts' bodies are their bytes.
-    const laterParts = this.withCall({ extraBody: undefined });
-    let result: unknown = first;
-    // Part 1 is always stored by now: carry on after the last part the API has.
-    const received = uploaded.upload.partsReceived;
-    const nextPart =
-      typeof received === "number" && received >= 2 && received < count ? received + 1 : 2;
-    for (let partNumber = nextPart; partNumber <= count; ) {
-      const isFinal = partNumber === count;
-      try {
-        result = await laterParts.uploadPart(
-          partPath(assetId),
-          {
-            part: { ...part(partNumber), partNumber, isFinal } as MultipartUploadPartOptions,
-            idempotencyKey: `${key}:part-${partNumber}`,
-          },
-          authHeaders,
-        );
-        partNumber++;
-      } catch (error) {
-        if (!(error instanceof CalmLensError)) throw error;
-        const expected = error.details?.expectedPartNumber;
-        // The API already has the parts before `expected`: their responses were lost.
-        if (
-          error.code === API_ERROR_CODES.INVALID_UPLOAD_PART_NUMBER &&
-          typeof expected === "number" &&
-          expected > partNumber &&
-          expected <= count
-        ) {
-          partNumber = expected;
-          continue;
-        }
-        // The final part already arrived and completed the upload.
-        if (isFinal && error.code === API_ERROR_CODES.UPLOAD_NOT_OPEN) {
-          // A read within the upload's call and deadline, without the upload's key or body.
-          const read = this.withCall({
-            operation: "assets.retrieve",
-            idempotencyKey: undefined,
-            extraBody: undefined,
-          });
-          return retrieve(assetId, read);
-        }
-        // The whole upload resumes with its own key, not the part's.
-        Object.assign(error, { idempotencyKey: key });
-        throw error;
+    // Only a key the caller chose can resume an upload. When this client saw an upload with it
+    // fail or get cancelled, it first asks which parts the API has; a 204 means none.
+    const tracked = resumes && explicitKey !== undefined;
+    try {
+      const existing =
+        tracked && this.interruptedUploads.has(key)
+          ? await sendFirst(
+              { uint8Array: new Uint8Array(0) },
+              { ...authHeaders, "Idempotency-Replay-Only": "true" },
+            )
+          : undefined;
+      const first = existing ?? (await sendFirst(part(1), authHeaders));
+      const uploaded = expectUploadedAsset(first);
+      const assetId = uploaded.id;
+      onStarted?.(assetId);
+      if (existing && uploaded.upload.status === "completed") {
+        if (tracked) this.interruptedUploads.delete(key);
+        return first;
       }
+      // The call's extraBody went with the first part's fields; later parts' bodies are their bytes.
+      const laterParts = this.withCall({ extraBody: undefined });
+      let result: unknown = first;
+      // Part 1 is always stored by now: carry on after the last part the API has.
+      const received = uploaded.upload.partsReceived;
+      const nextPart =
+        typeof received === "number" && received >= 2 && received < count ? received + 1 : 2;
+      for (let partNumber = nextPart; partNumber <= count; ) {
+        const isFinal = partNumber === count;
+        try {
+          result = await laterParts.uploadPart(
+            partPath(assetId),
+            {
+              part: { ...part(partNumber), partNumber, isFinal } as MultipartUploadPartOptions,
+              idempotencyKey: `${key}:part-${partNumber}`,
+            },
+            authHeaders,
+          );
+          partNumber++;
+        } catch (error) {
+          if (!(error instanceof CalmLensError)) throw error;
+          const expected = error.details?.expectedPartNumber;
+          // The API already has the parts before `expected`: their responses were lost.
+          if (
+            error.code === API_ERROR_CODES.INVALID_UPLOAD_PART_NUMBER &&
+            typeof expected === "number" &&
+            expected > partNumber &&
+            expected <= count
+          ) {
+            partNumber = expected;
+            continue;
+          }
+          // The final part already arrived and completed the upload.
+          if (isFinal && error.code === API_ERROR_CODES.UPLOAD_NOT_OPEN) {
+            // A read within the upload's call and deadline, without the upload's key or body.
+            const read = this.withCall({
+              operation: "assets.retrieve",
+              idempotencyKey: undefined,
+              extraBody: undefined,
+            });
+            const completed = await retrieve(assetId, read);
+            if (tracked) this.interruptedUploads.delete(key);
+            return completed;
+          }
+          // The whole upload resumes with its own key, not the part's.
+          Object.assign(error, { idempotencyKey: key });
+          throw error;
+        }
+      }
+      if (tracked) this.interruptedUploads.delete(key);
+      return result;
+    } catch (error) {
+      if (tracked) this.interruptedUploads.add(key);
+      throw error;
     }
-    return result;
   }
 
   /** Uploads the next part of a multipart upload to `partPath` (`.../assets/{id}/part`). */

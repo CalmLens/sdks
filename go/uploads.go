@@ -2,6 +2,7 @@ package calmlens
 
 import (
 	"bytes"
+	"container/list"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 
 	"calmlens.com/go/calmlens/internal/contract"
@@ -140,6 +142,51 @@ func tooLarge(message string, limitBytes int64) error {
 	return &Error{Code: CodeUploadTooLarge, Message: message, Details: JSON{"limitBytes": limitBytes, "source": "plan"}}
 }
 
+// maxUnfinishedUploads is how many interrupted split uploads a client remembers, most recent first.
+const maxUnfinishedUploads = 1000
+
+// unfinishedUploads holds the explicit IdempotencyKeys of split uploads this client started and
+// did not finish, so a later call with the same key checks the API's progress before sending part
+// 1 again. It keeps the most recent maxUnfinishedUploads keys and is safe for concurrent use.
+type unfinishedUploads struct {
+	mu    sync.Mutex
+	order *list.List
+	keys  map[string]*list.Element
+}
+
+func newUnfinishedUploads() *unfinishedUploads {
+	return &unfinishedUploads{order: list.New(), keys: map[string]*list.Element{}}
+}
+
+func (u *unfinishedUploads) add(key string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if element, ok := u.keys[key]; ok {
+		u.order.MoveToFront(element)
+		return
+	}
+	u.keys[key] = u.order.PushFront(key)
+	if u.order.Len() > maxUnfinishedUploads {
+		delete(u.keys, u.order.Remove(u.order.Back()).(string))
+	}
+}
+
+func (u *unfinishedUploads) remove(key string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if element, ok := u.keys[key]; ok {
+		u.order.Remove(element)
+		delete(u.keys, key)
+	}
+}
+
+func (u *unfinishedUploads) has(key string) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	_, ok := u.keys[key]
+	return ok
+}
+
 // maxSplitIdempotencyKeyLength is the longest IdempotencyKey of an upload sent in parts: each
 // part's key adds ":part-<n>", and the API takes keys of up to 255 characters.
 const maxSplitIdempotencyKeyLength = 240
@@ -200,7 +247,9 @@ func readAgain(raw io.Reader, size int64) *source {
 // again (Bytes, Base64, or Data that is an io.ReaderAt or io.Seeker with SizeInBytes) is
 // uploaded in parts: part n after the first carries the Idempotency-Key "<key>:part-<n>" and is
 // retried on its own, and calling again with the same IdempotencyKey (at most 240 characters)
-// resumes an interrupted upload. Streams and text go in one request.
+// resumes an interrupted upload: when this client saw that upload stop, it first asks the API
+// which parts it has and sends only the missing ones; otherwise (a new process, say) it sends
+// part 1 again, which the API answers from its record. Streams and text go in one request.
 //
 // The asset's fields always travel in the request body, never in the URL: text goes as JSON,
 // and other content as a multipart/form-data upload whose options part holds the fields and
@@ -521,9 +570,19 @@ func (r *rewindableForm) Seek(offset int64, whence int) (int64, error) {
 
 // submitInParts uploads src in parts of Options.PartSizeBytes and returns the final part's
 // asset. Part 1 starts the upload as a form with the upload's fields, its transport query
-// (params) and key; part n after it carries "<key>:part-<n>", so a repeated call with the same
-// explicit key first checks current progress with an empty file part and sends only missing parts.
-func (s *AssetsService) submitInParts(ctx context.Context, params url.Values, fields uploadFields, contentType string, src *source, key string, checkExisting bool) (*Asset, error) {
+// (params) and key; part n after it carries "<key>:part-<n>". The client remembers an explicit
+// key whose upload stopped after part 1 was attempted, and a later call with that key first checks
+// the API's progress with an empty file part and sends only the missing parts.
+func (s *AssetsService) submitInParts(ctx context.Context, params url.Values, fields uploadFields, contentType string, src *source, key string, explicitKey bool) (asset *Asset, err error) {
+	if explicitKey {
+		defer func() {
+			if err != nil {
+				s.c.unfinished.add(key)
+			} else {
+				s.c.unfinished.remove(key)
+			}
+		}()
+	}
 	partSize := s.c.options.PartSizeBytes
 	count := int((src.size + partSize - 1) / partSize)
 	first := src.part(1, partSize)
@@ -533,7 +592,7 @@ func (s *AssetsService) submitInParts(ctx context.Context, params url.Values, fi
 	params.Set("isFinal", "false")
 	params.Set("totalSizeInBytes", strconv.FormatInt(src.size, 10))
 	var result Asset
-	if checkExisting {
+	if explicitKey && s.c.unfinished.has(key) {
 		zero := int64(0)
 		probe, err := newUploadForm(fields, contentType, bytes.NewReader(nil), &zero)
 		if err != nil {
@@ -555,8 +614,7 @@ func (s *AssetsService) submitInParts(ctx context.Context, params url.Values, fi
 			return nil, err
 		}
 	}
-	asset, err := uploaded(&result)
-	if err != nil {
+	if asset, err = uploaded(&result); err != nil {
 		return nil, err
 	}
 	if asset.Upload.Status == "completed" {

@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { version } from "../../package.json";
+import { CLI_COMMANDS } from "../../src/cli/help";
 import { EXAMPLE_IDS } from "../../src/contract/Ids.js";
 import { detectTestTrigger } from "../../src/test-inputs";
 import { createMockApiKey, MockCalmLensServerClient } from "../../src/testing";
@@ -28,7 +29,23 @@ for (const kind of ["node", "binary"] as const) {
       return { stdout, stderr, exitCode };
     };
     expect(await run(["--version"])).toEqual({ stdout: `${version}\n`, stderr: "", exitCode: 0 });
-    expect((await run(["--help"])).stdout).toContain("calmlens listen");
+    const globalHelp = await run(["--help"]);
+    expect(globalHelp.stdout).toContain("calmlens listen");
+    // Each command has its own help, the same through `--help` and `help <command>`.
+    for (const name of CLI_COMMANDS) {
+      const viaFlag = await run([name, "--help"]);
+      expect(viaFlag.exitCode).toBe(0);
+      expect(viaFlag.stdout).not.toBe(globalHelp.stdout);
+      expect(await run(["help", name])).toEqual(viaFlag);
+    }
+    // A command's help lists its own options, not another command's.
+    const listenHelp = (await run(["listen", "--help"])).stdout;
+    expect(listenHelp).toContain("--forward-to");
+    expect(listenHelp).not.toContain("--detailed-exitcode");
+    const planHelp = (await run(["help", "plan"])).stdout;
+    expect(planHelp).toContain("--detailed-exitcode");
+    expect(planHelp).not.toContain("--forward-to");
+    expect((await run(["help", "unknown"])).exitCode).toBe(1);
     const directory = await mkdtemp(join(tmpdir(), "calmlens-cli-test-"));
     const projectId = EXAMPLE_IDS.proj;
     const mock = new MockCalmLensServerClient({ apiKey: createMockApiKey(), projectId });

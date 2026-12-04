@@ -17,6 +17,16 @@ module CalmLens
 
     module_function
 
+    # A raw request's body: the parsed JSON when its Content-Type is `application/json` or a `+json`
+    # type and it parses, else its text (binary when it isn't UTF-8).
+    def raw_body(text, content_type)
+      content_type.to_s.match?(%r{\A\s*application/([\w.-]+\+)?json\s*(;|\z)}i) ? JSON.parse(text) : as_text(text)
+    rescue JSON::ParserError, EncodingError
+      as_text(text)
+    end
+
+    def as_text(text) = text.valid_encoding? ? text : text.force_encoding(Encoding::BINARY)
+
     # @return [InvalidArgumentError]
     def invalid(message, code = SdkErrorCodes::INVALID_ARGUMENT)
       InvalidArgumentError.new(code, message)

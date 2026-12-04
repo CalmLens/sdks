@@ -1790,7 +1790,8 @@ final class MockServerClient
      * `withLinkDetection`, `withPersonDetection`, `withFaceDetection`), and nothing without them,
      * for the features its upload turned on: OCR and person and face detection when requested,
      * link detection unless turned off. Like the API, a face has its `ageRange` only when the
-     * upload asked for age estimation.
+     * upload asked for age estimation. A decided text asset reports link detection, unless turned
+     * off, with the decision's links and never any QR codes.
      */
     private function decided(array $asset, MockDecision $decision): array
     {
@@ -1803,13 +1804,23 @@ final class MockServerClient
         // Read before the outcome removes content kept only for processing.
         $image = $asset['type'] === 'image' && $asset['content']['status'] !== 'removed' ? ($this->content[$asset['id']]['bytes'] ?? null) : null;
         $next = $this->applyOutcome($asset, $decision->status, 'policy', $decision->report(($this->now)()));
-        if ($next['classification']['status'] !== 'completed' || $asset['type'] !== 'image') {
+        if ($next['classification']['status'] !== 'completed') {
+            return $next;
+        }
+        $features = $this->processingOptions[$asset['id']]['features'] ?? null;
+        if ($asset['type'] === 'plaintext-document') {
+            // Link detection reads text too, but text holds no QR codes.
+            if (($features['linkDetection']['enabled'] ?? null) !== false) {
+                $next['classification']['linkDetection'] = ['status' => 'evaluated', 'qrCodes' => [], 'links' => $decision->linkFindings()['links'] ?? []];
+            }
+            return $this->assets[$next['id']] = $next;
+        }
+        if ($asset['type'] !== 'image') {
             return $next;
         }
         if ($image !== null) {
             $next = $this->matchHashLists($next, $image);
         }
-        $features = $this->processingOptions[$asset['id']]['features'] ?? null;
         if (($features['ocr']['enabled'] ?? null) === true) {
             $ocr = $decision->ocrFindings();
             $next['classification']['ocr'] = ['status' => 'evaluated', 'textRegions' => $ocr['textRegions'] ?? []];

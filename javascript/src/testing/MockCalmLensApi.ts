@@ -3265,7 +3265,8 @@ export class MockCalmLensApi {
 
   /**
    * `asset` decided as `decision` says, with its report. Like the API for an image with nobody in
-   * it, a decided image reports the person and face detection its upload turned on.
+   * it, a decided image reports the person and face detection its upload turned on. A decided image
+   * or text asset reports link detection unless its upload turned it off; text has no QR codes.
    */
   private async decided(asset: Asset, decision: MockDecision): Promise<Asset> {
     // Read before the outcome removes content kept only for processing.
@@ -3277,7 +3278,22 @@ export class MockCalmLensApi {
       decision.report(this.now()),
     );
     const features = this.processingOptions.get(asset.id)?.features;
-    if (outcome.classification.status !== "completed" || asset.type !== "image") return outcome;
+    if (outcome.classification.status !== "completed") return outcome;
+    if (asset.type === "plaintext-document") {
+      if (features?.linkDetection?.enabled === false) return outcome;
+      return {
+        ...outcome,
+        classification: {
+          ...outcome.classification,
+          linkDetection: {
+            status: "evaluated",
+            qrCodes: [],
+            links: decision.linkFindings?.links ?? [],
+          },
+        },
+      };
+    }
+    if (asset.type !== "image") return outcome;
     const next = image ? await this.withHashMatches(outcome, image) : outcome;
     // The mock reads nothing in an image: features find only what the decision supplies
     // (`withOcr`, `withLinkDetection`, `withPersonDetection`, `withFaceDetection`). Like the API,

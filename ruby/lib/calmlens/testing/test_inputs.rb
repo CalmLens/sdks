@@ -45,9 +45,9 @@ module CalmLens
 
     # The regions a regional action can name.
     REGIONS = %w[DE AT FR GB EU AU BR].freeze
-    # The signals {generate_text_code}, {paint_image} and {for_signal} accept: the categories and
-    # five named shortcuts.
-    SIGNALS = (MockClassification::CATEGORIES +
+    # The signals {generate_text_code}, {paint_image} and {for_signal} accept: `clean` for no
+    # findings, the categories and five named shortcuts.
+    SIGNALS = (['clean'] + MockClassification::CATEGORIES +
                %w[sexual.involving-minors harassment.insult sexual.adult hate.regional-symbol violence.graphic]).freeze
     # The signals {generate_media_code} accepts.
     MEDIA_SIGNALS = (MockClassification::CATEGORIES + %w[violence.graphic]).freeze
@@ -120,14 +120,13 @@ module CalmLens
       raise Internal.invalid("Test input kind must be text or image (got #{kind.inspect})") unless %w[text image].include?(kind)
 
       preset = case signal
+               when 'clean' then PRESETS[:clean]
                when 'harassment.insult' then PRESETS[:limited]
                when 'sexual.adult' then PRESETS[kind == 'image' ? :adult_image : :adult_text]
-               when 'hate.regional-symbol'
-                 { 'instances' => [{ 'category' => 'hate', 'qualifiers' => %w[hate-symbol hate-nazi-symbols-public-display] }] }
-               when 'sexual.involving-minors' then { 'instances' => [{ 'category' => 'sexual', 'qualifiers' => ['sexual-minors'] }] }
-               when 'violence.graphic'
-                 { 'instances' => [{ 'category' => 'violence', 'qualifiers' => %w[violence-injury violence-graphic] }] }
-               when *MockClassification::CATEGORIES then { 'instances' => [{ 'category' => signal, 'qualifiers' => [] }] }
+               when 'hate.regional-symbol' then one_instance('hate', %w[hate-symbol hate-nazi-symbols-public-display])
+               when 'sexual.involving-minors' then one_instance('sexual', ['sexual-minors'])
+               when 'violence.graphic' then one_instance('violence', %w[violence-injury violence-graphic])
+               when *MockClassification::CATEGORIES then one_instance(signal, [])
                else raise Internal.invalid("Unknown test signal #{signal.inspect}")
                end
       Marshal.load(Marshal.dump(preset))
@@ -196,6 +195,9 @@ module CalmLens
       Scenario.validate(input.is_a?(String) ? for_signal(input, kind) : input)
     end
 
+    # A scenario of one instance of `category`.
+    def one_instance(category, qualifiers) = { 'instances' => [{ 'category' => category, 'qualifiers' => qualifiers }] }
+
     # The signed payload is the scenario's canonical JSON.
     def text_code(checked, test_input_key)
       payload = [Scenario.canonical_json(checked)].pack('m0').tr('+/', '-_').delete('=')
@@ -213,6 +215,6 @@ module CalmLens
     # The first 32 hex characters of HMAC-SHA256 with the key's ASCII bytes.
     def tag(key, message) = OpenSSL::HMAC.hexdigest('SHA256', key, message)[0, 32]
 
-    private_class_method :scenario, :text_code, :check_key, :tag
+    private_class_method :scenario, :one_instance, :text_code, :check_key, :tag
   end
 end

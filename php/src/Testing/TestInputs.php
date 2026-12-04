@@ -88,15 +88,18 @@ final class TestInputs
         ]],
     ];
 
-    /** The signals `generateTestTextCode` and `paintTestImage` accept: the categories and a few named shortcuts. */
-    public const TEXT_SIGNALS = [...Classification::CATEGORIES, 'sexual.involving-minors', 'harassment.insult', 'sexual.adult', 'hate.regional-symbol', 'violence.graphic'];
+    /**
+     * The signals `generateTestTextCode` and `paintTestImage` accept: `clean` (the `clean`
+     * preset), the categories and a few named shortcuts.
+     */
+    public const TEXT_SIGNALS = ['clean', ...Classification::CATEGORIES, 'sexual.involving-minors', 'harassment.insult', 'sexual.adult', 'hate.regional-symbol', 'violence.graphic'];
 
     /** The signals `generateMediaTestCode` accepts. */
     public const MEDIA_SIGNALS = [...Classification::CATEGORIES, 'violence.graphic'];
 
     /**
-     * The signals `generateCompactTestCode` accepts, each with the alias its codes carry: `clean`
-     * and every one of `TEXT_SIGNALS`.
+     * The signals `generateCompactTestCode` accepts, each with the alias its codes carry: every one
+     * of `TEXT_SIGNALS`.
      */
     public const COMPACT_SIGNALS = [
         'clean' => 'cl', 'sexual' => 'sx', 'violence' => 'vi', 'self-harm' => 'sh', 'harassment' => 'ha', 'hate' => 'ht',
@@ -141,6 +144,7 @@ final class TestInputs
             throw self::invalid('kind must be text or image');
         }
         return match (true) {
+            $signal === 'clean' => self::PRESETS['clean'],
             $signal === 'harassment.insult' => self::PRESETS['limited'],
             $signal === 'sexual.adult' => self::PRESETS[$kind === 'image' ? 'adultImage' : 'adultText'],
             $signal === 'hate.regional-symbol' => ['instances' => [['category' => 'hate', 'qualifiers' => ['hate-symbol', 'hate-nazi-symbols-public-display']]]],
@@ -197,7 +201,7 @@ final class TestInputs
      * fields too short for a text code, such as display names and usernames: `clt_`, the signal's
      * alias and 16 hexadecimal characters, `COMPACT_CODE_LENGTH` characters in all. CalmLens
      * recognises it only as the whole text (surrounding whitespace aside, in any case), never inside
-     * other text or in images, as the signal's text scenario (`testInputForSignal`, or `clean`).
+     * other text or in images, as the signal's text scenario (`testInputForSignal`).
      */
     public static function generateCompactTestCode(string $signal, #[\SensitiveParameter] string $testInputKey): string
     {

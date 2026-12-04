@@ -52,12 +52,20 @@ export interface TransportRequest {
   signal?: AbortSignal;
   /** Overrides the client's `maxRetries` for this request. */
   maxRetries?: number;
+  /** `json` resolves a response body whose Content-Type isn't JSON as its text. */
+  textBodies?: boolean;
   /**
    * When the call's deadline passes, on the transport's clock: no attempt starts after it, an
    * attempt's own deadline never runs past it, and no retry waits up to it.
    */
   deadlineAt?: number;
 }
+
+/** Whether a Content-Type names JSON: `application/json` or a `+json` type, such as `application/problem+json`. */
+const isJsonContentType = (contentType: string | null) => {
+  const mediaType = contentType?.split(";")[0]?.trim().toLowerCase() ?? "";
+  return mediaType === "application/json" || mediaType.endsWith("+json");
+};
 
 const timeoutReason = () => {
   const reason = new Error("The operation timed out.");
@@ -496,7 +504,8 @@ export class CalmLensTransport {
 
   /**
    * Sends a request and parses its JSON response body. An object or array result carries the
-   * response's status, request ID and headers as its non-enumerable `lastResponse`.
+   * response's status, request ID and headers as its non-enumerable `lastResponse`. With
+   * `textBodies`, a body whose Content-Type isn't JSON resolves as its text instead.
    */
   async json<T>(request: TransportRequest): Promise<T> {
     const { response, attempt } = await this.send(request);
@@ -504,6 +513,9 @@ export class CalmLensTransport {
       const bytes = await readBody(response, this.settings.maxResponseBytes);
       if (bytes.byteLength === 0 && (response.status === 204 || request.method === "DELETE")) {
         return undefined as T;
+      }
+      if (request.textBodies && !isJsonContentType(response.headers.get("content-type"))) {
+        return new TextDecoder().decode(bytes) as T;
       }
       let data: T;
       try {

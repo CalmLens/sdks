@@ -46,7 +46,7 @@ from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_
                      _is_accepted_upload_mime_type, _json, _merge, _normalize_upload_mime_type,
                      _sign_asset_grant, _sign_upload_token)
 from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_INPUT_QUALIFIER_ERRORS, TEXT_TEST_SIGNALS,
-                                  ClassificationTestSignal,
+                                  ClassificationTestSignal, TestInputSignal,
                                   PaintedTestImage, SignedTestAction, SignedTestDetectedFace,
                                   SignedTestDetectedPerson, SignedTestDetections, SignedTestFaceAge,
                                   SignedTestFaceAgePreset, SignedTestFaceAgeRange, SignedTestInput, SignedTestInstance,
@@ -63,7 +63,7 @@ __all__ = ["MockCalmLensServerClient", "MOCK_PROJECT_ID", "MockRequest", "MockOp
            "MockApiKeyGrant", "MockFailure", "StoredContent", "MOCK_API_KEY_ID",
            "InMemoryMockDatabaseStorage", "InMemoryMockImageStorage", "create_mock_api_key", "default_moderate",
            "mock_decision", "sign_upload_token", "sign_asset_url",
-           "ClassificationTestSignal", "SignedTestInput", "SignedTestInstance", "SignedTestAction",
+           "ClassificationTestSignal", "TestInputSignal", "SignedTestInput", "SignedTestInstance", "SignedTestAction",
            "SignedTestRegionalAction", "SignedTestRegion", "SignedTestRegionalActionName",
            "SignedTestDetections", "SignedTestDetectedPerson", "SignedTestDetectedFace", "SignedTestFaceAge",
            "SignedTestFaceAgePreset", "SignedTestFaceAgeRange", "TEST_INPUT_PRESETS",
@@ -224,8 +224,9 @@ class MockDecision:
     def with_link_detection(self, qr_codes: Sequence[Mapping[str, Any]] = (),
                             links: Sequence[Mapping[str, Any]] = ()) -> MockDecision:
         """The QR codes (``{"value", "box"}``) and links (``{"url", "source"}``, ``source`` being
-        ``text`` or ``qr-code``) link detection finds in an image, reported as
-        ``classification.linkDetection`` unless the upload turns link detection off."""
+        ``text`` or ``qr-code``) link detection finds in an image or a text asset, reported as
+        ``classification.linkDetection`` unless the upload turns link detection off. QR codes apply
+        only to images: a text asset reports the links and no QR codes."""
         self._link_detection = {"qrCodes": copy.deepcopy([dict(code) for code in qr_codes]),
                                 "links": copy.deepcopy([dict(link) for link in links])}
         return self
@@ -2443,9 +2444,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return _to_decision(self.moderate(moderation))
 
     def _decided(self, asset: dict[str, Any], decision: MockDecision) -> None:
-        """Decide ``asset`` as ``decision`` says, with its report. A decided image reports the OCR
-        and person and face detection its upload turned on, and link detection unless it was
-        turned off: the findings from :meth:`MockDecision.with_ocr`,
+        """Decide ``asset`` as ``decision`` says, with its report. A decided image or text asset
+        reports link detection unless its upload turned it off (a text asset its links only, never
+        QR codes), and a decided image the OCR and person and face detection its upload turned on:
+        the findings from :meth:`MockDecision.with_ocr`,
         :meth:`MockDecision.with_link_detection`, :meth:`MockDecision.with_person_detection` and
         :meth:`MockDecision.with_face_detection`, and no people or faces without them. Like the API,
         a face has its ``ageRange`` only when the upload asked for age estimation. A decided image is
@@ -2454,18 +2456,26 @@ class MockCalmLensServerClient(CalmLensServerClient):
         image = self._stored_bytes(asset) if asset["type"] == "image" else None
         self._apply_outcome(asset, decision.status, "policy", decision.report(self.now()))
         classification = asset["classification"]
-        if classification["status"] != "completed" or asset["type"] != "image":
+        if classification["status"] != "completed" or asset["type"] not in ("image", "plaintext-document"):
+            return
+        features = self._processing_options.get(asset["id"], {}).get("features") or {}
+        link_detection = (features.get("linkDetection") or {}).get("enabled") is not False
+        if asset["type"] == "plaintext-document":
+            # Like the API, link detection runs on text too; a text has no QR codes.
+            if link_detection:
+                links = (decision._link_detection or {}).get("links", [])
+                classification["linkDetection"] = {"status": "evaluated", "qrCodes": [],
+                                                   "links": copy.deepcopy(links)}
             return
         if image is not None:
             self._match_hash_lists(asset, image)
-        features = self._processing_options.get(asset["id"], {}).get("features") or {}
         # The mock reads nothing in an image: features find only what the decision supplies.
         if (features.get("ocr") or {}).get("enabled") is True:
             ocr = copy.deepcopy(decision._ocr) or {"text": None, "textRegions": []}
             classification["ocr"] = {"status": "evaluated", "textRegions": ocr["textRegions"]}
             if ocr["text"] is not None and asset["content"]["status"] == "stored":
                 asset["content"]["extractedText"] = {"type": "string", "content": ocr["text"]}
-        if (features.get("linkDetection") or {}).get("enabled") is not False:
+        if link_detection:
             found = decision._link_detection or {"qrCodes": [], "links": []}
             classification["linkDetection"] = {"status": "evaluated", **copy.deepcopy(found)}
         if (features.get("personDetection") or {}).get("enabled") is True:

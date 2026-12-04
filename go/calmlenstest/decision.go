@@ -141,8 +141,9 @@ func (d *Decision) WithOCR(text string, textRegions ...calmlens.TextRegion) *Dec
 	return d
 }
 
-// WithLinkDetection sets the QR codes and links link detection finds in an image, reported as
-// classification.linkDetection unless the upload turns link detection off.
+// WithLinkDetection sets the QR codes and links link detection finds in an image or text asset,
+// reported as classification.linkDetection unless the upload turns link detection off. QR codes
+// apply only to images: a text asset always reports none.
 func (d *Decision) WithLinkDetection(qrCodes []calmlens.DetectedQRCode, links []calmlens.DetectedLink) *Decision {
 	codes := make([]any, 0, len(qrCodes))
 	for _, code := range qrCodes {

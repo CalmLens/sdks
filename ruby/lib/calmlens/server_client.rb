@@ -179,7 +179,10 @@ module CalmLens
     # @param query [Hash] query parameters
     # @param body [Hash, nil] a JSON body
     # @param headers [Hash{String => String}] extra headers; the API key and user agent are the client's
-    # @return [Model, Object, nil] a {Model} for a JSON object (with `last_response`), else the parsed JSON
+    # @return [Model, Object, String, nil] a {Model} for a JSON object (with `last_response`), else
+    #   the parsed JSON; a 2xx body whose Content-Type isn't JSON, or that doesn't parse as JSON,
+    #   is returned as its text (a String, binary when it isn't UTF-8), such as `"OK"` from
+    #   `GET /health-check`
     def request(method, path, query: {}, body: nil, headers: {}, request_options: {})
       verb = method.to_s.upcase
       raise Internal.invalid('method must be GET, POST, PUT, PATCH or DELETE') unless %w[GET POST PUT PATCH DELETE].include?(verb)
@@ -193,7 +196,7 @@ module CalmLens
       # A raw request has no operation name.
       Thread.current[:calmlens_operation] = nil
       json = @session.request(verb, path, query: query.transform_keys(&:to_s), body: body && Internal.normalize(body),
-                                          headers: Internal.headers(headers), request_options: options)
+                                          headers: Internal.headers(headers), request_options: options, any_body: true)
       json.is_a?(Hash) ? Model.new(json, last_response: @session.last_response) : json
     ensure
       Thread.current[:calmlens_operation] = outer

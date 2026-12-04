@@ -53,17 +53,16 @@ class AutomaticMultipartTest {
 
   /**
    * A transport that records each request and answers with {@code respond(request, index)}. Resume
-   * checks ({@code Idempotency-Replay-Only}) find no earlier upload and aren't recorded.
+   * checks ({@code Idempotency-Replay-Only}) are recorded too, and find no earlier upload.
    */
   private static Transport scripted(List<Sent> sent, BiFunction<Sent, Integer, Transport.Response> respond) {
     return scripted(sent, respond, null);
   }
 
-  /** {@link #scripted(List, BiFunction)}, answering resume checks with {@code replayOnly} and recording them. */
+  /** {@link #scripted(List, BiFunction)}, answering resume checks with {@code replayOnly} (204 when null). */
   private static Transport scripted(List<Sent> sent, BiFunction<Sent, Integer, Transport.Response> respond, Transport.Response replayOnly) {
     return request -> {
       boolean check = "true".equals(request.headers().get("Idempotency-Replay-Only"));
-      if (check && replayOnly == null) return new Transport.Response(204, Map.of(), new byte[0]);
       byte[] body;
       if (request.body() == null) body = new byte[0];
       else try (InputStream in = request.body().open()) { body = in.readAllBytes(); }
@@ -72,7 +71,8 @@ class AutomaticMultipartTest {
       if (UploadForm.isForm(type)) body = UploadForm.read(body, type).file();
       Sent recorded = new Sent(request.uri().getRawPath(), query(request.uri().getRawQuery()), request.headers().get("Idempotency-Key"), body, check);
       sent.add(recorded);
-      return check ? replayOnly : respond.apply(recorded, sent.size() - 1);
+      if (check) return replayOnly == null ? new Transport.Response(204, Map.of(), new byte[0]) : replayOnly;
+      return respond.apply(recorded, sent.size() - 1);
     };
   }
 
@@ -121,6 +121,8 @@ class AutomaticMultipartTest {
     byte[] file = fileOf(11 * MIB);
     client.assets().classify(upload("clip.mp4", Content.bytes(file, "video/mp4")), key("upload-1"));
 
+    // A first call with a new key sends part 1 at once, without asking for stored parts.
+    assertEquals(List.of(false, false, false), each(sent, Sent::replayOnly));
     assertEquals(List.of("/v1/projects/project-1/assets", "/v1/assets/asset-1/part", "/v1/assets/asset-1/part"), each(sent, Sent::path));
     assertEquals(List.of("upload-1", "upload-1:part-2", "upload-1:part-3"), each(sent, Sent::key));
     assertEquals(List.of("1", "2", "3"), each(sent, r -> r.query().get("partNumber")));
@@ -207,10 +209,19 @@ class AutomaticMultipartTest {
 
   @Test void aRepeatedCallWithTheSameKeySendsOnlyTheMissingParts() {
     List<Sent> sent = new ArrayList<>();
-    CalmLensServerClient client = CalmLensServerClient.builder().apiKey("key").projectId("project-1").partSizeBytes(5L * MIB)
-        .transport(scripted(sent, (request, index) -> uploadResponse(request), upload(2))).build();
+    boolean[] failPart3 = {true};
+    CalmLensServerClient client = CalmLensServerClient.builder().apiKey("key").projectId("project-1").partSizeBytes(5L * MIB).maxRetries(0)
+        .transport(scripted(sent, (request, index) -> failPart3[0] && "3".equals(request.query().get("partNumber"))
+            ? apiError("upload/invalid", 400, "{}") : uploadResponse(request), upload(2))).build();
     byte[] file = fileOf(16 * MIB);
-    client.assets().create(upload("report.pdf", Content.bytes(file, "application/pdf")), key("upload-4"));
+    AssetCreateParams report = upload("report.pdf", Content.bytes(file, "application/pdf"));
+    assertEquals("upload/invalid", assertThrows(CalmLensException.class, () -> client.assets().create(report, key("upload-4"))).getCode());
+    assertEquals(List.of("1", "2", "3"), each(sent, r -> r.query().get("partNumber")));
+    sent.clear();
+    failPart3[0] = false;
+
+    // A call derived from the same client remembers the interrupted upload.
+    client.withRequestOptions(RequestOptions.builder().putHeader("X-Trace", "t").build()).assets().create(report, key("upload-4"));
     // The check declares the first part but sends none of its bytes.
     Sent check = sent.get(0);
     assertEquals(List.of(true, "upload-4", "1", String.valueOf(5 * MIB), 0),
@@ -218,13 +229,21 @@ class AutomaticMultipartTest {
     List<Sent> parts = sent.subList(1, sent.size());
     assertEquals(List.of("upload-4:part-3", "upload-4:part-4"), each(parts, Sent::key));
     assertArrayEquals(java.util.Arrays.copyOfRange(file, 10 * MIB, file.length), joined(parts));
+
+    // Once the upload completes, the key is forgotten: calling again sends part 1, which the API replays.
+    sent.clear();
+    client.assets().create(report, key("upload-4"));
+    assertEquals(List.of(false, false, false, false), each(sent, Sent::replayOnly));
   }
 
   @Test void aRepeatedCallWhoseUploadCompletedSendsNoPart() {
     List<Sent> sent = new ArrayList<>();
-    CalmLensServerClient client = CalmLensServerClient.builder().apiKey("key").projectId("project-1")
-        .transport(scripted(sent, (request, index) -> uploadResponse(request), upload(null))).build();
-    Asset asset = client.assets().create(upload("clip.mp4", Content.bytes(fileOf(9 * MIB), "video/mp4")), key("upload-5"));
+    CalmLensServerClient client = CalmLensServerClient.builder().apiKey("key").projectId("project-1").maxRetries(0)
+        .transport(scripted(sent, (request, index) -> index == 1 ? Fixtures.json(503, "{}") : uploadResponse(request), upload(null))).build();
+    AssetCreateParams clip = upload("clip.mp4", Content.bytes(fileOf(9 * MIB), "video/mp4"));
+    assertThrows(CalmLensException.class, () -> client.assets().create(clip, key("upload-5")));
+    sent.clear();
+    Asset asset = client.assets().create(clip, key("upload-5"));
     assertEquals("asset-1", asset.getId());
     assertEquals(List.of(true), each(sent, Sent::replayOnly));
   }

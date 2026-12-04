@@ -46,6 +46,14 @@ final class Session
     public array $ensuredLenses = [];
     /** The most lens definitions the cache keeps; the oldest go first. */
     public const MAX_ENSURED_LENSES = 1000;
+    /**
+     * @var array<string, true> The caller's idempotency keys of uploads sent in parts that this
+     * client started and that didn't finish, so a repeated call with one checks what the API
+     * stored before sending; the most recent `MAX_INTERRUPTED_UPLOADS`.
+     */
+    private array $interruptedUploads = [];
+    /** The most interrupted upload keys the client remembers; the oldest go first. */
+    public const MAX_INTERRUPTED_UPLOADS = 1000;
     /** The response the last API request ended with, for `getLastResponse()`. */
     public ?ApiResponse $lastResponse = null;
     /** The operation being sent, such as `assets.retrieve`, for attempt events and logs; null for a raw request. */
@@ -108,6 +116,29 @@ final class Session
             array_shift($this->ensuredLenses);
         }
     }
+    /** Remembers an upload in parts under the caller's `$key` that didn't finish. */
+    public function rememberInterruptedUpload(string $key): void
+    {
+        unset($this->interruptedUploads[$key]);
+        $this->interruptedUploads[$key] = true;
+        if (count($this->interruptedUploads) > self::MAX_INTERRUPTED_UPLOADS) {
+            // Not array_shift: it renumbers integer keys, as PHP stores a key such as "42".
+            unset($this->interruptedUploads[array_key_first($this->interruptedUploads)]);
+        }
+    }
+
+    /** Forgets `$key`'s interrupted upload, once a call with it finished. */
+    public function forgetInterruptedUpload(string $key): void
+    {
+        unset($this->interruptedUploads[$key]);
+    }
+
+    /** Whether an upload in parts this client started under `$key` didn't finish. */
+    public function wasInterrupted(string $key): bool
+    {
+        return isset($this->interruptedUploads[$key]);
+    }
+
     public function project(string $path): string { return '/projects/' . Values::segment($this->projectId) . '/' . $path; }
 
     /**
@@ -195,11 +226,12 @@ final class Session
      * Sends an API request and returns its decoded JSON body (null for an empty delete). `$upload`
      * marks a binary upload, whose deadline is `uploadTimeout` (none unless set). `$holdSeconds` is
      * how long the API may hold the answer: each attempt waits at least that plus
-     * `HELD_RESPONSE_TIMEOUT_MARGIN`.
+     * `HELD_RESPONSE_TIMEOUT_MARGIN`. `$unparsed` returns a successful response's body as received,
+     * JSON or not, for `ServerClient::request()`.
      */
     public function request(string $method, string $path, array $query = [], mixed $body = null,
         ?StreamInterface $raw = null, array $headers = [], bool $idempotent = false, array $options = [], bool $upload = false, ?float $deadline = null,
-        ?int $holdSeconds = null): mixed
+        ?int $holdSeconds = null, bool $unparsed = false): mixed
     {
         self::validateOptions($options);
         $options = $this->startDeadline($options);
@@ -242,7 +274,10 @@ final class Session
         }
         $status = $response->getStatusCode();
         $bytes = $this->readBounded($response, $settings['maxResponseBytes']);
-        $this->lastResponse = self::apiResponse($response, idempotencyKey: $headers['Idempotency-Key'] ?? null);
+        $this->lastResponse = self::apiResponse($response, $unparsed ? $bytes : null, $headers['Idempotency-Key'] ?? null);
+        if ($unparsed) {
+            return $bytes;
+        }
         if ($bytes === '' && ($status === 204 || $method === 'DELETE')) {
             return null;
         }
@@ -478,11 +513,11 @@ final class Session
         }
     }
 
-    /** The response behind a result: its status, headers and request ID. */
-    private static function apiResponse(ResponseInterface $response, mixed $json = null, ?string $idempotencyKey = null): ApiResponse
+    /** The response behind a result: its status, headers and request ID, and for a raw request its body. */
+    private static function apiResponse(ResponseInterface $response, ?string $body = null, ?string $idempotencyKey = null): ApiResponse
     {
         return new ApiResponse($response->getStatusCode(), $response->getHeaders(),
-            $response->hasHeader('X-Request-Id') ? $response->getHeaderLine('X-Request-Id') : null, $json, $idempotencyKey);
+            $response->hasHeader('X-Request-Id') ? $response->getHeaderLine('X-Request-Id') : null, $body, $idempotencyKey);
     }
 
     private function decisionTimeLeft(?float $deadline): ?float

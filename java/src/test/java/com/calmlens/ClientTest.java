@@ -225,6 +225,19 @@ class ClientTest {
     assertEquals("req_model", asset.getLastResponse().orElseThrow().getRequestId().orElseThrow());
   }
 
+  @Test void aRawRequestKeepsABodyThatIsNotJson() {
+    Transport plain = request -> new Transport.Response(200, Map.of("content-type", List.of("text/plain")), "OK".getBytes(StandardCharsets.UTF_8));
+    RawResponse health = client(plain).request("GET", "/health-check");
+    assertEquals(200, health.getStatus());
+    assertEquals("OK", health.getBodyText());
+    assertArrayEquals("OK".getBytes(StandardCharsets.UTF_8), health.getBodyBytes());
+    // Reading it as JSON is what fails, not the request.
+    assertEquals(ErrorCodes.SDK_INVALID_RESPONSE, assertThrows(InvalidResponseException.class, health::getBody).getCode());
+    // The SDK's own operations still refuse a body that isn't JSON.
+    assertEquals(ErrorCodes.SDK_INVALID_RESPONSE,
+        assertThrows(InvalidResponseException.class, () -> client(plain).assets().retrieve("asset-1")).getCode());
+  }
+
   @Test void theRequestListenerReceivesEveryAttempt() {
     List<RequestEvent> events = Collections.synchronizedList(new ArrayList<>());
     int[] calls = {0};

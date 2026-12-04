@@ -204,8 +204,9 @@ export class MockDecision {
   }
 
   /**
-   * The QR codes and links link detection finds in an image, reported as
-   * `classification.linkDetection` unless the upload turns link detection off.
+   * The QR codes and links link detection finds in an image, or the links it finds in a text asset
+   * (text has no QR codes), reported as `classification.linkDetection` unless the upload turns link
+   * detection off.
    */
   withLinkDetection(qrCodes: MockQrCode[] = [], links: MockDetectedLink[] = []): this {
     this.#linkDetection = { qrCodes: structuredClone(qrCodes), links: structuredClone(links) };

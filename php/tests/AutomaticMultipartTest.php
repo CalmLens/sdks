@@ -99,10 +99,9 @@ final class AutomaticMultipartTest extends TestCase
 
         self::assertSame('completed', $asset['upload']['status']);
         self::assertSame(11 * self::MIB, $asset['content']['sizeInBytes']);
-        // The resume check that goes first finds no upload with the key.
+        // A first call with its key sends part 1 at once: there's no earlier upload to check for.
         $requests = $mock->requests();
-        $check = array_shift($requests);
-        self::assertSame(['true', 204], [$check->request->getHeaderLine('Idempotency-Replay-Only'), $check->status]);
+        self::assertSame(['', '', ''], array_map(fn (RecordedRequest $request) => $request->request->getHeaderLine('Idempotency-Replay-Only'), $requests));
         self::assertSame(['/projects/project-1/assets', "/assets/{$asset['id']}/part", "/assets/{$asset['id']}/part"],
             array_map(fn (RecordedRequest $request) => $request->path, $requests));
         self::assertSame(['upload-1', 'upload-1:part-2', 'upload-1:part-3'],
@@ -152,12 +151,26 @@ final class AutomaticMultipartTest extends TestCase
         self::assertSame([12 * self::MIB], $moderated);
     }
 
-    public function testARepeatedCallWithTheSameKeySendsOnlyTheMissingParts(): void
+    /** A client whose first upload in parts with `$key` failed at part 3, as `scripted` records and answers it. */
+    private static function interrupted(array &$sent, string $key, string $name, string $file, ?callable $replayOnly): ServerClient
+    {
+        $failing = true;
+        $client = self::scripted($sent, function (array $request) use (&$failing) {
+            return $failing && ($request['query']['partNumber'] ?? null) === '3' ? self::apiError(ErrorCodes::INTERNAL_ERROR) : null;
+        }, replayOnly: $replayOnly);
+        self::assertSame(ErrorCodes::INTERNAL_ERROR, self::errorCode(fn () => $client->assets->create(['name' => $name, 'content' => ['bytes' => $file,
+            'type' => 'application/pdf']], ['idempotencyKey' => $key])));
+        $failing = false;
+        $sent = [];
+        return $client;
+    }
+
+    public function testARepeatedCallAfterAnInterruptedUploadChecksFirstAndSendsOnlyTheMissingParts(): void
     {
         $sent = [];
-        $client = self::scripted($sent, replayOnly: fn () => new Response(200, ['Content-Type' => 'application/json'],
-            json_encode(self::asset('uploading', 2))));
         $file = self::fileOf(16 * self::MIB);
+        $client = self::interrupted($sent, 'upload-4', 'report.pdf', $file, fn () => new Response(200, ['Content-Type' => 'application/json'],
+            json_encode(self::asset('uploading', 2))));
         $asset = $client->assets->create(['name' => 'report.pdf', 'content' => ['bytes' => $file, 'type' => 'application/pdf']],
             ['idempotencyKey' => 'upload-4']);
         self::assertSame('completed', $asset['upload']['status']);
@@ -166,14 +179,21 @@ final class AutomaticMultipartTest extends TestCase
             [$sent[0]['replayOnly'], $sent[0]['key'], $sent[0]['query']['partNumber'], $sent[0]['query']['sizeInBytes'], $sent[0]['body']]);
         self::assertSame(['upload-4:part-3', 'upload-4:part-4'], array_column(array_slice($sent, 1), 'key'));
         self::assertSame(hash('sha256', substr($file, 10 * self::MIB)), hash('sha256', implode('', array_column(array_slice($sent, 1), 'body'))));
+
+        // The upload finished, so the key is forgotten: another call with it checks nothing first.
+        $sent = [];
+        $client->assets->create(['name' => 'report.pdf', 'content' => ['bytes' => $file, 'type' => 'application/pdf']],
+            ['idempotencyKey' => 'upload-4']);
+        self::assertSame([false, '1'], [$sent[0]['replayOnly'], $sent[0]['query']['partNumber']]);
     }
 
     public function testARepeatedCallWhoseUploadCompletedSendsNoPart(): void
     {
         $sent = [];
-        $client = self::scripted($sent, replayOnly: fn () => new Response(200, ['Content-Type' => 'application/json'],
+        $file = self::fileOf(16 * self::MIB);
+        $client = self::interrupted($sent, 'upload-5', 'report.pdf', $file, fn () => new Response(200, ['Content-Type' => 'application/json'],
             json_encode(self::asset('completed', null))));
-        $asset = $client->assets->create(['name' => 'clip.mp4', 'content' => ['bytes' => self::fileOf(9 * self::MIB), 'type' => 'video/mp4']],
+        $asset = $client->assets->create(['name' => 'report.pdf', 'content' => ['bytes' => $file, 'type' => 'application/pdf']],
             ['idempotencyKey' => 'upload-5']);
         self::assertSame(['asset-1', [true]], [$asset['id'], array_column($sent, 'replayOnly')]);
     }
