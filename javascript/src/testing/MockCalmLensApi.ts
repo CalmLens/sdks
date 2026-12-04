@@ -1053,6 +1053,13 @@ export class MockCalmLensApi {
   private readonly perceptualHashes: { bytes: Uint8Array; hash: string; quality: number }[] = [];
   /** The review the queue holds for each asset waiting for one, by asset ID. */
   private readonly pendingReviews = new Map<string, AssetReviewRequest>();
+  /**
+   * Reviews of assets reported before their decision, by asset ID: no queue item and no
+   * `pendingReview` yet; the review joins the queue once the decision lands.
+   */
+  private readonly reportsBeforeDecision = new Map<string, AssetReviewRequest>();
+  /** Reports that just joined the queue, whose `asset.review-requested` follows the decision's events. */
+  private readonly reportsJoiningQueue = new Map<string, AssetReviewRequest>();
   private requestCount = 0;
   /** Time the clients have spent waiting: mock waits advance it instead of sleeping. */
   useTimers = false;
@@ -1433,6 +1440,7 @@ export class MockCalmLensApi {
     // decision through the API. A purge's content removal follows the decision.
     decided.classification.moderation.pendingReview = null;
     this.pendingReviews.delete(asset.id);
+    this.reportsBeforeDecision.delete(asset.id);
     decided = this.appendHistory(decided, [
       {
         type: "decided",
@@ -2337,11 +2345,13 @@ export class MockCalmLensApi {
 
   /**
    * `POST /assets/:assetId/review-requests`, like the API (publicPostAssetReviewRequest.ts and
-   * getReportRefusal): a held asset is `asset/held`; a child asset, an asset not yet decided, and
-   * a purged one or one whose content is gone are `asset/not-reviewable` with that `reason`. A
-   * review already waiting is returned unchanged with 200; otherwise a `reported` review joins
-   * the queue with 201, the asset's `pendingReview` is set and `asset.review-requested` is
-   * recorded with the API key as its actor.
+   * getReportRefusal): a held asset is `asset/held`; a child asset, and a purged one or one whose
+   * content is gone are `asset/not-reviewable` with that `reason`. A review already waiting is
+   * returned unchanged with 200; otherwise a `reported` review is answered with 201. A decided
+   * asset's review joins the queue at once, setting `pendingReview` and recording
+   * `asset.review-requested` with the API key as its actor. An asset without a decision (still
+   * uploading or processing, or failed) gets only the report: its review joins the queue once a
+   * decision lands (`recordQueued`).
    */
   private async requestReview(assetId: string, body: Record<string, unknown>): Promise<Answer> {
     const { note: rawNote, reporterId: rawReporterId } = body;
@@ -2368,14 +2378,14 @@ export class MockCalmLensApi {
     const decision = asset.classification.moderation.decision;
     const reason = asset.parentId
       ? "child-asset"
-      : asset.upload.status === "uploading" ||
-          asset.classification.status !== "completed" ||
-          decision === null
-        ? "not-moderated"
-        : decision === "purged" || asset.content.status === "removed"
-          ? "content-unavailable"
-          : undefined;
+      : decision === "purged" || asset.content.status === "removed"
+        ? "content-unavailable"
+        : undefined;
     if (reason) throw fail(API_ERROR_CODES.ASSET_NOT_REVIEWABLE, { details: { reason } });
+    const undecided =
+      asset.upload.status === "uploading" ||
+      asset.classification.status !== "completed" ||
+      decision === null;
     const now = this.now();
     const reported = (reviewId: string) =>
       ({
@@ -2386,8 +2396,9 @@ export class MockCalmLensApi {
         note: note ?? null,
         reporterId: reporterId ?? null,
       }) as Extract<HistoryEntry, { type: "reported" }>;
-    // Like the API, every report is recorded and sent, also one joining a review already waiting.
-    const waiting = this.pendingReviewOf(asset);
+    // Like the API, every report is recorded and sent, also one joining a review already waiting
+    // or one an earlier report made before the decision.
+    const waiting = this.reportsBeforeDecision.get(asset.id) ?? this.pendingReviewOf(asset);
     if (waiting) {
       const stored = await this.databaseStorage.updateAsset(
         this.appendHistory(asset, [reported(waiting.id)]),
@@ -2403,7 +2414,22 @@ export class MockCalmLensApi {
       note: note ?? null,
       createdAt: now,
     };
+    if (undecided) {
+      // Like the API, only the report is recorded now: the review joins the queue, setting
+      // `pendingReview`, once the decision lands.
+      this.reportsBeforeDecision.set(asset.id, review);
+      const stored = await this.databaseStorage.updateAsset(
+        this.appendHistory(asset, [reported(review.id)]),
+      );
+      this.recordReported(stored, reported(review.id));
+      return [201, review];
+    }
     this.pendingReviews.set(asset.id, review);
+    const pendingReview = {
+      requestedAt: now,
+      reason: "reported" as const,
+      uncertainCategories: [],
+    };
     // The report, then the queue entry it caused, at the same time.
     const stored = await this.databaseStorage.updateAsset(
       this.appendHistory(
@@ -2413,7 +2439,7 @@ export class MockCalmLensApi {
             ...asset.classification,
             moderation: {
               ...asset.classification.moderation,
-              pendingReview: { requestedAt: now, reason: "reported", uncertainCategories: [] },
+              pendingReview,
             },
           },
         },
@@ -2431,20 +2457,37 @@ export class MockCalmLensApi {
       ),
     );
     this.recordReported(stored, reported(review.id));
+    this.recordReportReviewRequested(stored, review.id);
+    return [201, review];
+  }
+
+  /** `asset.review-requested` for a report's review, with the API key as its actor. */
+  private recordReportReviewRequested(asset: Asset, reviewId: string): void {
+    const moderation = asset.classification.moderation;
     this.pushEvent({
       type: "asset.review-requested",
       severity: "low",
-      assetId: stored.id,
+      assetId: asset.id,
       facts: [
-        assetNameFact(stored),
-        { key: "asset-type", value: stored.type },
-        { key: "review-id", value: review.id },
-        { key: "automated-status", value: decision },
+        assetNameFact(asset),
+        { key: "asset-type", value: asset.type },
+        { key: "review-id", value: reviewId },
+        { key: "automated-status", value: moderation.decision },
         { key: "review-reason", value: "reported" },
-        { key: "uncertain-categories", value: [] },
+        { key: "uncertain-categories", value: moderation.pendingReview?.uncertainCategories ?? [] },
       ],
     } as MockEventInput);
-    return [201, review];
+  }
+
+  /**
+   * The `asset.review-requested` of a report made before the decision, which joined the queue as
+   * `recordQueued` stored it: like the API, after the decision's own events.
+   */
+  private recordReportJoinedQueue(asset: Asset): void {
+    const review = this.reportsJoiningQueue.get(asset.id);
+    if (!review) return;
+    this.reportsJoiningQueue.delete(asset.id);
+    this.recordReportReviewRequested(asset, review.id);
   }
 
   /** `asset.reported`, like the API (HumanReviewModel.ts `recordReported`). */
@@ -2680,6 +2723,8 @@ export class MockCalmLensApi {
     for (const id of deleting) {
       await this.imageStorage.deleteContent(id);
       await this.databaseStorage.deleteAsset(id);
+      this.pendingReviews.delete(id);
+      this.reportsBeforeDecision.delete(id);
     }
   }
 
@@ -3000,6 +3045,7 @@ export class MockCalmLensApi {
     );
     this.recordUploaded(asset);
     this.recordProcessingEvents(stored, decision);
+    this.recordReportJoinedQueue(stored);
     return stored;
   }
 
@@ -3053,6 +3099,7 @@ export class MockCalmLensApi {
     );
     this.recordUploaded(processing);
     this.recordProcessingEvents(stored, decision);
+    this.recordReportJoinedQueue(stored);
     return stored;
   }
 
@@ -3342,14 +3389,23 @@ export class MockCalmLensApi {
       await this.databaseStorage.updateAsset(await this.decided(asset, decision)),
     );
     this.recordProcessingEvents(stored, decision);
+    this.recordReportJoinedQueue(stored);
     return stored;
   }
 
   /**
    * Like HumanReviewModel.ts (recordReviewRequested): a sampled or uncertain decision that just
-   * left the asset waiting for review joins the queue in its history.
+   * left the asset waiting for review joins the queue in its history. A report made before the
+   * decision joins it instead, under its own review ID and reason, unless processing failed or the
+   * decision can't be reviewed (purged, content gone), which drops it.
    */
   private async recordQueued(decided: Asset): Promise<Asset> {
+    const settled = ["completed", "failed"].includes(decided.classification.status);
+    const early = settled ? this.reportsBeforeDecision.get(decided.id) : undefined;
+    if (early) {
+      this.reportsBeforeDecision.delete(decided.id);
+      return this.queueEarlyReport(decided, early);
+    }
     const queued = decided.classification.moderation.pendingReview;
     if (!queued || queued.reason === "reported" || this.pendingReviews.has(decided.id))
       return decided;
@@ -3376,6 +3432,59 @@ export class MockCalmLensApi {
           uncertainCategories: [...pending.uncertainCategories],
         } as HistoryEntry,
       ]),
+    );
+  }
+
+  /**
+   * Queues `review`, of a report made before `decided`'s decision, or drops it. Like the API, its
+   * reason stays `reported` with no uncertain categories, also for a sampled or uncertain decision.
+   */
+  private async queueEarlyReport(decided: Asset, review: AssetReviewRequest): Promise<Asset> {
+    const { classification, content } = decided;
+    const reviewable =
+      classification.status === "completed" &&
+      classification.moderation.decision !== null &&
+      classification.moderation.decision !== "purged" &&
+      content.status !== "removed";
+    if (!reviewable) {
+      return this.databaseStorage.updateAsset({
+        ...decided,
+        classification: {
+          ...classification,
+          moderation: { ...classification.moderation, pendingReview: null },
+        },
+      });
+    }
+    const at = classification.completedAt ?? this.now();
+    this.pendingReviews.set(decided.id, review);
+    this.reportsJoiningQueue.set(decided.id, review);
+    return this.databaseStorage.updateAsset(
+      this.appendHistory(
+        {
+          ...decided,
+          classification: {
+            ...classification,
+            moderation: {
+              ...classification.moderation,
+              pendingReview: {
+                requestedAt: review.createdAt,
+                reason: "reported",
+                uncertainCategories: [],
+              },
+            },
+          },
+        },
+        [
+          {
+            type: "review-requested",
+            at,
+            actor: MOCK_API_KEY_HISTORY_ACTOR,
+            reviewId: review.id,
+            reason: "reported",
+            uncertainCategories: [],
+          } as HistoryEntry,
+        ],
+      ),
     );
   }
 

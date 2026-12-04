@@ -215,6 +215,10 @@ final class MockServerClient
     private array $perceptualHashes = [];
     /** @var array<string, array> The review the queue holds for each asset waiting for one, by asset ID. */
     private array $pendingReviews = [];
+    /** @var array<string, array> The reviews of assets reported before their decision, which join the queue once it lands. */
+    private array $earlyReports = [];
+    /** @var array<string, true> Assets whose early report joined the queue with the decision being recorded. */
+    private array $joinedReports = [];
     /** @var list<RecordedRequest> */
     private array $history = [];
     /** @var array<string, array{0: string, 1: int, 2: string}> Saved responses by idempotency key. */
@@ -670,7 +674,7 @@ final class MockServerClient
         $reviewId = $this->pendingReviewOf($before)['id'] ?? null;
         $asset = $this->applyOutcome($before, $outcome, 'requested');
         $asset['classification']['moderation']['pendingReview'] = null;
-        unset($this->pendingReviews[$assetId]);
+        unset($this->pendingReviews[$assetId], $this->earlyReports[$assetId]);
         $now = ($this->now)();
         // A reviewer in the queue decides, settling the review waiting.
         $asset = self::withHistory($asset, $this->decidedEntry($now, $outcome, $previous, true, null, [], $reviewId, self::REVIEWER_ACTOR));
@@ -744,7 +748,10 @@ final class MockServerClient
             + ['decision' => $moderation['decision'], 'source' => $moderation['source'] ?? null, 'categories' => $moderation['flaggedCategories']]);
         $review = $this->pendingReviewOf($asset);
         if ($review !== null) {
-            $asset = self::withHistory($asset, self::historyEntry('review-requested', $review['createdAt'], self::AUTOMATED_ACTOR)
+            // An early report joins the queue now, as its reporter's; the decision's own review when it asked.
+            $joined = isset($this->joinedReports[$asset['id']]);
+            $asset = self::withHistory($asset, self::historyEntry('review-requested', $joined ? $asset['classification']['completedAt'] : $review['createdAt'],
+                $joined ? self::API_KEY_ACTOR : self::AUTOMATED_ACTOR)
                 + ['reviewId' => $review['id'], 'reason' => $review['reason'], 'uncertainCategories' => $moderation['pendingReview']['uncertainCategories'] ?? []]);
         }
         return $asset;
@@ -1306,12 +1313,13 @@ final class MockServerClient
 
     /**
      * `POST /assets/:assetId/review-requests`, like the API: a held asset is `asset/held`; a child
-     * asset, an asset not yet decided, and a purged one or one whose content is gone are
-     * `asset/not-reviewable` with that `reason`. Every report adds a `reported` history entry and
-     * sends `asset.reported`. A review already waiting is returned with 200, the report joining
-     * it; otherwise a `reported` review joins the queue with 201, the asset's `pendingReview` is
-     * set, and a `review-requested` entry and `asset.review-requested` follow, with the API key as
-     * their actor. The response's `note` is this report's.
+     * asset and a purged one or one whose content is gone are `asset/not-reviewable` with that
+     * `reason`. Every report adds a `reported` history entry and sends `asset.reported`. A review
+     * already waiting is returned with 200, the report joining it; otherwise a `reported` review is
+     * created with 201. A decided asset's review joins the queue at once, setting its
+     * `pendingReview`, with a `review-requested` entry and `asset.review-requested`, with the API
+     * key as their actor; for an asset still uploading, being moderated or failed, nothing is
+     * queued and `pendingReview` stays null until its decision lands (`joinEarlyReport`). The response's `note` is this report's.
      */
     private function requestReview(array $asset, array $json): array
     {
@@ -1321,7 +1329,6 @@ final class MockServerClient
         $decision = $asset['classification']['moderation']['decision'];
         $reason = match (true) {
             ($asset['parentId'] ?? null) !== null => 'child-asset',
-            $asset['upload']['status'] === 'uploading' || $asset['classification']['status'] !== 'completed' || $decision === null => 'not-moderated',
             $decision === 'purged' || $asset['content']['status'] === 'removed' => 'content-unavailable',
             default => null,
         };
@@ -1331,6 +1338,15 @@ final class MockServerClient
         $now = ($this->now)();
         $note = is_string($json['note'] ?? null) ? trim($json['note']) : null;
         $reporterId = is_string($json['reporterId'] ?? null) ? trim($json['reporterId']) : null;
+        if ($asset['upload']['status'] === 'uploading' || $asset['classification']['status'] !== 'completed' || $decision === null) {
+            // Reported before the decision: nothing is queued, and `pendingReview` stays null, until it lands.
+            $early = $this->earlyReports[$asset['id']] ?? null;
+            $this->status = $early === null ? 201 : 200;
+            $review = $this->earlyReports[$asset['id']] = $early ?? ['id' => ($this->createId)('rev'), 'assetId' => $asset['id'],
+                'reason' => 'reported', 'status' => 'pending', 'note' => null, 'createdAt' => $now];
+            $this->reported($asset, $review['id'], $note, $reporterId, $now);
+            return ['note' => $note] + $review;
+        }
         $waiting = $this->pendingReviewOf($asset);
         if ($waiting !== null) {
             $this->reported($asset, $waiting['id'], $note, $reporterId, $now);
@@ -1341,6 +1357,7 @@ final class MockServerClient
         $this->pendingReviews[$asset['id']] = $review;
         $asset['classification']['moderation']['pendingReview'] = ['requestedAt' => $now, 'reason' => 'reported', 'uncertainCategories' => []];
         $this->assets[$asset['id']] = $asset;
+        $this->status = 201;
         // The report, then the queue entry it caused, at the same time.
         $asset = $this->reported($asset, $review['id'], $note, $reporterId, $now);
         $this->assets[$asset['id']] = self::withHistory($asset, self::historyEntry('review-requested', $now, self::API_KEY_ACTOR)
@@ -1349,7 +1366,6 @@ final class MockServerClient
             ['key' => 'automated-status', 'value' => $decision], ['key' => 'review-reason', 'value' => 'reported'],
             ['key' => 'uncertain-categories', 'value' => []]];
         $this->enqueueEvent(['type' => 'asset.review-requested', 'severity' => 'low', 'assetId' => $asset['id'], 'facts' => $facts]);
-        $this->status = 201;
         return $review;
     }
 
@@ -1803,7 +1819,7 @@ final class MockServerClient
     {
         // Read before the outcome removes content kept only for processing.
         $image = $asset['type'] === 'image' && $asset['content']['status'] !== 'removed' ? ($this->content[$asset['id']]['bytes'] ?? null) : null;
-        $next = $this->applyOutcome($asset, $decision->status, 'policy', $decision->report(($this->now)()));
+        $next = $this->joinEarlyReport($this->applyOutcome($asset, $decision->status, 'policy', $decision->report(($this->now)())));
         if ($next['classification']['status'] !== 'completed') {
             return $next;
         }
@@ -1891,6 +1907,37 @@ final class MockServerClient
         return $this->assets[$asset['id']] = $asset;
     }
 
+    /**
+     * Like the API, a report made before the decision joins the review queue once the decision
+     * lands, under its own review ID with the reason `reported` and no uncertain categories: one
+     * review, even when the decision asked for one too. Failed processing, or a decision that
+     * can't be reviewed (purged, or its content gone), queues none; a failed asset can be reported
+     * again, and that report joins the queue once a retry decides it.
+     */
+    private function joinEarlyReport(array $asset): array
+    {
+        $id = $asset['id'];
+        $review = $this->earlyReports[$id] ?? null;
+        if ($review === null || $asset['classification']['status'] === 'processing') {
+            return $asset;
+        }
+        unset($this->earlyReports[$id]);
+        if ($asset['classification']['status'] !== 'completed') {
+            return $asset;
+        }
+        $moderation = &$asset['classification']['moderation'];
+        if ($moderation['decision'] === 'purged' || $asset['content']['status'] === 'removed') {
+            $moderation['pendingReview'] = null;
+            unset($this->pendingReviews[$id]);
+        } else {
+            $moderation['pendingReview'] = ['requestedAt' => $review['createdAt'], 'reason' => 'reported', 'uncertainCategories' => []];
+            $this->pendingReviews[$id] = $review;
+            $this->joinedReports[$id] = true;
+        }
+        unset($moderation);
+        return $this->assets[$id] = $asset;
+    }
+
     /** Asks `moderate` (unless `$decision` is given) and settles a processing asset; `pending` leaves it processing. */
     private function moderateStored(array $asset, string $trigger, ?MockDecision $decision = null): array
     {
@@ -1946,6 +1993,14 @@ final class MockServerClient
                 ['key' => 'hash-list-name', 'value' => $this->hashLists[$listId]['name'] ?? '', 'url' => 'https://calmlens.com/go/hash-list/' . rawurlencode($listId)],
                 ['key' => 'distance', 'value' => $match['distance']], ['key' => 'match-action', 'value' => $match['action']],
                 ['key' => 'asset-type', 'value' => $asset['type']], self::nameFact($asset)]]);
+        }
+        if (isset($this->joinedReports[$asset['id']])) {
+            unset($this->joinedReports[$asset['id']]);
+            $review = $this->pendingReviews[$asset['id']];
+            $this->enqueueEvent(['type' => 'asset.review-requested', 'severity' => 'low', 'assetId' => $asset['id'], 'actor' => self::API_KEY_ACTOR,
+                'facts' => [self::nameFact($asset), ['key' => 'asset-type', 'value' => $asset['type']], ['key' => 'review-id', 'value' => $review['id']],
+                    ['key' => 'automated-status', 'value' => $status], ['key' => 'review-reason', 'value' => 'reported'],
+                    ['key' => 'uncertain-categories', 'value' => $asset['classification']['moderation']['pendingReview']['uncertainCategories']]]]);
         }
     }
 

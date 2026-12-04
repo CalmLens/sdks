@@ -2162,9 +2162,12 @@ impl AssetsClient<'_> {
     /// joins the asset's [`history`](crate::models::AssetModeration::history) and sends
     /// `asset.reported`. Returns the review: a new one (HTTP 201, reason `reported`, also sending
     /// `asset.review-requested`), or the one already waiting for the asset (HTTP 200), which the
-    /// report joins; [`AssetReviewRequest::last_response`] has the status. Fails with
-    /// `asset/not-reviewable` (`details.reason`: `child-asset`, `not-moderated` or
-    /// `content-unavailable`) and `asset/held`. Retried only with a
+    /// report joins; [`AssetReviewRequest::last_response`] has the status. An asset with no
+    /// decision yet (still uploading or being moderated, or whose processing failed) takes the
+    /// report, and its review joins the queue (sending `asset.review-requested` and setting
+    /// `pending_review`) once a decision lands. Fails with `asset/not-reviewable`
+    /// (`details.reason`: `child-asset` or `content-unavailable`) and `asset/held`. Retried only
+    /// with a
     /// [`RequestOptions::idempotency_key`](crate::RequestOptions::idempotency_key).
     pub async fn request_review(&self, options: RequestAssetReview) -> Result<AssetReviewRequest> {
         let path = format!("/assets/{}/review-requests", id(&options.asset_id)?);

@@ -285,9 +285,12 @@ final class Assets extends Resource
      * history and sends `asset.reported`. Returns the review: a new one with the reason `reported`
      * (HTTP 201, sending `asset.review-requested`), or the one already waiting for the asset (HTTP
      * 200), which the report joins; `getLastResponse()->status` tells them apart. The review's
-     * `note` is this report's. Fails with
-     * `asset/not-reviewable` (`details['reason']` `child-asset`, `not-moderated` or
-     * `content-unavailable`), or `asset/held` while the asset is under a safety hold. Retried only
+     * `note` is this report's. An asset still uploading, being moderated or whose processing
+     * failed can be reported: its review joins the queue, setting `pendingReview` and sending
+     * `asset.review-requested`, once the decision lands, unless processing fails or the decision
+     * leaves nothing to review. Fails with
+     * `asset/not-reviewable` (`details['reason']` `child-asset` or `content-unavailable`), or
+     * `asset/held` while the asset is under a safety hold. Retried only
      * with an `idempotencyKey` request option, which makes a repeat safe.
      *
      * @param array{assetId: string, note?: string, reporterId?: string} $params

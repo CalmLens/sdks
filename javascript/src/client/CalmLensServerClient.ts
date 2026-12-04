@@ -785,8 +785,9 @@ export default class CalmLensServerClient {
        * reports it, with an optional `note` reviewers see. It doesn't change how the asset is
        * delivered: a reviewer's decision does. Resolves with the review: a new one (HTTP 201,
        * reason `reported`, sending `asset.review-requested`), or the one already waiting for the
-       * asset (HTTP 200), unchanged. Rejects with `asset/not-reviewable` (`details.reason`:
-       * `child-asset`, `not-moderated` or `content-unavailable`) and `asset/held`. Retried safely
+       * asset (HTTP 200), unchanged. An asset still uploading or processing takes the report, and
+       * its review joins the queue once the decision lands. Rejects with `asset/not-reviewable`
+       * (`details.reason`: `child-asset` or `content-unavailable`) and `asset/held`. Retried safely
        * with an `idempotencyKey` request option.
        */
       requestReview: async (

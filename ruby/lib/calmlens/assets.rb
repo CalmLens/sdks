@@ -209,14 +209,17 @@ module CalmLens
     # a reviewer's decision does. Every report joins `classification.moderation.history` as a
     # `reported` entry and sends `asset.reported`. Returns the review: a new one with the reason
     # `reported` (HTTP 201, sending `asset.review-requested`), or the one already waiting for the
-    # asset (HTTP 200); `last_response.status` tells them apart. Retried only with
+    # asset (HTTP 200); `last_response.status` tells them apart. An asset with no decision yet
+    # (still uploading or processing, or failed) takes the report too, with nothing queued: its review
+    # joins the queue, setting `pendingReview` and sending `asset.review-requested`, once a decision
+    # lands. Retried only with
     # `request_options: {idempotency_key:}`, which makes a repeat safe.
     # @param asset_id [String]
     # @option options [String] :note what the reporter said, 1 to 1499 characters
     # @option options [String] :reporter_id your identifier for who reported it, 1 to 256 characters
     # @return [AssetReviewRequest] `id`, `asset_id`, `reason`, `status`, `note` and `created_at`
-    # @raise [ConflictError] `asset/not-reviewable`, whose `details['reason']` is `child-asset`,
-    #   `not-moderated` or `content-unavailable`
+    # @raise [ConflictError] `asset/not-reviewable`, whose `details['reason']` is `child-asset` or
+    #   `content-unavailable`
     # @raise [APIError] `asset/held` while the asset is under a safety hold
     def request_review(asset_id, **options)
       call(with_ids(options, asset_id: asset_id), __method__) do |api, request|

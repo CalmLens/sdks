@@ -770,6 +770,9 @@ pub(super) struct Backend {
     processing_options: HashMap<String, Value>,
     /// The review the queue holds for each asset waiting for one, by asset ID.
     pending_reviews: HashMap<String, Value>,
+    /// The review a report made before an asset's decision opened, by asset ID: it isn't in
+    /// the queue (and `pendingReview` stays `null`) until a decision lands.
+    early_reports: HashMap<String, Value>,
     /// Whether the request being answered queued a new review (201 rather than 200).
     created_review: bool,
     /// The content each URL [`serve_url`](super::MockServerClient::serve_url) registered
@@ -1199,6 +1202,7 @@ impl Backend {
             asset_sequences: HashMap::new(),
             processing_options: HashMap::new(),
             pending_reviews: HashMap::new(),
+            early_reports: HashMap::new(),
             created_review: false,
             served_urls: HashMap::new(),
             perceptual_hashes: HashMap::new(),
@@ -1523,10 +1527,12 @@ impl Backend {
 
     /// Answers `POST /assets/:assetId/review-requests` like the API: the note is checked first
     /// (trimmed, 1 to 1499 characters), then the asset must exist, a held asset is `asset/held`,
-    /// and a child asset, one not yet decided and one whose content is gone are
-    /// `asset/not-reviewable` with that `reason`. A review already waiting is returned unchanged
-    /// (200); otherwise a `reported` review joins the queue (201), the asset's `pendingReview`
-    /// is set and `asset.review-requested` is recorded with the API key as its actor.
+    /// and a child asset and one whose content is gone are `asset/not-reviewable` with that
+    /// `reason`. A review already waiting is returned with this report's note (200); otherwise a
+    /// `reported` review is created (201). A decided asset's review joins the queue at once,
+    /// setting `pendingReview` and recording `asset.review-requested` with the API key as its
+    /// actor; one still uploading, queued or processing, or whose processing failed, joins when a
+    /// decision lands, with `pendingReview` `null` until then.
     fn request_review(&mut self, id: &str, body: Map<String, Value>, now: u64) -> Outcome<Value> {
         // Like the API's schema: a trimmed reporter ID of 1 to 256 characters.
         let reporter_id = match body.get("reporterId") {
@@ -1569,14 +1575,17 @@ impl Backend {
         }
         let moderation = &asset["classification"]["moderation"];
         let decision = moderation["decision"].clone();
+        // Like the API, an asset still uploading, queued or processing, or whose processing
+        // failed, takes a report, which joins the queue once a decision lands.
+        let undecided = asset["upload"]["status"] == "uploading"
+            || matches!(
+                asset["classification"]["status"].as_str(),
+                Some("queued" | "processing" | "failed")
+            )
+            || decision.is_null();
         let reason = if asset["parentId"].is_string() {
             Some("child-asset")
-        } else if asset["upload"]["status"] == "uploading"
-            || asset["classification"]["status"] != "completed"
-            || decision.is_null()
-        {
-            Some("not-moderated")
-        } else if decision == "purged" || asset["content"]["status"] == "removed" {
+        } else if !undecided && (decision == "purged" || asset["content"]["status"] == "removed") {
             Some("content-unavailable")
         } else {
             None
@@ -1596,8 +1605,12 @@ impl Backend {
             })
         };
         // Like the API, every report is recorded and sent, also one joining a review already
-        // waiting.
-        if let Some(mut waiting) = self.pending_review_of(&asset) {
+        // waiting or opened by an earlier report before the decision.
+        let waiting = match self.early_reports.get(id) {
+            Some(early) if undecided => Some(early.clone()),
+            _ => self.pending_review_of(&asset),
+        };
+        if let Some(mut waiting) = waiting {
             let entry = reported(&waiting["id"]);
             let stored = self.storage.assets.get_mut(id).expect("stored asset");
             append_history(stored, [entry.clone()]);
@@ -1610,13 +1623,22 @@ impl Backend {
             "id": self.create_id("rev"), "assetId": id, "reason": "reported",
             "status": "pending", "note": note, "createdAt": now,
         });
-        self.pending_reviews.insert(id.to_owned(), review.clone());
         self.created_review = true;
+        let entry = reported(&review["id"]);
+        if undecided {
+            // The review joins the queue when a decision lands (`apply_decision`).
+            self.early_reports.insert(id.to_owned(), review.clone());
+            let stored = self.storage.assets.get_mut(id).expect("stored asset");
+            append_history(stored, [entry.clone()]);
+            let stored = stored.clone();
+            self.record_reported(&stored, &entry);
+            return Ok(review);
+        }
+        self.pending_reviews.insert(id.to_owned(), review.clone());
         let stored = self.storage.assets.get_mut(id).expect("stored asset");
         stored["classification"]["moderation"]["pendingReview"] =
             json!({"requestedAt": now, "reason": "reported", "uncertainCategories": []});
         // The report, then the queue entry it caused, at the same time.
-        let entry = reported(&review["id"]);
         append_history(
             stored,
             [
@@ -1629,22 +1651,28 @@ impl Backend {
         );
         let stored = stored.clone();
         self.record_reported(&stored, &entry);
-        let facts = vec![
-            asset_name_fact(&stored),
-            json!({"key": "asset-type", "value": stored["type"]}),
-            json!({"key": "review-id", "value": review["id"]}),
-            json!({"key": "automated-status", "value": decision}),
-            json!({"key": "review-reason", "value": "reported"}),
-            json!({"key": "uncertain-categories", "value": []}),
-        ];
+        self.record_review_requested(&stored, &review["id"]);
+        Ok(review)
+    }
+
+    /// `asset.review-requested` for a report's review `review_id` joining the queue, with the
+    /// API key as its actor, as the API records it.
+    fn record_review_requested(&mut self, asset: &Value, review_id: &Value) {
+        let facts = json!([
+            asset_name_fact(asset),
+            {"key": "asset-type", "value": asset["type"]},
+            {"key": "review-id", "value": review_id},
+            {"key": "automated-status", "value": asset["classification"]["moderation"]["decision"]},
+            {"key": "review-reason", "value": "reported"},
+            {"key": "uncertain-categories", "value": []},
+        ]);
         self.push_event(
             "asset.review-requested",
             "low",
-            &stored,
+            asset,
             api_key_actor(),
-            facts.into(),
+            facts,
         );
-        Ok(review)
     }
 
     /// `asset.reported`, like the API: a report from a `reported` history `entry`.
@@ -2142,14 +2170,32 @@ impl Backend {
     /// `asset` decided as `decision` says (which must not be `pending`), with its report. Like the
     /// API for an image with nobody in it, a decided image reports the person and face detection
     /// its upload turned on.
-    fn apply_decision(&mut self, asset: &mut Value, decision: &MockDecision, now: u64) {
+    ///
+    /// A report made before the decision (see `request_review`) joins the queue under its own
+    /// review, reason `reported` with no uncertain categories, also when the decision itself is
+    /// sampled or uncertain. The report's review is returned, so its `asset.review-requested`
+    /// follows the decision's events. Failed processing or a decision that purged the content
+    /// queues none; a report made after the failure joins once a retry decides the asset.
+    fn apply_decision(
+        &mut self,
+        asset: &mut Value,
+        decision: &MockDecision,
+        now: u64,
+    ) -> Option<Value> {
+        let id = text(&asset["id"]).to_owned();
         self.apply_findings(asset, decision, now);
         if matches!(
             decision.status(),
             MockOutcome::Pending | MockOutcome::Failed
         ) {
-            return;
+            // Like the API, failed processing drops a report made before it; one made after it
+            // waits for a retry's decision.
+            if decision.status() == MockOutcome::Failed {
+                self.early_reports.remove(&id);
+            }
+            return None;
         }
+        let early = self.early_reports.remove(&id);
         // The automated decision opens the history; a hash list match can block what the
         // decision allowed.
         let moderation = &asset["classification"]["moderation"];
@@ -2158,12 +2204,39 @@ impl Backend {
             "decision": moderation["decision"], "source": moderation["source"],
             "categories": decision.flagged_categories(),
         });
-        let entries = asset["classification"]["moderation"]["history"]
+        // Reports made before the decision stay ahead of it.
+        let mut entries = asset["classification"]["moderation"]["history"]
             .as_array()
             .cloned()
             .unwrap_or_default();
-        asset["classification"]["moderation"]["history"] =
-            std::iter::once(entry).chain(entries).collect();
+        let reports = entries
+            .iter()
+            .take_while(|entry| entry["type"] == "reported")
+            .count();
+        entries.insert(reports, entry);
+        asset["classification"]["moderation"]["history"] = entries.into();
+        if let Some(review) = early {
+            if asset["classification"]["moderation"]["decision"] == "purged"
+                || asset["content"]["status"] == "removed"
+            {
+                asset["classification"]["moderation"]["pendingReview"] = Value::Null;
+                return None;
+            }
+            // The report's review, also when the decision itself is sampled or uncertain.
+            asset["classification"]["moderation"]["pendingReview"] = json!({
+                "requestedAt": review["createdAt"], "reason": "reported",
+                "uncertainCategories": [],
+            });
+            self.pending_reviews.insert(id, review.clone());
+            append_history(
+                asset,
+                [json!({
+                    "type": "review-requested", "at": now, "actor": history_actor(api_key_actor()),
+                    "reviewId": review["id"], "reason": "reported", "uncertainCategories": [],
+                })],
+            );
+            return Some(review);
+        }
         // A decision that leaves the asset waiting for human review queues it.
         if let Some(review) = self.pending_review_of(asset) {
             let pending = &asset["classification"]["moderation"]["pendingReview"];
@@ -2174,6 +2247,7 @@ impl Backend {
             });
             append_history(asset, [entry]);
         }
+        None
     }
 
     /// The decision's report and the features' findings on a settling asset.
@@ -2449,11 +2523,14 @@ impl Backend {
         if decision.status() == MockOutcome::Pending {
             return asset;
         }
-        self.apply_decision(&mut asset, decision, now);
+        let reported = self.apply_decision(&mut asset, decision, now);
         self.storage
             .assets
             .insert(text(&asset["id"]).to_owned(), asset.clone());
         self.record_processing_events(&asset, decision);
+        if let Some(review) = reported {
+            self.record_review_requested(&asset, &review["id"]);
+        }
         asset
     }
 
@@ -2477,14 +2554,19 @@ impl Backend {
         let queued = queued || classifies_in_background(&asset);
         let decision = self.decision_for(&asset, MockModerationTrigger::Upload, queued)?;
         let uploaded = asset.clone();
-        if decision.status() != MockOutcome::Pending {
-            self.apply_decision(&mut asset, &decision, now);
-        }
+        let reported = if decision.status() != MockOutcome::Pending {
+            self.apply_decision(&mut asset, &decision, now)
+        } else {
+            None
+        };
         self.storage
             .assets
             .insert(text(&asset["id"]).to_owned(), asset.clone());
         self.record_uploaded(&uploaded);
         self.record_processing_events(&asset, &decision);
+        if let Some(review) = reported {
+            self.record_review_requested(&asset, &review["id"]);
+        }
         Ok(asset)
     }
 

@@ -2440,9 +2440,11 @@ class Assets:
         Every report joins ``classification.moderation.history`` and sends ``asset.reported``.
         Returns the review: a new one (HTTP 201, reason ``reported``, sending
         ``asset.review-requested``), or the one already waiting for the asset (HTTP 200), with this
-        report's ``note``; ``last_response.status`` tells them apart. Raises ``asset/not-reviewable``
-        (``details["reason"]``: ``child-asset``, ``not-moderated`` or ``content-unavailable``) and
-        ``asset/held``. Retried safely with ``options={"idempotency_key": ...}``; not retried
+        report's ``note``; ``last_response.status`` tells them apart. An asset with no decision yet
+        (still uploading or processing, or failed) takes the report too: its review joins the queue,
+        setting ``pending_review`` and sending ``asset.review-requested``, only once a decision
+        lands. Raises ``asset/not-reviewable``
+        (``details["reason"]``: ``child-asset`` or ``content-unavailable``) and ``asset/held``. Retried safely with ``options={"idempotency_key": ...}``; not retried
         without one."""
         merged = _merge("assets.requestReview", asset_id=asset_id, note=note, reporter_id=reporter_id)
         path = "/assets/" + _id(merged.get("assetId"), "assetId") + "/review-requests"

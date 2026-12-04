@@ -134,7 +134,7 @@ error_codes! {
     AssetContentUnavailable = "asset/content-unavailable", 409;
     /// `asset/content-purged` (HTTP 409): This asset's content was purged, so it can only be blocked. Upload it again to have it moderated afresh.
     AssetContentPurged = "asset/content-purged", 409;
-    /// `asset/not-reviewable` (HTTP 409): The human review queue can't take this asset. details.reason is `child-asset` for content extracted from another asset (report the uploaded asset instead), `not-moderated` while it has no moderation decision yet, or `content-unavailable` when its content is no longer stored.
+    /// `asset/not-reviewable` (HTTP 409): The human review queue can't take this asset. details.reason is `child-asset` for content extracted from another asset (report the uploaded asset instead), or `content-unavailable` when its content is no longer stored.
     AssetNotReviewable = "asset/not-reviewable", 409;
     /// `support-ticket/not-found` (HTTP 404): Support ticket not found.
     SupportTicketNotFound = "support-ticket/not-found", 404;

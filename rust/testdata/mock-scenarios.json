@@ -17344,13 +17344,15 @@
       ]
     },
     {
-      "name": "assets.requestReview refuses assets the review queue can't take",
-      "mock": {},
+      "name": "assets.requestReview takes a report before the decision and queues it once the decision lands",
+      "mock": {
+        "moderate": {}
+      },
       "steps": [
         {
           "operation": "assets.create",
           "args": {
-            "name": "queued.png",
+            "name": "early.png",
             "content": {
               "base64": "aGVsbG8=",
               "type": "image/png"
@@ -17359,7 +17361,15 @@
               "retainContent": true
             }
           },
-          "save": "queued",
+          "save": "early",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {},
+          "save": "feed",
           "expect": {
             "httpStatus": 200
           }
@@ -17368,20 +17378,373 @@
           "operation": "assets.requestReview",
           "args": {
             "assetId": {
-              "$ref": "queued.id"
-            }
+              "$ref": "early.id"
+            },
+            "note": "Reported early"
           },
+          "save": "review",
           "expect": {
-            "error": {
-              "code": "asset/not-reviewable",
-              "status": 409,
-              "details": {
-                "reason": "not-moderated"
+            "httpStatus": 201,
+            "result": {
+              "id": {
+                "$id": "rev"
               },
-              "kind": "conflict"
+              "assetId": {
+                "$ref": "early.id"
+              },
+              "reason": "reported",
+              "status": "pending",
+              "note": "Reported early"
             }
           }
         },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "early.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.status": "processing",
+              "classification.moderation.decision": null,
+              "classification.moderation.pendingReview": null,
+              "classification.moderation.history.length": 1,
+              "classification.moderation.history.0": {
+                "type": "reported",
+                "at": {
+                  "$ref": "review.createdAt"
+                },
+                "actor": {
+                  "type": "api-key",
+                  "id": "key_mock0000000000000000",
+                  "name": null
+                },
+                "reviewId": {
+                  "$ref": "review.id"
+                },
+                "note": "Reported early",
+                "reporterId": null
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "early.id"
+            },
+            "note": "Another report",
+            "reporterId": "user-7"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "review.id"
+              },
+              "reason": "reported",
+              "status": "pending",
+              "note": "Another report",
+              "createdAt": {
+                "$ref": "review.createdAt"
+              }
+            }
+          }
+        },
+        {
+          "operation": "mock.completeProcessing",
+          "args": {
+            "assetId": {
+              "$ref": "early.id"
+            }
+          },
+          "expect": {
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.moderation.pendingReview": {
+                "requestedAt": {
+                  "$ref": "review.createdAt"
+                },
+                "reason": "reported",
+                "uncertainCategories": []
+              },
+              "classification.moderation.history.length": 4,
+              "classification.moderation.history.0.type": "reported",
+              "classification.moderation.history.1.type": "reported",
+              "classification.moderation.history.1.reporterId": "user-7",
+              "classification.moderation.history.2.type": "moderated",
+              "classification.moderation.history.3.type": "review-requested",
+              "classification.moderation.history.3.reviewId": {
+                "$ref": "review.id"
+              },
+              "classification.moderation.history.3.reason": "reported",
+              "classification.moderation.history.3.uncertainCategories": [],
+              "classification.moderation.history.3.actor": {
+                "type": "api-key",
+                "id": "key_mock0000000000000000",
+                "name": null
+              }
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "feed.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 5,
+              "items.0.type": "asset.reported",
+              "items.0.actor": {
+                "type": "api-key",
+                "id": "key_mock0000000000000000"
+              },
+              "items.1.type": "asset.reported",
+              "items.2.type": "asset.classified",
+              "items.3.type": "asset.allowed",
+              "items.4.type": "asset.review-requested",
+              "items.4.actor": {
+                "type": "api-key",
+                "id": "key_mock0000000000000000"
+              },
+              "items.4.facts.2": {
+                "key": "review-id",
+                "value": {
+                  "$ref": "review.id"
+                }
+              },
+              "items.4.facts.3": {
+                "key": "automated-status",
+                "value": "allowed"
+              },
+              "items.4.facts.4": {
+                "key": "review-reason",
+                "value": "reported"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "uncertain.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "uncertain",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "uncertain.id"
+            }
+          },
+          "save": "uncertainReview",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "mock.completeProcessing",
+          "args": {
+            "assetId": {
+              "$ref": "uncertain.id"
+            },
+            "decision": {
+              "status": "allowed",
+              "pendingReview": {
+                "reason": "uncertain",
+                "uncertainCategories": [
+                  "harassment"
+                ]
+              }
+            }
+          },
+          "expect": {
+            "result": {
+              "classification.moderation.pendingReview": {
+                "requestedAt": {
+                  "$ref": "uncertainReview.createdAt"
+                },
+                "reason": "reported",
+                "uncertainCategories": []
+              },
+              "classification.moderation.history.length": 3,
+              "classification.moderation.history.2.type": "review-requested",
+              "classification.moderation.history.2.reviewId": {
+                "$ref": "uncertainReview.id"
+              },
+              "classification.moderation.history.2.reason": "reported",
+              "classification.moderation.history.2.uncertainCategories": []
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "failing.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "failing",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "failing.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "mock.completeProcessing",
+          "args": {
+            "assetId": {
+              "$ref": "failing.id"
+            },
+            "decision": "failed"
+          },
+          "expect": {
+            "result": {
+              "classification.status": "failed",
+              "classification.moderation.pendingReview": null,
+              "classification.moderation.history.length": 1,
+              "classification.moderation.history.0.type": "reported"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "failed.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "failed",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "mock.completeProcessing",
+          "args": {
+            "assetId": {
+              "$ref": "failed.id"
+            },
+            "decision": "failed"
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "failed.id"
+            },
+            "note": "After the failure"
+          },
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "id": {
+                "$id": "rev"
+              },
+              "reason": "reported",
+              "status": "pending",
+              "note": "After the failure"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "failed.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.pendingReview": null,
+              "classification.moderation.history.length": 1,
+              "classification.moderation.history.0.type": "reported"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "long.txt",
+            "part": {
+              "base64": {
+                "$base64Repeat": {
+                  "text": "a",
+                  "count": 5242880
+                }
+              },
+              "type": "text/plain",
+              "partNumber": 1,
+              "isFinal": false
+            }
+          },
+          "save": "uploading",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.requestReview",
+          "args": {
+            "assetId": {
+              "$ref": "uploading.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "reason": "reported",
+              "status": "pending"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "assets.requestReview refuses assets the review queue can't take",
+      "mock": {},
+      "steps": [
         {
           "operation": "assets.classify",
           "args": {

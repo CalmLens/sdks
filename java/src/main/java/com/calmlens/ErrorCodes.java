@@ -144,7 +144,7 @@ public final class ErrorCodes {
   public static final String ASSET_CONTENT_UNAVAILABLE = "asset/content-unavailable";
   /** {@code asset/content-purged} (HTTP 409). */
   public static final String ASSET_CONTENT_PURGED = "asset/content-purged";
-  /** {@code asset/not-reviewable} (HTTP 409): {@code details.reason} is {@code child-asset}, {@code not-moderated} or {@code content-unavailable}. */
+  /** {@code asset/not-reviewable} (HTTP 409): {@code details.reason} is {@code child-asset} or {@code content-unavailable}. */
   public static final String ASSET_NOT_REVIEWABLE = "asset/not-reviewable";
   /** {@code support-ticket/not-found} (HTTP 404). */
   public static final String SUPPORT_TICKET_NOT_FOUND = "support-ticket/not-found";

@@ -190,6 +190,12 @@ type MockServerClient struct {
 	perceptualHashes map[string]declaredHash
 	// pendingReviews is the review the queue holds for each asset waiting for one.
 	pendingReviews map[string]calmlens.JSON
+	// earlyReports is the review of each asset reported before its decision, which joins the queue
+	// once the decision lands.
+	earlyReports map[string]calmlens.JSON
+	// moderatedAt is when automated moderation decided each asset (its report's time, like the
+	// API's processedAt), which a reviewer's later decision doesn't move.
+	moderatedAt map[string]int64
 	// entryOrder numbers hash list entries in the order they were added, for matches.
 	entryOrder   map[string]int
 	grants       []Grant
@@ -704,25 +710,46 @@ func (m *MockServerClient) appendHistory(a calmlens.JSON, entry calmlens.JSON) {
 	moderation["history"] = append(history, entry)
 }
 
+// historyTime is a history entry's time in unix milliseconds, however the JSON holds it.
+func historyTime(at any) float64 {
+	switch at := at.(type) {
+	case json.Number:
+		value, _ := at.Float64()
+		return value
+	case float64:
+		return at
+	case int64:
+		return float64(at)
+	case int:
+		return float64(at)
+	}
+	return 0
+}
+
 // historyActor is actor as a history entry records it. Mock API keys and reviewers have no name.
 func historyActor(actor calmlens.Actor) calmlens.JSON {
 	return calmlens.JSON{"type": string(actor.Type), "id": actor.ID, "name": nil}
 }
 
-// moderatedEntry is the history's first entry once automated moderation has decided, built from
-// the asset's own record as the API builds it: it isn't stored.
-func moderatedEntry(a calmlens.JSON) calmlens.JSON {
+// moderatedEntry is the history's entry for automated moderation's decision, built from the
+// asset's own record as the API builds it: it isn't stored. It is dated when moderation decided,
+// or for an asset seeded without the mock deciding it, when its processing completed.
+func (m *MockServerClient) moderatedEntry(a calmlens.JSON) calmlens.JSON {
 	classification := section(a, "classification")
 	moderation := section(classification, "moderation")
 	if moderation["automatedStatus"] == nil || classification["completedAt"] == nil {
 		return nil
+	}
+	at := classification["completedAt"]
+	if decided, ok := m.moderatedAt[text(a["id"])]; ok {
+		at = decided
 	}
 	categories := moderation["flaggedCategories"]
 	if categories == nil {
 		categories = []any{}
 	}
 	return calmlens.JSON{
-		"type": string(calmlens.AssetHistoryModerated), "at": classification["completedAt"], "actor": historyActor(automatedActor),
+		"type": string(calmlens.AssetHistoryModerated), "at": at, "actor": historyActor(automatedActor),
 		"decision": moderation["automatedStatus"], "source": moderation["source"], "categories": categories,
 	}
 }
@@ -846,12 +873,15 @@ func (m *MockServerClient) pendingReviewOf(a calmlens.JSON) calmlens.JSON {
 
 // requestReview answers POST /assets/:id/review-requests like the API: the note is validated
 // first (a trimmed string of 1 to 1499 characters, when given), then the asset must exist. A held
-// asset is asset/held; a child asset, an asset not yet decided, and a purged one or one whose
-// content is gone are asset/not-reviewable with that reason. A review already waiting is
-// answered unchanged with 200; otherwise a reported review joins the queue with 201, the asset's
-// pendingReview is set and asset.review-requested is recorded with the API key as its actor. Every
-// report, including one joining a waiting review, adds a reported entry to the asset's history
-// and sends asset.reported with its note and reporterId.
+// asset is asset/held; a child asset, and a purged one or one whose content is gone, are
+// asset/not-reviewable with that reason. A review already waiting is answered unchanged with 200;
+// otherwise a reported review is answered with 201. On a decided asset it joins the queue at once,
+// setting pendingReview and recording asset.review-requested with the API key as its actor. On an
+// asset without a decision (uploading, queued, processing or failed) pendingReview stays null and
+// the review joins the queue once a decision lands (see queueEarlyReport); a further report before
+// then is answered with that review and 200. Every report, including one joining a waiting review,
+// adds a reported entry to the asset's history and sends asset.reported with its note and
+// reporterId.
 func (m *MockServerClient) requestReview(id string, body calmlens.JSON) (any, error) {
 	var note any
 	if raw, given := body["note"]; given {
@@ -895,8 +925,6 @@ func (m *MockServerClient) requestReview(id string, body calmlens.JSON) (any, er
 	switch {
 	case a["parentId"] != nil:
 		reason = "child-asset"
-	case section(a, "upload")["status"] == "uploading" || text(section(a, "classification")["status"]) != string(calmlens.ClassificationStatusCompleted) || decision == nil:
-		reason = "not-moderated"
 	case decision == OutcomePurged || content["status"] == string(calmlens.ContentStatusRemoved):
 		reason = "content-unavailable"
 	}
@@ -906,6 +934,25 @@ func (m *MockServerClient) requestReview(id string, body calmlens.JSON) (any, er
 		return nil, failure
 	}
 	now := m.options.Now()
+	if decision == nil {
+		// Like the API, a report before the decision is answered and recorded at once, but its
+		// review joins the queue (and pendingReview is set) only once the decision lands.
+		if early := m.earlyReports[id]; early != nil {
+			m.recordReport(a, early, note, reporterID, now)
+			m.status = http.StatusOK
+			answer := cloneJSON(early).(calmlens.JSON)
+			answer["note"] = note
+			return answer, nil
+		}
+		review := calmlens.JSON{
+			"id": m.options.CreateID("rev"), "assetId": id, "reason": string(calmlens.PendingReviewReasonReported),
+			"status": string(calmlens.ReviewRequestStatusPending), "note": note, "createdAt": now,
+		}
+		m.earlyReports[id] = review
+		m.recordReport(a, review, note, reporterID, now)
+		m.status = http.StatusCreated
+		return review, nil
+	}
 	if waiting := m.pendingReviewOf(a); waiting != nil {
 		// Like the API, a report joining a waiting review is still recorded and sent.
 		m.recordReport(a, waiting, note, reporterID, now)
@@ -921,21 +968,29 @@ func (m *MockServerClient) requestReview(id string, body calmlens.JSON) (any, er
 	m.pendingReviews[id] = review
 	moderation["pendingReview"] = calmlens.JSON{"requestedAt": now, "reason": string(calmlens.PendingReviewReasonReported), "uncertainCategories": []any{}}
 	m.recordReport(a, review, note, reporterID, now)
+	m.queueReport(a, review, now)
+	m.status = http.StatusCreated
+	return review, nil
+}
+
+// queueReport puts a reported review in the queue, like the API: a review-requested entry joins
+// the asset's history and asset.review-requested is sent, both with the API key as the actor and
+// the asset's current decision as its automated status.
+func (m *MockServerClient) queueReport(a, review calmlens.JSON, now int64) {
+	uncertainCategories := []any{}
 	m.appendHistory(a, calmlens.JSON{
 		"type": string(calmlens.AssetHistoryReviewRequested), "at": now, "actor": historyActor(mockAPIKeyActor()),
-		"reviewId": review["id"], "reason": string(calmlens.PendingReviewReasonReported), "uncertainCategories": []any{},
+		"reviewId": review["id"], "reason": string(calmlens.PendingReviewReasonReported), "uncertainCategories": uncertainCategories,
 	})
 	facts := []any{
 		calmlens.JSON{"key": string(calmlens.FactAssetName), "value": a["name"], "url": "https://calmlens.com/go/asset/" + text(a["id"])},
 		calmlens.JSON{"key": string(calmlens.FactAssetType), "value": a["type"]},
 		calmlens.JSON{"key": string(calmlens.FactReviewID), "value": review["id"]},
-		calmlens.JSON{"key": string(calmlens.FactAutomatedStatus), "value": decision},
+		calmlens.JSON{"key": string(calmlens.FactAutomatedStatus), "value": section(section(a, "classification"), "moderation")["decision"]},
 		calmlens.JSON{"key": string(calmlens.FactReviewReason), "value": string(calmlens.PendingReviewReasonReported)},
-		calmlens.JSON{"key": string(calmlens.FactUncertainCategories), "value": []any{}},
+		calmlens.JSON{"key": string(calmlens.FactUncertainCategories), "value": uncertainCategories},
 	}
 	m.addEvent(string(calmlens.EventAssetReviewRequested), string(calmlens.SeverityLow), a, mockAPIKeyActor(), facts)
-	m.status = http.StatusCreated
-	return review, nil
 }
 
 // maxReporterID is the longest reporterId the API accepts after trimming.
@@ -1053,11 +1108,15 @@ func (m *MockServerClient) published(value any) any {
 		case map[string]any:
 			if isAsset(value) {
 				value["sequence"] = m.sequences[value["id"].(string)]
-				// The automated decision leads the history, built from the record.
+				// Like the API, the automated decision, built from the record, joins the stored
+				// entries in time order, ahead of entries recorded in the same millisecond.
 				moderation := section(section(value, "classification"), "moderation")
 				history, _ := moderation["history"].([]any)
-				if entry := moderatedEntry(value); entry != nil {
+				if entry := m.moderatedEntry(value); entry != nil {
 					history = append([]any{entry}, history...)
+					sort.SliceStable(history, func(i, j int) bool {
+						return historyTime(asJSON(history[i])["at"]) < historyTime(asJSON(history[j])["at"])
+					})
 				}
 				if history == nil {
 					history = []any{}
@@ -1136,7 +1195,7 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	if images.Content == nil {
 		images.Content = map[string]*StoredContent{}
 	}
-	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, perceptualHashes: map[string]declaredHash{}, pendingReviews: map[string]calmlens.JSON{}, entryOrder: map[string]int{}, sequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
+	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, perceptualHashes: map[string]declaredHash{}, pendingReviews: map[string]calmlens.JSON{}, earlyReports: map[string]calmlens.JSON{}, moderatedAt: map[string]int64{}, entryOrder: map[string]int{}, sequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
 	client, err := calmlens.NewServerClient(calmlens.Options{IgnoreEnvironment: true, AppInfo: options.AppInfo, Logger: options.Logger, OnAttempt: options.OnAttempt, APIKey: options.APIKey, ProjectID: options.ProjectID, BaseURL: options.BaseURL, CDNBaseURL: options.CDNBaseURL, Timeout: options.Timeout, UploadTimeout: options.UploadTimeout, MaxRetries: options.MaxRetries, MaxResponseBytes: options.MaxResponseBytes, PartSizeBytes: options.PartSizeBytes, HTTPClient: &http.Client{Transport: transport{mock}}})
 	if err != nil {
 		return nil, err
@@ -2506,8 +2565,12 @@ func (m *MockServerClient) decide(a calmlens.JSON, decision *Decision) {
 	if text(a["type"]) == string(calmlens.AssetTypeImage) {
 		image, hasImage = m.storedBytes(a)
 	}
-	m.applyOutcome(a, decision.status, string(calmlens.ContentRemovalReasonPolicy), decision.report(m.options.Now()))
+	reportedAt := m.options.Now()
+	m.applyOutcome(a, decision.status, string(calmlens.ContentRemovalReasonPolicy), decision.report(reportedAt))
 	classification := section(a, "classification")
+	if decision.status != OutcomeFailed {
+		m.moderatedAt[text(a["id"])] = reportedAt
+	}
 	isImage, isText := text(a["type"]) == string(calmlens.AssetTypeImage), text(a["type"]) == string(calmlens.AssetTypePlaintextDocument)
 	if !(isImage || isText) || text(classification["status"]) != string(calmlens.ClassificationStatusCompleted) {
 		return
@@ -2681,9 +2744,40 @@ func (m *MockServerClient) recordUploaded(a calmlens.JSON) {
 	})
 }
 
-// recordProcessingEvents records the events the pipeline records when it settles an asset:
-// asset.classified and the automated asset.<status>, or asset.failed.
+// recordProcessingEvents records what the pipeline records when it settles an asset: the
+// decision's events, then a report made before the decision joining the queue.
 func (m *MockServerClient) recordProcessingEvents(a calmlens.JSON, decision *Decision) {
+	id := text(a["id"])
+	report := m.earlyReports[id]
+	if report == nil || decision.status == OutcomePending {
+		m.recordDecisionEvents(a, decision)
+		return
+	}
+	// The report's review stands in for any review the decision itself asks for. Failed
+	// processing queues nothing; a report made after it waits for a retry's decision.
+	delete(m.earlyReports, id)
+	section(section(a, "classification"), "moderation")["pendingReview"] = nil
+	m.recordDecisionEvents(a, decision)
+	m.queueEarlyReport(a, report)
+}
+
+// queueEarlyReport queues the review of a report made before the decision, once the decision
+// lands, like the API: under the report's ID, with reason reported and no uncertain categories,
+// and with pendingReview requested when the report was made. Failed processing, a purge or
+// content that is gone queues nothing and leaves pendingReview null; the report's own history entry and event stay.
+func (m *MockServerClient) queueEarlyReport(a, report calmlens.JSON) {
+	moderation := section(section(a, "classification"), "moderation")
+	if moderation["decision"] == nil || contentPurged(a) || text(section(a, "content")["status"]) == string(calmlens.ContentStatusRemoved) {
+		return
+	}
+	m.pendingReviews[text(a["id"])] = report
+	moderation["pendingReview"] = calmlens.JSON{"requestedAt": report["createdAt"], "reason": string(calmlens.PendingReviewReasonReported), "uncertainCategories": []any{}}
+	m.queueReport(a, report, m.options.Now())
+}
+
+// recordDecisionEvents records the events the pipeline records when it settles an asset:
+// asset.classified and the automated asset.<status>, or asset.failed.
+func (m *MockServerClient) recordDecisionEvents(a calmlens.JSON, decision *Decision) {
 	switch decision.status {
 	case OutcomePending:
 		return
@@ -3042,6 +3136,9 @@ func (m *MockServerClient) deleteAssetTree(id string) {
 		delete(m.ImageStorage.Content, deleted)
 		delete(m.DatabaseStorage.Assets, deleted)
 		delete(m.uploads, deleted)
+		delete(m.pendingReviews, deleted)
+		delete(m.earlyReports, deleted)
+		delete(m.moderatedAt, deleted)
 	}
 }
 
@@ -3067,6 +3164,9 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 		delete(m.ImageStorage.Content, id)
 		delete(m.DatabaseStorage.Assets, id)
 		delete(m.uploads, id)
+		delete(m.pendingReviews, id)
+		delete(m.earlyReports, id)
+		delete(m.moderatedAt, id)
 		return calmlens.JSON{}, nil
 	case method == "PATCH" && suffix == "":
 		// Like the API: an externalId stays unique in the project; null clears a field.

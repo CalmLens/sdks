@@ -1003,12 +1003,13 @@ final class MockApi {
    */
   private void finishUpload(JsonObject asset, MockDecision decision) {
     JsonObject uploaded = asset.deepCopy();
-    if (decision.status() != MockCalmLensServerClient.Outcome.PENDING) decided(asset, decision);
+    JsonObject report = decision.status() != MockCalmLensServerClient.Outcome.PENDING ? decided(asset, decision) : null;
     // UploadAssetUtils.ts records the upload before the pipeline's events.
     recordEvent("asset.uploaded", "low", API_KEY_ACTOR, uploaded, java.util.Arrays.asList(
         EventFact.of("asset-type", str(uploaded, "type"), null), assetNameFact(uploaded),
         EventFact.of("file-format", str(uploaded.getAsJsonObject("content"), "format"), null)));
     recordProcessingEvents(asset, decision);
+    recordQueuedReport(asset, report);
   }
 
   /** An asset's portal link, as event facts carry it. */
@@ -1053,10 +1054,60 @@ final class MockApi {
    * detection unless its upload turned it off. Like the API, a face has its {@code ageRange} only
    * when the upload asked for age estimation. A decided text asset reports link detection, unless
    * its upload turned it off, with the decision's links and never any QR codes.
+   *
+   * <p>A report made before the decision ({@link #requestReview}) joins the queue now, under its
+   * own review ID, reason {@code reported} and no uncertain categories: one review even when the
+   * decision asked for one too. {@code pendingReview} is set then, its {@code review-requested}
+   * entry follows {@code moderated}, and {@link #recordQueuedReport} adds its event after the
+   * decision's. Failed processing, a purged asset or one whose content is gone queues nothing; a
+   * failed asset can be reported again, and that report joins the queue if a retry decides it.
+   *
+   * @return the report that joined the queue, or null
    */
-  private void decided(JsonObject asset, MockDecision decision) {
+  private JsonObject decided(JsonObject asset, MockDecision decision) {
+    String id = str(asset, "id");
+    JsonObject report = earlyReports.remove(id);
     settle(asset, decision);
+    if (report == null) {
+      recordModerated(asset);
+      return null;
+    }
+    JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
+    // The report's review stands for the one the decision asked for.
+    moderation.add("pendingReview", JsonNull.INSTANCE);
     recordModerated(asset);
+    String status = str(moderation, "decision");
+    if (!"completed".equals(str(asset.getAsJsonObject("classification"), "status")) || status == null || "purged".equals(status)
+        || "removed".equals(str(asset.getAsJsonObject("content"), "status")))
+      return null;
+    JsonArray categories = new JsonArray();
+    JsonObject pendingReview = new JsonObject();
+    pendingReview.add("requestedAt", report.get("createdAt"));
+    pendingReview.addProperty("reason", "reported");
+    pendingReview.add("uncertainCategories", categories);
+    moderation.add("pendingReview", pendingReview);
+    pendingReviews.put(id, report);
+    JsonObject requested = historyEntry("review-requested", asset.getAsJsonObject("classification").get("completedAt").getAsLong(), API_KEY_ACTOR);
+    requested.addProperty("reviewId", str(report, "id"));
+    requested.addProperty("reason", "reported");
+    requested.add("uncertainCategories", categories.deepCopy());
+    addHistory(asset, requested);
+    return report;
+  }
+
+  /** {@code asset.review-requested} for a report {@link #decided} queued, after the decision's events. */
+  private void recordQueuedReport(JsonObject asset, JsonObject report) {
+    if (report == null) return;
+    JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
+    recordEvent("asset.review-requested", "low", API_KEY_ACTOR, asset, reviewRequestedFacts(asset, str(report, "id"),
+        str(moderation, "decision"), categoryList(moderation.getAsJsonObject("pendingReview").getAsJsonArray("uncertainCategories"))));
+  }
+
+  /** The facts of {@code asset.review-requested} for a {@code reported} review. */
+  private static List<EventFact> reviewRequestedFacts(JsonObject asset, String reviewId, String decision, List<String> uncertain) {
+    return new ArrayList<>(List.of(assetNameFact(asset), EventFact.of("asset-type", str(asset, "type"), null),
+        EventFact.of("review-id", reviewId, null), EventFact.of("automated-status", decision, null),
+        EventFact.of("review-reason", "reported", null), EventFact.of("uncertain-categories", uncertain, null)));
   }
 
   /**
@@ -1260,8 +1311,9 @@ final class MockApi {
   void moderateStored(JsonObject asset, MockCalmLensServerClient.Trigger trigger, MockDecision decision) {
     MockDecision settled = decision != null ? decision : decisionFor(asset, trigger, true);
     if (settled.status() == MockCalmLensServerClient.Outcome.PENDING) return;
-    decided(asset, settled);
+    JsonObject report = decided(asset, settled);
     recordProcessingEvents(asset, settled);
+    recordQueuedReport(asset, report);
   }
 
   /**
@@ -1787,7 +1839,7 @@ final class MockApi {
       JsonObject waiting = pendingReviewOf(asset);
       if (waiting == null) throw new Failure(ErrorCodes.ASSET_DECISION_UNCHANGED);
       moderation.add("pendingReview", JsonNull.INSTANCE);
-      pendingReviews.remove(str(asset, "id"));
+      settleReview(asset);
       addHistory(asset, decidedEntry(now, decision, status, false, note, categories, str(waiting, "id")));
       reviewCompleted(asset, str(waiting, "id"), decision, false, categories, note);
       return asset;
@@ -1797,7 +1849,7 @@ final class MockApi {
     moderation.addProperty("decision", decision);
     // Like the API: an app's own decision settles a review the asset is waiting for.
     moderation.add("pendingReview", JsonNull.INSTANCE);
-    pendingReviews.remove(str(asset, "id"));
+    settleReview(asset);
     String reviewId = waiting == null ? null : str(waiting, "id");
     addHistory(asset, decidedEntry(now, decision, status, true, note, categories, reviewId));
     asset.addProperty("updatedAt", now);
@@ -1864,6 +1916,11 @@ final class MockApi {
 
   /** The review the queue holds for each asset waiting for one, by asset ID. */
   private final Map<String, JsonObject> pendingReviews = new HashMap<>();
+  /**
+   * The review of each asset reported before its decision, by asset ID: no queue item and no
+   * {@code pendingReview} until the decision lands ({@link #decided}).
+   */
+  private final Map<String, JsonObject> earlyReports = new HashMap<>();
 
   /**
    * The review the queue holds for an asset, or null when none is waiting. A review a decision left
@@ -1886,9 +1943,10 @@ final class MockApi {
     return waiting == null ? null : str(waiting, "id");
   }
 
-  /** Forgets the review a decision settled. */
+  /** Forgets the review a decision settled, including a report still waiting for the automated decision. */
   void settleReview(JsonObject asset) {
     pendingReviews.remove(str(asset, "id"));
+    earlyReports.remove(str(asset, "id"));
   }
 
   private JsonObject review(String assetId, String reason, String note, long createdAt) {
@@ -1904,13 +1962,14 @@ final class MockApi {
 
   /**
    * POST /assets/:id/review-requests, like the API (publicPostAssetReviewRequest.ts): the note is
-   * validated, a held asset is {@code asset/held}, and a child asset, one not yet decided and a
-   * purged one or one whose content is gone are {@code asset/not-reviewable} with that {@code
-   * reason}. Every report adds a {@code reported} history entry and sends {@code asset.reported}.
-   * A review already waiting is returned with 200, the report joining it; otherwise a {@code
-   * reported} review joins the queue with 201, the asset's {@code pendingReview} is set, and a
-   * {@code review-requested} entry and {@code asset.review-requested} follow, with the API key as
-   * their actor. The response's {@code note} is this report's.
+   * validated, a held asset is {@code asset/held}, and a child asset and a purged one or one whose
+   * content is gone are {@code asset/not-reviewable} with that {@code reason}. Every report adds a
+   * {@code reported} history entry and sends {@code asset.reported}. A review already waiting is
+   * returned with 200, the report joining it; otherwise a {@code reported} review is created with
+   * 201. A decided asset's review joins the queue at once: its {@code pendingReview} is set, with a
+   * {@code review-requested} entry and {@code asset.review-requested} by the API key. An asset still
+   * uploading or processing, or whose processing failed, keeps the report, with no queue item and
+   * {@code pendingReview} null, until a decision lands ({@link #decided}). The response's {@code note} is this report's.
    */
   private JsonObject requestReview(JsonObject asset, JsonObject body, long now) throws Failure {
     JsonElement rawNote = body.get("note");
@@ -1932,12 +1991,12 @@ final class MockApi {
     if (held(asset)) throw Failure.of(ErrorCodes.ASSET_HELD, Map.of("hold", "safety"));
     JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
     String decision = str(moderation, "decision");
+    boolean undecided = "uploading".equals(str(asset.getAsJsonObject("upload"), "status"))
+        || !"completed".equals(str(asset.getAsJsonObject("classification"), "status")) || decision == null;
     String refusal = str(asset, "parentId") != null ? "child-asset"
-        : "uploading".equals(str(asset.getAsJsonObject("upload"), "status")) || !"completed".equals(str(asset.getAsJsonObject("classification"), "status")) || decision == null
-            ? "not-moderated"
-            : "purged".equals(decision) || "removed".equals(str(asset.getAsJsonObject("content"), "status")) ? "content-unavailable" : null;
+        : !undecided && "purged".equals(decision) || "removed".equals(str(asset.getAsJsonObject("content"), "status")) ? "content-unavailable" : null;
     if (refusal != null) throw Failure.of(ErrorCodes.ASSET_NOT_REVIEWABLE, Map.of("reason", refusal));
-    JsonObject waiting = pendingReviewOf(asset);
+    JsonObject waiting = undecided ? earlyReports.get(str(asset, "id")) : pendingReviewOf(asset);
     if (waiting != null) {
       reported(asset, str(waiting, "id"), note, reporterId, now);
       JsonObject answer = waiting.deepCopy();
@@ -1945,15 +2004,19 @@ final class MockApi {
       return answer;
     }
     JsonObject review = review(str(asset, "id"), "reported", note, now);
+    created = true;
+    if (undecided) {
+      earlyReports.put(str(asset, "id"), review);
+      reported(asset, str(review, "id"), note, reporterId, now);
+      return review.deepCopy();
+    }
     pendingReviews.put(str(asset, "id"), review);
     JsonObject pendingReview = new JsonObject();
     pendingReview.addProperty("requestedAt", now);
     pendingReview.addProperty("reason", "reported");
     pendingReview.add("uncertainCategories", new JsonArray());
     moderation.add("pendingReview", pendingReview);
-    List<EventFact> facts = new ArrayList<>(List.of(assetNameFact(asset), EventFact.of("asset-type", str(asset, "type"), null),
-        EventFact.of("review-id", str(review, "id"), null), EventFact.of("automated-status", decision, null),
-        EventFact.of("review-reason", "reported", null), EventFact.of("uncertain-categories", List.of(), null)));
+    List<EventFact> facts = reviewRequestedFacts(asset, str(review, "id"), decision, List.of());
     // The report, then the queue entry it caused, at the same time.
     reported(asset, str(review, "id"), note, reporterId, now);
     JsonObject requested = historyEntry("review-requested", now, API_KEY_ACTOR);
@@ -1962,7 +2025,6 @@ final class MockApi {
     requested.add("uncertainCategories", new JsonArray());
     addHistory(asset, requested);
     recordEvent("asset.review-requested", "low", API_KEY_ACTOR, asset, facts);
-    created = true;
     return review.deepCopy();
   }
 

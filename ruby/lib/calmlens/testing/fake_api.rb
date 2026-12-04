@@ -211,6 +211,10 @@ module CalmLens
         @perceptual_hashes = {}
         # The review the queue holds for each asset waiting for one, by asset ID.
         @pending_reviews = {}
+        # The review of each asset reported before its decision, which joins the queue once it lands,
+        # and the assets whose review joined while their decision's events are still to come.
+        @early_reports = {}
+        @joined_reports = Set.new
       end
 
       # Makes `url` answer a URL upload's fetch with `bytes` of content type `type`.
@@ -425,7 +429,10 @@ module CalmLens
                      'decision' => report['automatedStatus'], 'source' => report['source'],
                      'categories' => Array(report['flaggedCategories']).dup }]
         pending = report['pendingReview']
-        if pending
+        early = @early_reports.delete(item['id'])
+        if early && reviewable?(item)
+          entries << join_early_report(item, early)
+        elsif pending
           review = { 'id' => @create_id.call('rev'), 'assetId' => item['id'], 'reason' => pending['reason'],
                      'status' => 'pending', 'note' => nil, 'createdAt' => pending['requestedAt'] }
           @pending_reviews[item['id']] = review
@@ -436,6 +443,45 @@ module CalmLens
         # The queue entry follows the decision it waits on, whenever the review was requested.
         keyed = history.map { |entry| [entry['at'], entry] } + entries.map { |entry| [now, entry] }
         moderation['history'] = keyed.each_with_index.sort_by { |(at, _), index| [at, index] }.map { |(_, entry), _| entry }
+      end
+
+      # Queues a report made before the decision under its own review ID, like the API, even when the
+      # decision is also sampled or uncertain: `pendingReview` takes the report's reason and time,
+      # with no uncertain categories, its `review-requested` entry (the reporter's) is recorded now
+      # and its event after the decision's ({#record_processing_events}).
+      def join_early_report(item, review)
+        @pending_reviews[item['id']] = review
+        item['classification']['moderation']['pendingReview'] = { 'requestedAt' => review['createdAt'], 'reason' => 'reported',
+                                                                  'uncertainCategories' => [] }
+        @joined_reports << item['id']
+        { 'type' => 'review-requested', 'at' => @now.call, 'actor' => deep_copy(API_KEY_HISTORY_ACTOR),
+          'reviewId' => review['id'], 'reason' => 'reported', 'uncertainCategories' => [] }
+      end
+
+      # Records `asset.review-requested` for a report that joined the queue as its decision landed.
+      def review_joined(item)
+        review = @joined_reports.delete?(item['id']) && @pending_reviews[item['id']]
+        review_requested_event(item, review, []) if review
+      end
+
+      def review_requested_event(item, review, uncertain)
+        facts = [asset_name_fact(item), { 'key' => 'asset-type', 'value' => item['type'] },
+                 { 'key' => 'review-id', 'value' => review['id'] },
+                 { 'key' => 'automated-status', 'value' => item['classification']['moderation']['decision'] },
+                 { 'key' => 'review-reason', 'value' => 'reported' }, { 'key' => 'uncertain-categories', 'value' => uncertain }]
+        add_event('type' => 'asset.review-requested', 'severity' => 'low', 'assetId' => item['id'], 'facts' => facts)
+      end
+
+      # A deleted asset's reviews, which never join the queue.
+      def forget_reports(id)
+        @early_reports.delete(id)
+        @joined_reports.delete(id)
+        @pending_reviews.delete(id)
+      end
+
+      # Whether the review queue can take a decided asset: not purged, with its content.
+      def reviewable?(item)
+        item['classification']['moderation']['decision'] != 'purged' && item['content']['status'] != 'removed'
       end
 
       # `POST /assets/:id/decision` as the API validates and applies it, with the API key as its
@@ -501,12 +547,14 @@ module CalmLens
       end
 
       # `POST /assets/:assetId/review-requests`, like the API (publicPostAssetReviewRequest.ts and
-      # getReportRefusal): a held asset is `asset/held`; a child asset, an asset not yet decided, and
-      # a purged one or one whose content is gone are `asset/not-reviewable` with that `reason`. Every
-      # report records a `reported` history entry and `asset.reported`. A review already waiting is
-      # returned with 200 and this report's note; otherwise a `reported` review joins the queue with
-      # 201, the asset's `pendingReview` is set, and a `review-requested` entry and
-      # `asset.review-requested` are recorded, all with the API key as their actor.
+      # getReportRefusal): a held asset is `asset/held`; a child asset, and a decided one that is
+      # purged or whose content is gone, are `asset/not-reviewable` with that `reason`. Every report
+      # records a `reported` history entry and `asset.reported`. A review already waiting (or an
+      # undecided asset's earlier report) is returned with 200 and this report's note; otherwise a
+      # `reported` review is created with 201. A decided asset's review joins the queue at once,
+      # setting `pendingReview` and recording a `review-requested` entry and
+      # `asset.review-requested`, all with the API key as their actor. An undecided asset's (still
+      # uploading, processing or failed) joins only once a decision lands ({#record_automated}).
       def request_review(item, json)
         fail!(ErrorCodes::ASSET_HELD, details: { 'hold' => 'safety' }) if item['content']['safetyHold']
         reporter = reporter_id(json)
@@ -514,7 +562,7 @@ module CalmLens
         check_reviewable(item, decision)
         now = @now.call
         note = json['note']&.strip
-        waiting = pending_review_of(item)
+        waiting = decision.nil? ? @early_reports[item['id']] : pending_review_of(item)
         review = waiting || { 'id' => @create_id.call('rev'), 'assetId' => item['id'], 'reason' => 'reported',
                               'status' => 'pending', 'note' => note, 'createdAt' => now }
         append_history(item, { 'type' => 'reported', 'at' => now, 'actor' => deep_copy(API_KEY_HISTORY_ACTOR),
@@ -525,25 +573,22 @@ module CalmLens
                               { 'key' => 'reporter-id', 'value' => reporter }])
         return respond(200, deep_copy(waiting).merge('note' => note)) if waiting
 
+        return respond(201, deep_copy(@early_reports[item['id']] = review)) if decision.nil?
+
         @pending_reviews[item['id']] = review
         item['classification']['moderation']['pendingReview'] = { 'requestedAt' => now, 'reason' => 'reported',
                                                                   'uncertainCategories' => [] }
         append_history(item, { 'type' => 'review-requested', 'at' => now, 'actor' => deep_copy(API_KEY_HISTORY_ACTOR),
                                'reviewId' => review['id'], 'reason' => 'reported', 'uncertainCategories' => [] })
-        facts = [asset_name_fact(item), { 'key' => 'asset-type', 'value' => item['type'] },
-                 { 'key' => 'review-id', 'value' => review['id'] }, { 'key' => 'automated-status', 'value' => decision },
-                 { 'key' => 'review-reason', 'value' => 'reported' }, { 'key' => 'uncertain-categories', 'value' => [] }]
-        add_event('type' => 'asset.review-requested', 'severity' => 'low', 'assetId' => item['id'], 'facts' => facts)
+        review_requested_event(item, review, [])
         respond(201, deep_copy(review))
       end
 
-      # Refuses a report of a child asset, one not yet moderated, a purged one and one whose content
-      # is gone, with `asset/not-reviewable` and that `reason`.
+      # Refuses a report of a child asset, and of a decided one that is purged or whose content is
+      # gone, with `asset/not-reviewable` and that `reason`.
       def check_reviewable(item, decision)
         reason = if item['parentId'] then 'child-asset'
-                 elsif item['upload']['status'] == 'uploading' || item['classification']['status'] != 'completed' || decision.nil?
-                   'not-moderated'
-                 elsif decision == 'purged' || item['content']['status'] == 'removed' then 'content-unavailable'
+                 elsif decision && (decision == 'purged' || item['content']['status'] == 'removed') then 'content-unavailable'
                  end
         fail!(ErrorCodes::ASSET_NOT_REVIEWABLE, details: { 'reason' => reason }) if reason
       end
@@ -826,6 +871,7 @@ module CalmLens
           @state.assets.delete(id)
           @state.content.delete(id)
           @processing_options.delete(id)
+          forget_reports(id)
         end
       end
 
@@ -1633,6 +1679,7 @@ module CalmLens
                   'facts' => [{ 'key' => 'flagged-categories', 'value' => flagged },
                               { 'key' => 'asset-type', 'value' => item['type'] }, asset_name_fact(item)])
         record_hash_match(item)
+        review_joined(item)
       end
 
       # Like AssetDecisionEvents.ts: `asset.hash-matched` for the closest match, after the decision.
@@ -1678,6 +1725,9 @@ module CalmLens
         if report
           asset['classification']['moderation'].merge!(deep_copy(report))
           record_automated(asset, report, now)
+        elsif processing != 'processing'
+          # Processing failed, or a reviewer decided first: a report made before then queues nothing.
+          @early_reports.delete(asset['id'])
         end
         asset['updatedAt'] = now
         asset
@@ -1752,6 +1802,7 @@ module CalmLens
           @state.assets.delete(id)
           @state.content.delete(id)
           @processing_options.delete(id)
+          forget_reports(id)
           lifecycle_event('asset.deleted', item)
           nil
         in ['DELETE', 'content'] then remove_content(item)

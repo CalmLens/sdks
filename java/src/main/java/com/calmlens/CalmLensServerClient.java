@@ -2542,12 +2542,14 @@ public final class CalmLensServerClient implements AutoCloseable {
      * call records a {@code reported} entry in the asset's history and sends {@code
      * asset.reported}. Returns the review: a new one (HTTP 201, reason {@code reported}, sending
      * {@code asset.review-requested}), or the one already waiting for the asset (HTTP 200), which
-     * the report joins. The review's {@code note} is this report's.
+     * the report joins. The review's {@code note} is this report's. An asset still uploading or
+     * processing, or whose processing failed, can be reported too: its review joins the queue, and
+     * its {@code pendingReview} is set, once a decision lands.
      *
      * @param assetId the asset
      * @return the review
      * @throws com.calmlens.exception.ConflictException {@link ErrorCodes#ASSET_NOT_REVIEWABLE}, whose
-     *     {@code reason} detail is {@code child-asset}, {@code not-moderated} or {@code content-unavailable}
+     *     {@code reason} detail is {@code child-asset} or {@code content-unavailable}
      * @see #requestReview(String, AssetRequestReviewParams, RequestOptions)
      */
     public AssetReviewRequest requestReview(String assetId) { return requestReview(assetId, null, null); }
@@ -2564,7 +2566,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Sends an asset to the project's human review queue. Retried safely with an idempotency key
      * ({@link RequestOptions.Builder#setIdempotencyKey(String)}); without one it isn't retried. It
      * fails with {@link ErrorCodes#ASSET_NOT_REVIEWABLE} (its {@code reason} detail is {@code
-     * child-asset}, {@code not-moderated} or {@code content-unavailable}) and {@link
+     * child-asset} or {@code content-unavailable}) and {@link
      * ErrorCodes#ASSET_HELD}.
      *
      * @param assetId the asset

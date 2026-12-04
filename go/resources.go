@@ -138,9 +138,10 @@ func (s *AssetsService) Decide(ctx context.Context, options DecideAssetOptions) 
 // RequestReview sends an asset to the project's human review queue, such as when one of your
 // app's users reports it, with an optional Note reviewers see. It doesn't change how the asset is
 // delivered: a reviewer's decision does. It returns the review: a new one (LastResponse.StatusCode
-// 201, Reason PendingReviewReasonReported, sending asset.review-requested), or the one already
-// waiting for the asset (200), unchanged. It returns asset/not-reviewable (Details["reason"]
-// "child-asset", "not-moderated" or "content-unavailable") and asset/held. It is retried only
+// 201, Reason PendingReviewReasonReported, sending asset.review-requested; for an asset without a
+// decision yet, including one whose processing failed, the review joins the queue once a decision
+// lands), or the one already waiting for the asset (200), unchanged. It returns asset/not-reviewable (Details["reason"] "child-asset" or
+// "content-unavailable") and asset/held. It is retried only
 // with Params.IdempotencyKey, which makes repeating it safe.
 func (s *AssetsService) RequestReview(ctx context.Context, options RequestAssetReviewOptions) (*AssetReviewRequest, error) {
 	ctx, paramsErr := withCall(ctx, "assets.requestReview", options.Params)

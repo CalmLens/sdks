@@ -1323,6 +1323,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._perceptual_hashes: dict[bytes, tuple[str, int]] = {}
         # The review the queue holds for each asset waiting for one, by asset ID.
         self._pending_reviews: dict[str, dict[str, Any]] = {}
+        # The reviews reported before their asset's decision, by asset ID: each joins the queue
+        # once the decision lands.
+        self._early_reviews: dict[str, dict[str, Any]] = {}
         self._grants = _grants_of(self.api_key)
         self._idempotent: dict[str, tuple[str, int, bytes]] = {}
         self._uploads: dict[str, dict[str, Any]] = {}
@@ -1672,6 +1675,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # Like the API: the human review queue's decision settles its review, and so does the app's
         # own decision through the API.
         moderation["pendingReview"] = None
+        # A decision made before processing finishes settles a review reported before it.
+        self._early_reviews.pop(record["id"], None)
         if not by_api_key:
             self._pending_reviews.pop(record["id"], None)
         self._append_history(record, {
@@ -1811,23 +1816,26 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _request_review(self, asset: dict[str, Any], note: str | None, reporter_id: str | None,
                         now: int) -> _Answer:
         """``POST /assets/:assetId/review-requests``, like the API: a held asset is ``asset/held``; a
-        child asset, an asset not yet decided, and a purged one or one whose content is gone are
-        ``asset/not-reviewable`` with that ``reason``. Every report records a ``reported`` history
-        entry and ``asset.reported``. A review already waiting is returned with 200 and this
-        report's note; otherwise a ``reported`` review joins the queue with 201, the asset's
-        ``pendingReview`` is set, and a ``review-requested`` entry and ``asset.review-requested``
-        are recorded, all with the API key as their actor."""
+        child asset, and a purged one or one whose content is gone, are ``asset/not-reviewable``
+        with that ``reason``. Every report records a ``reported`` history entry and
+        ``asset.reported``. A review already waiting (or already reported for an asset with no
+        decision yet) is returned with 200 and this report's note; otherwise a ``reported`` review
+        is returned with 201. For a decided asset it joins the queue at once: ``pendingReview`` is
+        set and a ``review-requested`` entry and ``asset.review-requested`` are recorded, all with
+        the API key as their actor. For an asset still uploading, processing or failed, it joins
+        only once a decision lands (see :meth:`_queue_early_review`)."""
         if asset["content"].get("safetyHold"):
             raise _Failure(error_codes.ASSET_HELD, details={"hold": "safety"})
         decision = asset["classification"]["moderation"].get("decision")
+        undecided = (asset["upload"]["status"] == "uploading"
+                     or asset["classification"]["status"] in ("queued", "processing", "failed"))
         reason = ("child-asset" if asset.get("parentId")
-                  else "not-moderated" if asset["upload"]["status"] == "uploading"
-                  or asset["classification"]["status"] != "completed" or decision is None
+                  else None if undecided
                   else "content-unavailable" if decision == "purged" or asset["content"]["status"] == "removed"
                   else None)
         if reason is not None:
             raise _Failure(error_codes.ASSET_NOT_REVIEWABLE, details={"reason": reason})
-        waiting = self._pending_review_of(asset)
+        waiting = self._early_reviews.get(asset["id"]) if undecided else self._pending_review_of(asset)
         review = waiting or {"id": self.create_id("rev"), "assetId": asset["id"], "reason": "reported",
                              "status": "pending", "note": note, "createdAt": now}
         self._append_history(asset, {"type": "reported", "at": now, "actor": dict(_MOCK_API_KEY_HISTORY_ACTOR),
@@ -1838,6 +1846,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             {"key": "reporter-id", "value": reporter_id}])
         if waiting is not None:
             return _Answer(200, {**waiting, "note": note})
+        if undecided:
+            # Nothing is queued before the decision: pendingReview stays null.
+            self._early_reviews[asset["id"]] = review
+            return _Answer(201, review)
         self._pending_reviews[asset["id"]] = review
         asset["classification"]["moderation"]["pendingReview"] = {
             "requestedAt": now, "reason": "reported", "uncertainCategories": []}
@@ -2603,7 +2615,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             {"key": "asset-type", "value": asset["type"]}, _asset_name_fact(asset),
             {"key": "file-format", "value": asset["content"].get("format")}]))
 
-    def _record_processing_events(self, asset: Mapping[str, Any], decision: MockDecision) -> None:
+    def _record_processing_events(self, asset: dict[str, Any], decision: MockDecision) -> None:
         """The events the pipeline records when it settles an asset: ``asset.classified`` and the
         automated ``asset.<status>``, or ``asset.failed``."""
         status = decision.status
@@ -2614,6 +2626,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 _asset_name_fact(asset), {"key": "asset-type", "value": asset["type"]},
                 {"key": "previous-status", "value": "processing"},
                 {"key": "failure-reason", "value": asset["classification"].get("failureReason") or "processing-error"}]))
+            self._queue_early_review(asset)
             return
         report = decision.report() or {}
         flagged = list(report["flaggedCategories"]) if report else []
@@ -2640,6 +2653,35 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                    {"key": "distance", "value": match["distance"]},
                                    {"key": "match-action", "value": match["action"]},
                                    {"key": "asset-type", "value": asset["type"]}, _asset_name_fact(asset)])
+        self._queue_early_review(asset)
+
+    def _queue_early_review(self, asset: dict[str, Any]) -> None:
+        """Once a decision lands, queue the review reported before it, like the API: under the same
+        ID, with ``pendingReview`` set to the report's ``requestedAt``, reason ``reported`` and no
+        uncertain categories, a ``review-requested`` entry with the reporter's actor and
+        ``asset.review-requested``. A decision that is itself sampled or uncertain queues no other
+        review. Failed processing, a purged decision or content that is gone queues nothing and
+        leaves ``pendingReview`` null; the reports stay in the history."""
+        review = self._early_reviews.pop(asset["id"], None)
+        if review is None:
+            return
+        moderation = asset["classification"]["moderation"]
+        decision = moderation.get("decision")
+        if decision is None or decision == "purged" or asset["content"]["status"] == "removed" \
+                or asset["content"].get("safetyHold"):
+            moderation["pendingReview"] = None
+            self._pending_reviews.pop(asset["id"], None)
+            return
+        self._pending_reviews[asset["id"]] = review
+        moderation["pendingReview"] = {"requestedAt": review["createdAt"], "reason": "reported",
+                                       "uncertainCategories": []}
+        self._append_history(asset, {"type": "review-requested", "at": self.now(),
+                                     "actor": dict(_MOCK_API_KEY_HISTORY_ACTOR), "reviewId": review["id"],
+                                     "reason": "reported", "uncertainCategories": []})
+        self.enqueue_event("asset.review-requested", asset_id=asset["id"], facts=[
+            _asset_name_fact(asset), {"key": "asset-type", "value": asset["type"]},
+            {"key": "review-id", "value": review["id"]}, {"key": "automated-status", "value": decision},
+            {"key": "review-reason", "value": "reported"}, {"key": "uncertain-categories", "value": []}])
 
     def _apply_outcome(self, asset: dict[str, Any], outcome: str, purge_reason: str = "policy",
                        report: Mapping[str, Any] | None = None) -> None:
@@ -2683,7 +2725,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     "decision": report["automatedStatus"], "source": report.get("source"),
                     "categories": list(report.get("flaggedCategories") or [])}]
         pending = report.get("pendingReview")
-        if pending:
+        # A review reported before the decision is the asset's one review (see _queue_early_review).
+        if pending and asset["id"] not in self._early_reviews:
             review = {"id": self.create_id("rev"), "assetId": asset["id"], "reason": pending["reason"],
                       "status": "pending", "note": None, "createdAt": pending["requestedAt"]}
             self._pending_reviews[asset["id"]] = review
@@ -2756,6 +2799,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._remove_content(asset, now)
             self.image_storage.content.pop(identifier, None)
             del assets[identifier]
+            self._pending_reviews.pop(identifier, None)
+            self._early_reviews.pop(identifier, None)
             self._uploads.pop(identifier, None)
             self._processing_options.pop(identifier, None)
             self._lifecycle_event("asset.deleted", asset)
@@ -2841,6 +2886,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             for asset_id in deleting:
                 self.image_storage.content.pop(asset_id, None)
                 self.database_storage.assets.pop(asset_id, None)
+                self._pending_reviews.pop(asset_id, None)
+                self._early_reviews.pop(asset_id, None)
                 self._uploads.pop(asset_id, None)
                 self._processing_options.pop(asset_id, None)
             self._lifecycle_event("asset.deleted", asset, batch_id=batch_id)
