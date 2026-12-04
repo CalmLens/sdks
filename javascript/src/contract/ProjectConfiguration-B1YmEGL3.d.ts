@@ -1,6 +1,6 @@
 import "./Classification-DYo7Cytq.js";
 import "./SharedConstants-DDgs09C3.js";
-import "./UploadPreset-CD8oDu3d.js";
+import "./UploadPreset-nzgdwxWX.js";
 import * as zod from "zod";
 declare const PUBLIC_UPLOAD_PRESET_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;

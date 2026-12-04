@@ -214,26 +214,11 @@ type T_shared_11 = {
   actor: T_shared_7;
   reason: "policy" | "requested";
 };
-type T_shared_13 = {
+type T_shared_14 = {
   id: "general-community" | "children-platform" | "education-support" | "wholesome-community";
   version: number;
 };
-type T_shared_12 = { id: string; revision: number; preset: T_shared_13 | null };
-type T_shared_14 = {
-  requestedAt: number;
-  reason: "sampled" | "uncertain" | "reported";
-  uncertainCategories: (
-    | "sexual"
-    | "violence"
-    | "self-harm"
-    | "harassment"
-    | "hate"
-    | "criminal-activity"
-    | "personal-information"
-    | "profanity"
-    | "spam"
-  )[];
-};
+type T_shared_13 = { id: string; revision: number; preset: T_shared_14 | null };
 type T_shared_18 = {
   name?: string;
   when: (
@@ -553,7 +538,60 @@ type T_shared_15 = {
     | "profanity"
     | "spam"]?: T_shared_16;
 };
+type T_shared_12 = {
+  decision: "allowed" | "limited" | "age-restricted" | "blocked" | "purged";
+  source: ("policy" | "children" | "hash-list" | "mandatory-rule") | null;
+  policy: T_shared_13 | null;
+  rule: string | null;
+  explanationComplete: boolean | null;
+  categories: T_shared_15 | null;
+  flaggedCategories: (
+    | "sexual"
+    | "violence"
+    | "self-harm"
+    | "harassment"
+    | "hate"
+    | "criminal-activity"
+    | "personal-information"
+    | "profanity"
+    | "spam"
+  )[];
+};
 type T_shared_21 = {
+  decision: "allowed" | "limited" | "age-restricted" | "blocked" | "purged";
+  categories: (
+    | "sexual"
+    | "violence"
+    | "self-harm"
+    | "harassment"
+    | "hate"
+    | "criminal-activity"
+    | "personal-information"
+    | "profanity"
+    | "spam"
+  )[];
+  note: string | null;
+  at: number;
+  actor: T_shared_7;
+  reviewId: string | null;
+  appealId: string | null;
+};
+type T_shared_22 = {
+  requestedAt: number;
+  reason: "sampled" | "uncertain" | "reported";
+  uncertainCategories: (
+    | "sexual"
+    | "violence"
+    | "self-harm"
+    | "harassment"
+    | "hate"
+    | "criminal-activity"
+    | "personal-information"
+    | "profanity"
+    | "spam"
+  )[];
+};
+type T_shared_23 = {
   region: "DE" | "AT" | "FR" | "GB" | "EU" | "AU" | "BR";
   status: "limited" | "age-restricted" | "blocked" | "purged";
   rule: string;
@@ -568,14 +606,14 @@ type T_shared_21 = {
     | "profanity"
     | "spam";
 };
-type T_shared_26 = {
+type T_shared_28 = {
   status: "evaluated";
   someScore: number;
   allScore?: number;
   likelihood: "very-unlikely" | "unlikely" | "possible" | "likely" | "very-likely";
 };
-type T_shared_27 = { status: "not-evaluated"; reason: "not-supported" | "unavailable" };
-type T_shared_25 = {
+type T_shared_29 = { status: "not-evaluated"; reason: "not-supported" | "unavailable" };
+type T_shared_27 = {
   [K in
     | "sexual-pornographic-media"
     | "hate-nazi-symbols-public-display"
@@ -719,54 +757,48 @@ type T_shared_25 = {
     | "criminal-activity-educational"
     | "criminal-activity-discussion"
     | "criminal-activity-fictional"
-    | "criminal-activity-support-prevention"]?: T_shared_26 | T_shared_27;
+    | "criminal-activity-support-prevention"]?: T_shared_28 | T_shared_29;
 };
-type T_shared_24 = {
+type T_shared_26 = {
   status: "evaluated";
   likelihood: "very-unlikely" | "unlikely" | "possible" | "likely" | "very-likely";
   score: number;
-  qualifiers?: T_shared_25;
+  qualifiers?: T_shared_27;
 };
-type T_shared_28 = {
+type T_shared_30 = {
   status: "partial";
   likelihood: "very-unlikely" | "unlikely" | "possible" | "likely" | "very-likely";
   score: number;
-  qualifiers?: T_shared_25;
+  qualifiers?: T_shared_27;
 };
-type T_shared_29 = {
+type T_shared_31 = {
   status: "not-evaluated";
   reason: "not-supported" | "unavailable";
-  qualifiers?: T_shared_25;
+  qualifiers?: T_shared_27;
 };
-type T_shared_23 = {
-  sexual: T_shared_24 | T_shared_28 | T_shared_29;
-  violence: T_shared_24 | T_shared_28 | T_shared_29;
-  "self-harm": T_shared_24 | T_shared_28 | T_shared_29;
-  harassment: T_shared_24 | T_shared_28 | T_shared_29;
-  hate: T_shared_24 | T_shared_28 | T_shared_29;
-  "criminal-activity": T_shared_24 | T_shared_28 | T_shared_29;
-  "personal-information": T_shared_24 | T_shared_28 | T_shared_29;
-  profanity: T_shared_24 | T_shared_28 | T_shared_29;
-  spam: T_shared_24 | T_shared_28 | T_shared_29;
+type T_shared_25 = {
+  sexual: T_shared_26 | T_shared_30 | T_shared_31;
+  violence: T_shared_26 | T_shared_30 | T_shared_31;
+  "self-harm": T_shared_26 | T_shared_30 | T_shared_31;
+  harassment: T_shared_26 | T_shared_30 | T_shared_31;
+  hate: T_shared_26 | T_shared_30 | T_shared_31;
+  "criminal-activity": T_shared_26 | T_shared_30 | T_shared_31;
+  "personal-information": T_shared_26 | T_shared_30 | T_shared_31;
+  profanity: T_shared_26 | T_shared_30 | T_shared_31;
+  spam: T_shared_26 | T_shared_30 | T_shared_31;
 };
-type T_shared_30 = {
+type T_shared_32 = {
   source: "hash-list";
   hashListId: string;
   hashListEntryId: string;
   distance: number;
   action: "flag" | "block";
 };
-type T_shared_22 = { categories: T_shared_23; hashMatches: T_shared_30[] };
+type T_shared_24 = { categories: T_shared_25; hashMatches: T_shared_32[] };
 type T_shared_5 = {
   decision: ("allowed" | "limited" | "age-restricted" | "blocked" | "purged") | null;
   history: (T_shared_6 | T_shared_8 | T_shared_9 | T_shared_10 | T_shared_11)[];
-  automatedStatus: ("allowed" | "limited" | "age-restricted" | "blocked" | "purged") | null;
-  source: ("policy" | "children" | "hash-list" | "mandatory-rule") | null;
-  policy: T_shared_12 | null;
-  pendingReview: T_shared_14 | null;
-  rule: string | null;
-  explanationComplete: boolean | null;
-  categories: T_shared_15 | null;
+  decidedBy: ("automated" | "reviewer") | null;
   flaggedCategories: (
     | "sexual"
     | "violence"
@@ -778,29 +810,32 @@ type T_shared_5 = {
     | "profanity"
     | "spam"
   )[];
-  regions: T_shared_21[];
-  raw: T_shared_22 | null;
+  automated: T_shared_12 | null;
+  review: T_shared_21 | null;
+  pendingReview: T_shared_22 | null;
+  regions: T_shared_23[];
+  raw: T_shared_24 | null;
   timeline: { segmentCount: number } | null;
 };
-type T_shared_33 = { left: number; top: number; width: number; height: number };
-type T_shared_32 = { box: T_shared_33; personalInformation: boolean };
-type T_shared_31 = { status: "evaluated"; textRegions: T_shared_32[] };
-type T_shared_34 = {
+type T_shared_35 = { left: number; top: number; width: number; height: number };
+type T_shared_34 = { box: T_shared_35; personalInformation: boolean };
+type T_shared_33 = { status: "evaluated"; textRegions: T_shared_34[] };
+type T_shared_36 = {
   status: "not-evaluated";
   reason: "not-supported" | "unavailable" | "in-children";
 };
-type T_shared_36 = { box: T_shared_33; confidence: number };
-type T_shared_35 = { status: "evaluated"; people: T_shared_36[] };
-type T_shared_38 = {
-  box: T_shared_33;
+type T_shared_38 = { box: T_shared_35; confidence: number };
+type T_shared_37 = { status: "evaluated"; people: T_shared_38[] };
+type T_shared_40 = {
+  box: T_shared_35;
   confidence: number;
   ageRange?: { low: number; high: number };
 };
-type T_shared_37 = { status: "evaluated"; faces: T_shared_38[] };
-type T_shared_40 = { value: string; box: T_shared_33 };
-type T_shared_39 = {
+type T_shared_39 = { status: "evaluated"; faces: T_shared_40[] };
+type T_shared_42 = { value: string; box: T_shared_35 };
+type T_shared_41 = {
   status: "evaluated";
-  qrCodes: T_shared_40[];
+  qrCodes: T_shared_42[];
   links: { url: string; source: "qr-code" | "text" }[];
 };
 type T_shared_4 = {
@@ -827,24 +862,24 @@ type T_shared_4 = {
   progress: { completedSections: number; totalSections: number } | null;
   testInput: boolean;
   moderation: T_shared_5;
-  ocr: (T_shared_31 | T_shared_34) | null;
-  personDetection: (T_shared_35 | T_shared_34) | null;
-  faceDetection: (T_shared_37 | T_shared_34) | null;
-  linkDetection: (T_shared_39 | T_shared_34) | null;
+  ocr: (T_shared_33 | T_shared_36) | null;
+  personDetection: (T_shared_37 | T_shared_36) | null;
+  faceDetection: (T_shared_39 | T_shared_36) | null;
+  linkDetection: (T_shared_41 | T_shared_36) | null;
 };
-type T_shared_42 = {
+type T_shared_44 = {
   placedAt: number;
   reason: "suspected-illegal-content";
   disposedAt?: number | null;
 };
-type T_shared_43 = {
+type T_shared_45 = {
   md5?: string | null;
   sha1?: string | null;
   sha256?: string | null;
   sha384?: string | null;
   sha512?: string | null;
 };
-type T_shared_44 = {
+type T_shared_46 = {
   capturedAt: string | null;
   cameraMake: string | null;
   cameraModel: string | null;
@@ -856,21 +891,21 @@ type T_shared_44 = {
   containsLocation: boolean;
   location: { latitude: number; longitude: number } | null;
 };
-type T_shared_45 = {
+type T_shared_47 = {
   kind: "image" | "pdf" | "video" | "audio";
   format: string;
   width: number | null;
   height: number | null;
   peaks?: number[];
 };
-type T_shared_47 = {
+type T_shared_49 = {
   kind: "video" | "audio";
   width: number | null;
   height: number | null;
   bandwidth: number;
   codecs: string;
 };
-type T_shared_46 = {
+type T_shared_48 = {
   status: "preparing" | "ready" | "unavailable";
   reason:
     | (
@@ -881,36 +916,36 @@ type T_shared_46 = {
         | "content-not-kept"
       )
     | null;
-  renditions: T_shared_47[];
+  renditions: T_shared_49[];
 };
-type T_shared_48 = {
+type T_shared_50 = {
   width: number | null;
   height: number | null;
   thumbhash: string | null;
   averageColor: string | null;
 };
-type T_shared_41 = {
+type T_shared_43 = {
   status: "temporary" | "stored" | "removed";
   removalReason: ("policy" | "retention" | "requested" | "parent-removed" | "disposed") | null;
   updatedAt: number | null;
-  safetyHold: T_shared_42 | null;
+  safetyHold: T_shared_44 | null;
   format: string | null;
   extension: string | null;
   sizeInBytes: number | null;
-  checksums: T_shared_43 | null;
+  checksums: T_shared_45 | null;
   width: number | null;
   height: number | null;
   durationSeconds: number | null;
   pageCount: number | null;
   perceptualHash: string | null;
   perceptualHashQuality: number | null;
-  metadata: T_shared_44 | null;
+  metadata: T_shared_46 | null;
   extractedText: ({ type: "string"; content: string } | { type: "document"; id: string }) | null;
-  rendered: T_shared_45 | null;
-  hls: T_shared_46 | null;
-  preview: T_shared_48 | null;
+  rendered: T_shared_47 | null;
+  hls: T_shared_48 | null;
+  preview: T_shared_50 | null;
 };
-type T_shared_49 = {
+type T_shared_51 = {
   id: string;
   projectId?: string | null;
   identifier: string;
@@ -922,8 +957,8 @@ type T_shared_49 = {
   createdAt: number;
   updatedAt?: number;
 };
-type T_shared_50 = { kind: "asset" | "member" | "api-key"; id: string; sequence: number };
-type T_shared_51 = {
+type T_shared_52 = { kind: "asset" | "member" | "api-key"; id: string; sequence: number };
+type T_shared_53 = {
   key: "asset-type";
   value:
     | (
@@ -938,7 +973,7 @@ type T_shared_51 = {
     | null;
   url?: string;
 };
-type T_shared_52 = {
+type T_shared_54 = {
   key: "flagged-categories";
   value: (
     | "sexual"
@@ -953,7 +988,7 @@ type T_shared_52 = {
   )[];
   url?: string;
 };
-type T_shared_53 = {
+type T_shared_55 = {
   key: "reviewer-categories";
   value: (
     | "sexual"
@@ -968,17 +1003,17 @@ type T_shared_53 = {
   )[];
   url?: string;
 };
-type T_shared_54 = {
+type T_shared_56 = {
   key: "child-status";
   value: "allowed" | "limited" | "age-restricted" | "blocked" | "purged";
   url?: string;
 };
-type T_shared_55 = {
+type T_shared_57 = {
   key: "role";
   value: "admin" | "configurator" | "editor" | "viewer" | "custom" | "reviewer";
   url?: string;
 };
-type T_shared_56 = {
+type T_shared_58 = {
   id: string;
   projectId: string;
   name: string;
@@ -987,7 +1022,7 @@ type T_shared_56 = {
   createdAt: number;
   updatedAt?: number;
 };
-type T_shared_57 = {
+type T_shared_59 = {
   id: string;
   projectId: string;
   hashListId: string;
@@ -997,58 +1032,58 @@ type T_shared_57 = {
   assetId?: string | null;
   createdAt: number;
 };
-type T_shared_61 = {
+type T_shared_63 = {
   allowances: T_shared_18[];
   restrictions: T_shared_18[];
   action: "allow" | "limit" | "age-restrict" | "block" | "purge";
 };
-type T_shared_60 = {
-  sexual: T_shared_61;
-  violence: T_shared_61;
-  "self-harm": T_shared_61;
-  harassment: T_shared_61;
-  hate: T_shared_61;
-  "criminal-activity": T_shared_61;
-  "personal-information": T_shared_61;
-  profanity: T_shared_61;
-  spam: T_shared_61;
-};
-type T_shared_59 = { categorySettings: T_shared_60 };
 type T_shared_62 = {
+  sexual: T_shared_63;
+  violence: T_shared_63;
+  "self-harm": T_shared_63;
+  harassment: T_shared_63;
+  hate: T_shared_63;
+  "criminal-activity": T_shared_63;
+  "personal-information": T_shared_63;
+  profanity: T_shared_63;
+  spam: T_shared_63;
+};
+type T_shared_61 = { categorySettings: T_shared_62 };
+type T_shared_64 = {
   id: "general-community" | "children-platform" | "education-support" | "wholesome-community";
   version: number;
   latestVersion: number;
   mode: "live" | "pinned" | "copy";
 };
-type T_shared_58 = {
+type T_shared_60 = {
   id: string;
   name: string;
   description: string;
-  settings: T_shared_59;
+  settings: T_shared_61;
   revision: number;
-  preset: T_shared_62 | null;
+  preset: T_shared_64 | null;
   projectIds: string[];
   createdAt: number;
   updatedAt?: number;
 };
-type T_shared_63 = {
+type T_shared_65 = {
   allowances?: T_shared_18[] | null;
   restrictions?: T_shared_18[] | null;
   action?: ("allow" | "limit" | "age-restrict" | "block" | "purge") | null;
 };
-type T_shared_66 = {
+type T_shared_68 = {
   ocr?: { enabled: boolean } | null;
   personDetection?: { enabled: boolean } | null;
   faceDetection?: { enabled: boolean; ageEstimation?: boolean } | null;
   linkDetection?: { enabled: boolean } | null;
   streaming?: { enabled: boolean } | null;
 };
-type T_shared_65 = {
+type T_shared_67 = {
   retainContent?: boolean | null;
   storeSensitiveMetadata?: boolean | null;
-  features?: T_shared_66 | null;
+  features?: T_shared_68 | null;
 };
-type T_shared_64 = {
+type T_shared_66 = {
   id: string;
   projectId: string;
   createdByUserId?: string | null;
@@ -1062,20 +1097,20 @@ type T_shared_64 = {
   folderId?: string | null;
   policyId?: string | null;
   visibility: "public" | "private";
-  processingOptions?: T_shared_65 | null;
+  processingOptions?: T_shared_67 | null;
   revealDecision: boolean;
   dailyUploadLimit?: number | null;
   allowedOrigins?: string[] | null;
   createdAt: number;
   updatedAt?: number;
 };
-type T_shared_69 = {
+type T_shared_71 = {
   allowedSamplePercent: number;
   restrictedSamplePercent: number;
   uncertaintyMarginPercent: number;
   reviewMissingEvidence: boolean;
 };
-type T_shared_68 = {
+type T_shared_70 = {
   retainContent: boolean;
   optOutJurisdictions: "EU"[];
   blockUnmoderatedAssets: boolean;
@@ -1083,10 +1118,10 @@ type T_shared_68 = {
   streamingEnabled: boolean;
   aiMediaSearchEnabled: boolean;
   remoteUrlRule: { mode: "allow" | "deny"; domains: string[] } | null;
-  humanReview: T_shared_69;
+  humanReview: T_shared_71;
 };
-type T_shared_67 = { projectId: string; revision: number; settings: T_shared_68 };
-type T_shared_71 = {
+type T_shared_69 = { projectId: string; revision: number; settings: T_shared_70 };
+type T_shared_73 = {
   id: string;
   title: string;
   description?: string;
@@ -1094,7 +1129,7 @@ type T_shared_71 = {
   icon: "tag" | "hash" | "user" | "folder" | "layers" | "photo" | "link";
   color: string;
 };
-type T_shared_70 = { projectId: string; revision: number; fields: T_shared_71[] };
+type T_shared_72 = { projectId: string; revision: number; fields: T_shared_73[] };
 
 export function checkTypes(): void {
   noMismatches<
@@ -1233,7 +1268,7 @@ export function checkTypes(): void {
         visibility: "public" | "private";
         upload: T_shared_3;
         classification: T_shared_4;
-        content: T_shared_41;
+        content: T_shared_43;
         sequence: number;
       },
       "assets.create result $"
@@ -1276,7 +1311,7 @@ export function checkTypes(): void {
         visibility: "public" | "private";
         upload: T_shared_3;
         classification: T_shared_4;
-        content: T_shared_41;
+        content: T_shared_43;
         sequence: number;
       },
       "assets.uploadPart result $"
@@ -1320,7 +1355,7 @@ export function checkTypes(): void {
           visibility: "public" | "private";
           upload: T_shared_3;
           classification: T_shared_4;
-          content: T_shared_41;
+          content: T_shared_43;
           sequence: number;
         }[];
         nextCursor: string | null;
@@ -1369,7 +1404,7 @@ export function checkTypes(): void {
             visibility: "public" | "private";
             upload: T_shared_3;
             classification: T_shared_4;
-            content: T_shared_41;
+            content: T_shared_43;
             sequence: number;
           };
           score: number;
@@ -1429,7 +1464,7 @@ export function checkTypes(): void {
         visibility: "public" | "private";
         upload: T_shared_3;
         classification: T_shared_4;
-        content: T_shared_41;
+        content: T_shared_43;
         sequence: number;
       },
       "assets.retrieve result $"
@@ -1472,7 +1507,7 @@ export function checkTypes(): void {
         visibility: "public" | "private";
         upload: T_shared_3;
         classification: T_shared_4;
-        content: T_shared_41;
+        content: T_shared_43;
         sequence: number;
       },
       "assets.retrieveByExternalId result $"
@@ -1516,7 +1551,7 @@ export function checkTypes(): void {
           visibility: "public" | "private";
           upload: T_shared_3;
           classification: T_shared_4;
-          content: T_shared_41;
+          content: T_shared_43;
           sequence: number;
         }[];
         nextCursor: string | null;
@@ -1540,7 +1575,7 @@ export function checkTypes(): void {
           source: "frame" | "speech" | "frame-text" | "clip";
           startSeconds: number;
           endSeconds: number;
-          categories: T_shared_23;
+          categories: T_shared_25;
         }[];
         nextCursor: string | null;
         hasMore: boolean;
@@ -1593,7 +1628,7 @@ export function checkTypes(): void {
         visibility: "public" | "private";
         upload: T_shared_3;
         classification: T_shared_4;
-        content: T_shared_41;
+        content: T_shared_43;
         sequence: number;
       },
       "assets.update result $"
@@ -1636,7 +1671,7 @@ export function checkTypes(): void {
         visibility: "public" | "private";
         upload: T_shared_3;
         classification: T_shared_4;
-        content: T_shared_41;
+        content: T_shared_43;
         sequence: number;
       },
       "assets.removeContent result $"
@@ -1686,7 +1721,7 @@ export function checkTypes(): void {
         visibility: "public" | "private";
         upload: T_shared_3;
         classification: T_shared_4;
-        content: T_shared_41;
+        content: T_shared_43;
         sequence: number;
       },
       "assets.move result $"
@@ -1729,7 +1764,7 @@ export function checkTypes(): void {
         visibility: "public" | "private";
         upload: T_shared_3;
         classification: T_shared_4;
-        content: T_shared_41;
+        content: T_shared_43;
         sequence: number;
       },
       "assets.retry result $"
@@ -1788,7 +1823,7 @@ export function checkTypes(): void {
         visibility: "public" | "private";
         upload: T_shared_3;
         classification: T_shared_4;
-        content: T_shared_41;
+        content: T_shared_43;
         sequence: number;
       },
       "assets.decide result $"
@@ -1855,7 +1890,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["lenses"]["list"]>,
-      { items: T_shared_49[]; nextCursor: string | null; hasMore: boolean },
+      { items: T_shared_51[]; nextCursor: string | null; hasMore: boolean },
       "lenses.list result $"
     >
   >();
@@ -1876,7 +1911,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["lenses"]["create"]>,
-      T_shared_49,
+      T_shared_51,
       "lenses.create result $"
     >
   >();
@@ -1890,7 +1925,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["lenses"]["retrieve"]>,
-      T_shared_49,
+      T_shared_51,
       "lenses.retrieve result $"
     >
   >();
@@ -1911,7 +1946,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["lenses"]["update"]>,
-      T_shared_49,
+      T_shared_51,
       "lenses.update result $"
     >
   >();
@@ -1980,10 +2015,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "file-format"; value: string | null; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
@@ -1997,12 +2032,12 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "parent-asset"; value: string; url?: string }
-                | T_shared_52
+                | T_shared_54
                 | {
                     key: "moderation-status";
                     value:
@@ -2031,10 +2066,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "parent-asset"; value: string; url?: string }
                 | {
                     key: "region";
@@ -2059,17 +2094,17 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
-                | { key: "parent-asset"; value: string; url?: string }
-                | T_shared_52
-                | { key: "reviewer-name"; value: string | null; url?: string }
                 | T_shared_53
+                | { key: "parent-asset"; value: string; url?: string }
+                | T_shared_54
+                | { key: "reviewer-name"; value: string | null; url?: string }
+                | T_shared_55
                 | { key: "note"; value: string | null; url?: string }
                 | { key: "child-asset"; value: string; url?: string }
-                | T_shared_54
+                | T_shared_56
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -2082,17 +2117,17 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
-                | { key: "parent-asset"; value: string; url?: string }
-                | T_shared_52
-                | { key: "reviewer-name"; value: string | null; url?: string }
                 | T_shared_53
+                | { key: "parent-asset"; value: string; url?: string }
+                | T_shared_54
+                | { key: "reviewer-name"; value: string | null; url?: string }
+                | T_shared_55
                 | { key: "note"; value: string | null; url?: string }
                 | { key: "child-asset"; value: string; url?: string }
-                | T_shared_54
+                | T_shared_56
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -2105,17 +2140,17 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
-                | { key: "parent-asset"; value: string; url?: string }
-                | T_shared_52
-                | { key: "reviewer-name"; value: string | null; url?: string }
                 | T_shared_53
+                | { key: "parent-asset"; value: string; url?: string }
+                | T_shared_54
+                | { key: "reviewer-name"; value: string | null; url?: string }
+                | T_shared_55
                 | { key: "note"; value: string | null; url?: string }
                 | { key: "child-asset"; value: string; url?: string }
-                | T_shared_54
+                | T_shared_56
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -2128,17 +2163,17 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
-                | { key: "parent-asset"; value: string; url?: string }
-                | T_shared_52
-                | { key: "reviewer-name"; value: string | null; url?: string }
                 | T_shared_53
+                | { key: "parent-asset"; value: string; url?: string }
+                | T_shared_54
+                | { key: "reviewer-name"; value: string | null; url?: string }
+                | T_shared_55
                 | { key: "note"; value: string | null; url?: string }
                 | { key: "child-asset"; value: string; url?: string }
-                | T_shared_54
+                | T_shared_56
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -2151,17 +2186,17 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
-                | { key: "parent-asset"; value: string; url?: string }
-                | T_shared_52
-                | { key: "reviewer-name"; value: string | null; url?: string }
                 | T_shared_53
+                | { key: "parent-asset"; value: string; url?: string }
+                | T_shared_54
+                | { key: "reviewer-name"; value: string | null; url?: string }
+                | T_shared_55
                 | { key: "note"; value: string | null; url?: string }
                 | { key: "child-asset"; value: string; url?: string }
-                | T_shared_54
+                | T_shared_56
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -2174,10 +2209,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "parent-asset"; value: string; url?: string }
                 | {
                     key: "previous-status";
@@ -2214,10 +2249,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "completed-sections"; value: number; url?: string }
                 | { key: "total-sections"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
@@ -2232,10 +2267,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -2248,10 +2283,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "batch-id"; value: string; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
@@ -2265,10 +2300,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "batch-id"; value: string; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
@@ -2282,10 +2317,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -2298,10 +2333,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "parent-asset"; value: string; url?: string }
                 | { key: "review-id"; value: string; url?: string }
                 | {
@@ -2341,10 +2376,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "review-id"; value: string; url?: string }
                 | { key: "note"; value: string | null; url?: string }
                 | { key: "reporter-id"; value: string | null; url?: string }
@@ -2360,10 +2395,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "parent-asset"; value: string; url?: string }
                 | { key: "review-id"; value: string; url?: string }
                 | {
@@ -2373,7 +2408,7 @@ export function checkTypes(): void {
                   }
                 | { key: "applied-to-asset"; value: boolean; url?: string }
                 | { key: "reviewer-name"; value: string | null; url?: string }
-                | T_shared_53
+                | T_shared_55
                 | { key: "note"; value: string | null; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
@@ -2387,10 +2422,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "asset-name"; value: string | null; url?: string }
-                | T_shared_51
+                | T_shared_53
                 | { key: "parent-asset"; value: string; url?: string }
                 | { key: "hash-list-id"; value: string; url?: string }
                 | { key: "hash-list-name"; value: string; url?: string }
@@ -2408,7 +2443,7 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "limit"; value: number; url?: string }
                 | { key: "used"; value: number; url?: string }
@@ -2425,7 +2460,7 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | {
                     key: "reason";
@@ -2445,7 +2480,7 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "preset-id"; value: string; url?: string }
                 | { key: "preset-name"; value: string; url?: string }
@@ -2462,11 +2497,11 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "member-user-id"; value: string; url?: string }
                 | { key: "member-name"; value: string | null; url?: string }
-                | T_shared_55
+                | T_shared_57
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -2479,11 +2514,11 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "member-user-id"; value: string; url?: string }
                 | { key: "member-name"; value: string | null; url?: string }
-                | T_shared_55
+                | T_shared_57
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -2496,11 +2531,11 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "member-user-id"; value: string; url?: string }
                 | { key: "member-name"; value: string | null; url?: string }
-                | T_shared_55
+                | T_shared_57
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -2513,7 +2548,7 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "member-user-id"; value: string; url?: string }
                 | { key: "member-name"; value: string | null; url?: string }
@@ -2522,7 +2557,7 @@ export function checkTypes(): void {
                     value: "admin" | "configurator" | "editor" | "viewer" | "custom" | "reviewer";
                     url?: string;
                   }
-                | T_shared_55
+                | T_shared_57
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -2535,10 +2570,10 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "invitee-email"; value: string; url?: string }
-                | T_shared_55
+                | T_shared_57
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -2551,7 +2586,7 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "previous-organisation-id"; value: string; url?: string }
                 | { key: "previous-organisation-name"; value: string; url?: string }
@@ -2572,7 +2607,7 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "key-id"; value: string; url?: string }
                 | { key: "key-name"; value: string | null; url?: string }
@@ -2594,7 +2629,7 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "key-id"; value: string; url?: string }
                 | { key: "key-name"; value: string | null; url?: string }
@@ -2611,7 +2646,7 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "key-id"; value: string; url?: string }
                 | { key: "key-name"; value: string | null; url?: string }
@@ -2628,7 +2663,7 @@ export function checkTypes(): void {
               severity: "low" | "high";
               title: string;
               description?: string | null;
-              resource: T_shared_50 | null;
+              resource: T_shared_52 | null;
               facts: (
                 | { key: "connector-id"; value: string; url?: string }
                 | { key: "connector-name"; value: string; url?: string }
@@ -2693,7 +2728,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["hashLists"]["list"]>,
-      { items: T_shared_56[]; nextCursor: string | null; hasMore: boolean },
+      { items: T_shared_58[]; nextCursor: string | null; hasMore: boolean },
       "hashLists.list result $"
     >
   >();
@@ -2707,7 +2742,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["hashLists"]["retrieve"]>,
-      T_shared_56,
+      T_shared_58,
       "hashLists.retrieve result $"
     >
   >();
@@ -2721,7 +2756,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["hashLists"]["create"]>,
-      T_shared_56,
+      T_shared_58,
       "hashLists.create result $"
     >
   >();
@@ -2735,7 +2770,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["hashLists"]["update"]>,
-      T_shared_56,
+      T_shared_58,
       "hashLists.update result $"
     >
   >();
@@ -2756,7 +2791,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["hashLists"]["listEntries"]>,
-      { items: T_shared_57[]; nextCursor: string | null; hasMore: boolean },
+      { items: T_shared_59[]; nextCursor: string | null; hasMore: boolean },
       "hashLists.listEntries result $"
     >
   >();
@@ -2776,7 +2811,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["hashLists"]["addEntry"]>,
-      T_shared_57,
+      T_shared_59,
       "hashLists.addEntry result $"
     >
   >();
@@ -2797,7 +2832,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["list"]>,
-      { items: T_shared_58[]; nextCursor: string | null; hasMore: boolean },
+      { items: T_shared_60[]; nextCursor: string | null; hasMore: boolean },
       "policies.list result $"
     >
   >();
@@ -2811,7 +2846,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["retrieve"]>,
-      T_shared_58,
+      T_shared_60,
       "policies.retrieve result $"
     >
   >();
@@ -2821,7 +2856,7 @@ export function checkTypes(): void {
       {
         name?: string;
         description?: string;
-        settings?: T_shared_59;
+        settings?: T_shared_61;
         presetId?:
           | "general-community"
           | "children-platform"
@@ -2834,7 +2869,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["create"]>,
-      T_shared_58,
+      T_shared_60,
       "policies.create result $"
     >
   >();
@@ -2848,15 +2883,15 @@ export function checkTypes(): void {
         description?: string;
         settings?: {
           categorySettings?: {
-            sexual?: T_shared_63 | null;
-            violence?: T_shared_63 | null;
-            "self-harm"?: T_shared_63 | null;
-            harassment?: T_shared_63 | null;
-            hate?: T_shared_63 | null;
-            "criminal-activity"?: T_shared_63 | null;
-            "personal-information"?: T_shared_63 | null;
-            profanity?: T_shared_63 | null;
-            spam?: T_shared_63 | null;
+            sexual?: T_shared_65 | null;
+            violence?: T_shared_65 | null;
+            "self-harm"?: T_shared_65 | null;
+            harassment?: T_shared_65 | null;
+            hate?: T_shared_65 | null;
+            "criminal-activity"?: T_shared_65 | null;
+            "personal-information"?: T_shared_65 | null;
+            profanity?: T_shared_65 | null;
+            spam?: T_shared_65 | null;
           } | null;
         };
       },
@@ -2866,7 +2901,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["update"]>,
-      T_shared_58,
+      T_shared_60,
       "policies.update result $"
     >
   >();
@@ -2880,7 +2915,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["reset"]>,
-      T_shared_58,
+      T_shared_60,
       "policies.reset result $"
     >
   >();
@@ -2894,7 +2929,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["upgrade"]>,
-      T_shared_58,
+      T_shared_60,
       "policies.upgrade result $"
     >
   >();
@@ -2908,7 +2943,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["setAutomaticUpdates"]>,
-      T_shared_58,
+      T_shared_60,
       "policies.setAutomaticUpdates result $"
     >
   >();
@@ -2922,7 +2957,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["retrieveAssigned"]>,
-      T_shared_58,
+      T_shared_60,
       "policies.retrieveAssigned result $"
     >
   >();
@@ -2936,7 +2971,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["policies"]["assign"]>,
-      T_shared_58,
+      T_shared_60,
       "policies.assign result $"
     >
   >();
@@ -2950,7 +2985,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["uploadPresets"]["list"]>,
-      { items: T_shared_64[]; nextCursor: string | null; hasMore: boolean },
+      { items: T_shared_66[]; nextCursor: string | null; hasMore: boolean },
       "uploadPresets.list result $"
     >
   >();
@@ -2969,7 +3004,7 @@ export function checkTypes(): void {
           folderId?: string | null;
           policyId?: string | null;
           visibility?: "public" | "private";
-          processingOptions?: T_shared_65 | null;
+          processingOptions?: T_shared_67 | null;
           revealDecision?: boolean;
           dailyUploadLimit?: number | null;
           allowedOrigins?: string[] | null;
@@ -2981,7 +3016,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["uploadPresets"]["ensure"]>,
-      { uploadPresets: T_shared_64[] },
+      { uploadPresets: T_shared_66[] },
       "uploadPresets.ensure result $"
     >
   >();
@@ -2995,7 +3030,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["projectSettings"]["get"]>,
-      T_shared_67,
+      T_shared_69,
       "projectSettings.get result $"
     >
   >();
@@ -3027,7 +3062,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["projectSettings"]["update"]>,
-      T_shared_67,
+      T_shared_69,
       "projectSettings.update result $"
     >
   >();
@@ -3059,14 +3094,14 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["projectSettings"]["patch"]>,
-      T_shared_67,
+      T_shared_69,
       "projectSettings.patch result $"
     >
   >();
   noMismatches<
     Differences<
       Result<CalmLensServerClient["metadataFields"]["list"]>,
-      T_shared_70,
+      T_shared_72,
       "metadataFields.list result $"
     >
   >();
@@ -3090,7 +3125,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["metadataFields"]["ensure"]>,
-      T_shared_70,
+      T_shared_72,
       "metadataFields.ensure result $"
     >
   >();

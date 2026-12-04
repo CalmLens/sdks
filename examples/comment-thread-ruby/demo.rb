@@ -76,11 +76,15 @@ module Calmthread
           id = ids.fetch(field)
           moderation = client.state.assets.fetch(id)['classification']['moderation']
           previous = moderation['decision']
-          moderation['decision'] = status
-          moderation['history'] << { 'type' => 'decided', 'at' => (Time.now.to_f * 1000).to_i, 'decision' => status,
+          at = (Time.now.to_f * 1000).to_i
+          reviewer = { 'type' => 'user', 'id' => nil, 'name' => nil }
+          # As the API records it: the reviewer's decision is in force, with the categories they picked (none here).
+          moderation.merge!('decision' => status, 'decidedBy' => 'reviewer', 'flaggedCategories' => [],
+                            'review' => { 'decision' => status, 'categories' => [], 'note' => note, 'at' => at,
+                                          'actor' => reviewer.dup, 'reviewId' => nil, 'appealId' => nil })
+          moderation['history'] << { 'type' => 'decided', 'at' => at, 'decision' => status,
                                      'previousDecision' => previous, 'applied' => true, 'note' => note,
-                                     'categories' => [], 'reviewId' => nil, 'appealId' => nil,
-                                     'actor' => { 'type' => 'user', 'id' => nil, 'name' => nil } }
+                                     'categories' => [], 'reviewId' => nil, 'appealId' => nil, 'actor' => reviewer }
           client.enqueue_event(type: type, asset_id: id, title: EVENT_LABELS[type], actor: { type: 'user', id: nil }, facts: [
                                  { key: 'asset-type', value: 'text' },
                                  { key: 'note', value: note }

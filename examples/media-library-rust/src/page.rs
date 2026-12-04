@@ -763,9 +763,9 @@ fn automatic_outcome(asset: &Asset) -> &str {
     asset
         .classification
         .moderation
-        .automated_status
+        .automated
         .as_ref()
-        .map(|status| status.as_str())
+        .map(|automated| automated.decision.as_str())
         .or_else(|| {
             if latest_review(asset).is_none() {
                 Some(decision(asset).as_str())

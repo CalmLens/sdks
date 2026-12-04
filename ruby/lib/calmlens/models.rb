@@ -52,11 +52,12 @@ module CalmLens
   class Event::Fact < Model; end
   class Event::Resource < Model; end
   class MetadataFieldsResource::Field < Model; end
+  class Moderation::Automated < Model; end
   class Moderation::History < Model; end
   class Moderation::PendingReview < Model; end
-  class Moderation::Policy < Model; end
   class Moderation::Raw < Model; end
   class Moderation::Region < Model; end
+  class Moderation::Review < Model; end
   class Moderation::Timeline < Model; end
   class Policy::Preset < Model; end
   class ProjectSettingsResource::Settings < Model; end
@@ -74,8 +75,8 @@ module CalmLens
   class Classification::LinkDetection::QrCode < Model; end
   class Classification::Ocr::TextRegion < Model; end
   class Classification::PersonDetection::Person < Model; end
+  class Moderation::Automated::Policy < Model; end
   class Moderation::History::Actor < Model; end
-  class Moderation::Policy::Preset < Model; end
   class Moderation::Raw::HashMatch < Model; end
   class ProjectSettingsResource::Settings::HumanReview < Model; end
   class ProjectSettingsResource::Settings::RemoteUrlRule < Model; end
@@ -85,6 +86,7 @@ module CalmLens
   class Asset::Content::Hls::Rendition < Model; end
   class Classification::FaceDetection::Face::AgeRange < Model; end
   class Classification::Ocr::TextRegion::Box < Model; end
+  class Moderation::Automated::Policy::Preset < Model; end
   class UploadPreset::ProcessingOptions::Features::FaceDetection < Model; end
 
   Asset.declare(
@@ -312,14 +314,11 @@ module CalmLens
   Moderation.declare(
     decision: ["decision", nil],
     history: ["history", [:array, [:model, "CalmLens::Moderation::History"]]],
-    automated_status: ["automatedStatus", nil],
-    source: ["source", nil],
-    policy: ["policy", [:model, "CalmLens::Moderation::Policy"]],
-    pending_review: ["pendingReview", [:model, "CalmLens::Moderation::PendingReview"]],
-    rule: ["rule", nil],
-    explanation_complete: ["explanationComplete", nil],
-    categories: ["categories", [:map, [:model, "CalmLens::CategoryPolicyScore"]]],
+    decided_by: ["decidedBy", nil],
     flagged_categories: ["flaggedCategories", [:array, nil]],
+    automated: ["automated", [:model, "CalmLens::Moderation::Automated"]],
+    review: ["review", [:model, "CalmLens::Moderation::Review"]],
+    pending_review: ["pendingReview", [:model, "CalmLens::Moderation::PendingReview"]],
     regions: ["regions", [:array, [:model, "CalmLens::Moderation::Region"]]],
     raw: ["raw", [:model, "CalmLens::Moderation::Raw"]],
     timeline: ["timeline", [:model, "CalmLens::Moderation::Timeline"]]
@@ -506,6 +505,16 @@ module CalmLens
     color: ["color", nil]
   )
 
+  Moderation::Automated.declare(
+    decision: ["decision", nil],
+    source: ["source", nil],
+    policy: ["policy", [:model, "CalmLens::Moderation::Automated::Policy"]],
+    rule: ["rule", nil],
+    explanation_complete: ["explanationComplete", nil],
+    categories: ["categories", [:map, [:model, "CalmLens::CategoryPolicyScore"]]],
+    flagged_categories: ["flaggedCategories", [:array, nil]]
+  )
+
   Moderation::History.declare(
     type: ["type", nil],
     at: ["at", nil],
@@ -529,12 +538,6 @@ module CalmLens
     uncertain_categories: ["uncertainCategories", [:array, nil]]
   )
 
-  Moderation::Policy.declare(
-    id: ["id", nil],
-    revision: ["revision", nil],
-    preset: ["preset", [:model, "CalmLens::Moderation::Policy::Preset"]]
-  )
-
   Moderation::Raw.declare(
     categories: ["categories", [:model, "CalmLens::CategoryReports"]],
     hash_matches: ["hashMatches", [:array, [:model, "CalmLens::Moderation::Raw::HashMatch"]]]
@@ -545,6 +548,16 @@ module CalmLens
     status: ["status", nil],
     rule: ["rule", nil],
     category: ["category", nil]
+  )
+
+  Moderation::Review.declare(
+    decision: ["decision", nil],
+    categories: ["categories", [:array, nil]],
+    note: ["note", nil],
+    at: ["at", nil],
+    actor: ["actor", [:model, "CalmLens::Moderation::History::Actor"]],
+    review_id: ["reviewId", nil],
+    appeal_id: ["appealId", nil]
   )
 
   Moderation::Timeline.declare(
@@ -659,15 +672,16 @@ module CalmLens
     confidence: ["confidence", nil]
   )
 
+  Moderation::Automated::Policy.declare(
+    id: ["id", nil],
+    revision: ["revision", nil],
+    preset: ["preset", [:model, "CalmLens::Moderation::Automated::Policy::Preset"]]
+  )
+
   Moderation::History::Actor.declare(
     type: ["type", nil],
     id: ["id", nil],
     name: ["name", nil]
-  )
-
-  Moderation::Policy::Preset.declare(
-    id: ["id", nil],
-    version: ["version", nil]
   )
 
   Moderation::Raw::HashMatch.declare(
@@ -725,6 +739,11 @@ module CalmLens
     top: ["top", nil],
     width: ["width", nil],
     height: ["height", nil]
+  )
+
+  Moderation::Automated::Policy::Preset.declare(
+    id: ["id", nil],
+    version: ["version", nil]
   )
 
   UploadPreset::ProcessingOptions::Features::FaceDetection.declare(

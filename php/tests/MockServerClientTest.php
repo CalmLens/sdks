@@ -10,6 +10,7 @@ use CalmLens\Model\Event;
 use CalmLens\Model\EventCollection;
 use CalmLens\Model\EventResource;
 use CalmLens\Model\AssetHistoryEntry;
+use CalmLens\Model\Moderation;
 use CalmLens\SdkErrorCodes;
 use CalmLens\ServerClient;
 use CalmLens\Webhooks;
@@ -421,7 +422,8 @@ final class MockServerClientTest extends TestCase
         $mock->setPerceptualHash('resized', $flip($listed, 12));
         $copy = $upload();
         $moderation = $copy['classification']['moderation'];
-        self::assertSame([$flip($listed, 12), 'blocked', 'hash-list'], [$copy['content']['perceptualHash'], $moderation['decision'], $moderation['source']]);
+        self::assertSame([$flip($listed, 12), 'blocked', 'blocked', 'hash-list'],
+            [$copy['content']['perceptualHash'], $moderation['decision'], $moderation['automated']['decision'], $moderation['automated']['source']]);
         $match = $moderation['raw']['hashMatches'][0];
         self::assertSame([$list['id'], $entry['id']], [$match['hashListId'], $match['hashListEntryId']]);
         self::assertSame([[12, 'block']], $matches($copy));
@@ -522,6 +524,10 @@ final class MockServerClientTest extends TestCase
                 'decision' => 'limited', 'previousDecision' => 'blocked', 'applied' => true, 'note' => null, 'categories' => []],
         ], array_map(fn (AssetHistoryEntry $entry) => array_intersect_key($entry->toArray(),
             array_flip(['actor', 'decision', 'previousDecision', 'applied', 'note', 'categories'])), $decided));
+        // The queue's decision is now the one in force; the automated one is kept.
+        $moderation = $client->assets->retrieve(['assetId' => $asset['id']])['classification']['moderation'];
+        self::assertSame([Moderation::DECIDED_BY_REVIEWER, 'limited', 'user', [], 'allowed'],
+            [$moderation->decidedBy, $moderation->review->decision, $moderation->review->actor->type, $moderation->flaggedCategories, $moderation->automated->decision]);
     }
 
     public function testAssetsLeaveOutTheProcessingOptionsTheyWereUploadedWith(): void
@@ -1107,6 +1113,9 @@ final class MockServerClientTest extends TestCase
         self::assertSame(['decided', 'allowed', 'allowed', false, [], $review['id']],
             [$decision['type'], $decision['decision'], $decision['previousDecision'], $decision['applied'], $decision['categories'], $decision['reviewId']]);
         self::assertSame(['allowed', null], [$confirmed['classification']['moderation']['decision'], $confirmed['classification']['moderation']['pendingReview']]);
+        // A decision that changed nothing leaves the automated one in force.
+        self::assertSame([Moderation::DECIDED_BY_AUTOMATED, null],
+            [$confirmed['classification']['moderation']['decidedBy'], $confirmed['classification']['moderation']['review']]);
         $events = $client->events->list(['cursor' => $start])['items'];
         self::assertSame(['asset.review-completed'], array_map(fn ($event) => $event->type, $events));
         self::assertFalse(Webhooks::eventFact($events[0], 'applied-to-asset'));

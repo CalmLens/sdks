@@ -135,14 +135,16 @@ func apply(stored calmlens.JSON, choice string) []calmlens.MediaClassificationSe
 	processing["completedAt"] = time.Now().UnixMilli()
 	Section(stored, "content")["durationSeconds"] = scenario.Duration
 	moderation["decision"] = choice
-	moderation["automatedStatus"] = choice
+	moderation["decidedBy"] = string(calmlens.ModerationDeciderAutomated)
+	moderation["automated"] = calmlens.JSON{
+		"decision": choice, "source": "policy", "policy": nil, "rule": nil, "explanationComplete": true,
+		"categories": calmlens.JSON{}, "flaggedCategories": []any{},
+	}
+	moderation["review"] = nil
 	moderation["raw"] = calmlens.JSON{"categories": categories}
 	moderation["timeline"] = calmlens.JSON{"segmentCount": len(segments)}
-	moderation["categories"] = calmlens.JSON{}
-	moderation["source"] = "policy"
 	moderation["flaggedCategories"] = []any{}
 	moderation["regions"] = []any{}
-	moderation["explanationComplete"] = true
 	return segments
 }
 

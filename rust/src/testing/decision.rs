@@ -496,10 +496,6 @@ impl MockDecision {
             "raw".into(),
             json!({"categories": categories, "hashMatches": []}),
         );
-        report.insert("categories".into(), policy_categories.into());
-        report.insert("explanationComplete".into(), true.into());
-        // The mock keeps no policies, so no policy is named.
-        report.insert("policy".into(), Value::Null);
         report.insert(
             "pendingReview".into(),
             self.pending_review.as_ref().map_or(Value::Null, |review| {
@@ -509,9 +505,18 @@ impl MockDecision {
                 })
             }),
         );
-        report.insert("source".into(), "policy".into());
-        report.insert("rule".into(), Value::Null);
-        report.insert("automatedStatus".into(), self.status.as_str().into());
+        let flagged = json!(self.flagged_categories());
+        report.insert(
+            "automated".into(),
+            json!({
+                "decision": self.status.as_str(), "source": "policy", "rule": null,
+                "explanationComplete": true, "categories": policy_categories,
+                // The mock keeps no policies, so no policy is named.
+                "policy": null, "flaggedCategories": flagged,
+            }),
+        );
+        report.insert("decidedBy".into(), "automated".into());
+        report.insert("review".into(), Value::Null);
         let regions: Vec<Value> = self
             .regions
             .iter()
@@ -528,7 +533,7 @@ impl MockDecision {
         report.insert("regions".into(), regions.into());
         // The mock analyses no audio or video, so a decision has no findings timeline.
         report.insert("timeline".into(), Value::Null);
-        report.insert("flaggedCategories".into(), json!(self.flagged_categories()));
+        report.insert("flaggedCategories".into(), flagged);
         Some(report)
     }
 }

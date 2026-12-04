@@ -1353,7 +1353,7 @@ class ContractTest {
 
   /** Fields the SDK keeps as open Strings where the API lists values, by {@code Class.field}, with the reason. */
   private static final Map<String, String> OPEN_STRINGS = openStrings(
-      CATEGORY_KEYS, List.of("AssetModeration.categories{key}", "MediaClassificationSegment.categories{key}", "ModerationRaw.categories{key}",
+      CATEGORY_KEYS, List.of("AssetAutomatedModeration.categories{key}", "MediaClassificationSegment.categories{key}", "ModerationRaw.categories{key}",
           "PolicySettings.categorySettings{key}", "PolicySettingsParams.categorySettings{key}",
           "PolicySettingsPatchParams.categorySettings{key}"),
       QUALIFIERS, List.of("CategoryResult.qualifiers{key}", "PolicyRuleSnapshot.unless[]", "PolicyRuleSnapshot.when[]",

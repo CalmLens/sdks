@@ -365,8 +365,8 @@ module CalmLens
         item if item && item['projectId'] == @project_id
       end
 
-      # Applies a reviewer's decision like `decideAssetManually` in the API: the status and a `decided`
-      # history entry, then (for `purged`) the content removal, its entry and its event, then
+      # Applies a reviewer's decision like `decideAssetManually` in the API: the status, a `decided`
+      # history entry and the `review` that repeats it, then (for `purged`) the content removal, its entry and its event, then
       # `asset.<decision>`. A decision through the API (`by_api_key`) is the API key's and settles a
       # waiting review, sending `asset.review-completed`; the test hook's is a reviewer's (a `user`).
       def record_decision(item, decision, note, by_api_key, categories = [])
@@ -386,6 +386,11 @@ module CalmLens
         append_history(item, { 'type' => 'decided', 'at' => now, 'actor' => deep_copy(history_actor), 'decision' => decision,
                                'previousDecision' => previous, 'applied' => true, 'note' => note, 'categories' => categories,
                                'reviewId' => waiting&.fetch('id'), 'appealId' => nil })
+        # Like the API: the applied decision is the reviewer's, and its categories say why it applies.
+        moderation.merge!('decidedBy' => 'reviewer', 'flaggedCategories' => categories.dup,
+                          'review' => { 'decision' => decision, 'categories' => categories.dup, 'note' => note, 'at' => now,
+                                        'actor' => deep_copy(history_actor), 'reviewId' => waiting&.fetch('id'),
+                                        'appealId' => nil })
         if decision == 'purged'
           append_history(item, { 'type' => 'content-removed', 'at' => now, 'actor' => deep_copy(history_actor), 'reason' => 'policy' })
           lifecycle_event('asset.content-removed', item, actor: actor)
@@ -426,8 +431,8 @@ module CalmLens
         moderation = item['classification']['moderation']
         history = moderation['history'].reject { |entry| entry['type'] == 'moderated' }
         entries = [{ 'type' => 'moderated', 'at' => now, 'actor' => deep_copy(AUTOMATED_HISTORY_ACTOR),
-                     'decision' => report['automatedStatus'], 'source' => report['source'],
-                     'categories' => Array(report['flaggedCategories']).dup }]
+                     'decision' => report['automated']['decision'], 'source' => report['automated']['source'],
+                     'categories' => report['automated']['flaggedCategories'].dup }]
         pending = report['pendingReview']
         early = @early_reports.delete(item['id'])
         if early && reviewable?(item)
@@ -1261,10 +1266,9 @@ module CalmLens
                                 'completedAt' => nil, 'progress' => nil, 'testInput' => false,
                                 # Like the API, moderation's results are null until it decides, and a
                                 # feature's result is null until it has run.
-                                'moderation' => { 'decision' => nil, 'history' => [], 'automatedStatus' => nil,
-                                                  'policy' => nil, 'pendingReview' => nil, 'source' => nil, 'rule' => nil,
-                                                  'explanationComplete' => nil,
-                                                  'categories' => nil, 'flaggedCategories' => [], 'regions' => [],
+                                'moderation' => { 'decision' => nil, 'history' => [], 'decidedBy' => nil,
+                                                  'flaggedCategories' => [], 'automated' => nil, 'review' => nil,
+                                                  'pendingReview' => nil, 'regions' => [],
                                                   'raw' => nil, 'timeline' => nil },
                                 'ocr' => nil, 'linkDetection' => nil }
         }
@@ -1634,7 +1638,8 @@ module CalmLens
 
         moderation = asset['classification']['moderation']
         if matches.any? { |match| match['action'] == 'block' } && %w[allowed limited age-restricted].include?(moderation['decision'])
-          moderation.merge!('decision' => 'blocked', 'automatedStatus' => 'blocked', 'source' => 'hash-list')
+          moderation['decision'] = 'blocked'
+          moderation['automated']&.merge!('decision' => 'blocked', 'source' => 'hash-list')
         end
         moderation['raw'] = (moderation['raw'] || {}).merge('hashMatches' => matches)
       end
@@ -1666,7 +1671,7 @@ module CalmLens
                                          'value' => item['classification']['failureReason'] || 'processing-error' }])
         end
 
-        flagged = decision.report['flaggedCategories']
+        flagged = decision.report['automated']['flaggedCategories']
         # A hash list match can block what the decision allowed.
         status = item['classification']['moderation']['decision'] || decision.status
         add_event('type' => 'asset.classified', 'severity' => 'low', 'assetId' => item['id'],

@@ -218,11 +218,11 @@ final class MockDecision
 
     /**
      * The report a decided asset gets, as the API sends it: every category (unflagged ones
-     * evaluated with score 0), the policy-adjusted results, the automated status and
-     * `flaggedCategories`. `$requestedAt` is when a pending review joined the queue. Null for
-     * `pending` and `failed`.
+     * evaluated with score 0), and the automated decision (`automated`) with its policy-adjusted
+     * results and `flaggedCategories`, which is the decision in force. `$requestedAt` is when a
+     * pending review joined the queue. Null for `pending` and `failed`.
      *
-     * @return ?array{raw: array, categories: array, flaggedCategories: list<string>, pendingReview: ?array}
+     * @return ?array{raw: array, decidedBy: string, flaggedCategories: list<string>, automated: array, review: null, pendingReview: ?array}
      */
     public function report(int $requestedAt = 0): ?array
     {
@@ -246,17 +246,19 @@ final class MockDecision
             }
         }
         $flagged = array_keys(array_filter($evaluated, fn ($score) => $action($score) !== 'allow'));
-        return ['raw' => ['categories' => $categories, 'hashMatches' => []],
+        $automated = ['decision' => $status, 'source' => 'policy',
+            // The mock keeps no policies, so no policy is named.
+            'policy' => null, 'rule' => null, 'explanationComplete' => true,
             'categories' => array_map(fn ($score) => ['score' => $score, 'action' => $action($score),
                 'source' => ['kind' => $score >= 0.5 ? 'default' : 'below-threshold'],
                 // The mock keeps no policies: the category's setting is the decision's own action.
                 'settings' => ['action' => self::ACTIONS[$status], 'allowances' => [], 'restrictions' => []]], $evaluated),
-            // The mock keeps no policies, so no policy is named.
-            'explanationComplete' => true, 'policy' => null,
+            'flaggedCategories' => $flagged];
+        return ['raw' => ['categories' => $categories, 'hashMatches' => []],
+            'decidedBy' => 'automated', 'flaggedCategories' => $flagged, 'automated' => $automated, 'review' => null,
             'pendingReview' => $this->pendingReview === null ? null : ['requestedAt' => $requestedAt] + $this->pendingReview,
-            'source' => 'policy', 'rule' => null, 'automatedStatus' => $status,
             // The mock analyses no audio or video, so a decision has no findings timeline.
-            'regions' => $this->regions, 'timeline' => null, 'flaggedCategories' => $flagged];
+            'regions' => $this->regions, 'timeline' => null];
     }
 
     /** The likelihood the API reports for a score. */

@@ -193,7 +193,8 @@ class StatefulMockTest {
     Asset asset = mock.client().assets().create(kept("photo.png").build());
     mock.completeProcessing(asset.getId(), MockDecision.of("allowed"));
     String reviewId = mock.client().assets().requestReview(asset.getId()).getId();
-    List<AssetHistoryEntry> history = mock.decide(asset.getId(), Outcome.PURGED).getClassification().getModeration().getHistory();
+    AssetModeration moderation = mock.decide(asset.getId(), Outcome.PURGED).getClassification().getModeration();
+    List<AssetHistoryEntry> history = moderation.getHistory();
     AssetHistoryEntry decision = history.get(history.size() - 2), removal = history.get(history.size() - 1);
     assertSame(AssetHistoryEntryType.DECIDED, decision.getType());
     assertSame(ActorType.USER, decision.getActor().getType());
@@ -201,6 +202,13 @@ class StatefulMockTest {
     assertEquals(reviewId, decision.getReviewId().orElseThrow());
     assertSame(AssetHistoryEntryType.CONTENT_REMOVED, removal.getType());
     assertSame(ActorType.USER, removal.getActor().getType());
+    // The reviewer's decision is now the one in force; the automated one is kept.
+    assertSame(ModerationDecider.REVIEWER, moderation.getDecidedBy().orElseThrow());
+    AssetReviewDecision review = moderation.getReview().orElseThrow();
+    assertSame(AssetModerationDecision.PURGED, review.getDecision());
+    assertSame(ActorType.USER, review.getActor().getType());
+    assertEquals(reviewId, review.getReviewId().orElseThrow());
+    assertSame(AssetModerationDecision.ALLOWED, moderation.getAutomated().orElseThrow().getDecision());
   }
 
   @Test void confirmingTheDecisionAReviewWaitsOnIsRecordedWithoutChangingIt() {
@@ -217,6 +225,9 @@ class StatefulMockTest {
     // Allowing keeps no categories.
     assertEquals(List.of(), decision.getCategories().orElseThrow());
     assertSame(AssetModerationDecision.ALLOWED, decision(confirmed).orElseThrow());
+    // A decision that changed nothing leaves the automated one in force.
+    assertSame(ModerationDecider.AUTOMATED, confirmed.getClassification().getModeration().getDecidedBy().orElseThrow());
+    assertTrue(confirmed.getClassification().getModeration().getReview().isEmpty());
     List<Event> events = eventsAfter(mock, start);
     assertEquals(List.of(EventType.ASSET_REVIEW_COMPLETED), events.stream().map(Event::getType).toList());
     assertEquals(Boolean.FALSE, facts(events.get(0)).get("applied-to-asset"));
@@ -382,7 +393,9 @@ class StatefulMockTest {
     Asset near = mock.client().assets().classify(copy);
     assertEquals(Optional.of(flip(listed, 12)), near.getContent().getPerceptualHash());
     assertEquals(Optional.of(AssetModerationDecision.BLOCKED), decision(near));
-    assertEquals(Optional.of(ModerationSource.HASH_LIST), near.getClassification().getModeration().getSource());
+    AssetAutomatedModeration automated = near.getClassification().getModeration().getAutomated().orElseThrow();
+    assertEquals(Optional.of(ModerationSource.HASH_LIST), automated.getSource());
+    assertSame(AssetModerationDecision.BLOCKED, automated.getDecision());
     HashMatch match = near.getClassification().getModeration().getRaw().orElseThrow().getHashMatches().get(0);
     assertEquals(List.of(list.getId(), entry.getId()), List.of(match.getHashListId(), match.getHashListEntryId()));
     assertEquals(List.of(List.of(12, HashListAction.BLOCK)), hashMatches(near));

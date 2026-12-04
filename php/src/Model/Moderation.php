@@ -7,18 +7,18 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * An asset's moderation decision: `decision`, the evidence behind it, and its `history`.
+ * An asset's moderation: the `decision` in force, who made it (`decidedBy`), the automated
+ * decision (`automated`), the latest reviewer's decision that applied (`review`) and its `history`.
+ * `flaggedCategories` are the categories the decision in force applies for: the reviewer's when a
+ * reviewer's decision is in force, otherwise `automated->flaggedCategories`.
  *
  * @property-read null|self::DECISION_* $decision
  * @property-read list<AssetHistoryEntry> $history
- * @property-read null|self::AUTOMATED_STATUS_* $automatedStatus
- * @property-read null|self::SOURCE_* $source
- * @property-read null|ModerationPolicy $policy
- * @property-read null|PendingReview $pendingReview
- * @property-read null|string $rule
- * @property-read null|bool $explanationComplete
- * @property-read null|array<Category::*, CategoryModeration> $categories
+ * @property-read null|self::DECIDED_BY_* $decidedBy
  * @property-read list<Category::*> $flaggedCategories
+ * @property-read null|AutomatedModeration $automated
+ * @property-read null|ReviewDecision $review
+ * @property-read null|PendingReview $pendingReview
  * @property-read list<RegionRestriction> $regions
  * @property-read null|RawModeration $raw
  * @property-read null|ModerationTimeline $timeline
@@ -31,22 +31,14 @@ final class Moderation extends CalmLensObject
     public const DECISION_BLOCKED = 'blocked';
     public const DECISION_PURGED = 'purged';
 
-    public const AUTOMATED_STATUS_ALLOWED = 'allowed';
-    public const AUTOMATED_STATUS_LIMITED = 'limited';
-    public const AUTOMATED_STATUS_AGE_RESTRICTED = 'age-restricted';
-    public const AUTOMATED_STATUS_BLOCKED = 'blocked';
-    public const AUTOMATED_STATUS_PURGED = 'purged';
-
-    public const SOURCE_POLICY = 'policy';
-    public const SOURCE_CHILDREN = 'children';
-    public const SOURCE_HASH_LIST = 'hash-list';
-    public const SOURCE_MANDATORY_RULE = 'mandatory-rule';
+    public const DECIDED_BY_AUTOMATED = 'automated';
+    public const DECIDED_BY_REVIEWER = 'reviewer';
 
     protected const FIELDS = [
         'history' => [AssetHistoryEntry::class],
-        'policy' => ModerationPolicy::class,
+        'automated' => AutomatedModeration::class,
+        'review' => ReviewDecision::class,
         'pendingReview' => PendingReview::class,
-        'categories' => ['*' => CategoryModeration::class],
         'regions' => [RegionRestriction::class],
         'raw' => RawModeration::class,
         'timeline' => ModerationTimeline::class,

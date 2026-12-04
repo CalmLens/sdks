@@ -29,7 +29,7 @@ class ModelsTest {
 
   @Test void assetNestedObjectsDecodeIntoTypedModels() {
     Asset asset = Json.GSON.fromJson("""
-        {"id":"asset-1","name":"photo.png","projectId":"project-1","type":"image","metadata":[],"parentPages":[],"createdAt":1700000000000,"tags":[],"visibility":"private","uploadPresetId":"preset-1","sequence":4,"content":{"status":"removed","removalReason":"retention","updatedAt":1700000000400,"safetyHold":null,"format":"image/png","extension":"png","sizeInBytes":9007199254740993,"checksums":{"sha256":"abc","md5":null},"width":4,"height":3,"durationSeconds":12.5,"pageCount":2,"perceptualHash":"p","perceptualHashQuality":90,"metadata":{"capturedAt":"2026-05-01T12:30:00","cameraMake":"Canon","containsLocation":true,"location":{"latitude":51.5,"longitude":-0.1}},"extractedText":null,"rendered":{"kind":"audio","format":"audio/mp4","width":null,"height":null,"peaks":[0.25,1]},"hls":{"status":"ready","reason":null,"renditions":[{"kind":"audio","width":null,"height":null,"bandwidth":128000,"codecs":"mp4a.40.2"}]},"preview":{"width":1200,"height":300,"thumbhash":"t","averageColor":"#fff"}},"upload":{"status":"completed","updatedAt":1700000000100,"partsReceived":3},"classification":{"status":"completed","testInput":false,"updatedAt":1700000000100,"moderation":{"history":[{"type":"moderated","at":1700000000150,"actor":{"type":"automated","id":null,"name":null},"decision":"allowed","source":"policy","categories":[]},{"type":"reported","at":1700000000160,"actor":{"type":"api-key","id":"key-1","name":"Community app"},"reviewId":"rev-1","note":"rude","reporterId":"member-881"},{"type":"decided","at":1700000000200,"actor":{"type":"user","id":"user-1","name":"Sam"},"decision":"age-restricted","previousDecision":"allowed","applied":true,"note":"fine","categories":["sexual"],"reviewId":"rev-1","appealId":null},{"type":"content-removed","at":1700000000210,"actor":{"type":"api-key","id":"key-1","name":"Community app"},"reason":"requested"}],"decision":"age-restricted","flaggedCategories":[],"regions":[],"timeline":{"segmentCount":7},"raw":{"categories":{"harassment":{"status":"evaluated","score":0.7}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":12,"action":"block"}]}},"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-generated","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4},"personalInformation":true}]},"completedAt":1700000000300}}
+        {"id":"asset-1","name":"photo.png","projectId":"project-1","type":"image","metadata":[],"parentPages":[],"createdAt":1700000000000,"tags":[],"visibility":"private","uploadPresetId":"preset-1","sequence":4,"content":{"status":"removed","removalReason":"retention","updatedAt":1700000000400,"safetyHold":null,"format":"image/png","extension":"png","sizeInBytes":9007199254740993,"checksums":{"sha256":"abc","md5":null},"width":4,"height":3,"durationSeconds":12.5,"pageCount":2,"perceptualHash":"p","perceptualHashQuality":90,"metadata":{"capturedAt":"2026-05-01T12:30:00","cameraMake":"Canon","containsLocation":true,"location":{"latitude":51.5,"longitude":-0.1}},"extractedText":null,"rendered":{"kind":"audio","format":"audio/mp4","width":null,"height":null,"peaks":[0.25,1]},"hls":{"status":"ready","reason":null,"renditions":[{"kind":"audio","width":null,"height":null,"bandwidth":128000,"codecs":"mp4a.40.2"}]},"preview":{"width":1200,"height":300,"thumbhash":"t","averageColor":"#fff"}},"upload":{"status":"completed","updatedAt":1700000000100,"partsReceived":3},"classification":{"status":"completed","testInput":false,"updatedAt":1700000000100,"moderation":{"history":[{"type":"moderated","at":1700000000150,"actor":{"type":"automated","id":null,"name":null},"decision":"allowed","source":"policy","categories":[]},{"type":"reported","at":1700000000160,"actor":{"type":"api-key","id":"key-1","name":"Community app"},"reviewId":"rev-1","note":"rude","reporterId":"member-881"},{"type":"decided","at":1700000000200,"actor":{"type":"user","id":"user-1","name":"Sam"},"decision":"age-restricted","previousDecision":"allowed","applied":true,"note":"fine","categories":["sexual"],"reviewId":"rev-1","appealId":null},{"type":"content-removed","at":1700000000210,"actor":{"type":"api-key","id":"key-1","name":"Community app"},"reason":"requested"}],"decision":"age-restricted","decidedBy":"reviewer","flaggedCategories":["sexual"],"automated":{"decision":"allowed","source":"policy","policy":null,"rule":null,"explanationComplete":true,"categories":null,"flaggedCategories":[]},"review":{"decision":"age-restricted","categories":["sexual"],"note":"fine","at":1700000000200,"actor":{"type":"user","id":"user-1","name":"Sam"},"reviewId":"rev-1","appealId":null},"regions":[],"timeline":{"segmentCount":7},"raw":{"categories":{"harassment":{"status":"evaluated","score":0.7}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":12,"action":"block"}]}},"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-generated","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4},"personalInformation":true}]},"completedAt":1700000000300}}
         """, Asset.class);
     assertEquals("preset-1", asset.getUploadPresetId().orElseThrow());
     assertEquals(4, asset.getSequence());
@@ -60,6 +60,21 @@ class ModelsTest {
     assertTrue(review.getApplied().orElseThrow());
     assertTrue(review.getAppealId().isEmpty());
     assertSame(AssetHistoryReason.REQUESTED, history.get(3).getReason().orElseThrow());
+    assertSame(ModerationDecider.REVIEWER, moderation.getDecidedBy().orElseThrow());
+    assertEquals(List.of(ModerationCategory.SEXUAL), moderation.getFlaggedCategories());
+    AssetAutomatedModeration automated = moderation.getAutomated().orElseThrow();
+    assertSame(AssetModerationDecision.ALLOWED, automated.getDecision());
+    assertSame(ModerationSource.POLICY, automated.getSource().orElseThrow());
+    assertEquals(List.of(), automated.getFlaggedCategories());
+    assertTrue(automated.getCategories().isEmpty());
+    AssetReviewDecision decision = moderation.getReview().orElseThrow();
+    assertSame(AssetModerationDecision.AGE_RESTRICTED, decision.getDecision());
+    assertEquals(List.of(ModerationCategory.SEXUAL), decision.getCategories());
+    assertEquals("fine", decision.getNote().orElseThrow());
+    assertEquals(Instant.ofEpochMilli(1700000000200L), decision.getAt());
+    assertEquals("Sam", decision.getActor().getName().orElseThrow());
+    assertEquals("rev-1", decision.getReviewId().orElseThrow());
+    assertTrue(decision.getAppealId().isEmpty());
     assertEquals(Instant.ofEpochMilli(1700000000300L), classification.getCompletedAt().orElseThrow());
     assertEquals(0.7, moderation.getRaw().orElseThrow().getCategories().get("harassment").getScore().orElseThrow());
     assertSame(CategoryEvaluationStatus.EVALUATED, moderation.getRaw().orElseThrow().getCategories().get("harassment").getStatus());
@@ -175,24 +190,27 @@ class ModelsTest {
 
   @Test void reportPolicySnapshotDecodesIntoTypedModels() {
     AssetModeration policy = Json.GSON.fromJson("""
-        {"history":[],"categories":{"violence":{"score":0.9,"action":"block","source":{"kind":"allowance","indexes":[0,1]},"settings":{"action":"block","allowances":[],"restrictions":[{"name":"snapshot-rule","when":["violence-graphic","violence-injury"],"unless":["violence-documentary"],"action":"block"}]}}},"explanationComplete":true,"source":"hash-list","flaggedCategories":["violence"],"automatedStatus":"purged","regions":[{"region":"GB","status":"blocked","rule":"regional-rule","category":"violence"}]}
+        {"history":[],"decidedBy":"automated","automated":{"decision":"purged","categories":{"violence":{"score":0.9,"action":"block","source":{"kind":"allowance","indexes":[0,1]},"settings":{"action":"block","allowances":[],"restrictions":[{"name":"snapshot-rule","when":["violence-graphic","violence-injury"],"unless":["violence-documentary"],"action":"block"}]}}},"explanationComplete":true,"source":"hash-list","flaggedCategories":["violence"]},"flaggedCategories":["violence"],"regions":[{"region":"GB","status":"blocked","rule":"regional-rule","category":"violence"}]}
         """, AssetModeration.class);
-    CategoryPolicyScore category = policy.getCategories().orElseThrow().get("violence");
+    AssetAutomatedModeration automated = policy.getAutomated().orElseThrow();
+    CategoryPolicyScore category = automated.getCategories().orElseThrow().get("violence");
     assertEquals(0.9, category.getScore());
     assertSame(PolicyAction.BLOCK, category.getSettings().orElseThrow().getAction());
     PolicyRuleSnapshot restriction = category.getSettings().orElseThrow().getRestrictions().get(0);
     assertEquals("snapshot-rule", restriction.getName().orElseThrow());
     assertEquals(List.of("violence-graphic", "violence-injury"), restriction.getWhen());
-    assertSame(ModerationSource.HASH_LIST, policy.getSource().orElseThrow());
-    assertSame(AssetModerationDecision.PURGED, policy.getAutomatedStatus().orElseThrow());
-    assertTrue(policy.getExplanationComplete().orElseThrow());
+    assertSame(ModerationSource.HASH_LIST, automated.getSource().orElseThrow());
+    assertSame(AssetModerationDecision.PURGED, automated.getDecision());
+    assertTrue(automated.getExplanationComplete().orElseThrow());
     RegionalDecision region = policy.getRegions().get(0);
     assertEquals(1, policy.getRegions().size());
     assertSame(Region.GB, region.getRegion());
     assertSame(RegionalRestriction.BLOCKED, region.getStatus());
     assertEquals("regional-rule", region.getRule());
     assertSame(ModerationCategory.VIOLENCE, region.getCategory().orElseThrow());
-    assertEquals(List.of(ModerationCategory.VIOLENCE), policy.getFlaggedCategories());
+    assertEquals(List.of(ModerationCategory.VIOLENCE), automated.getFlaggedCategories());
+    assertSame(ModerationDecider.AUTOMATED, policy.getDecidedBy().orElseThrow());
+    assertTrue(policy.getReview().isEmpty());
     assertEquals(List.of("violence-documentary"), restriction.getUnless().orElseThrow());
     assertSame(PolicySourceKind.ALLOWANCE, category.getSource().orElseThrow().getKind());
     assertEquals(List.of(0, 1), category.getSource().orElseThrow().getIndexes().orElseThrow());

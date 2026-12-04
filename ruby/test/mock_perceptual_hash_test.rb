@@ -19,7 +19,7 @@ class MockPerceptualHashTest < Minitest::Test
     copy = upload_copy.call
     moderation = copy.to_h.dig('classification', 'moderation')
     assert_equal [flip.call(listed, 12), 'blocked', 'hash-list'],
-                 [copy.dig('content', 'perceptualHash'), moderation['decision'], moderation['source']]
+                 [copy.dig('content', 'perceptualHash'), moderation['decision'], moderation.dig('automated', 'source')]
     assert_equal [{ 'source' => 'hash-list', 'hashListId' => list['id'], 'hashListEntryId' => entry['id'], 'distance' => 12,
                     'action' => 'block' }], moderation.dig('raw', 'hashMatches')
 

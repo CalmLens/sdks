@@ -899,7 +899,7 @@ final class MockApi {
     moderation.add("decision", JsonNull.INSTANCE);
     moderation.add("history", new JsonArray());
     // Like the API, the decision's fields are null until moderation decides.
-    for (String undecided : List.of("automatedStatus", "policy", "pendingReview", "source", "rule", "explanationComplete", "categories"))
+    for (String undecided : List.of("decidedBy", "automated", "review", "pendingReview"))
       moderation.add(undecided, JsonNull.INSTANCE);
     moderation.add("flaggedCategories", new JsonArray());
     moderation.add("regions", new JsonArray());
@@ -1121,8 +1121,9 @@ final class MockApi {
     long at = asset.getAsJsonObject("classification").get("completedAt").getAsLong();
     JsonObject moderated = historyEntry("moderated", at, AUTOMATED_ACTOR);
     moderated.addProperty("decision", decision);
-    moderated.add("source", nullable(str(moderation, "source")));
-    moderated.add("categories", moderation.get("flaggedCategories").deepCopy());
+    JsonObject automated = moderation.get("automated") instanceof JsonObject object ? object : new JsonObject();
+    moderated.add("source", nullable(str(automated, "source")));
+    moderated.add("categories", automated.get("flaggedCategories") instanceof JsonArray flagged ? flagged.deepCopy() : new JsonArray());
     addHistory(asset, moderated);
     JsonObject review = pendingReviewOf(asset);
     if (review == null) return;
@@ -1270,8 +1271,10 @@ final class MockApi {
     if (matches.stream().anyMatch(match -> "block".equals(str(match, "action")))
         && ("allowed".equals(decision) || "limited".equals(decision) || "age-restricted".equals(decision))) {
       moderation.addProperty("decision", "blocked");
-      moderation.addProperty("automatedStatus", "blocked");
-      moderation.addProperty("source", "hash-list");
+      if (moderation.get("automated") instanceof JsonObject automated) {
+        automated.addProperty("decision", "blocked");
+        automated.addProperty("source", "hash-list");
+      }
     }
   }
 
@@ -1851,7 +1854,9 @@ final class MockApi {
     moderation.add("pendingReview", JsonNull.INSTANCE);
     settleReview(asset);
     String reviewId = waiting == null ? null : str(waiting, "id");
-    addHistory(asset, decidedEntry(now, decision, status, true, note, categories, reviewId));
+    JsonObject entry = decidedEntry(now, decision, status, true, note, categories, reviewId);
+    addHistory(asset, entry);
+    applyReview(moderation, entry);
     asset.addProperty("updatedAt", now);
     if (decision.equals("purged")) removeContent(asset, now, API_KEY_ACTOR, null, "policy");
     String name = str(asset, "name"), type = str(asset, "type");
@@ -1902,6 +1907,20 @@ final class MockApi {
     entry.add("reviewId", nullable(reviewId));
     entry.add("appealId", JsonNull.INSTANCE);
     return entry;
+  }
+
+  /**
+   * Like the API (toPublicModeration in Asset.ts): a reviewer's decision that applied is the one in
+   * force, so {@code review} copies its {@code decided} entry and {@code flaggedCategories} becomes
+   * its categories; {@code automated} keeps the automated decision.
+   */
+  static void applyReview(JsonObject moderation, JsonObject decided) {
+    JsonObject review = new JsonObject();
+    for (String field : List.of("decision", "categories", "note", "at", "actor", "reviewId", "appealId"))
+      review.add(field, decided.get(field).deepCopy());
+    moderation.addProperty("decidedBy", "reviewer");
+    moderation.add("review", review);
+    moderation.add("flaggedCategories", decided.get("categories").deepCopy());
   }
 
   /** {@code asset.review-completed} for a queued review a decision settled (ReviewCompletedEvent.ts). */

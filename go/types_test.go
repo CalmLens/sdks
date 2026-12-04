@@ -11,7 +11,7 @@ import (
 
 func TestAssetTypedFieldsDecode(t *testing.T) {
 	var a Asset
-	err := json.Unmarshal([]byte(`{"id":"a","uploadPresetId":"preset-1","content":{"status":"removed","removalReason":"policy","updatedAt":1760000000600,"format":"image/png","extension":"png","sizeInBytes":2048,"checksums":{"sha256":"abc","md5":null},"width":640,"height":480,"perceptualHash":"ph","perceptualHashQuality":88,"rendered":{"kind":"audio","format":"audio/mp4","width":null,"height":null,"peaks":[0.25,1]},"hls":{"status":"ready","reason":null,"renditions":[{"kind":"audio","width":null,"height":null,"bandwidth":128000,"codecs":"mp4a.40.2"}]},"preview":{"width":1200,"height":300,"thumbhash":"th","averageColor":"#fff"},"safetyHold":{"placedAt":1760000000000,"reason":"suspected-illegal-content","disposedAt":null},"extractedText":{"type":"document","id":"doc-1"}},"upload":{"status":"completed","updatedAt":1760000000500,"partsReceived":3},"classification":{"status":"completed","updatedAt":1760000000500,"moderation":{"history":[{"type":"moderated","at":1760000000500,"actor":{"type":"automated","id":null,"name":null},"decision":"allowed","source":"hash-list","categories":[]},{"type":"decided","at":1760000000700,"actor":{"type":"user","id":"user-1","name":"Sam"},"decision":"age-restricted","previousDecision":"allowed","applied":true,"note":"Fine","categories":["sexual"],"reviewId":null,"appealId":null}],"decision":"age-restricted","categories":{},"explanationComplete":true,"source":"hash-list","flaggedCategories":[],"automatedStatus":"allowed","regions":[{"region":"DE","status":"blocked","rule":"de-jugendschutz","category":"violence"}],"raw":{"categories":{"sexual":{"status":"evaluated","score":0.9,"likelihood":"very-likely","qualifiers":{"sexual-nudity":{"status":"evaluated","someScore":0.8,"allScore":0.5,"likelihood":"likely"},"sexual-fictional":{"status":"not-evaluated","reason":"not-supported"}}},"hate":{"status":"not-evaluated","reason":"unavailable"}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":4,"action":"block"}]}},"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-generated","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.5,"top":0.5,"width":0.1,"height":0.1},"personalInformation":true}]},"completedAt":1760000000700}}`), &a)
+	err := json.Unmarshal([]byte(`{"id":"a","uploadPresetId":"preset-1","content":{"status":"removed","removalReason":"policy","updatedAt":1760000000600,"format":"image/png","extension":"png","sizeInBytes":2048,"checksums":{"sha256":"abc","md5":null},"width":640,"height":480,"perceptualHash":"ph","perceptualHashQuality":88,"rendered":{"kind":"audio","format":"audio/mp4","width":null,"height":null,"peaks":[0.25,1]},"hls":{"status":"ready","reason":null,"renditions":[{"kind":"audio","width":null,"height":null,"bandwidth":128000,"codecs":"mp4a.40.2"}]},"preview":{"width":1200,"height":300,"thumbhash":"th","averageColor":"#fff"},"safetyHold":{"placedAt":1760000000000,"reason":"suspected-illegal-content","disposedAt":null},"extractedText":{"type":"document","id":"doc-1"}},"upload":{"status":"completed","updatedAt":1760000000500,"partsReceived":3},"classification":{"status":"completed","updatedAt":1760000000500,"moderation":{"history":[{"type":"moderated","at":1760000000500,"actor":{"type":"automated","id":null,"name":null},"decision":"allowed","source":"hash-list","categories":[]},{"type":"decided","at":1760000000700,"actor":{"type":"user","id":"user-1","name":"Sam"},"decision":"age-restricted","previousDecision":"allowed","applied":true,"note":"Fine","categories":["sexual"],"reviewId":null,"appealId":null}],"decision":"age-restricted","decidedBy":"reviewer","flaggedCategories":["sexual"],"automated":{"decision":"allowed","source":"hash-list","policy":null,"rule":null,"explanationComplete":true,"categories":{},"flaggedCategories":[]},"review":{"decision":"age-restricted","categories":["sexual"],"note":"Fine","at":1760000000700,"actor":{"type":"user","id":"user-1","name":"Sam"},"reviewId":null,"appealId":null},"regions":[{"region":"DE","status":"blocked","rule":"de-jugendschutz","category":"violence"}],"raw":{"categories":{"sexual":{"status":"evaluated","score":0.9,"likelihood":"very-likely","qualifiers":{"sexual-nudity":{"status":"evaluated","someScore":0.8,"allScore":0.5,"likelihood":"likely"},"sexual-fictional":{"status":"not-evaluated","reason":"not-supported"}}},"hate":{"status":"not-evaluated","reason":"unavailable"}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":4,"action":"block"}]}},"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-generated","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.5,"top":0.5,"width":0.1,"height":0.1},"personalInformation":true}]},"completedAt":1760000000700}}`), &a)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,9 +29,14 @@ func TestAssetTypedFieldsDecode(t *testing.T) {
 		review.Actor.Type != ActorUser || *review.Actor.ID != "user-1" || *review.Actor.Name != "Sam" || review.ReviewID != nil {
 		t.Fatalf("review: %+v", review)
 	}
-	if m := a.Classification.Moderation; *m.AutomatedStatus != ModerationDecisionAllowed ||
+	if m := a.Classification.Moderation; *m.DecidedBy != ModerationDeciderReviewer || m.Automated.Decision != ModerationDecisionAllowed ||
+		!reflect.DeepEqual(m.FlaggedCategories, []Category{CategorySexual}) || len(m.Automated.FlaggedCategories) != 0 ||
 		!sameJSON(m.Regions, []RegionalDecision{{Region: "DE", Status: ModerationDecisionBlocked, Rule: "de-jugendschutz", Category: "violence"}}) {
 		t.Fatalf("automated and regional statuses: %+v", m)
+	}
+	if r := a.Classification.Moderation.Review; r.Decision != ModerationDecisionAgeRestricted || !reflect.DeepEqual(r.Categories, []Category{CategorySexual}) || *r.Note != "Fine" ||
+		r.At != 1760000000700 || r.Actor.Type != ActorUser || *r.Actor.ID != "user-1" || r.ReviewID != nil || r.AppealID != nil {
+		t.Fatalf("review in force: %+v", r)
 	}
 	content := a.Content
 	if content.Status != ContentStatusRemoved || *content.RemovalReason != ContentRemovalReasonPolicy || *content.UpdatedAt != 1760000000600 ||
@@ -72,7 +77,7 @@ func TestAssetTypedFieldsDecode(t *testing.T) {
 		t.Fatalf("hate: %+v", hate)
 	}
 	if !sameJSON(report.Raw.HashMatches, []HashMatch{{Source: HashMatchSourceHashList, HashListID: "list-1", HashListEntryID: "entry-1", Distance: 4, Action: HashListActionBlock}}) ||
-		*report.Source != DecisionSourceHashList {
+		*report.Automated.Source != DecisionSourceHashList {
 		t.Fatalf("hash matches: %+v, decision %+v", report.Raw.HashMatches, report)
 	}
 	links := a.Classification.LinkDetection
@@ -422,8 +427,8 @@ func TestEventFactsDecodeAssetDecisionsAndBatchRemovals(t *testing.T) {
 }
 
 func TestReportPolicySnapshotDecode(t *testing.T) {
-	var policy AssetModeration
-	if err := json.Unmarshal([]byte(`{"categories":{"violence":{"score":0.9,"action":"block","source":{"kind":"allowance","indexes":[1,0]},"settings":{"action":"block","allowances":[],"restrictions":[{"name":"snapshot-rule","when":["violence-graphic","violence-injury"],"unless":["violence-documentary"],"action":"block"}]}}},"explanationComplete":true,"source":"hash-list","flaggedCategories":["violence"],"automatedStatus":"purged"}`), &policy); err != nil {
+	var policy AssetAutomatedModeration
+	if err := json.Unmarshal([]byte(`{"categories":{"violence":{"score":0.9,"action":"block","source":{"kind":"allowance","indexes":[1,0]},"settings":{"action":"block","allowances":[],"restrictions":[{"name":"snapshot-rule","when":["violence-graphic","violence-injury"],"unless":["violence-documentary"],"action":"block"}]}}},"explanationComplete":true,"source":"hash-list","flaggedCategories":["violence"],"decision":"purged"}`), &policy); err != nil {
 		t.Fatal(err)
 	}
 	category := policy.Categories["violence"]
@@ -434,7 +439,7 @@ func TestReportPolicySnapshotDecode(t *testing.T) {
 	if !reflect.DeepEqual(rule.Unless, []Qualifier{"violence-documentary"}) || !reflect.DeepEqual(category.Source.Indexes, []int{1, 0}) {
 		t.Fatalf("lost condition snapshot: %#v %#v", rule, category.Source)
 	}
-	if *policy.AutomatedStatus != ModerationDecisionPurged || *policy.Source != DecisionSourceHashList || !reflect.DeepEqual(policy.FlaggedCategories, []Category{"violence"}) {
+	if policy.Decision != ModerationDecisionPurged || *policy.Source != DecisionSourceHashList || !reflect.DeepEqual(policy.FlaggedCategories, []Category{"violence"}) {
 		t.Fatalf("lost decision snapshot: %#v", policy)
 	}
 }

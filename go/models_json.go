@@ -22,6 +22,11 @@ func (m *Asset) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *AssetAutomatedModeration) UnmarshalJSON(data []byte) error {
+	type plain AssetAutomatedModeration
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *AssetClassification) UnmarshalJSON(data []byte) error {
 	type plain AssetClassification
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -69,6 +74,11 @@ func (m *AssetPendingReview) UnmarshalJSON(data []byte) error {
 
 func (m *AssetPreview) UnmarshalJSON(data []byte) error {
 	type plain AssetPreview
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *AssetReviewDecision) UnmarshalJSON(data []byte) error {
+	type plain AssetReviewDecision
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 

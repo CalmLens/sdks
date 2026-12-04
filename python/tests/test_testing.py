@@ -145,8 +145,14 @@ class MockTests(unittest.TestCase):
         event = c.events.list(since=0, types=["asset.blocked"]).items[0]
         self.assertEqual({fact["key"]: fact["value"] for fact in to_json(event["facts"])}["reviewer-categories"],
                          ["spam", "harassment"])
-        # The automated decision stays as moderation made it.
-        self.assertEqual(blocked["classification"]["moderation"]["automatedStatus"], "allowed")
+        # The reviewer's decision is in force, with its categories; the automated one stays as
+        # moderation made it.
+        moderation = blocked.classification.moderation
+        self.assertEqual((moderation.decided_by, moderation.flagged_categories), ("reviewer", ["spam", "harassment"]))
+        self.assertEqual(to_json(moderation["review"]), {
+            "decision": "blocked", "categories": ["spam", "harassment"], "note": "Spam", "at": 123,
+            "actor": {"type": "api-key", "id": MOCK_API_KEY_ID, "name": None}, "reviewId": None, "appealId": None})
+        self.assertEqual((moderation.automated.decision, moderation.automated.flagged_categories), ("allowed", []))
 
     def test_processing_options_are_kept_for_features_but_not_returned(self):
         c = self.client
@@ -217,7 +223,7 @@ class MockTests(unittest.TestCase):
 
         c.set_perceptual_hash(b"resized", flip(listed, 12))
         copy, moderation = upload_copy()
-        self.assertEqual((copy["content"]["perceptualHash"], moderation["decision"], moderation["source"]),
+        self.assertEqual((copy["content"]["perceptualHash"], moderation["decision"], moderation["automated"]["source"]),
                          (flip(listed, 12), "blocked", "hash-list"))
         self.assertEqual(to_json(moderation["raw"]["hashMatches"]),
                          [{"source": "hash-list", "hashListId": block_list["id"], "hashListEntryId": entry["id"],

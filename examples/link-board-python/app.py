@@ -133,7 +133,7 @@ def explain(report: AssetModeration | None) -> dict:
 def decision_source(report: AssetModeration | None) -> str | None:
     """Where the decision came from: ``children`` when the page's parts decided it, ``policy``
     when the page's own scores did, or a reviewer's or hash list's decision."""
-    return report.source if report else None
+    return report.automated.source if report and report.automated else None
 
 
 def latest_review(report: AssetModeration | None) -> str | None:

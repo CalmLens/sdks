@@ -13,11 +13,11 @@ use crate::library::{NewUpload, DEMO_PROJECT_ID};
 use crate::messages::{rejected, Failure};
 use axum::http::StatusCode;
 use calmlens::models::{
-    ActorType, Asset, AssetClassificationStatus, AssetContentRemovalReason, AssetContentStatus,
-    AssetHistoryActor, AssetHistoryEntry, AssetHistoryEntryType, AssetModerationDecision,
-    AssetPage, AssetPreview, AssetRendered, AssetRenderedKind, AssetSearchMatch,
-    AssetSearchResponse, ClassificationCategory, Folder, MetadataItem, SearchMatchField,
-    Visibility,
+    ActorType, Asset, AssetAutomatedModeration, AssetClassificationStatus,
+    AssetContentRemovalReason, AssetContentStatus, AssetHistoryActor, AssetHistoryEntry,
+    AssetHistoryEntryType, AssetModerationDecision, AssetPage, AssetPreview, AssetRendered,
+    AssetRenderedKind, AssetSearchMatch, AssetSearchResponse, ClassificationCategory, Folder,
+    MetadataItem, ModerationDecider, SearchMatchField, Visibility,
 };
 use calmlens::{Bytes, Error, ErrorCode};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -114,11 +114,16 @@ impl DemoStore {
                     asset.classification.moderation.decision = Some(decision);
                     asset.classification.completed_at = Some(now_ms());
                     let moderation = &mut asset.classification.moderation;
-                    moderation.source = Some("policy".into());
-                    moderation.automated_status = Some(automated);
-                    moderation.flagged_categories =
-                        demo_category(entry.outcome).into_iter().collect();
-                    moderation.explanation_complete = Some(true);
+                    let flagged: Vec<_> = demo_category(entry.outcome).into_iter().collect();
+                    let decision = automated;
+                    let mut automated = AssetAutomatedModeration::default();
+                    automated.decision = decision;
+                    automated.flagged_categories = flagged.clone();
+                    automated.source = Some("policy".into());
+                    automated.explanation_complete = Some(true);
+                    moderation.decided_by = Some(ModerationDecider::Automated);
+                    moderation.automated = Some(automated);
+                    moderation.flagged_categories = flagged;
                 }
                 // Like CalmLens, purging deletes the stored file; the record stays.
                 if entry.outcome == Decision::Purged {

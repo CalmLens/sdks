@@ -223,7 +223,9 @@ class LiveTests(unittest.TestCase):
         stored["classification"]["status"] = "completed"
         stored["classification"]["moderation"].update(decision="blocked", raw={"categories": {
             "hate": {"status": "evaluated", "score": 0.81}, "sexual": {"status": "not-evaluated", "reason": "unavailable"}}},
-            source="policy", flaggedCategories=["hate"], automatedStatus="blocked")
+            decidedBy="automated", flaggedCategories=["hate"], automated={
+                "decision": "blocked", "source": "policy", "policy": None, "rule": None, "explanationComplete": True,
+                "categories": None, "flaggedCategories": ["hate"]})
         board.refresh()
         self.assertEqual(board.links[0]["reason"], {"source": "policy", "found": [("hate", 0.81)], "unknown": ["sexual"]})
 

@@ -6,6 +6,7 @@ use CalmLens\CalmLensObject;
 use CalmLens\Collection;
 use CalmLens\Model\Asset;
 use CalmLens\Model\AssetClassification;
+use CalmLens\Model\AutomatedModeration;
 use CalmLens\Model\CategoryResult;
 use CalmLens\Model\Event;
 use CalmLens\Model\Folder;
@@ -23,7 +24,7 @@ final class ObjectsTest extends TestCase
         'id' => 'asset-1', 'type' => 'image', 'futureField' => ['added' => true],
         'classification' => ['status' => 'completed', 'moderation' => ['decision' => 'allowed',
             'raw' => ['categories' => ['self-harm' => ['status' => 'not-evaluated', 'reason' => 'unavailable']], 'hashMatches' => []],
-            'categories' => []]],
+            'automated' => ['decision' => 'allowed', 'categories' => []]]],
         'metadata' => [['id' => 'campaign.id', 'value' => ['nested' => 'json']]],
     ];
 
@@ -38,6 +39,8 @@ final class ObjectsTest extends TestCase
         $category = $asset->classification->moderation->raw->categories['self-harm'];
         self::assertInstanceOf(CategoryResult::class, $category);
         self::assertSame(CategoryResult::REASON_UNAVAILABLE, $category->reason);
+        self::assertInstanceOf(AutomatedModeration::class, $asset->classification->moderation->automated);
+        self::assertSame(AutomatedModeration::DECISION_ALLOWED, $asset->classification->moderation->automated->decision);
         // Open JSON values stay as they were decoded.
         self::assertSame(['nested' => 'json'], $asset->metadata[0]->value);
         self::assertNull($asset->name);
@@ -57,8 +60,8 @@ final class ObjectsTest extends TestCase
 
     public function testJsonKeepsEmptyObjectsAndRecordsAsObjects(): void
     {
-        $asset = Asset::constructFrom(['id' => 'a', 'upload' => [], 'classification' => ['moderation' => ['categories' => []]]]);
-        self::assertSame('{"id":"a","upload":{},"classification":{"moderation":{"categories":{}}}}', json_encode($asset));
+        $asset = Asset::constructFrom(['id' => 'a', 'upload' => [], 'classification' => ['moderation' => ['automated' => ['categories' => []]]]]);
+        self::assertSame('{"id":"a","upload":{},"classification":{"moderation":{"automated":{"categories":{}}}}}', json_encode($asset));
     }
 
     public function testObjectsAreReadOnly(): void

@@ -1441,6 +1441,23 @@ export class MockCalmLensApi {
     decided.classification.moderation.pendingReview = null;
     this.pendingReviews.delete(asset.id);
     this.reportsBeforeDecision.delete(asset.id);
+    // Like the API, the reviewer's applied decision is the one in force: it names the categories
+    // the asset is flagged for, and the automated decision stays as it was.
+    const reviewed = {
+      decision,
+      categories: review?.categories ?? [],
+      note: review?.note ?? null,
+      at: now,
+      actor,
+      reviewId,
+      appealId: null,
+    };
+    decided.classification.moderation = {
+      ...decided.classification.moderation,
+      decidedBy: "reviewer",
+      flaggedCategories: [...reviewed.categories],
+      review: structuredClone(reviewed),
+    } as Asset["classification"]["moderation"];
     decided = this.appendHistory(decided, [
       {
         type: "decided",
@@ -1449,8 +1466,8 @@ export class MockCalmLensApi {
         decision,
         previousDecision,
         applied: true,
-        note: review?.note ?? null,
-        categories: review?.categories ?? [],
+        note: reviewed.note,
+        categories: [...reviewed.categories],
         reviewId,
         appealId: null,
       } as HistoryEntry,
@@ -3001,14 +3018,11 @@ export class MockCalmLensApi {
         moderation: {
           decision: null,
           history: [],
-          automatedStatus: null,
-          policy: null,
-          pendingReview: null,
-          source: null,
-          rule: null,
-          explanationComplete: null,
-          categories: null,
+          decidedBy: null,
           flaggedCategories: [],
+          automated: null,
+          review: null,
+          pendingReview: null,
           regions: [],
           raw: null,
           timeline: null,
@@ -3275,7 +3289,10 @@ export class MockCalmLensApi {
         ...asset.classification,
         moderation: {
           ...moderation,
-          ...(raised && { decision: "blocked", automatedStatus: "blocked", source: "hash-list" }),
+          ...(raised && {
+            decision: "blocked",
+            automated: { ...moderation.automated!, decision: "blocked", source: "hash-list" },
+          }),
           raw: { ...moderation.raw!, hashMatches: matches },
         },
       },
@@ -3544,7 +3561,7 @@ export class MockCalmLensApi {
       at: asset.classification.completedAt ?? this.now(),
       actor: { ...AUTOMATED_ACTOR, name: null },
       decision: status,
-      source: asset.classification.moderation.source ?? null,
+      source: asset.classification.moderation.automated?.source ?? null,
       categories: [...flaggedCategories],
     } as HistoryEntry);
     this.pushEvent({

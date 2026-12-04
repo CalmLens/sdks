@@ -353,30 +353,70 @@ type AssetModeration struct {
 	// asset and holds at most 500 entries; once full, reports and queue entries stop being added.
 	History  []AssetHistoryEntry `json:"history"`
 	Decision *ModerationDecision `json:"decision"`
-	// AutomatedStatus is the status automated moderation decided (ModerationDecisionAllowed,
-	// ModerationDecisionLimited, ModerationDecisionAgeRestricted, ModerationDecisionBlocked or
-	// ModerationDecisionPurged); a later applied review takes precedence in Decision. It, Source,
-	// Rule, ExplanationComplete, Categories and Raw are nil until moderation decides.
-	AutomatedStatus *ModerationDecision `json:"automatedStatus"`
-	// Policy is the policy that made the automated decision, as it was then; nil until
-	// moderation decides.
-	Policy *DecisionPolicy `json:"policy"`
+	// DecidedBy is who made the decision in force: ModerationDeciderAutomated or
+	// ModerationDeciderReviewer; nil while nothing has decided.
+	DecidedBy *ModerationDecider `json:"decidedBy"`
+	// FlaggedCategories are the categories the decision in force applies for: the reviewer's
+	// categories when a reviewer's decision is in force, otherwise Automated.FlaggedCategories.
+	FlaggedCategories []Category `json:"flaggedCategories"`
+	// Automated is what automated moderation decided; nil until it decides. A later applied
+	// review takes precedence in Decision.
+	Automated *AssetAutomatedModeration `json:"automated"`
+	// Review is the latest reviewer's decision that applied, copied from its history entry; nil
+	// until a reviewer's decision applies.
+	Review *AssetReviewDecision `json:"review"`
 	// PendingReview is the review the human review queue is waiting for, set with the automated
 	// decision that joined the queue; nil when no review is waiting.
 	PendingReview *AssetPendingReview `json:"pendingReview"`
-	// Source is what decided the asset, one of the DecisionSource constants.
-	Source *DecisionSource `json:"source"`
-	// Rule names the mandatory rule that decided the asset, when Source is
-	// DecisionSourceMandatoryRule.
-	Rule                *string                          `json:"rule"`
-	FlaggedCategories   []Category                       `json:"flaggedCategories"`
-	Regions             []RegionalDecision               `json:"regions"`
-	ExplanationComplete *bool                            `json:"explanationComplete"`
-	Categories          map[Category]CategoryPolicyScore `json:"categories"`
-	Raw                 *ModerationRaw                   `json:"raw"`
+	Regions       []RegionalDecision  `json:"regions"`
+	// Raw is nil until moderation decides.
+	Raw *ModerationRaw `json:"raw"`
 	// Timeline is the audio or video asset's findings timeline, listed by
 	// AssetsService.ListTimeline; nil for assets without one.
 	Timeline *ModerationTimeline `json:"timeline"`
+}
+
+// ModerationDecider is who made the decision in force, the value of AssetModeration.DecidedBy.
+type ModerationDecider string
+
+const (
+	ModerationDeciderAutomated ModerationDecider = "automated"
+	ModerationDeciderReviewer  ModerationDecider = "reviewer"
+)
+
+// AssetAutomatedModeration is what automated moderation decided for an asset.
+type AssetAutomatedModeration struct {
+	responseJSON
+	// Decision is the status automated moderation decided (ModerationDecisionAllowed,
+	// ModerationDecisionLimited, ModerationDecisionAgeRestricted, ModerationDecisionBlocked or
+	// ModerationDecisionPurged).
+	Decision ModerationDecision `json:"decision"`
+	// Source is what made the decision, one of the DecisionSource constants.
+	Source *DecisionSource `json:"source"`
+	// Policy is the policy that made the decision, as it was then.
+	Policy *DecisionPolicy `json:"policy"`
+	// Rule names the mandatory rule that decided the asset, when Source is
+	// DecisionSourceMandatoryRule.
+	Rule                *string                          `json:"rule"`
+	ExplanationComplete *bool                            `json:"explanationComplete"`
+	Categories          map[Category]CategoryPolicyScore `json:"categories"`
+	// FlaggedCategories are the categories the automated decision applies for.
+	FlaggedCategories []Category `json:"flaggedCategories"`
+}
+
+// AssetReviewDecision is a reviewer's decision that applied to an asset, as its history entry
+// records it.
+type AssetReviewDecision struct {
+	responseJSON
+	Decision   ModerationDecision `json:"decision"`
+	Categories []Category         `json:"categories"`
+	Note       *string            `json:"note"`
+	// At is when the reviewer decided, in unix milliseconds.
+	At       int64             `json:"at"`
+	Actor    AssetHistoryActor `json:"actor"`
+	ReviewID *string           `json:"reviewId"`
+	// AppealID is set when the decision settled an appeal.
+	AppealID *string `json:"appealId"`
 }
 
 // DecisionPolicy is the policy that made a decision: its ID, its revision then and, for a policy
@@ -791,7 +831,7 @@ type CategoryPolicySettingsSnapshot struct {
 // DecisionSource is what decided an asset's moderation status.
 type DecisionSource string
 
-// Values of AssetModeration.Source.
+// Values of AssetAutomatedModeration.Source.
 const (
 	DecisionSourcePolicy   DecisionSource = "policy"
 	DecisionSourceChildren DecisionSource = "children"

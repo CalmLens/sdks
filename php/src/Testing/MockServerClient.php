@@ -677,7 +677,7 @@ final class MockServerClient
         unset($this->pendingReviews[$assetId], $this->earlyReports[$assetId]);
         $now = ($this->now)();
         // A reviewer in the queue decides, settling the review waiting.
-        $asset = self::withHistory($asset, $this->decidedEntry($now, $outcome, $previous, true, null, [], $reviewId, self::REVIEWER_ACTOR));
+        $asset = self::withReview($asset, $this->decidedEntry($now, $outcome, $previous, true, null, [], $reviewId, self::REVIEWER_ACTOR));
         if ($removes) {
             $asset = self::withHistory($asset, self::historyEntry('content-removed', $now, self::REVIEWER_ACTOR) + ['reason' => 'policy']);
         }
@@ -724,6 +724,22 @@ final class MockServerClient
     }
 
     /**
+     * Records a reviewer's decision that applied, like the API (toPublicModeration in Asset.ts): it
+     * becomes the decision in force, so `review` copies its `decided` entry and `flaggedCategories`
+     * becomes its categories; `automated` keeps the automated decision.
+     */
+    private static function withReview(array $asset, array $decided): array
+    {
+        $asset = self::withHistory($asset, $decided);
+        $moderation = &$asset['classification']['moderation'];
+        $moderation['decidedBy'] = 'reviewer';
+        $moderation['review'] = array_intersect_key($decided, array_flip(['decision', 'categories', 'note', 'at', 'actor', 'reviewId', 'appealId']));
+        $moderation['flaggedCategories'] = $decided['categories'];
+        unset($moderation);
+        return $asset;
+    }
+
+    /**
      * A `decided` history entry: the API's handler decides as the mock API key, the test hook as a
      * reviewer in the queue.
      */
@@ -745,7 +761,8 @@ final class MockServerClient
             return $asset;
         }
         $asset = self::withHistory($asset, self::historyEntry('moderated', $asset['classification']['completedAt'], self::AUTOMATED_ACTOR)
-            + ['decision' => $moderation['decision'], 'source' => $moderation['source'] ?? null, 'categories' => $moderation['flaggedCategories']]);
+            + ['decision' => $moderation['decision'], 'source' => $moderation['automated']['source'] ?? null,
+                'categories' => $moderation['automated']['flaggedCategories'] ?? []]);
         $review = $this->pendingReviewOf($asset);
         if ($review !== null) {
             // An early report joins the queue now, as its reporter's; the decision's own review when it asked.
@@ -1602,9 +1619,8 @@ final class MockServerClient
             'classification' => ['status' => $final ? 'processing' : 'queued', 'failureReason' => null, 'updatedAt' => $now, 'completedAt' => null,
                 // The mock analyses nothing in sections, and never reads test inputs.
                 'progress' => null, 'testInput' => false,
-                'moderation' => ['decision' => null, 'history' => [], 'automatedStatus' => null, 'policy' => null,
-                    'pendingReview' => null, 'source' => null, 'rule' => null,
-                    'explanationComplete' => null, 'categories' => null, 'flaggedCategories' => [], 'regions' => [], 'raw' => null,
+                'moderation' => ['decision' => null, 'history' => [], 'decidedBy' => null, 'flaggedCategories' => [],
+                    'automated' => null, 'review' => null, 'pendingReview' => null, 'regions' => [], 'raw' => null,
                     'timeline' => null],
                 // Like the API, a feature's result is null until it has run.
                 'ocr' => null, 'linkDetection' => null, 'personDetection' => null, 'faceDetection' => null],
@@ -1898,8 +1914,10 @@ final class MockServerClient
             $blocks = array_filter($matches, fn (array $match): bool => $match['action'] === 'block') !== [];
             if ($blocks && in_array($moderation['decision'], ['allowed', 'limited', 'age-restricted'], true)) {
                 $moderation['decision'] = 'blocked';
-                $moderation['automatedStatus'] = 'blocked';
-                $moderation['source'] = 'hash-list';
+                if (isset($moderation['automated'])) {
+                    $moderation['automated']['decision'] = 'blocked';
+                    $moderation['automated']['source'] = 'hash-list';
+                }
             }
             $moderation['raw'] = ['hashMatches' => $matches] + ($moderation['raw'] ?? []);
         }
@@ -2141,7 +2159,7 @@ final class MockServerClient
         // Like the API: an app's own decision settles a review the asset is waiting for.
         $asset['classification']['moderation']['pendingReview'] = null;
         unset($this->pendingReviews[$asset['id']]);
-        $asset = self::withHistory($asset, $this->decidedEntry(($this->now)(), $decision, $status, true, $note, $categories, $waiting['id'] ?? null));
+        $asset = self::withReview($asset, $this->decidedEntry(($this->now)(), $decision, $status, true, $note, $categories, $waiting['id'] ?? null));
         $asset = $this->assets[$asset['id']] = $this->touch($asset);
         if ($decision === 'purged') {
             $asset = $this->requestedRemoval($asset, historyReason: 'policy');

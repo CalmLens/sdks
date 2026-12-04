@@ -76,9 +76,11 @@ def demo_report(category: str | None = None, score: float = 0.0) -> dict:
     categories = {name: {"status": "evaluated", "score": 0.02, "likelihood": "very-unlikely"} for name in CATEGORIES}
     if category:
         categories[category] = {"status": "evaluated", "score": score, "likelihood": "very-likely"}
-    return {"raw": {"categories": categories}, "categories": {}, "source": "policy",
-            "automatedStatus": "allowed", "flaggedCategories": [category] if category else [],
-            "regions": [], "explanationComplete": True}
+    flagged = [category] if category else []
+    return {"raw": {"categories": categories}, "decidedBy": "automated", "flaggedCategories": flagged, "review": None,
+            "automated": {"decision": "allowed", "categories": {}, "source": "policy", "policy": None, "rule": None,
+                          "explanationComplete": True, "flaggedCategories": list(flagged)},
+            "regions": []}
 
 
 def decide(asset: dict, status: str, report: dict):
@@ -86,7 +88,7 @@ def decide(asset: dict, status: str, report: dict):
     now = int(time.time() * 1000)
     asset["classification"]["status"] = "completed"
     asset["classification"]["moderation"].update(decision=status, **report)
-    asset["classification"]["moderation"]["automatedStatus"] = status
+    asset["classification"]["moderation"]["automated"]["decision"] = status
     asset["classification"]["completedAt"] = now
     if status == "purged":
         asset["content"].update(status="removed", removalReason="policy", updatedAt=now)
@@ -95,7 +97,10 @@ def decide(asset: dict, status: str, report: dict):
 def page_report() -> dict:
     """A website's own report when its parts decided it: its categories are not evaluated."""
     return {"raw": {"categories": {name: {"status": "not-evaluated", "reason": "unavailable"} for name in CATEGORIES}},
-            "categories": {}, "source": "children", "automatedStatus": "allowed", "flaggedCategories": [], "regions": [], "explanationComplete": True}
+            "decidedBy": "automated", "flaggedCategories": [], "review": None,
+            "automated": {"decision": "allowed", "categories": {}, "source": "children", "policy": None, "rule": None,
+                          "explanationComplete": True, "flaggedCategories": []},
+            "regions": []}
 
 
 class DemoModerator(Moderator):

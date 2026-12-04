@@ -749,7 +749,7 @@
             "$ref": "#/definitions/shared.4"
           },
           "content": {
-            "$ref": "#/definitions/shared.41"
+            "$ref": "#/definitions/shared.43"
           },
           "sequence": {
             "type": "integer"
@@ -943,7 +943,7 @@
             "$ref": "#/definitions/shared.4"
           },
           "content": {
-            "$ref": "#/definitions/shared.41"
+            "$ref": "#/definitions/shared.43"
           },
           "sequence": {
             "type": "integer"
@@ -1163,7 +1163,7 @@
                   "$ref": "#/definitions/shared.4"
                 },
                 "content": {
-                  "$ref": "#/definitions/shared.41"
+                  "$ref": "#/definitions/shared.43"
                 },
                 "sequence": {
                   "type": "integer"
@@ -1401,7 +1401,7 @@
                       "$ref": "#/definitions/shared.4"
                     },
                     "content": {
-                      "$ref": "#/definitions/shared.41"
+                      "$ref": "#/definitions/shared.43"
                     },
                     "sequence": {
                       "type": "integer"
@@ -1656,7 +1656,7 @@
             "$ref": "#/definitions/shared.4"
           },
           "content": {
-            "$ref": "#/definitions/shared.41"
+            "$ref": "#/definitions/shared.43"
           },
           "sequence": {
             "type": "integer"
@@ -1848,7 +1848,7 @@
             "$ref": "#/definitions/shared.4"
           },
           "content": {
-            "$ref": "#/definitions/shared.41"
+            "$ref": "#/definitions/shared.43"
           },
           "sequence": {
             "type": "integer"
@@ -2063,7 +2063,7 @@
                   "$ref": "#/definitions/shared.4"
                 },
                 "content": {
-                  "$ref": "#/definitions/shared.41"
+                  "$ref": "#/definitions/shared.43"
                 },
                 "sequence": {
                   "type": "integer"
@@ -2167,7 +2167,7 @@
                   "type": "number"
                 },
                 "categories": {
-                  "$ref": "#/definitions/shared.23"
+                  "$ref": "#/definitions/shared.25"
                 }
               },
               "required": [
@@ -2455,7 +2455,7 @@
             "$ref": "#/definitions/shared.4"
           },
           "content": {
-            "$ref": "#/definitions/shared.41"
+            "$ref": "#/definitions/shared.43"
           },
           "sequence": {
             "type": "integer"
@@ -2647,7 +2647,7 @@
             "$ref": "#/definitions/shared.4"
           },
           "content": {
-            "$ref": "#/definitions/shared.41"
+            "$ref": "#/definitions/shared.43"
           },
           "sequence": {
             "type": "integer"
@@ -2881,7 +2881,7 @@
             "$ref": "#/definitions/shared.4"
           },
           "content": {
-            "$ref": "#/definitions/shared.41"
+            "$ref": "#/definitions/shared.43"
           },
           "sequence": {
             "type": "integer"
@@ -3073,7 +3073,7 @@
             "$ref": "#/definitions/shared.4"
           },
           "content": {
-            "$ref": "#/definitions/shared.41"
+            "$ref": "#/definitions/shared.43"
           },
           "sequence": {
             "type": "integer"
@@ -3320,7 +3320,7 @@
             "$ref": "#/definitions/shared.4"
           },
           "content": {
-            "$ref": "#/definitions/shared.41"
+            "$ref": "#/definitions/shared.43"
           },
           "sequence": {
             "type": "integer"
@@ -3609,7 +3609,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.49"
+              "$ref": "#/definitions/shared.51"
             }
           },
           "nextCursor": {
@@ -3710,7 +3710,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.49"
+        "$ref": "#/definitions/shared.51"
       }
     },
     {
@@ -3740,7 +3740,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.49"
+        "$ref": "#/definitions/shared.51"
       }
     },
     {
@@ -3821,7 +3821,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.49"
+        "$ref": "#/definitions/shared.51"
       }
     },
     {
@@ -4000,7 +4000,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -4035,7 +4035,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -4157,7 +4157,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -4192,7 +4192,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -4215,7 +4215,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.52"
+                            "$ref": "#/definitions/shared.54"
                           },
                           {
                             "type": "object",
@@ -4369,7 +4369,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -4404,7 +4404,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -4598,7 +4598,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -4633,7 +4633,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -4656,7 +4656,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.52"
+                            "$ref": "#/definitions/shared.54"
                           },
                           {
                             "type": "object",
@@ -4682,7 +4682,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.53"
+                            "$ref": "#/definitions/shared.55"
                           },
                           {
                             "type": "object",
@@ -4728,7 +4728,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.54"
+                            "$ref": "#/definitions/shared.56"
                           },
                           {
                             "type": "object",
@@ -4827,7 +4827,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -4862,7 +4862,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -4885,7 +4885,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.52"
+                            "$ref": "#/definitions/shared.54"
                           },
                           {
                             "type": "object",
@@ -4911,7 +4911,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.53"
+                            "$ref": "#/definitions/shared.55"
                           },
                           {
                             "type": "object",
@@ -4957,7 +4957,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.54"
+                            "$ref": "#/definitions/shared.56"
                           },
                           {
                             "type": "object",
@@ -5056,7 +5056,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -5091,7 +5091,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -5114,7 +5114,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.52"
+                            "$ref": "#/definitions/shared.54"
                           },
                           {
                             "type": "object",
@@ -5140,7 +5140,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.53"
+                            "$ref": "#/definitions/shared.55"
                           },
                           {
                             "type": "object",
@@ -5186,7 +5186,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.54"
+                            "$ref": "#/definitions/shared.56"
                           },
                           {
                             "type": "object",
@@ -5285,7 +5285,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -5320,7 +5320,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -5343,7 +5343,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.52"
+                            "$ref": "#/definitions/shared.54"
                           },
                           {
                             "type": "object",
@@ -5369,7 +5369,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.53"
+                            "$ref": "#/definitions/shared.55"
                           },
                           {
                             "type": "object",
@@ -5415,7 +5415,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.54"
+                            "$ref": "#/definitions/shared.56"
                           },
                           {
                             "type": "object",
@@ -5514,7 +5514,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -5549,7 +5549,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -5572,7 +5572,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.52"
+                            "$ref": "#/definitions/shared.54"
                           },
                           {
                             "type": "object",
@@ -5598,7 +5598,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.53"
+                            "$ref": "#/definitions/shared.55"
                           },
                           {
                             "type": "object",
@@ -5644,7 +5644,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.54"
+                            "$ref": "#/definitions/shared.56"
                           },
                           {
                             "type": "object",
@@ -5743,7 +5743,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -5778,7 +5778,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -5965,7 +5965,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -6000,7 +6000,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -6139,7 +6139,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -6174,7 +6174,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -6273,7 +6273,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -6308,7 +6308,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -6427,7 +6427,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -6462,7 +6462,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -6581,7 +6581,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -6616,7 +6616,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -6715,7 +6715,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -6750,7 +6750,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -6974,7 +6974,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -7009,7 +7009,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -7174,7 +7174,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -7209,7 +7209,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -7322,7 +7322,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.53"
+                            "$ref": "#/definitions/shared.55"
                           },
                           {
                             "type": "object",
@@ -7444,7 +7444,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -7479,7 +7479,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.51"
+                            "$ref": "#/definitions/shared.53"
                           },
                           {
                             "type": "object",
@@ -7682,7 +7682,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -7850,7 +7850,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -8011,7 +8011,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -8179,7 +8179,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -8234,7 +8234,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.55"
+                            "$ref": "#/definitions/shared.57"
                           },
                           {
                             "type": "object",
@@ -8333,7 +8333,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -8388,7 +8388,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.55"
+                            "$ref": "#/definitions/shared.57"
                           },
                           {
                             "type": "object",
@@ -8487,7 +8487,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -8542,7 +8542,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.55"
+                            "$ref": "#/definitions/shared.57"
                           },
                           {
                             "type": "object",
@@ -8641,7 +8641,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -8724,7 +8724,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.55"
+                            "$ref": "#/definitions/shared.57"
                           },
                           {
                             "type": "object",
@@ -8823,7 +8823,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -8855,7 +8855,7 @@
                             "additionalProperties": false
                           },
                           {
-                            "$ref": "#/definitions/shared.55"
+                            "$ref": "#/definitions/shared.57"
                           },
                           {
                             "type": "object",
@@ -8954,7 +8954,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -9206,7 +9206,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -9407,7 +9407,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -9581,7 +9581,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -9755,7 +9755,7 @@
                     "resource": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/shared.50"
+                          "$ref": "#/definitions/shared.52"
                         },
                         {
                           "type": "null"
@@ -10015,7 +10015,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.56"
+              "$ref": "#/definitions/shared.58"
             }
           },
           "nextCursor": {
@@ -10063,7 +10063,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.56"
+        "$ref": "#/definitions/shared.58"
       }
     },
     {
@@ -10113,7 +10113,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.56"
+        "$ref": "#/definitions/shared.58"
       }
     },
     {
@@ -10168,7 +10168,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.56"
+        "$ref": "#/definitions/shared.58"
       }
     },
     {
@@ -10249,7 +10249,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.57"
+              "$ref": "#/definitions/shared.59"
             }
           },
           "nextCursor": {
@@ -10331,7 +10331,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.57"
+        "$ref": "#/definitions/shared.59"
       }
     },
     {
@@ -10404,7 +10404,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.58"
+              "$ref": "#/definitions/shared.60"
             }
           },
           "nextCursor": {
@@ -10452,7 +10452,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.58"
+        "$ref": "#/definitions/shared.60"
       }
     },
     {
@@ -10484,7 +10484,7 @@
           "settings": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.59"
+              "$ref": "#/definitions/shared.61"
             }
           },
           "presetId": {
@@ -10504,7 +10504,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.58"
+        "$ref": "#/definitions/shared.60"
       }
     },
     {
@@ -10558,7 +10558,7 @@
                         "sexual": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.63"
+                              "$ref": "#/definitions/shared.65"
                             },
                             {
                               "type": "null"
@@ -10568,7 +10568,7 @@
                         "violence": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.63"
+                              "$ref": "#/definitions/shared.65"
                             },
                             {
                               "type": "null"
@@ -10578,7 +10578,7 @@
                         "self-harm": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.63"
+                              "$ref": "#/definitions/shared.65"
                             },
                             {
                               "type": "null"
@@ -10588,7 +10588,7 @@
                         "harassment": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.63"
+                              "$ref": "#/definitions/shared.65"
                             },
                             {
                               "type": "null"
@@ -10598,7 +10598,7 @@
                         "hate": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.63"
+                              "$ref": "#/definitions/shared.65"
                             },
                             {
                               "type": "null"
@@ -10608,7 +10608,7 @@
                         "criminal-activity": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.63"
+                              "$ref": "#/definitions/shared.65"
                             },
                             {
                               "type": "null"
@@ -10618,7 +10618,7 @@
                         "personal-information": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.63"
+                              "$ref": "#/definitions/shared.65"
                             },
                             {
                               "type": "null"
@@ -10628,7 +10628,7 @@
                         "profanity": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.63"
+                              "$ref": "#/definitions/shared.65"
                             },
                             {
                               "type": "null"
@@ -10638,7 +10638,7 @@
                         "spam": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.63"
+                              "$ref": "#/definitions/shared.65"
                             },
                             {
                               "type": "null"
@@ -10665,7 +10665,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.58"
+        "$ref": "#/definitions/shared.60"
       }
     },
     {
@@ -10709,7 +10709,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.58"
+        "$ref": "#/definitions/shared.60"
       }
     },
     {
@@ -10753,7 +10753,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.58"
+        "$ref": "#/definitions/shared.60"
       }
     },
     {
@@ -10804,7 +10804,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.58"
+        "$ref": "#/definitions/shared.60"
       }
     },
     {
@@ -10853,7 +10853,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.58"
+        "$ref": "#/definitions/shared.60"
       }
     },
     {
@@ -10883,7 +10883,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.58"
+        "$ref": "#/definitions/shared.60"
       }
     },
     {
@@ -10928,7 +10928,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.64"
+              "$ref": "#/definitions/shared.66"
             }
           },
           "nextCursor": {
@@ -11042,7 +11042,7 @@
                   "processingOptions": {
                     "anyOf": [
                       {
-                        "$ref": "#/definitions/shared.65"
+                        "$ref": "#/definitions/shared.67"
                       },
                       {
                         "type": "null"
@@ -11096,7 +11096,7 @@
           "uploadPresets": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.64"
+              "$ref": "#/definitions/shared.66"
             }
           }
         },
@@ -11152,7 +11152,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.67"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -11268,7 +11268,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.67"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -11447,7 +11447,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.67"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -11468,7 +11468,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.70"
+        "$ref": "#/definitions/shared.72"
       }
     },
     {
@@ -11550,7 +11550,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.70"
+        "$ref": "#/definitions/shared.72"
       }
     },
     {
@@ -12529,7 +12529,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.13": {
+    "shared.14": {
       "type": "object",
       "properties": {
         "id": {
@@ -12551,7 +12551,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.12": {
+    "shared.13": {
       "type": "object",
       "properties": {
         "id": {
@@ -12563,7 +12563,7 @@
         "preset": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.13"
+              "$ref": "#/definitions/shared.14"
             },
             {
               "type": "null"
@@ -12575,45 +12575,6 @@
         "id",
         "revision",
         "preset"
-      ],
-      "additionalProperties": false
-    },
-    "shared.14": {
-      "type": "object",
-      "properties": {
-        "requestedAt": {
-          "type": "integer"
-        },
-        "reason": {
-          "type": "string",
-          "enum": [
-            "sampled",
-            "uncertain",
-            "reported"
-          ]
-        },
-        "uncertainCategories": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "enum": [
-              "sexual",
-              "violence",
-              "self-harm",
-              "harassment",
-              "hate",
-              "criminal-activity",
-              "personal-information",
-              "profanity",
-              "spam"
-            ]
-          }
-        }
-      },
-      "required": [
-        "requestedAt",
-        "reason",
-        "uncertainCategories"
       ],
       "additionalProperties": false
     },
@@ -13105,7 +13066,218 @@
         "$ref": "#/definitions/shared.16"
       }
     },
+    "shared.12": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "allowed",
+            "limited",
+            "age-restricted",
+            "blocked",
+            "purged"
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "policy",
+                "children",
+                "hash-list",
+                "mandatory-rule"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/shared.13"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "explanationComplete": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "categories": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/shared.15"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "flaggedCategories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "sexual",
+              "violence",
+              "self-harm",
+              "harassment",
+              "hate",
+              "criminal-activity",
+              "personal-information",
+              "profanity",
+              "spam"
+            ]
+          }
+        }
+      },
+      "required": [
+        "decision",
+        "source",
+        "policy",
+        "rule",
+        "explanationComplete",
+        "categories",
+        "flaggedCategories"
+      ],
+      "additionalProperties": false
+    },
     "shared.21": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "allowed",
+            "limited",
+            "age-restricted",
+            "blocked",
+            "purged"
+          ]
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "sexual",
+              "violence",
+              "self-harm",
+              "harassment",
+              "hate",
+              "criminal-activity",
+              "personal-information",
+              "profanity",
+              "spam"
+            ]
+          }
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "type": "integer"
+        },
+        "actor": {
+          "$ref": "#/definitions/shared.7"
+        },
+        "reviewId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "appealId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "decision",
+        "categories",
+        "note",
+        "at",
+        "actor",
+        "reviewId",
+        "appealId"
+      ],
+      "additionalProperties": false
+    },
+    "shared.22": {
+      "type": "object",
+      "properties": {
+        "requestedAt": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "sampled",
+            "uncertain",
+            "reported"
+          ]
+        },
+        "uncertainCategories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "sexual",
+              "violence",
+              "self-harm",
+              "harassment",
+              "hate",
+              "criminal-activity",
+              "personal-information",
+              "profanity",
+              "spam"
+            ]
+          }
+        }
+      },
+      "required": [
+        "requestedAt",
+        "reason",
+        "uncertainCategories"
+      ],
+      "additionalProperties": false
+    },
+    "shared.23": {
       "type": "object",
       "properties": {
         "region": {
@@ -13154,7 +13326,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.26": {
+    "shared.28": {
       "type": "object",
       "properties": {
         "status": {
@@ -13185,7 +13357,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.27": {
+    "shared.29": {
       "type": "object",
       "properties": {
         "status": {
@@ -13206,7 +13378,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.25": {
+    "shared.27": {
       "type": "object",
       "propertyNames": {
         "type": "string",
@@ -13359,15 +13531,15 @@
       "additionalProperties": {
         "oneOf": [
           {
-            "$ref": "#/definitions/shared.26"
+            "$ref": "#/definitions/shared.28"
           },
           {
-            "$ref": "#/definitions/shared.27"
+            "$ref": "#/definitions/shared.29"
           }
         ]
       }
     },
-    "shared.24": {
+    "shared.26": {
       "type": "object",
       "properties": {
         "status": {
@@ -13388,7 +13560,7 @@
           "type": "number"
         },
         "qualifiers": {
-          "$ref": "#/definitions/shared.25"
+          "$ref": "#/definitions/shared.27"
         }
       },
       "required": [
@@ -13398,7 +13570,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.28": {
+    "shared.30": {
       "type": "object",
       "properties": {
         "status": {
@@ -13419,7 +13591,7 @@
           "type": "number"
         },
         "qualifiers": {
-          "$ref": "#/definitions/shared.25"
+          "$ref": "#/definitions/shared.27"
         }
       },
       "required": [
@@ -13429,7 +13601,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.29": {
+    "shared.31": {
       "type": "object",
       "properties": {
         "status": {
@@ -13444,7 +13616,7 @@
           ]
         },
         "qualifiers": {
-          "$ref": "#/definitions/shared.25"
+          "$ref": "#/definitions/shared.27"
         }
       },
       "required": [
@@ -13453,123 +13625,123 @@
       ],
       "additionalProperties": false
     },
-    "shared.23": {
+    "shared.25": {
       "type": "object",
       "properties": {
         "sexual": {
           "oneOf": [
             {
-              "$ref": "#/definitions/shared.24"
+              "$ref": "#/definitions/shared.26"
             },
             {
-              "$ref": "#/definitions/shared.28"
+              "$ref": "#/definitions/shared.30"
             },
             {
-              "$ref": "#/definitions/shared.29"
+              "$ref": "#/definitions/shared.31"
             }
           ]
         },
         "violence": {
           "oneOf": [
             {
-              "$ref": "#/definitions/shared.24"
+              "$ref": "#/definitions/shared.26"
             },
             {
-              "$ref": "#/definitions/shared.28"
+              "$ref": "#/definitions/shared.30"
             },
             {
-              "$ref": "#/definitions/shared.29"
+              "$ref": "#/definitions/shared.31"
             }
           ]
         },
         "self-harm": {
           "oneOf": [
             {
-              "$ref": "#/definitions/shared.24"
+              "$ref": "#/definitions/shared.26"
             },
             {
-              "$ref": "#/definitions/shared.28"
+              "$ref": "#/definitions/shared.30"
             },
             {
-              "$ref": "#/definitions/shared.29"
+              "$ref": "#/definitions/shared.31"
             }
           ]
         },
         "harassment": {
           "oneOf": [
             {
-              "$ref": "#/definitions/shared.24"
+              "$ref": "#/definitions/shared.26"
             },
             {
-              "$ref": "#/definitions/shared.28"
+              "$ref": "#/definitions/shared.30"
             },
             {
-              "$ref": "#/definitions/shared.29"
+              "$ref": "#/definitions/shared.31"
             }
           ]
         },
         "hate": {
           "oneOf": [
             {
-              "$ref": "#/definitions/shared.24"
+              "$ref": "#/definitions/shared.26"
             },
             {
-              "$ref": "#/definitions/shared.28"
+              "$ref": "#/definitions/shared.30"
             },
             {
-              "$ref": "#/definitions/shared.29"
+              "$ref": "#/definitions/shared.31"
             }
           ]
         },
         "criminal-activity": {
           "oneOf": [
             {
-              "$ref": "#/definitions/shared.24"
+              "$ref": "#/definitions/shared.26"
             },
             {
-              "$ref": "#/definitions/shared.28"
+              "$ref": "#/definitions/shared.30"
             },
             {
-              "$ref": "#/definitions/shared.29"
+              "$ref": "#/definitions/shared.31"
             }
           ]
         },
         "personal-information": {
           "oneOf": [
             {
-              "$ref": "#/definitions/shared.24"
+              "$ref": "#/definitions/shared.26"
             },
             {
-              "$ref": "#/definitions/shared.28"
+              "$ref": "#/definitions/shared.30"
             },
             {
-              "$ref": "#/definitions/shared.29"
+              "$ref": "#/definitions/shared.31"
             }
           ]
         },
         "profanity": {
           "oneOf": [
             {
-              "$ref": "#/definitions/shared.24"
+              "$ref": "#/definitions/shared.26"
             },
             {
-              "$ref": "#/definitions/shared.28"
+              "$ref": "#/definitions/shared.30"
             },
             {
-              "$ref": "#/definitions/shared.29"
+              "$ref": "#/definitions/shared.31"
             }
           ]
         },
         "spam": {
           "oneOf": [
             {
-              "$ref": "#/definitions/shared.24"
+              "$ref": "#/definitions/shared.26"
             },
             {
-              "$ref": "#/definitions/shared.28"
+              "$ref": "#/definitions/shared.30"
             },
             {
-              "$ref": "#/definitions/shared.29"
+              "$ref": "#/definitions/shared.31"
             }
           ]
         }
@@ -13587,7 +13759,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.30": {
+    "shared.32": {
       "type": "object",
       "properties": {
         "source": {
@@ -13622,16 +13794,16 @@
       ],
       "additionalProperties": false
     },
-    "shared.22": {
+    "shared.24": {
       "type": "object",
       "properties": {
         "categories": {
-          "$ref": "#/definitions/shared.23"
+          "$ref": "#/definitions/shared.25"
         },
         "hashMatches": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.30"
+            "$ref": "#/definitions/shared.32"
           }
         }
       },
@@ -13683,83 +13855,14 @@
             ]
           }
         },
-        "automatedStatus": {
+        "decidedBy": {
           "anyOf": [
             {
               "type": "string",
               "enum": [
-                "allowed",
-                "limited",
-                "age-restricted",
-                "blocked",
-                "purged"
+                "automated",
+                "reviewer"
               ]
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "source": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "policy",
-                "children",
-                "hash-list",
-                "mandatory-rule"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "policy": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/shared.12"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "pendingReview": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/shared.14"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "rule": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "explanationComplete": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "categories": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/shared.15"
             },
             {
               "type": "null"
@@ -13783,16 +13886,46 @@
             ]
           }
         },
+        "automated": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/shared.12"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/shared.21"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pendingReview": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/shared.22"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "regions": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.21"
+            "$ref": "#/definitions/shared.23"
           }
         },
         "raw": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.22"
+              "$ref": "#/definitions/shared.24"
             },
             {
               "type": "null"
@@ -13822,21 +13955,18 @@
       "required": [
         "decision",
         "history",
-        "automatedStatus",
-        "source",
-        "policy",
-        "pendingReview",
-        "rule",
-        "explanationComplete",
-        "categories",
+        "decidedBy",
         "flaggedCategories",
+        "automated",
+        "review",
+        "pendingReview",
         "regions",
         "raw",
         "timeline"
       ],
       "additionalProperties": false
     },
-    "shared.33": {
+    "shared.35": {
       "type": "object",
       "properties": {
         "left": {
@@ -13860,11 +13990,11 @@
       ],
       "additionalProperties": false
     },
-    "shared.32": {
+    "shared.34": {
       "type": "object",
       "properties": {
         "box": {
-          "$ref": "#/definitions/shared.33"
+          "$ref": "#/definitions/shared.35"
         },
         "personalInformation": {
           "type": "boolean"
@@ -13876,7 +14006,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.31": {
+    "shared.33": {
       "type": "object",
       "properties": {
         "status": {
@@ -13886,7 +14016,7 @@
         "textRegions": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.32"
+            "$ref": "#/definitions/shared.34"
           }
         }
       },
@@ -13896,7 +14026,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.34": {
+    "shared.36": {
       "type": "object",
       "properties": {
         "status": {
@@ -13918,11 +14048,11 @@
       ],
       "additionalProperties": false
     },
-    "shared.36": {
+    "shared.38": {
       "type": "object",
       "properties": {
         "box": {
-          "$ref": "#/definitions/shared.33"
+          "$ref": "#/definitions/shared.35"
         },
         "confidence": {
           "type": "number"
@@ -13934,7 +14064,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.35": {
+    "shared.37": {
       "type": "object",
       "properties": {
         "status": {
@@ -13944,7 +14074,7 @@
         "people": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.36"
+            "$ref": "#/definitions/shared.38"
           }
         }
       },
@@ -13954,11 +14084,11 @@
       ],
       "additionalProperties": false
     },
-    "shared.38": {
+    "shared.40": {
       "type": "object",
       "properties": {
         "box": {
-          "$ref": "#/definitions/shared.33"
+          "$ref": "#/definitions/shared.35"
         },
         "confidence": {
           "type": "number"
@@ -13986,7 +14116,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.37": {
+    "shared.39": {
       "type": "object",
       "properties": {
         "status": {
@@ -13996,7 +14126,7 @@
         "faces": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.38"
+            "$ref": "#/definitions/shared.40"
           }
         }
       },
@@ -14006,14 +14136,14 @@
       ],
       "additionalProperties": false
     },
-    "shared.40": {
+    "shared.42": {
       "type": "object",
       "properties": {
         "value": {
           "type": "string"
         },
         "box": {
-          "$ref": "#/definitions/shared.33"
+          "$ref": "#/definitions/shared.35"
         }
       },
       "required": [
@@ -14022,7 +14152,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.39": {
+    "shared.41": {
       "type": "object",
       "properties": {
         "status": {
@@ -14032,7 +14162,7 @@
         "qrCodes": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.40"
+            "$ref": "#/definitions/shared.42"
           }
         },
         "links": {
@@ -14157,10 +14287,10 @@
             {
               "oneOf": [
                 {
-                  "$ref": "#/definitions/shared.31"
+                  "$ref": "#/definitions/shared.33"
                 },
                 {
-                  "$ref": "#/definitions/shared.34"
+                  "$ref": "#/definitions/shared.36"
                 }
               ]
             },
@@ -14174,10 +14304,10 @@
             {
               "oneOf": [
                 {
-                  "$ref": "#/definitions/shared.35"
+                  "$ref": "#/definitions/shared.37"
                 },
                 {
-                  "$ref": "#/definitions/shared.34"
+                  "$ref": "#/definitions/shared.36"
                 }
               ]
             },
@@ -14191,10 +14321,10 @@
             {
               "oneOf": [
                 {
-                  "$ref": "#/definitions/shared.37"
+                  "$ref": "#/definitions/shared.39"
                 },
                 {
-                  "$ref": "#/definitions/shared.34"
+                  "$ref": "#/definitions/shared.36"
                 }
               ]
             },
@@ -14208,10 +14338,10 @@
             {
               "oneOf": [
                 {
-                  "$ref": "#/definitions/shared.39"
+                  "$ref": "#/definitions/shared.41"
                 },
                 {
-                  "$ref": "#/definitions/shared.34"
+                  "$ref": "#/definitions/shared.36"
                 }
               ]
             },
@@ -14236,7 +14366,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.42": {
+    "shared.44": {
       "type": "object",
       "properties": {
         "placedAt": {
@@ -14265,7 +14395,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.43": {
+    "shared.45": {
       "type": "object",
       "properties": {
         "md5": {
@@ -14301,7 +14431,7 @@
       },
       "additionalProperties": false
     },
-    "shared.44": {
+    "shared.46": {
       "type": "object",
       "properties": {
         "capturedAt": {
@@ -14425,7 +14555,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.45": {
+    "shared.47": {
       "type": "object",
       "properties": {
         "kind": {
@@ -14475,7 +14605,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.47": {
+    "shared.49": {
       "type": "object",
       "properties": {
         "kind": {
@@ -14521,7 +14651,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.46": {
+    "shared.48": {
       "type": "object",
       "properties": {
         "status": {
@@ -14552,7 +14682,7 @@
         "renditions": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.47"
+            "$ref": "#/definitions/shared.49"
           }
         }
       },
@@ -14563,7 +14693,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.48": {
+    "shared.50": {
       "type": "object",
       "properties": {
         "width": {
@@ -14607,7 +14737,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.41": {
+    "shared.43": {
       "type": "object",
       "properties": {
         "status": {
@@ -14648,7 +14778,7 @@
         "safetyHold": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.42"
+              "$ref": "#/definitions/shared.44"
             },
             {
               "type": "null"
@@ -14680,7 +14810,7 @@
         "checksums": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.43"
+              "$ref": "#/definitions/shared.45"
             },
             {
               "type": "null"
@@ -14746,7 +14876,7 @@
         "metadata": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.44"
+              "$ref": "#/definitions/shared.46"
             },
             {
               "type": "null"
@@ -14801,7 +14931,7 @@
         "rendered": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.45"
+              "$ref": "#/definitions/shared.47"
             },
             {
               "type": "null"
@@ -14811,7 +14941,7 @@
         "hls": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.46"
+              "$ref": "#/definitions/shared.48"
             },
             {
               "type": "null"
@@ -14821,7 +14951,7 @@
         "preview": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.48"
+              "$ref": "#/definitions/shared.50"
             },
             {
               "type": "null"
@@ -14852,7 +14982,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.49": {
+    "shared.51": {
       "type": "object",
       "properties": {
         "id": {
@@ -14924,7 +15054,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.50": {
+    "shared.52": {
       "type": "object",
       "properties": {
         "kind": {
@@ -14949,7 +15079,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.51": {
+    "shared.53": {
       "type": "object",
       "properties": {
         "key": {
@@ -14985,7 +15115,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.52": {
+    "shared.54": {
       "type": "object",
       "properties": {
         "key": {
@@ -15019,7 +15149,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.53": {
+    "shared.55": {
       "type": "object",
       "properties": {
         "key": {
@@ -15053,7 +15183,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.54": {
+    "shared.56": {
       "type": "object",
       "properties": {
         "key": {
@@ -15080,7 +15210,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.55": {
+    "shared.57": {
       "type": "object",
       "properties": {
         "key": {
@@ -15108,7 +15238,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.56": {
+    "shared.58": {
       "type": "object",
       "properties": {
         "id": {
@@ -15149,7 +15279,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.57": {
+    "shared.59": {
       "type": "object",
       "properties": {
         "id": {
@@ -15204,7 +15334,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.61": {
+    "shared.63": {
       "type": "object",
       "properties": {
         "allowances": {
@@ -15237,35 +15367,35 @@
       ],
       "additionalProperties": false
     },
-    "shared.60": {
+    "shared.62": {
       "type": "object",
       "properties": {
         "sexual": {
-          "$ref": "#/definitions/shared.61"
+          "$ref": "#/definitions/shared.63"
         },
         "violence": {
-          "$ref": "#/definitions/shared.61"
+          "$ref": "#/definitions/shared.63"
         },
         "self-harm": {
-          "$ref": "#/definitions/shared.61"
+          "$ref": "#/definitions/shared.63"
         },
         "harassment": {
-          "$ref": "#/definitions/shared.61"
+          "$ref": "#/definitions/shared.63"
         },
         "hate": {
-          "$ref": "#/definitions/shared.61"
+          "$ref": "#/definitions/shared.63"
         },
         "criminal-activity": {
-          "$ref": "#/definitions/shared.61"
+          "$ref": "#/definitions/shared.63"
         },
         "personal-information": {
-          "$ref": "#/definitions/shared.61"
+          "$ref": "#/definitions/shared.63"
         },
         "profanity": {
-          "$ref": "#/definitions/shared.61"
+          "$ref": "#/definitions/shared.63"
         },
         "spam": {
-          "$ref": "#/definitions/shared.61"
+          "$ref": "#/definitions/shared.63"
         }
       },
       "required": [
@@ -15281,11 +15411,11 @@
       ],
       "additionalProperties": false
     },
-    "shared.59": {
+    "shared.61": {
       "type": "object",
       "properties": {
         "categorySettings": {
-          "$ref": "#/definitions/shared.60"
+          "$ref": "#/definitions/shared.62"
         }
       },
       "required": [
@@ -15293,7 +15423,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.62": {
+    "shared.64": {
       "type": "object",
       "properties": {
         "id": {
@@ -15328,7 +15458,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.58": {
+    "shared.60": {
       "type": "object",
       "properties": {
         "id": {
@@ -15341,7 +15471,7 @@
           "type": "string"
         },
         "settings": {
-          "$ref": "#/definitions/shared.59"
+          "$ref": "#/definitions/shared.61"
         },
         "revision": {
           "type": "integer"
@@ -15349,7 +15479,7 @@
         "preset": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.62"
+              "$ref": "#/definitions/shared.64"
             },
             {
               "type": "null"
@@ -15381,7 +15511,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.63": {
+    "shared.65": {
       "type": "object",
       "properties": {
         "allowances": {
@@ -15430,7 +15560,7 @@
       },
       "additionalProperties": false
     },
-    "shared.66": {
+    "shared.68": {
       "type": "object",
       "properties": {
         "ocr": {
@@ -15534,7 +15664,7 @@
       },
       "additionalProperties": false
     },
-    "shared.65": {
+    "shared.67": {
       "type": "object",
       "properties": {
         "retainContent": {
@@ -15552,7 +15682,7 @@
         "features": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.66"
+              "$ref": "#/definitions/shared.68"
             },
             {
               "type": "null"
@@ -15562,7 +15692,7 @@
       },
       "additionalProperties": false
     },
-    "shared.64": {
+    "shared.66": {
       "type": "object",
       "properties": {
         "id": {
@@ -15653,7 +15783,7 @@
         "processingOptions": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.65"
+              "$ref": "#/definitions/shared.67"
             },
             {
               "type": "null"
@@ -15707,7 +15837,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.69": {
+    "shared.71": {
       "type": "object",
       "properties": {
         "allowedSamplePercent": {
@@ -15731,7 +15861,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.68": {
+    "shared.70": {
       "type": "object",
       "properties": {
         "retainContent": {
@@ -15789,7 +15919,7 @@
           ]
         },
         "humanReview": {
-          "$ref": "#/definitions/shared.69"
+          "$ref": "#/definitions/shared.71"
         }
       },
       "required": [
@@ -15804,7 +15934,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.67": {
+    "shared.69": {
       "type": "object",
       "properties": {
         "projectId": {
@@ -15814,7 +15944,7 @@
           "type": "integer"
         },
         "settings": {
-          "$ref": "#/definitions/shared.68"
+          "$ref": "#/definitions/shared.70"
         }
       },
       "required": [
@@ -15824,7 +15954,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.71": {
+    "shared.73": {
       "type": "object",
       "properties": {
         "id": {
@@ -15871,7 +16001,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.70": {
+    "shared.72": {
       "type": "object",
       "properties": {
         "projectId": {
@@ -15883,7 +16013,7 @@
         "fields": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.71"
+            "$ref": "#/definitions/shared.73"
           }
         }
       },

@@ -502,7 +502,7 @@ string_enum! {
 }
 
 string_enum! {
-    /// A moderation policy category, the key of [`AssetModeration::categories`].
+    /// A moderation policy category, the key of [`AssetAutomatedModeration::categories`].
     ClassificationCategory {
         /// Private personal information (Preview).
         PersonalInformation = "personal-information",
@@ -3555,7 +3555,7 @@ pub struct AssetHistoryEntry {
     /// the decision, which is recorded without changing it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub applied: Option<bool>,
-    /// `moderated`: what decided it, as [`AssetModeration::source`].
+    /// `moderated`: what decided it, as [`AssetAutomatedModeration::source`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<ModerationSource>,
     /// `moderated`: the categories that decided it; `decided`: the categories the reviewer said
@@ -3638,6 +3638,87 @@ impl Serialize for AssetHistoryEntry {
         }
         map.end()
     }
+}
+
+string_enum! {
+    /// Who made an asset's decision in force, [`AssetModeration::decided_by`].
+    ModerationDecider {
+        /// Automated moderation.
+        Automated = "automated",
+        /// A reviewer, from the portal, the API or an appeal.
+        Reviewer = "reviewer",
+    }
+}
+
+/// What automated moderation decided for an asset, [`AssetModeration::automated`].
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AssetAutomatedModeration {
+    /// The status automated moderation decided. A reviewer's decision can change
+    /// [`AssetModeration::decision`] without changing this.
+    pub decision: AssetModerationDecision,
+    /// What determined the automated status.
+    #[serde(default)]
+    pub source: Option<ModerationSource>,
+    /// The policy that made the decision, as it was then.
+    #[serde(default)]
+    pub policy: Option<DecisionPolicy>,
+    /// The mandatory rule that determined the status, when `source` is `mandatory-rule`.
+    #[serde(default)]
+    pub rule: Option<String>,
+    /// Whether the saved decision has a complete explanation.
+    #[serde(default)]
+    pub explanation_complete: Option<bool>,
+    /// Policy-adjusted category results.
+    #[serde(default)]
+    pub categories: Option<HashMap<ClassificationCategory, CategoryPolicyScore>>,
+    /// The categories the automated decision applies for.
+    #[serde(default)]
+    pub flagged_categories: Vec<ClassificationCategory>,
+    /// Fields this SDK version does not know.
+    #[serde(
+        flatten,
+        deserialize_with = "extra_fields::<AssetAutomatedModeration, _>"
+    )]
+    pub extra: HashMap<String, Value>,
+}
+
+/// A reviewer's decision that applied to an asset, as its history entry records it,
+/// [`AssetModeration::review`].
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AssetReviewDecision {
+    /// The reviewer's decision.
+    pub decision: AssetModerationDecision,
+    /// The categories the reviewer said the asset breaks (empty when they picked none).
+    #[serde(default)]
+    pub categories: Vec<ClassificationCategory>,
+    /// The reviewer's note.
+    #[serde(default)]
+    pub note: Option<String>,
+    /// When the reviewer decided, in Unix milliseconds.
+    pub at: u64,
+    /// Who decided.
+    pub actor: AssetHistoryActor,
+    /// The queued review the decision settled, if any.
+    #[serde(default)]
+    pub review_id: Option<String>,
+    /// The appeal the decision resolved, if any.
+    #[serde(default)]
+    pub appeal_id: Option<String>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<AssetReviewDecision, _>")]
+    pub extra: HashMap<String, Value>,
 }
 
 /// The policy that made a decision: its ID, its revision then and the preset release it used.
@@ -3736,37 +3817,29 @@ pub struct AssetModeration {
     /// taking precedence.
     #[serde(default)]
     pub decision: Option<AssetModerationDecision>,
-    /// The status automated moderation decided; `None` before a decision. Reviewer decisions
-    /// can change `decision` without changing this, so the two differ when a reviewer overrode the
-    /// automated decision.
+    /// Who made the decision in force: `automated` moderation or a `reviewer`; `None` while
+    /// nothing has decided.
     #[serde(default)]
-    pub automated_status: Option<AssetModerationDecision>,
-    /// The policy that made the automated decision, as it was then; `None` until moderation
-    /// decides.
+    pub decided_by: Option<ModerationDecider>,
+    /// The categories the decision in force applies for: the reviewer's when a reviewer's
+    /// decision is in force, otherwise [`AssetAutomatedModeration::flagged_categories`].
     #[serde(default)]
-    pub policy: Option<DecisionPolicy>,
+    pub flagged_categories: Vec<ClassificationCategory>,
+    /// What automated moderation decided; `None` until it decides. A later applied review takes
+    /// precedence in `decision`.
+    #[serde(default)]
+    pub automated: Option<AssetAutomatedModeration>,
+    /// The latest reviewer's decision that applied, copied from its history entry; `None` until
+    /// a reviewer's decision applies.
+    #[serde(default)]
+    pub review: Option<AssetReviewDecision>,
     /// The review the human review queue is waiting for, set with the automated decision that
     /// joined the queue; `None` when no review is waiting.
     #[serde(default)]
     pub pending_review: Option<AssetPendingReview>,
-    /// What determined the automated status.
-    #[serde(default)]
-    pub source: Option<ModerationSource>,
-    /// Mandatory rule that determined the automated status.
-    #[serde(default)]
-    pub rule: Option<String>,
-    /// Categories acted on by automation.
-    #[serde(default)]
-    pub flagged_categories: Vec<ClassificationCategory>,
     /// Stricter regional outcomes.
     #[serde(default)]
     pub regions: Vec<RegionalDecision>,
-    /// Whether the saved decision has a complete explanation.
-    #[serde(default)]
-    pub explanation_complete: Option<bool>,
-    /// Policy-adjusted category results; `None` until moderation decides.
-    #[serde(default)]
-    pub categories: Option<HashMap<ClassificationCategory, CategoryPolicyScore>>,
     /// Detection findings before policy evaluation.
     #[serde(default)]
     pub raw: Option<ModerationRaw>,

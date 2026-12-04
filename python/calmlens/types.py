@@ -37,7 +37,7 @@ __all__ = [
     "AssetContentRemovalReason", "AssetContentStatus", "Actor", "ActorType", "AssetHistoryActor", "AssetHistoryEntry",
     "AssetHistoryModerated", "AssetHistoryReviewRequested", "AssetHistoryReported", "AssetHistoryDecided",
     "AssetHistoryContentRemoved", "UsedModerationContext",
-    "AssetModeration", "AssetPendingReview", "AssetReviewRequest", "HumanReviewReason", "DecisionPolicy", "DecisionPolicyPreset", "ModerationRaw", "AssetModerationDecision",
+    "AssetModeration", "AssetAutomatedModeration", "AssetReviewDecision", "AssetPendingReview", "AssetReviewRequest", "HumanReviewReason", "DecisionPolicy", "DecisionPolicyPreset", "ModerationRaw", "AssetModerationDecision",
     "AssetModerationStatus", "AssetPage", "AssetTimelinePage", "AssetTimelineSegment", "AssetClassification", "ClassificationProgress",
     "AssetUpload", "AssetClassificationStatus", "AssetSearchMatch", "AssetSearchMatchField", "AssetSearchResponse", "AssetType",
     "BinaryData", "BoundingBox", "CategoryResult", "CdnResource", "CdnTransform", "Checksums",
@@ -144,7 +144,7 @@ AssetSearchMatchField = Union[Literal["name", "id", "externalId", "tags", "type"
 KnownPolicyPresetId = Literal["general-community", "children-platform", "education-support", "wholesome-community"]
 #: A built-in policy preset. New presets may be added.
 PolicyPresetId = Union[KnownPolicyPresetId, str]
-#: What decided an automated moderation status (``classification.moderation.source``). New
+#: What decided an automated moderation status (``classification.moderation.automated.source``). New
 #: sources may be added.
 ModerationSource = Union[Literal["policy", "hash-list", "mandatory-rule", "children"], str]
 #: State of the project's semantic search index. New values may be added.
@@ -776,7 +776,7 @@ class AssetHistoryModerated(CalmLensObject):
     at: int
     actor: AssetHistoryActor
     decision: AssetModerationDecision
-    #: What decided it, as ``classification.moderation.source``.
+    #: What decided it, as ``classification.moderation.automated.source``.
     source: Optional[ModerationSource]
     #: The categories that decided it, as ``flagged_categories``.
     categories: List[ClassificationCategory]
@@ -904,29 +904,60 @@ class AssetReviewRequest(CalmLensObject):
     created_at: int
 
 
+class AssetAutomatedModeration(CalmLensObject):
+    """The decision automated moderation made, as ``classification.moderation.automated``."""
+    #: The status automated moderation decided. A reviewer can change the asset's ``decision``
+    #: without changing this, so the two differ when a reviewer overrode it.
+    decision: AssetModerationDecision
+    #: What decided it, such as ``policy`` or ``hash-list``.
+    source: Optional[ModerationSource]
+    #: The policy that made it, as it was then.
+    policy: Optional[DecisionPolicy]
+    #: The mandatory rule that decided, when ``source`` is ``mandatory-rule``; otherwise ``None``.
+    rule: Optional[str]
+    #: Whether every question a complete explanation needs was answered.
+    explanation_complete: Optional[bool]
+    #: The policy's score and action for each category.
+    categories: Optional[Dict[ClassificationCategory, CategoryPolicyScore]]
+    #: The categories the automated decision acted on.
+    flagged_categories: List[ClassificationCategory]
+
+
+class AssetReviewDecision(CalmLensObject):
+    """The latest reviewer's decision applied to the asset, from the portal, the API or an appeal:
+    the latest applied ``decided`` entry of ``history``."""
+    decision: AssetModerationDecision
+    #: The categories the reviewer said the asset breaks; empty when they picked none.
+    categories: List[ClassificationCategory]
+    note: Optional[str]
+    #: When it was decided, in Unix milliseconds.
+    at: int
+    actor: AssetHistoryActor
+    #: The queued review it settled, or ``None``.
+    review_id: Optional[str]
+    #: The appeal it resolved, or ``None``.
+    appeal_id: Optional[str]
+
+
 class AssetModeration(CalmLensObject):
+    decision: Optional[AssetModerationDecision]
     #: What happened to the asset's moderation, oldest first: the automated decision, each time it
     #: joined the human review queue, every report, every reviewer's decision and its content being
     #: deleted. The latest applied decision is the one in force. Kept as long as the asset is.
     history: List[AssetHistoryEntry]
-    decision: Optional[AssetModerationDecision]
-    #: The status automated moderation decided; ``None`` before a decision. Manual reviews can
-    #: change ``decision`` without changing this, so the two differ when a reviewer overrode it.
-    automated_status: Optional[AssetModerationDecision]
-    #: The policy that made the automated decision, as it was then; ``None`` before a decision.
-    policy: Optional[DecisionPolicy]
+    #: Who made the decision in force: ``automated`` moderation or a ``reviewer``; ``None`` before
+    #: a decision.
+    decided_by: Optional[Literal["automated", "reviewer"]]
+    #: Why the decision in force applies: the reviewer's categories when a reviewer decided,
+    #: otherwise the automated decision's.
+    flagged_categories: List[ClassificationCategory]
+    #: The automated decision; ``None`` before automated moderation decides.
+    automated: Optional[AssetAutomatedModeration]
+    #: The latest reviewer's decision applied to the asset; ``None`` when none applied.
+    review: Optional[AssetReviewDecision]
     #: The review the human review queue is waiting for, set with the automated decision that
     #: joined the queue; ``None`` when no review is waiting. Hold content until it is ``None``.
     pending_review: Optional[AssetPendingReview]
-    #: What decided ``automatedStatus``, such as ``policy`` or ``hash-list``; ``None`` before a decision.
-    source: Optional[ModerationSource]
-    #: The mandatory rule that decided, when ``source`` is ``mandatory-rule``; otherwise ``None``.
-    rule: Optional[str]
-    #: Whether every question a complete explanation needs was answered; ``None`` before a decision.
-    explanation_complete: Optional[bool]
-    #: The policy's score and action for each category; ``None`` before a decision.
-    categories: Optional[Dict[ClassificationCategory, CategoryPolicyScore]]
-    flagged_categories: List[ClassificationCategory]
     regions: List[RegionalDecision]
     #: The scores behind the decision; ``None`` before a decision.
     raw: Optional[ModerationRaw]

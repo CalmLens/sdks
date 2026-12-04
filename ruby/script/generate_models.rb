@@ -41,7 +41,7 @@ module CalmLens
       'AssetTimelinePage.items' => 'MediaSegment',
       'Asset.classification' => 'Classification',
       'Classification.moderation' => 'Moderation',
-      'Moderation.categories' => 'CategoryPolicyScore',
+      'Moderation::Automated.categories' => 'CategoryPolicyScore',
       'CategoryPolicyScore.settings' => 'CategoryPolicySettings',
       'CategoryPolicySettings.allowances' => 'PolicyRule',
       'Policy.settings' => 'PolicySettings',

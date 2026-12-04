@@ -143,7 +143,7 @@ class MockDecision:
         """Record findings in ``category`` with its ``score`` (0 to 1) and, optionally, its
         qualifiers: scores by name, such as ``{"violence-threat": 0.9}``, or a list of names, such
         as ``["violence-threat"]``, each scored 1. The policy acts on a category at 0.5 and above,
-        so ``flaggedCategories`` lists it there unless the status is ``allowed``."""
+        so ``automated.flaggedCategories`` lists it there unless the status is ``allowed``."""
         self._check_finding(category)
         if not _is_score(score):
             raise _invalid(f"{category}'s score must be from 0 to 1")
@@ -258,10 +258,11 @@ class MockDecision:
             raise _invalid(f"{category} is already in this decision")
 
     def report(self, requested_at: int = 0) -> dict[str, Any] | None:
-        """The report a decided asset gets, as the API sends it: every category (unflagged ones
-        evaluated with score 0), the policy's actions, the automated status and
-        ``flaggedCategories``. ``requested_at`` is when a pending review joined the queue. ``None``
-        for ``pending`` and ``failed``."""
+        """The moderation fields a decided asset gets, as the API sends them: the ``automated``
+        decision with every category (unflagged ones evaluated with score 0), the policy's actions
+        and its ``flaggedCategories``, which the decision in force repeats, decided by
+        ``automated``. ``requested_at`` is when a pending review joined the queue. ``None`` for
+        ``pending`` and ``failed``."""
         status = self.status
         if status in ("pending", "failed"):
             return None
@@ -281,22 +282,23 @@ class MockDecision:
                 categories[category]["qualifiers"] = {
                     qualifier: {"status": "evaluated", "someScore": some, "likelihood": _score_to_likelihood(some)}
                     for qualifier, some in qualifiers}
+        flagged = [category for category, value in evaluated if action(value) != "allow"]
         return {"raw": {"categories": categories, "hashMatches": []},
-            "categories": {category: {
+            "decidedBy": "automated", "flaggedCategories": list(flagged), "review": None,
+            "automated": {"decision": status, "categories": {category: {
                 "score": value, "action": action(value),
                 "source": {"kind": "default" if value >= 0.5 else "below-threshold"},
                 # The mock keeps no policies: the category's setting is the decision's own action.
                 "settings": {"action": _STATUS_ACTION[status], "allowances": [], "restrictions": []},
             } for category, value in evaluated},
-            # The mock keeps no policies, so no policy is named.
-            "explanationComplete": True, "policy": None, "source": "policy", "rule": None,
+                # The mock keeps no policies, so no policy is named.
+                "explanationComplete": True, "policy": None, "source": "policy", "rule": None,
+                "flaggedCategories": flagged},
             "pendingReview": None if self._pending_review is None else {
                 "requestedAt": requested_at, "reason": self._pending_review[0],
                 "uncertainCategories": list(self._pending_review[1])},
-            "automatedStatus": status,
             # The mock analyses no audio or video, so a decision has no findings timeline.
-            "regions": copy.deepcopy(self._regions), "timeline": None,
-            "flaggedCategories": [category for category, value in evaluated if action(value) != "allow"]}
+            "regions": copy.deepcopy(self._regions), "timeline": None}
 
 
 
@@ -1658,8 +1660,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _record_decision(self, record: dict[str, Any], decision: str, note: str | None, by_api_key: bool,
                          categories: list[str] | None = None) -> None:
-        """Apply a reviewer's decision like ``decideAssetManually`` in the API: the status and a
-        ``decided`` history entry, then (for ``purged``) the content removal, its history entry and
+        """Apply a reviewer's decision like ``decideAssetManually`` in the API: the status, a
+        ``decided`` history entry and the ``review`` that repeats it, then (for ``purged``) the content removal, its history entry and
         its event, then ``asset.<decision>``. A decision through the API is the API key's and
         settles a waiting review, sending ``asset.review-completed``; the test hook's is a
         reviewer's."""
@@ -1679,10 +1681,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._early_reviews.pop(record["id"], None)
         if not by_api_key:
             self._pending_reviews.pop(record["id"], None)
-        self._append_history(record, {
-            "type": "decided", "at": now, "actor": dict(history_actor), "decision": decision,
-            "previousDecision": previous, "applied": True, "note": note, "categories": categories,
-            "reviewId": waiting["id"] if waiting else None, "appealId": None})
+        entry = {"type": "decided", "at": now, "actor": dict(history_actor), "decision": decision,
+                 "previousDecision": previous, "applied": True, "note": note, "categories": categories,
+                 "reviewId": waiting["id"] if waiting else None, "appealId": None}
+        self._append_history(record, entry)
+        # Like the API: the applied decision is the reviewer's, and its categories say why it applies.
+        moderation.update(decidedBy="reviewer", flaggedCategories=list(categories), review={
+            "decision": decision, "categories": list(categories), "note": note, "at": now,
+            "actor": dict(history_actor), "reviewId": entry["reviewId"], "appealId": None})
         if decision == "purged":
             self._append_history(record, {"type": "content-removed", "at": now, "actor": dict(history_actor),
                                           "reason": "policy"})
@@ -2363,9 +2369,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                # The mock never reads test inputs.
                                "completedAt": None, "progress": None, "testInput": False,
                                # Like the API, every moderation field is null until moderation decides.
-                               "moderation": {"decision": None, "history": [], "automatedStatus": None,
-                                              "policy": None, "pendingReview": None, "source": None, "rule": None, "explanationComplete": None,
-                                              "categories": None, "flaggedCategories": [], "regions": [],
+                               "moderation": {"decision": None, "history": [], "decidedBy": None,
+                                              "flaggedCategories": [], "automated": None, "review": None,
+                                              "pendingReview": None, "regions": [],
                                               "raw": None, "timeline": None},
                                # A feature's result is null until it has run.
                                "ocr": None, "personDetection": None, "faceDetection": None,
@@ -2597,7 +2603,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         moderation["raw"] = {**(moderation.get("raw") or {}), "hashMatches": matches}
         if any(match["action"] == "block" for match in matches) \
                 and moderation["decision"] in ("allowed", "limited", "age-restricted"):
-            moderation.update(decision="blocked", automatedStatus="blocked", source="hash-list")
+            moderation["decision"] = "blocked"
+            if moderation.get("automated") is not None:
+                moderation["automated"].update(decision="blocked", source="hash-list")
 
     def _moderate_stored(self, asset: dict[str, Any], trigger: MockModerationTrigger,
                          decision: MockDecision | None = None) -> None:
@@ -2629,7 +2637,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._queue_early_review(asset)
             return
         report = decision.report() or {}
-        flagged = list(report["flaggedCategories"]) if report else []
+        flagged = list(report["automated"]["flaggedCategories"]) if report else []
         # A hash list match can block what the decision allowed.
         status = asset["classification"]["moderation"].get("decision") or status
         self.enqueue_event("asset.classified", asset_id=asset["id"], actor=_AUTOMATED_ACTOR, facts=([
@@ -2722,8 +2730,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         history = [entry for entry in asset["classification"]["moderation"]["history"]
                    if entry["type"] != "moderated"]
         entries = [{"type": "moderated", "at": now, "actor": dict(_AUTOMATED_HISTORY_ACTOR),
-                    "decision": report["automatedStatus"], "source": report.get("source"),
-                    "categories": list(report.get("flaggedCategories") or [])}]
+                    "decision": report["automated"]["decision"], "source": report["automated"]["source"],
+                    "categories": list(report["automated"]["flaggedCategories"])}]
         pending = report.get("pendingReview")
         # A review reported before the decision is the asset's one review (see _queue_early_review).
         if pending and asset["id"] not in self._early_reviews:

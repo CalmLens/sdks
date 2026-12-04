@@ -1,7 +1,7 @@
 package com.calmlens.models;
 
 /**
- * What decided an asset's automated moderation ({@code moderation.source}). A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
+ * What decided an asset's automated moderation ({@code moderation.automated.source}). A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
  * CalmLensObject#getRawJsonObject()} still has it.
  */
 public enum ModerationSource implements ApiEnum {

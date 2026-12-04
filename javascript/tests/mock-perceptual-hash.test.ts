@@ -41,7 +41,10 @@ test("a copy declared a few bits from a listed hash is a near match, blocked by 
   const copy = await upload(mock);
   expect(copy.content.perceptualHash).toBe(flip(hash, 12));
   expect(copy.classification.moderation.decision).toBe("blocked");
-  expect(copy.classification.moderation.source).toBe("hash-list");
+  expect(copy.classification.moderation.automated).toMatchObject({
+    decision: "blocked",
+    source: "hash-list",
+  });
   expect(copy.classification.moderation.raw?.hashMatches).toEqual([
     {
       source: "hash-list",

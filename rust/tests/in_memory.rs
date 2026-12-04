@@ -1333,7 +1333,7 @@ async fn a_declared_perceptual_hash_makes_a_copy_a_near_match_of_a_listed_image(
     assert_eq!(copy.content.perceptual_hash, Some(flip(&listed, 12)));
     assert_eq!(moderation.decision, Some(AssetModerationDecision::Blocked));
     assert_eq!(
-        serde_json::to_value(&moderation.source).unwrap(),
+        serde_json::to_value(&moderation.automated.as_ref().unwrap().source).unwrap(),
         json!("hash-list")
     );
     assert_eq!(

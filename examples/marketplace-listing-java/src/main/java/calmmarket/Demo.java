@@ -210,9 +210,10 @@ final class Demo implements Calmmarket.Backend {
     }
     // The simulated policy acts on every overridden category, as a real report's policy decision names them.
     List<String> flagged = overrides.keySet().stream().sorted().toList();
-    return Map.of("raw", Map.of("categories", categories, "hashMatches", List.of()), "categories", Map.of(),
-        "source", "policy", "automatedStatus", flagged.isEmpty() ? "allowed" : "blocked",
-        "flaggedCategories", flagged, "explanationComplete", true);
+    Map<String, Object> automated = Map.of("decision", flagged.isEmpty() ? "allowed" : "blocked", "source", "policy",
+        "categories", Map.of(), "flaggedCategories", flagged, "explanationComplete", true);
+    return Map.of("raw", Map.of("categories", categories, "hashMatches", List.of()), "decidedBy", "automated",
+        "automated", automated, "flaggedCategories", flagged);
   }
 
   private static Map<String, Object> evaluated(double score) {

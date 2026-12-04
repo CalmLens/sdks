@@ -141,7 +141,7 @@ module Calmthread
     HELD_STATUSES.include?(status) ? :held : :failed
   end
 
-  # The categories the policy flagged, from the moderation report's policy decision.
+  # The categories behind the decision in force: the policy's, or the reviewer's once one decided.
   def self.flagged_categories(asset)
     categories = section(section(asset, 'classification'), 'moderation')['flaggedCategories']
     Array(categories).grep(String).map { |category| category[0, 40] }

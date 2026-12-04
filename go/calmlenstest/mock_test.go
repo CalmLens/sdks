@@ -1377,7 +1377,7 @@ func TestMockSetPerceptualHashMakesANearMatchOfAListedImage(t *testing.T) {
 	copy := upload("resized.png", "resized")
 	moderation := copy.Classification.Moderation
 	match := moderation.Raw.HashMatches
-	if *copy.Content.PerceptualHash != flip(listed, 12) || *moderation.Decision != calmlens.ModerationDecisionBlocked || string(*moderation.Source) != "hash-list" ||
+	if *copy.Content.PerceptualHash != flip(listed, 12) || *moderation.Decision != calmlens.ModerationDecisionBlocked || string(*moderation.Automated.Source) != "hash-list" || moderation.Automated.Decision != calmlens.ModerationDecisionBlocked ||
 		len(match) != 1 || match[0].HashListID != list.ID || match[0].HashListEntryID != entry.ID || match[0].Distance != 12 || match[0].Action != calmlens.HashListActionBlock {
 		t.Fatalf("near copy: hash %s, decision %v, matches %+v", *copy.Content.PerceptualHash, *moderation.Decision, match)
 	}

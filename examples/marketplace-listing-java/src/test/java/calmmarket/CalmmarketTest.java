@@ -312,8 +312,8 @@ class CalmmarketTest {
   @Test
   void flaggedCategoriesComeFromThePolicyDecision() {
     Map<String, Object> flagged = new LinkedHashMap<>(report(Map.of("criminal-activity", evaluated(0.95), "profanity", evaluated(0.4))));
-    flagged.put("source", "policy");
-    flagged.put("automatedStatus", "blocked");
+    flagged.put("decidedBy", "automated");
+    flagged.put("automated", Map.of("decision", "blocked", "source", "policy", "flaggedCategories", List.of("criminal-activity")));
     flagged.put("flaggedCategories", List.of("criminal-activity"));
     assertEquals(List.of("criminal-activity"), Calmmarket.flaggedCategories(moderation(flagged)));
     assertEquals(List.of(), Calmmarket.flaggedCategories(moderation(report(Map.of("violence", evaluated(0.9))))), "no policy decision, no flagged categories");

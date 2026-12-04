@@ -408,13 +408,17 @@ func (d *Decision) report(requestedAt int64) calmlens.JSON {
 		review = calmlens.JSON{"requestedAt": requestedAt, "reason": d.review.reason, "uncertainCategories": uncertain}
 	}
 	return calmlens.JSON{
-		"pendingReview":       review,
-		"raw":                 calmlens.JSON{"categories": categories, "hashMatches": []any{}},
-		"categories":          policyCategories,
-		"explanationComplete": true,
-		// The mock keeps no policies, so no policy is named.
-		"policy": nil,
-		"source": "policy", "rule": nil, "automatedStatus": d.status, "regions": d.regionsJSON(), "flaggedCategories": flagged,
+		"pendingReview": review,
+		"raw":           calmlens.JSON{"categories": categories, "hashMatches": []any{}},
+		"decidedBy":     string(calmlens.ModerationDeciderAutomated), "review": nil,
+		"flaggedCategories": flagged,
+		"automated": calmlens.JSON{
+			"decision": d.status, "source": "policy", "rule": nil, "explanationComplete": true,
+			// The mock keeps no policies, so no policy is named.
+			"policy":     nil,
+			"categories": policyCategories, "flaggedCategories": slices.Clone(flagged),
+		},
+		"regions": d.regionsJSON(),
 	}
 }
 

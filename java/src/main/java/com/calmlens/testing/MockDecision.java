@@ -458,10 +458,20 @@ public final class MockDecision {
       policyCategories.add(category, policyCategory);
       if (!action(score).equals("allow")) flagged.add(category);
     }
+    JsonObject automated = new JsonObject();
+    automated.addProperty("decision", status.value());
+    automated.addProperty("source", "policy");
+    // The mock keeps no policies, so no policy is named.
+    automated.add("policy", JsonNull.INSTANCE);
+    automated.add("rule", JsonNull.INSTANCE);
+    automated.addProperty("explanationComplete", true);
+    automated.add("categories", policyCategories);
+    automated.add("flaggedCategories", flagged);
     JsonObject report = new JsonObject();
-    report.addProperty("source", "policy");
-    report.add("rule", JsonNull.INSTANCE);
-    report.addProperty("automatedStatus", status.value());
+    report.addProperty("decidedBy", "automated");
+    report.add("flaggedCategories", flagged.deepCopy());
+    report.add("automated", automated);
+    report.add("review", JsonNull.INSTANCE);
     JsonArray regional = new JsonArray();
     for (RegionalOutcome outcome : regions) {
       JsonObject entry = new JsonObject();
@@ -474,11 +484,6 @@ public final class MockDecision {
     report.add("regions", regional);
     // The mock analyses no audio or video, so a decision has no findings timeline.
     report.add("timeline", JsonNull.INSTANCE);
-    report.add("flaggedCategories", flagged);
-    report.add("categories", policyCategories);
-    report.addProperty("explanationComplete", true);
-    // The mock keeps no policies, so no policy is named.
-    report.add("policy", JsonNull.INSTANCE);
     JsonObject pendingReview = null;
     if (pendingReviewReason != null) {
       pendingReview = new JsonObject();

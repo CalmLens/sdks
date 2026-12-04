@@ -21,12 +21,14 @@ failure = asset.classification.failure_reason
 history = asset.classification.moderation.history.map do |entry|
   [entry.type, entry.at, entry.actor.type, entry.actor.name, entry.decision, entry.applied, entry.note]
 end
-automated = asset.classification.moderation.automated_status
+automated = asset.classification.moderation.automated&.decision
+decided_by = asset.classification.moderation.decided_by
+reviewer_note = asset.classification.moderation.review&.note
 regional = asset.classification.moderation.regions.map { |region| [region.region, region.status] }
 removal = asset.content.removal_reason
 format = asset.content.format
 camera = asset.content.metadata&.camera_model
-sexual = asset.classification.moderation.categories&.fetch('sexual', nil)
+sexual = asset.classification.moderation.automated&.categories&.fetch('sexual', nil)
 score = sexual&.score
 faces = asset.classification.face_detection&.faces || []
 ages = faces.map { |face| face.age_range&.low }
@@ -224,6 +226,6 @@ painted = CalmLens::TestInputs.paint_image('violence', test_input_key).png
 
 [decision, request_id, processing, failure, history, removal, format, camera, score, ages, matched_decision, raw, names, more,
  children, matched, expires, available, lens_width, url, renditions, embed, hls, bytes, webhook_status, webhook_test, earlier,
- author, completed, answered, fetched, signed_code, scored, phrase, painted, automated, regional, batched,
+ author, completed, answered, fetched, signed_code, scored, phrase, painted, automated, decided_by, reviewer_note, regional, batched,
  webhook_actor, segments, lens_names, mode, token, flagged, webhook_facts, sampled_percent, custom_call, from_env, queued_review,
  mock_key_id]

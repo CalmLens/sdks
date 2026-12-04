@@ -135,14 +135,24 @@ export type AssetClassification = Omit<
 /** An asset's moderation state. */
 export type AssetModeration = Omit<
   SharedAssetModeration,
-  "decision" | "source" | "linkSafety" | "history"
+  "decision" | "linkSafety" | "history" | "automated" | "review"
 > & {
   decision: AssetModerationDecision | null;
-  /** What made the decision. */
-  source: Exclude<SharedAssetModeration["source"], "link-safety">;
   /** What happened to the asset's moderation, oldest first. */
   history: AssetHistoryEntry[];
+  /** Automated moderation's decision; `null` until automated moderation decides. */
+  automated: AssetAutomatedModeration | null;
+  /** The latest reviewer decision that applied; `null` until one applies. */
+  review: AssetReviewDecision | null;
 };
+type SharedAssetAutomatedModeration = NonNullable<SharedAssetModeration["automated"]>;
+/** Automated moderation's decision (`classification.moderation.automated`). */
+export type AssetAutomatedModeration = Omit<SharedAssetAutomatedModeration, "source"> & {
+  /** What made the automated decision. */
+  source: Exclude<SharedAssetAutomatedModeration["source"], "link-safety">;
+};
+/** A reviewer's decision that applied (`classification.moderation.review`). */
+export type AssetReviewDecision = NonNullable<SharedAssetModeration["review"]>;
 type SharedAssetHistoryEntry = SharedAssetModeration["history"][number];
 /**
  * One entry of an asset's history (`classification.moderation.history`), oldest first: the
@@ -153,8 +163,8 @@ type SharedAssetHistoryEntry = SharedAssetModeration["history"][number];
 export type AssetHistoryEntry =
   | Exclude<SharedAssetHistoryEntry, { type: "moderated" }>
   | (Omit<Extract<SharedAssetHistoryEntry, { type: "moderated" }>, "source"> & {
-      /** What decided it, as `classification.moderation.source`. */
-      source: Exclude<SharedAssetModeration["source"], "link-safety">;
+      /** What decided it, as `classification.moderation.automated.source`. */
+      source: AssetAutomatedModeration["source"];
     });
 /** Whether CalmLens holds an asset's content, and what is known about it. */
 export type AssetContent = Omit<SharedAssetContent, "status" | "removalReason"> & {

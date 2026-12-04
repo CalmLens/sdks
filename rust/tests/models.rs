@@ -46,7 +46,7 @@ fn an_hls_stream_decodes_into_typed_renditions() {
 
 #[test]
 fn asset_nested_fields_decode_into_typed_models() {
-    let wire = json!({"id":"asset-1","type":"image","content":{"status":"removed","removalReason":"parent-removed","updatedAt":6,"format":"image/png","extension":"png","sizeInBytes":42,"checksums":{"sha256":"abc","md5":null},"width":10,"height":20,"durationSeconds":null,"pageCount":null,"perceptualHash":"ph","perceptualHashQuality":87,"metadata":{"capturedAt":"2026-05-01T12:30:00","cameraMake":"Canon","cameraModel":null,"lensModel":null,"software":null,"creator":null,"copyright":null,"digitalSourceType":null,"containsLocation":true,"location":null},"rendered":{"kind":"image","format":"image/webp","width":10,"height":20},"preview":{"width":10,"height":20,"thumbhash":"th","averageColor":"#000"},"safetyHold":{"placedAt":1,"reason":"suspected-illegal-content","disposedAt":null},"extractedText":{"type":"document","id":"doc-1"}},"upload":{"status":"completed","updatedAt":5,"partsReceived":3},"classification":{"status":"completed","updatedAt":5,"moderation":{"history":[{"type":"moderated","at":5,"actor":{"type":"automated","id":null,"name":null},"decision":"limited","source":"policy","categories":["sexual"]},{"type":"reported","at":6,"actor":{"type":"api-key","id":"key-1","name":"Server"},"reviewId":"review-1","note":"spam bot","reporterId":"user-9"},{"type":"decided","at":7,"actor":{"type":"user","id":"user-1","name":"Ana"},"decision":"age-restricted","previousDecision":"limited","applied":true,"note":"confirmed","categories":["sexual"],"reviewId":"review-1","appealId":null}],"decision":"age-restricted","automatedStatus":"limited","flaggedCategories":[],"regions":[{"region":"DE","status":"blocked","rule":"de-jmstv","category":"sexual"}],"timeline":{"segmentCount":3},"raw":{"categories":{"sexual":{"status":"evaluated","likelihood":"likely","score":0.9,"qualifiers":{"sexual-nudity":{"status":"evaluated","score":0.8,"likelihood":"possible"},"sexual-fictional":{"status":"not-evaluated","reason":"unavailable"}}},"violence":{"status":"not-evaluated","reason":"not-supported"}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":4,"action":"block"}]}},"completedAt":8,"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-edited","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.5,"top":0.5,"width":0.1,"height":0.1},"personalInformation":true}]}}});
+    let wire = json!({"id":"asset-1","type":"image","content":{"status":"removed","removalReason":"parent-removed","updatedAt":6,"format":"image/png","extension":"png","sizeInBytes":42,"checksums":{"sha256":"abc","md5":null},"width":10,"height":20,"durationSeconds":null,"pageCount":null,"perceptualHash":"ph","perceptualHashQuality":87,"metadata":{"capturedAt":"2026-05-01T12:30:00","cameraMake":"Canon","cameraModel":null,"lensModel":null,"software":null,"creator":null,"copyright":null,"digitalSourceType":null,"containsLocation":true,"location":null},"rendered":{"kind":"image","format":"image/webp","width":10,"height":20},"preview":{"width":10,"height":20,"thumbhash":"th","averageColor":"#000"},"safetyHold":{"placedAt":1,"reason":"suspected-illegal-content","disposedAt":null},"extractedText":{"type":"document","id":"doc-1"}},"upload":{"status":"completed","updatedAt":5,"partsReceived":3},"classification":{"status":"completed","updatedAt":5,"moderation":{"history":[{"type":"moderated","at":5,"actor":{"type":"automated","id":null,"name":null},"decision":"limited","source":"policy","categories":["sexual"]},{"type":"reported","at":6,"actor":{"type":"api-key","id":"key-1","name":"Server"},"reviewId":"review-1","note":"spam bot","reporterId":"user-9"},{"type":"decided","at":7,"actor":{"type":"user","id":"user-1","name":"Ana"},"decision":"age-restricted","previousDecision":"limited","applied":true,"note":"confirmed","categories":["sexual"],"reviewId":"review-1","appealId":null}],"decision":"age-restricted","decidedBy":"reviewer","flaggedCategories":["sexual"],"automated":{"decision":"limited","source":"policy","policy":null,"rule":null,"explanationComplete":true,"categories":null,"flaggedCategories":[]},"review":{"decision":"age-restricted","categories":["sexual"],"note":"confirmed","at":7,"actor":{"type":"user","id":"user-1","name":"Ana"},"reviewId":"review-1","appealId":null},"regions":[{"region":"DE","status":"blocked","rule":"de-jmstv","category":"sexual"}],"timeline":{"segmentCount":3},"raw":{"categories":{"sexual":{"status":"evaluated","likelihood":"likely","score":0.9,"qualifiers":{"sexual-nudity":{"status":"evaluated","score":0.8,"likelihood":"possible"},"sexual-fictional":{"status":"not-evaluated","reason":"unavailable"}}},"violence":{"status":"not-evaluated","reason":"not-supported"}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":4,"action":"block"}]}},"completedAt":8,"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-edited","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.5,"top":0.5,"width":0.1,"height":0.1},"personalInformation":true}]}}});
     let asset: Asset = serde_json::from_value(complete::<Asset>(wire)).unwrap();
 
     assert_eq!(asset.asset_type, AssetType::Image);
@@ -128,9 +128,44 @@ fn asset_nested_fields_decode_into_typed_models() {
         ),
         (&ActorType::User, Some("user-1"), Some("Ana"), None)
     );
+    assert_eq!(moderation.decided_by, Some(ModerationDecider::Reviewer));
     assert_eq!(
-        moderation.automated_status,
-        Some(AssetModerationDecision::Limited)
+        moderation.flagged_categories,
+        vec![ClassificationCategory::Sexual]
+    );
+    let automated = moderation.automated.as_ref().unwrap();
+    assert_eq!(
+        (
+            &automated.decision,
+            &automated.source,
+            automated.flagged_categories.len()
+        ),
+        (
+            &AssetModerationDecision::Limited,
+            &Some(ModerationSource::Policy),
+            0
+        )
+    );
+    let review = moderation.review.as_ref().unwrap();
+    assert_eq!(
+        (
+            &review.decision,
+            &review.categories,
+            review.note.as_deref(),
+            review.at,
+            review.actor.id.as_deref(),
+            review.review_id.as_deref(),
+            review.appeal_id.as_deref()
+        ),
+        (
+            &AssetModerationDecision::AgeRestricted,
+            &vec![ClassificationCategory::Sexual],
+            Some("confirmed"),
+            7,
+            Some("user-1"),
+            Some("review-1"),
+            None
+        )
     );
     let region = &moderation.regions[0];
     assert_eq!(
@@ -556,7 +591,7 @@ fn newer_event_types_decode_to_their_own_variants() {
 
 #[test]
 fn report_policy_snapshot_decodes_into_typed_models() {
-    let policy: AssetModeration = serde_json::from_str(r#"{"categories":{"violence":{"score":0.9,"action":"block","source":{"kind":"allowance","indexes":[0,1]},"settings":{"action":"block","allowances":[],"restrictions":[{"name":"snapshot-rule","when":["violence-graphic","violence-injury"],"unless":["violence-documentary"],"action":"block"}]}}},"explanationComplete":true,"source":"hash-list","flaggedCategories":["violence"],"automatedStatus":"purged"}"#).unwrap();
+    let policy: AssetAutomatedModeration = serde_json::from_str(r#"{"categories":{"violence":{"score":0.9,"action":"block","source":{"kind":"allowance","indexes":[0,1]},"settings":{"action":"block","allowances":[],"restrictions":[{"name":"snapshot-rule","when":["violence-graphic","violence-injury"],"unless":["violence-documentary"],"action":"block"}]}}},"explanationComplete":true,"source":"hash-list","flaggedCategories":["violence"],"decision":"purged"}"#).unwrap();
     let category = &policy.categories.as_ref().unwrap()[&ClassificationCategory::Violence];
     let settings = category.settings.as_ref().unwrap();
     assert_eq!(settings.action, "block");
@@ -574,10 +609,7 @@ fn report_policy_snapshot_decodes_into_typed_models() {
     );
     let decision = &policy;
     assert_eq!(decision.source, Some(ModerationSource::HashList));
-    assert_eq!(
-        decision.automated_status,
-        Some(AssetModerationDecision::Purged)
-    );
+    assert_eq!(decision.decision, AssetModerationDecision::Purged);
     assert_eq!(
         decision.flagged_categories,
         vec![ClassificationCategory::Violence]

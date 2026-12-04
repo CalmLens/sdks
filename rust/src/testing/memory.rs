@@ -1170,9 +1170,12 @@ fn apply_outcome(
         "completedAt".into(),
         if decided { now.into() } else { Value::Null },
     );
-    let moderation = classification.entry("moderation").or_insert_with(
-        || json!({"history": [], "flaggedCategories": [], "regions": [], "timeline": null}),
-    );
+    let moderation = classification.entry("moderation").or_insert_with(|| {
+        json!({
+            "history": [], "decidedBy": null, "flaggedCategories": [], "automated": null,
+            "review": null, "regions": [], "timeline": null,
+        })
+    });
     moderation["decision"] = if decided { outcome.into() } else { Value::Null };
     let upload = section(asset, "upload");
     upload.insert("status".into(), "completed".into());
@@ -1297,6 +1300,15 @@ impl Backend {
         // Like the API: the human review queue's decision settles its review, and so does the
         // app's own decision through the API. A purge's content removal follows the decision.
         asset["classification"]["moderation"]["pendingReview"] = Value::Null;
+        // Like the API: the latest applied reviewer's decision is the one in force, copied into
+        // `review`, and its categories are why it applies.
+        let moderation = &mut asset["classification"]["moderation"];
+        moderation["decidedBy"] = "reviewer".into();
+        moderation["flaggedCategories"] = json!(categories);
+        moderation["review"] = json!({
+            "decision": decision, "categories": categories, "note": note, "at": now,
+            "actor": history_actor(actor.clone()), "reviewId": review_id, "appealId": null,
+        });
         let mut entries = vec![json!({
             "type": "decided", "at": now, "actor": history_actor(actor.clone()),
             "decision": decision, "previousDecision": previous, "applied": true, "note": note,
@@ -2201,7 +2213,8 @@ impl Backend {
         let moderation = &asset["classification"]["moderation"];
         let entry = json!({
             "type": "moderated", "at": now, "actor": history_actor(automated_actor()),
-            "decision": moderation["decision"], "source": moderation["source"],
+            "decision": moderation["automated"]["decision"],
+            "source": moderation["automated"]["source"],
             "categories": decision.flagged_categories(),
         });
         // Reports made before the decision stay ahead of it.
@@ -2508,8 +2521,8 @@ impl Backend {
             );
         if raised {
             moderation["decision"] = "blocked".into();
-            moderation["automatedStatus"] = "blocked".into();
-            moderation["source"] = "hash-list".into();
+            moderation["automated"]["decision"] = "blocked".into();
+            moderation["automated"]["source"] = "hash-list".into();
         }
         if !moderation["raw"].is_object() {
             moderation["raw"] = json!({});
@@ -3357,10 +3370,9 @@ impl Backend {
                 // The mock never reads test inputs.
                 "testInput": false,
                 "moderation": {
-                    "decision": null, "history": [], "automatedStatus": null,
-                    "source": null, "rule": null, "explanationComplete": null,
-                    "categories": null, "flaggedCategories": [], "regions": [], "raw": null,
-                    "timeline": null,
+                    "decision": null, "history": [], "decidedBy": null,
+                    "flaggedCategories": [], "automated": null, "review": null, "regions": [],
+                    "raw": null, "timeline": null,
                 },
                 // Like the API, a feature's result is `null` until it has run.
                 "ocr": null, "personDetection": null, "faceDetection": null,

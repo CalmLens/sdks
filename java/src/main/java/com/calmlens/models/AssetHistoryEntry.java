@@ -46,7 +46,7 @@ public final class AssetHistoryEntry extends CalmLensObject {
   /** @return {@code decided}: the decision the reviewer judged, the asset's decision just before; null for an undecided asset; empty for other types */
   public Optional<AssetModerationDecision> getPreviousDecision() { return Optional.ofNullable(previousDecision); }
 
-  /** @return {@code moderated}: what decided it, as {@code classification.moderation.source}; empty for other types */
+  /** @return {@code moderated}: what decided it, as {@code classification.moderation.automated.source}; empty for other types */
   public Optional<ModerationSource> getSource() { return Optional.ofNullable(source); }
 
   /** @return {@code moderated}: the categories that decided it, as {@code flaggedCategories}; {@code decided}: the categories the reviewer said the asset breaks, when they picked any; empty for other types */

@@ -672,11 +672,24 @@ func (m *MockServerClient) recordDecided(a calmlens.JSON, actor calmlens.Actor, 
 	if review != nil {
 		reviewID = review["id"]
 	}
-	m.appendHistory(a, calmlens.JSON{
+	entry := calmlens.JSON{
 		"type": string(calmlens.AssetHistoryDecided), "at": m.options.Now(), "actor": historyActor(actor),
 		"decision": decision, "previousDecision": previous, "applied": applied, "note": note,
 		"categories": categories, "reviewId": reviewID, "appealId": nil,
-	})
+	}
+	m.appendHistory(a, entry)
+	if !applied {
+		return
+	}
+	// Like the API: the latest applied reviewer's decision is the one in force, copied into review,
+	// and its categories are why it applies.
+	moderation := section(section(a, "classification"), "moderation")
+	moderation["decidedBy"] = string(calmlens.ModerationDeciderReviewer)
+	moderation["flaggedCategories"] = categories
+	moderation["review"] = calmlens.JSON{
+		"decision": decision, "categories": categories, "note": note, "at": entry["at"],
+		"actor": entry["actor"], "reviewId": reviewID, "appealId": nil,
+	}
 }
 
 // recordReviewCompleted records asset.review-completed for a settled review, like the API.
@@ -736,21 +749,21 @@ func historyActor(actor calmlens.Actor) calmlens.JSON {
 // or for an asset seeded without the mock deciding it, when its processing completed.
 func (m *MockServerClient) moderatedEntry(a calmlens.JSON) calmlens.JSON {
 	classification := section(a, "classification")
-	moderation := section(classification, "moderation")
-	if moderation["automatedStatus"] == nil || classification["completedAt"] == nil {
+	automated, _ := section(classification, "moderation")["automated"].(map[string]any)
+	if automated == nil || classification["completedAt"] == nil {
 		return nil
 	}
 	at := classification["completedAt"]
 	if decided, ok := m.moderatedAt[text(a["id"])]; ok {
 		at = decided
 	}
-	categories := moderation["flaggedCategories"]
+	categories := automated["flaggedCategories"]
 	if categories == nil {
 		categories = []any{}
 	}
 	return calmlens.JSON{
 		"type": string(calmlens.AssetHistoryModerated), "at": at, "actor": historyActor(automatedActor),
-		"decision": moderation["automatedStatus"], "source": moderation["source"], "categories": categories,
+		"decision": automated["decision"], "source": automated["source"], "categories": categories,
 	}
 }
 
@@ -2349,8 +2362,8 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	classification := calmlens.JSON{"status": string(calmlens.ClassificationStatusProcessing), "failureReason": nil, "updatedAt": now, "completedAt": nil, "progress": nil,
 		"testInput": false, "moderation": calmlens.JSON{"decision": nil, "history": []any{},
 			// Like the API, moderation's findings are null until moderation decides.
-			"automatedStatus": nil, "policy": nil, "pendingReview": nil, "source": nil, "rule": nil, "explanationComplete": nil, "categories": nil, "raw": nil,
-			"flaggedCategories": []any{}, "regions": []any{}, "timeline": nil},
+			"decidedBy": nil, "flaggedCategories": []any{}, "automated": nil, "review": nil, "pendingReview": nil, "raw": nil,
+			"regions": []any{}, "timeline": nil},
 		// Like the API, a feature's result is null until it has run.
 		"ocr": nil, "linkDetection": nil}
 	if open {
@@ -2714,7 +2727,12 @@ func (m *MockServerClient) matchHashLists(a calmlens.JSON, image []byte) {
 	switch moderation["decision"] {
 	case OutcomeAllowed, OutcomeLimited, OutcomeAgeRestricted:
 		if blocked {
-			moderation["decision"], moderation["automatedStatus"], moderation["source"] = OutcomeBlocked, OutcomeBlocked, "hash-list"
+			automated := calmlens.JSON{}
+			for key, value := range asJSON(moderation["automated"]) {
+				automated[key] = value
+			}
+			automated["decision"], automated["source"] = OutcomeBlocked, "hash-list"
+			moderation["decision"], moderation["automated"] = OutcomeBlocked, automated
 		}
 	}
 }

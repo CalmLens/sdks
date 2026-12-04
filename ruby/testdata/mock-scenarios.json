@@ -339,7 +339,10 @@
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "blocked",
-              "classification.moderation.categories": {
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.flaggedCategories": [],
+              "classification.moderation.automated.decision": "blocked",
+              "classification.moderation.automated.categories": {
                 "sexual": {
                   "score": 0,
                   "action": "allow",
@@ -449,6 +452,10 @@
                   }
                 }
               },
+              "classification.moderation.automated.flaggedCategories": [],
+              "classification.moderation.automated.source": "policy",
+              "classification.moderation.automated.explanationComplete": true,
+              "classification.moderation.review": null,
               "classification.moderation.raw": {
                 "categories": {
                   "sexual": {
@@ -499,11 +506,7 @@
                 },
                 "hashMatches": []
               },
-              "classification.moderation.automatedStatus": "blocked",
-              "classification.moderation.flaggedCategories": [],
-              "classification.moderation.regions": [],
-              "classification.moderation.source": "policy",
-              "classification.moderation.explanationComplete": true
+              "classification.moderation.regions": []
             }
           }
         },
@@ -517,7 +520,10 @@
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "blocked",
-              "classification.moderation.categories": {
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.flaggedCategories": [],
+              "classification.moderation.automated.decision": "blocked",
+              "classification.moderation.automated.categories": {
                 "sexual": {
                   "score": 0,
                   "action": "allow",
@@ -627,6 +633,10 @@
                   }
                 }
               },
+              "classification.moderation.automated.flaggedCategories": [],
+              "classification.moderation.automated.source": "policy",
+              "classification.moderation.automated.explanationComplete": true,
+              "classification.moderation.review": null,
               "classification.moderation.raw": {
                 "categories": {
                   "sexual": {
@@ -677,11 +687,7 @@
                 },
                 "hashMatches": []
               },
-              "classification.moderation.automatedStatus": "blocked",
-              "classification.moderation.flaggedCategories": [],
-              "classification.moderation.regions": [],
-              "classification.moderation.source": "policy",
-              "classification.moderation.explanationComplete": true
+              "classification.moderation.regions": []
             }
           }
         },
@@ -699,7 +705,10 @@
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "allowed",
-              "classification.moderation.categories": {
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.flaggedCategories": [],
+              "classification.moderation.automated.decision": "allowed",
+              "classification.moderation.automated.categories": {
                 "sexual": {
                   "score": 0,
                   "action": "allow",
@@ -809,6 +818,10 @@
                   }
                 }
               },
+              "classification.moderation.automated.flaggedCategories": [],
+              "classification.moderation.automated.source": "policy",
+              "classification.moderation.automated.explanationComplete": true,
+              "classification.moderation.review": null,
               "classification.moderation.raw": {
                 "categories": {
                   "sexual": {
@@ -859,11 +872,7 @@
                 },
                 "hashMatches": []
               },
-              "classification.moderation.automatedStatus": "allowed",
-              "classification.moderation.flaggedCategories": [],
-              "classification.moderation.regions": [],
-              "classification.moderation.source": "policy",
-              "classification.moderation.explanationComplete": true
+              "classification.moderation.regions": []
             }
           }
         }
@@ -921,7 +930,12 @@
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "blocked",
-              "classification.moderation.categories": {
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.flaggedCategories": [
+                "violence"
+              ],
+              "classification.moderation.automated.decision": "blocked",
+              "classification.moderation.automated.categories": {
                 "violence": {
                   "score": 0.92,
                   "action": "block",
@@ -1019,6 +1033,12 @@
                   }
                 }
               },
+              "classification.moderation.automated.flaggedCategories": [
+                "violence"
+              ],
+              "classification.moderation.automated.source": "policy",
+              "classification.moderation.automated.explanationComplete": true,
+              "classification.moderation.review": null,
               "classification.moderation.raw": {
                 "categories": {
                   "sexual": {
@@ -1075,13 +1095,7 @@
                 },
                 "hashMatches": []
               },
-              "classification.moderation.automatedStatus": "blocked",
-              "classification.moderation.flaggedCategories": [
-                "violence"
-              ],
-              "classification.moderation.regions": [],
-              "classification.moderation.source": "policy",
-              "classification.moderation.explanationComplete": true
+              "classification.moderation.regions": []
             }
           }
         },
@@ -1099,7 +1113,12 @@
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "limited",
-              "classification.moderation.categories": {
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.flaggedCategories": [
+                "profanity"
+              ],
+              "classification.moderation.automated.decision": "limited",
+              "classification.moderation.automated.categories": {
                 "sexual": {
                   "score": 0,
                   "action": "allow",
@@ -1209,6 +1228,12 @@
                   }
                 }
               },
+              "classification.moderation.automated.flaggedCategories": [
+                "profanity"
+              ],
+              "classification.moderation.automated.source": "policy",
+              "classification.moderation.automated.explanationComplete": true,
+              "classification.moderation.review": null,
               "classification.moderation.raw": {
                 "categories": {
                   "sexual": {
@@ -1259,13 +1284,7 @@
                 },
                 "hashMatches": []
               },
-              "classification.moderation.automatedStatus": "limited",
-              "classification.moderation.flaggedCategories": [
-                "profanity"
-              ],
-              "classification.moderation.regions": [],
-              "classification.moderation.source": "policy",
-              "classification.moderation.explanationComplete": true
+              "classification.moderation.regions": []
             }
           }
         },
@@ -1624,7 +1643,10 @@
               "$ref": "reported.id"
             },
             "decision": "blocked",
-            "note": "Spam"
+            "note": "Spam",
+            "categories": [
+              "spam"
+            ]
           },
           "save": "decided",
           "expect": {
@@ -1634,6 +1656,24 @@
                 "$ref": "reported.id"
               },
               "classification.moderation.decision": "blocked",
+              "classification.moderation.decidedBy": "reviewer",
+              "classification.moderation.flaggedCategories": [
+                "spam"
+              ],
+              "classification.moderation.automated.decision": "allowed",
+              "classification.moderation.automated.flaggedCategories": [],
+              "classification.moderation.review.decision": "blocked",
+              "classification.moderation.review.categories": [
+                "spam"
+              ],
+              "classification.moderation.review.note": "Spam",
+              "classification.moderation.review.actor": {
+                "type": "api-key",
+                "id": "key_mock0000000000000000",
+                "name": null
+              },
+              "classification.moderation.review.reviewId": null,
+              "classification.moderation.review.appealId": null,
               "classification.moderation.history.length": 2,
               "classification.moderation.history.0.type": "moderated",
               "classification.moderation.history.0.decision": "allowed",
@@ -2860,7 +2900,10 @@
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "allowed",
-              "classification.moderation.categories": {
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.flaggedCategories": [],
+              "classification.moderation.automated.decision": "allowed",
+              "classification.moderation.automated.categories": {
                 "sexual": {
                   "score": 0,
                   "action": "allow",
@@ -2970,6 +3013,10 @@
                   }
                 }
               },
+              "classification.moderation.automated.flaggedCategories": [],
+              "classification.moderation.automated.source": "policy",
+              "classification.moderation.automated.explanationComplete": true,
+              "classification.moderation.review": null,
               "classification.moderation.raw": {
                 "categories": {
                   "sexual": {
@@ -3020,8 +3067,6 @@
                 },
                 "hashMatches": []
               },
-              "classification.moderation.automatedStatus": "allowed",
-              "classification.moderation.flaggedCategories": [],
               "classification.moderation.regions": [
                 {
                   "region": "DE",
@@ -3041,9 +3086,7 @@
                   "rule": "eu-adult-content",
                   "category": "sexual"
                 }
-              ],
-              "classification.moderation.source": "policy",
-              "classification.moderation.explanationComplete": true
+              ]
             }
           }
         },
@@ -11939,7 +11982,10 @@
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "allowed",
-              "classification.moderation.categories": {
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.flaggedCategories": [],
+              "classification.moderation.automated.decision": "allowed",
+              "classification.moderation.automated.categories": {
                 "sexual": {
                   "score": 0,
                   "action": "allow",
@@ -12049,6 +12095,10 @@
                   }
                 }
               },
+              "classification.moderation.automated.flaggedCategories": [],
+              "classification.moderation.automated.source": "policy",
+              "classification.moderation.automated.explanationComplete": true,
+              "classification.moderation.review": null,
               "classification.moderation.raw": {
                 "categories": {
                   "sexual": {
@@ -12099,11 +12149,7 @@
                 },
                 "hashMatches": []
               },
-              "classification.moderation.automatedStatus": "allowed",
-              "classification.moderation.flaggedCategories": [],
-              "classification.moderation.regions": [],
-              "classification.moderation.source": "policy",
-              "classification.moderation.explanationComplete": true
+              "classification.moderation.regions": []
             }
           }
         },
@@ -12118,7 +12164,10 @@
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "allowed",
-              "classification.moderation.categories": {
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.flaggedCategories": [],
+              "classification.moderation.automated.decision": "allowed",
+              "classification.moderation.automated.categories": {
                 "sexual": {
                   "score": 0,
                   "action": "allow",
@@ -12228,6 +12277,10 @@
                   }
                 }
               },
+              "classification.moderation.automated.flaggedCategories": [],
+              "classification.moderation.automated.source": "policy",
+              "classification.moderation.automated.explanationComplete": true,
+              "classification.moderation.review": null,
               "classification.moderation.raw": {
                 "categories": {
                   "sexual": {
@@ -12278,11 +12331,7 @@
                 },
                 "hashMatches": []
               },
-              "classification.moderation.automatedStatus": "allowed",
-              "classification.moderation.flaggedCategories": [],
-              "classification.moderation.regions": [],
-              "classification.moderation.source": "policy",
-              "classification.moderation.explanationComplete": true
+              "classification.moderation.regions": []
             }
           }
         }
@@ -12355,7 +12404,12 @@
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "age-restricted",
-              "classification.moderation.categories": {
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.flaggedCategories": [
+                "sexual"
+              ],
+              "classification.moderation.automated.decision": "age-restricted",
+              "classification.moderation.automated.categories": {
                 "sexual": {
                   "score": 0.8,
                   "action": "age-restrict",
@@ -12465,6 +12519,12 @@
                   }
                 }
               },
+              "classification.moderation.automated.flaggedCategories": [
+                "sexual"
+              ],
+              "classification.moderation.automated.source": "policy",
+              "classification.moderation.automated.explanationComplete": true,
+              "classification.moderation.review": null,
               "classification.moderation.raw": {
                 "categories": {
                   "sexual": {
@@ -12515,13 +12575,7 @@
                 },
                 "hashMatches": []
               },
-              "classification.moderation.automatedStatus": "age-restricted",
-              "classification.moderation.flaggedCategories": [
-                "sexual"
-              ],
               "classification.moderation.regions": [],
-              "classification.moderation.source": "policy",
-              "classification.moderation.explanationComplete": true,
               "classification.moderation.history.length": 1,
               "classification.moderation.history.0.type": "moderated",
               "classification.moderation.history.0.decision": "age-restricted",
@@ -12621,7 +12675,10 @@
             "result": {
               "classification.status": "completed",
               "classification.moderation.decision": "allowed",
-              "classification.moderation.categories": {
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.flaggedCategories": [],
+              "classification.moderation.automated.decision": "allowed",
+              "classification.moderation.automated.categories": {
                 "sexual": {
                   "score": 0,
                   "action": "allow",
@@ -12731,6 +12788,10 @@
                   }
                 }
               },
+              "classification.moderation.automated.flaggedCategories": [],
+              "classification.moderation.automated.source": "policy",
+              "classification.moderation.automated.explanationComplete": true,
+              "classification.moderation.review": null,
               "classification.moderation.raw": {
                 "categories": {
                   "sexual": {
@@ -12781,11 +12842,7 @@
                 },
                 "hashMatches": []
               },
-              "classification.moderation.automatedStatus": "allowed",
-              "classification.moderation.flaggedCategories": [],
-              "classification.moderation.regions": [],
-              "classification.moderation.source": "policy",
-              "classification.moderation.explanationComplete": true
+              "classification.moderation.regions": []
             }
           }
         },
@@ -18442,8 +18499,9 @@
             "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "blocked",
-              "classification.moderation.automatedStatus": "blocked",
-              "classification.moderation.source": "hash-list",
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.automated.decision": "blocked",
+              "classification.moderation.automated.source": "hash-list",
               "classification.moderation.flaggedCategories": [],
               "classification.moderation.raw.hashMatches": [
                 {
@@ -18545,7 +18603,7 @@
             "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "allowed",
-              "classification.moderation.source": "policy",
+              "classification.moderation.automated.source": "policy",
               "classification.moderation.raw.hashMatches": []
             }
           }
@@ -18600,7 +18658,7 @@
             "httpStatus": 200,
             "result": {
               "classification.moderation.decision": "allowed",
-              "classification.moderation.source": "policy",
+              "classification.moderation.automated.source": "policy",
               "classification.moderation.raw.hashMatches": [
                 {
                   "source": "hash-list",

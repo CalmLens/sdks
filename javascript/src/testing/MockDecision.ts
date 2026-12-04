@@ -260,7 +260,7 @@ export class MockDecision {
 
   /**
    * The report a decided asset gets, as the API sends it: every category (unflagged ones
-   * evaluated with score 0), policy-adjusted results and the automated status and
+   * evaluated with score 0), policy-adjusted results, the automated decision and
    * `flaggedCategories`. `requestedAt` is when a pending review joined the queue. `undefined` for
    * `pending` and `failed`.
    */
@@ -297,36 +297,42 @@ export class MockDecision {
         ];
       }),
     );
+    const flaggedCategories = evaluated
+      .filter(([, score]) => action(score) !== "allow")
+      .map(([category]) => category);
     return {
-      categories: Object.fromEntries(
-        evaluated.map(([category, score]) => [
-          category,
-          {
-            score,
-            action: action(score),
-            source: { kind: score >= 0.5 ? ("default" as const) : ("below-threshold" as const) },
-            // The mock keeps no policies: the category's setting is the decision's own action.
-            settings: {
-              action: status === "allowed" ? ("allow" as const) : STATUS_ACTION[status],
-              allowances: [],
-              restrictions: [],
+      decidedBy: "automated",
+      flaggedCategories,
+      automated: {
+        decision: status,
+        source: "policy",
+        // The mock keeps no policies, so no policy is named.
+        policy: null,
+        rule: null,
+        explanationComplete: true,
+        categories: Object.fromEntries(
+          evaluated.map(([category, score]) => [
+            category,
+            {
+              score,
+              action: action(score),
+              source: { kind: score >= 0.5 ? ("default" as const) : ("below-threshold" as const) },
+              // The mock keeps no policies: the category's setting is the decision's own action.
+              settings: {
+                action: status === "allowed" ? ("allow" as const) : STATUS_ACTION[status],
+                allowances: [],
+                restrictions: [],
+              },
             },
-          },
-        ]),
-      ),
-      explanationComplete: true,
-      // The mock keeps no policies, so no policy is named.
-      policy: null,
+          ]),
+        ),
+        flaggedCategories: [...flaggedCategories],
+      },
+      review: null,
       pendingReview: this.#pendingReview ? { requestedAt, ...this.#pendingReview } : null,
-      source: "policy",
-      rule: null,
-      automatedStatus: status,
       regions: structuredClone(this.#regions),
       // The mock analyses no audio or video, so a decision has no findings timeline.
       timeline: null,
-      flaggedCategories: evaluated
-        .filter(([, score]) => action(score) !== "allow")
-        .map(([category]) => category),
       raw: {
         categories: categories as NonNullable<AssetModeration["raw"]>["categories"],
         hashMatches: [],

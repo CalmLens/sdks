@@ -5,6 +5,7 @@ import {
   createMockApiKey,
   MOCK_API_KEY_ID,
   MockCalmLensServerClient,
+  mockDecision,
   toWebhookEventPayload,
 } from "../src/testing";
 
@@ -156,6 +157,42 @@ describe("MockCalmLensServerClient events", () => {
 });
 
 describe("MockCalmLensServerClient assets.decide", () => {
+  it("puts the reviewer's applied decision in force, and leaves it when one confirms the decision", async () => {
+    const client = new MockCalmLensServerClient({
+      apiKey: createMockApiKey(),
+      projectId,
+      mockOptions: {
+        moderate: () => mockDecision("blocked").flag("spam", 0.9).pendingReview("sampled"),
+      },
+    });
+    const asset = await client.assets.classify(text("post"));
+    const automated = {
+      decidedBy: "automated",
+      flaggedCategories: ["spam"],
+      automated: expect.objectContaining({ decision: "blocked", flaggedCategories: ["spam"] }),
+      review: null,
+    };
+    expect(asset.classification.moderation).toMatchObject(automated);
+
+    // Confirming the decision a queued review waits on records it without applying it.
+    const confirmed = await client.assets.decide({
+      assetId: asset.id,
+      decision: "blocked",
+      note: "Still spam",
+      categories: ["spam", "profanity"],
+    });
+    expect(confirmed.classification.moderation).toMatchObject(automated);
+
+    const allowed = await client.decide(asset.id, "allowed");
+    expect(allowed.classification.moderation).toMatchObject({
+      decision: "allowed",
+      decidedBy: "reviewer",
+      flaggedCategories: [],
+      automated: expect.objectContaining({ decision: "blocked", flaggedCategories: ["spam"] }),
+      review: { decision: "allowed", categories: [], note: null, appealId: null },
+    });
+  });
+
   it("records the API key and note, and refuses decisions the API refuses", async () => {
     const client = createClient();
     const asset = await client.assets.classify(text("post"));

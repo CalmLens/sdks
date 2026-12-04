@@ -891,6 +891,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     review.add("reviewId", reviewId == null ? JsonNull.INSTANCE : new com.google.gson.JsonPrimitive(reviewId));
     review.add("appealId", JsonNull.INSTANCE);
     MockApi.addHistory(asset, review);
+    MockApi.applyReview(asset.getAsJsonObject("classification").getAsJsonObject("moderation"), review);
     if (removes) {
       JsonObject removed = MockApi.historyEntry("content-removed", now, MockApi.USER_ACTOR);
       removed.addProperty("reason", "policy");

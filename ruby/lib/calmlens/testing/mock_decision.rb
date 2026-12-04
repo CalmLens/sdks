@@ -61,7 +61,7 @@ module CalmLens
 
     # Records findings in `category` with its `score` (0 to 1) and, optionally, scores for its
     # qualifiers, such as `{ 'violence-threat' => 0.9 }`. The policy acts on a category at 0.5 and
-    # above, so `flaggedCategories` lists it there unless the status is `allowed`.
+    # above, so `automated.flaggedCategories` lists it there unless the status is `allowed`.
     # @param category [String]
     # @param score [Numeric]
     # @param qualifiers [Hash{String => Numeric}]
@@ -216,22 +216,28 @@ module CalmLens
     # @api private
     def self.json_copy(value) = JSON.parse(JSON.generate(value))
 
-    # The report a decided asset gets, as the API sends it: every category (unflagged ones
-    # evaluated with score 0), the policy's actions, the automated status and `flaggedCategories`.
+    # The moderation fields a decided asset gets, as the API sends them: the `automated` decision
+    # with every category (unflagged ones evaluated with score 0), the policy's actions and its
+    # `flaggedCategories`, which the decision in force repeats, decided by `automated`.
     # @param requested_at [Integer] when a pending review joined the queue, in epoch milliseconds
-    # @return [Hash{String => Object}, nil] `categories`, `score` and `policy`; nil for `pending` and `failed`
+    # @return [Hash{String => Object}, nil] the moderation fields; nil for `pending` and `failed`
     def report(requested_at = 0)
       return if undecided?
 
       evaluated = (MockClassification::CATEGORIES - @not_evaluated).map { |category| [category, @flags.dig(category, :score) || 0] }
+      flagged = evaluated.reject { |_, value| action(value) == 'allow' }.map(&:first)
       { 'raw' => { 'categories' => MockClassification::CATEGORIES.to_h { |category| [category, category_report(category)] },
                    'hashMatches' => [] },
-        'categories' => evaluated.to_h { |category, value| [category, policy_result(value)] },
-        # The mock keeps no policies, so no policy is named.
-        'explanationComplete' => true, 'policy' => nil, 'source' => 'policy', 'rule' => nil, 'automatedStatus' => @status,
+        'decidedBy' => 'automated', 'flaggedCategories' => flagged.dup, 'review' => nil,
+        'automated' => {
+          'decision' => @status,
+          'categories' => evaluated.to_h { |category, value| [category, policy_result(value)] },
+          # The mock keeps no policies, so no policy is named.
+          'explanationComplete' => true, 'policy' => nil, 'source' => 'policy', 'rule' => nil,
+          'flaggedCategories' => flagged
+        },
         'pendingReview' => @pending_review && { 'requestedAt' => requested_at, **@pending_review },
-        'regions' => MockDecision.json_copy(@regions),
-        'flaggedCategories' => evaluated.reject { |_, value| action(value) == 'allow' }.map(&:first) }
+        'regions' => MockDecision.json_copy(@regions) }
     end
 
     def inspect = "#<#{self.class.name} #{@status}>"

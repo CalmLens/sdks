@@ -202,14 +202,11 @@ module CalmLens
   class Moderation < Model
     def decision: () -> asset_moderation_decision?
     def history: () -> Array[Moderation::History]
-    def automated_status: () -> asset_moderation_decision?
-    def source: () -> ("policy" | "children" | "hash-list" | "mandatory-rule")?
-    def policy: () -> Moderation::Policy?
-    def pending_review: () -> Moderation::PendingReview?
-    def rule: () -> String?
-    def explanation_complete: () -> bool?
-    def categories: () -> (Hash[classification_category, CategoryPolicyScore])?
+    def decided_by: () -> ("automated" | "reviewer")?
     def flagged_categories: () -> Array[classification_category]
+    def automated: () -> Moderation::Automated?
+    def review: () -> Moderation::Review?
+    def pending_review: () -> Moderation::PendingReview?
     def regions: () -> Array[Moderation::Region]
     def raw: () -> Moderation::Raw?
     def timeline: () -> Moderation::Timeline?
@@ -371,6 +368,15 @@ module CalmLens
     def icon: () -> metadata_field_icon
     def color: () -> String
   end
+  class Moderation::Automated < Model
+    def decision: () -> asset_moderation_decision
+    def source: () -> ("policy" | "children" | "hash-list" | "mandatory-rule")?
+    def policy: () -> Moderation::Automated::Policy?
+    def rule: () -> String?
+    def explanation_complete: () -> bool?
+    def categories: () -> (Hash[classification_category, CategoryPolicyScore])?
+    def flagged_categories: () -> Array[classification_category]
+  end
   class Moderation::History < Model
     def type: () -> ("moderated" | "review-requested" | "reported" | "decided" | "content-removed")
     def at: () -> Integer
@@ -392,11 +398,6 @@ module CalmLens
     def reason: () -> ("sampled" | "uncertain" | "reported")
     def uncertain_categories: () -> Array[classification_category]
   end
-  class Moderation::Policy < Model
-    def id: () -> String
-    def revision: () -> Integer
-    def preset: () -> Moderation::Policy::Preset?
-  end
   class Moderation::Raw < Model
     def categories: () -> CategoryReports
     def hash_matches: () -> Array[Moderation::Raw::HashMatch]
@@ -406,6 +407,15 @@ module CalmLens
     def status: () -> ("limited" | "age-restricted" | "blocked" | "purged")
     def rule: () -> String
     def category: () -> classification_category?
+  end
+  class Moderation::Review < Model
+    def decision: () -> asset_moderation_decision
+    def categories: () -> Array[classification_category]
+    def note: () -> String?
+    def at: () -> Integer
+    def actor: () -> Moderation::History::Actor
+    def review_id: () -> String?
+    def appeal_id: () -> String?
   end
   class Moderation::Timeline < Model
     def segment_count: () -> Integer
@@ -502,14 +512,15 @@ module CalmLens
     def box: () -> Classification::Ocr::TextRegion::Box
     def confidence: () -> number
   end
+  class Moderation::Automated::Policy < Model
+    def id: () -> String
+    def revision: () -> Integer
+    def preset: () -> Moderation::Automated::Policy::Preset?
+  end
   class Moderation::History::Actor < Model
     def type: () -> actor_type
     def id: () -> String?
     def name: () -> String?
-  end
-  class Moderation::Policy::Preset < Model
-    def id: () -> policy_preset_id
-    def version: () -> Integer
   end
   class Moderation::Raw::HashMatch < Model
     def source: () -> "hash-list"
@@ -558,6 +569,10 @@ module CalmLens
     def top: () -> number
     def width: () -> number
     def height: () -> number
+  end
+  class Moderation::Automated::Policy::Preset < Model
+    def id: () -> policy_preset_id
+    def version: () -> Integer
   end
   class UploadPreset::ProcessingOptions::Features::FaceDetection < Model
     def enabled: () -> bool

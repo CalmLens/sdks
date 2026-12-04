@@ -32,7 +32,7 @@ module TestHelpers
 
   # An asset with content stored. `status` is `pending` or `uploading` (still processing), `error`
   # (processing failed) or the moderation status once processing is done.
-  # `flagged` lists the categories the report's policy decision flagged.
+  # `flagged` lists the categories behind the decision in force.
   def asset(id, status, flagged: nil)
     classification = { 'pending' => 'processing', 'uploading' => 'pending', 'error' => 'failed' }.fetch(status, 'completed')
     moderation = { 'decision' => classification == 'completed' ? status : nil, 'raw' => { 'categories' => {} }, 'flaggedCategories' => flagged || [],
