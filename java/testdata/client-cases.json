@@ -9,6 +9,9 @@
       "user-agent": {
         "$regex": "^calmlens-[a-z]+/[0-9]+\\.[0-9]+\\.[0-9]+[^ ]* \\([a-z][a-z0-9-]*(/[^ ()]+)?\\)( [^ /()]+(/[^ ()]+)?( \\([^()]*\\))?)?$"
       },
+      "x-calmlens-client": {
+        "$regex": "^calmlens-[a-z]+/[0-9]+\\.[0-9]+\\.[0-9]+[0-9A-Za-z.+-]*$"
+      },
       "authorization": {
         "$absent": true
       }
