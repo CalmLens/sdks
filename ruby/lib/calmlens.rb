@@ -15,6 +15,7 @@ require_relative 'calmlens/option_keys'
 require_relative 'calmlens/transform_schema'
 require_relative 'calmlens/upload_mime_types'
 require_relative 'calmlens/internal'
+require_relative 'calmlens/arguments'
 require_relative 'calmlens/request_options'
 require_relative 'calmlens/transforms'
 require_relative 'calmlens/transform_rules'
@@ -35,3 +36,8 @@ require_relative 'calmlens/lenses'
 require_relative 'calmlens/project_configuration'
 require_relative 'calmlens/server_client'
 require_relative 'calmlens/webhooks'
+
+# Arguments Ruby itself would refuse raise InvalidArgumentError, as other bad options do.
+[CalmLens::ServerClient, *CalmLens::Resource.subclasses, CalmLens::Webhooks.singleton_class].each do |target|
+  CalmLens::Arguments.guard(target)
+end

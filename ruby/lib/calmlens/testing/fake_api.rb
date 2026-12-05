@@ -10,6 +10,7 @@ require_relative 'mock_decision'
 require_relative 'jurisdictions'
 require_relative 'rsql'
 require_relative 'url_asset_types'
+require_relative 'text_links'
 require_relative 'mock_validation'
 require_relative 'upload_limits'
 require_relative 'viewer_claims'
@@ -1614,17 +1615,18 @@ module CalmLens
       # Without `moderate`, queued work stays pending until completed, which allows it.
       def default_moderation(trigger, queued) = queued && trigger != 'complete' ? 'pending' : 'allowed'
 
-      # Applies `decision` to `asset` with its report. The mock reads nothing in an image or text,
+      # Applies `decision` to `asset` with its report. The mock reads nothing in an image,
       # so a decided image reports what the decision supplies ({MockDecision#with_ocr},
       # {MockDecision#with_link_detection}, {MockDecision#with_person_detection},
       # {MockDecision#with_face_detection}), and no people or faces without them, for the features
       # its upload ran: OCR and person and face detection when turned on, link detection unless
       # turned off. Like the API, a face has its `ageRange` only when the upload asked for age
-      # estimation. A decided text asset (`plaintext-document`) reports the decision's links, and
-      # never QR codes, unless its upload turned link detection off.
+      # estimation. A decided text asset (`plaintext-document`) reports the links in its text, read as
+      # the API reads them, or the decision's links instead, and never QR codes, unless its upload
+      # turned link detection off.
       def decided(asset, decision)
         # Read before the outcome removes content kept only for processing.
-        image = asset['type'] == 'image' ? stored_bytes(asset) : nil
+        image, text = decided_content(asset)
         apply_outcome(asset, decision.status, 'policy', decision.report(@now.call))
         classification = asset['classification']
         return asset unless classification['status'] == 'completed' && %w[image plaintext-document].include?(asset['type'])
@@ -1633,7 +1635,7 @@ module CalmLens
         features = processing.is_a?(Hash) && processing['features'].is_a?(Hash) ? processing['features'] : {}
         setting = ->(name) { features[name].is_a?(Hash) ? features[name]['enabled'] : nil }
         match_hash_lists(asset, image) if image
-        classification['linkDetection'] = link_detection(asset, decision) unless setting.call('linkDetection') == false
+        classification['linkDetection'] = link_detection(asset, decision, text) unless setting.call('linkDetection') == false
         return asset if asset['type'] == 'plaintext-document'
 
         if setting.call('ocr') == true
@@ -1654,12 +1656,21 @@ module CalmLens
         asset
       end
 
-      # What link detection reports for a decided asset: the decision's findings, with no QR codes
-      # in a text asset.
-      def link_detection(asset, decision)
-        found = decision.link_findings || { 'qrCodes' => [], 'links' => [] }
-        found['qrCodes'] = [] if asset['type'] == 'plaintext-document'
-        { 'status' => 'evaluated' }.merge(found)
+      # What a decision reads of an asset's content: an image's bytes (else nil) and a text asset's
+      # text (else empty).
+      def decided_content(asset)
+        [asset['type'] == 'image' ? stored_bytes(asset) : nil, asset['type'] == 'plaintext-document' ? asset_text(asset) : '']
+      end
+
+      # What link detection reports for a decided asset: the decision's findings, and in a text asset
+      # no QR codes and, unless the decision supplies links, the links in `text` as the API reads them.
+      def link_detection(asset, decision, text)
+        found = decision.link_findings
+        if asset['type'] == 'plaintext-document'
+          links = found ? found['links'] : TextLinks.links(text).map { |url| { 'url' => url, 'source' => 'text' } }
+          found = { 'qrCodes' => [], 'links' => links }
+        end
+        { 'status' => 'evaluated' }.merge(found || { 'qrCodes' => [], 'links' => [] })
       end
 
       # Like the API, a reply's context references the project's own assets, each read for its text:

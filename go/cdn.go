@@ -448,39 +448,66 @@ func (s *CDNService) Serve(ctx context.Context, options CDNServeOptions) (*CDNRe
 	if params := paramsOf(ctx); params.MaxRetries != nil {
 		maxRetries = *params.MaxRetries
 	}
+	// The path as sent, without the query, for OnAttempt and the logger.
+	requestPath := endpoint
+	if parsed, parseErr := url.Parse(endpoint); parseErr == nil {
+		requestPath = parsed.EscapedPath()
+	}
 	for attempt := 0; ; attempt++ {
 		canRetry := retryable && attempt < maxRetries
 		if remaining, bounded := s.c.remaining(ctx); bounded && remaining <= 0 {
 			return nil, deadlinePassed()
 		}
+		record := Attempt{Operation: operationOf(ctx), Method: method, Path: requestPath, Attempt: attempt + 1}
+		started := time.Now()
 		response, err := s.attempt(ctx, method, endpoint, nil)
+		record.Duration, record.Err = time.Since(started), err
+		if response != nil {
+			record.Status, record.RequestID = response.StatusCode, response.Header.Get("X-Request-Id")
+			record.ServerTiming = parseServerTiming(strings.Join(response.Header.Values("Server-Timing"), ","))
+		}
+		record.ClientOverhead = clientOverhead(record.Duration, record.ServerTiming)
+		// retryAfter reports this attempt as retried after delay, then waits it out.
+		retryAfter := func(delay time.Duration) error {
+			record.Delay, record.WillRetry = delay, true
+			s.c.observe(ctx, record, false)
+			if waitErr := s.c.sleep(ctx, delay); waitErr != nil {
+				return transportError(waitErr)
+			}
+			return nil
+		}
 		if err != nil {
 			sdkErr, ok := err.(*Error)
 			delay := s.c.backoff(attempt)
 			if !ok || !canRetry || !sdkErr.Retryable() || ctx.Err() != nil || !s.c.inTime(ctx, delay) {
+				s.c.observe(ctx, record, true)
 				return nil, err
 			}
-			if waitErr := s.c.sleep(ctx, delay); waitErr != nil {
-				return nil, transportError(waitErr)
+			if waitErr := retryAfter(delay); waitErr != nil {
+				return nil, waitErr
 			}
 			continue
 		}
 		if isRedirect(response) {
 			response.Body.Close()
-			return nil, redirectError(response)
+			record.Err = redirectError(response)
+			s.c.observe(ctx, record, true)
+			return nil, record.Err
 		}
 		if response.StatusCode >= 200 && response.StatusCode < 300 || !canRetry {
+			s.c.observe(ctx, record, true)
 			return &CDNResponse{Response: response}, nil
 		}
 		failure := &Error{Status: response.StatusCode, RetryAfter: parseRetryAfter(response.Header.Get("Retry-After"), s.c.now())}
 		delay, wait := s.c.retryDelay(failure, attempt)
 		if !failure.Retryable() || !wait || !s.c.inTime(ctx, delay) {
+			s.c.observe(ctx, record, true)
 			return &CDNResponse{Response: response}, nil
 		}
 		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
 		response.Body.Close()
-		if waitErr := s.c.sleep(ctx, delay); waitErr != nil {
-			return nil, transportError(waitErr)
+		if waitErr := retryAfter(delay); waitErr != nil {
+			return nil, waitErr
 		}
 	}
 }

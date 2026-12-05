@@ -13,6 +13,7 @@ import * as server from "../src/server";
 import { CalmLensError, parseWebhookEvent } from "../src/server";
 import * as testing from "../src/testing";
 import { createMockApiKey, MockCalmLensServerClient } from "../src/testing";
+import { textLinks } from "../src/testing/MockTextLinks";
 import { type MockValidationVariant, mockValidationMessage } from "../src/testing/MockValidation";
 import { eventPages, expectErrorKind, testdata } from "./testdata";
 
@@ -100,6 +101,16 @@ describe("upload MIME types", () => {
       // The mock API's check, which refuses it as the API does.
       expect(isAcceptedUploadMimeType(type)).toBe(false);
     });
+  }
+});
+
+// ---- Links in text --------------------------------------------------------------------------
+// The links the mock lists for a text asset, which the API's own link detection found in each text
+// (packages/sdk-contract/mockTextLinks.ts).
+describe("text-links.json", () => {
+  const { cases }: { cases: { text: string; links: string[] }[] } = testdata("text-links.json");
+  for (const { text, links } of cases) {
+    it(JSON.stringify(text), () => expect(textLinks(text)).toEqual(links));
   }
 });
 

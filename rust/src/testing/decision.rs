@@ -358,7 +358,8 @@ impl MockDecision {
     }
     /// The QR codes and links link detection finds in an image or text asset, reported as
     /// `classification.linkDetection` unless the upload turns link detection off. A text asset
-    /// reports only the links: QR codes apply to images alone.
+    /// reports only the links, in place of the ones the mock reads in its text as the API does: QR
+    /// codes apply to images alone.
     pub fn with_link_detection(
         mut self,
         qr_codes: &[DetectedQrCode],

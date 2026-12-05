@@ -279,7 +279,8 @@ public final class MockDecision {
   /**
    * Sets the QR codes and links link detection finds in an image or a text asset, reported as {@code
    * classification.linkDetection} unless the upload turns link detection off. QR codes apply only
-   * to images: a text asset reports the links and no QR codes.
+   * to images: a text asset reports these links, in place of the ones the mock reads in its text as
+   * the API does, and no QR codes.
    *
    * @param qrCodes the decoded QR codes, for an image
    * @param links the links found in the image's text and QR codes, or in the text
@@ -384,6 +385,11 @@ public final class MockDecision {
       codes.add(item);
     }
     return codes;
+  }
+
+  /** Whether {@link #withLinkDetection} set the links link detection finds. */
+  boolean suppliesLinks() {
+    return links != null;
   }
 
   /** {@code links} as the API's JSON has them: what {@link #withLinkDetection} set, or none. */

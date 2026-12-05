@@ -1366,14 +1366,26 @@ final class MockApi {
     long now = now();
     // Read before the outcome removes content kept only for processing.
     byte[] image = "image".equals(str(asset, "type")) ? storedBytes(asset) : null;
+    byte[] written = "plaintext-document".equals(str(asset, "type")) ? storedBytes(asset) : null;
     applyOutcome(asset, decision.status(), "policy", now, decision.report(now));
     JsonObject classification = asset.getAsJsonObject("classification");
     if (!"completed".equals(str(classification, "status"))) return;
     if ("plaintext-document".equals(str(asset, "type"))) {
-      // Link detection reads text too, but text holds no QR codes.
+      // Link detection reads text too, as the API reads it, unless the decision supplies links;
+      // text holds no QR codes.
       if (feature(asset, "linkDetection") != Boolean.FALSE) {
         JsonObject links = evaluated("qrCodes");
-        links.add("links", decision.linksJson());
+        JsonArray found = decision.linksJson();
+        if (!decision.suppliesLinks()) {
+          String text = written == null ? "" : new String(written, java.nio.charset.StandardCharsets.UTF_8);
+          for (String url : MockTextLinks.links(text)) {
+            JsonObject link = new JsonObject();
+            link.addProperty("url", url);
+            link.addProperty("source", "text");
+            found.add(link);
+          }
+        }
+        links.add("links", found);
         classification.add("linkDetection", links);
       }
       return;

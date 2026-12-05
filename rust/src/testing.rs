@@ -26,6 +26,8 @@ mod inputs;
 mod jurisdictions;
 mod memory;
 mod placeholder;
+mod text_links;
+mod top_level_domains;
 mod url_asset_types;
 mod validation;
 // Generated (packages/sdk-contract/mockValidation.ts).

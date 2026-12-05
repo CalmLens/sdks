@@ -3046,6 +3046,7 @@ class CDN:
         url = self._asset_url({k: v for k, v in merged.items() if k != "init"})
         headers = self._c._headers(extra, api=False)
         deadline = _DEADLINE.get()
+        operation = _CALL.get()[0]
         attempt = 0
         while True:
             can_retry = attempt < self._c.max_retries
@@ -3054,24 +3055,39 @@ class CDN:
             left = math.inf if deadline is None else deadline.remaining()
             if left <= 0:
                 raise _call_deadline_passed()
+            started = time.monotonic()
             try:
                 response = CDNResponse(self._c.transport(TransportRequest(method, url, dict(headers)),
                                                          min(self._c.timeout, left)), method=method)
             except _TRANSPORT_ERRORS as error:
+                failure = _transport_error(error)
                 delay = _retry_delay(attempt) if can_retry else None
-                if delay is None or (deadline is not None and delay >= deadline.remaining()):
-                    raise _transport_error(error) from error
+                if delay is not None and deadline is not None and delay >= deadline.remaining():
+                    delay = None
+                self._c._attempted(operation, method, url, attempt + 1, delay, None, None, started, failure.code,
+                                   error=failure)
+                if delay is None:
+                    raise failure from error
                 self._c._sleep(delay)
                 attempt += 1
                 continue
+            request_id = response.headers.get("x-request-id")
             if _is_redirect(response.status, response.headers):
                 response.close()
-                raise _redirect_error(response.status, response.headers)
-            if response.ok or not can_retry or response.status not in _RETRY_STATUSES:
-                return response
-            retry_after = _parse_retry_after(response.headers.get("retry-after"))
-            delay = retry_after if retry_after is not None else _retry_delay(attempt)
-            if delay > _MAX_RETRY_AFTER_SECONDS or (deadline is not None and delay >= deadline.remaining()):
+                redirect = _redirect_error(response.status, response.headers)
+                self._c._attempted(operation, method, url, attempt + 1, None, response.status, request_id, started,
+                                   redirect.code, response.headers, redirect)
+                raise redirect
+            delay = None
+            if can_retry and not response.ok and response.status in _RETRY_STATUSES:
+                retry_after = _parse_retry_after(response.headers.get("retry-after"))
+                delay = retry_after if retry_after is not None else _retry_delay(attempt)
+                if delay > _MAX_RETRY_AFTER_SECONDS or (deadline is not None and delay >= deadline.remaining()):
+                    delay = None
+            # A non-2xx response is returned, not raised, so the attempt carries no error code.
+            self._c._attempted(operation, method, url, attempt + 1, delay, response.status, request_id, started,
+                               headers=response.headers)
+            if delay is None:
                 return response
             response.close()
             self._c._sleep(delay)

@@ -4,6 +4,7 @@ use super::decision::{
     IntoMockDecision, MockDecision, MockModerationContent, MockModerationInput,
     MockModerationTrigger, MockOutcome,
 };
+use super::text_links::text_links;
 use super::url_asset_types::MOCK_URL_EXTENSION_TYPES;
 use super::validation;
 use super::MockResponse;
@@ -2653,6 +2654,11 @@ impl Backend {
         let image = (asset["type"] == "image")
             .then(|| self.stored_bytes(asset))
             .flatten();
+        let written = (asset["type"] == "plaintext-document")
+            .then(|| self.stored_bytes(asset))
+            .flatten()
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+            .unwrap_or_default();
         apply_outcome(asset, &mut self.storage.content, status, "policy", now);
         if let Some(report) = decision.report(now) {
             let moderation = &mut asset["classification"]["moderation"];
@@ -2664,15 +2670,22 @@ impl Backend {
             .processing_options
             .get(text(&asset["id"]))
             .map_or(Value::Null, |options| options["features"].clone());
-        // Like the API, link detection lists a text asset's own links (from the decision's
-        // `with_link_detection`), with no QR codes.
+        // Like the API, link detection lists the links in a text asset's own text, read as the API
+        // reads them, with no QR codes; links the decision supplies (`with_link_detection`) take
+        // their place.
         if asset["type"] == "plaintext-document"
             && asset["classification"]["status"] == "completed"
             && features["linkDetection"]["enabled"] != false
         {
-            let links = decision
-                .link_findings()
-                .map_or(json!([]), |found| found["links"].clone());
+            let links = decision.link_findings().map_or_else(
+                || {
+                    text_links(&written)
+                        .into_iter()
+                        .map(|url| json!({"url": url, "source": "text"}))
+                        .collect()
+                },
+                |found| found["links"].clone(),
+            );
             asset["classification"]["linkDetection"] =
                 json!({"status": "evaluated", "qrCodes": [], "links": links});
         }

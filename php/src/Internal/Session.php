@@ -488,8 +488,8 @@ final class Session
      * for the last one), status and request ID (null without a response), the error code it failed
      * with, its `durationMs`, the server's own time from the response's
      * `Server-Timing` header (`serverTiming`, null without a response or the header) and the rest
-     * (`clientOverheadMs`). The path has no query, and a CDN path hides its asset segment, which can
-     * be a signed grant; no header or body is reported. The error the attempt raised records its
+     * (`clientOverheadMs`). The path has no query, and a CDN path hides any signed grant (`sig_…`)
+     * segment; no header or body is reported. The error the attempt raised records its
      * duration.
      */
     private function attempted(string $method, string $url, bool $cdn, int $attempt, ?int $status, ?string $requestId,
@@ -505,7 +505,7 @@ final class Session
         $overhead = ServerTiming::clientOverheadMs($timing, $duration);
         $path = (string) parse_url($url, PHP_URL_PATH);
         if ($cdn) {
-            $path = preg_replace('#(/assets/[^/]+/)[^/]+#', '$1[redacted]', $path, 1) ?? '[redacted]';
+            $path = preg_replace('#/sig_[^/]*#', '/[redacted]', $path) ?? '[redacted]';
         }
         $event = ['operation' => $this->operation, 'method' => $method, 'path' => $path, 'attempt' => $attempt + 1,
             'delayMs' => $delay, 'status' => $status, 'requestId' => $requestId, 'errorCode' => $errorCode,

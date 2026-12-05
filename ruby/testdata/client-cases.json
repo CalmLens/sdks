@@ -2233,6 +2233,121 @@
       ]
     },
     {
+      "name": "the attempt hook sees cdn.serve attempts too",
+      "area": "observability",
+      "client": {
+        "maxRetries": 2
+      },
+      "responses": [
+        {
+          "status": 503,
+          "bodyText": "<html><body>503</body></html>",
+          "headers": {
+            "x-request-id": "req-1",
+            "content-type": "text/html",
+            "retry-after": "0"
+          }
+        },
+        {
+          "status": 200,
+          "bodyBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+          "headers": {
+            "x-request-id": "req-2",
+            "content-type": "image/png"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": "asset-1"
+          },
+          "expect": {
+            "cdn": {
+              "status": 200,
+              "headers": {
+                "x-request-id": "req-2",
+                "content-type": "image/png"
+              },
+              "bodyBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+            }
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "GET",
+          "origin": "https://cdn.calmlens.com",
+          "path": "/v1/assets/project-1/asset-1/rendered",
+          "rawQuery": "",
+          "query": [],
+          "headers": {
+            "idempotency-key": {
+              "$absent": true
+            },
+            "accept": {
+              "$absent": true
+            },
+            "x-calmlens-upload": {
+              "$absent": true
+            },
+            "content-type": {
+              "$absent": true
+            }
+          },
+          "body": null
+        },
+        {
+          "method": "GET",
+          "origin": "https://cdn.calmlens.com",
+          "path": "/v1/assets/project-1/asset-1/rendered",
+          "rawQuery": "",
+          "query": [],
+          "headers": {
+            "idempotency-key": {
+              "$absent": true
+            },
+            "accept": {
+              "$absent": true
+            },
+            "x-calmlens-upload": {
+              "$absent": true
+            },
+            "content-type": {
+              "$absent": true
+            }
+          },
+          "body": null
+        }
+      ],
+      "sleepsMs": [
+        0
+      ],
+      "attempts": [
+        {
+          "operation": "cdn.serve",
+          "method": "GET",
+          "path": "/v1/assets/project-1/asset-1/rendered",
+          "attempt": 1,
+          "delayMs": 0,
+          "status": 503,
+          "requestId": "req-1",
+          "errorCode": null
+        },
+        {
+          "operation": "cdn.serve",
+          "method": "GET",
+          "path": "/v1/assets/project-1/asset-1/rendered",
+          "attempt": 2,
+          "delayMs": null,
+          "status": 200,
+          "requestId": "req-2",
+          "errorCode": null
+        }
+      ]
+    },
+    {
       "name": "debug logs never hold the API key",
       "area": "observability",
       "client": {

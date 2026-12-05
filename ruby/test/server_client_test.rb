@@ -19,6 +19,27 @@ class ServerClientTest < Minitest::Test
 
   def busy(status = 503, code = 'server/unavailable') = [status, %({"code":"#{code}"}), { 'retry-after' => '0' }]
 
+  # Arguments Ruby would refuse (a positional Hash or Array for keyword options, a missing ID, a
+  # missing or unknown keyword) raise sdk/invalid-argument before any request, like other bad options.
+  def test_arguments_ruby_refuses_raise_invalid_argument_errors
+    mock = CalmLens::MockServerClient.new
+    calls = {
+      'ensure_lenses positionally' => -> { mock.ensure_lenses([{ identifier: 'avatar', name: 'Avatar', type: 'image' }]) },
+      'ensure_lens with a Hash' => -> { mock.ensure_lens({ identifier: 'avatar' }) },
+      'a resource method positionally' => -> { mock.folders.create({ name: 'Folder' }) },
+      'a missing ID' => -> { mock.assets.retrieve },
+      'an extra argument' => -> { mock.assets.retrieve('asset-1', 'asset-2') },
+      'a missing keyword' => -> { CalmLens::Webhooks.verify(payload: '{}') },
+      'an unknown keyword' => -> { CalmLens::Webhooks.verify(payload: '{}', secret: 'whsec_x', signatures: 'v1') },
+      'a mock helper positionally' => -> { mock.enqueue({ status: 503 }) }
+    }
+    calls.each do |label, call|
+      error = assert_raises(CalmLens::InvalidArgumentError, label, &call)
+      assert_equal 'sdk/invalid-argument', error.code, label
+    end
+    assert_empty mock.requests
+  end
+
   def test_streamed_uploads_rewind_before_a_retry
     client, sent = scripted(Errno::ECONNRESET.new, [200, OK])
     io = StringIO.new('streamed')

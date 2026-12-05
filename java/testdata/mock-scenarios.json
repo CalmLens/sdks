@@ -16852,11 +16852,12 @@
       ]
     },
     {
-      "name": "a decision's links reach a text asset unless the upload turns link detection off",
+      "name": "a text asset reports the links in its text, or the decision's, unless the upload turns link detection off",
       "mock": {
         "moderate": {
           "byName": {
             "plain.txt": "allowed",
+            "links.txt": "allowed",
             "offer.txt": {
               "status": "allowed",
               "linkDetection": {
@@ -16912,6 +16913,37 @@
                 "status": "evaluated",
                 "qrCodes": [],
                 "links": []
+              }
+            }
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "name": "links.txt",
+            "text": "Deals at https://shop.example/deal, www.cheap-\ndeals.example/chair and example.com. Mail me@example.org"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.linkDetection": {
+                "status": "evaluated",
+                "qrCodes": [],
+                "links": [
+                  {
+                    "url": "https://shop.example/deal",
+                    "source": "text"
+                  },
+                  {
+                    "url": "https://www.cheap-deals.example/chair",
+                    "source": "text"
+                  },
+                  {
+                    "url": "https://example.com",
+                    "source": "text"
+                  }
+                ]
               }
             }
           }

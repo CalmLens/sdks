@@ -3719,26 +3719,40 @@ public final class CalmLensServerClient implements AutoCloseable {
       Call call = new Call(method, url, headers, null, c.timeout, true);
       for (int attempt = 0; ; attempt++) {
         Transport.Response response;
+        long started = System.nanoTime();
         try {
           response = c.send(c.withinDeadline(call));
         } catch (ConnectionException | TimeoutException failure) {
           Duration wait = retryDelay(attempt, ThreadLocalRandom.current().nextDouble());
-          if (c.canRetry(call, attempt) && !Thread.currentThread().isInterrupted() && c.startsInTime(wait)) { c.pause(wait); continue; }
+          if (c.canRetry(call, attempt) && !Thread.currentThread().isInterrupted() && c.startsInTime(wait)) {
+            c.report(call, attempt, started, 0, null, failure, wait);
+            c.pause(wait);
+            continue;
+          }
+          c.report(call, attempt, started, 0, null, failure, null);
+          throw failure;
+        } catch (CalmLensException failure) {
+          c.report(call, attempt, started, failure.getStatus(), failure.getHeaders(), failure, null);
           throw failure;
         }
         if (isRedirect(response.status())) {
           try { response.close(); } catch (IOException ignored) { /* failing */ }
-          throw CalmLensException.of(ErrorCodes.SDK_HTTP_ERROR, "Unexpected redirect (HTTP " + response.status() + ")", null, response.status(), response.headers(), null, null, null);
+          CalmLensException failure = CalmLensException.of(ErrorCodes.SDK_HTTP_ERROR, "Unexpected redirect (HTTP " + response.status() + ")", null, response.status(), response.headers(), null, null, null);
+          c.report(call, attempt, started, response.status(), response.headers(), failure, null);
+          throw failure;
         }
         if (retryableStatus(response.status()) && c.canRetry(call, attempt)) {
           Duration retryAfter = CalmLensException.retryAfter(response.header("retry-after"));
           Duration wait = retryAfter != null ? retryAfter : retryDelay(attempt, ThreadLocalRandom.current().nextDouble());
           if (wait.compareTo(RETRY_AFTER_MAX) <= 0 && c.startsInTime(wait)) {
+            c.report(call, attempt, started, response.status(), response.headers(), null, wait);
             try { response.close(); } catch (IOException ignored) { /* retrying */ }
             c.pause(wait);
             continue;
           }
         }
+        // A non-2xx response is returned, not raised, so the attempt carries no error code.
+        c.report(call, attempt, started, response.status(), response.headers(), null, null);
         return new CdnResponse(response, new Timeouts.IdleTimeoutInputStream(response.body(), c.timeout));
       }
     }

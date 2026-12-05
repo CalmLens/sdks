@@ -58,7 +58,7 @@ func environmentLogger(level string) (*slog.Logger, error) {
 	return slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: minimum})), nil
 }
 
-// Attempt describes one attempt of an API request, for Options.OnAttempt. It never holds the API
+// Attempt describes one attempt of an API or CDN.Serve request, for Options.OnAttempt. It never holds the API
 // key, bodies or query parameters.
 type Attempt struct {
 	// Operation is the method that sent the request, named as in the API reference, such as

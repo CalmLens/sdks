@@ -173,7 +173,7 @@ module CalmLens
     #       response.each_chunk { |chunk| file.write(chunk) }
     #     end
     #   end
-    def serve(**options, &)
+    def serve(**options, &block)
       method, url, headers, request = call(options, __method__) do |api, request_options|
         init = api.fetch('init', {})
         raise Internal.invalid('init must be a Hash') unless init.is_a?(Hash)
@@ -183,7 +183,9 @@ module CalmLens
 
         [verb, asset_url(api), Internal.headers(init.fetch('headers', {})), request_options]
       end
-      @session.cdn(method, url, headers, request, &)
+      # Sent outside `call`, which would turn an error from the caller's block into an argument
+      # error, but still named cdn.serve for `on_request` and the logger.
+      as_operation('cdn.serve') { @session.cdn(method, url, headers, request, &block) }
     end
 
     private

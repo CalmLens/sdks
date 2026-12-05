@@ -2740,7 +2740,8 @@ func (m *MockServerClient) decisionFor(a calmlens.JSON, trigger string, queued b
 
 // decide applies a moderation decision to a processing asset, with its report; a pending
 // decision leaves it processing. A decided image or text asset reports link detection unless its
-// upload turned it off (QR codes only for an image), and a decided image reports OCR and person
+// upload turned it off (QR codes only for an image, and for a text the links in its text, read as
+// the API reads them, unless the decision supplies links), and a decided image reports OCR and person
 // and face detection when its upload turned them on: the findings the decision supplies (WithOCR,
 // WithLinkDetection, WithPersonDetection, WithFaceDetection), and no people or faces without
 // them. Like the API, a face has its ageRange only when the upload asked for age estimation.
@@ -2752,6 +2753,11 @@ func (m *MockServerClient) decide(a calmlens.JSON, decision *Decision) {
 	image, hasImage := []byte(nil), false
 	if text(a["type"]) == string(calmlens.AssetTypeImage) {
 		image, hasImage = m.storedBytes(a)
+	}
+	written := ""
+	if text(a["type"]) == string(calmlens.AssetTypePlaintextDocument) {
+		content, _ := m.storedBytes(a)
+		written = strings.ToValidUTF8(string(content), "\uFFFD")
 	}
 	reportedAt := m.options.Now()
 	m.applyOutcome(a, decision.status, string(calmlens.ContentRemovalReasonPolicy), decision.report(reportedAt))
@@ -2770,7 +2776,16 @@ func (m *MockServerClient) decide(a calmlens.JSON, decision *Decision) {
 			found = cloneJSON(decision.linkDetection).(calmlens.JSON)
 		}
 		if isText {
+			// Like the API, a text has no QR codes, and lists the links in its text unless the
+			// decision supplies its own.
 			found["qrCodes"] = []any{}
+			if decision.linkDetection == nil {
+				links := []any{}
+				for _, url := range textLinks(written) {
+					links = append(links, calmlens.JSON{"url": url, "source": string(calmlens.DetectedLinkSourceText)})
+				}
+				found["links"] = links
+			}
 		}
 		found["status"] = string(calmlens.ResultEvaluated)
 		classification["linkDetection"] = found

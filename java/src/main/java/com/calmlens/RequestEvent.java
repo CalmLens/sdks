@@ -35,7 +35,7 @@ public final class RequestEvent {
     this.serverTiming = serverTiming;
   }
 
-  /** @return the SDK operation, such as {@code assets.retrieve}; empty for {@code request} and CDN fetches */
+  /** @return the SDK operation, such as {@code assets.retrieve}; empty for {@code request} */
   public Optional<String> getOperation() { return Optional.ofNullable(operation); }
 
   /** @return the HTTP method */

@@ -165,7 +165,8 @@ module CalmLens
     # The QR codes (`{ 'value', 'box' }`) and links (`{ 'url', 'source' }`, `source` being `text`
     # or `qr-code`) link detection finds, reported as `classification.linkDetection` of an image or
     # a text asset unless the upload turns link detection off. QR codes apply only to images: a
-    # text asset reports the links and no QR codes.
+    # text asset reports these links, in place of the ones the mock reads in its text as the API
+    # does, and no QR codes.
     # @param qr_codes [Array<Hash>]
     # @param links [Array<Hash>]
     # @return [self]

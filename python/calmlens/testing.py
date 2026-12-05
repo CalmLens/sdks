@@ -38,6 +38,7 @@ from . import error_codes
 from ._asset_filters import ASSET_FILTER_FIELDS
 from ._jurisdictions import JURISDICTIONS
 from ._mock_classification import CATEGORIES, QUALIFIERS
+from ._mock_text_links import text_links
 from ._mock_url_asset_types import MOCK_URL_EXTENSION_TYPES
 from ._upload_mime_types import UPLOAD_MIME_DOCUMENTS
 from ._mock_validation_messages import MOCK_VALIDATION_COERCED, MOCK_VALIDATION_MESSAGE_INDEX, MOCK_VALIDATION_MESSAGES
@@ -234,7 +235,8 @@ class MockDecision:
         """The QR codes (``{"value", "box"}``) and links (``{"url", "source"}``, ``source`` being
         ``text`` or ``qr-code``) link detection finds in an image or a text asset, reported as
         ``classification.linkDetection`` unless the upload turns link detection off. QR codes apply
-        only to images: a text asset reports the links and no QR codes."""
+        only to images: a text asset reports these links, in place of the ones the mock reads in its
+        text as the API does, and no QR codes."""
         self._link_detection = {"qrCodes": copy.deepcopy([dict(code) for code in qr_codes]),
                                 "links": copy.deepcopy([dict(link) for link in links])}
         return self
@@ -2782,15 +2784,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _decided(self, asset: dict[str, Any], decision: MockDecision) -> None:
         """Decide ``asset`` as ``decision`` says, with its report. A decided image or text asset
-        reports link detection unless its upload turned it off (a text asset its links only, never
-        QR codes), and a decided image the OCR and person and face detection its upload turned on:
-        the findings from :meth:`MockDecision.with_ocr`,
+        reports link detection unless its upload turned it off (a text asset the links in its text,
+        read as the API reads them, or the decision's instead, never QR codes), and a decided image
+        the OCR and person and face detection its upload turned on: the findings from :meth:`MockDecision.with_ocr`,
         :meth:`MockDecision.with_link_detection`, :meth:`MockDecision.with_person_detection` and
         :meth:`MockDecision.with_face_detection`, and no people or faces without them. Like the API,
         a face has its ``ageRange`` only when the upload asked for age estimation. A decided image is
         matched against the project's hash lists (see :meth:`_match_hash_lists`)."""
         # Read before the outcome removes content kept only for processing.
         image = self._stored_bytes(asset) if asset["type"] == "image" else None
+        text = (self._stored_bytes(asset) or b"").decode("utf-8", "replace") \
+            if asset["type"] == "plaintext-document" else ""
         self._apply_outcome(asset, decision.status, "policy", decision.report(self.now()))
         classification = asset["classification"]
         if classification["status"] != "completed" or asset["type"] not in ("image", "plaintext-document"):
@@ -2798,9 +2802,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         features = self._processing_options.get(asset["id"], {}).get("features") or {}
         link_detection = (features.get("linkDetection") or {}).get("enabled") is not False
         if asset["type"] == "plaintext-document":
-            # Like the API, link detection runs on text too; a text has no QR codes.
+            # Like the API, link detection runs on text too: it lists the links in the text, unless
+            # the decision supplies its own. A text has no QR codes.
             if link_detection:
-                links = (decision._link_detection or {}).get("links", [])
+                links = (decision._link_detection["links"] if decision._link_detection is not None
+                         else [{"url": url, "source": "text"} for url in text_links(text)])
                 classification["linkDetection"] = {"status": "evaluated", "qrCodes": [],
                                                    "links": copy.deepcopy(links)}
             return

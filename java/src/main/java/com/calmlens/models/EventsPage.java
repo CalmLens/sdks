@@ -17,7 +17,11 @@ public final class EventsPage extends CalmLensObject {
   /** @return events, oldest first */
   public List<Event> getItems() { return required(items, "items"); }
 
-  /** @return pass as {@code cursor} to get newer events; never null, so persist it to resume */
+  /**
+   * @return pass as {@code cursor} to get newer events. Unlike other pages' cursors it is a plain
+   *     {@code String}, never null, even on the last page: the feed always has a position, so persist it
+   *     to resume
+   */
   public String getNextCursor() { return required(nextCursor, "nextCursor"); }
 
   /** @return whether more events are available now */

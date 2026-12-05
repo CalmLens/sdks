@@ -1061,6 +1061,22 @@ final class ContractTest extends TestCase
             $case['code'], array_key_exists('value', $case), $case['value'] ?? null, $case['key'] ?? null, $case['variant'] ?? null));
     }
 
+    // text-links.json: the mock reads links in text as the API's own link detection does.
+
+    public static function textLinkCases(): iterable
+    {
+        foreach (self::fixtures('text-links')['cases'] as $case) {
+            yield $case['text'] => [$case['text'], $case['links']];
+        }
+    }
+
+    /** @param list<string> $links */
+    #[DataProvider('textLinkCases')]
+    public function testMockReadsTheApisLinksInText(string $text, array $links): void
+    {
+        self::assertSame($links, \CalmLens\Testing\MockTextLinks::links($text));
+    }
+
     // mock-scenarios.json: replayed against MockServerClient.
 
     public static function scenarios(): iterable

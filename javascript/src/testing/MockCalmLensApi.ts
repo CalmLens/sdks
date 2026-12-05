@@ -66,6 +66,7 @@ import {
   type MockModerationTrigger,
 } from "./MockDecision";
 import type { MockDatabaseStorage, MockImageStorage } from "./MockStorage";
+import { textLinks } from "./MockTextLinks";
 import { MOCK_URL_EXTENSION_TYPES } from "./MockUrlAssetTypes";
 import {
   applyMergePatch,
@@ -3617,11 +3618,14 @@ export class MockCalmLensApi {
   /**
    * `asset` decided as `decision` says, with its report. Like the API for an image with nobody in
    * it, a decided image reports the person and face detection its upload turned on. A decided image
-   * or text asset reports link detection unless its upload turned it off; text has no QR codes.
+   * or text asset reports link detection unless its upload turned it off; text has no QR codes,
+   * and lists the links in its text, read as the API reads them, unless the decision supplies
+   * links of its own (`withLinkDetection`).
    */
   private async decided(asset: Asset, decision: MockDecision): Promise<Asset> {
     // Read before the outcome removes content kept only for processing.
     const image = asset.type === "image" ? await this.storedBytes(asset) : null;
+    const text = asset.type === "plaintext-document" ? await this.retainedText(asset) : "";
     const outcome = await this.applyOutcome(
       asset,
       decision.status,
@@ -3639,7 +3643,9 @@ export class MockCalmLensApi {
           linkDetection: {
             status: "evaluated",
             qrCodes: [],
-            links: decision.linkFindings?.links ?? [],
+            links:
+              decision.linkFindings?.links ??
+              textLinks(text).map((url) => ({ url, source: "text" as const })),
           },
         },
       };

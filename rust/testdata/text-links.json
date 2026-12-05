@@ -1,0 +1,194 @@
+{
+  "source": "packages/sdk-contract/mockTextLinks.ts",
+  "cases": [
+    {
+      "text": "Golden hour at the pier",
+      "links": []
+    },
+    {
+      "text": "See https://shop.example/deal and http://Shop.Example/Deal?id=1#top today",
+      "links": [
+        "https://shop.example/deal",
+        "http://Shop.Example/Deal?id=1#top"
+      ]
+    },
+    {
+      "text": "Visit www.example.com/path, or (https://example.org/a).",
+      "links": [
+        "https://www.example.com/path",
+        "https://example.org/a"
+      ]
+    },
+    {
+      "text": "Bare hosts: example.com, docs.example.co.uk/guide and shop.test/x",
+      "links": [
+        "https://example.com",
+        "https://docs.example.co.uk/guide",
+        "https://shop.test/x"
+      ]
+    },
+    {
+      "text": "Not hosts: Hello.World, this.It, file.unknowntld and a.b",
+      "links": []
+    },
+    {
+      "text": "Upper case: EXAMPLE.COM and Example.Com but not Example.COm",
+      "links": [
+        "https://EXAMPLE.COM"
+      ]
+    },
+    {
+      "text": "Files: notes.zip README.md script.py main.rs run.sh clip.mov",
+      "links": []
+    },
+    {
+      "text": "Files as links: notes.zip/download and files.example.zip and docs.example.md",
+      "links": [
+        "https://notes.zip/download",
+        "https://files.example.zip",
+        "https://docs.example.md"
+      ]
+    },
+    {
+      "text": "Internationalised: example.xn--p1ai and shop.xn--zz",
+      "links": [
+        "https://example.xn--p1ai"
+      ]
+    },
+    {
+      "text": "Mail me at someone@example.com or first.last+tag@mail.example.org, not a link",
+      "links": []
+    },
+    {
+      "text": "Trailing punctuation: https://example.com/x!? and 'www.example.net'",
+      "links": [
+        "https://example.com/x",
+        "https://www.example.net"
+      ]
+    },
+    {
+      "text": "Repeats: https://Example.com/A and https://example.com/a count once",
+      "links": [
+        "https://Example.com/A"
+      ]
+    },
+    {
+      "text": "Quotes end links: https://example.com/a\"b and https://example.com/c<d and `www.example.com/e`",
+      "links": [
+        "https://example.com/a",
+        "https://example.com/c",
+        "https://www.example.com/e"
+      ]
+    },
+    {
+      "text": "Wrapped: www.cheap-\ndeals.example/chair",
+      "links": [
+        "https://www.cheap-deals.example/chair"
+      ]
+    },
+    {
+      "text": "Wrapped path: https://shop.example/items/\n42/details",
+      "links": [
+        "https://shop.example/items/42/details"
+      ]
+    },
+    {
+      "text": "Wrapped host: https://unapproved\n.example/item/42",
+      "links": [
+        "https://unapproved.example/item/42"
+      ]
+    },
+    {
+      "text": "Split by OCR: https://unapproved. example/item/42 and https: // spaced.example/x",
+      "links": [
+        "https://unapproved.example/item/42",
+        "https://spaced.example/x"
+      ]
+    },
+    {
+      "text": "Finished: https://done.example\nnext line starts here",
+      "links": [
+        "https://done.example"
+      ]
+    },
+    {
+      "text": "New link on the next line: www.first.example/a-\nhttps://second.example/b",
+      "links": [
+        "https://www.first.example/a-",
+        "https://second.example/b"
+      ]
+    },
+    {
+      "text": "Rejected then joined: www.first-\nhttps://second.example/b-\nthird",
+      "links": [
+        "https://www.first-",
+        "https://second.example/b-third"
+      ]
+    },
+    {
+      "text": "Three lines: https://long.example/a-\nb-\nc",
+      "links": [
+        "https://long.example/a-b-c"
+      ]
+    },
+    {
+      "text": "Accented: éexample.com and café.example/menu and naïve.test",
+      "links": [
+        "https://example.com",
+        "https://ve.test"
+      ]
+    },
+    {
+      "text": "Underscores and digits: my_site.example and 123.example and a1-b2.example/x_y",
+      "links": [
+        "https://123.example",
+        "https://a1-b2.example/x_y"
+      ]
+    },
+    {
+      "text": "Schemes only: https:// and www. alone",
+      "links": [
+        "https://and"
+      ]
+    },
+    {
+      "text": "Ports and queries: https://example.com:8080/path?q=1&r=2 and example.com:443",
+      "links": [
+        "https://example.com:8080/path?q=1&r=2",
+        "https://example.com"
+      ]
+    },
+    {
+      "text": "Uppercase scheme: HTTPS://EXAMPLE.COM/PATH and WWW.EXAMPLE.ORG",
+      "links": [
+        "HTTPS://EXAMPLE.COM/PATH",
+        "https://WWW.EXAMPLE.ORG"
+      ]
+    },
+    {
+      "text": "Unicode spaces: https://a.example/x next and www.b.example/y　z and c.example d.example\u000bwww.e.example",
+      "links": [
+        "https://a.example/x",
+        "https://www.b.example/y",
+        "https://c.example",
+        "https://d.example",
+        "https://www.e.example"
+      ]
+    },
+    {
+      "text": "Case folding: ſhop.example and Kexample.com and https://ſ.example/x",
+      "links": [
+        "https://hop.example",
+        "https://example.com",
+        "https://ſ.example/x"
+      ]
+    },
+    {
+      "text": "No breaks: www.joined.example/a- \nb and https:// spaced.example",
+      "links": [
+        "https://www.joined.example/a-",
+        "https://spaced.example"
+      ]
+    }
+  ]
+}

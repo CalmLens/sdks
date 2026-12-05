@@ -74,11 +74,11 @@ type Options struct {
 	IgnoreEnvironment bool
 	// AppInfo names your application in the User-Agent header, after the SDK's.
 	AppInfo *AppInfo
-	// Logger receives a record for each API request: at Info its outcome, and at Debug each
+	// Logger receives a record for each API and CDN.Serve request: at Info its outcome, and at Debug each
 	// attempt and retry. Records never hold the API key, upload tokens, signed URLs or bodies.
 	// Without one, CALMLENS_LOG=info or debug logs to standard error.
 	Logger *slog.Logger
-	// OnAttempt is called after each attempt of an API request, retries included.
+	// OnAttempt is called after each attempt of an API or CDN.Serve request, retries included.
 	OnAttempt func(Attempt)
 	// MaxRetryDelay caps the wait before a retry, from a backoff or a Retry-After header
 	// (default RetryMaxDelay for backoffs and RetryAfterMax for Retry-After). A Retry-After

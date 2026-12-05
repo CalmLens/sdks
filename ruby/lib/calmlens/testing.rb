@@ -560,5 +560,7 @@ module CalmLens
       end
       buffer
     end
+
+    Arguments.guard(self)
   end
 end

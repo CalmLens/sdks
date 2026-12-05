@@ -27,7 +27,7 @@ native-tls = ["reqwest?/native-tls"]
 tracing = ["async", "dep:tracing"]
 ## `calmlens::testing`: `MockServerClient` for offline tests and the test input generators. Enable it
 ## in `[dev-dependencies]`, or in `[dependencies]` for a smoke-test binary; the real client is unchanged.
-testing = ["async"]
+testing = ["async", "dep:regex-lite"]
 ## Internal: lets the contract tests check that full-model fixtures decode with no untyped fields
 ## or enum values, and read each options and model type's declared shape. Not for applications.
 strict-contract = ["dep:macro_rules_attribute"]
@@ -45,6 +45,7 @@ getrandom = { version = "0.2", optional = true }
 macro_rules_attribute = { version = "0.2", optional = true }
 tracing = { version = "0.1.40", default-features = false, features = ["std"], optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["stream"], optional = true }
+regex-lite = { version = "0.1", optional = true }
 tokio = { version = "1.38", default-features = false, features = ["time", "fs", "sync"], optional = true }
 tokio-util = { version = "0.7", default-features = false, features = ["io"], optional = true }
 

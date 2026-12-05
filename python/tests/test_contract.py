@@ -39,6 +39,7 @@ from calmlens import (CalmLensAPIError, CalmLensError, CalmLensServerClient, Cal
                       verify_webhook_signature)
 from calmlens import _mock_classification, _signed_test_inputs
 from calmlens import errors as errors_module
+from calmlens._mock_text_links import text_links
 from calmlens._option_keys import NULLABLE_OPTION_KEYS
 from calmlens.client import _check_transform_options, _is_accepted_upload_mime_type, _serialize_transform
 from calmlens.testing import MockCalmLensServerClient, create_mock_api_key, sign_upload_token
@@ -522,6 +523,16 @@ class TransformTests(unittest.TestCase):
 
     def test_colour_keys(self) -> None:
         self.assertEqual(sorted(IMAGE_TRANSFORM_COLOUR_KEYS), sorted(self.fixture["colourKeys"]))
+
+
+class TextLinkTests(unittest.TestCase):
+    """The links the mock lists for a text asset, which the API's own link detection found in
+    each text of text-links.json (packages/sdk-contract/mockTextLinks.ts)."""
+
+    def test_text_links_match_the_api(self) -> None:
+        for case in _fixture("text-links.json")["cases"]:
+            with self.subTest(text=case["text"]):
+                self.assertEqual(text_links(case["text"]), case["links"])
 
 
 class UploadMimeTypeTests(unittest.TestCase):

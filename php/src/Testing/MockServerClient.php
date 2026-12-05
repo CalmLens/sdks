@@ -2033,7 +2033,8 @@ final class MockServerClient
      * for the features its upload turned on: OCR and person and face detection when requested,
      * link detection unless turned off. Like the API, a face has its `ageRange` only when the
      * upload asked for age estimation. A decided text asset reports link detection, unless turned
-     * off, with the decision's links and never any QR codes.
+     * off, with the links the API would read in its text, or the decision's links when it supplies
+     * them, and never any QR codes.
      */
     private function decided(array $asset, MockDecision $decision): array
     {
@@ -2044,16 +2045,21 @@ final class MockServerClient
     private function settle(array $asset, MockDecision $decision): array
     {
         // Read before the outcome removes content kept only for processing.
-        $image = $asset['type'] === 'image' && $asset['content']['status'] !== 'removed' ? ($this->content[$asset['id']]['bytes'] ?? null) : null;
+        $stored = $asset['content']['status'] !== 'removed' ? ($this->content[$asset['id']]['bytes'] ?? null) : null;
+        $image = $asset['type'] === 'image' ? $stored : null;
+        $text = $asset['type'] === 'plaintext-document' && $stored !== null ? mb_scrub($stored, 'UTF-8') : '';
         $next = $this->joinEarlyReport($this->applyOutcome($asset, $decision->status, 'policy', $decision->report(($this->now)())));
         if ($next['classification']['status'] !== 'completed') {
             return $next;
         }
         $features = $this->processingOptions[$asset['id']]['features'] ?? null;
         if ($asset['type'] === 'plaintext-document') {
-            // Link detection reads text too, but text holds no QR codes.
+            // Link detection reads text too, as the API does, unless the decision supplies the
+            // links; text holds no QR codes.
             if (($features['linkDetection']['enabled'] ?? null) !== false) {
-                $next['classification']['linkDetection'] = ['status' => 'evaluated', 'qrCodes' => [], 'links' => $decision->linkFindings()['links'] ?? []];
+                $links = $decision->linkFindings()['links']
+                    ?? array_map(static fn (string $url): array => ['url' => $url, 'source' => 'text'], MockTextLinks::links($text));
+                $next['classification']['linkDetection'] = ['status' => 'evaluated', 'qrCodes' => [], 'links' => $links];
             }
             return $this->assets[$next['id']] = $next;
         }
