@@ -264,8 +264,8 @@ class AutomaticMultipartTest {
     // isn't sent again.
     List<MockCalmLensServerClient.Request> resumed = mock.requests().subList(before, mock.requests().size());
     assertEquals(List.of(List.of("true", "1", 200), List.of("-", "2", 200), List.of("-", "3", 200)), resumed.stream()
-        .map(r -> List.<Object>of(r.headers().getOrDefault("Idempotency-Replay-Only", "-"), r.query().get("partNumber"), r.status())).toList());
-    assertEquals(0, UploadForm.read(resumed.get(0).body(), resumed.get(0).headers().get("Content-Type")).file().length);
+        .map(r -> List.<Object>of(r.headers().getOrDefault("idempotency-replay-only", "-"), r.query().get("partNumber"), r.status())).toList());
+    assertEquals(0, UploadForm.read(resumed.get(0).body(), resumed.get(0).header("Content-Type")).file().length);
     assertEquals(List.of(finished.getId()), mock.client().assets().list().getItems().stream().map(Asset::getId).toList());
     assertEquals(List.of(1), moderated);
     mock.withStorage(storage -> {

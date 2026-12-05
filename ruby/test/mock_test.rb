@@ -64,7 +64,7 @@ class MockTest < Minitest::Test
     assert_equal 200, mock.cdn.serve(asset_id: asset['id']).status
     refused = mock.fetch_cdn(mock.cdn.get_asset_url(asset_id: asset['id'], resource: 'rendered'))
     assert_equal [404, 'asset/not-found'], [refused.status, JSON.parse(refused.body)['code']]
-    assert_equal [DOWNLOAD, nil], mock.requests.map { |request| request.headers['X-Api-Key'] }.last(2)
+    assert_equal [DOWNLOAD, nil], mock.requests.map { |request| request.headers['x-api-key'] }.last(2)
   end
 
   def test_cdn_serve_passes_the_age_restricted_parameter_and_rejects_non_booleans

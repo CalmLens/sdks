@@ -304,6 +304,21 @@ const runScenarioStep = async (
       });
       return null;
     }
+    case "mock.receivePresetUpload": {
+      // A browser's upload through the preset: the app client sends it to the mock's API.
+      const { base64, type } = args.content as { base64: string; type: string };
+      const app = new testing.MockCalmLensAppClient({
+        uploadPresetId: args.uploadPresetId as string,
+        mockOptions: { server: client },
+      });
+      const upload = {
+        name: args.name as string,
+        content: { data: new Uint8Array(Buffer.from(base64, "base64")), type },
+      };
+      const uploaded =
+        args.wait === false ? await app.assets.create(upload) : await app.assets.classify(upload);
+      return JSON.parse(JSON.stringify(await client.assets.retrieve({ assetId: uploaded.id })));
+    }
     case "cdn.getAssetInfo": {
       const { url, ...options } = args as { url: string };
       return JSON.parse(JSON.stringify(await client.cdn.getAssetInfo(url, options)));

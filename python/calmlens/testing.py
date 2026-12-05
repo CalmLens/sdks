@@ -499,8 +499,9 @@ class MockRequest:
     ``/assets/<id>``. ``query`` holds the decoded query values (numbers and booleans decoded);
     ``body`` is the JSON body as Python objects (text uploads among them), ``{"options": ...,
     "file": bytes}`` for an upload form, the raw bytes of a later multipart part, or None.
-    ``headers`` has the API key redacted from ``repr``. ``status`` is the HTTP status the mock
-    answered with, or None when the request failed without a response.
+    ``headers`` holds the headers sent by lowercase name, such as ``headers["idempotency-key"]``,
+    with the API key redacted from ``repr``. ``status`` is the HTTP status the mock answered
+    with, or None when the request failed without a response.
     """
     method: str
     url: str
@@ -2227,13 +2228,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
         started = time.monotonic()
         data: Any = request.body
         raw: bytes | None = data.read() if hasattr(data, "read") else data
-        headers = dict(request.headers)
+        headers = {name.lower(): value for name, value in request.headers.items()}
         cdn = request.url.startswith(self.cdn_base_url + "/")
         relative = request.url.removeprefix(self.cdn_base_url if cdn else self.base_url)
         url = urlsplit(relative)
         query = _decode_query(parse_qsl(url.query, keep_blank_values=True))
-        content_type = next((v for k, v in headers.items() if k.lower() == "content-type"), "")
-        upload = next((v for k, v in headers.items() if k.lower() == "x-calmlens-upload"), "")
+        content_type = headers.get("content-type", "")
+        upload = headers.get("x-calmlens-upload", "")
         body: Any = raw
         if raw is not None and content_type == "application/json" and upload not in ("content", "part"):
             body = json.loads(raw)

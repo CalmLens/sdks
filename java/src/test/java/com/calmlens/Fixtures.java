@@ -296,7 +296,7 @@ final class Fixtures {
     request.addProperty("path", uri.getRawPath());
     request.add("query", query);
     request.add("body", body == null ? JsonNull.INSTANCE
-        : "application/json".equals(headers.get("Content-Type")) ? JsonParser.parseString(new String(body, StandardCharsets.UTF_8))
+        : headers.entrySet().stream().anyMatch(h -> h.getKey().equalsIgnoreCase("Content-Type") && h.getValue().equals("application/json")) ? JsonParser.parseString(new String(body, StandardCharsets.UTF_8))
         : new JsonPrimitive(new String(body, StandardCharsets.UTF_8)));
     return request;
   }

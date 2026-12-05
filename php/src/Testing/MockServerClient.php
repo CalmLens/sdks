@@ -369,9 +369,11 @@ final class MockServerClient
      * processing options) and is processed like any upload, with its `asset.uploaded` event. It
      * isn't one of `requests()`. A refused upload throws the API's error, such as
      * `upload-preset/token-required`, `upload-token/invalid`, `upload-token/expired`,
-     * `upload-token/used` or `upload-preset/origin-not-allowed`.
+     * `upload-token/used` or `upload-preset/origin-not-allowed`. Like CalmLens, the upload waits
+     * for its decision unless `queue` is true, which returns as soon as it is stored, with its
+     * decision pending, as an upload sent with `?wait=false` does.
      *
-     * @param array{name: string, data: string, type: string, token?: ?string, origin?: ?string} $upload
+     * @param array{name: string, data: string, type: string, token?: ?string, origin?: ?string, queue?: bool} $upload
      *     the file's name, bytes and content type, and, as the page sends them, the upload token and the page's origin
      */
     public function receiveBrowserUpload(string $uploadPresetId, array $upload): Asset
@@ -409,7 +411,7 @@ final class MockServerClient
             $this->usedUploadTokens[$nonce] = true;
         }
         try {
-            $asset = $this->createAsset($options, true, $upload['data'], false);
+            $asset = $this->createAsset($options, (bool) ($upload['queue'] ?? false), $upload['data'], false);
         } catch (CalmLensException $refused) {
             // Like the API, a refused upload frees its token again.
             unset($this->usedUploadTokens[(string) $nonce]);

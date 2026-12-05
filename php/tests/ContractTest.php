@@ -1214,6 +1214,10 @@ final class ContractTest extends TestCase
             case 'mock.serveUrl':
                 $mock->serveUrl($args['url'], base64_decode($args['content']['base64'], true), $args['content']['type']);
                 return null;
+            case 'mock.receivePresetUpload':
+                return self::plain($mock->receiveBrowserUpload($args['uploadPresetId'], ['name' => $args['name'],
+                    'data' => base64_decode($args['content']['base64'], true), 'type' => $args['content']['type'],
+                    'queue' => ($args['wait'] ?? true) === false]));
             case 'cdn.serve':
             case 'mock.fetchCdn':
                 $response = $operation === 'cdn.serve' ? $client->cdn->serve($args) : $mock->fetchCdn($args['url']);

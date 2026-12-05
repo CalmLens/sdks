@@ -3,6 +3,7 @@ package calmlens
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"sync"
@@ -75,4 +76,42 @@ func knownFields(model reflect.Type) map[string]bool {
 	add(model)
 	modelFields.Store(model, names)
 	return names
+}
+
+// shownModels caches, per response model type, the struct fmt prints for it: its fields without
+// the kept JSON.
+var shownModels sync.Map // reflect.Type -> shownModel
+
+type shownModel struct {
+	shown  reflect.Type
+	fields []int
+}
+
+// showModel prints model, a response model, as %+v prints a struct, leaving out the JSON it
+// keeps (RawJSON), so fmt's %v, %+v and %s show its fields rather than the bytes the API sent.
+// The models' String methods (models_json.go) call it.
+func showModel(model any) string {
+	value := reflect.ValueOf(model)
+	t := value.Type()
+	cached, ok := shownModels.Load(t)
+	if !ok {
+		var shown shownModel
+		var fields []reflect.StructField
+		for i := 0; i < t.NumField(); i++ {
+			field := t.Field(i)
+			if field.Anonymous && field.Type == reflect.TypeFor[responseJSON]() {
+				continue
+			}
+			shown.fields = append(shown.fields, i)
+			fields = append(fields, reflect.StructField{Name: field.Name, Type: field.Type})
+		}
+		shown.shown = reflect.StructOf(fields)
+		cached, _ = shownModels.LoadOrStore(t, shown)
+	}
+	shown := cached.(shownModel)
+	out := reflect.New(shown.shown).Elem()
+	for n, i := range shown.fields {
+		out.Field(n).Set(value.Field(i))
+	}
+	return fmt.Sprintf("%+v", out.Interface())
 }

@@ -101,7 +101,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * @param url full URL
    * @param path the path after the base URL, segments decoded
    * @param query decoded query parameters
-   * @param headers request headers
+   * @param headers request headers, by lowercase name, such as {@code idempotency-key}
    * @param body request body, or null
    * @param status the response's HTTP status, or null when the request failed without one (or is
    *     still being answered)
@@ -110,7 +110,9 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     /** Copies every value. */
     public Request {
       query = Collections.unmodifiableMap(new LinkedHashMap<>(query));
-      headers = Collections.unmodifiableMap(new LinkedHashMap<>(headers));
+      Map<String, String> lower = new LinkedHashMap<>();
+      headers.forEach((name, value) -> lower.put(name.toLowerCase(java.util.Locale.ROOT), value));
+      headers = Collections.unmodifiableMap(lower);
       body = body == null ? null : body.clone();
     }
 
@@ -124,7 +126,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
      * @return the header value, or null
      */
     public String header(String name) {
-      return headers.entrySet().stream().filter(entry -> entry.getKey().equalsIgnoreCase(name)).map(Map.Entry::getValue).findFirst().orElse(null);
+      return headers.get(name.toLowerCase(java.util.Locale.ROOT));
     }
 
     @Override public String toString() {
@@ -800,26 +802,31 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * @param contentType the file's content type, such as {@code image/png}
    * @param token the upload token, or null for a preset anyone may upload through
    * @param origin the page's origin, such as {@code https://app.example.com}, or null
+   * @param queue whether the upload returns as soon as it is stored, with its decision pending, as
+   *     an upload sent with {@code ?wait=false} does; otherwise it waits for its decision, as in CalmLens
    */
   public record BrowserUpload(String name, byte[] content, String contentType, @org.jspecify.annotations.Nullable String token,
-      @org.jspecify.annotations.Nullable String origin) {
+      @org.jspecify.annotations.Nullable String origin, boolean queue) {
     /**
      * @param name the file's name
      * @param content the file's bytes
      * @param contentType the file's content type
-     * @return an upload without a token or origin
+     * @return an upload without a token or origin, which waits for its decision
      */
     public static BrowserUpload of(String name, byte[] content, String contentType) {
-      return new BrowserUpload(name, content, contentType, null, null);
+      return new BrowserUpload(name, content, contentType, null, null, false);
     }
 
     /** @param value the upload token @return this upload with it */
-    public BrowserUpload withToken(@org.jspecify.annotations.Nullable String value) { return new BrowserUpload(name, content, contentType, value, origin); }
+    public BrowserUpload withToken(@org.jspecify.annotations.Nullable String value) { return new BrowserUpload(name, content, contentType, value, origin, queue); }
 
     /** @param value the page's origin @return this upload with it */
-    public BrowserUpload withOrigin(@org.jspecify.annotations.Nullable String value) { return new BrowserUpload(name, content, contentType, token, value); }
+    public BrowserUpload withOrigin(@org.jspecify.annotations.Nullable String value) { return new BrowserUpload(name, content, contentType, token, value, queue); }
 
-    @Override public String toString() { return "BrowserUpload[name=" + name + ", contentType=" + contentType + ", origin=" + origin + "]"; }
+    /** @param value whether to return without waiting for the decision @return this upload with it */
+    public BrowserUpload withQueue(boolean value) { return new BrowserUpload(name, content, contentType, token, origin, value); }
+
+    @Override public String toString() { return "BrowserUpload[name=" + name + ", contentType=" + contentType + ", origin=" + origin + ", queue=" + queue + "]"; }
   }
 
   /**
@@ -829,7 +836,8 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * preset and still good, and a preset that needs a token refuses an upload without one. Each token
    * uploads one asset, under the external ID it was signed for. The asset then goes through the
    * preset (its folder, visibility, content types, size and processing options) and is processed
-   * like any upload, with its {@code asset.uploaded} event. It isn't one of {@link #requests()}.
+   * like any upload, with its {@code asset.uploaded} event, and waits for its decision unless the upload
+   * is {@linkplain BrowserUpload#withQueue queued}. It isn't one of {@link #requests()}.
    *
    * @param uploadPresetId the preset's ID
    * @param upload the file, token and origin
@@ -843,7 +851,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     Objects.requireNonNull(uploadPresetId, "uploadPresetId");
     Objects.requireNonNull(upload, "upload");
     try {
-      JsonObject asset = api.presetUpload(uploadPresetId, upload.token(), upload.origin(), upload.name(), upload.content().clone(), upload.contentType());
+      JsonObject asset = api.presetUpload(uploadPresetId, upload.token(), upload.origin(), upload.name(), upload.content().clone(), upload.contentType(), upload.queue());
       return Json.GSON.fromJson(api.publish(asset), Asset.class);
     } catch (MockApi.Failure refused) {
       Transport.Response response = MockApi.error(refused);

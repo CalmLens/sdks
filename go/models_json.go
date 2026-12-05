@@ -461,3 +461,189 @@ func (m *UsedModerationContext) UnmarshalJSON(data []byte) error {
 	type plain UsedModerationContext
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
+
+// Every response model prints its fields, not the JSON it keeps (showModel).
+
+func (m AIGeneratedDetectionResult) String() string { return showModel(m) }
+
+func (m Actor) String() string { return showModel(m) }
+
+func (m AgeRange) String() string { return showModel(m) }
+
+func (m Asset) String() string { return showModel(m) }
+
+func (m AssetAutomatedModeration) String() string { return showModel(m) }
+
+func (m AssetClassification) String() string { return showModel(m) }
+
+func (m AssetContent) String() string { return showModel(m) }
+
+func (m AssetHistoryActor) String() string { return showModel(m) }
+
+func (m AssetHistoryEntry) String() string { return showModel(m) }
+
+func (m AssetHls) String() string { return showModel(m) }
+
+func (m AssetHlsRendition) String() string { return showModel(m) }
+
+func (m AssetInfo) String() string { return showModel(m) }
+
+func (m AssetInfoContent) String() string { return showModel(m) }
+
+func (m AssetModeration) String() string { return showModel(m) }
+
+func (m AssetPage) String() string { return showModel(m) }
+
+func (m AssetPendingReview) String() string { return showModel(m) }
+
+func (m AssetPreview) String() string { return showModel(m) }
+
+func (m AssetRendered) String() string { return showModel(m) }
+
+func (m AssetReviewDecision) String() string { return showModel(m) }
+
+func (m AssetReviewRequest) String() string { return showModel(m) }
+
+func (m AssetSearchMatch) String() string { return showModel(m) }
+
+func (m AssetSearchResponse) String() string { return showModel(m) }
+
+func (m AssetTimelinePage) String() string { return showModel(m) }
+
+func (m AssetUpload) String() string { return showModel(m) }
+
+func (m BatchAssetsResponse) String() string { return showModel(m) }
+
+func (m BoundingBox) String() string { return showModel(m) }
+
+func (m CategoryPolicyScore) String() string { return showModel(m) }
+
+func (m CategoryPolicySettings) String() string { return showModel(m) }
+
+func (m CategoryPolicySettingsSnapshot) String() string { return showModel(m) }
+
+func (m CategoryPolicySource) String() string { return showModel(m) }
+
+func (m CategoryResult) String() string { return showModel(m) }
+
+func (m Checksums) String() string { return showModel(m) }
+
+func (m ClassificationProgress) String() string { return showModel(m) }
+
+func (m DecisionPolicy) String() string { return showModel(m) }
+
+func (m DecisionPolicyPreset) String() string { return showModel(m) }
+
+func (m DetectedFace) String() string { return showModel(m) }
+
+func (m DetectedLink) String() string { return showModel(m) }
+
+func (m DetectedPerson) String() string { return showModel(m) }
+
+func (m DetectedQRCode) String() string { return showModel(m) }
+
+func (m EnsureUploadPresetsResponse) String() string { return showModel(m) }
+
+func (m Event) String() string { return showModel(m) }
+
+func (m EventFact) String() string { return showModel(m) }
+
+func (m EventResource) String() string { return showModel(m) }
+
+func (m EventsPage) String() string { return showModel(m) }
+
+func (m ExtractedText) String() string { return showModel(m) }
+
+func (m FaceDetectionFeatureOptions) String() string { return showModel(m) }
+
+func (m FaceDetectionResult) String() string { return showModel(m) }
+
+func (m FileMetadata) String() string { return showModel(m) }
+
+func (m FileMetadataLocation) String() string { return showModel(m) }
+
+func (m Folder) String() string { return showModel(m) }
+
+func (m FolderPage) String() string { return showModel(m) }
+
+func (m HashList) String() string { return showModel(m) }
+
+func (m HashListEntry) String() string { return showModel(m) }
+
+func (m HashListEntryPage) String() string { return showModel(m) }
+
+func (m HashListPage) String() string { return showModel(m) }
+
+func (m HashMatch) String() string { return showModel(m) }
+
+func (m HumanReviewSettings) String() string { return showModel(m) }
+
+func (m Lens) String() string { return showModel(m) }
+
+func (m LensPage) String() string { return showModel(m) }
+
+func (m LinkDetectionFeatureOptions) String() string { return showModel(m) }
+
+func (m LinkDetectionResult) String() string { return showModel(m) }
+
+func (m MediaClassificationSegment) String() string { return showModel(m) }
+
+func (m MetadataField) String() string { return showModel(m) }
+
+func (m MetadataFieldsResource) String() string { return showModel(m) }
+
+func (m MetadataItem) String() string { return showModel(m) }
+
+func (m ModerationContext) String() string { return showModel(m) }
+
+func (m ModerationContextItem) String() string { return showModel(m) }
+
+func (m ModerationRaw) String() string { return showModel(m) }
+
+func (m ModerationTimeline) String() string { return showModel(m) }
+
+func (m OCRFeatureOptions) String() string { return showModel(m) }
+
+func (m OCRResult) String() string { return showModel(m) }
+
+func (m PersonDetectionFeatureOptions) String() string { return showModel(m) }
+
+func (m PersonDetectionResult) String() string { return showModel(m) }
+
+func (m Policy) String() string { return showModel(m) }
+
+func (m PolicyPage) String() string { return showModel(m) }
+
+func (m PolicyPresetOrigin) String() string { return showModel(m) }
+
+func (m PolicyRuleSnapshot) String() string { return showModel(m) }
+
+func (m PolicySettings) String() string { return showModel(m) }
+
+func (m ProcessingFeatures) String() string { return showModel(m) }
+
+func (m ProcessingOptions) String() string { return showModel(m) }
+
+func (m ProjectSettings) String() string { return showModel(m) }
+
+func (m ProjectSettingsResource) String() string { return showModel(m) }
+
+func (m ProvenanceSignal) String() string { return showModel(m) }
+
+func (m QualifierResult) String() string { return showModel(m) }
+
+func (m RegionalDecision) String() string { return showModel(m) }
+
+func (m RemoteURLRule) String() string { return showModel(m) }
+
+func (m SafetyHold) String() string { return showModel(m) }
+
+func (m StreamingFeatureOptions) String() string { return showModel(m) }
+
+func (m TextRegion) String() string { return showModel(m) }
+
+func (m UploadPreset) String() string { return showModel(m) }
+
+func (m UploadPresetPage) String() string { return showModel(m) }
+
+func (m UsedModerationContext) String() string { return showModel(m) }

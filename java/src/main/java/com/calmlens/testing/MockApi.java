@@ -903,7 +903,7 @@ final class MockApi {
    * external ID is the upload's. The upload then goes through the preset like an API-key upload
    * naming it, queued for processing.
    */
-  JsonObject presetUpload(String presetId, String token, String origin, String name, byte[] content, String contentType) throws Failure {
+  JsonObject presetUpload(String presetId, String token, String origin, String name, byte[] content, String contentType, boolean queue) throws Failure {
     JsonObject preset = configuredPresets.values().stream().filter(p -> presetId.equals(str(p, "id"))).findFirst()
         .orElseThrow(() -> new Failure(ErrorCodes.UPLOAD_PRESET_NOT_FOUND, "Upload preset not found"));
     if (!bool(preset, "enabled")) throw new Failure(ErrorCodes.UPLOAD_PRESET_DISABLED);
@@ -920,7 +920,7 @@ final class MockApi {
     fields.addProperty("uploadPresetId", presetId);
     if (claims != null && str(claims, "x") != null) fields.addProperty("externalId", str(claims, "x"));
     JsonObject query = new JsonObject();
-    query.addProperty("wait", false);
+    query.addProperty("wait", !queue);
     query.addProperty("contentType", contentType);
     if (nonce != null) usedUploadTokens.add(nonce);
     try {

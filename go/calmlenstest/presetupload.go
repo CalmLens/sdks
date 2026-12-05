@@ -33,6 +33,9 @@ type PresetUpload struct {
 	ExternalID *string
 	// AuthorID is who wrote the content.
 	AuthorID *string
+	// Queue returns as soon as the upload is stored, with its decision pending, as an upload sent
+	// with ?wait=false does. Without it the upload waits for its decision, as in CalmLens.
+	Queue bool
 }
 
 // presetUploadTokens are the upload tokens' nonces that have uploaded an asset.
@@ -47,8 +50,8 @@ type presetUploadTokens struct {
 // limit. A preset whose access is token needs UploadToken: a token for another preset, or one
 // that is malformed or signed with another key, fails with upload-token/invalid, an expired one
 // with upload-token/expired, and a token that already uploaded an asset with upload-token/used.
-// An upload that fails leaves its token unused. The asset is returned as the project's API
-// returns it.
+// An upload that fails leaves its token unused. Like CalmLens, the upload waits for its decision
+// unless Queue is set. The asset is returned as the project's API returns it.
 func (m *MockServerClient) ReceivePresetUpload(ctx context.Context, upload PresetUpload) (*calmlens.Asset, error) {
 	if upload.UploadPresetID == "" || upload.Name == "" || upload.ContentType == "" {
 		return nil, &calmlens.Error{Code: calmlens.CodeSDKInvalidArgument, Message: "UploadPresetID, Name and ContentType are required"}
@@ -81,10 +84,15 @@ func (m *MockServerClient) ReceivePresetUpload(ctx context.Context, upload Prese
 			return nil, mockError(calmlens.CodeUploadTokenUsed)
 		}
 	}
-	asset, err := m.Assets.Create(ctx, calmlens.SubmitAssetOptions{
+	options := calmlens.SubmitAssetOptions{
 		Name: upload.Name, Content: &calmlens.Content{Type: upload.ContentType, Bytes: upload.Bytes},
 		UploadPresetID: &upload.UploadPresetID, ExternalID: externalID, AuthorID: upload.AuthorID,
-	})
+	}
+	submit := m.Assets.Classify
+	if upload.Queue {
+		submit = m.Assets.Create
+	}
+	asset, err := submit(ctx, options)
 	if err != nil {
 		return nil, err
 	}

@@ -93,6 +93,34 @@ pub(crate) struct AppInfo {
     url: Option<String>,
 }
 impl AppInfo {
+    /// Whether each part keeps the user agent's ` name/version (url)` shape: printable ASCII,
+    /// a name without spaces, slashes or parentheses, a version without spaces or parentheses,
+    /// and a URL without parentheses.
+    fn check(&self) -> Result<()> {
+        let printable = |value: &str, space: bool, slash: bool| {
+            value.chars().all(|c| {
+                matches!(c, '!'..='~' | ' ')
+                    && (space || c != ' ')
+                    && (slash || c != '/')
+                    && c != '('
+                    && c != ')'
+            })
+        };
+        let ok = !self.name.is_empty()
+            && printable(&self.name, false, false)
+            && self
+                .version
+                .as_deref()
+                .is_none_or(|v| !v.is_empty() && printable(v, false, true))
+            && self.url.as_deref().is_none_or(|u| printable(u, true, true));
+        if ok {
+            Ok(())
+        } else {
+            Err(invalid_config(
+                "app_info needs a name without spaces, slashes or parentheses, a version without spaces or parentheses, and a url without parentheses, in printable ASCII",
+            ))
+        }
+    }
     /// ` name/version (url)`, as appended to the user agent.
     fn suffix(&self) -> String {
         let mut suffix = format!(" {}", self.name);
@@ -365,6 +393,9 @@ impl ServerClientBuilder {
                 )));
             }
             urls.push(url.trim_end_matches('/').to_owned());
+        }
+        if let Some(info) = &self.app_info {
+            info.check()?;
         }
         let user_agent = format!(
             "{}{}",

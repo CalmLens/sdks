@@ -207,12 +207,17 @@ module CalmLens
     def self.user_agent(app_info)
       return Session::USER_AGENT if app_info.nil?
 
-      info = app_info.to_h.transform_keys(&:to_sym)
-      name, version, url = info.values_at(:name, :version, :url)
-      unless name.is_a?(String) && name.match?(%r{\A[^\s/()]+\z}) && [version, url].all? do |part|
-        part.nil? || (part.is_a?(String) && part.match?(Internal::HEADER_VALUE))
+      unless app_info.is_a?(Hash) && (app_info.keys.map(&:to_s) - %w[name version url]).empty?
+        raise ConfigurationError.new(SdkErrorCodes::INVALID_CONFIG, 'app_info must be a Hash of name, version and url')
       end
-        raise ConfigurationError.new(SdkErrorCodes::INVALID_CONFIG, 'app_info needs a name without spaces, and String version and url')
+
+      name, version, url = app_info.transform_keys(&:to_sym).values_at(:name, :version, :url)
+      unless name.is_a?(String) && name.match?(/\A[!-'*-.0-~]+\z/) &&
+             (version.nil? || (version.is_a?(String) && version.match?(/\A[!-'*-~]+\z/))) &&
+             (url.nil? || (url.is_a?(String) && url.match?(/\A[ -'*-~]*\z/)))
+        raise ConfigurationError.new(SdkErrorCodes::INVALID_CONFIG,
+                                     'app_info needs a name without spaces, slashes or parentheses, a version without ' \
+                                     'spaces or parentheses, and a url without parentheses, in printable ASCII')
       end
 
       "#{Session::USER_AGENT} #{[name, version].compact.join('/')}#{" (#{url})" if url}"

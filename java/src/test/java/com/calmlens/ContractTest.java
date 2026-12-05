@@ -932,6 +932,13 @@ class ContractTest {
         mock.serveUrl(args.get("url").getAsString(), java.util.Base64.getDecoder().decode(content.get("base64").getAsString()), content.get("type").getAsString());
         return JsonNull.INSTANCE;
       }
+      case "mock.receivePresetUpload": {
+        JsonObject content = args.getAsJsonObject("content");
+        MockCalmLensServerClient.BrowserUpload upload = MockCalmLensServerClient.BrowserUpload.of(args.get("name").getAsString(),
+            java.util.Base64.getDecoder().decode(content.get("base64").getAsString()), content.get("type").getAsString())
+            .withQueue(args.has("wait") && !args.get("wait").getAsBoolean());
+        return tree(mock.receiveBrowserUpload(args.get("uploadPresetId").getAsString(), upload));
+      }
       case "cdn.serve":
         return served(mock.client().cdn().serve(Fixtures.decode(args, CdnRequestParams.class)));
       case "mock.fetchCdn":

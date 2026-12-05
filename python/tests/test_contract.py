@@ -1355,6 +1355,11 @@ def _run(client: MockCalmLensServerClient, operation: str, args: dict[str, Any],
     if operation == "mock.clearFailures":
         client.clear_failures()
         return None
+    if operation == "mock.receivePresetUpload":
+        content = args["content"]
+        return _json(client.receive_preset_upload(
+            args["uploadPresetId"], base64.b64decode(content["base64"]), name=args["name"],
+            content_type=content["type"], wait=args.get("wait", True)))
     if operation == "mock.serveUrl":
         content = args["content"]
         client.serve_url(args["url"], content=base64.b64decode(content["base64"]), type=content["type"])

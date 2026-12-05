@@ -30,7 +30,7 @@ class MockIdempotencyTest < Minitest::Test
     mock = CalmLens::MockServerClient.new(max_retries: 1, retry_base_delay: 0)
     mock.enqueue(status: 503, body: { code: 'search/unavailable', message: 'Try again' })
     mock.hash_lists.create(name: 'Known', action: 'flag', request_options: { idempotency_key: 'list-1' })
-    sent = mock.requests.map { |r| [r.headers['Idempotency-Key'], r.status] }
+    sent = mock.requests.map { |r| [r.headers['idempotency-key'], r.status] }
     assert_equal [['list-1', 503], ['list-1', 201]], sent
     assert_equal 1, mock.state.hash_lists.size
 
@@ -43,7 +43,7 @@ class MockIdempotencyTest < Minitest::Test
     mock = CalmLens::MockServerClient.new
     lenses = Array.new(101) { |n| { identifier: "lens-#{n}", name: "Lens #{n}", type: 'image', transform: { width: 100 + n } } }
     assert_equal 101, mock.ensure_lenses(lenses: lenses, request_options: { idempotency_key: 'lenses-1' }).size
-    assert_equal(%w[lenses-1:chunk-1 lenses-1:chunk-2], mock.requests.map { |r| r.headers['Idempotency-Key'] })
+    assert_equal(%w[lenses-1:chunk-1 lenses-1:chunk-2], mock.requests.map { |r| r.headers['idempotency-key'] })
     more = lenses.map { |lens| lens.merge(identifier: "other-#{lens[:identifier]}") }
     error = assert_raises(CalmLens::InvalidArgumentError) do
       mock.ensure_lenses(lenses: more, request_options: { idempotency_key: 'k' * 241 })

@@ -79,12 +79,13 @@ const validateConnectionOptions = (options: ConnectionOptions) => {
     appInfo !== undefined &&
     (!appInfo ||
       typeof appInfo.name !== "string" ||
+      !/^[^\s/()]+$/.test(appInfo.name) ||
       !/^[\x21-\x7e]+$/.test(appInfo.name) ||
-      (appInfo.version !== undefined && !/^[\x21-\x7e]+$/.test(String(appInfo.version))) ||
-      (appInfo.url !== undefined && !/^[\x20-\x7e]+$/.test(String(appInfo.url))))
+      (appInfo.version !== undefined && !/^[\x21-\x27\x2a-\x7e]+$/.test(String(appInfo.version))) ||
+      (appInfo.url !== undefined && !/^[\x20-\x27\x2a-\x7e]*$/.test(String(appInfo.url))))
   ) {
     throw invalidConfig(
-      "appInfo needs a name, and a version, without spaces, and a url, in printable ASCII",
+      "appInfo needs a name without spaces, slashes or parentheses, a version without spaces or parentheses, and a url without parentheses, in printable ASCII",
     );
   }
   if (onAttempt !== undefined && typeof onAttempt !== "function") {

@@ -129,7 +129,7 @@ class ServerClientTest < Minitest::Test
     valid = { api_key: 'key', project_id: 'project' }
     [{ api_key: "key\r\nX-Evil: 1" }, { base_url: 'not a url' }, { cdn_base_url: 'https://user:pw@example.com' },
      { open_timeout: Float::INFINITY }, { upload_timeout: 0 }, { max_response_bytes: 1.5 }, { retry_base_delay: -1 },
-     { transport: Object.new }].each do |override|
+     { transport: Object.new }, { app_info: 'arena-poc/0.1' }, { app_info: { name: 'shop', 1 => 'x' } }].each do |override|
       error = assert_raises(CalmLens::ConfigurationError, override.inspect) { CalmLens::ServerClient.new(**valid, **override) }
       assert_equal 'sdk/invalid-config', error.code
     end

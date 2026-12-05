@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -450,4 +451,28 @@ func sameJSON(a, b any) bool {
 	x, errX := json.Marshal(a)
 	y, errY := json.Marshal(b)
 	return errX == nil && errY == nil && bytes.Equal(x, y)
+}
+
+// Printing a model shows its fields, nested models included, not the JSON bytes it keeps, and
+// leaves its JSON as decoded.
+func TestModelsPrintTheirFieldsNotTheirJSON(t *testing.T) {
+	data := []byte(`{"status":"evaluated","qrCodes":[{"value":"https://qr.test/stove","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[]}`)
+	var detection LinkDetectionResult
+	if err := json.Unmarshal(data, &detection); err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range []string{"%+v", "%v", "%s"} {
+		for _, value := range []any{detection, &detection, detection.QRCodes} {
+			printed := fmt.Sprintf(format, value)
+			if strings.Contains(printed, "raw:") || strings.Contains(printed, "responseJSON") || !strings.Contains(printed, "https://qr.test/stove") {
+				t.Fatalf("%s printed %s", format, printed)
+			}
+		}
+	}
+	if printed := fmt.Sprintf("%+v", detection.QRCodes[0]); printed != "{Value:https://qr.test/stove Box:{Left:0.1 Top:0.2 Width:0.3 Height:0.4}}" {
+		t.Fatal(printed)
+	}
+	if !bytes.Equal(detection.RawJSON(), data) {
+		t.Fatalf("raw JSON changed: %s", detection.RawJSON())
+	}
 }

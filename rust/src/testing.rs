@@ -541,7 +541,8 @@ impl MockServerClient {
     /// [`MockPresetUpload::upload_token`]: a token for another preset, or one that is malformed
     /// or signed with another key, fails with `upload-token/invalid`, an expired one with
     /// `upload-token/expired`, and one that already uploaded an asset with `upload-token/used`.
-    /// A token's external ID is the asset's. An upload that fails leaves its token unused. The
+    /// A token's external ID is the asset's. An upload that fails leaves its token unused. Like
+    /// CalmLens, the upload waits for its decision unless [`MockPresetUpload::queue`] is set. The
     /// asset is returned as the project's API returns it.
     ///
     /// # Panics
@@ -571,7 +572,11 @@ impl MockServerClient {
         if let Some(author_id) = upload.author_id {
             options = options.author_id(author_id);
         }
-        let asset = self.client().assets().create(options).await?;
+        let asset = if upload.queue {
+            self.client().assets().create(options).await?
+        } else {
+            self.client().assets().classify(options).await?
+        };
         if let Some(nonce) = nonce {
             self.backend(|backend| backend.used_upload_tokens.insert(nonce));
         }
@@ -997,6 +1002,9 @@ pub struct MockPresetUpload {
     pub external_id: Option<String>,
     /// Who wrote the content.
     pub author_id: Option<String>,
+    /// Returns as soon as the upload is stored, with its decision pending, as an upload sent
+    /// with `?wait=false` does. Without it the upload waits for its decision, as in CalmLens.
+    pub queue: bool,
 }
 impl MockPresetUpload {
     /// A file named `name` of type `content_type` uploaded through `upload_preset_id`.
@@ -1027,6 +1035,11 @@ impl MockPresetUpload {
     /// Who wrote the content.
     pub fn author_id(mut self, author_id: impl Into<String>) -> Self {
         self.author_id = Some(author_id.into());
+        self
+    }
+    /// Returns without waiting for the decision, as an upload sent with `?wait=false` does.
+    pub fn queue(mut self) -> Self {
+        self.queue = true;
         self
     }
 }

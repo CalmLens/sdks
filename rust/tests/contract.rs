@@ -1492,6 +1492,23 @@ async fn run_step(
             mock.serve_url(args["url"].as_str().unwrap(), served)?;
             Ok(Value::Null)
         }
+        "mock.receivePresetUpload" => {
+            use base64::Engine;
+            let content = &args["content"];
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(content["base64"].as_str().unwrap())
+                .unwrap();
+            let mut upload = testing::MockPresetUpload::new(
+                args["uploadPresetId"].as_str().unwrap(),
+                args["name"].as_str().unwrap(),
+                content["type"].as_str().unwrap(),
+                bytes,
+            );
+            if args["wait"] == json!(false) {
+                upload = upload.queue();
+            }
+            Ok(serde_json::to_value(mock.receive_preset_upload(upload).await?).unwrap())
+        }
         "cdn.serve" => cdn_result(client.cdn().serve(input(args)?).await?).await,
         "mock.fetchCdn" => cdn_result(mock.fetch_cdn(args["url"].as_str().unwrap()).await?).await,
         "assets.waitForDecision" => {

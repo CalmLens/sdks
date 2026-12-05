@@ -166,7 +166,7 @@ class MockClientTest {
     // The key the client generated is named too, and the key the request carried.
     TimeoutException text = assertThrows(TimeoutException.class, () -> mock.client().text().classify("hello"));
     String generated = text.getIdempotencyKey().orElseThrow();
-    assertEquals(generated, mock.requests().get(mock.requests().size() - 1).headers().get("Idempotency-Key"));
+    assertEquals(generated, mock.requests().get(mock.requests().size() - 1).headers().get("idempotency-key"));
     assertTrue(text.getExternalId().isEmpty());
     // A read sends no key.
     TimeoutException read = assertThrows(TimeoutException.class, () -> mock.client().folders().list());

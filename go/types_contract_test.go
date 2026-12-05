@@ -822,8 +822,9 @@ func (w *typeWalker) objectValue(t reflect.Type, owner string, shape flat, path 
 		RawJSON() json.RawMessage
 		ExtraFields() map[string]json.RawMessage
 		json.Unmarshaler
+		fmt.Stringer
 	}]()) {
-		w.fail(path, "%s doesn't keep its JSON (embed responseJSON and decode it in models_json.go)", t.Name())
+		w.fail(path, "%s doesn't keep its JSON (embed responseJSON, and decode and print it in models_json.go)", t.Name())
 	}
 	required := map[string]bool{}
 	for name, count := range counts {

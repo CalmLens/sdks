@@ -52,7 +52,8 @@ module CalmLens
     # `path` is relative to `base_url` for API calls (`/projects/<id>/assets`, without `/v1`) and to
     # `cdn_base_url` for CDN requests, with each segment decoded. `query` holds the decoded query
     # string; an upload's holds only transport values (`wait`, `contentType`, sizes and part
-    # numbers). `body` is the bytes sent (streams are read), or nil: JSON text, including a text
+    # numbers). `headers` holds the headers sent by lowercase name, such as
+    # `headers['idempotency-key']`. `body` is the bytes sent (streams are read), or nil: JSON text, including a text
     # upload (`{name, ..., content: {plainText, type}}`), an upload form, or a later part's bytes.
     # `status` is the HTTP status the mock answered with, or nil when the request failed without a
     # response.
@@ -64,7 +65,7 @@ module CalmLens
       # UTF-8 text for a `text/*` content type and binary otherwise; nil for any other body.
       # @return [Hash, nil]
       def form
-        type = headers.find { |name, _| name.to_s.casecmp?('Content-Type') }&.last
+        type = headers['content-type']
         options, file = Testing::FakeAPI.upload_form(body, type)
         return nil unless options
 
@@ -506,7 +507,8 @@ module CalmLens
       call = { operation: inner } if call && %w[assets.uploadPart assets.retrieve].include?(inner)
       @mock_lock.synchronize do
         record = Request.new(method: request.method, url: request.url, path: decode_path(path.delete_prefix(base)),
-                             query: URI.decode_www_form(query.to_s).to_h, headers: request.headers.dup, body: body)
+                             query: URI.decode_www_form(query.to_s).to_h,
+                             headers: request.headers.to_h { |name, value| [name.to_s.downcase, value] }, body: body)
         @received << record
         response = answer(request, body, failure_for(call))
         record.status = response.status

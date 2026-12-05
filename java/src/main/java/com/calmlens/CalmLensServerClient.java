@@ -439,6 +439,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     this.maxRetries = retries;
     this.maxResponseBytes = options.maxResponseBytes;
     this.partSizeBytes = options.partSizeBytes;
+    checkAppInfo(options.appName, options.appVersion, options.appUrl);
     this.userAgent = "calmlens-java/" + VERSION + " (java/" + Runtime.version() + ")"
         + (options.appName == null ? "" : " " + options.appName + (options.appVersion == null ? "" : "/" + options.appVersion)
             + (options.appUrl == null ? "" : " (" + options.appUrl + ")"));
@@ -459,6 +460,19 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   private static void positive(String name, Duration value, boolean optional) {
     if (value == null ? !optional : value.isZero() || value.isNegative()) throw config(name + " must be a positive duration");
+  }
+
+  /**
+   * Keeps the user agent's {@code name/version (url)} shape: printable ASCII, a name without spaces,
+   * slashes or parentheses, a version without spaces or parentheses, and a URL without parentheses.
+   */
+  private static void checkAppInfo(@Nullable String name, @Nullable String version, @Nullable String url) {
+    if (name == null && version == null && url == null) return;
+    if (name == null || !name.matches("[!-'*-.0-~]+") || (version != null && !version.matches("[!-'*-~]+"))
+        || (url != null && !url.matches("[ -'*-~]*"))) {
+      throw config("appInfo needs a name without spaces, slashes or parentheses, a version without spaces or parentheses, "
+          + "and a url without parentheses, in printable ASCII");
+    }
   }
 
   private static CalmLensException config(String message) { return CalmLensException.of(ErrorCodes.SDK_INVALID_CONFIG, message); }

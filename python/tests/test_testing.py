@@ -792,6 +792,8 @@ class MockConfigurationAndCaptureTests(unittest.TestCase):
         c.enqueue_error(CalmLensError("server/unavailable", status=503))
         c.assets.create(name="x", content={"plainText": "hi", "type": "text/plain"}, options={"idempotency_key": "key-1"})
         self.assertEqual([r.get_header("Idempotency-key") for r in c.requests], ["key-1", "key-1"])
+        # Recorded by lowercase name, whatever case the client sent.
+        self.assertEqual([r.headers["idempotency-key"] for r in c.requests], ["key-1", "key-1"])
         self.assertEqual(len(c.database_storage.assets), 1)
 
     def test_every_write_replays_a_repeated_key(self):

@@ -205,6 +205,74 @@
       ]
     },
     {
+      "name": "a preset upload waits for its decision unless it is queued",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "uploadPresets.ensure",
+          "args": {
+            "uploadPresets": [
+              {
+                "key": "open",
+                "name": "Open",
+                "access": "anyone",
+                "dailyUploadLimit": 100
+              }
+            ]
+          },
+          "save": "presets",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "mock.receivePresetUpload",
+          "args": {
+            "uploadPresetId": {
+              "$ref": "presets.uploadPresets.0.id"
+            },
+            "name": "waited.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          },
+          "expect": {
+            "result": {
+              "uploadPresetId": {
+                "$ref": "presets.uploadPresets.0.id"
+              },
+              "classification.status": "completed",
+              "classification.moderation.decision": "allowed"
+            }
+          }
+        },
+        {
+          "operation": "mock.receivePresetUpload",
+          "args": {
+            "uploadPresetId": {
+              "$ref": "presets.uploadPresets.0.id"
+            },
+            "name": "queued.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "wait": false
+          },
+          "expect": {
+            "result": {
+              "uploadPresetId": {
+                "$ref": "presets.uploadPresets.0.id"
+              },
+              "classification.status": "processing",
+              "classification.moderation.decision": null
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "a decided upload reports the person and face detection it turned on, and no test input",
       "mock": {},
       "steps": [

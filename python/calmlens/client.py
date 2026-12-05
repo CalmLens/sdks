@@ -409,12 +409,20 @@ def _app_info(app_info: object) -> str:
             or any(not isinstance(app_info[key], str) for key in app_info):
         raise _invalid("app_info must be {\"name\": str, \"version\"?: str, \"url\"?: str}",
                        error_codes.SDK_INVALID_CONFIG)
-    suffix = " " + app_info["name"] + (f"/{app_info['version']}" if app_info.get("version") else "")
-    if app_info.get("url"):
-        suffix += f" ({app_info['url']})"
-    if not _API_KEY_HEADER_VALUE.fullmatch(suffix.replace(" ", "x")):
-        raise _invalid("app_info must be printable ASCII", error_codes.SDK_INVALID_CONFIG)
+    name, version, url = app_info["name"], app_info.get("version"), app_info.get("url")
+    if not _APP_NAME.fullmatch(name) or (version is not None and not _APP_VERSION.fullmatch(version)) \
+            or (url is not None and not _APP_URL.fullmatch(url)):
+        raise _invalid("app_info needs a name without spaces, slashes or parentheses, a version without spaces or "
+                       "parentheses, and a url without parentheses, in printable ASCII", error_codes.SDK_INVALID_CONFIG)
+    suffix = " " + name + (f"/{version}" if version else "")
+    if url:
+        suffix += f" ({url})"
     return str(suffix)
+
+
+_APP_NAME = re.compile(r"[!-'*-.0-~]+")
+_APP_VERSION = re.compile(r"[!-'*-~]+")
+_APP_URL = re.compile(r"[ -'*-~]*")
 
 
 _RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})

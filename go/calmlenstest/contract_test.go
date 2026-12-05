@@ -842,6 +842,16 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 			t.Fatal(decodeErr)
 		}
 		return nil, m.ServeURL(args["url"].(string), data, served["type"].(string))
+	case "mock.receivePresetUpload":
+		served := args["content"].(map[string]any)
+		data, decodeErr := base64.StdEncoding.DecodeString(served["base64"].(string))
+		if decodeErr != nil {
+			t.Fatal(decodeErr)
+		}
+		result, err = m.ReceivePresetUpload(ctx, PresetUpload{
+			UploadPresetID: args["uploadPresetId"].(string), Name: args["name"].(string),
+			ContentType: served["type"].(string), Bytes: data, Queue: args["wait"] == false,
+		})
 	case "assets.create":
 		result, err = m.Assets.Create(ctx, submit(t, args))
 	case "assets.classify":

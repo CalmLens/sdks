@@ -3287,6 +3287,148 @@
       "requests": []
     },
     {
+      "name": "an appInfo with an empty name is refused before any request",
+      "area": "base-url",
+      "client": {
+        "appInfo": {
+          "name": ""
+        }
+      },
+      "responses": [],
+      "steps": [
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": "asset-1"
+          },
+          "expect": {
+            "error": {
+              "code": "sdk/invalid-config",
+              "status": null,
+              "requestId": null,
+              "retryAfter": null,
+              "details": null
+            }
+          }
+        }
+      ],
+      "requests": []
+    },
+    {
+      "name": "an appInfo name with a space is refused before any request",
+      "area": "base-url",
+      "client": {
+        "appInfo": {
+          "name": "shop plugin"
+        }
+      },
+      "responses": [],
+      "steps": [
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": "asset-1"
+          },
+          "expect": {
+            "error": {
+              "code": "sdk/invalid-config",
+              "status": null,
+              "requestId": null,
+              "retryAfter": null,
+              "details": null
+            }
+          }
+        }
+      ],
+      "requests": []
+    },
+    {
+      "name": "an appInfo name with a slash is refused before any request",
+      "area": "base-url",
+      "client": {
+        "appInfo": {
+          "name": "shop/plugin"
+        }
+      },
+      "responses": [],
+      "steps": [
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": "asset-1"
+          },
+          "expect": {
+            "error": {
+              "code": "sdk/invalid-config",
+              "status": null,
+              "requestId": null,
+              "retryAfter": null,
+              "details": null
+            }
+          }
+        }
+      ],
+      "requests": []
+    },
+    {
+      "name": "an appInfo version with a space is refused before any request",
+      "area": "base-url",
+      "client": {
+        "appInfo": {
+          "name": "shop",
+          "version": "2 1"
+        }
+      },
+      "responses": [],
+      "steps": [
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": "asset-1"
+          },
+          "expect": {
+            "error": {
+              "code": "sdk/invalid-config",
+              "status": null,
+              "requestId": null,
+              "retryAfter": null,
+              "details": null
+            }
+          }
+        }
+      ],
+      "requests": []
+    },
+    {
+      "name": "an appInfo url with parentheses is refused before any request",
+      "area": "base-url",
+      "client": {
+        "appInfo": {
+          "name": "shop",
+          "url": "https://example.test/(x)"
+        }
+      },
+      "responses": [],
+      "steps": [
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": "asset-1"
+          },
+          "expect": {
+            "error": {
+              "code": "sdk/invalid-config",
+              "status": null,
+              "requestId": null,
+              "retryAfter": null,
+              "details": null
+            }
+          }
+        }
+      ],
+      "requests": []
+    },
+    {
       "name": "an API key and project ID in any sendable format are left for the API to check",
       "area": "base-url",
       "client": {
