@@ -19,7 +19,3 @@ var SignUploadToken func(apiKey string, options any, now time.Time, nonce string
 // for the client project projectID and CDN cdnBaseURL, returning a *calmlens.SignedAssetURL; the
 // calmlens package installs it.
 var SignAssetURL func(apiKey, cdnBaseURL, projectID string, options any, now time.Time) (any, error)
-
-// DeferUploadChecks does nothing: clients no longer check upload sizes, so there is nothing to
-// defer. No longer read; remove once calmlenstest stops calling it. The calmlens package installs it.
-var DeferUploadChecks func(client any)

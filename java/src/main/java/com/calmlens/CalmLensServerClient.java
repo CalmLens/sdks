@@ -295,8 +295,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   static {
     com.calmlens.internal.ClientAccess.Holder.install(new com.calmlens.internal.ClientAccess() {
       @Override public CalmLensServerClient build(Builder builder, Transport transport, Sleeper sleeper, LongSupplier nanoTime,
-          int defaultMaxRetries, boolean deferUploadChecks) {
-        // deferUploadChecks is no longer read: the client leaves upload sizes to the API.
+          int defaultMaxRetries) {
         return new CalmLensServerClient(builder, transport, sleeper, nanoTime, defaultMaxRetries);
       }
 

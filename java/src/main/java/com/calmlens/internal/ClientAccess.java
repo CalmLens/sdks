@@ -21,12 +21,10 @@ public interface ClientAccess {
    * @param sleeper the retry waits
    * @param nanoTime the clock decision waits measure with
    * @param defaultMaxRetries the retries unless the builder sets them
-   * @param deferUploadChecks no longer read: the client leaves upload sizes to the API. Remove it once
-   *     the mock stops passing it.
    * @return the client
    */
   CalmLensServerClient build(CalmLensServerClient.Builder builder, Transport transport, Sleeper sleeper, LongSupplier nanoTime,
-      int defaultMaxRetries, boolean deferUploadChecks);
+      int defaultMaxRetries);
 
   /**
    * @param failure what a transport threw

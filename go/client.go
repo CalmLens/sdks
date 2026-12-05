@@ -311,9 +311,6 @@ func init() {
 		c := client.(*ServerClient)
 		c.now, c.sleep = now, sleep
 	}
-	// No longer read: the client leaves upload sizes to the API. Remove once calmlenstest stops
-	// calling it.
-	clock.DeferUploadChecks = func(any) {}
 }
 
 func sleep(ctx context.Context, d time.Duration) error {

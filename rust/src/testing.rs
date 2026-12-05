@@ -214,12 +214,6 @@ impl MockTransport {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
-    /// No longer used: the client leaves every upload check to the API, which the in-memory API
-    /// makes. Kept only while `Transport::defers_upload_checks` (transport.rs) still calls it;
-    /// remove both together.
-    pub(crate) fn defers_upload_checks(&self) -> bool {
-        self.state().backend.is_some()
-    }
     /// The time signatures are made at, in Unix milliseconds: the in-memory API's clock, so its
     /// CDN checks them against the same one, or else the system's.
     pub(crate) fn epoch_millis(&self) -> u64 {

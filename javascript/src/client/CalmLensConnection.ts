@@ -51,11 +51,6 @@ export interface MockHooks {
   now: () => number;
   /** When an upload token is signed, in epoch milliseconds, and its nonce. */
   uploadTokenTime: () => { now: number; nonce: string };
-  /**
-   * No longer read: the client leaves every upload rule to the API. Remove once the mock client
-   * stops setting it.
-   */
-  deferUploadChecks?: boolean;
   /** The CDN base URL when the options set none. */
   defaultCdnBaseUrl: string;
 }

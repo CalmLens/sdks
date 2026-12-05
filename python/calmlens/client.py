@@ -1440,9 +1440,6 @@ class CalmLensServerClient:
         self._clock: Callable[[], float] = time.monotonic
         # Milliseconds since the epoch, for the expiry of the asset URLs it signs.
         self._wall_clock_ms: Callable[[], int] = lambda: int(time.time() * 1000)
-        # No longer read: the client leaves every upload size check to the API. Kept only because
-        # the mock (``calmlens.testing``) still sets it; remove once the mock stops setting it.
-        self._defer_upload_checks = False
         self._bind()
 
     def _bind(self) -> None:

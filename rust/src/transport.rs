@@ -222,16 +222,6 @@ pub(crate) enum Transport {
 }
 
 impl Transport {
-    /// No longer read: the client leaves every upload size check to the API. Kept only because
-    /// the in-memory mock still provides the hook; remove once the mock stops providing it.
-    #[allow(dead_code)]
-    pub(crate) fn defers_upload_checks(&self) -> bool {
-        match self {
-            #[cfg(feature = "testing")]
-            Transport::Mock(mock) => mock.defers_upload_checks(),
-            Transport::Http(_) => false,
-        }
-    }
     /// The time signatures are made at, in Unix milliseconds: the system's, or the in-memory
     /// mock's.
     pub(crate) fn epoch_millis(&self) -> u64 {

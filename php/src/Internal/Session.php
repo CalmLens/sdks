@@ -39,11 +39,6 @@ final class Session
     public \Closure $clock;
     /** Unix milliseconds that signed asset URLs expire by; replaced by the mock with its own clock. */
     public \Closure $wallClock;
-    /**
-     * No longer read: the client leaves upload sizes to the API. Remove it once the mock stops
-     * setting it.
-     */
-    public bool $deferUploadChecks = false;
     /** Content larger than this that the client can read again is uploaded in parts of this size. */
     public int $partSizeBytes = 8 * 1024 * 1024;
     /** @var array<string, array> The lenses `ensureLenses` saw, by definition, so an unchanged one sends nothing. */

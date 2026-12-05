@@ -233,7 +233,7 @@ class ClientCasesTest {
       // fixture's times assume.
       long started = System.nanoTime();
       client = com.calmlens.internal.ClientAccess.Holder.get().build(builder, transport, delay -> { sleeps.add(delay.toMillis()); slept[0] += delay.toNanos(); },
-          () -> started + slept[0], CalmLensServerClient.DEFAULT_MAX_RETRIES, false);
+          () -> started + slept[0], CalmLensServerClient.DEFAULT_MAX_RETRIES);
     } catch (CalmLensException refused) {
       constructionError = refused;
     } finally {

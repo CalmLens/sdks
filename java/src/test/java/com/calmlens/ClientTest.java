@@ -52,7 +52,7 @@ class ClientTest {
 
   /** A client whose retries don't sleep. */
   static CalmLensServerClient client(CalmLensServerClient.Builder builder, Transport transport) {
-    return ClientAccess.Holder.get().build(builder, transport, delay -> {}, System::nanoTime, CalmLensServerClient.DEFAULT_MAX_RETRIES, false);
+    return ClientAccess.Holder.get().build(builder, transport, delay -> {}, System::nanoTime, CalmLensServerClient.DEFAULT_MAX_RETRIES);
   }
 
   /** A complete asset response with these classification and moderation statuses; {@code pending} sends a null decision. */
@@ -609,7 +609,7 @@ class ClientTest {
   /** A client whose clock is {@code clock[0]} nanoseconds, which only the transport moves. */
   private static CalmLensServerClient clocked(long[] clock, Transport transport) {
     return ClientAccess.Holder.get().build(CalmLensServerClient.builder().apiKey("key").projectId("project-1"), transport,
-        delay -> clock[0] += delay.toNanos(), () -> clock[0], CalmLensServerClient.DEFAULT_MAX_RETRIES, false);
+        delay -> clock[0] += delay.toNanos(), () -> clock[0], CalmLensServerClient.DEFAULT_MAX_RETRIES);
   }
 
   private static Transport.Response json(Object body) {

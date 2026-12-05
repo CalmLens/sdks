@@ -79,7 +79,7 @@ class RobustnessTest {
     CalmLensServerClient client() { return client(CalmLensServerClient.builder().apiKey("key").projectId("project")); }
 
     CalmLensServerClient client(CalmLensServerClient.Builder builder) {
-      return ClientAccess.Holder.get().build(builder, this, delays::add, System::nanoTime, CalmLensServerClient.DEFAULT_MAX_RETRIES, false);
+      return ClientAccess.Holder.get().build(builder, this, delays::add, System::nanoTime, CalmLensServerClient.DEFAULT_MAX_RETRIES);
     }
   }
 
@@ -328,7 +328,7 @@ class RobustnessTest {
       return Fixtures.json(200, pending);
     });
     var client = ClientAccess.Holder.get().build(CalmLensServerClient.builder().apiKey("key").projectId("project"), transport,
-        transport.delays::add, () -> now[0], CalmLensServerClient.DEFAULT_MAX_RETRIES, false);
+        transport.delays::add, () -> now[0], CalmLensServerClient.DEFAULT_MAX_RETRIES);
     CalmLensException timeout = assertThrows(CalmLensException.class, () -> client.assets().waitForDecision("asset", Duration.ofSeconds(45)));
     assertEquals(ErrorCodes.SDK_TIMEOUT, timeout.getCode());
     assertEquals(List.of("30", "15"), transport.requests.stream().map(request -> query(request).get("waitTimeout")).toList());

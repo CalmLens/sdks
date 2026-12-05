@@ -169,7 +169,7 @@ class AutomaticMultipartTest {
           if ("3".equals(request.query().get("partNumber")))
             return apiError(ErrorCodes.UPLOAD_PART_INVALID_NUMBER, 409, "{\"expectedPartNumber\":4,\"receivedPartNumber\":3}");
           return uploadResponse(request);
-        }), delay -> {}, System::nanoTime, CalmLensServerClient.DEFAULT_MAX_RETRIES, false);
+        }), delay -> {}, System::nanoTime, CalmLensServerClient.DEFAULT_MAX_RETRIES);
     Asset result = client.assets().create(upload("report.pdf", Content.bytes(fileOf(16 * MIB), "application/pdf")),
         key("upload-2"));
     assertEquals(AssetClassificationStatus.COMPLETED, result.getClassification().getStatus());

@@ -31,9 +31,6 @@ module CalmLens
     # Content larger than `part_size_bytes` that can be read again is uploaded in parts of that size;
     # `interrupted_uploads` holds the keys of such uploads that did not finish.
     attr_reader :part_size_bytes, :interrupted_uploads
-    # No longer read: the client leaves every upload size check to the API. Kept only because
-    # {MockServerClient} still sets it; remove once the mock stops setting it.
-    attr_accessor :defer_upload_checks
 
     def initialize(api_key:, project_id:, base_url:, cdn_base_url:, timeout:, open_timeout:, max_retries:,
                    retry_base_delay:, max_retry_delay:, max_response_bytes:, upload_timeout:, part_size_bytes:, transport:,
