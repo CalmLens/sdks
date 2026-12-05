@@ -659,7 +659,10 @@ final class MockServerClient
      * entry by the mock API key joins `history`, and an `asset.<decision>` event with the catalog's severity (`low` for
      * `allowed` and `limited`, `high` otherwise) whose `actor` is a `user` joins the feed.
      * The moderation report stays as it was, except that this settles a review it was waiting for:
-     * `pendingReview` becomes null, as it does for a decision through `assets->decide`. Throws
+     * `pendingReview` becomes null, as it does for a decision through `assets->decide`. A review
+     * waiting in the queue is settled as the queue does: a decision the asset already has (or one it
+     * can't take yet) only records the review, with no `asset.<decision>` event, and either way
+     * `asset.review-completed` follows. Throws
      * `InvalidArgumentException`
      * (`sdk/invalid-argument`) for another outcome, and `NotFoundException` (`asset/not-found`)
      * for an unknown asset. To finish processing as moderation would, use `completeProcessing`.
@@ -673,6 +676,16 @@ final class MockServerClient
         $previous = $before['classification']['moderation']['decision'];
         $removes = $outcome === 'purged' && $before['content']['status'] !== 'removed';
         $reviewId = $this->pendingReviewOf($before)['id'] ?? null;
+        // Like the review queue (HumanReviewApi.ts): agreeing with the asset's decision, or deciding
+        // one still undecided, only records the review; a purge or a changed decision applies.
+        if ($reviewId !== null && $outcome !== 'purged' && ($previous === null || $previous === $outcome)) {
+            $before['classification']['moderation']['pendingReview'] = null;
+            unset($this->pendingReviews[$assetId], $this->earlyReports[$assetId]);
+            $this->assets[$assetId] = self::withHistory($before,
+                $this->decidedEntry(($this->now)(), $outcome, $previous, false, null, [], $reviewId, self::REVIEWER_ACTOR));
+            $this->reviewCompleted($this->assets[$assetId], $reviewId, $outcome, false, [], null, self::REVIEWER_ACTOR);
+            return Asset::constructFrom($this->published($this->assets[$assetId]));
+        }
         $asset = $this->applyOutcome($before, $outcome, 'requested');
         $asset['classification']['moderation']['pendingReview'] = null;
         unset($this->pendingReviews[$assetId], $this->earlyReports[$assetId]);
@@ -690,7 +703,10 @@ final class MockServerClient
             'title' => 'asset.' . $outcome, 'assetId' => $assetId, 'actor' => self::REVIEWER_ACTOR,
             'facts' => [['key' => 'asset-type', 'value' => $asset['type']],
                 ['key' => 'asset-name', 'value' => $asset['name'], 'url' => 'https://calmlens.com/go/asset/' . $assetId], ['key' => 'note', 'value' => null]]]);
-        return Asset::constructFrom($this->published($asset));
+        if ($reviewId !== null) {
+            $this->reviewCompleted($asset, $reviewId, $outcome, true, [], null, self::REVIEWER_ACTOR);
+        }
+        return Asset::constructFrom($this->published($this->assets[$assetId]));
     }
 
     /**
@@ -2211,17 +2227,22 @@ final class MockServerClient
         return $decision === 'allowed' ? [] : $categories;
     }
 
-    /** `asset.review-completed` for a queued review a decision settled (ReviewCompletedEvent.ts). */
-    private function reviewCompleted(array $asset, string $reviewId, string $decision, bool $applied, array $categories, ?string $note): void
+    /**
+     * `asset.review-completed` for a queued review a decision settled (ReviewCompletedEvent.ts): the
+     * API key's, or a reviewer's in the queue, whose name the mock doesn't know.
+     */
+    private function reviewCompleted(array $asset, string $reviewId, string $decision, bool $applied, array $categories, ?string $note,
+        array $actor = self::API_KEY_ACTOR): void
     {
+        $byKey = $actor === self::API_KEY_ACTOR;
         $facts = [self::nameFact($asset), ['key' => 'asset-type', 'value' => $asset['type']], ['key' => 'review-id', 'value' => $reviewId],
             ['key' => 'decision', 'value' => $decision], ['key' => 'applied-to-asset', 'value' => $applied],
-            ['key' => 'reviewer-name', 'value' => self::API_KEY_REVIEWER_NAME]];
+            ['key' => 'reviewer-name', 'value' => $byKey ? self::API_KEY_REVIEWER_NAME : null]];
         if ($categories !== []) {
             $facts[] = ['key' => 'reviewer-categories', 'value' => $categories];
         }
         $facts[] = ['key' => 'note', 'value' => $note];
-        $this->enqueueEvent(['type' => 'asset.review-completed', 'severity' => 'low', 'assetId' => $asset['id'], 'facts' => $facts]);
+        $this->enqueueEvent(['type' => 'asset.review-completed', 'severity' => 'low', 'assetId' => $asset['id'], 'actor' => $actor, 'facts' => $facts]);
     }
 
     private function requestedRemoval(array $asset, ?string $batchId = null, string $historyReason = 'requested'): array

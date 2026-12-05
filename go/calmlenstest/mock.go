@@ -565,7 +565,10 @@ func (m *MockServerClient) EnqueueEvent(events ...calmlens.Event) []calmlens.Eve
 // changes (purged also removes the content with removal reason requested, recording an
 // asset.content-removed event first), a decided entry joins the asset's history, and an "asset.<decision>"
 // event whose Actor is a string(calmlens.ActorUser) joins the events feed. The moderation report stays as
-// it was, except that a pending review is settled, as Assets.Decide settles it. It returns a *calmlens.Error with code asset/not-found for an unknown asset, and
+// it was, except that a pending review is settled. When the asset's review waits in the queue, the
+// reviewer settles it as the queue does: a decision the asset already has (or one it can't take
+// yet) only records the review, with no "asset.<decision>" event, and either way
+// asset.review-completed follows. It returns a *calmlens.Error with code asset/not-found for an unknown asset, and
 // sdk/invalid-argument for another decision, such as OutcomePending or OutcomeFailed.
 func (m *MockServerClient) Decide(assetID, decision string) (*calmlens.Asset, error) {
 	switch decision {
@@ -579,7 +582,22 @@ func (m *MockServerClient) Decide(assetID, decision string) (*calmlens.Asset, er
 	if err != nil {
 		return nil, &calmlens.Error{Code: calmlens.CodeAssetNotFound, Message: "Asset not found", Status: http.StatusNotFound}
 	}
-	m.recordReview(a, decision, nil, nil)
+	review := m.pendingReviewOf(a)
+	if review == nil {
+		m.recordReview(a, decision, nil, nil)
+		return m.toAsset(a)
+	}
+	// Like the review queue (HumanReviewApi.ts): agreeing with the asset's decision, or deciding one
+	// still undecided, only records the review; a purge or a changed decision applies.
+	status := section(section(a, "classification"), "moderation")["decision"]
+	applied := decision == OutcomePurged || (status != nil && status != decision)
+	if applied {
+		m.recordReview(a, decision, nil, nil)
+	} else {
+		m.settleReview(a)
+		m.recordDecided(a, mockReviewerActor, decision, status, false, nil, []any{}, review)
+	}
+	m.recordReviewCompleted(a, mockReviewerActor, review, decision, applied, nil, []any{})
 	return m.toAsset(a)
 }
 
@@ -700,12 +718,23 @@ func (m *MockServerClient) recordReviewCompleted(a calmlens.JSON, actor calmlens
 		calmlens.JSON{"key": string(calmlens.FactReviewID), "value": review["id"]},
 		calmlens.JSON{"key": string(calmlens.FactDecision), "value": decision},
 		calmlens.JSON{"key": string(calmlens.FactAppliedToAsset), "value": applied},
+		// The queue's reviewer has no name in the mock.
+		calmlens.JSON{"key": string(calmlens.FactReviewerName), "value": reviewerName(actor)},
 		calmlens.JSON{"key": string(calmlens.FactNote), "value": note},
 	}
 	if len(categories) > 0 {
 		facts = append(facts, calmlens.JSON{"key": string(calmlens.FactReviewerCategories), "value": categories})
 	}
 	m.addEvent(string(calmlens.EventAssetReviewCompleted), string(calmlens.SeverityLow), a, actor, facts)
+}
+
+// reviewerName is the reviewer-name fact for a decision by actor: the API's name for an API key
+// without one, or nil for the queue's reviewer, whose name the mock doesn't know.
+func reviewerName(actor calmlens.Actor) any {
+	if actor.Type == calmlens.ActorAPIKey {
+		return "An API key"
+	}
+	return nil
 }
 
 // maxHistoryEntries is the most entries an asset's history keeps, like the API: once full,

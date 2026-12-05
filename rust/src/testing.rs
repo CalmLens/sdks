@@ -510,7 +510,10 @@ impl MockServerClient {
     /// asset's moderation `history`, and an `asset.<status>` event whose `actor` is a `user`
     /// joins the events feed (after an `asset.content-removed` event for a purge).
     /// The report stays as moderation left it, but for any
-    /// [`pending_review`](MockDecision::pending_review), which this decision settles. Fails with `sdk/invalid-argument` for a decision
+    /// [`pending_review`](MockDecision::pending_review), which this decision settles as the review
+    /// queue does: a decision the asset already has (or one it can't take yet) only records the
+    /// review, with no `asset.<status>` event, and either way `asset.review-completed` follows.
+    /// Fails with `sdk/invalid-argument` for a decision
     /// that is not `allowed`, `limited`, `age-restricted`, `blocked` or `purged`, and with
     /// `asset/not-found` (status 404) for an unknown asset.
     ///

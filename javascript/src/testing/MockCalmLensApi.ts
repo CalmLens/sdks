@@ -1271,7 +1271,48 @@ export class MockCalmLensApi {
     } catch (failure) {
       throw this.toError(failure);
     }
-    return this.toPublished(await this.recordDecision(asset, decision));
+    const waiting = this.pendingReviewOf(asset);
+    if (!waiting) return this.toPublished(await this.recordDecision(asset, decision));
+    // Like the review queue (HumanReviewApi.ts): agreeing with the asset's decision, or deciding
+    // one still undecided, only records the review; a purge or a changed decision applies. Either
+    // way the review is complete.
+    const status = asset.classification.moderation.decision;
+    const applied = decision === "purged" || (status !== null && decision !== status);
+    const stored = applied
+      ? await this.recordDecision(asset, decision)
+      : await this.databaseStorage.updateAsset(
+          this.appendHistory(
+            {
+              ...asset,
+              classification: {
+                ...asset.classification,
+                moderation: { ...asset.classification.moderation, pendingReview: null },
+              },
+            },
+            [
+              {
+                type: "decided",
+                at: this.now(),
+                actor: MOCK_REVIEWER_HISTORY_ACTOR,
+                decision,
+                previousDecision: status,
+                applied: false,
+                note: null,
+                categories: [],
+                reviewId: waiting.id,
+                appealId: null,
+              } as HistoryEntry,
+            ],
+          ),
+        );
+    this.pendingReviews.delete(asset.id);
+    this.recordReviewCompleted(
+      stored,
+      waiting.id,
+      { decision, applied, note: null, categories: [] },
+      "reviewer",
+    );
+    return this.toPublished(stored);
   }
 
   /**
@@ -1392,26 +1433,28 @@ export class MockCalmLensApi {
   }
 
   /**
-   * `asset.review-completed`, like the API (ReviewCompletedEvent.ts): the app's own decision
+   * `asset.review-completed`, like the API (ReviewCompletedEvent.ts): a reviewer in the queue or the app's own decision
    * through the API settled a queued review, confirming or changing the asset's decision.
    */
   private recordReviewCompleted(
     asset: Asset,
     reviewId: string,
-    review: { decision: string; applied: boolean; note: string; categories: string[] },
+    review: { decision: string; applied: boolean; note: string | null; categories: string[] },
+    by: "api-key" | "reviewer" = "api-key",
   ): void {
     this.pushEvent({
       type: "asset.review-completed",
       severity: "low",
       assetId: asset.id,
-      actor: MOCK_API_KEY_ACTOR,
+      actor: by === "reviewer" ? MOCK_REVIEWER_ACTOR : MOCK_API_KEY_ACTOR,
       facts: [
         assetNameFact(asset),
         { key: "asset-type", value: asset.type },
         { key: "review-id", value: reviewId },
         { key: "decision", value: review.decision },
         { key: "applied-to-asset", value: review.applied },
-        { key: "reviewer-name", value: API_KEY_REVIEWER_NAME },
+        // The queue's reviewer has no name in the mock.
+        { key: "reviewer-name", value: by === "reviewer" ? null : API_KEY_REVIEWER_NAME },
         ...(review.categories.length
           ? [{ key: "reviewer-categories", value: review.categories }]
           : []),

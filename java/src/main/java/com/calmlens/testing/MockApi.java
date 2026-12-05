@@ -1923,14 +1923,23 @@ final class MockApi {
     moderation.add("flaggedCategories", decided.get("categories").deepCopy());
   }
 
-  /** {@code asset.review-completed} for a queued review a decision settled (ReviewCompletedEvent.ts). */
+  /** {@code asset.review-completed} for a queued review the API key's decision settled (ReviewCompletedEvent.ts). */
   private void reviewCompleted(JsonObject asset, String reviewId, String decision, boolean applied, JsonArray categories, String note) {
-    List<EventFact> facts = new ArrayList<>(List.of(assetNameFact(asset), EventFact.of("asset-type", str(asset, "type"), null),
+    reviewCompleted(asset, reviewId, decision, applied, categories, note, API_KEY_ACTOR);
+  }
+
+  /**
+   * {@code asset.review-completed} for a queued review settled by {@code actor}: the API key, or a
+   * reviewer in the queue, whose name the mock doesn't know.
+   */
+  void reviewCompleted(JsonObject asset, String reviewId, String decision, boolean applied, JsonArray categories, String note, JsonObject actor) {
+    Object reviewer = actor == API_KEY_ACTOR ? MockCalmLensServerClient.MOCK_API_KEY_REVIEWER_NAME : null;
+    List<EventFact> facts = new ArrayList<>(java.util.Arrays.asList(assetNameFact(asset), EventFact.of("asset-type", str(asset, "type"), null),
         EventFact.of("review-id", reviewId, null), EventFact.of("decision", decision, null),
-        EventFact.of("applied-to-asset", applied, null), EventFact.of("reviewer-name", MockCalmLensServerClient.MOCK_API_KEY_REVIEWER_NAME, null)));
+        EventFact.of("applied-to-asset", applied, null), EventFact.of("reviewer-name", reviewer, null)));
     if (!categories.isEmpty()) facts.add(EventFact.of("reviewer-categories", categoryList(categories), null));
     facts.add(EventFact.of("note", note, null));
-    recordEvent("asset.review-completed", "low", API_KEY_ACTOR, asset, facts);
+    recordEvent("asset.review-completed", "low", actor, asset, facts);
   }
 
   /** The review the queue holds for each asset waiting for one, by asset ID. */

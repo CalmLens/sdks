@@ -279,7 +279,20 @@ module CalmLens
         item = own_asset(asset_id)
         return unless item
 
-        record_decision(item, decision, nil, false)
+        waiting = pending_review_of(item)
+        status = item['classification']['moderation']['decision']
+        # Like the review queue (HumanReviewApi.ts): agreeing with the asset's decision, or deciding one
+        # still undecided, only records the review; a purge or a changed decision applies.
+        applied = !waiting || decision == 'purged' || (!status.nil? && decision != status)
+        if applied
+          record_decision(item, decision, nil, false)
+        else
+          item['classification']['moderation']['pendingReview'] = nil
+          append_history(item, { 'type' => 'decided', 'at' => @now.call, 'actor' => deep_copy(REVIEWER_HISTORY_ACTOR),
+                                 'decision' => decision, 'previousDecision' => status, 'applied' => false, 'note' => nil,
+                                 'categories' => [], 'reviewId' => waiting['id'], 'appealId' => nil })
+        end
+        review_completed(item, waiting, decision, applied, [], nil, by_reviewer: true) if waiting
         deep_copy(item)
       end
 
@@ -372,7 +385,7 @@ module CalmLens
       def record_decision(item, decision, note, by_api_key, categories = [])
         moderation = item['classification']['moderation']
         previous = moderation['decision']
-        waiting = by_api_key ? pending_review_of(item) : nil
+        waiting = pending_review_of(item)
         apply_outcome(item, decision, 'requested')
         now = @now.call
         # Allowing records no categories.
@@ -402,18 +415,21 @@ module CalmLens
         # Like the event catalog: only allowing and limiting are low severity.
         add_event('type' => "asset.#{decision}", 'severity' => %w[allowed limited].include?(decision) ? 'low' : 'high',
                   'title' => "asset.#{decision}", 'assetId' => item['id'], 'actor' => deep_copy(actor), 'facts' => facts)
-        review_completed(item, waiting, decision, true, categories, note) if waiting
+        review_completed(item, waiting, decision, true, categories, note) if by_api_key && waiting
       end
 
-      # Settles a waiting review like the API, with `asset.review-completed`.
-      def review_completed(item, review, decision, applied, categories, note)
+      # Settles a waiting review like the API, with `asset.review-completed`: by the API key, or by a
+      # reviewer in the queue, who has no name in the mock.
+      def review_completed(item, review, decision, applied, categories, note, by_reviewer: false)
         @pending_reviews.delete(item['id'])
         facts = [asset_name_fact(item), { 'key' => 'asset-type', 'value' => item['type'] },
                  { 'key' => 'review-id', 'value' => review['id'] }, { 'key' => 'decision', 'value' => decision },
-                 { 'key' => 'applied-to-asset', 'value' => applied }, { 'key' => 'reviewer-name', 'value' => API_KEY_REVIEWER_NAME }]
+                 { 'key' => 'applied-to-asset', 'value' => applied },
+                 { 'key' => 'reviewer-name', 'value' => by_reviewer ? nil : API_KEY_REVIEWER_NAME }]
         facts << { 'key' => 'reviewer-categories', 'value' => categories } unless categories.empty?
         facts << { 'key' => 'note', 'value' => note }
-        add_event('type' => 'asset.review-completed', 'severity' => 'low', 'assetId' => item['id'], 'facts' => facts)
+        add_event('type' => 'asset.review-completed', 'severity' => 'low', 'assetId' => item['id'], 'facts' => facts,
+                  'actor' => deep_copy(by_reviewer ? REVIEWER_ACTOR : API_KEY_ACTOR))
       end
 
       # Adds entries to an asset's history, like the API: at most MAX_HISTORY_ENTRIES, where reports

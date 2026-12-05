@@ -226,7 +226,10 @@ module CalmLens
     # Applies a reviewer's decision to a stored asset, as the portal or API would: the moderation
     # status changes (`purged` also removes the content), a `decided` entry whose `actor` is a `user`
     # joins `classification.moderation.history`, an `asset.<decision>` event whose `actor` is a `user`
-    # joins the events feed, and a waiting `pendingReview` is settled.
+    # joins the events feed, and a waiting `pendingReview` is settled. When the asset's review waits
+    # in the queue, the reviewer settles it as the queue does: a decision the asset already has (or
+    # one it can't take yet) only records the review, with no `asset.<decision>` event, and either
+    # way `asset.review-completed` follows.
     # @param asset_id [String]
     # @param decision [String] `allowed`, `limited`, `age-restricted`, `blocked` or `purged`
     # @return [Asset]

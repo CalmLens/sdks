@@ -1261,9 +1261,38 @@ impl Backend {
     /// Records a reviewer decision on a stored asset and adds the matching `asset.<status>` event
     /// (after an `asset.content-removed` event for a purge).
     pub(super) fn decide(&mut self, asset_id: &str, decision: &str) -> Option<Value> {
-        self.owned(&self.storage.assets, asset_id)?;
-        let asset = self.record_review(asset_id, decision, None);
-        Some(self.publish(asset))
+        let asset = self.owned(&self.storage.assets, asset_id)?.clone();
+        let Some(waiting) = self
+            .pending_review_of(&asset)
+            .map(|review| text(&review["id"]).to_owned())
+        else {
+            let asset = self.record_review(asset_id, decision, None, None);
+            return Some(self.publish(asset));
+        };
+        // Like the review queue (HumanReviewApi.ts): agreeing with the asset's decision, or
+        // deciding one still undecided, only records the review; a purge or a changed decision
+        // applies. Either way the review is complete.
+        let status = asset["classification"]["moderation"]["decision"].clone();
+        let applied = decision == "purged" || (!status.is_null() && status != decision);
+        let stored = if applied {
+            self.record_review(asset_id, decision, None, Some(waiting.clone()))
+        } else {
+            self.pending_reviews.remove(asset_id);
+            let now = self.now();
+            let stored = self.storage.assets.get_mut(asset_id).expect("stored asset");
+            stored["classification"]["moderation"]["pendingReview"] = Value::Null;
+            append_history(
+                stored,
+                [json!({
+                    "type": "decided", "at": now, "actor": history_actor(reviewer_actor()),
+                    "decision": decision, "previousDecision": status, "applied": false,
+                    "note": null, "categories": [], "reviewId": waiting, "appealId": null,
+                })],
+            );
+            stored.clone()
+        };
+        self.record_review_completed(&stored, &waiting, decision, applied, None);
+        Some(self.publish(stored))
     }
 
     /// Applies a reviewer's decision to stored asset `asset_id`, like the API: the moderation
@@ -1271,13 +1300,15 @@ impl Backend {
     /// recording an `asset.content-removed` event first), a `decided` entry (and a
     /// `content-removed` one for a purge) joins the history, and an `asset.<decision>` event joins
     /// the feed. `review` is the API decision's note, categories and the queued review it settles,
-    /// or `None` for [`decide`](Self::decide). A decision through the API is the API key's; the
-    /// test hook's is a reviewer's, whose events and history name a `user`.
+    /// or `None` for [`decide`](Self::decide), with the queued review it settles in `queued`. A
+    /// decision through the API is the API key's; the test hook's is a reviewer's, whose events
+    /// and history name a `user`.
     fn record_review(
         &mut self,
         asset_id: &str,
         decision: &str,
         review: Option<ApiReview>,
+        queued: Option<String>,
     ) -> Value {
         let now = self.now();
         let actor = if review.is_some() {
@@ -1291,7 +1322,11 @@ impl Backend {
                 review.categories.clone(),
                 review.review_id.clone().map_or(Value::Null, Value::from),
             ),
-            None => (Value::Null, Vec::new(), Value::Null),
+            None => (
+                Value::Null,
+                Vec::new(),
+                queued.map_or(Value::Null, Value::from),
+            ),
         };
         let storage = &mut self.storage;
         let asset = storage.assets.get_mut(asset_id).expect("stored asset");
@@ -1348,15 +1383,16 @@ impl Backend {
         asset
     }
 
-    /// `asset.review-completed`, like the API: the app's own decision through the API settled a
-    /// queued review, confirming the asset's decision (`applied` false) or changing it.
+    /// `asset.review-completed`, like the API: the app's own decision through the API (`review`)
+    /// or a reviewer in the queue (`None`, whose name the mock doesn't know) settled a queued
+    /// review, confirming the asset's decision (`applied` false) or changing it.
     fn record_review_completed(
         &mut self,
         asset: &Value,
         review_id: &str,
         decision: &str,
         applied: bool,
-        review: &ApiReview,
+        review: Option<&ApiReview>,
     ) {
         let mut facts = vec![
             asset_name_fact(asset),
@@ -1364,19 +1400,18 @@ impl Backend {
             json!({"key": "review-id", "value": review_id}),
             json!({"key": "decision", "value": decision}),
             json!({"key": "applied-to-asset", "value": applied}),
-            json!({"key": "reviewer-name", "value": API_KEY_REVIEWER_NAME}),
+            json!({"key": "reviewer-name", "value": review.map(|_| API_KEY_REVIEWER_NAME)}),
         ];
-        if !review.categories.is_empty() {
+        if let Some(review) = review.filter(|review| !review.categories.is_empty()) {
             facts.push(json!({"key": "reviewer-categories", "value": review.categories}));
         }
-        facts.push(json!({"key": "note", "value": review.note}));
-        self.push_event(
-            "asset.review-completed",
-            "low",
-            asset,
-            api_key_actor(),
-            facts.into(),
-        );
+        facts.push(json!({"key": "note", "value": review.map(|review| &review.note)}));
+        let actor = if review.is_some() {
+            api_key_actor()
+        } else {
+            reviewer_actor()
+        };
+        self.push_event("asset.review-completed", "low", asset, actor, facts.into());
     }
 
     /// Answers `POST /assets/:id/decision` like the API: the body is validated first (a known
@@ -1489,7 +1524,7 @@ impl Backend {
                 })],
             );
             let stored = stored.clone();
-            self.record_review_completed(&stored, &review_id, decision, false, &review);
+            self.record_review_completed(&stored, &review_id, decision, false, Some(&review));
             return Ok(stored);
         }
         if undecided && purged {
@@ -1498,9 +1533,9 @@ impl Backend {
                 "This asset's content was purged, so it can only be blocked",
             ));
         }
-        let stored = self.record_review(id, decision, Some(review.clone()));
+        let stored = self.record_review(id, decision, Some(review.clone()), None);
         if let Some(review_id) = &waiting {
-            self.record_review_completed(&stored, review_id, decision, true, &review);
+            self.record_review_completed(&stored, review_id, decision, true, Some(&review));
         }
         Ok(stored)
     }

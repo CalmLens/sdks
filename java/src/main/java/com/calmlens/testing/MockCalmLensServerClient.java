@@ -860,7 +860,9 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * user} actor. {@code purged} removes the content with reason {@code requested}, adding an
    * {@code asset.content-removed} event by the same actor first, as the API does. The review queue's
    * decision settles any {@code pendingReview}, as {@code assets().decide} does; the rest of the moderation report stays as the
-   * pipeline left it.
+   * pipeline left it. A review waiting in the queue is settled as the queue does: a decision the asset
+   * already has (or one it can't take yet) only records the review, with no {@code asset.<status>}
+   * event, and either way {@code asset.review-completed} follows.
    *
    * @param assetId a stored asset
    * @param outcome the reviewer's decision
@@ -878,19 +880,22 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     String previous = MockApi.str(asset.getAsJsonObject("classification").getAsJsonObject("moderation"), "decision");
     boolean removes = outcome == Outcome.PURGED && !"removed".equals(MockApi.str(asset.getAsJsonObject("content"), "status"));
     String reviewId = api.waitingReviewId(asset);
+    // Like the review queue (HumanReviewApi.ts): agreeing with the asset's decision, or deciding one
+    // still undecided, only records the review; a purge or a changed decision applies.
+    boolean applies = reviewId == null || outcome == Outcome.PURGED || (previous != null && !previous.equals(outcome.value()));
+    if (!applies) {
+      asset.getAsJsonObject("classification").getAsJsonObject("moderation").add("pendingReview", JsonNull.INSTANCE);
+      api.settleReview(asset);
+      MockApi.addHistory(asset, reviewerDecided(now, outcome, previous, false, reviewId));
+      api.reviewCompleted(asset, reviewId, outcome.value(), false, new com.google.gson.JsonArray(), null, MockApi.USER_ACTOR);
+      return Json.GSON.fromJson(api.publish(asset), Asset.class);
+    }
     api.applyOutcome(asset, outcome, "requested", now, null);
     // Like the API: the human review queue's decision settles its review.
     asset.getAsJsonObject("classification").getAsJsonObject("moderation").add("pendingReview", JsonNull.INSTANCE);
     api.settleReview(asset);
     // A reviewer in the queue decides, recorded in the asset's history.
-    JsonObject review = MockApi.historyEntry("decided", now, MockApi.USER_ACTOR);
-    review.addProperty("decision", outcome.value());
-    review.add("previousDecision", previous == null ? JsonNull.INSTANCE : new com.google.gson.JsonPrimitive(previous));
-    review.addProperty("applied", true);
-    review.add("note", JsonNull.INSTANCE);
-    review.add("categories", new com.google.gson.JsonArray());
-    review.add("reviewId", reviewId == null ? JsonNull.INSTANCE : new com.google.gson.JsonPrimitive(reviewId));
-    review.add("appealId", JsonNull.INSTANCE);
+    JsonObject review = reviewerDecided(now, outcome, previous, true, reviewId);
     MockApi.addHistory(asset, review);
     MockApi.applyReview(asset.getAsJsonObject("classification").getAsJsonObject("moderation"), review);
     if (removes) {
@@ -905,7 +910,21 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     api.recordEvent("asset." + outcome.value(), outcome == Outcome.ALLOWED || outcome == Outcome.LIMITED ? "low" : "high", MockApi.USER_ACTOR, asset, java.util.Arrays.asList(
         EventFact.of("asset-type", type, null),
         EventFact.of("asset-name", name, "https://calmlens.com/go/asset/" + assetId), EventFact.of("note", null, null)));
+    if (reviewId != null) api.reviewCompleted(asset, reviewId, outcome.value(), true, new com.google.gson.JsonArray(), null, MockApi.USER_ACTOR);
     return Json.GSON.fromJson(api.publish(asset), Asset.class);
+  }
+
+  /** A reviewer's {@code decided} history entry, without a note or categories. */
+  private static JsonObject reviewerDecided(long now, Outcome outcome, String previous, boolean applied, String reviewId) {
+    JsonObject review = MockApi.historyEntry("decided", now, MockApi.USER_ACTOR);
+    review.addProperty("decision", outcome.value());
+    review.add("previousDecision", previous == null ? JsonNull.INSTANCE : new com.google.gson.JsonPrimitive(previous));
+    review.addProperty("applied", applied);
+    review.add("note", JsonNull.INSTANCE);
+    review.add("categories", new com.google.gson.JsonArray());
+    review.add("reviewId", reviewId == null ? JsonNull.INSTANCE : new com.google.gson.JsonPrimitive(reviewId));
+    review.add("appealId", JsonNull.INSTANCE);
+    return review;
   }
 
   /**

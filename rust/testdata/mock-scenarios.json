@@ -14652,6 +14652,189 @@
       ]
     },
     {
+      "name": "a reviewer settling a waiting review sends asset.review-completed, and a status event only for a change",
+      "mock": {
+        "moderate": {
+          "byName": {
+            "confirm.png": {
+              "status": "allowed",
+              "pendingReview": {
+                "reason": "sampled"
+              }
+            },
+            "change.png": {
+              "status": "allowed",
+              "pendingReview": {
+                "reason": "sampled"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "confirm.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "confirm",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "change.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "change",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {},
+          "save": "feed",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "mock.decide",
+          "args": {
+            "assetId": {
+              "$ref": "confirm.id"
+            },
+            "outcome": "allowed"
+          },
+          "expect": {
+            "result": {
+              "classification.moderation.decision": "allowed",
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.pendingReview": null,
+              "classification.moderation.history.length": 3,
+              "classification.moderation.history.2.type": "decided",
+              "classification.moderation.history.2.decision": "allowed",
+              "classification.moderation.history.2.previousDecision": "allowed",
+              "classification.moderation.history.2.applied": false,
+              "classification.moderation.history.2.actor.type": "user",
+              "classification.moderation.history.2.reviewId": {
+                "$ref": "confirm.classification.moderation.history.1.reviewId"
+              }
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "feed.nextCursor"
+            }
+          },
+          "save": "confirmed",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.type": "asset.review-completed",
+              "items.0.resource.id": {
+                "$ref": "confirm.id"
+              },
+              "items.0.actor.type": "user",
+              "items.0.facts": {
+                "$contains": {
+                  "key": "decision",
+                  "value": "allowed"
+                }
+              }
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "feed.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.0.facts": {
+                "$contains": {
+                  "key": "applied-to-asset",
+                  "value": false
+                }
+              }
+            }
+          }
+        },
+        {
+          "operation": "mock.decide",
+          "args": {
+            "assetId": {
+              "$ref": "change.id"
+            },
+            "outcome": "blocked"
+          },
+          "expect": {
+            "result": {
+              "classification.moderation.decision": "blocked",
+              "classification.moderation.pendingReview": null,
+              "classification.moderation.history.2.applied": true,
+              "classification.moderation.history.2.reviewId": {
+                "$ref": "change.classification.moderation.history.1.reviewId"
+              }
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "confirmed.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.type": "asset.blocked",
+              "items.0.resource.id": {
+                "$ref": "change.id"
+              },
+              "items.1.type": "asset.review-completed",
+              "items.1.resource.id": {
+                "$ref": "change.id"
+              },
+              "items.1.actor.type": "user",
+              "items.1.facts": {
+                "$contains": {
+                  "key": "applied-to-asset",
+                  "value": true
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "the decision builder refuses a pending review it can't record",
       "mock": {},
       "steps": [
@@ -17413,15 +17596,16 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "items.length": 6,
+              "items.length": 7,
               "items.3.type": "asset.blocked",
-              "items.4.type": "asset.reported",
-              "items.4.facts.3": {
+              "items.4.type": "asset.review-completed",
+              "items.5.type": "asset.reported",
+              "items.5.facts.3": {
                 "key": "note",
                 "value": null
               },
-              "items.5.type": "asset.review-requested",
-              "items.5.facts.3": {
+              "items.6.type": "asset.review-requested",
+              "items.6.facts.3": {
                 "key": "automated-status",
                 "value": "blocked"
               }

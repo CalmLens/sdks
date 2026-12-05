@@ -1632,7 +1632,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         moderation status changes (``purged`` also removes the content, with reason
         ``requested`` and an ``asset.content-removed`` event), a ``decided`` entry joins
         ``classification.moderation.history``, a ``pendingReview`` is settled, and an ``asset.<decision>`` event whose
-        ``actor`` is a ``user`` joins the events feed. Raises ``asset/not-found`` for an unknown asset."""
+        ``actor`` is a ``user`` joins the events feed. When the asset's review waits in the queue
+        (``pendingReview``), the reviewer settles it as the queue does: a decision the asset already
+        has (or one it can't take yet) only records the review, with no ``asset.<decision>`` event,
+        and either way ``asset.review-completed`` follows. Raises ``asset/not-found`` for an unknown
+        asset."""
         if decision not in _REVIEW_DECISIONS:
             raise _invalid(f"Unknown review decision {decision!r}")
         with self._state_lock:
@@ -1640,7 +1644,23 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if not asset or asset["projectId"] != self.project_id:
                 raise _error(error_codes.ASSET_NOT_FOUND, "Asset not found",
                                     status=error_codes.STATUS_BY_CODE[error_codes.ASSET_NOT_FOUND])
-            self._record_decision(asset, decision, None, False)
+            waiting = self._pending_review_of(asset)
+            if waiting is None:
+                self._record_decision(asset, decision, None, False)
+                return Asset(self._published(asset))
+            # Like the review queue (HumanReviewApi.ts): agreeing with the asset's decision, or deciding
+            # one still undecided, only records the review; a purge or a changed decision applies.
+            status = asset["classification"]["moderation"]["decision"]
+            applied = decision == "purged" or (status is not None and decision != status)
+            if applied:
+                self._record_decision(asset, decision, None, False)
+            else:
+                asset["classification"]["moderation"]["pendingReview"] = None
+                self._append_history(asset, {
+                    "type": "decided", "at": self.now(), "actor": dict(_MOCK_REVIEWER_HISTORY_ACTOR),
+                    "decision": decision, "previousDecision": status, "applied": False, "note": None,
+                    "categories": [], "reviewId": waiting["id"], "appealId": None})
+            self._review_completed(asset, waiting, decision, applied, [], None, by_reviewer=True)
             return Asset(self._published(asset))
 
     def _published(self, asset: Mapping[str, Any]) -> dict[str, Any]:
@@ -1671,7 +1691,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         reviewer's."""
         moderation = record["classification"]["moderation"]
         previous = moderation["decision"]
-        waiting = self._pending_review_of(record) if by_api_key else None
+        # The review a decision settles; the test hook's caller sends its own asset.review-completed.
+        waiting = self._pending_review_of(record)
         self._apply_outcome(record, decision, "requested")
         now = self.now()
         # Allowing records no categories.
@@ -1707,17 +1728,19 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                *([{"key": "reviewer-name", "value": _API_KEY_REVIEWER_NAME}] if by_api_key else []),
                                *([{"key": "reviewer-categories", "value": categories}] if categories else []),
                                {"key": "note", "value": note}]))
-        if waiting is not None:
+        if by_api_key and waiting is not None:
             self._review_completed(record, waiting, decision, True, categories, note)
 
     def _review_completed(self, record: dict[str, Any], review: dict[str, Any], decision: str, applied: bool,
-                          categories: list[str], note: str | None) -> None:
-        """Settle the waiting review like the API, with ``asset.review-completed``."""
+                          categories: list[str], note: str | None, by_reviewer: bool = False) -> None:
+        """Settle the waiting review like the API, with ``asset.review-completed``: by the API key,
+        or by a reviewer in the queue, who has no name in the mock."""
         self._pending_reviews.pop(record["id"], None)
-        self.enqueue_event("asset.review-completed", asset_id=record["id"], facts=[
+        self.enqueue_event("asset.review-completed", asset_id=record["id"],
+                           actor=_MOCK_REVIEWER_ACTOR if by_reviewer else None, facts=[
             _asset_name_fact(record), {"key": "asset-type", "value": record["type"]},
             {"key": "review-id", "value": review["id"]}, {"key": "decision", "value": decision},
-            {"key": "applied-to-asset", "value": applied}, {"key": "reviewer-name", "value": _API_KEY_REVIEWER_NAME},
+            {"key": "applied-to-asset", "value": applied}, {"key": "reviewer-name", "value": None if by_reviewer else _API_KEY_REVIEWER_NAME},
             *([{"key": "reviewer-categories", "value": categories}] if categories else []),
             {"key": "note", "value": note}])
 

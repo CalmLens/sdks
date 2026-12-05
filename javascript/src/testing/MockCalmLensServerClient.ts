@@ -284,8 +284,11 @@ export class MockCalmLensServerClient extends CalmLensServerClient {
    * Applies a reviewer's decision to a stored asset, as the portal or API would: the moderation
    * status changes (`purged` also removes the content, with reason `requested` and an
    * `asset.content-removed` event), the decision joins the asset's `history`, and an `asset.<decision>`
-   * event whose `actor` is a `user` joins the events feed. Rejects with
-   * `asset/not-found` for an unknown asset. It sends no request.
+   * event whose `actor` is a `user` joins the events feed. When the asset's review waits in the
+   * queue (`pendingReview`), the reviewer settles it as the queue does: a decision the asset
+   * already has (or one it can't take yet) only records the review, with no `asset.<decision>`
+   * event, and either way `asset.review-completed` follows. Rejects with `asset/not-found` for an
+   * unknown asset. It sends no request.
    */
   decide(assetId: string, decision: MockReviewDecision): Promise<Asset> {
     return this.#api.decide(assetId, decision);
