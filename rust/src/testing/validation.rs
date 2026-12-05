@@ -3,19 +3,24 @@
 
 use serde_json::Value;
 
-use super::validation_messages::{MOCK_VALIDATION_MESSAGES, MOCK_VALIDATION_MESSAGE_INDEX};
+use super::validation_messages::{
+    MOCK_VALIDATION_COERCED, MOCK_VALIDATION_MESSAGES, MOCK_VALIDATION_MESSAGE_INDEX,
+};
 
 /// The message the API gives for an issue `code` (such as `validation/invalid-type`) at `path`
 /// (`.`-separated, array indexes as numbers, empty for the whole request) of `operation`'s request
 /// (an SDK operation as a JavaScript method path, such as `assets.decide`), where `value` was sent
-/// (`None` when the field is missing) and `key` is an unknown field's name. "Invalid input" when
-/// the table has no message for it.
+/// (`None` when the field is missing), `key` is an unknown field's name (or the field a sort lists
+/// twice) and `variant` the reason for a refusal the table words by reason (such as `too-long`).
+/// A field the API coerces to a number has its value read as JavaScript's `Number` reads it.
+/// "Invalid input" when the table has no message for it.
 pub(crate) fn issue_message(
     operation: &str,
     path: &str,
     code: &str,
     value: Option<&Value>,
     key: Option<&str>,
+    variant: Option<&str>,
 ) -> String {
     let pattern = path
         .split('.')
@@ -29,19 +34,84 @@ pub(crate) fn issue_message(
         })
         .collect::<Vec<_>>()
         .join(".");
-    let wanted = format!("{operation} {pattern} {code}");
-    let Ok(found) =
-        MOCK_VALIDATION_MESSAGE_INDEX.binary_search_by(|(candidate, _)| candidate.cmp(&&*wanted))
-    else {
+    let field = format!("{operation} {pattern}");
+    let base = format!("{field} {code}");
+    let found = variant
+        .and_then(|variant| lookup(&format!("{base} {variant}")))
+        .or_else(|| lookup(&base));
+    let Some(message) = found else {
         return "Invalid input".to_owned();
     };
-    let fractional = value
-        .and_then(Value::as_f64)
-        .is_some_and(|number| number.fract() != 0.0);
-    MOCK_VALIDATION_MESSAGES[MOCK_VALIDATION_MESSAGE_INDEX[found].1]
-        .replace("{received}", received_type(value))
+    let (received, fractional) = if MOCK_VALIDATION_COERCED.binary_search(&&*field).is_ok() {
+        let number = coerced_number(value);
+        let received = if number.is_nan() { "NaN" } else { "number" };
+        (received, number.is_finite() && number.fract() != 0.0)
+    } else {
+        let fractional = value
+            .and_then(Value::as_f64)
+            .is_some_and(|number| number.fract() != 0.0);
+        (received_type(value), fractional)
+    };
+    message
+        .replace("{received}", received)
         .replace("{number}", if fractional { "int" } else { "number" })
         .replace("{key}", key.unwrap_or(""))
+}
+
+fn lookup(key: &str) -> Option<&'static str> {
+    MOCK_VALIDATION_MESSAGE_INDEX
+        .binary_search_by(|(candidate, _)| candidate.cmp(&key))
+        .ok()
+        .map(|found| MOCK_VALIDATION_MESSAGES[MOCK_VALIDATION_MESSAGE_INDEX[found].1])
+}
+
+/// A value as `z.coerce.number()` reads it (JavaScript's `Number`): text as [`js_number`] reads
+/// it, `true` 1, `false` and `null` 0, a number as it is and anything else (or nothing) NaN.
+pub(crate) fn coerced_number(value: Option<&Value>) -> f64 {
+    match value {
+        Some(Value::String(text)) => js_number(text),
+        Some(Value::Bool(flag)) => f64::from(u8::from(*flag)),
+        Some(Value::Null) => 0.0,
+        Some(Value::Number(number)) => number.as_f64().unwrap_or(f64::NAN),
+        _ => f64::NAN,
+    }
+}
+
+/// Text as JavaScript's `Number` reads it: surrounding whitespace is ignored, empty text is 0, a
+/// decimal (or `0x`, `0o`, `0b`) number or `Infinity` is that number and anything else is NaN.
+pub(crate) fn js_number(text: &str) -> f64 {
+    let text = text.trim();
+    if text.is_empty() {
+        return 0.0;
+    }
+    for (prefix, radix) in [
+        ("0x", 16),
+        ("0X", 16),
+        ("0o", 8),
+        ("0O", 8),
+        ("0b", 2),
+        ("0B", 2),
+    ] {
+        if let Some(digits) = text.strip_prefix(prefix) {
+            return u64::from_str_radix(digits, radix).map_or(f64::NAN, |number| number as f64);
+        }
+    }
+    let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
+    if unsigned == "Infinity" {
+        return if text.starts_with('-') {
+            f64::NEG_INFINITY
+        } else {
+            f64::INFINITY
+        };
+    }
+    // Rust also reads `inf` and `NaN`, which JavaScript doesn't.
+    if !unsigned
+        .bytes()
+        .all(|byte| byte.is_ascii_digit() || matches!(byte, b'.' | b'e' | b'E' | b'+' | b'-'))
+    {
+        return f64::NAN;
+    }
+    text.parse().unwrap_or(f64::NAN)
 }
 
 /// zod's name for the type of a JSON value, `undefined` for a missing one.
@@ -89,6 +159,7 @@ mod tests {
                 case["code"].as_str().unwrap(),
                 case.get("value"),
                 case["key"].as_str(),
+                case["variant"].as_str(),
             );
             assert_eq!(message, case["message"].as_str().unwrap(), "{case}");
         }

@@ -560,13 +560,15 @@ impl IssueCode {
     }
 }
 /// The field a validation refusal names: its path (`.`-separated, array indexes as numbers,
-/// empty for the whole request), issue code, the value sent there (`None` when missing) and, for
-/// an unknown field, its name.
+/// empty for the whole request), issue code, the value sent there (`None` when missing), for an
+/// unknown field its name (or the field a sort lists twice), and the reason when the API words the
+/// refusal by reason (such as `too-long`).
 struct Issue {
     path: String,
     code: IssueCode,
     value: Option<Value>,
     key: Option<String>,
+    variant: Option<&'static str>,
 }
 /// A request the API's schema refuses: `validation/invalid-request` with HTTP 400, its message
 /// `<path>: <issue message>` (the issue message alone for the whole request) and the issue in
@@ -578,6 +580,22 @@ fn validation(code: IssueCode, path: &str, value: Option<&Value>) -> Failure {
         code,
         value: value.cloned(),
         key: None,
+        variant: None,
+    })
+}
+/// Like [`validation`], for a refusal the API words by its reason `variant`, such as `too-long`.
+fn validation_for(
+    code: IssueCode,
+    path: &str,
+    value: Option<&Value>,
+    variant: &'static str,
+) -> Failure {
+    issue_failure(Issue {
+        path: path.to_owned(),
+        code,
+        value: value.cloned(),
+        key: None,
+        variant: Some(variant),
     })
 }
 /// A query parameter the API's schema refuses, with its value as the API's query schema reads it:
@@ -597,12 +615,89 @@ fn unknown_field(parent: &str, key: &str) -> Failure {
         code: IssueCode::UnknownField,
         value: None,
         key: Some(key.to_owned()),
+        variant: None,
     })
 }
 fn issue_failure(issue: Issue) -> Failure {
     let mut failure = fail(ErrorCode::ValidationInvalidRequest, "");
     failure.issue = Some(Box::new(issue));
     failure.for_operation(None)
+}
+/// Refuses a display name the API's schema (`saneStringField` with a minimum width of 1) refuses:
+/// text, at least one character once trimmed (else "Not long enough") and under 200 UTF-16 code
+/// units (else `too-long`). Returns the trimmed name.
+fn check_sane_name<'a>(path: &str, value: Option<&'a Value>) -> Outcome<&'a str> {
+    let Some(name) = value.and_then(Value::as_str) else {
+        return Err(validation(IssueCode::InvalidType, path, value));
+    };
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(validation(IssueCode::InvalidValue, path, value));
+    }
+    if name.encode_utf16().count() >= 200 {
+        return Err(validation_for(
+            IssueCode::InvalidValue,
+            path,
+            value,
+            "too-long",
+        ));
+    }
+    Ok(name)
+}
+/// Refuses a folder name the API's schema refuses: text of 1 to 100 characters once trimmed, not
+/// `.` or `..` (`reserved`) and without `/` (`slash`). Returns the trimmed name.
+fn check_folder_name(value: Option<&Value>) -> Outcome<&str> {
+    let Some(name) = value.and_then(Value::as_str) else {
+        return Err(validation(IssueCode::InvalidType, "name", value));
+    };
+    let name = name.trim();
+    let count = name.encode_utf16().count();
+    if count < 1 {
+        return Err(validation(IssueCode::TooSmall, "name", value));
+    }
+    if count > 100 {
+        return Err(validation(IssueCode::TooBig, "name", value));
+    }
+    if name == "." || name == ".." {
+        return Err(validation_for(
+            IssueCode::InvalidValue,
+            "name",
+            value,
+            "reserved",
+        ));
+    }
+    if name.contains('/') {
+        return Err(validation_for(
+            IssueCode::InvalidValue,
+            "name",
+            value,
+            "slash",
+        ));
+    }
+    Ok(name)
+}
+/// [`coerced_count`] for query parameter `key`: `None` when it isn't sent, unless `required`.
+fn query_count(q: &HashMap<String, String>, key: &str, required: bool) -> Outcome<Option<u64>> {
+    match q.get(key) {
+        None if !required => Ok(None),
+        sent => coerced_count(key, sent.map(|text| Value::String(text.clone())).as_ref()),
+    }
+}
+/// A whole number above 0 at `path` that the API's schema reads with `z.coerce.number()`, as
+/// JavaScript's `Number` reads `sent` (empty text is 0, other text NaN): `None` for `null`, and
+/// invalid-type or too-small otherwise.
+fn coerced_count(path: &str, sent: Option<&Value>) -> Outcome<Option<u64>> {
+    if sent.is_some_and(Value::is_null) {
+        return Ok(None);
+    }
+    let number = validation::coerced_number(sent);
+    if number.is_nan() || number.fract() != 0.0 {
+        return Err(validation(IssueCode::InvalidType, path, sent));
+    }
+    if number < 1.0 {
+        return Err(validation(IssueCode::TooSmall, path, sent));
+    }
+    Ok(Some(number as u64))
 }
 /// Refuses `metadata` the API's schema refuses: it is `null` or a list of `{ id, value }`
 /// objects with a string `id` and any JSON `value`.
@@ -720,18 +815,16 @@ fn bounded_query(
     let Some(value) = value else {
         return Ok(default);
     };
-    let refused = |code| {
-        if coerced {
-            validation(code, path, Some(&validation::query_value(value)))
-        } else {
-            query_validation(code, path, Some(value))
-        }
-    };
-    // Like the API's schema: a whole number is checked first, then its range.
-    let number = validation::query_value(value)
-        .as_f64()
-        .filter(|number| number.fract() == 0.0)
-        .ok_or_else(|| refused(IssueCode::InvalidType))?;
+    let refused = |code| query_validation(code, path, Some(value));
+    // Like the API's schema: a whole number is checked first, then its range. A coerced field
+    // reads the text as JavaScript's `Number` does, so empty text is 0.
+    let number = if coerced {
+        Some(validation::js_number(value))
+    } else {
+        validation::query_value(value).as_f64()
+    }
+    .filter(|number| number.fract() == 0.0)
+    .ok_or_else(|| refused(IssueCode::InvalidType))?;
     if number < low as f64 {
         return Err(refused(IssueCode::TooSmall));
     }
@@ -777,6 +870,7 @@ impl Failure {
             issue.code.as_str(),
             issue.value.as_ref(),
             issue.key.as_deref(),
+            issue.variant,
         );
         self.message = if issue.path.is_empty() {
             message.clone()
@@ -3237,9 +3331,8 @@ impl Backend {
     }
 
     fn create_folder(&mut self, mut body: Map<String, Value>, now: u64) -> Outcome<Value> {
-        if body.get("name").map_or("", text).is_empty() {
-            return Err(invalid("Folder name is required"));
-        }
+        let name = check_folder_name(body.get("name"))?.to_owned();
+        body.insert("name".into(), name.into());
         let parent = body.get("parentId").cloned().unwrap_or(Value::Null);
         if let Some(parent) = parent.as_str() {
             self.folder(parent)?;
@@ -3299,7 +3392,9 @@ impl Backend {
                 self.storage.folders.get_mut(id).expect("folder")["parentId"] = parent;
             }
             ("PATCH", "") => {
-                if let Some(name) = body.get("name") {
+                if body.contains_key("name") {
+                    let name = Value::from(check_folder_name(body.get("name"))?);
+                    let name = &name;
                     self.unique(name, &folder["parentId"], Some(id))?;
                     self.storage.folders.get_mut(id).expect("folder")["name"] = name.clone();
                 }
@@ -3326,18 +3421,17 @@ impl Backend {
             .ok_or_else(|| fail(ErrorCode::HashListNotFound, "Hash list not found"))
     }
     fn create_hash_list(&mut self, body: Map<String, Value>, now: u64) -> Outcome<Value> {
-        let name = body.get("name").and_then(Value::as_str).map(str::trim);
-        let action = body.get("action").and_then(Value::as_str);
-        let (Some(name), Some(action @ ("flag" | "block"))) = (name, action) else {
-            return Err(invalid(
-                "A hash list needs a name and an action of flag or block",
-            ));
+        let name = check_sane_name("name", body.get("name"))?;
+        let action = match body.get("action").and_then(Value::as_str) {
+            Some(action @ ("flag" | "block")) => action,
+            _ => {
+                return Err(validation(
+                    IssueCode::InvalidValue,
+                    "action",
+                    body.get("action"),
+                ))
+            }
         };
-        if name.is_empty() {
-            return Err(invalid(
-                "A hash list needs a name and an action of flag or block",
-            ));
-        }
         let list = json!({
             "id": self.create_id("hl"),
             "projectId": self.options.project_id,
@@ -3373,10 +3467,14 @@ impl Backend {
         match (method, suffix) {
             ("GET", "") => Ok(list),
             ("PATCH", "") => {
+                let name = match body.get("name") {
+                    None => None,
+                    sent => Some(check_sane_name("name", sent)?),
+                };
                 let index = position(&self.storage);
                 let stored = &mut self.storage.hash_lists[index];
-                if let Some(name) = body.get("name").and_then(Value::as_str) {
-                    stored["name"] = name.trim().into();
+                if let Some(name) = name {
+                    stored["name"] = name.into();
                 }
                 if let Some(description) = body.get("description") {
                     stored["description"] = description.clone();
@@ -3429,8 +3527,22 @@ impl Backend {
             .filter(|value| value.is_number())
             .cloned();
         let asset_id = body.get("assetId").and_then(Value::as_str);
+        let is_pdq = |hash: &str| {
+            hash.len() == 64 && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        };
+        if hash.as_deref().is_some_and(|hash| !is_pdq(hash)) {
+            return Err(validation(
+                IssueCode::InvalidFormat,
+                "hash",
+                body.get("hash"),
+            ));
+        }
         if hash.is_some() == asset_id.is_some() {
-            return Err(invalid("Send either hash or assetId"));
+            return Err(validation(
+                IssueCode::InvalidValue,
+                "",
+                Some(&Value::Object(body.clone())),
+            ));
         }
         if let Some(asset_id) = asset_id {
             let asset = self
@@ -3450,9 +3562,6 @@ impl Backend {
                 .cloned();
         }
         let hash = hash.unwrap_or_default();
-        if hash.len() != 64 || !hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-            return Err(invalid("Use a PDQ hash of 64 hexadecimal characters"));
-        }
         if let Some(existing) = self
             .storage
             .hash_list_entries
@@ -3512,25 +3621,16 @@ impl Backend {
                 ));
             }
             options = form_options;
-            if q.get("sizeInBytes")
-                .is_some_and(|size| *size != form.file.len().to_string())
-            {
+            let declared_size = query_count(q, "sizeInBytes", false)?;
+            part_number = query_count(q, "partNumber", false)?.unwrap_or(1);
+            total = query_count(q, "totalSizeInBytes", false)?;
+            if declared_size.is_some_and(|size| size != form.file.len() as u64) {
                 return Err(invalid("sizeInBytes does not match the body"));
             }
             multipart = mode == "part";
             mime = q.get("contentType").cloned().unwrap_or_default();
             bytes = form.file;
-            part_number = q
-                .get("partNumber")
-                .and_then(|number| number.parse().ok())
-                .unwrap_or(1);
             is_final = q.get("isFinal").is_some_and(|value| value == "true");
-            total = match q.get("totalSizeInBytes") {
-                None => None,
-                Some(total) => Some(total.parse::<u64>().map_err(|_| {
-                    query_validation(IssueCode::InvalidType, "totalSizeInBytes", Some(total))
-                })?),
-            };
         } else {
             // Plain text arrives as `content` or `part` in the JSON body.
             let content = options.remove("content");
@@ -3583,7 +3683,12 @@ impl Backend {
                     }
                     mime = kind.to_owned();
                     bytes = plain_text.as_bytes().to_vec();
-                    part_number = text["partNumber"].as_u64().unwrap_or(1);
+                    part_number = match text.get("partNumber") {
+                        Some(sent) if multipart => {
+                            coerced_count("part.partNumber", Some(sent))?.unwrap_or(1)
+                        }
+                        _ => 1,
+                    };
                     is_final = text["isFinal"] == true;
                     total = match declared_total {
                         None | Some(Value::Null) => None,
@@ -3969,19 +4074,8 @@ impl Backend {
     ) -> Outcome<(u64, bool)> {
         // Like the API, the query's schema comes first: a part number from 1 and, when sent, a
         // size above 0, each a whole number.
-        for (key, required) in [("partNumber", true), ("sizeInBytes", false)] {
-            let sent = q.get(key);
-            if sent.is_none() && !required {
-                continue;
-            }
-            let number = sent
-                .and_then(|sent| validation::query_value(sent).as_f64())
-                .filter(|number| number.fract() == 0.0)
-                .ok_or_else(|| query_validation(IssueCode::InvalidType, key, sent))?;
-            if number < 1.0 {
-                return Err(query_validation(IssueCode::TooSmall, key, sent));
-            }
-        }
+        query_count(q, "partNumber", true)?;
+        query_count(q, "sizeInBytes", false)?;
         let id = text(&asset["id"]);
         let upload = self.uploads.get(id);
         if upload.is_none() || asset["upload"]["status"] != "uploading" {
@@ -4812,7 +4906,7 @@ fn parse_sort(
     let Some(value) = q.get("sort") else {
         return Ok(None);
     };
-    let refused = || query_validation(IssueCode::InvalidValue, "sort", Some(value));
+    let sent = Value::String(value.clone());
     let mut sort: Vec<(String, bool)> = Vec::new();
     for part in value.split(',').map(str::trim) {
         let field = part.strip_prefix('-').unwrap_or(part);
@@ -4821,13 +4915,27 @@ fn parse_sort(
             .next()
             .is_some_and(|c| c.is_ascii_alphabetic())
             && field.chars().all(|c| c.is_ascii_alphanumeric() || c == '.');
-        if !well_formed || !fields.contains(&field) || sort.iter().any(|(f, _)| f == field) {
-            return Err(refused());
+        if !well_formed || !fields.contains(&field) {
+            return Err(validation(IssueCode::InvalidValue, "sort", Some(&sent)));
+        }
+        if sort.iter().any(|(f, _)| f == field) {
+            return Err(issue_failure(Issue {
+                path: "sort".into(),
+                code: IssueCode::InvalidValue,
+                value: Some(sent),
+                key: Some(field.to_owned()),
+                variant: Some("duplicate"),
+            }));
         }
         sort.push((field.to_owned(), !part.starts_with('-')));
     }
     if sort.len() > max {
-        return Err(refused());
+        return Err(validation_for(
+            IssueCode::InvalidValue,
+            "sort",
+            Some(&sent),
+            "too-many",
+        ));
     }
     Ok(Some(sort))
 }

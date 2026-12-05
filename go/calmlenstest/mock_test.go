@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"calmlens.com/go/calmlens"
+	"calmlens.com/go/calmlens/internal/fixtures"
 )
 
 func TestMockLifecycle(t *testing.T) {
@@ -1044,6 +1045,13 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 		{"image over 10 MiB in one request", "POST", assets, "contentType=image%2Fpng", upload("content"), "--b\r\nContent-Disposition: form-data; name=\"options\"\r\n\r\n{\"name\":\"x\"}\r\n--b\r\nContent-Disposition: form-data; name=\"file\"\r\n\r\n" + strings.Repeat("x", 10*1024*1024+1) + "\r\n--b--\r\n", calmlens.CodeUploadTooLarge, map[string]any{"limitBytes": float64(10 * 1024 * 1024), "source": "plan"}},
 		{"video declaring over 2 GiB in parts", "POST", assets, "contentType=video%2Fmp4&partNumber=1&isFinal=false&totalSizeInBytes=2147483649", upload("part"), form(`{"name":"x"}`), calmlens.CodeUploadTooLarge, map[string]any{"limitBytes": float64(2 * 1024 * 1024 * 1024), "source": "plan"}},
 		{"first part numbered 2", "POST", assets, "contentType=video%2Fmp4&partNumber=2&isFinal=true", upload("part"), form(`{"name":"x"}`), calmlens.CodeUploadUseUploadPart, map[string]any{}},
+		{"first part number that isn't a number", "POST", assets, "contentType=video%2Fmp4&partNumber=abc&isFinal=true", upload("part"), form(`{"name":"x"}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "partNumber")},
+		{"blank sizeInBytes", "POST", assets, "contentType=text%2Fplain&sizeInBytes=", upload("content"), form(`{"name":"x"}`), calmlens.CodeValidationInvalidRequest, issue("validation/too-small", "sizeInBytes")},
+		{"search pageSize that isn't a number", "GET", "/projects/project-1/assets/search", "query=x&pageSize=abc", http.Header{}, "", calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "pageSize")},
+		{"reserved folder name", "POST", "/projects/project-1/folders", "", jsonHeader, `{"name":" .. "}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "name")},
+		{"folder name with a slash", "POST", "/projects/project-1/folders", "", jsonHeader, `{"name":"a/b"}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "name")},
+		{"hash list name too long", "POST", "/projects/project-1/hash-lists", "", jsonHeader, `{"name":"` + strings.Repeat("x", 200) + `","action":"flag"}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "name")},
+		{"hash list without an action", "POST", "/projects/project-1/hash-lists", "", jsonHeader, `{"name":"List"}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "action")},
 		{"form whose sizeInBytes isn't its file's", "POST", assets, "contentType=text%2Fplain&sizeInBytes=99", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadPayloadInvalid, map[string]any{}},
 	}
 	for _, c := range cases {
@@ -1741,4 +1749,76 @@ func TestMockReceivesPresetUploads(t *testing.T) {
 	if _, err = c.ReceivePresetUpload(ctx, PresetUpload{UploadPresetID: avatar, UploadToken: late.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenExpired {
 		t.Fatalf("expired token: %v", err)
 	}
+}
+
+// The mock words a refusal by its reason, and describes a number the API reads with
+// z.coerce.number() as the number it read, as the API does: each request sends the value of a
+// mock-validation.json case and gets that case's message.
+func TestMockValidationMessagesFollowTheReasonAndCoercion(t *testing.T) {
+	m, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture := fixtures.Read[struct{ Cases []map[string]any }](t, "mock-validation.json")
+	// expected is the API's message for the fixture's case of operation, variant and value.
+	expected := func(operation, variant string, value any) string {
+		for _, c := range fixture.Cases {
+			if c["operation"] == operation && c["value"] == value && (c["variant"] == nil && variant == "" || c["variant"] == variant) {
+				return c["path"].(string) + ": " + c["message"].(string)
+			}
+		}
+		t.Fatalf("mock-validation.json has no %s %s case for %v", operation, variant, value)
+		return ""
+	}
+	longName := fixtureValue(t, fixture.Cases, "hashLists.create", "too-long")
+	cases := []struct {
+		operation, variant, value, method, path, query, body string
+	}{
+		{"folders.create", "reserved", ".", "POST", "/projects/project-1/folders", "", `{"name":"."}`},
+		{"folders.create", "slash", "a/b", "POST", "/projects/project-1/folders", "", `{"name":"a/b"}`},
+		{"hashLists.create", "too-long", longName, "POST", "/projects/project-1/hash-lists", "", `{"name":"` + longName + `","action":"flag"}`},
+		{"assets.list", "duplicate", "id,id", "GET", "/projects/project-1/assets", "sort=id,id", ""},
+		{"folders.list", "too-many", "name,createdAt", "GET", "/projects/project-1/folders", "sort=name,createdAt", ""},
+		{"assets.list", "", "zz", "GET", "/projects/project-1/assets", "sort=zz", ""},
+		{"assets.search", "", "abc", "GET", "/projects/project-1/assets/search", "query=x&pageSize=abc", ""},
+		{"assets.search", "", "1.5", "GET", "/projects/project-1/assets/search", "query=x&pageSize=1.5", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.operation+" "+c.variant+" "+c.query, func(t *testing.T) {
+			req, err := http.NewRequest(c.method, "https://api.calmlens.com/v1"+c.path+"?"+c.query, strings.NewReader(c.body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header = http.Header{"Content-Type": {"application/json"}, "X-Api-Key": {m.options.APIKey}}
+			res, err := transport{m}.RoundTrip(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			var body struct {
+				Code    calmlens.ErrorCode
+				Message string
+			}
+			if err = json.NewDecoder(res.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			if want := expected(c.operation, c.variant, c.value); body.Code != calmlens.CodeValidationInvalidRequest || body.Message != want {
+				t.Fatalf("got %s %q, want %q", body.Code, body.Message, want)
+			}
+		})
+	}
+}
+
+// fixtureValue is the string value of the mock-validation.json case of operation and variant.
+func fixtureValue(t *testing.T, cases []map[string]any, operation, variant string) string {
+	t.Helper()
+	for _, c := range cases {
+		if c["operation"] == operation && c["variant"] == variant {
+			if value, ok := c["value"].(string); ok {
+				return value
+			}
+		}
+	}
+	t.Fatalf("mock-validation.json has no %s %s case", operation, variant)
+	return ""
 }

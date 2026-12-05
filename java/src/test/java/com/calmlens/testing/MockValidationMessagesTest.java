@@ -28,8 +28,10 @@ class MockValidationMessagesTest {
       // A case without a value is a missing field.
       JsonElement value = c.has("value") ? c.get("value") : null;
       String key = c.has("key") ? c.get("key").getAsString() : null;
-      tests.add(DynamicTest.dynamicTest(operation + " " + path + " " + code + " " + value, () ->
-          assertEquals(c.get("message").getAsString(), MockApi.validationMessage(operation, path, code, value, key))));
+      // A refusal for a known reason, such as a sort that lists a field twice.
+      String variant = c.has("variant") ? c.get("variant").getAsString() : null;
+      tests.add(DynamicTest.dynamicTest(operation + " " + path + " " + code + (variant == null ? "" : " " + variant) + " " + value, () ->
+          assertEquals(c.get("message").getAsString(), MockApi.validationMessage(operation, path, code, value, key, variant))));
     }
     return tests;
   }

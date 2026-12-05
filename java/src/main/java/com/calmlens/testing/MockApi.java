@@ -74,7 +74,7 @@ final class MockApi {
     /** A validation refusal's issue, until {@link #forOperation} gives it the API's message. */
     private transient Issue issue;
 
-    private record Issue(String code, String path, JsonElement value, String key, String message) {}
+    private record Issue(String code, String path, JsonElement value, String key, String variant) {}
 
     /**
      * A request the API's schema refuses: {@code validation/invalid-request} with HTTP 400, its one
@@ -87,23 +87,19 @@ final class MockApi {
       return validation(code, path, value, null, null);
     }
 
+    /**
+     * Like {@link #validation(String, String, JsonElement)}, refused for a known reason (the
+     * table's variant, such as {@code too-long}) and, for a sort's repeated field, naming it.
+     */
+    static Failure validation(String code, String path, JsonElement value, String variant, String key) {
+      Failure failure = refusal(path, code, "Invalid input");
+      failure.issue = new Issue(code, path, value, key, variant);
+      return failure;
+    }
+
     /** A field the API's strict schema doesn't know: the issue is at its parent object's path. */
     static Failure unknownField(String parent, String key) {
-      return validation(ErrorCodes.VALIDATION_UNKNOWN_FIELD, parent, null, key, null);
-    }
-
-    /**
-     * A refinement whose message the API's validation table doesn't hold, such as a check that
-     * depends on the field's value beyond its type: its message is given here.
-     */
-    static Failure refinement(String path, String message) {
-      return validation(ErrorCodes.VALIDATION_INVALID_VALUE, path, null, null, message);
-    }
-
-    private static Failure validation(String code, String path, JsonElement value, String key, String message) {
-      Failure failure = refusal(path, code, message == null ? "Invalid input" : message);
-      failure.issue = new Issue(code, path, value, key, message);
-      return failure;
+      return validation(ErrorCodes.VALIDATION_UNKNOWN_FIELD, parent, null, null, key);
     }
 
     private static Failure refusal(String path, String code, String message) {
@@ -120,13 +116,14 @@ final class MockApi {
      * refusal with the message the API's validation gives for the first of them its table knows.
      */
     Failure forOperation(Set<String> operations) {
-      if (issue == null || issue.message() != null) return this;
+      if (issue == null) return this;
       List<String> candidates = new ArrayList<>(new java.util.TreeSet<>(operations));
-      // The table lists the request every asset upload sends under assets.create alone.
+      // assets.classify and text.classify are the SDK's names for the request assets.create sends.
       if (operations.contains("assets.classify") || operations.contains("text.classify")) candidates.add("assets.create");
       String operation = candidates.stream().filter(name -> MockValidationMessages.INDEX.containsKey(tableKey(name, issue.path(), issue.code())))
           .findFirst().orElse(candidates.isEmpty() ? "-" : candidates.get(0));
-      return refusal(issue.path(), issue.code(), validationMessage(operation, issue.path(), issue.code(), issue.value(), issue.key()));
+      return refusal(issue.path(), issue.code(),
+          validationMessage(operation, issue.path(), issue.code(), issue.value(), issue.key(), issue.variant()));
     }
   }
 
@@ -140,17 +137,61 @@ final class MockApi {
   /**
    * The issue message the API's validation gives when {@code operation}'s request is refused at
    * {@code path} with {@code code}, for the value sent there ({@code null} when the field is
-   * missing, {@link JsonNull} for JSON null) and, for an unknown field, its name. A field the table
-   * doesn't hold has the API's generic {@code Invalid input}.
+   * missing, {@link JsonNull} for JSON null), for an unknown field or a sort's repeated field its
+   * name, and for a refusal with a known reason its variant (tried before the plain key). A field
+   * the table doesn't hold has the API's generic {@code Invalid input}. A field the API reads with
+   * {@code z.coerce.number()} is first read as JavaScript's {@code Number} reads it.
    */
-  static String validationMessage(String operation, String path, String code, JsonElement value, String key) {
-    Integer index = MockValidationMessages.INDEX.get(tableKey(operation, path, code));
+  static String validationMessage(String operation, String path, String code, JsonElement value, String key, String variant) {
+    String plain = tableKey(operation, path, code);
+    Integer index = variant == null ? null : MockValidationMessages.INDEX.get(plain + " " + variant);
+    if (index == null) index = MockValidationMessages.INDEX.get(plain);
     String template = index != null ? MockValidationMessages.MESSAGES.get(index) : "Invalid input";
-    // int for a finite number that isn't whole (JSON numbers are always finite).
-    boolean fraction = value instanceof JsonPrimitive primitive && primitive.isNumber()
-        && Double.isFinite(primitive.getAsDouble()) && primitive.getAsBigDecimal().stripTrailingZeros().scale() > 0;
-    return template.replace("{received}", receivedType(value)).replace("{number}", fraction ? "int" : "number")
+    String received;
+    boolean fraction;
+    if (MockValidationMessages.COERCED.contains(plain.substring(0, plain.lastIndexOf(' ')))) {
+      double number = jsNumber(value);
+      received = Double.isNaN(number) ? "NaN" : "number";
+      fraction = Double.isFinite(number) && number != Math.rint(number);
+    } else {
+      received = receivedType(value);
+      // int for a finite number that isn't whole (JSON numbers are always finite).
+      fraction = value instanceof JsonPrimitive primitive && primitive.isNumber()
+          && Double.isFinite(primitive.getAsDouble()) && primitive.getAsBigDecimal().stripTrailingZeros().scale() > 0;
+    }
+    return template.replace("{received}", received).replace("{number}", fraction ? "int" : "number")
         .replace("{key}", key == null ? "" : key);
+  }
+
+  /**
+   * A value as JavaScript's {@code Number} reads it, for the fields the API reads with {@code
+   * z.coerce.number()}: text as a number ({@code ""} is 0), true 1, false and null 0, a number as
+   * it is, and anything else (a missing value, text that isn't a number, an array or object) NaN.
+   */
+  static double jsNumber(JsonElement value) {
+    if (value == null || value.isJsonArray() || value.isJsonObject()) return Double.NaN;
+    if (value.isJsonNull()) return 0;
+    JsonPrimitive primitive = value.getAsJsonPrimitive();
+    if (primitive.isBoolean()) return primitive.getAsBoolean() ? 1 : 0;
+    if (primitive.isNumber()) return primitive.getAsDouble();
+    String text = primitive.getAsString().strip();
+    if (text.isEmpty()) return 0;
+    JsonPrimitive number = queryNumber(text);
+    return number == null ? Double.NaN : number.getAsDouble();
+  }
+
+  /**
+   * A field the API reads with {@code z.coerce.number().int()}, refused like its schema: a value
+   * that isn't a whole number (as {@link #jsNumber} reads it) is the wrong type, and one below
+   * {@code min} or over {@code max} out of range. Null when the field is missing.
+   */
+  private static Long coercedWhole(JsonElement value, String path, long min, long max) throws Failure {
+    if (value == null) return null;
+    double number = jsNumber(value);
+    if (Double.isNaN(number) || number != Math.rint(number)) throw Failure.validation("validation/invalid-type", path, value);
+    if (number < min) throw Failure.validation("validation/too-small", path, value);
+    if (number > max) throw Failure.validation("validation/too-big", path, value);
+    return (long) number;
   }
 
   /** zod's name for the type of a JSON value: undefined when it is missing. */
@@ -834,7 +875,7 @@ final class MockApi {
   /** Like the API: a declared {@code sizeInBytes} must be the size of the content sent. */
   private static void checkDeclaredSize(JsonObject q, long size, boolean part, boolean image) throws Failure {
     JsonElement declared = q.get("sizeInBytes");
-    if (declared == null || !declared.isJsonPrimitive() || !declared.getAsJsonPrimitive().isNumber() || declared.getAsLong() == size) return;
+    if (declared == null || jsNumber(declared) == size) return;
     throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, part ? "sizeInBytes must match the multipart upload payload size"
         : image ? "The streamed image's size doesn't match sizeInBytes" : "sizeInBytes must match the upload payload size");
   }
@@ -932,7 +973,9 @@ final class MockApi {
     JsonObject o = body;
     JsonObject t = q;
     boolean multipart = upload.equals("part");
-    // Like the API's schema (an upload form's options are checked as they are read).
+    // Like the API's schema: an upload form's query numbers (read with z.coerce.number()) are whole
+    // and positive, and its options are checked as they are read.
+    if (form) for (String field : List.of("partNumber", "sizeInBytes", "totalSizeInBytes")) coercedWhole(q.get(field), field, 1, Long.MAX_VALUE);
     if (!form && !isString(o.get("name"))) throw Failure.validation("validation/invalid-type", "name", o.get("name"));
     if (!form && (o.has("content") || o.has("part"))) {
       String field = o.has("content") ? "content" : "part";
@@ -949,7 +992,10 @@ final class MockApi {
       t = new JsonObject();
       t.addProperty("contentType", untyped ? "text/plain" : str(text, "type"));
       if (multipart) {
-        if (text.has("partNumber")) t.add("partNumber", text.get("partNumber"));
+        if (text.has("partNumber")) {
+          coercedWhole(text.get("partNumber"), "part.partNumber", 1, Long.MAX_VALUE);
+          t.add("partNumber", text.get("partNumber"));
+        }
         t.addProperty("isFinal", bool(text, "isFinal"));
         if (o.has("totalSizeInBytes") && !o.get("totalSizeInBytes").isJsonNull()) t.add("totalSizeInBytes", o.get("totalSizeInBytes"));
       }
@@ -965,7 +1011,7 @@ final class MockApi {
     if (fetched != null) raw = fetched.bytes().clone();
     String mime = rawUpload ? Objects.requireNonNullElse(str(t, "contentType"), "") : fetched != null ? fetched.type() : "";
     // Like the API: later parts go to uploadPart.
-    if (multipart && t.get("partNumber") instanceof JsonPrimitive number && !(number.isNumber() && number.getAsDouble() == 1))
+    if (multipart && t.get("partNumber") != null && jsNumber(t.get("partNumber")) != 1)
       throw new Failure(ErrorCodes.UPLOAD_USE_UPLOAD_PART, "Use uploadPart for multipart upload parts after the first part");
     // Like the API: content and a first part must have a type it can moderate; a URL is exempt.
     if (hasContent && !ClientAccess.Holder.get().isAcceptedUploadMimeType(mime))
@@ -1737,14 +1783,17 @@ final class MockApi {
 
   private void uploadPart(JsonObject asset, JsonObject q, byte[] raw, long now) throws Failure {
     // In the API's order: the upload must be open, parts arrive in order, image totals and the
-    // declared total are checked, then the part itself (5 MiB unless it is the last).
+    // declared total are checked, then the part itself (5 MiB unless it is the last). First, the
+    // query's numbers, which the API's schema reads with z.coerce.number().
+    Long partNumber = coercedWhole(q.get("partNumber"), "partNumber", 1, Long.MAX_VALUE);
+    coercedWhole(q.get("sizeInBytes"), "sizeInBytes", 1, Long.MAX_VALUE);
     String id = str(asset, "id");
     JsonObject open = uploads.get(id);
     MockCalmLensServerClient.StoredContent stored = storage.content.get(id);
     JsonObject upload = asset.getAsJsonObject("upload");
     if (open == null || stored == null || !"uploading".equals(str(upload, "status"))) throw new Failure(ErrorCodes.UPLOAD_NOT_OPEN);
     long expected = (upload.get("partsReceived").isJsonNull() ? 0 : upload.get("partsReceived").getAsLong()) + 1;
-    long number = q.has("partNumber") && q.get("partNumber").getAsJsonPrimitive().isNumber() ? q.get("partNumber").getAsLong() : -1;
+    long number = partNumber == null ? -1 : partNumber;
     if (number != expected || number > MAX_UPLOAD_PARTS) {
       Map<String, Object> details = new LinkedHashMap<>();
       details.put("expectedPartNumber", expected);
@@ -2545,13 +2594,13 @@ final class MockApi {
       String field = part.startsWith("-") ? part.substring(1) : part;
       if (!SORT_FIELD.matcher(part).matches() || !fields.contains(field))
         throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "sort", q.get("sort"));
-      if (!seen.add(field)) throw Failure.refinement("sort", "`" + field + "` is listed twice");
+      if (!seen.add(field)) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "sort", q.get("sort"), "duplicate", field);
       JsonObject clause = new JsonObject();
       clause.addProperty("field", field);
       clause.addProperty("direction", part.startsWith("-") ? "desc" : "asc");
       clauses.add(clause);
     }
-    if (clauses.size() > max) throw Failure.refinement("sort", "Sort by at most " + max + " field" + (max == 1 ? "" : "s"));
+    if (clauses.size() > max) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "sort", q.get("sort"), "too-many", null);
     return clauses;
   }
 
@@ -2669,10 +2718,8 @@ final class MockApi {
     String text = str(q, "query").strip();
     if (text.isEmpty()) throw Failure.validation("validation/too-small", "query", q.get("query"));
     if (text.length() > MAX_SEARCH_QUERY_LENGTH) throw Failure.validation("validation/too-big", "query", q.get("query"));
-    // Search's pageSize is coerced (z.coerce): numeric text, whole or not, is read as its number.
-    JsonPrimitive coerced = isString(q.get("pageSize")) ? queryNumber(q.get("pageSize").getAsString()) : null;
-    if (coerced != null) q.add("pageSize", coerced);
-    long limit = bounded(q, "pageSize", 10, MAX_SEARCH_PAGE_SIZE);
+    // Search's pageSize is read with z.coerce.number().
+    long limit = Objects.requireNonNullElse(coercedWhole(q.get("pageSize"), "pageSize", 1, MAX_SEARCH_PAGE_SIZE), 10L);
     String normalized = text.toLowerCase(Locale.ROOT);
     List<String> tokens = java.util.Arrays.stream(normalized.split("\\s+")).distinct().limit(MAX_SEARCH_TOKENS).toList();
     List<JsonObject> items = new ArrayList<>();
@@ -2824,9 +2871,9 @@ final class MockApi {
   }
 
   private JsonObject createFolder(JsonObject body, long now) throws Failure {
-    String parentId = str(body, "parentId"), name = str(body, "name");
+    String parentId = str(body, "parentId");
     if (!isString(body.get("name"))) throw Failure.validation("validation/invalid-type", "name", body.get("name"));
-    if (name.isEmpty()) throw Failure.validation("validation/too-small", "name", body.get("name"));
+    String name = checkFolderName(body.get("name"));
     if (parentId != null) folder(parentId);
     unique(name, parentId, null);
     JsonObject folder = new JsonObject();
@@ -2840,7 +2887,35 @@ final class MockApi {
     return folder;
   }
 
+  /**
+   * A folder name as the API's schema reads it: trimmed, 1 to 100 characters, not {@code .} or
+   * {@code ..}, without slashes.
+   */
+  private static String checkFolderName(JsonElement value) throws Failure {
+    String name = value.getAsString().strip();
+    if (name.isEmpty()) throw Failure.validation("validation/too-small", "name", value);
+    if (name.length() > 100) throw Failure.validation("validation/too-big", "name", value);
+    if (name.equals(".") || name.equals("..")) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "name", value, "reserved", null);
+    if (name.contains("/")) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "name", value, "slash", null);
+    return name;
+  }
+
+  /**
+   * A name the API reads with its sane-string rule ({@code saneStringField}, medium): trimmed, at
+   * least one character ("Not long enough") and under 200 ("Too long").
+   */
+  private static void checkSaneName(JsonElement value, String path) throws Failure {
+    String name = value.getAsString().strip();
+    if (name.isEmpty()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, path, value);
+    if (name.length() >= 200) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, path, value, "too-long", null);
+  }
+
   private JsonElement folderRoute(String method, String id, String suffix, JsonObject body, long now) throws Failure, IOException {
+    // Like the API's schema, a new name is checked before the folder is looked up.
+    if (method.equals("PATCH") && suffix.isEmpty() && body.has("name")) {
+      if (!isString(body.get("name"))) throw Failure.validation("validation/invalid-type", "name", body.get("name"));
+      checkFolderName(body.get("name"));
+    }
     JsonObject folder = folder(id);
     switch (method + " " + suffix) {
       case "GET ": return folder;
@@ -2894,7 +2969,7 @@ final class MockApi {
     String name = str(body, "name");
     String action = hashListAction(body);
     if (!isString(body.get("name"))) throw Failure.validation("validation/invalid-type", "name", body.get("name"));
-    if (name.isBlank()) throw Failure.validation("validation/invalid-value", "name", body.get("name"));
+    checkSaneName(body.get("name"), "name");
     if (action == null) throw Failure.validation("validation/invalid-value", "action", body.get("action"));
     JsonObject list = new JsonObject();
     list.addProperty("id", createId("hl"));
@@ -2914,6 +2989,10 @@ final class MockApi {
     switch (method + " " + suffix) {
       case "GET ": return list;
       case "PATCH ": {
+        if (body.has("name")) {
+          if (!isString(body.get("name"))) throw Failure.validation("validation/invalid-type", "name", body.get("name"));
+          checkSaneName(body.get("name"), "name");
+        }
         if (str(body, "name") != null) list.addProperty("name", str(body, "name").trim());
         if (body.has("description")) list.add("description", nullable(str(body, "description")));
         if (hashListAction(body) != null) list.addProperty("action", hashListAction(body));
@@ -3035,7 +3114,7 @@ final class MockApi {
       if (key.isEmpty()) throw Failure.validation("validation/too-small", at + ".key", definition.get("key"));
       String name = str(definition, "name");
       if (!isString(definition.get("name"))) throw Failure.validation("validation/invalid-type", at + ".name", definition.get("name"));
-      if (name.isEmpty()) throw Failure.validation("validation/invalid-value", at + ".name", definition.get("name"));
+      checkSaneName(definition.get("name"), at + ".name");
       JsonObject existing = configuredPresets.get(key);
       long current = existing == null ? 0 : existing.get("revision").getAsLong();
       JsonElement revision = definition.get("revision");
@@ -3192,6 +3271,8 @@ final class MockApi {
   }
 
   private JsonObject deleteMetadataField(String fieldId, JsonObject q) throws Failure {
+    // Like the API's query schema, which reads revision with z.coerce.number().
+    coercedWhole(q.get("revision"), "revision", 1, Long.MAX_VALUE);
     if (metadataFieldList.stream().noneMatch(field -> fieldId.equals(str(field, "id")))) {
       Map<String, Object> details = new LinkedHashMap<>();
       details.put("fieldId", fieldId);

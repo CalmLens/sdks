@@ -154,6 +154,76 @@
       "code": "validation/too-small",
       "value": "",
       "message": "Too small: expected string to have >=1 characters"
+    },
+    {
+      "operation": "folders.create",
+      "path": "name",
+      "code": "validation/invalid-value",
+      "variant": "reserved",
+      "value": ".",
+      "message": "Folder name is reserved"
+    },
+    {
+      "operation": "folders.create",
+      "path": "name",
+      "code": "validation/invalid-value",
+      "variant": "slash",
+      "value": "a/b",
+      "message": "Folder name cannot contain slashes"
+    },
+    {
+      "operation": "hashLists.create",
+      "path": "name",
+      "code": "validation/invalid-value",
+      "variant": "too-long",
+      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "message": "Too long"
+    },
+    {
+      "operation": "uploadPresets.ensure",
+      "path": "uploadPresets.0.name",
+      "code": "validation/invalid-value",
+      "variant": "too-long",
+      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "message": "Too long"
+    },
+    {
+      "operation": "assets.list",
+      "path": "sort",
+      "code": "validation/invalid-value",
+      "variant": "duplicate",
+      "value": "id,id",
+      "key": "id",
+      "message": "`id` is listed twice"
+    },
+    {
+      "operation": "folders.list",
+      "path": "sort",
+      "code": "validation/invalid-value",
+      "variant": "too-many",
+      "value": "name,createdAt",
+      "message": "Sort by at most 1 field"
+    },
+    {
+      "operation": "assets.list",
+      "path": "sort",
+      "code": "validation/invalid-value",
+      "value": "zz",
+      "message": "Sort by `createdAt` or `id`"
+    },
+    {
+      "operation": "assets.search",
+      "path": "pageSize",
+      "code": "validation/invalid-type",
+      "value": "abc",
+      "message": "Invalid input: expected number, received NaN"
+    },
+    {
+      "operation": "assets.search",
+      "path": "pageSize",
+      "code": "validation/invalid-type",
+      "value": "1.5",
+      "message": "Invalid input: expected int, received number"
     }
   ]
 }

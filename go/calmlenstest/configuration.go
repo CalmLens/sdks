@@ -6,7 +6,6 @@ import (
 	"maps"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 
 	"calmlens.com/go/calmlens"
@@ -100,12 +99,9 @@ func (m *MockServerClient) ensureUploadPresets(body calmlens.JSON, now int64) (a
 		case key == "":
 			return nil, validation("validation/too-small", fmt.Sprintf("uploadPresets.%d.key", index), key)
 		}
-		name, isName := definition["name"].(string)
-		switch {
-		case !isName:
-			return nil, validation("validation/invalid-type", fmt.Sprintf("uploadPresets.%d.name", index), field(definition, "name"))
-		case name == "":
-			return nil, validation("validation/invalid-value", fmt.Sprintf("uploadPresets.%d.name", index), name)
+		name, err := saneName(fmt.Sprintf("uploadPresets.%d.name", index), field(definition, "name"))
+		if err != nil {
+			return nil, err
 		}
 		existing := m.config.presets[key]
 		current := 0.0
@@ -390,6 +386,16 @@ func (m *MockServerClient) ensureMetadataFields(body calmlens.JSON) (any, error)
 // deleteMetadataField deletes a field definition, refusing an unknown field before a stale revision
 // like the API.
 func (m *MockServerClient) deleteMetadataField(id string, q url.Values) (any, error) {
+	// The query is read first, as the API's schema reads it (z.coerce.number()): a revision is a
+	// whole number above 0.
+	revision := -1.0
+	if q.Has("revision") {
+		read, err := coercedPositiveInt("revision", q.Get("revision"))
+		if err != nil {
+			return nil, err
+		}
+		revision = float64(read)
+	}
 	remaining := make([]calmlens.JSON, 0, len(m.config.fields))
 	for _, field := range m.config.fields {
 		if text(field["id"]) != id {
@@ -401,12 +407,8 @@ func (m *MockServerClient) deleteMetadataField(id string, q url.Values) (any, er
 		failure.details = calmlens.JSON{"fieldId": id}
 		return nil, failure
 	}
-	if q.Has("revision") {
-		revision, err := strconv.ParseFloat(q.Get("revision"), 64)
-		if err != nil {
-			return nil, m.checkSettingsRevision(-1.0)
-		}
-		if err = m.checkSettingsRevision(revision); err != nil {
+	if revision >= 0 {
+		if err := m.checkSettingsRevision(revision); err != nil {
 			return nil, err
 		}
 	}

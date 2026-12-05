@@ -13,7 +13,7 @@ import * as server from "../src/server";
 import { CalmLensError, parseWebhookEvent } from "../src/server";
 import * as testing from "../src/testing";
 import { createMockApiKey, MockCalmLensServerClient } from "../src/testing";
-import { mockValidationMessage } from "../src/testing/MockValidation";
+import { type MockValidationVariant, mockValidationMessage } from "../src/testing/MockValidation";
 import { eventPages, expectErrorKind, testdata } from "./testdata";
 
 describe("webhook parsing", () => {
@@ -404,12 +404,13 @@ describe("mock validation messages", () => {
       code: string;
       value?: unknown;
       key?: string;
+      variant?: MockValidationVariant;
       message: string;
     }[];
   } = testdata("mock-validation.json");
-  for (const { operation, path, code, value, key, message } of cases) {
-    test(`${operation} ${path || "(request)"} ${code} ${JSON.stringify(value)}`, () => {
-      expect(mockValidationMessage(operation, path, code, value, key)).toBe(message);
+  for (const { operation, path, code, value, key, variant, message } of cases) {
+    test(`${operation} ${path || "(request)"} ${code} ${variant ?? ""} ${JSON.stringify(value)}`, () => {
+      expect(mockValidationMessage(operation, path, code, value, key, variant)).toBe(message);
     });
   }
 });

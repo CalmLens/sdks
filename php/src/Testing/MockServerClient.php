@@ -1132,6 +1132,61 @@ final class MockServerClient
         array_key_exists($key, $object) ? self::invalid($code, $path, $object[$key]) : self::invalid($code, $path);
     }
 
+    /**
+     * invalid() for a reason the API words apart (`$variant`, such as `too-long`), with the field
+     * its message names as `$key` when it names one.
+     */
+    private static function invalidBecause(string $code, string $path, string $variant, mixed $value, ?string $key = null): never
+    {
+        throw new MockValidationIssue($code, $path, true, $value, $key, variant: $variant);
+    }
+
+    /**
+     * Refuses a name the API reads as a sane string (trimmed, at least one character and under
+     * 200): the wrong type, then too short, then too long. The name as the API keeps it, trimmed.
+     */
+    private static function saneName(mixed $name, string $parent, array $object, string $key = 'name'): string
+    {
+        $path = $parent === '' ? $key : "$parent.$key";
+        if (!is_string($name)) {
+            self::invalidMember('validation/invalid-type', $parent, $object, $key);
+        }
+        $trimmed = trim($name);
+        if ($trimmed === '') {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, $path, $name);
+        }
+        if (mb_strlen($trimmed) >= 200) {
+            self::invalidBecause(ErrorCodes::VALIDATION_INVALID_VALUE, $path, 'too-long', $name);
+        }
+        return $trimmed;
+    }
+
+    /**
+     * Refuses a folder name like the API's schema: trimmed, 1 to 100 characters, not `.` or `..`
+     * and without a slash. The name as the API keeps it, trimmed.
+     */
+    private static function folderName(array $json): string
+    {
+        $name = $json['name'] ?? null;
+        if (!is_string($name)) {
+            self::invalidMember('validation/invalid-type', '', $json, 'name');
+        }
+        $trimmed = trim($name);
+        if ($trimmed === '') {
+            self::invalid('validation/too-small', 'name', $name);
+        }
+        if (mb_strlen($trimmed) > 100) {
+            self::invalid('validation/too-big', 'name', $name);
+        }
+        if ($trimmed === '.' || $trimmed === '..') {
+            self::invalidBecause(ErrorCodes::VALIDATION_INVALID_VALUE, 'name', 'reserved', $name);
+        }
+        if (str_contains($trimmed, '/')) {
+            self::invalidBecause(ErrorCodes::VALIDATION_INVALID_VALUE, 'name', 'slash', $name);
+        }
+        return $trimmed;
+    }
+
     /** A request the API's schema refuses for an unknown field `$key` in the object at `$parent`. */
     private static function unknownField(string $parent, string $key): never
     {
@@ -1562,22 +1617,31 @@ final class MockServerClient
     }
 
     /**
-     * A positive whole number from the query, such as a part number or size, refused like the
-     * API's schema; null when the query doesn't send it.
+     * A positive whole number from the query, such as a part number or size, read with
+     * `z.coerce.number()` and refused like the API's schema; null when the query doesn't send it.
      */
     private static function queryCount(array $query, string $key): ?int
     {
-        if (!array_key_exists($key, $query)) {
-            return null;
+        return array_key_exists($key, $query) ? self::coercedCount($query[$key], $key) : null;
+    }
+
+    /**
+     * A whole number from 1 (to `$max`) read as `z.coerce.number().int()` reads `$value`, refused
+     * at `$path` like the API's schema: NaN or a fraction is the wrong type, then the range.
+     */
+    private static function coercedCount(mixed $value, string $path, ?int $max = null): int
+    {
+        $number = MockValidationIssue::coerced($value);
+        if (!is_finite($number) || floor($number) !== (float) $number) {
+            self::invalid('validation/invalid-type', $path, $value);
         }
-        $value = self::queryInteger($query[$key]);
-        if (!is_int($value) && !is_float($value)) {
-            self::invalid('validation/invalid-type', $key, $value);
+        if ($number < 1) {
+            self::invalid('validation/too-small', $path, $value);
         }
-        if ($value < 1) {
-            self::invalid('validation/too-small', $key, $value);
+        if ($max !== null && $number > $max) {
+            self::invalid('validation/too-big', $path, $value);
         }
-        return (int) $value;
+        return (int) $number;
     }
 
     /** Like the API: an upload's first request sends its first part; later ones go to uploadPart. */
@@ -1620,14 +1684,8 @@ final class MockServerClient
             if (!$multipart && trim($text['plainText']) === '') {
                 self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'content.plainText', $text['plainText']);
             }
-            if ($multipart && array_key_exists('partNumber', $text) && !is_int($text['partNumber'])) {
-                self::invalid('validation/invalid-type', 'part.partNumber', $text['partNumber']);
-            }
-            if ($multipart && ($text['partNumber'] ?? 1) < 1) {
-                self::invalid('validation/too-small', 'part.partNumber', $text['partNumber']);
-            }
             if ($multipart) {
-                self::checkFirstPart($text['partNumber'] ?? 1);
+                self::checkFirstPart(array_key_exists('partNumber', $text) ? self::coercedCount($text['partNumber'], 'part.partNumber') : 1);
             }
             return $this->createAsset(array_replace($fields, ['contentType' => $text['type'], 'isFinal' => $text['isFinal'] ?? false,
                 'totalSizeInBytes' => $json['totalSizeInBytes'] ?? null]), $queue, $text['plainText'], $multipart);
@@ -2555,15 +2613,17 @@ final class MockServerClient
 
     /**
      * A page size from the query, refused like the API's schema outside 1 to `$max`. With
-     * `$coerce`, the schema converts any numeric string to a number itself (`z.coerce`).
+     * `$coerce`, the schema reads it with `z.coerce.number()`.
      */
     private static function size(array $query, string $key, int $default, int $max, bool $coerce = false): int
     {
         if (!array_key_exists($key, $query)) {
             return $default;
         }
-        $raw = $query[$key];
-        $value = $coerce && is_string($raw) && is_numeric(trim($raw)) ? trim($raw) + 0 : self::queryInteger($raw);
+        if ($coerce) {
+            return self::coercedCount($query[$key], $key, $max);
+        }
+        $value = self::queryInteger($query[$key]);
         if (!is_int($value) && !(is_float($value) && floor($value) === $value)) {
             self::invalid('validation/invalid-type', $key, $value);
         }
@@ -2614,14 +2674,16 @@ final class MockServerClient
         foreach (explode(',', $value) as $part) {
             $part = trim((string) $part);
             $field = ltrim($part, '-');
-            if (!preg_match('/^-?[A-Za-z][A-Za-z0-9.]*$/D', $part) || !in_array($field, $fields, true)
-                || in_array($field, array_column($sort, 'field'), true)) {
+            if (!preg_match('/^-?[A-Za-z][A-Za-z0-9.]*$/D', $part) || !in_array($field, $fields, true)) {
                 self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'sort', $value);
+            }
+            if (in_array($field, array_column($sort, 'field'), true)) {
+                self::invalidBecause(ErrorCodes::VALIDATION_INVALID_VALUE, 'sort', 'duplicate', $value, $field);
             }
             $sort[] = ['field' => $field, 'direction' => str_starts_with($part, '-') ? 'desc' : 'asc'];
         }
         if (count($sort) > $max) {
-            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'sort', $value);
+            self::invalidBecause(ErrorCodes::VALIDATION_INVALID_VALUE, 'sort', 'too-many', $value);
         }
         return $sort;
     }
@@ -2990,12 +3052,7 @@ final class MockServerClient
 
     private function createFolder(array $json): array
     {
-        if (!is_string($json['name'] ?? null)) {
-            self::invalidMember('validation/invalid-type', '', $json, 'name');
-        }
-        if ($json['name'] === '') {
-            self::invalid('validation/too-small', 'name', '');
-        }
+        $json['name'] = self::folderName($json);
         $parentId = $json['parentId'] ?? null;
         if ($parentId !== null) {
             $this->folder($parentId);
@@ -3062,6 +3119,9 @@ final class MockServerClient
             case 'GET ':
                 return $folder;
             case 'PATCH ':
+                if (array_key_exists('name', $json)) {
+                    $json['name'] = self::folderName($json);
+                }
                 if (isset($json['name']) && $json['name'] !== $folder['name']) {
                     $this->uniqueFolderName($json['name'], $folder['parentId'], $id);
                 }
@@ -3102,13 +3162,7 @@ final class MockServerClient
 
     private function createHashList(array $json): array
     {
-        $name = $json['name'] ?? null;
-        if (!is_string($name)) {
-            self::invalidMember('validation/invalid-type', '', $json, 'name');
-        }
-        if (trim($name) === '') {
-            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'name', $name);
-        }
+        $name = self::saneName($json['name'] ?? null, '', $json);
         if (!self::hashListAction($json['action'] ?? null)) {
             self::invalidMember(ErrorCodes::VALIDATION_INVALID_VALUE, '', $json, 'action');
         }
@@ -3129,8 +3183,8 @@ final class MockServerClient
             case 'GET ':
                 return $list;
             case 'PATCH ':
-                if (is_string($json['name'] ?? null)) {
-                    $list['name'] = trim($json['name']);
+                if (array_key_exists('name', $json)) {
+                    $list['name'] = self::saneName($json['name'], '', $json);
                 }
                 if (array_key_exists('description', $json)) {
                     $list['description'] = is_string($json['description']) ? $json['description'] : null;
@@ -3590,12 +3644,7 @@ final class MockServerClient
             if ($definition['key'] === '') {
                 self::invalid('validation/too-small', "uploadPresets.$index.key", '');
             }
-            if (!is_string($definition['name'] ?? null)) {
-                self::invalidMember('validation/invalid-type', "uploadPresets.$index", $definition, 'name');
-            }
-            if ($definition['name'] === '') {
-                self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, "uploadPresets.$index.name", '');
-            }
+            self::saneName($definition['name'] ?? null, "uploadPresets.$index", $definition);
             $existing = $this->uploadPresets[$definition['key']] ?? null;
             if (array_key_exists('revision', $definition) && $definition['revision'] !== ($existing['revision'] ?? 0)) {
                 self::fail(ErrorCodes::UPLOAD_PRESET_REVISION_CONFLICT, null, 'The upload preset changed since you read it.',
@@ -3753,10 +3802,12 @@ final class MockServerClient
 
     private function deleteMetadataField(string $fieldId, array $query): array
     {
+        // Like the API, the query is checked against its schema first.
+        $revision = self::queryCount($query, 'revision');
         if (!in_array($fieldId, array_column($this->metadataFieldList, 'id'), true)) {
             self::fail(ErrorCodes::METADATA_FIELD_NOT_FOUND, null, 'Metadata field not found.', ['fieldId' => $fieldId]);
         }
-        $this->checkSettingsRevision($query['revision'] ?? null);
+        $this->checkSettingsRevision($revision);
         $this->metadataFieldList = array_values(array_filter($this->metadataFieldList, fn (array $field) => $field['id'] !== $fieldId));
         $this->settingsRevision++;
         return $this->toMetadataFields();

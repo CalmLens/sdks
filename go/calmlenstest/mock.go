@@ -1832,29 +1832,42 @@ func checkMetadata(metadata any) error {
 	return nil
 }
 
-// coercedIntRange is intRange for a field the API's schema converts itself (z.coerce): the value
-// is JavaScript's Number of the text sent, NaN for text that isn't a number and 0 for blank text,
-// and is reported as that number.
+// coercedIntRange is intRange for a field the API reads with z.coerce.number(): the text sent is
+// read as JavaScript's Number reads it (coercedNumber), so blank text is 0 and text that isn't a
+// number is NaN.
 func coercedIntRange(q url.Values, name string, fallback, low, high int) (int, error) {
 	if !q.Has(name) {
 		return fallback, nil
 	}
-	parsed, ok := queryNumber(q.Get(name))
+	value := q.Get(name)
+	parsed := coercedNumber(value)
 	switch {
-	case strings.TrimSpace(q.Get(name)) == "":
-		parsed = 0
-	case !ok:
-		parsed = math.NaN()
-	}
-	switch {
-	case math.IsNaN(parsed) || parsed != math.Trunc(parsed):
-		return 0, validation("validation/invalid-type", name, parsed)
+	case !wholeNumber(parsed):
+		return 0, validation("validation/invalid-type", name, value)
 	case parsed < float64(low):
-		return 0, validation("validation/too-small", name, parsed)
+		return 0, validation("validation/too-small", name, value)
 	case parsed > float64(high):
-		return 0, validation("validation/too-big", name, parsed)
+		return 0, validation("validation/too-big", name, value)
 	}
 	return int(parsed), nil
+}
+
+// coercedPositiveInt reads a field the API reads with z.coerce.number() and takes as a whole number
+// above 0, such as a part's number or size.
+func coercedPositiveInt(path string, value any) (int64, error) {
+	parsed := coercedNumber(value)
+	switch {
+	case !wholeNumber(parsed):
+		return 0, validation("validation/invalid-type", path, value)
+	case parsed <= 0:
+		return 0, validation("validation/too-small", path, value)
+	}
+	return int64(parsed), nil
+}
+
+// wholeNumber is whether n is a finite whole number, as zod's int() requires.
+func wholeNumber(n float64) bool {
+	return !math.IsNaN(n) && !math.IsInf(n, 0) && n == math.Trunc(n)
 }
 
 // intRange reads an integer query parameter that must be within [low, high], or fallback when
@@ -2256,16 +2269,34 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	}
 	mode := headers.Get("X-CalmLens-Upload")
 	multipart := mode == "part"
-	// The first part's number: the query's for an upload form, the part's own for text.
-	firstPart := 1.0
-	if multipart && q.Has("partNumber") {
-		firstPart, _ = queryNumber(q.Get("partNumber"))
-	}
 	options := body
 	mime := q.Get("contentType")
 	isFinal := q.Get("isFinal") == "true"
-	declaredTotal := q.Get("totalSizeInBytes")
 	hasContent := mode == "content" || multipart
+	// An upload form's query numbers, read as the API's schema reads them (z.coerce.number()): the
+	// first part's number, the part's size and the file's declared total.
+	firstPart, declaredTotal, declaredSize := int64(1), "", int64(-1)
+	if hasContent {
+		read := map[string]int64{}
+		for _, name := range []string{"partNumber", "sizeInBytes", "totalSizeInBytes"} {
+			if q.Has(name) {
+				n, err := coercedPositiveInt(name, q.Get(name))
+				if err != nil {
+					return nil, err
+				}
+				read[name] = n
+			}
+		}
+		if n, ok := read["partNumber"]; ok && multipart {
+			firstPart = n
+		}
+		if n, ok := read["sizeInBytes"]; ok {
+			declaredSize = n
+		}
+		if n, ok := read["totalSizeInBytes"]; ok {
+			declaredTotal = strconv.FormatInt(n, 10)
+		}
+	}
 	if hasContent {
 		text, file, err := readUploadForm(headers, raw)
 		if err != nil {
@@ -2275,7 +2306,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 			return nil, err
 		}
 		raw = file
-		if size := q.Get("sizeInBytes"); size != "" && size != strconv.Itoa(len(raw)) {
+		if declaredSize >= 0 && declaredSize != int64(len(raw)) {
 			return nil, fail(calmlens.CodeUploadPayloadInvalid)
 		}
 	} else if body["content"] != nil || body["part"] != nil {
@@ -2312,8 +2343,12 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		}
 		raw, mime, hasContent = []byte(plainText), textType, true
 		if multipart {
-			if partNumber, ok := text["partNumber"].(float64); ok {
-				firstPart = partNumber
+			if partNumber, given := text["partNumber"]; given {
+				number, err := coercedPositiveInt("part.partNumber", partNumber)
+				if err != nil {
+					return nil, err
+				}
+				firstPart = number
 			}
 			isFinal = text["isFinal"] == true
 			if total, ok := body["totalSizeInBytes"].(float64); ok {
@@ -3378,16 +3413,30 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 // uploadPart continues a multipart upload in the API's order: the upload must be open, parts
 // arrive in order, then image totals and the declared total are checked.
 func (m *MockServerClient) uploadPart(a calmlens.JSON, id string, q url.Values, raw []byte, now int64) error {
+	// The query's numbers, read as the API's schema reads them (z.coerce.number()).
+	part := 0
+	if q.Has("partNumber") {
+		n, err := coercedPositiveInt("partNumber", q.Get("partNumber"))
+		if err != nil {
+			return err
+		}
+		part = int(n)
+	}
+	if q.Has("sizeInBytes") {
+		n, err := coercedPositiveInt("sizeInBytes", q.Get("sizeInBytes"))
+		if err != nil {
+			return err
+		}
+		if n != int64(len(raw)) {
+			return fail(calmlens.CodeUploadPayloadInvalid)
+		}
+	}
 	state := m.uploads[id]
 	stored := m.ImageStorage.Content[id]
 	progress := section(a, "upload")
 	if state == nil || stored == nil || progress["status"] != "uploading" {
 		return fail(calmlens.CodeUploadNotOpen)
 	}
-	if size := q.Get("sizeInBytes"); size != "" && size != strconv.Itoa(len(raw)) {
-		return fail(calmlens.CodeUploadPayloadInvalid)
-	}
-	part, _ := strconv.Atoi(q.Get("partNumber"))
 	expected := int(number(progress["partsReceived"])) + 1
 	if part != expected || part > maxUploadParts {
 		failure := fail(calmlens.CodeUploadPartInvalidNumber).(*apiError)
@@ -3489,10 +3538,50 @@ func (m *MockServerClient) listFolders(q url.Values) (any, error) {
 	return result, nil
 }
 
-func (m *MockServerClient) createFolder(body calmlens.JSON, now int64) (any, error) {
-	if text(body["name"]) == "" {
-		return nil, fail(calmlens.CodeUploadPayloadInvalid)
+// folderName checks a folder name as the API's schema does: a string of 1 to 100 characters once
+// trimmed, not "." or "..", with no slash. It returns the trimmed name.
+func folderName(value any) (string, error) {
+	name, isText := value.(string)
+	if !isText {
+		return "", validation("validation/invalid-type", "name", value)
 	}
+	name = strings.TrimSpace(name)
+	switch {
+	case name == "":
+		return "", validation("validation/too-small", "name", name)
+	case len(utf16.Encode([]rune(name))) > 100:
+		return "", validation("validation/too-big", "name", name)
+	case name == "." || name == "..":
+		return "", validationVariant("validation/invalid-value", "name", "reserved", name, "")
+	case strings.Contains(name, "/"):
+		return "", validationVariant("validation/invalid-value", "name", "slash", name, "")
+	}
+	return name, nil
+}
+
+// saneName checks a display name as the API's saneString schema does: a string, trimmed, of at
+// least 1 and under 200 characters. It returns the trimmed name.
+func saneName(path string, value any) (string, error) {
+	name, isText := value.(string)
+	if !isText {
+		return "", validation("validation/invalid-type", path, value)
+	}
+	name = strings.TrimSpace(name)
+	switch {
+	case name == "":
+		return "", validation("validation/invalid-value", path, name)
+	case len(utf16.Encode([]rune(name))) >= 200:
+		return "", validationVariant("validation/invalid-value", path, "too-long", name, "")
+	}
+	return name, nil
+}
+
+func (m *MockServerClient) createFolder(body calmlens.JSON, now int64) (any, error) {
+	name, err := folderName(field(body, "name"))
+	if err != nil {
+		return nil, err
+	}
+	body["name"] = name
 	if id := text(body["parentId"]); id != "" {
 		if _, err := m.folder(id); err != nil {
 			return nil, err
@@ -3507,6 +3596,14 @@ func (m *MockServerClient) createFolder(body calmlens.JSON, now int64) (any, err
 }
 
 func (m *MockServerClient) folderRoute(method, id, suffix string, body calmlens.JSON, now int64) (any, error) {
+	// Like the API, a rename's body is checked before the folder is looked up.
+	if value, renamed := body["name"]; renamed && method == "PATCH" && suffix == "" {
+		name, err := folderName(value)
+		if err != nil {
+			return nil, err
+		}
+		body["name"] = name
+	}
 	f, err := m.folder(id)
 	if err != nil {
 		return nil, err
@@ -3624,7 +3721,7 @@ func sortOrder(q url.Values, fields []string, max int, fallback sortRule) ([]sor
 				return nil, validation("validation/invalid-value", "sort", q.Get("sort"))
 			}
 			if slices.ContainsFunc(ordering, func(rule sortRule) bool { return rule.Field == field }) {
-				return nil, validationMessage("validation/invalid-value", "sort", "`"+field+"` is listed twice")
+				return nil, validationVariant("validation/invalid-value", "sort", "duplicate", q.Get("sort"), field)
 			}
 			direction := sortAscending
 			if strings.HasPrefix(part, "-") {
@@ -3633,11 +3730,7 @@ func sortOrder(q url.Values, fields []string, max int, fallback sortRule) ([]sor
 			ordering = append(ordering, sortRule{Field: field, Direction: direction})
 		}
 		if len(ordering) > max {
-			plural := "s"
-			if max == 1 {
-				plural = ""
-			}
-			return nil, validationMessage("validation/invalid-value", "sort", fmt.Sprintf("Sort by at most %d field%s", max, plural))
+			return nil, validationVariant("validation/invalid-value", "sort", "too-many", q.Get("sort"), "")
 		}
 	}
 	if len(ordering) == 0 {
@@ -4346,15 +4439,18 @@ func validHashListAction(value any) bool {
 }
 
 func (m *MockServerClient) createHashList(body calmlens.JSON, now int64) (any, error) {
-	name, _ := body["name"].(string)
-	if strings.TrimSpace(name) == "" || !validHashListAction(body["action"]) {
-		return nil, fail(calmlens.CodeUploadPayloadInvalid)
+	name, err := saneName("name", field(body, "name"))
+	if err != nil {
+		return nil, err
+	}
+	if !validHashListAction(body["action"]) {
+		return nil, validation("validation/invalid-value", "action", field(body, "action"))
 	}
 	var description any
 	if value, ok := body["description"].(string); ok {
 		description = value
 	}
-	list := calmlens.JSON{"id": m.options.CreateID("hl"), "projectId": m.options.ProjectID, "name": strings.TrimSpace(name), "description": description, "action": body["action"], "createdAt": now, "updatedAt": now}
+	list := calmlens.JSON{"id": m.options.CreateID("hl"), "projectId": m.options.ProjectID, "name": name, "description": description, "action": body["action"], "createdAt": now, "updatedAt": now}
 	m.DatabaseStorage.HashLists[text(list["id"])] = list
 	return list, nil
 }
@@ -4367,8 +4463,15 @@ func (m *MockServerClient) hashListRoute(method, id, suffix string, body calmlen
 	switch {
 	case method == "GET" && suffix == "":
 	case method == "PATCH" && suffix == "":
-		if name, ok := body["name"].(string); ok {
-			list["name"] = strings.TrimSpace(name)
+		if value, ok := body["name"]; ok {
+			name, err := saneName("name", value)
+			if err != nil {
+				return nil, err
+			}
+			list["name"] = name
+		}
+		if action, ok := body["action"]; ok && !validHashListAction(action) {
+			return nil, validation("validation/invalid-value", "action", action)
 		}
 		if description, ok := body["description"]; ok {
 			list["description"] = description

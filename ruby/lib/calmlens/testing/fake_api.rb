@@ -671,8 +671,39 @@ module CalmLens
       # A request the API's schema refuses: `validation/invalid-request` with HTTP 400, listing the
       # field, its issue code (such as `validation/too-big`) and the API's message for the value sent
       # there (`value`, ABSENT for a missing field; `key` names an unknown field) in `details.issues`.
-      def invalid!(code, path, value = MockValidation::ABSENT, key: nil)
-        raise MockValidation.failure(@operation, path, code, value, key: key)
+      def invalid!(code, path, value = MockValidation::ABSENT, key: nil, variant: nil)
+        raise MockValidation.failure(@operation, path, code, value, key: key, variant: variant)
+      end
+
+      # A whole number above 0 in a field the API reads with `z.coerce.number()`, read as it does:
+      # `sent` is the value as sent (query text, or a JSON value). Returns the number.
+      def check_count(path, sent)
+        count = MockJsNumber.read(sent)
+        invalid!('validation/invalid-type', path, sent) unless whole_number?(count)
+        invalid!('validation/too-small', path, sent) unless count.positive?
+        count.to_i
+      end
+
+      # Reads each of `names` the query holds as a count ({#check_count}), in place.
+      def read_counts(query, names)
+        names.each { |name| query[name] = check_count(name, sent_query(name, nil)) if query.key?(name) }
+      end
+
+      # A name the API reads with saneStringField: trimmed, not empty and under 200 characters.
+      def check_sane_name(path, name)
+        invalid!('validation/invalid-type', path, name) unless name.is_a?(String)
+        invalid!('validation/invalid-value', path, name) if name.strip.empty?
+        invalid!('validation/invalid-value', path, name, variant: 'too-long') if name.strip.length >= 200
+      end
+
+      # A folder name as the API reads it: trimmed, 1 to 100 characters, not `.` or `..`, no `/`.
+      def check_folder_name(name)
+        invalid!('validation/invalid-type', 'name', name) unless name.is_a?(String)
+        trimmed = name.strip
+        invalid!('validation/too-small', 'name', trimmed) if trimmed.empty?
+        invalid!('validation/too-big', 'name', trimmed) if trimmed.length > 100
+        invalid!('validation/invalid-value', 'name', trimmed, variant: 'reserved') if %w[. ..].include?(trimmed)
+        invalid!('validation/invalid-value', 'name', trimmed, variant: 'slash') if trimmed.include?('/')
       end
 
       # Like the API's schema (METADATA_ITEM_SCHEMA): metadata is nil or a list of `{id, value}`
@@ -718,11 +749,11 @@ module CalmLens
               details: { 'mimeType' => type, 'source' => 'calmlens' })
       end
 
-      # Like the API's query schema: an integer from 1 to `max`. A query value the API converted to a
-      # number is put back as the text sent when the schema still refuses its type, unless the field
-      # coerces its own value (`coerced: false`).
-      def check_range(value, path, max, coerced: true)
-        invalid!('validation/invalid-type', path, coerced ? sent_query(path, value) : value) unless whole_number?(value)
+      # Like the API's query schema: an integer from 1 to `max`. The message reads the text sent, as
+      # the API puts a converted value back when the schema still refuses its type (and a coerced
+      # field's text is read as a number again).
+      def check_range(value, path, max)
+        invalid!('validation/invalid-type', path, sent_query(path, value)) unless whole_number?(value)
         invalid!('validation/too-small', path, value) if value < 1
         invalid!('validation/too-big', path, value) if value > max
         value.to_i
@@ -1166,9 +1197,7 @@ module CalmLens
         key = MockValidation.at(definition, 'key')
         invalid!('validation/invalid-type', "uploadPresets.#{index}.key", key) unless key.is_a?(String)
         invalid!('validation/too-small', "uploadPresets.#{index}.key", key) if key.empty?
-        name = MockValidation.at(definition, 'name')
-        invalid!('validation/invalid-type', "uploadPresets.#{index}.name", name) unless name.is_a?(String)
-        invalid!('validation/invalid-value', "uploadPresets.#{index}.name", name) if name.empty?
+        check_sane_name("uploadPresets.#{index}.name", MockValidation.at(definition, 'name'))
       end
 
       # Replaces the settings: those left out return to their defaults. A real change bumps the revision.
@@ -1207,6 +1236,7 @@ module CalmLens
       end
 
       def delete_metadata_field(field_id, query)
+        check_count('revision', sent_query('revision', nil)) if query.key?('revision')
         kept = @metadata_fields.reject { |field| field['id'] == field_id }
         fail!(ErrorCodes::METADATA_FIELD_NOT_FOUND, details: { 'fieldId' => field_id }) if kept.size == @metadata_fields.size
 
@@ -1225,10 +1255,9 @@ module CalmLens
         text = text.strip
         invalid!('validation/too-small', 'query', text) if text.empty?
         invalid!('validation/too-big', 'query', text) if text.length > MAX_SEARCH_QUERY_LENGTH
-        # Search coerces its page size, so text that isn't a number is NaN and empty text is 0.
-        size = query.fetch('pageSize', 10)
-        size = size.strip.empty? ? 0 : Float(size, exception: false) || Float::NAN if size.is_a?(String)
-        limit = check_range(size, 'pageSize', MAX_SEARCH_PAGE_SIZE, coerced: false)
+        # Search coerces its page size, as JavaScript's Number reads it.
+        size = query.key?('pageSize') ? MockJsNumber.read(sent_query('pageSize', nil)) : 10
+        limit = check_range(size, 'pageSize', MAX_SEARCH_PAGE_SIZE)
         normalized = text.downcase
         tokens = normalized.split(/\s+/).uniq.first(MAX_SEARCH_TOKENS)
         items = project_assets.filter_map do |item|
@@ -1391,6 +1420,7 @@ module CalmLens
 
         route_not_found!('POST', ['assets']) unless %w[content part].include?(upload)
 
+        read_counts(query, %w[partNumber sizeInBytes totalSizeInBytes])
         options, bytes = form_fields(body, request[:content_type])
         fields = options.merge('contentType' => query['contentType'])
         if upload == 'content'
@@ -1466,8 +1496,10 @@ module CalmLens
         data = text['plainText'].encode(Encoding::UTF_8).b
         return create_whole(apply_upload_preset(fields, data), data, queue) if key == 'content'
 
-        part = fields.merge('isFinal' => text['isFinal'] == true, 'totalSizeInBytes' => json['totalSizeInBytes'])
-        start_multipart(apply_upload_preset(part, data), data, queue, number: text.fetch('partNumber', 1), declared: json['sizeInBytes'])
+        number = text.key?('partNumber') ? check_count('part.partNumber', text['partNumber']) : 1
+        sizes = %w[sizeInBytes totalSizeInBytes].to_h { |name| [name, json.key?(name) ? check_count(name, json[name]) : nil] }
+        part = fields.merge('isFinal' => text['isFinal'] == true, 'totalSizeInBytes' => sizes['totalSizeInBytes'])
+        start_multipart(apply_upload_preset(part, data), data, queue, number: number, declared: sizes['sizeInBytes'])
       end
 
       # Like the API's schema: JSON content is `{ plainText, type }`, and `content` text must hold
@@ -1981,6 +2013,7 @@ module CalmLens
       # In the API's order: the upload must be open, parts arrive in order, image totals and the
       # declared total are checked, then the part itself (5 MiB unless it is the last).
       def part(item, query, body)
+        read_counts(query, %w[partNumber sizeInBytes])
         fail!(ErrorCodes::UPLOAD_NOT_OPEN) unless item['upload']['status'] == 'uploading'
         number = query['partNumber']
         expected = item['upload']['partsReceived'].to_i + 1
@@ -2019,6 +2052,7 @@ module CalmLens
         case [method, parts[2]]
         in ['GET', nil] then item
         in ['PATCH', nil]
+          check_folder_name(json['name']) if json.key?('name')
           unique_name(json['name'], item['parentId'], id) if json.key?('name') && json['name'] != item['name']
           touch(item.merge!(json.slice('name')))
         in ['POST', 'move'] then move_folder(item, json['parentId'])
@@ -2046,9 +2080,7 @@ module CalmLens
       end
 
       def create_folder(json)
-        name = MockValidation.at(json, 'name')
-        invalid!('validation/invalid-type', 'name', name) unless name.is_a?(String)
-        invalid!('validation/too-small', 'name', name) if name.empty?
+        check_folder_name(MockValidation.at(json, 'name'))
         check_folder(json['parentId']) if json['parentId']
         unique_name(json['name'], json['parentId'])
         now = @now.call
@@ -2263,8 +2295,7 @@ module CalmLens
 
       def create_hash_list(json)
         name = MockValidation.at(json, 'name')
-        invalid!('validation/invalid-type', 'name', name) unless name.is_a?(String)
-        invalid!('validation/invalid-value', 'name', name) if name.strip.empty?
+        check_sane_name('name', name)
         invalid!('validation/invalid-value', 'action', MockValidation.at(json, 'action')) unless hash_list_action?(json['action'])
         now = @now.call
         item = { 'id' => @create_id.call('hl'), 'projectId' => @project_id, 'name' => name.strip,
@@ -2292,6 +2323,7 @@ module CalmLens
       end
 
       def update_hash_list(item, json)
+        check_sane_name('name', json['name']) if json.key?('name')
         item['name'] = json['name'].strip if json['name'].is_a?(String)
         item['description'] = json['description'].is_a?(String) ? json['description'] : nil if json.key?('description')
         item['action'] = json['action'] if hash_list_action?(json['action'])
@@ -2368,8 +2400,11 @@ module CalmLens
           invalid!('validation/invalid-value', 'sort', value) unless part.match?(/\A-?[A-Za-z][A-Za-z0-9.]*\z/) && fields.include?(field)
           { 'field' => field, 'direction' => part.start_with?('-') ? 'desc' : 'asc' }
         end
+        invalid!('validation/invalid-value', 'sort', value) if sort.empty?
         fields_sent = sort.map { |rule| rule['field'] }
-        invalid!('validation/invalid-value', 'sort', value) if sort.empty? || fields_sent.uniq.size != fields_sent.size || sort.size > max
+        repeated = fields_sent.find { |field| fields_sent.count(field) > 1 }
+        invalid!('validation/invalid-value', 'sort', value, key: repeated, variant: 'duplicate') if repeated
+        invalid!('validation/invalid-value', 'sort', value, variant: 'too-many') if sort.size > max
         sort
       end
 

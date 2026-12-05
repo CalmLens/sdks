@@ -40,7 +40,7 @@ from ._jurisdictions import EU_COUNTRIES, JURISDICTIONS
 from ._mock_classification import CATEGORIES, QUALIFIERS
 from ._mock_url_asset_types import MOCK_URL_EXTENSION_TYPES
 from ._upload_mime_types import UPLOAD_MIME_DOCUMENTS
-from ._mock_validation_messages import MOCK_VALIDATION_MESSAGE_INDEX, MOCK_VALIDATION_MESSAGES
+from ._mock_validation_messages import MOCK_VALIDATION_COERCED, MOCK_VALIDATION_MESSAGE_INDEX, MOCK_VALIDATION_MESSAGES
 from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_TIMEOUT, DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_PART_SIZE_BYTES,
                      DEFAULT_TIMEOUT, MAX_SIGNED_URL_EXPIRES_IN, USER_AGENT,
                      CalmLensServerClient, CDNResponse, _CDN_RESOURCE_PATHS,
@@ -552,11 +552,13 @@ def _parse_sort(value: Any, fields: tuple[str, ...], most: int) -> list[dict[str
     sort: list[dict[str, str]] = []
     for part in (item.strip() for item in str(value).split(",")):
         field = part.removeprefix("-")
-        if not _SORT_FIELD.fullmatch(part) or field not in fields or any(rule["field"] == field for rule in sort):
+        if not _SORT_FIELD.fullmatch(part) or field not in fields:
             raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "sort", value)
+        if any(rule["field"] == field for rule in sort):
+            raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "sort", value, field, variant="duplicate")
         sort.append({"field": field, "direction": "desc" if part.startswith("-") else "asc"})
     if len(sort) > most:
-        raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "sort", value)
+        raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "sort", value, variant="too-many")
     return sort
 
 
@@ -1106,9 +1108,9 @@ class _Absent:
 #: The value of a field the request leaves out, for ``_validation_message``.
 _ABSENT: Any = _Absent()
 
-#: A validation issue before it is worded: its code, path, the value sent there and, for
-#: ``validation/unknown-field``, the unknown key.
-_Issue = tuple[str, str, Any, Optional[str]]
+#: A validation issue before it is worded: its code, path, the value sent there, the key it names
+#: (an unknown field, or a field a sort lists twice) and the reason it has a message of its own.
+_Issue = tuple[str, str, Any, Optional[str], Optional[str]]
 
 #: The SDK operations the API's request table lists under another operation sending the same
 #: request, whose validation messages they share.
@@ -1132,14 +1134,43 @@ def _received_type(value: Any) -> str:
     return "object"
 
 
-def _validation_message(operation: str, path: str, code: str, value: Any = _ABSENT, key: str | None = None) -> str:
+def _js_number(value: Any) -> Any:
+    """A value as JavaScript's ``Number`` reads it, as ``z.coerce.number()`` does: text as a number
+    (blank is 0, anything else not a number is NaN), ``True`` 1, ``False`` and ``None`` 0, a number
+    as it is and anything else NaN."""
+    if isinstance(value, bool):
+        return int(value)
+    if value is None:
+        return 0
+    if isinstance(value, (int, float)):
+        return value
+    if not isinstance(value, str):
+        return math.nan
+    text = value.strip()
+    if not text:
+        return 0
+    if not _JS_NUMBER.fullmatch(text):
+        return math.nan
+    number = float(int(text, 0)) if text[:2].lower() in ("0x", "0o", "0b") else float(text)
+    return int(number) if math.isfinite(number) and number.is_integer() else number
+
+
+def _validation_message(operation: str, path: str, code: str, value: Any = _ABSENT, key: str | None = None,
+                        variant: str | None = None) -> str:
     """The message the API's schema gives for an issue: ``operation`` is the SDK operation (a
     JavaScript method path such as ``assets.decide``), ``path`` the field (``.``-separated, array
     items by index, empty for the whole request), ``value`` what was sent there (``_ABSENT`` when
-    nothing was) and ``key`` the unknown field's name for ``validation/unknown-field``. A field the
-    table doesn't list gets ``Invalid input``."""
+    nothing was), ``key`` the unknown field's name for ``validation/unknown-field`` or the field a
+    sort lists twice, and ``variant`` the reason when the field has a message per reason (such as
+    ``too-long``). A field the API converts with ``z.coerce.number()`` reads ``value`` as a number
+    first. A field the table doesn't list gets ``Invalid input``."""
     pattern = ".".join("*" if part.isdigit() else part for part in path.split(".")) if path else ""
-    index = MOCK_VALIDATION_MESSAGE_INDEX.get(f"{_VALIDATION_OPERATIONS.get(operation, operation)} {pattern} {code}")
+    field = f"{_VALIDATION_OPERATIONS.get(operation, operation)} {pattern}"
+    if field in MOCK_VALIDATION_COERCED:
+        value = _js_number(value)
+    index = MOCK_VALIDATION_MESSAGE_INDEX.get(f"{field} {code} {variant}") if variant is not None else None
+    if index is None:
+        index = MOCK_VALIDATION_MESSAGE_INDEX.get(f"{field} {code}")
     if index is None:
         return "Invalid input"
     fraction = (isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
@@ -1148,16 +1179,17 @@ def _validation_message(operation: str, path: str, code: str, value: Any = _ABSE
             .replace("{number}", "int" if fraction else "number").replace("{key}", key or ""))
 
 
-def _invalid_field(code: str, path: str, value: Any = _ABSENT, key: str | None = None, *,
-                   operation: str = "") -> _Failure:
+def _invalid_field(code: str, path: str, value: Any = _ABSENT, key: str | None = None,
+                   variant: str | None = None, *, operation: str = "") -> _Failure:
     """A request the API's schema refuses: ``validation/invalid-request`` with HTTP 400, listing the
     issue ``code`` (such as ``validation/too-big``) at ``path`` in ``details.issues``. ``value`` is
-    what was sent at ``path`` (``_ABSENT`` when nothing was) and ``key`` the unknown field's name,
-    with ``path`` its object's. The message is the API's for ``operation``; the fake fills that in
-    when it answers (``_Failure.for_operation``)."""
-    issue = _validation_message(operation, path, code, value, key)
+    what was sent at ``path`` (``_ABSENT`` when nothing was), ``key`` the unknown field's name (with
+    ``path`` its object's) or the field a sort lists twice, and ``variant`` the reason the field
+    refuses it, for a field with a message per reason. The message is the API's for ``operation``;
+    the fake fills that in when it answers (``_Failure.for_operation``)."""
+    issue = _validation_message(operation, path, code, value, key, variant)
     return _Failure(error_codes.VALIDATION_INVALID_REQUEST, f"{path}: {issue}" if path else issue, 400,
-                    {"issues": [{"path": path, "message": issue, "code": code}]}, (code, path, value, key))
+                    {"issues": [{"path": path, "message": issue, "code": code}]}, (code, path, value, key, variant))
 
 
 #: A number as JavaScript's ``Number`` reads a string: decimal, exponent, ``Infinity`` or a
@@ -1170,18 +1202,17 @@ def _query_number(value: Any, coerce: bool = False) -> Any:
     """A query value as the API reads it for a field its schema wants a whole number for: a string
     JavaScript reads as a finite whole number becomes that ``int``. Any other value stays as it is:
     the API puts a converted value back as the string sent when the field still refuses its type,
-    as it does a number that isn't whole. A field the schema converts itself (``coerce``,
-    ``z.coerce.number()``) reads any string as JavaScript's ``Number`` does: a number that isn't
-    whole stays one, blank text is 0 and other text is NaN."""
+    as it does a number that isn't whole. A field the schema converts itself (``coerce``, the
+    fields ``MOCK_VALIDATION_COERCED`` lists) reads the value as ``_js_number`` does."""
+    if coerce:
+        return _js_number(value)
     if not isinstance(value, str):
         return value
     text = value.strip()
     if not _JS_NUMBER.fullmatch(text):
-        return (0 if not text else math.nan) if coerce else value
+        return value
     number = float(int(text, 0)) if text[:2].lower() in ("0x", "0o", "0b") else float(text)
-    if not math.isfinite(number):
-        return number if coerce else value
-    return int(number) if number.is_integer() else number if coerce else value
+    return int(number) if math.isfinite(number) and number.is_integer() else value
 
 
 def _served_url_key(url: object) -> str | None:
@@ -1229,6 +1260,36 @@ def _url_asset_type(url: Any) -> str:
     segment = urlsplit(url).path.rsplit("/", 1)[-1] if isinstance(url, str) else ""
     _, dot, extension = segment.rpartition(".")
     return MOCK_URL_EXTENSION_TYPES.get(extension.lower(), "website") if dot else "website"
+
+
+def _folder_name(name: Any) -> str:
+    """A folder name as the API's schema reads it: trimmed, 1 to 100 characters, not ``.`` or
+    ``..`` and without ``/``."""
+    if not isinstance(name, str):
+        raise _invalid_field("validation/invalid-type", "name", name)
+    trimmed = name.strip()
+    if not trimmed:
+        raise _invalid_field("validation/too-small", "name", trimmed)
+    if len(trimmed) > 100:
+        raise _invalid_field("validation/too-big", "name", trimmed)
+    if trimmed in (".", ".."):
+        raise _invalid_field("validation/invalid-value", "name", trimmed, variant="reserved")
+    if "/" in trimmed:
+        raise _invalid_field("validation/invalid-value", "name", trimmed, variant="slash")
+    return trimmed
+
+
+def _sane_name(name: Any, path: str) -> str:
+    """A name the API's schema reads as a medium ``saneStringField``: a string, trimmed, at least
+    one and fewer than 200 characters."""
+    if not isinstance(name, str):
+        raise _invalid_field("validation/invalid-type", path, name)
+    trimmed = name.strip()
+    if not trimmed:
+        raise _invalid_field("validation/invalid-value", path, name)
+    if len(trimmed) >= 200:
+        raise _invalid_field("validation/invalid-value", path, name, variant="too-long")
+    return trimmed
 
 
 def _check_metadata(metadata: Any) -> None:
@@ -2385,11 +2446,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if resource == "folders":
             if method == "GET":
                 return self._folders_list(query)
+            name = _folder_name(body.get("name", _ABSENT))
             if body.get("parentId"):
                 self._folder(body["parentId"])
-            self._unique(body["name"], body.get("parentId"))
-            folder = {"id": self.create_id("fldr"), "projectId": self.project_id, "parentId": body.get("parentId"),
-                      "name": body["name"], "createdAt": now, "updatedAt": now}
+            self._unique(name, body.get("parentId"))
+            folder: dict[str, Any] = {"id": self.create_id("fldr"), "projectId": self.project_id,
+                                      "parentId": body.get("parentId"), "name": name, "createdAt": now, "updatedAt": now}
             self.database_storage.folders[folder["id"]] = folder
             return folder
         if resource == "policy":
@@ -2497,11 +2559,20 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _create_asset(self, upload: str, content_type: str, query: dict[str, Any], body: dict[str, Any],
                       raw: bytes | None, now: int) -> dict[str, Any]:
         options, content, multipart, final, total = self._upload_fields(upload, content_type, query, body, raw)
+        # Like the API's schema, the sizes and a first part's number are whole numbers from 1, read
+        # as numbers (in the query of an upload form, or the JSON body).
+        sizes = query if upload in ("content", "part") else body
+        for name in ("sizeInBytes", "totalSizeInBytes"):
+            if sizes.get(name) is not None:
+                checked = _bounded_int(sizes[name], name, None, coerce=True)
+                if name == "totalSizeInBytes":
+                    total = checked
         if multipart:
             # Like the API, a first part must be part 1: later parts go to uploadPart.
             part = body.get("part") if upload not in ("content", "part") else None
-            number = _query_number(part.get("partNumber", 1) if isinstance(part, dict) else query.get("partNumber", 1))
-            if number != 1:
+            where, sent = (("part.partNumber", part.get("partNumber", 1)) if isinstance(part, dict)
+                           else ("partNumber", query.get("partNumber", 1)))
+            if _bounded_int(sent, where, None, coerce=True) != 1:
                 raise _Failure(error_codes.UPLOAD_USE_UPLOAD_PART)
         options = self._apply_upload_preset(options, total if total is not None or content is None else len(content))
         # A URL upload fetches the URL: a served URL's content is stored and typed by its content
@@ -3167,6 +3238,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _dispatch_folder(self, method: str, identifier: str, suffix: str, body: dict[str, Any]) -> Any:
         folders = self.database_storage.folders
+        # Like the API, a new name is checked against the schema before the folder is looked up.
+        name = _folder_name(body["name"]) if method == "PATCH" and not suffix and "name" in body else None
         folder = self._folder(identifier)
         if method == "GET":
             return folder
@@ -3189,9 +3262,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if parent != folder.get("parentId"):
                 self._unique(folder["name"], parent, identifier)
             folder["parentId"] = parent
-        elif "name" in body and body["name"] != folder["name"]:
-            self._unique(body["name"], folder.get("parentId"), identifier)
-            folder["name"] = body["name"]
+        elif name is not None and name != folder["name"]:
+            self._unique(name, folder.get("parentId"), identifier)
+            folder["name"] = name
         folder["updatedAt"] = self.now()
         return folder
 
@@ -3204,14 +3277,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return hash_list
 
     def _create_hash_list(self, body: dict[str, Any], now: int) -> dict[str, Any]:
-        name, description, action = body.get("name", _ABSENT), body.get("description"), body.get("action", _ABSENT)
-        if not isinstance(name, str):
-            raise _invalid_field("validation/invalid-type", "name", name)
-        if not name.strip():
-            raise _invalid_field("validation/invalid-value", "name", name)
+        description, action = body.get("description"), body.get("action", _ABSENT)
+        name = _sane_name(body.get("name", _ABSENT), "name")
         if action not in _HASH_LIST_ACTIONS:
             raise _invalid_field("validation/invalid-value", "action", action)
-        hash_list = {"id": self.create_id("hl"), "projectId": self.project_id, "name": name.strip(),
+        hash_list = {"id": self.create_id("hl"), "projectId": self.project_id, "name": name,
                      "description": description if isinstance(description, str) else None, "action": action,
                      "createdAt": now, "updatedAt": now}
         self.database_storage.hash_lists[hash_list["id"]] = hash_list
@@ -3219,6 +3289,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _dispatch_hash_list(self, method: str, identifier: str, suffix: str, query: dict[str, Any],
                             body: dict[str, Any]) -> Any:
+        # Like the API, an update is checked against the schema before the list is looked up.
+        name = None
+        if method == "PATCH" and not suffix:
+            if "name" in body:
+                name = _sane_name(body["name"], "name")
+            if "action" in body and body["action"] not in _HASH_LIST_ACTIONS:
+                raise _invalid_field("validation/invalid-value", "action", body["action"])
         hash_list = self._hash_list(identifier)
         entries = self.database_storage.hash_list_entries
         if suffix == "entries":
@@ -3233,8 +3310,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             for entry_id in [i for i, e in entries.items() if e["hashListId"] == identifier]:
                 del entries[entry_id]
             return None
-        if isinstance(body.get("name"), str):
-            hash_list["name"] = body["name"].strip()
+        if name is not None:
+            hash_list["name"] = name
         if "description" in body:
             hash_list["description"] = body["description"]
         if body.get("action") in _HASH_LIST_ACTIONS:
@@ -3426,14 +3503,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         for index, definition in enumerate(definitions):
             if not isinstance(definition, dict):
                 raise _invalid_field("validation/invalid-type", f"uploadPresets.{index}", definition)
-            for field_name in ("key", "name"):
-                value = definition.get(field_name, _ABSENT)
-                if not isinstance(value, str):
-                    raise _invalid_field("validation/invalid-type", f"uploadPresets.{index}.{field_name}", value)
-                if not value:
-                    # Like the API: an empty key is too short, an empty name not long enough.
-                    raise _invalid_field("validation/too-small" if field_name == "key" else "validation/invalid-value",
-                                         f"uploadPresets.{index}.{field_name}", value)
+            key = definition.get("key", _ABSENT)
+            if not isinstance(key, str):
+                raise _invalid_field("validation/invalid-type", f"uploadPresets.{index}.key", key)
+            if not key:
+                raise _invalid_field("validation/too-small", f"uploadPresets.{index}.key", key)
+            _sane_name(definition.get("name", _ABSENT), f"uploadPresets.{index}.name")
             existing = self._upload_presets.get(definition["key"])
             current = existing["revision"] if existing else 0
             if "revision" in definition and definition["revision"] != current:
@@ -3519,9 +3594,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return self._metadata_fields_view()
 
     def _delete_metadata_field(self, field_id: str, query: Mapping[str, Any]) -> dict[str, Any]:
+        # Like the API, the query's schema is checked first.
+        revision = query.get("revision")
+        revision = None if revision is None else _bounded_int(revision, "revision", None, coerce=True)
         if not any(field["id"] == field_id for field in self._metadata_field_list):
             raise _Failure(error_codes.METADATA_FIELD_NOT_FOUND, details={"fieldId": field_id})
-        self._check_settings_revision(query.get("revision"))
+        self._check_settings_revision(revision)
         self._metadata_field_list = [field for field in self._metadata_field_list if field["id"] != field_id]
         self._settings_revision += 1
         return self._metadata_fields_view()

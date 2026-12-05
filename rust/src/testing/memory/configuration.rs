@@ -4,7 +4,7 @@
 //! apply the settings to assets.
 use super::Backend;
 use super::{
-    bounded, cursor_ordering, fail, keyset_page, merge_patch, query_validation, text, validation,
+    bounded, check_sane_name, cursor_ordering, fail, keyset_page, merge_patch, text, validation,
     IssueCode, Outcome,
 };
 use crate::error::ErrorCode;
@@ -58,18 +58,21 @@ fn preset_values(definition: &Value, index: usize) -> Outcome<Map<String, Value>
     if !definition.is_object() {
         return Err(validation(IssueCode::InvalidType, &path, Some(definition)));
     }
-    for (key, empty) in [
-        ("key", IssueCode::TooSmall),
-        ("name", IssueCode::InvalidValue),
-    ] {
-        let sent = definition.get(key);
-        let code = match sent {
-            Some(Value::String(value)) if value.is_empty() => empty,
-            Some(Value::String(_)) => continue,
-            _ => IssueCode::InvalidType,
-        };
-        return Err(validation(code, &format!("{path}.{key}"), sent));
+    let key = definition.get("key");
+    match key {
+        Some(Value::String(value)) if value.is_empty() => {
+            return Err(validation(IssueCode::TooSmall, &format!("{path}.key"), key))
+        }
+        Some(Value::String(_)) => {}
+        _ => {
+            return Err(validation(
+                IssueCode::InvalidType,
+                &format!("{path}.key"),
+                key,
+            ))
+        }
     }
+    check_sane_name(&format!("{path}.name"), definition.get("name"))?;
     let or = |key: &str, default: Value| match &definition[key] {
         Value::Null => default,
         value => value.clone(),
@@ -517,20 +520,7 @@ impl Backend {
         q: &HashMap<String, String>,
     ) -> Outcome<Value> {
         // Like the API, the query's schema is checked before the field is looked up.
-        let sent = q
-            .get("revision")
-            .map(|revision| {
-                let refused = |code| query_validation(code, "revision", Some(revision));
-                let number = super::validation::query_value(revision)
-                    .as_f64()
-                    .filter(|number| number.fract() == 0.0)
-                    .ok_or_else(|| refused(IssueCode::InvalidType))?;
-                if number <= 0.0 {
-                    return Err(refused(IssueCode::TooSmall));
-                }
-                Ok(number as u64)
-            })
-            .transpose()?;
+        let sent = super::query_count(q, "revision", false)?;
         let Some(index) = self
             .configuration
             .fields

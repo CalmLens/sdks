@@ -1050,7 +1050,7 @@ final class ContractTest extends TestCase
     public static function mockValidationCases(): iterable
     {
         foreach (self::fixtures('mock-validation')['cases'] as $case) {
-            yield "{$case['operation']} {$case['path']} {$case['code']} " . (array_key_exists('value', $case) ? json_encode($case['value']) : 'missing') => [$case];
+            yield "{$case['operation']} {$case['path']} {$case['code']} " . ($case['variant'] ?? '') . ' ' . (array_key_exists('value', $case) ? json_encode($case['value']) : 'missing') => [$case];
         }
     }
 
@@ -1058,7 +1058,7 @@ final class ContractTest extends TestCase
     public function testMockValidationMessage(array $case): void
     {
         self::assertSame($case['message'], \CalmLens\Testing\MockValidationIssue::issueMessage($case['operation'], $case['path'],
-            $case['code'], array_key_exists('value', $case), $case['value'] ?? null, $case['key'] ?? null));
+            $case['code'], array_key_exists('value', $case), $case['value'] ?? null, $case['key'] ?? null, $case['variant'] ?? null));
     }
 
     // mock-scenarios.json: replayed against MockServerClient.

@@ -76,7 +76,7 @@ import {
   parseSort,
   searchAssets,
 } from "./MockUtils";
-import { mockValidationMessage } from "./MockValidation";
+import { type MockValidationVariant, mockValidationMessage } from "./MockValidation";
 
 // The in-memory CalmLens API and CDN behind the mock clients. The mocks run the real clients,
 // whose `fetch` is `MockCalmLensApi.handle`: every request is answered here with the API's
@@ -647,7 +647,13 @@ const readApiKeyGrant = async (
  */
 class ValidationFailure extends ApiFailure {
   constructor(
-    readonly issue: { code: string; path: string; value: unknown; key?: string },
+    readonly issue: {
+      code: string;
+      path: string;
+      value: unknown;
+      key?: string;
+      variant?: MockValidationVariant;
+    },
     operation = "",
   ) {
     const message = mockValidationMessage(
@@ -656,6 +662,7 @@ class ValidationFailure extends ApiFailure {
       issue.code,
       issue.value,
       issue.key,
+      issue.variant,
     );
     super(
       400,
@@ -670,8 +677,44 @@ class ValidationFailure extends ApiFailure {
   }
 }
 
-const invalidField = (code: string, path: string, value: unknown, key?: string) =>
-  new ValidationFailure({ code, path, value, ...(key !== undefined && { key }) });
+const invalidField = (
+  code: string,
+  path: string,
+  value: unknown,
+  key?: string,
+  variant?: MockValidationVariant,
+) =>
+  new ValidationFailure({
+    code,
+    path,
+    value,
+    ...(key !== undefined && { key }),
+    ...(variant !== undefined && { variant }),
+  });
+
+/** The longest a name the API reads as a medium `saneStringField` may be, exclusive. */
+const SANE_NAME_LIMIT = 200;
+
+/**
+ * A number field the API reads with `z.coerce.number().int()`, as JavaScript's `Number` reads it
+ * ("" is 0, "1.5" is 1.5, other text NaN); with `positive`, at least 1. `undefined` when left out.
+ */
+const coercedInteger = (
+  value: unknown,
+  path: string,
+  { positive = false } = {},
+): number | undefined => {
+  if (value === undefined) return undefined;
+  const number =
+    typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+      ? Number(value)
+      : value === null
+        ? 0
+        : Number.NaN;
+  if (!Number.isInteger(number)) throw invalidField("validation/invalid-type", path, value);
+  if (positive && number < 1) throw invalidField("validation/too-small", path, value);
+  return number;
+};
 
 /** The asset fields an upload carries in its body; the API refuses them in the query string. */
 const UPLOAD_OPTION_KEYS = [
@@ -878,13 +921,17 @@ const validatedOperation = (operation: MockCalmLensOperation | undefined): strin
 
 /**
  * A folder name as the API's schema (FOLDER_NAME_SCHEMA) reads it: a string, trimmed, of 1 to
- * 100 characters.
+ * 100 characters, neither `.` nor `..`, without a slash.
  */
 const checkFolderName = (name: unknown): string => {
   if (typeof name !== "string") throw invalidField("validation/invalid-type", "name", name);
   const trimmed = name.trim();
   if (!trimmed) throw invalidField("validation/too-small", "name", trimmed);
   if (trimmed.length > 100) throw invalidField("validation/too-big", "name", trimmed);
+  if (trimmed === "." || trimmed === "..")
+    throw invalidField("validation/invalid-value", "name", trimmed, undefined, "reserved");
+  if (trimmed.includes("/"))
+    throw invalidField("validation/invalid-value", "name", trimmed, undefined, "slash");
   return trimmed;
 };
 
@@ -897,6 +944,8 @@ const checkHashListFields = (body: Record<string, unknown>, create: boolean) => 
   if (create || name !== undefined) {
     if (typeof name !== "string") throw invalidField("validation/invalid-type", "name", name);
     if (!name.trim()) throw invalidField("validation/invalid-value", "name", name);
+    if (name.trim().length >= SANE_NAME_LIMIT)
+      throw invalidField("validation/invalid-value", "name", name, undefined, "too-long");
   }
   if ((create || action !== undefined) && action !== "flag" && action !== "block")
     throw invalidField("validation/invalid-value", "action", action);
@@ -1543,25 +1592,28 @@ export class MockCalmLensApi {
     review: { decision: string; applied: boolean; note: string | null; categories: string[] },
     by: "api-key" | "reviewer" = "api-key",
   ): void {
-    this.pushEvent({
-      type: "asset.review-completed",
-      severity: "low",
-      assetId: asset.id,
-      actor: by === "reviewer" ? MOCK_REVIEWER_ACTOR : MOCK_API_KEY_ACTOR,
-      facts: [
-        assetNameFact(asset),
-        { key: "asset-type", value: asset.type },
-        { key: "review-id", value: reviewId },
-        { key: "decision", value: review.decision },
-        { key: "applied-to-asset", value: review.applied },
-        // The queue's reviewer has no name in the mock.
-        { key: "reviewer-name", value: by === "reviewer" ? null : API_KEY_REVIEWER_NAME },
-        ...(review.categories.length
-          ? [{ key: "reviewer-categories", value: review.categories }]
-          : []),
-        { key: "note", value: review.note },
-      ],
-    } as MockEventInput, asset.externalId ?? null);
+    this.pushEvent(
+      {
+        type: "asset.review-completed",
+        severity: "low",
+        assetId: asset.id,
+        actor: by === "reviewer" ? MOCK_REVIEWER_ACTOR : MOCK_API_KEY_ACTOR,
+        facts: [
+          assetNameFact(asset),
+          { key: "asset-type", value: asset.type },
+          { key: "review-id", value: reviewId },
+          { key: "decision", value: review.decision },
+          { key: "applied-to-asset", value: review.applied },
+          // The queue's reviewer has no name in the mock.
+          { key: "reviewer-name", value: by === "reviewer" ? null : API_KEY_REVIEWER_NAME },
+          ...(review.categories.length
+            ? [{ key: "reviewer-categories", value: review.categories }]
+            : []),
+          { key: "note", value: review.note },
+        ],
+      } as MockEventInput,
+      asset.externalId ?? null,
+    );
   }
 
   /**
@@ -1624,28 +1676,31 @@ export class MockCalmLensApi {
       this.recordLifecycleEvent("asset.content-removed", stored, {
         actor: review ? MOCK_API_KEY_ACTOR : MOCK_REVIEWER_ACTOR,
       });
-    this.pushEvent({
-      type: `asset.${decision}`,
-      // Like the event catalog: only allowing and limiting are low severity.
-      severity: decision === "allowed" || decision === "limited" ? "low" : "high",
-      title: `asset.${decision}`,
-      assetId: stored.id,
-      // A decision through the API is the API key's; the test hook's is a reviewer's.
-      actor: review ? MOCK_API_KEY_ACTOR : MOCK_REVIEWER_ACTOR,
-      facts: [
-        { key: "asset-type", value: stored.type },
-        {
-          key: "asset-name",
-          value: stored.name,
-          url: `https://calmlens.com/go/asset/${stored.id}`,
-        },
-        ...(review ? [{ key: "reviewer-name", value: API_KEY_REVIEWER_NAME }] : []),
-        ...(review?.categories.length
-          ? [{ key: "reviewer-categories", value: review.categories }]
-          : []),
-        { key: "note", value: review?.note ?? null },
-      ],
-    } as MockEventInput, stored.externalId ?? null);
+    this.pushEvent(
+      {
+        type: `asset.${decision}`,
+        // Like the event catalog: only allowing and limiting are low severity.
+        severity: decision === "allowed" || decision === "limited" ? "low" : "high",
+        title: `asset.${decision}`,
+        assetId: stored.id,
+        // A decision through the API is the API key's; the test hook's is a reviewer's.
+        actor: review ? MOCK_API_KEY_ACTOR : MOCK_REVIEWER_ACTOR,
+        facts: [
+          { key: "asset-type", value: stored.type },
+          {
+            key: "asset-name",
+            value: stored.name,
+            url: `https://calmlens.com/go/asset/${stored.id}`,
+          },
+          ...(review ? [{ key: "reviewer-name", value: API_KEY_REVIEWER_NAME }] : []),
+          ...(review?.categories.length
+            ? [{ key: "reviewer-categories", value: review.categories }]
+            : []),
+          { key: "note", value: review?.note ?? null },
+        ],
+      } as MockEventInput,
+      stored.externalId ?? null,
+    );
     return stored;
   }
 
@@ -2447,23 +2502,14 @@ export class MockCalmLensApi {
     return value;
   }
 
-  /**
-   * A field the API's schema reads with `z.coerce.number().int()`: the text is converted first,
-   * so `1.5` is a number that isn't whole and other text is NaN. With `positive`, it must be at
-   * least 1.
-   */
+  /** A query field the API's schema reads with `z.coerce.number().int()` (see `coercedInteger`). */
   private coercedInteger(
     query: URLSearchParams,
     name: string,
     fallback: number,
-    { positive = false } = {},
+    options: { positive?: boolean } = {},
   ): number {
-    const raw = query.get(name);
-    if (raw === null) return fallback;
-    const value = Number(raw);
-    if (!Number.isInteger(value)) throw invalidField("validation/invalid-type", name, value);
-    if (positive && value < 1) throw invalidField("validation/too-small", name, value);
-    return value;
+    return coercedInteger(query.get(name) ?? undefined, name, options) ?? fallback;
   }
 
   /** The list's `sort`, from `fields`, as the API's `sortQueryField` reads it. */
@@ -2472,7 +2518,14 @@ export class MockCalmLensApi {
       query.get("sort"),
       fields,
       max,
-      () => invalidField("validation/invalid-value", "sort", query.get("sort")) as unknown as Error,
+      (reason, field) =>
+        invalidField(
+          "validation/invalid-value",
+          "sort",
+          query.get("sort"),
+          field,
+          reason,
+        ) as unknown as Error,
     );
   }
 
@@ -2663,19 +2716,25 @@ export class MockCalmLensApi {
   /** `asset.review-requested` for a report's review, with the API key as its actor. */
   private recordReportReviewRequested(asset: Asset, reviewId: string): void {
     const moderation = asset.classification.moderation;
-    this.pushEvent({
-      type: "asset.review-requested",
-      severity: "low",
-      assetId: asset.id,
-      facts: [
-        assetNameFact(asset),
-        { key: "asset-type", value: asset.type },
-        { key: "review-id", value: reviewId },
-        { key: "automated-status", value: moderation.decision },
-        { key: "review-reason", value: "reported" },
-        { key: "uncertain-categories", value: moderation.pendingReview?.uncertainCategories ?? [] },
-      ],
-    } as MockEventInput, asset.externalId ?? null);
+    this.pushEvent(
+      {
+        type: "asset.review-requested",
+        severity: "low",
+        assetId: asset.id,
+        facts: [
+          assetNameFact(asset),
+          { key: "asset-type", value: asset.type },
+          { key: "review-id", value: reviewId },
+          { key: "automated-status", value: moderation.decision },
+          { key: "review-reason", value: "reported" },
+          {
+            key: "uncertain-categories",
+            value: moderation.pendingReview?.uncertainCategories ?? [],
+          },
+        ],
+      } as MockEventInput,
+      asset.externalId ?? null,
+    );
   }
 
   /**
@@ -2691,19 +2750,22 @@ export class MockCalmLensApi {
 
   /** `asset.reported`, like the API (HumanReviewModel.ts `recordReported`). */
   private recordReported(asset: Asset, entry: Extract<HistoryEntry, { type: "reported" }>): void {
-    this.pushEvent({
-      type: "asset.reported",
-      severity: "low",
-      assetId: asset.id,
-      actor: MOCK_API_KEY_ACTOR,
-      facts: [
-        assetNameFact(asset),
-        { key: "asset-type", value: asset.type },
-        { key: "review-id", value: entry.reviewId },
-        { key: "note", value: entry.note },
-        { key: "reporter-id", value: entry.reporterId },
-      ],
-    } as MockEventInput, asset.externalId ?? null);
+    this.pushEvent(
+      {
+        type: "asset.reported",
+        severity: "low",
+        assetId: asset.id,
+        actor: MOCK_API_KEY_ACTOR,
+        facts: [
+          assetNameFact(asset),
+          { key: "asset-type", value: asset.type },
+          { key: "review-id", value: entry.reviewId },
+          { key: "note", value: entry.note },
+          { key: "reporter-id", value: entry.reporterId },
+        ],
+      } as MockEventInput,
+      asset.externalId ?? null,
+    );
   }
 
   private async listAssets(query: URLSearchParams) {
@@ -2966,13 +3028,16 @@ export class MockCalmLensApi {
         throw invalidField("validation/invalid-type", `${field}.type`, text.type);
       if (content && !/\S/.test(text.plainText))
         throw invalidField("validation/invalid-format", "content.plainText", text.plainText);
+      const partNumber = part
+        ? coercedInteger(part.partNumber, "part.partNumber", { positive: true })
+        : undefined;
       return {
         ...(fields as unknown as UploadFields),
         contentType: type,
         bytes: new TextEncoder().encode(text.plainText) as Uint8Array<ArrayBuffer>,
         part: part
           ? {
-              partNumber: typeof part.partNumber === "number" ? part.partNumber : 1,
+              partNumber: partNumber ?? 1,
               isFinal: part.isFinal === true,
               totalSizeInBytes: typeof totalSizeInBytes === "number" ? totalSizeInBytes : undefined,
               sizeInBytes: typeof sizeInBytes === "number" ? sizeInBytes : undefined,
@@ -3738,16 +3803,19 @@ export class MockCalmLensApi {
 
   /** `asset.uploaded`, as the API records it when an upload completes (UploadAssetUtils.ts). */
   private recordUploaded(asset: Asset): void {
-    this.pushEvent({
-      type: "asset.uploaded",
-      severity: "low",
-      assetId: asset.id,
-      facts: [
-        { key: "asset-type", value: asset.type },
-        assetNameFact(asset),
-        { key: "file-format", value: asset.content.format ?? null },
-      ],
-    } as MockEventInput, asset.externalId ?? null);
+    this.pushEvent(
+      {
+        type: "asset.uploaded",
+        severity: "low",
+        assetId: asset.id,
+        facts: [
+          { key: "asset-type", value: asset.type },
+          assetNameFact(asset),
+          { key: "file-format", value: asset.content.format ?? null },
+        ],
+      } as MockEventInput,
+      asset.externalId ?? null,
+    );
   }
 
   /**
@@ -3759,20 +3827,23 @@ export class MockCalmLensApi {
     if (decision.status === "pending") return;
     const event = { assetId: asset.id, actor: AUTOMATED_ACTOR };
     if (decision.status === "failed") {
-      this.pushEvent({
-        ...event,
-        type: "asset.failed",
-        severity: "high",
-        facts: [
-          assetNameFact(asset),
-          { key: "asset-type", value: asset.type },
-          { key: "previous-status", value: "processing" },
-          {
-            key: "failure-reason",
-            value: asset.classification.failureReason ?? "processing-error",
-          },
-        ],
-      } as MockEventInput, asset.externalId ?? null);
+      this.pushEvent(
+        {
+          ...event,
+          type: "asset.failed",
+          severity: "high",
+          facts: [
+            assetNameFact(asset),
+            { key: "asset-type", value: asset.type },
+            { key: "previous-status", value: "processing" },
+            {
+              key: "failure-reason",
+              value: asset.classification.failureReason ?? "processing-error",
+            },
+          ],
+        } as MockEventInput,
+        asset.externalId ?? null,
+      );
       return;
     }
     const flaggedCategories = decision.report()?.flaggedCategories ?? [];
@@ -3786,48 +3857,57 @@ export class MockCalmLensApi {
       source: asset.classification.moderation.automated?.source ?? null,
       categories: [...flaggedCategories],
     } as HistoryEntry);
-    this.pushEvent({
-      ...event,
-      type: "asset.classified",
-      severity: "low",
-      facts: [
-        { key: "flagged-categories", value: flaggedCategories },
-        { key: "moderation-status", value: status },
-        { key: "asset-type", value: asset.type },
-        assetNameFact(asset),
-      ],
-    } as MockEventInput, asset.externalId ?? null);
-    this.pushEvent({
-      ...event,
-      type: `asset.${status}`,
-      // Like the event catalog: only allowing and limiting are low severity.
-      severity: status === "allowed" || status === "limited" ? "low" : "high",
-      facts: [
-        { key: "flagged-categories", value: flaggedCategories },
-        { key: "asset-type", value: asset.type },
-        assetNameFact(asset),
-      ],
-    } as MockEventInput, asset.externalId ?? null);
-    // Like AssetDecisionEvents.ts: the closest match, after the decision.
-    const match = asset.classification.moderation.raw?.hashMatches?.[0];
-    if (match)
-      this.pushEvent({
+    this.pushEvent(
+      {
         ...event,
-        type: "asset.hash-matched",
-        severity: "high",
+        type: "asset.classified",
+        severity: "low",
         facts: [
-          { key: "hash-list-id", value: match.hashListId },
-          {
-            key: "hash-list-name",
-            value: this.hashLists.get(match.hashListId)?.name ?? "",
-            url: `https://calmlens.com/go/hash-list/${encodeURIComponent(match.hashListId)}`,
-          },
-          { key: "distance", value: match.distance },
-          { key: "match-action", value: match.action },
+          { key: "flagged-categories", value: flaggedCategories },
+          { key: "moderation-status", value: status },
           { key: "asset-type", value: asset.type },
           assetNameFact(asset),
         ],
-      } as MockEventInput, asset.externalId ?? null);
+      } as MockEventInput,
+      asset.externalId ?? null,
+    );
+    this.pushEvent(
+      {
+        ...event,
+        type: `asset.${status}`,
+        // Like the event catalog: only allowing and limiting are low severity.
+        severity: status === "allowed" || status === "limited" ? "low" : "high",
+        facts: [
+          { key: "flagged-categories", value: flaggedCategories },
+          { key: "asset-type", value: asset.type },
+          assetNameFact(asset),
+        ],
+      } as MockEventInput,
+      asset.externalId ?? null,
+    );
+    // Like AssetDecisionEvents.ts: the closest match, after the decision.
+    const match = asset.classification.moderation.raw?.hashMatches?.[0];
+    if (match)
+      this.pushEvent(
+        {
+          ...event,
+          type: "asset.hash-matched",
+          severity: "high",
+          facts: [
+            { key: "hash-list-id", value: match.hashListId },
+            {
+              key: "hash-list-name",
+              value: this.hashLists.get(match.hashListId)?.name ?? "",
+              url: `https://calmlens.com/go/hash-list/${encodeURIComponent(match.hashListId)}`,
+            },
+            { key: "distance", value: match.distance },
+            { key: "match-action", value: match.action },
+            { key: "asset-type", value: asset.type },
+            assetNameFact(asset),
+          ],
+        } as MockEventInput,
+        asset.externalId ?? null,
+      );
   }
 
   /**
@@ -3899,22 +3979,27 @@ export class MockCalmLensApi {
     options: { batchId?: string; actor?: TypedEvent["actor"] } = {},
   ): void {
     const { batchId, actor = MOCK_API_KEY_ACTOR } = options;
-    this.pushEvent({
-      type,
-      actor,
-      severity: "low",
-      assetId: asset.id,
-      facts: [
-        {
-          key: "asset-name",
-          value: asset.name,
-          // A deleted asset has no portal page to link to.
-          ...(type === "asset.deleted" ? {} : { url: `https://calmlens.com/go/asset/${asset.id}` }),
-        },
-        { key: "asset-type", value: asset.type },
-        ...(batchId ? [{ key: "batch-id", value: batchId }] : []),
-      ],
-    } as MockEventInput, asset.externalId ?? null);
+    this.pushEvent(
+      {
+        type,
+        actor,
+        severity: "low",
+        assetId: asset.id,
+        facts: [
+          {
+            key: "asset-name",
+            value: asset.name,
+            // A deleted asset has no portal page to link to.
+            ...(type === "asset.deleted"
+              ? {}
+              : { url: `https://calmlens.com/go/asset/${asset.id}` }),
+          },
+          { key: "asset-type", value: asset.type },
+          ...(batchId ? [{ key: "batch-id", value: batchId }] : []),
+        ],
+      } as MockEventInput,
+      asset.externalId ?? null,
+    );
   }
 
   // ---- Upload presets (app clients) --------------------------------------------------------
@@ -4289,6 +4374,14 @@ export class MockCalmLensApi {
         throw invalidField("validation/invalid-type", `${path}.name`, definition.name);
       if (!definition.name.trim())
         throw invalidField("validation/invalid-value", `${path}.name`, definition.name);
+      if (definition.name.trim().length >= SANE_NAME_LIMIT)
+        throw invalidField(
+          "validation/invalid-value",
+          `${path}.name`,
+          definition.name,
+          undefined,
+          "too-long",
+        );
       const existing = this.configuredPresets.get(definition.key);
       if (definition.revision !== undefined && definition.revision !== (existing?.revision ?? 0))
         throw fail(API_ERROR_CODES.UPLOAD_PRESET_REVISION_CONFLICT, {
@@ -4434,9 +4527,12 @@ export class MockCalmLensApi {
   }
 
   private deleteMetadataField(fieldId: string, query: URLSearchParams): MetadataFieldsResource {
+    const revision = coercedInteger(query.get("revision") ?? undefined, "revision", {
+      positive: true,
+    });
     if (!this.metadataFieldList.some(({ id }) => id === fieldId))
       throw fail(API_ERROR_CODES.METADATA_FIELD_NOT_FOUND, { details: { fieldId } });
-    this.checkSettingsRevision(query.get("revision") ?? undefined);
+    this.checkSettingsRevision(revision);
     this.metadataFieldList = this.metadataFieldList.filter(({ id }) => id !== fieldId);
     this.settingsRevision += 1;
     return this.toMetadataFields();

@@ -11,10 +11,11 @@ class ContractMockValidationTest < Minitest::Test
   extend ContractFixtures
 
   fixture('mock-validation').fetch('cases').each_with_index do |item, index|
-    label = "#{item['operation']} #{item['path']} #{item['code']}".downcase.gsub(/[^a-z0-9]+/, '_')
+    label = "#{item['operation']} #{item['path']} #{item['code']} #{item['variant']}".downcase.gsub(/[^a-z0-9]+/, '_')
     define_method("test_mock_validation_#{index + 1}_#{label}") do
       value = item.fetch('value', CalmLens::Testing::MockValidation::ABSENT)
-      message = CalmLens::Testing::MockValidation.message(item['operation'], item['path'], item['code'], value, key: item['key'])
+      message = CalmLens::Testing::MockValidation.message(item['operation'], item['path'], item['code'], value,
+                                                          key: item['key'], variant: item['variant'])
       assert_equal item['message'], message
     end
   end

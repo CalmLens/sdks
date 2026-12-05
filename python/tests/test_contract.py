@@ -1498,10 +1498,11 @@ class MockValidationMessageTests(unittest.TestCase):
 
     def test_messages(self) -> None:
         for case in _fixture("mock-validation.json")["cases"]:
-            with self.subTest(operation=case["operation"], path=case["path"], code=case["code"]):
+            with self.subTest(operation=case["operation"], path=case["path"], code=case["code"],
+                              variant=case.get("variant")):
                 value = case["value"] if "value" in case else testing._ABSENT
                 self.assertEqual(testing._validation_message(case["operation"], case["path"], case["code"], value,
-                                                             case.get("key")), case["message"])
+                                                             case.get("key"), case.get("variant")), case["message"])
 
 
 class SignedTestInputTests(unittest.TestCase):

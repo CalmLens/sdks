@@ -1313,7 +1313,8 @@ func checkErrorKind(t *testing.T, label string, err error, kind string) {
 
 // TestMockValidationMessages checks the mock's validation messages against the API's: each case is
 // a field's issue as the API's schema reports it for a request, with the value sent there (absent
-// for a missing field) and, for an unknown field, its name.
+// for a missing field), the reason for a refusal the API words by reason (variant) and, for an
+// unknown field or a sort field listed twice, its name.
 func TestMockValidationMessages(t *testing.T) {
 	fixture := fixtures.Read[struct {
 		Cases []map[string]any
@@ -1327,9 +1328,10 @@ func TestMockValidationMessages(t *testing.T) {
 			value = absent
 		}
 		key, _ := c["key"].(string)
+		variant, _ := c["variant"].(string)
 		operation, path, code := c["operation"].(string), c["path"].(string), calmlens.ErrorCode(c["code"].(string))
-		if got := mockValidationIssueMessage(operation, path, code, value, key); got != c["message"] {
-			t.Errorf("%s %s %s (%#v): got %q, want %q", operation, path, code, value, got, c["message"])
+		if got := mockValidationIssueMessage(operation, path, code, variant, value, key); got != c["message"] {
+			t.Errorf("%s %s %s %s (%#v): got %q, want %q", operation, path, code, variant, value, got, c["message"])
 		}
 	}
 }

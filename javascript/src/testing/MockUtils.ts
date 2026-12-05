@@ -9,23 +9,24 @@ export type MockSort = Array<{ field: string; direction: "asc" | "desc" }>;
 /**
  * A `sort` query value as the API parses it (`sortQueryField` in shared/Page.ts): comma-separated
  * fields from `fields`, descending when prefixed with `-`, none repeated and at most `max`.
- * Undefined for a list that sends none; `undefined`'s default applies.
+ * Undefined for a list that sends none; `undefined`'s default applies. `fail` is told why: an
+ * unknown field (no reason), a field listed twice (`duplicate`, naming it) or too many fields.
  */
 export const parseSort = (
   value: string | null,
   fields: readonly string[],
   max: number,
-  fail: () => Error,
+  fail: (reason?: "duplicate" | "too-many", field?: string) => Error,
 ): MockSort | undefined => {
   if (value === null) return undefined;
   const sort: MockSort = [];
   for (const part of value.split(",").map((item) => item.trim())) {
     const field = part.startsWith("-") ? part.slice(1) : part;
     if (!/^-?[A-Za-z][A-Za-z0-9.]*$/.test(part) || !fields.includes(field)) throw fail();
-    if (sort.some((rule) => rule.field === field)) throw fail();
+    if (sort.some((rule) => rule.field === field)) throw fail("duplicate", field);
     sort.push({ field, direction: part.startsWith("-") ? "desc" : "asc" });
   }
-  if (sort.length > max) throw fail();
+  if (sort.length > max) throw fail("too-many");
   return sort;
 };
 

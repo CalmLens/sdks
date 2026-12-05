@@ -1238,6 +1238,31 @@ final class MockServerClientTest extends TestCase
             $issue(fn () => $client->assets->uploadPart(['assetId' => $started['id'], 'part' => ['data' => 'a', 'partNumber' => 0]])));
     }
 
+    /** Names, sorts and coerced numbers are refused for the reasons the API words apart. */
+    public function testRefusalsCarryTheApisReasonForEachField(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $issue = fn (callable $call): array => array_values(self::error($call)->details['issues'][0]);
+        self::assertSame(['name', 'Folder name is reserved', ErrorCodes::VALIDATION_INVALID_VALUE], $issue(fn () => $client->folders->create(['name' => ' .. '])));
+        self::assertSame(['name', 'Folder name cannot contain slashes', ErrorCodes::VALIDATION_INVALID_VALUE], $issue(fn () => $client->folders->create(['name' => 'a/b'])));
+        $folder = $client->folders->create(['name' => ' Avatars ']);
+        self::assertSame('Avatars', $folder['name']);
+        self::assertSame(['name', 'Folder name cannot contain slashes', ErrorCodes::VALIDATION_INVALID_VALUE],
+            $issue(fn () => $client->folders->update(['folderId' => $folder['id'], 'name' => 'a/b'])));
+        self::assertSame(['name', 'Too long', ErrorCodes::VALIDATION_INVALID_VALUE],
+            $issue(fn () => $client->hashLists->create(['name' => str_repeat('x', 200), 'action' => 'flag'])));
+        self::assertSame(['name', 'Not long enough', ErrorCodes::VALIDATION_INVALID_VALUE],
+            $issue(fn () => $client->hashLists->create(['name' => '  ', 'action' => 'flag'])));
+        self::assertSame(['sort', '`id` is listed twice', ErrorCodes::VALIDATION_INVALID_VALUE], $issue(fn () => $client->assets->list(['sort' => 'id,-id'])));
+        self::assertSame(['sort', 'Sort by at most 1 field', ErrorCodes::VALIDATION_INVALID_VALUE], $issue(fn () => $client->folders->list(['sort' => 'name,createdAt'])));
+        // A field read with z.coerce.number(): text that isn't a number is NaN, and blank is 0.
+        self::assertSame(['pageSize', 'Invalid input: expected number, received NaN', ErrorCodes::VALIDATION_INVALID_TYPE],
+            $issue(fn () => $client->assets->search(['query' => 'x', 'pageSize' => 'abc'])));
+        self::assertSame(['pageSize', ErrorCodes::VALIDATION_TOO_SMALL], array_values(array_diff_key(
+            self::error(fn () => $client->assets->search(['query' => 'x', 'pageSize' => '']))->details['issues'][0], ['message' => 0])));
+    }
+
     /** The client leaves token lifetimes to the API: the mock refuses one over an hour, naming the longest. */
     public function testABrowserUploadRefusesATokenLastingOverAnHour(): void
     {

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'js_number'
 require_relative 'validation_messages'
 
 module CalmLens
@@ -10,6 +11,8 @@ module CalmLens
     module MockValidation
       # The value at a missing field, which zod reports as `undefined`.
       ABSENT = Object.new.freeze
+      # The fields read with `z.coerce.number()`, as `<operation> <path>`.
+      COERCED = Set.new(MOCK_VALIDATION_COERCED).freeze
 
       # The SDK operation each API route answers, by method and path (`*` for an ID), under the name
       # the message table gives its request.
@@ -69,12 +72,17 @@ module CalmLens
 
       # The issue message the API gives for `code` at `path` (`.`-separated, array items by index)
       # in a request `operation` sends (a JavaScript method path such as `assets.decide`): `value` is
-      # what was sent there (ABSENT for a missing field) and `key` an unknown field's name.
-      # "Invalid input" when the table has no message for it.
-      def message(operation, path, code, value = ABSENT, key: nil)
+      # what was sent there (ABSENT for a missing field), `key` an unknown field's name (or the field
+      # a sort lists twice) and `variant` the reason for a refusal that has one, such as `too-long`.
+      # A field the API reads with `z.coerce.number()` has its value read as JavaScript's Number
+      # does. "Invalid input" when the table has no message for it.
+      def message(operation, path, code, value = ABSENT, key: nil, variant: nil)
         pattern = path.split('.').map { |segment| segment.match?(/\A\d+\z/) ? '*' : segment }.join('.')
-        index = MOCK_VALIDATION_MESSAGE_INDEX["#{operation} #{pattern} #{code}"]
+        base = "#{operation} #{pattern} #{code}"
+        index = (variant && MOCK_VALIDATION_MESSAGE_INDEX["#{base} #{variant}"]) || MOCK_VALIDATION_MESSAGE_INDEX[base]
         return 'Invalid input' unless index
+
+        value = MockJsNumber.read(value) if coerced?(operation, path)
 
         MOCK_VALIDATION_MESSAGES[index].gsub('{received}', received_type(value))
                                        .gsub('{number}', fractional?(value) ? 'int' : 'number')
@@ -83,8 +91,8 @@ module CalmLens
 
       # The API's refusal for one issue: `validation/invalid-request` (400) with its message, which
       # leads with the path unless the issue is about the whole request.
-      def failure(operation, path, code, value = ABSENT, key: nil)
-        issue = message(operation, path, code, value, key: key)
+      def failure(operation, path, code, value = ABSENT, key: nil, variant: nil)
+        issue = message(operation, path, code, value, key: key, variant: variant)
         Failure.new(ErrorCodes::VALIDATION_INVALID_REQUEST, path.empty? ? issue : "#{path}: #{issue}",
                     details: { 'issues' => [{ 'path' => path, 'message' => issue, 'code' => code }] }, status: 400)
       end
@@ -105,6 +113,12 @@ module CalmLens
 
       # Whether a value is a finite number that isn't whole, which zod expects as an `int`.
       def fractional?(value) = value.is_a?(Float) && value.finite? && !(value % 1).zero?
+
+      # Whether the API reads the field at `path` of `operation`'s request with `z.coerce.number()`.
+      def coerced?(operation, path)
+        pattern = path.split('.').map { |segment| segment.match?(/\A\d+\z/) ? '*' : segment }.join('.')
+        COERCED.include?("#{operation} #{pattern}")
+      end
 
       # The value at `key` of a Hash, or ABSENT when it has no such key (or isn't a Hash).
       def at(object, key) = object.is_a?(Hash) && object.key?(key) ? object[key] : ABSENT
