@@ -8,7 +8,6 @@ use CalmLens\Internal\CallDeadline;
 use CalmLens\Internal\Session;
 use CalmLens\Internal\UploadBody;
 use CalmLens\Internal\UploadForm;
-use CalmLens\Internal\UploadMimeTypes;
 use CalmLens\Internal\Values;
 use CalmLens\Model\Asset;
 use CalmLens\Model\AssetBatch;
@@ -70,22 +69,7 @@ final class Assets extends Resource
     public const BATCH_OPERATIONS = [self::BATCH_DELETE, self::BATCH_REMOVE_CONTENT];
     /** The most assets one `batch` request takes. */
     public const MAX_BATCH_ASSETS = 500;
-    /** The largest image, audio or video, and other file one request uploads, in bytes. */
-    public const MAX_DIRECT_IMAGE_BYTES = 10 * 1024 * 1024;
-    public const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
-    public const MAX_FILE_BYTES = 5000 * 1024 * 1024;
-    /**
-     * The largest PDF and other document (Word, spreadsheet, presentation, OpenDocument or RTF)
-     * uploaded, in bytes, however it is sent.
-     */
-    public const MAX_PDF_BYTES = 2000 * 1024 * 1024;
-    public const MAX_OTHER_DOCUMENT_BYTES = 50 * 1024 * 1024;
-    /**
-     * The largest audio or video uploaded in parts, in bytes. The API holds free uploads, made
-     * before billing is set up, to `MAX_MEDIA_BYTES` itself.
-     */
-    public const MAX_LONG_MEDIA_BYTES = 2 * 1024 * 1024 * 1024;
-    /** The largest image uploaded in parts, in bytes. */
+    /** The largest image the API takes in parts, in bytes. */
     public const MAX_MULTIPART_IMAGE_BYTES = 20 * 1024 * 1024;
     /**
      * The longest `idempotencyKey` of an upload sent in parts, or of lenses `ensureLenses` sends in
@@ -201,11 +185,8 @@ final class Assets extends Resource
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $query = array_intersect_key($api, ['waitFor' => true, 'waitTimeout' => true]);
-        if (isset($query['waitFor']) && $query['waitFor'] !== 'decision') {
-            Values::invalid("waitFor must be 'decision'");
-        }
-        if (isset($query['waitTimeout']) && (!is_int($query['waitTimeout']) || $query['waitTimeout'] < 1 || $query['waitTimeout'] > self::DECISION_WAIT_MAX)) {
-            Values::invalid('waitTimeout must be a whole number of seconds from 1 to ' . self::DECISION_WAIT_MAX);
+        if (isset($query['waitTimeout']) && (!is_int($query['waitTimeout']) || $query['waitTimeout'] < 1)) {
+            Values::invalid('waitTimeout must be a whole number of seconds, at least 1');
         }
         $hold = isset($query['waitFor']) ? $query['waitTimeout'] ?? self::DECISION_WAIT_MAX : null;
         return $this->model(Asset::class, $this->session->request('GET', $this->path($api, 'assets', 'assetId'), $query, options: $request,
@@ -355,20 +336,20 @@ final class Assets extends Resource
         return $this->model(AssetBatch::class, $this->session->request('POST', $this->session->project('assets/batch'), body: $body, options: $request));
     }
 
-    /** Refuses a batch the API would reject for its size, an ID or the operation (`sdk/invalid-argument`). */
+    /**
+     * Refuses `assetIds` that isn't a list of strings (`sdk/invalid-argument`); the API judges its
+     * size, the IDs and the operation.
+     */
     private static function validateBatch(array $options): void
     {
         $ids = $options['assetIds'] ?? null;
-        if (!is_array($ids) || !array_is_list($ids) || count($ids) < 1 || count($ids) > self::MAX_BATCH_ASSETS) {
-            Values::invalid('assetIds must list 1 to ' . self::MAX_BATCH_ASSETS . ' asset IDs');
+        if (!is_array($ids) || !array_is_list($ids)) {
+            Values::invalid('assetIds must be a list of asset IDs');
         }
         foreach ($ids as $id) {
-            if (!is_string($id) || $id === '') {
-                Values::invalid('Every asset ID must be a non-empty string');
+            if (!is_string($id)) {
+                Values::invalid('Every asset ID must be a string');
             }
-        }
-        if (!in_array($options['operation'] ?? null, self::BATCH_OPERATIONS, true)) {
-            Values::invalid('operation must be one of ' . implode(', ', self::BATCH_OPERATIONS));
         }
     }
 
@@ -418,9 +399,6 @@ final class Assets extends Resource
      */
     private function classifyAs(array $params, array $requestOptions, string $operation): Asset
     {
-        if (isset($params['content']['plainText']) && (!is_string($params['content']['plainText']) || trim($params['content']['plainText']) === '')) {
-            Values::invalid('Text must not be blank', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
-        }
         return Asset::constructFrom($this->submit($params, $requestOptions, true, $operation))->withLastResponse($this->session->lastResponse);
     }
 
@@ -440,9 +418,9 @@ final class Assets extends Resource
     {
         [$api, $request] = $this->split($params, $wait ? 'classify' : 'create', $requestOptions);
         $this->session->operation = $operation;
-        if (!is_string($api['name'] ?? null) || $api['name'] === ''
-            || count(array_intersect(['content', 'part', 'url'], array_keys($api))) !== 1 || array_key_exists('isFinal', $api)) {
-            Values::invalid('Supply a name and exactly one of content, part or url', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
+        // isFinal belongs in a part: the request has nowhere to carry it otherwise.
+        if (count(array_intersect(['content', 'part', 'url'], array_keys($api))) !== 1 || array_key_exists('isFinal', $api)) {
+            Values::invalid('Supply exactly one of content, part or url', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
         }
         if (array_key_exists('url', $api)) {
             return self::asset($this->session->request('POST', $this->session->project('assets'), query: ['wait' => $wait], body: $api, idempotent: true, options: $request));
@@ -457,44 +435,31 @@ final class Assets extends Resource
             $content['type'] = 'text/plain';
         }
         $mime = $content['type'] ?? null;
-        if ($mime === null) {
-            Values::invalid('The content type is missing: give its MIME type, such as image/png, as type',
+        // The upload's Content-Type needs a type; which types it takes is the API's to judge.
+        if ($mime === null || (is_string($mime) && trim($mime) === '')) {
+            Values::invalid('The upload has no type: give its MIME type, such as image/png, as type',
                 ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, ['source' => 'calmlens']);
         }
         if (!is_string($mime) || preg_match('/[\r\n]/', $mime)) {
             Values::invalid('Invalid content type', ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, ['source' => 'calmlens']);
         }
-        $baseMime = strtolower(trim(explode(';', $mime)[0]));
-        Values::checkUploadMimeType($mime);
-        if ($multipart && ($content['partNumber'] ?? 1) !== 1) {
-            Values::invalid('Use uploadPart for subsequent parts', ErrorCodes::UPLOAD_USE_UPLOAD_PART);
+        if ($multipart && array_key_exists('partNumber', $content) && !is_int($content['partNumber'])) {
+            Values::invalid('partNumber must be an integer', ErrorCodes::UPLOAD_PART_INVALID_NUMBER);
         }
-        $direct = !$multipart && !$this->session->deferUploadChecks;
-        $image = str_starts_with($baseMime, 'image/');
-        if ($direct && !$image && is_int($content['sizeInBytes'] ?? null)) {
-            // A declared size over any limit is refused before the stream is read or measured. Its
-            // own limit, and images, are checked below, once it is known whether it goes in parts.
-            self::checkSize($baseMime, $content['sizeInBytes'], true);
-        }
-        $body = UploadBody::from($content, $multipart, !$this->session->deferUploadChecks);
+        $body = UploadBody::from($content, $multipart);
         // Content the client can read again is sent in parts when it is larger than one part.
         $split = !$multipart && !array_key_exists('plainText', $content) && $body->isSeekable()
             && $body->getSize() !== null && $body->getSize() > $this->session->partSizeBytes;
         if ($split && strlen((string) ($request['idempotencyKey'] ?? '')) > self::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH) {
             Values::invalid('idempotencyKey can be at most ' . self::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH . ' characters for an upload sent in parts');
         }
-        if ($direct && $split && $image) {
-            if ($body->getSize() > self::MAX_MULTIPART_IMAGE_BYTES) {
-                self::tooLarge('Multipart image uploads cannot exceed 20 MiB', self::MAX_MULTIPART_IMAGE_BYTES);
-            }
-        } elseif ($direct) {
-            self::checkSize($baseMime, $body->getSize(), $split);
-        }
         // The asset's fields travel in the body, never the URL, which proxies and servers log.
         $fields = array_filter(array_intersect_key($api, array_flip(UploadForm::FIELDS)), fn ($value) => $value !== null);
         $total = $multipart ? ($api['totalSizeInBytes'] ?? null) : null;
+        if ($total !== null && !is_int($total)) {
+            Values::invalid('totalSizeInBytes must be an integer', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
+        }
         if (array_key_exists('plainText', $content)) {
-            $this->checkFirstPart($multipart, $baseMime, $total, $body->getSize());
             return self::asset($this->session->request('POST', $this->session->project('assets'), query: ['wait' => $wait],
                 body: $fields + self::textBody($api, $content, $multipart), idempotent: true, options: $request));
         }
@@ -502,9 +467,9 @@ final class Assets extends Resource
         if ($split) {
             return $this->submitInParts($fields, $query, $mime, $body, $request);
         }
-        $this->checkFirstPart($multipart, $baseMime, $total, $body->getSize());
         if ($multipart) {
-            $query += ['partNumber' => 1, 'isFinal' => $content['isFinal'] ?? false, 'totalSizeInBytes' => $total];
+            // The API judges the part number: a later part goes to uploadPart.
+            $query += ['partNumber' => $content['partNumber'] ?? 1, 'isFinal' => $content['isFinal'] ?? false, 'totalSizeInBytes' => $total];
         }
         return $this->sendForm($fields, $query, $mime, $body, $multipart, $request);
     }
@@ -542,25 +507,6 @@ final class Assets extends Resource
             headers: ['Content-Type' => $type, 'X-CalmLens-Upload' => 'part', 'Idempotency-Replay-Only' => 'true'],
             idempotent: true, options: $request, upload: true);
         return $found === null ? null : self::asset($found);
-    }
-
-    /** Refuses a first part's declared total the API would refuse, before anything is sent. */
-    private function checkFirstPart(bool $multipart, string $baseMime, mixed $total, ?int $size): void
-    {
-        if ($multipart) {
-            if ($total !== null && (!is_int($total) || $total <= 0
-                || (!$this->session->deferUploadChecks && $total < $size))) {
-                Values::invalid('Invalid totalSizeInBytes', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
-            }
-            if (str_starts_with($baseMime, 'image/') && !$this->session->deferUploadChecks) {
-                if (($total ?? $size) > self::MAX_MULTIPART_IMAGE_BYTES) {
-                    self::tooLarge('Multipart image uploads cannot exceed 20 MiB', self::MAX_MULTIPART_IMAGE_BYTES);
-                }
-            } elseif (!$this->session->deferUploadChecks) {
-                // A declared whole-file size over the limit for parts can never finish.
-                self::checkSize($baseMime, $total, true);
-            }
-        }
     }
 
     /**
@@ -653,10 +599,10 @@ final class Assets extends Resource
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $path = $this->path($api, 'assets', 'assetId');
         $part = $api['part'] ?? null;
-        if (!is_array($part) || !is_int($part['partNumber'] ?? null) || $part['partNumber'] < 1) {
-            Values::invalid('partNumber must be positive', ErrorCodes::UPLOAD_PART_INVALID_NUMBER);
+        if (!is_array($part) || !is_int($part['partNumber'] ?? null)) {
+            Values::invalid('partNumber must be an integer', ErrorCodes::UPLOAD_PART_INVALID_NUMBER);
         }
-        $body = UploadBody::from($part, true, !$this->session->deferUploadChecks);
+        $body = UploadBody::from($part, true);
         $query = ['partNumber' => $part['partNumber'], 'isFinal' => $part['isFinal'] ?? false, 'sizeInBytes' => $body->getSize()];
         if (array_key_exists('wait', $api)) {
             if (!is_bool($api['wait'])) {
@@ -747,36 +693,6 @@ final class Assets extends Resource
         $waited = round(($this->session->clock)() - $started, 3);
         throw CalmLensException::create('sdk/timeout', "Asset {$options['assetId']} had no moderation decision after {$waited}s",
             details: ['assetId' => $options['assetId'], 'classificationStatus' => $classification['status'] ?? null, 'moderationDecision' => $status]);
-    }
-
-    /**
-     * Refuses content whose known size is over the API's limit for its type, before any of it is
-     * sent. In one request, images can be up to 10 MiB (larger ones are uploaded in parts), audio
-     * and video up to 50 MiB and other files up to 5,000 MiB. Sent in parts (`$inParts`), audio and
-     * video can be up to 2 GiB. However it is sent, a PDF can be up to 2,000 MiB and another document
-     * up to 50 MiB. `$mime` is normalized. Images in parts are checked apart.
-     */
-    private static function checkSize(string $mime, ?int $size, bool $inParts): void
-    {
-        [$limit, $message] = match (true) {
-            $mime === 'application/pdf' => [self::MAX_PDF_BYTES, 'PDFs can be at most 2,000 MiB'],
-            in_array($mime, UploadMimeTypes::DOCUMENTS, true) => [self::MAX_OTHER_DOCUMENT_BYTES, 'Documents other than PDFs can be at most 50 MiB'],
-            str_starts_with($mime, 'image/') => [self::MAX_DIRECT_IMAGE_BYTES, 'Images uploaded in one request can be at most 10 MiB; upload larger images in parts'],
-            str_starts_with($mime, 'audio/'), str_starts_with($mime, 'video/') => [
-                $inParts ? self::MAX_LONG_MEDIA_BYTES : self::MAX_MEDIA_BYTES,
-                'Audio and video files can be at most 50 MiB in one request, or 2 GiB in parts',
-            ],
-            default => [self::MAX_FILE_BYTES, 'Files can be at most 5,000 MiB'],
-        };
-        if ($size !== null && $size > $limit) {
-            self::tooLarge($message, $limit);
-        }
-    }
-
-    /** Fails with `upload/too-large`, naming the plan's `limitBytes` as the API does. */
-    private static function tooLarge(string $message, int $limit): never
-    {
-        Values::invalid($message, ErrorCodes::UPLOAD_TOO_LARGE, ['limitBytes' => $limit, 'source' => 'plan']);
     }
 
     /** An upload's response must be an asset with its statuses. */

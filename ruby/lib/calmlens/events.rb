@@ -30,10 +30,6 @@ module CalmLens
     # @return [EventPage] `next_cursor` is never nil.
     def list(**options)
       call(options, __method__) do |api, request|
-        if api.key?('since') && !(api['since'].is_a?(Integer) && !api['since'].negative?)
-          raise Internal.invalid('since must be a whole number of milliseconds, 0 or more')
-        end
-
         response = request('GET', project('events'), query: feed_query(api), request_options: request)
         unless response.is_a?(Hash) && response['nextCursor'].is_a?(String)
           raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE, 'Events page has no next cursor')

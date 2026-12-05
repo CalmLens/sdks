@@ -1,9 +1,6 @@
 import type { AssetInfo } from "../contract/AssetInfo.js";
 import { signAssetGrant } from "../contract/AssetUrlSigning.js";
-import type {
-  ASSET_RESOURCE_PATHS as SHARED_ASSET_RESOURCE_PATHS,
-  UNSELECTABLE_ASSET_RESOURCES as SHARED_UNSELECTABLE,
-} from "../contract/CdnUtils.js";
+import type { ASSET_RESOURCE_PATHS as SHARED_ASSET_RESOURCE_PATHS } from "../contract/CdnUtils.js";
 import { CalmLensError, invalidArgument, SDK_ERROR_CODES } from "./CalmLensError";
 import { toHttpError } from "./CalmLensTransport";
 import type {
@@ -36,19 +33,8 @@ const EXTERNAL_ID_SEGMENT_PREFIX = "ext:";
 /** Every CDN resource beneath an asset URL, as `getAssetUrl` and `signAssetUrl` accept them. */
 export const CDN_RESOURCES = Object.keys(ASSET_RESOURCE_PATHS) as CdnResource[];
 
-const UNSELECTABLE: ReadonlySet<string> = new Set<(typeof SHARED_UNSELECTABLE)[number]>([
-  "original",
-  "hls",
-  "embed",
-  "placeholder",
-  "info",
-]);
-
 /** A signed URL's lifetime when `expiresIn` is omitted: 15 minutes. */
 export const DEFAULT_SIGNED_URL_EXPIRES_IN = 60 * 15;
-
-/** The longest signed URL lifetime the CDN accepts: 24 hours. */
-export const MAX_SIGNED_URL_EXPIRES_IN = 60 * 60 * 24;
 
 /**
  * The asset segment of a CDN URL: the asset ID, or `ext:` and the URL-encoded external ID. Exactly
@@ -73,7 +59,11 @@ export const getAssetSegment = (options: { assetId?: unknown; externalId?: unkno
 export const toUrlViewerClaims = (claims: unknown): ViewerClaims | undefined => {
   if (claims === undefined) return undefined;
   const parsed = parseViewerClaims(claims);
-  if (!parsed) throw invalidArgument("Invalid viewerClaims");
+  if (!parsed) {
+    throw invalidArgument(
+      "viewerClaims must be an object with an optional region string and boolean ageConfirmed",
+    );
+  }
   const { region, ageConfirmed } = parsed;
   if (!region && ageConfirmed !== true) return undefined;
   return { ...(region ? { region } : {}), ...(ageConfirmed === true ? { ageConfirmed } : {}) };
@@ -91,19 +81,17 @@ export const viewerClaimsQuery = (claims: unknown): string => {
  */
 export const appendAssetLocation = (assetUrl: string, location: CdnAssetLocation): string => {
   const { resource = "rendered", lens, transform, viewerClaims } = location;
-  if (typeof resource !== "string" || !Object.hasOwn(ASSET_RESOURCE_PATHS, resource)) {
-    throw invalidArgument(`resource must be one of ${CDN_RESOURCES.join(", ")}`);
-  }
-  if (UNSELECTABLE.has(resource) && (lens !== undefined || transform !== undefined)) {
-    throw invalidArgument(`The ${resource} resource takes no lens or transform`);
-  }
+  // A resource this SDK doesn't know is sent as its own path segment: the CDN decides.
+  const resourcePath = Object.hasOwn(ASSET_RESOURCE_PATHS, resource)
+    ? ASSET_RESOURCE_PATHS[resource as CdnResource]
+    : encodePathSegment(resource, "resource");
   const selector = transformSelector(transform);
   const parts = [
     ...(lens !== undefined ? [`@${encodePathSegment(lens, "Lens")}`] : []),
     // Structured options are already path-safe: unreserved characters, escapes, `=`, `,`, `.`.
     ...(selector ? [typeof transform === "string" ? encodeURI(selector) : selector] : []),
   ];
-  const path = `${assetUrl}/${ASSET_RESOURCE_PATHS[resource]}`;
+  const path = `${assetUrl}/${resourcePath}`;
   return `${parts.length ? `${path}/${parts.join(",")}` : path}${viewerClaimsQuery(viewerClaims)}`;
 };
 
@@ -137,14 +125,11 @@ export const signAssetUrlWithApiKey = async (
 ): Promise<SignedAssetUrl> => {
   if (!options || typeof options !== "object") throw invalidArgument("Options are required");
   const { assetId, externalId, expiresIn = DEFAULT_SIGNED_URL_EXPIRES_IN, ...location } = options;
-  if (!Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > MAX_SIGNED_URL_EXPIRES_IN) {
-    throw invalidArgument(
-      `expiresIn must be a whole number from 1 to ${MAX_SIGNED_URL_EXPIRES_IN}`,
-    );
+  if (!Number.isInteger(expiresIn) || expiresIn < 1) {
+    throw invalidArgument("expiresIn must be a whole number of seconds, at least 1");
   }
   getAssetSegment({ assetId, externalId });
   const project = encodePathSegment(projectId, "Project ID");
-  // Checked before signing: a location the CDN refuses is refused here.
   const resourcePath = appendAssetLocation("", location);
   // The grant lasts to the second, rounded up, as the CDN reads it.
   const expiresAt = Math.ceil((now + expiresIn * 1000) / 1000) * 1000;

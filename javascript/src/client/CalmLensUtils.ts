@@ -3,7 +3,6 @@ import { CalmLensError, invalidArgument, invalidConfig, SDK_ERROR_CODES } from "
 import { TRANSFORM_OPTIONS_SCHEMA } from "./CalmLensTransformSchema";
 import type {
   Asset,
-  BatchAssetsOptions,
   CalmLensAppClientOptions,
   CalmLensServerClientOptions,
   CdnTransform,
@@ -214,8 +213,7 @@ export const toTextAssetOptions = ({
   name,
   ...options
 }: ClassifyTextOptions): SubmitAssetOptions => {
-  if (typeof text !== "string" || !text.trim())
-    throw invalidArgument("Text to classify must be a non-empty string");
+  if (typeof text !== "string") throw invalidArgument("text must be a string");
   // Without a name, the asset is named after its external ID, else `text`.
   const { externalId } = options as { externalId?: unknown };
   const defaultName = typeof externalId === "string" && externalId ? externalId : "text";
@@ -337,7 +335,8 @@ const hasRuleType = (type: string | undefined, value: unknown): boolean => {
 /**
  * Checks transform options against the image transform schema, as the CDN does, and returns the
  * dotted keys it doesn't know and those whose values it refuses (or that are required and missing).
- * `null` options are left out of a selector, so they are not checked.
+ * `null` options are left out of a selector, so they are not checked. Used by the mock CDN: the
+ * real client leaves transform options to the CDN.
  */
 export const checkTransformOptions = (
   options: Record<string, unknown>,
@@ -433,24 +432,6 @@ export const parseTransformSelector = (
   return { lens, options };
 };
 
-/** Throws `sdk/invalid-argument` naming each transform option the CDN would refuse. */
-const assertTransformOptions = (options: Record<string, unknown>) => {
-  const { unknownKeys, invalidKeys } = checkTransformOptions(options);
-  if (!unknownKeys.length && !invalidKeys.length) return;
-  const problems = [
-    ...(unknownKeys.length
-      ? [`unknown option${unknownKeys.length > 1 ? "s" : ""} ${unknownKeys.join(", ")}`]
-      : []),
-    ...(invalidKeys.length
-      ? [`invalid value${invalidKeys.length > 1 ? "s" : ""} for ${invalidKeys.join(", ")}`]
-      : []),
-  ];
-  throw invalidArgument(
-    `Transform options are invalid: ${problems.join("; ")}. Pass the options themselves, such as { width: 640, format: "webp" }.`,
-    { unknownKeys, invalidKeys },
-  );
-};
-
 /**
  * Serializes structured transform options as a CDN selector, such as `fit=cover,width=640`. Option
  * keys are sorted so equal transforms share a URL, nested keys are dotted (`border.color`),
@@ -458,7 +439,6 @@ const assertTransformOptions = (options: Record<string, unknown>) => {
  */
 export const serializeTransform = (transform: ImageTransformOptions): string => {
   if (!isPlainObject(transform)) throw invalidArgument("Transform options must be an object");
-  assertTransformOptions(transform);
   const pairs: string[] = [];
   for (const key of Object.keys(transform).sort()) {
     if (!TRANSFORM_OPTION_NAME.test(key)) {
@@ -483,24 +463,6 @@ export const transformSelector = (transform: CdnTransform | undefined): string |
 };
 
 export const DEFAULT_CDN_BASE_URL = `https://cdn.${DOMAIN}/v1`;
-
-/** The most assets one `assets.batch` request takes. */
-export const ASSET_BATCH_MAX_ASSETS = 500;
-/** The operations `assets.batch` runs. */
-export const ASSET_BATCH_OPERATIONS = ["delete", "remove-content"] as const;
-
-/** Refuses a batch the API would reject for its size, an ID or the operation. */
-export const validateBatchAssetsOptions = ({ assetIds, operation }: BatchAssetsOptions) => {
-  if (!Array.isArray(assetIds) || assetIds.length < 1 || assetIds.length > ASSET_BATCH_MAX_ASSETS) {
-    throw invalidArgument(`assetIds must list 1 to ${ASSET_BATCH_MAX_ASSETS} asset IDs`);
-  }
-  if (assetIds.some((assetId) => typeof assetId !== "string" || !assetId)) {
-    throw invalidArgument("Every asset ID must be a non-empty string");
-  }
-  if (!(ASSET_BATCH_OPERATIONS as readonly unknown[]).includes(operation)) {
-    throw invalidArgument(`operation must be one of ${ASSET_BATCH_OPERATIONS.join(", ")}`);
-  }
-};
 
 /**
  * Serialises a query object the way the API reads it: plain values as text, lists of IDs and enum

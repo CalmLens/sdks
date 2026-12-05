@@ -1047,7 +1047,9 @@ pub struct Content {
     pub mime_type: String,
     /// The bytes.
     pub payload: Payload,
-    /// Optional declared byte length. Uploads reject a value that differs from the payload size.
+    /// Optional declared byte length. The API refuses a value that differs from the bytes it
+    /// receives; for a sized reader or stream, which is sent at the size it was given, it must
+    /// match that size.
     pub size_in_bytes: Option<u64>,
     /// The multipart part number, starting at 1. Only for parts.
     pub part_number: Option<u32>,
@@ -1171,18 +1173,6 @@ impl<'de> Deserialize<'de> for Content {
                 ))
             }
         };
-        if let (Some(size), Payload::Text(_) | Payload::Bytes(_)) = (wire.size_in_bytes, &payload) {
-            let length = match &payload {
-                Payload::Text(text) => text.len(),
-                Payload::Bytes(bytes) => bytes.len(),
-                _ => 0,
-            };
-            if size != length as u64 {
-                return Err(D::Error::custom(
-                    "sizeInBytes must match the payload byte length",
-                ));
-            }
-        }
         Ok(Self {
             mime_type: wire.mime_type,
             payload,
@@ -4959,7 +4949,7 @@ string_enum! {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EventResource {
@@ -4968,8 +4958,27 @@ pub struct EventResource {
     pub kind: EventResourceKind,
     /// The resource's ID: an asset ID, a membership ID or an API key ID.
     pub id: String,
+    /// For an asset: the asset's `externalId` when the event was recorded, if any.
+    #[serde(default)]
+    pub external_id: Option<String>,
     /// Increases with each event about the resource.
     pub sequence: u64,
+}
+impl serde::Serialize for EventResource {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let include_external_id =
+            self.kind == EventResourceKind::Asset || self.external_id.is_some();
+        let len = if include_external_id { 4 } else { 3 };
+        let mut state = serializer.serialize_struct("EventResource", len)?;
+        state.serialize_field("kind", &self.kind)?;
+        state.serialize_field("id", &self.id)?;
+        if include_external_id {
+            state.serialize_field("externalId", &self.external_id)?;
+        }
+        state.serialize_field("sequence", &self.sequence)?;
+        state.end()
+    }
 }
 impl EventResource {
     /// A resource of `kind` with `id` and `sequence`.
@@ -4977,6 +4986,7 @@ impl EventResource {
         Self {
             kind: kind.into(),
             id: id.into(),
+            external_id: None,
             sequence,
         }
     }
@@ -5677,11 +5687,12 @@ impl CdnTransform {
     pub fn is_empty(&self) -> bool {
         matches!(self, Self::Selector(value) if value.is_empty())
     }
-    /// The selector string the API and CDN accept. Fails with `sdk/invalid-argument` for a
-    /// selector containing `/`, `..`, `?` or `#` or starting with `@`, for no options, and for
-    /// structured options the CDN would refuse: options it doesn't know (such as keys in
-    /// `extra`) or values it refuses, such as a `width` of 0. The error's details list them as
-    /// `unknownKeys` and `invalidKeys`.
+    /// The selector string sent to the API and CDN. Fails with `sdk/invalid-argument` for a
+    /// selector containing `/`, `..`, `?` or `#` or starting with `@`, for no options, for an
+    /// option name (such as a key in `extra`) that is not a lower-case letter followed by letters
+    /// and digits, and for an
+    /// array value. Which options and values are valid is the CDN's to decide: it refuses others
+    /// with `transform-options/invalid`.
     pub fn selector(&self) -> crate::Result<String> {
         let options = match self {
             Self::Selector(value) => {
@@ -5700,8 +5711,6 @@ impl CdnTransform {
         let mut pairs = Vec::new();
         let value = serde_json::to_value(options.as_ref())
             .map_err(|cause| transform_error(&cause.to_string()))?;
-        // Like the CDN: options in `extra` it doesn't know, and values out of range, are refused.
-        crate::contract_checks::assert_transform_options(&value)?;
         match value {
             Value::Object(options) => append_transform_options(&mut pairs, None, &options)?,
             _ => return Err(transform_error("Transform options must be an object")),

@@ -4,17 +4,7 @@ import {
   getAssetPayloadByteLength,
   validateAssetPayload,
 } from "../contract/AssetPayload.js";
-import { MAX_LONG_MEDIA_UPLOAD_BYTES, MAX_MEDIA_UPLOAD_BYTES } from "../contract/Media.js";
-import {
-  DOMAIN,
-  getRejectedUploadMimeTypeError,
-  MAX_DIRECT_IMAGE_UPLOAD_BYTES,
-  MAX_IMAGE_UPLOAD_BYTES,
-  MAX_NON_IMAGE_UPLOAD_BYTES,
-  MAX_OTHER_DOCUMENT_UPLOAD_BYTES,
-  MAX_PDF_UPLOAD_BYTES,
-  normalizeUploadMimeType,
-} from "../contract/SharedConstants.js";
+import { DOMAIN } from "../contract/SharedConstants.js";
 import {
   assertValidIdempotencyKey,
   CalmLensError,
@@ -38,8 +28,7 @@ import type {
   UploadedAsset,
   UploadPresetSubmitAssetOptions,
 } from "./CalmLensTypes";
-import { UPLOAD_MIME_DOCUMENTS } from "./CalmLensUploadMimeTypes";
-import { isAcceptedUploadMimeType, randomUuid, stringifyQuery } from "./CalmLensUtils";
+import { randomUuid, stringifyQuery } from "./CalmLensUtils";
 
 // Requests, uploads and response checks that `CalmLensServerClient` and `CalmLensAppClient`
 // share. Each client keeps one `CalmLensConnection` privately, so credentials stay hidden.
@@ -62,8 +51,11 @@ export interface MockHooks {
   now: () => number;
   /** When an upload token is signed, in epoch milliseconds, and its nonce. */
   uploadTokenTime: () => { now: number; nonce: string };
-  /** Leaves multipart size checks to the API, so the in-memory API answers them in its order. */
-  deferUploadChecks: boolean;
+  /**
+   * No longer read: the client leaves every upload rule to the API. Remove once the mock client
+   * stops setting it.
+   */
+  deferUploadChecks?: boolean;
   /** The CDN base URL when the options set none. */
   defaultCdnBaseUrl: string;
 }
@@ -228,80 +220,34 @@ const setOptionalQueryValue = (params: URLSearchParams, key: string, value: unkn
   if (value !== undefined && value !== null) params.set(key, String(value));
 };
 
-/** Refuses a type the API won't accept, or a missing one, with `upload/unsupported-type`. */
-const assertValidUploadMimeType = (mimeType: unknown) => {
-  if (typeof mimeType !== "string" || !isAcceptedUploadMimeType(mimeType)) {
+/**
+ * Refuses an upload without a MIME type, with `upload/unsupported-type`: the request needs one to
+ * name its content. Which types are accepted is the API's to decide.
+ */
+const assertUploadMimeType = (mimeType: unknown) => {
+  if (typeof mimeType !== "string" || !mimeType.trim()) {
     throw new CalmLensError(API_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE, {
       message:
-        typeof mimeType === "string" && mimeType
-          ? getRejectedUploadMimeTypeError(mimeType)
-          : "The upload has no type: pass a MIME type such as image/png, application/pdf or text/plain",
+        "The upload has no type: pass a MIME type such as image/png, application/pdf or text/plain",
       details: { mimeType, source: "calmlens" },
     });
   }
 };
 
-const isImageMimeType = (mimeType: string) => mimeType.toLowerCase().startsWith("image/");
-
 export const invalidPayload = (message: string) =>
   new CalmLensError(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, { message });
 
-export const assertDeclaredPayloadSize = (
-  payload: AssetBinaryPayloadInput & { sizeInBytes?: number },
-  declared = payload.sizeInBytes,
-) => {
-  if (declared === undefined) return;
-  const data = "data" in payload ? payload.data : undefined;
-  const measured =
-    data instanceof ArrayBuffer || ArrayBuffer.isView(data)
-      ? data.byteLength
-      : getAssetPayloadByteLength(payload);
-  if (
-    !Number.isSafeInteger(declared) ||
-    declared < 0 ||
-    (measured !== undefined && measured !== declared)
-  ) {
-    throw invalidPayload("sizeInBytes must match the payload byte length");
-  }
-};
-
 /**
- * Refuses content whose known size is over the API's limit for its type, so nothing is sent and
- * an oversized file fails at once instead of after its upload. In one request, images can be up
- * to 10 MiB (larger ones are uploaded in parts), audio and video up to 50 MiB and other files up
- * to 5,000 MiB. Sent in parts (`inParts`), audio and video can be up to 2 GiB. However it is sent,
- * a PDF can be up to 2,000 MiB and another document (Word, spreadsheet, presentation, OpenDocument
- * or RTF) up to 50 MiB. The API holds free uploads, made before billing is set up, to 50 MiB
- * itself. Images in parts are checked apart.
+ * Refuses base64 part bytes that don't decode on their own: each part must be the base64 of its
+ * own bytes, not a slice of one base64 string. Part sizes and every other upload rule are the
+ * API's to check.
  */
-const assertUploadSize = (type: string, size: number | undefined, inParts: boolean) => {
-  if (size === undefined) return;
-  const mime = normalizeUploadMimeType(type);
-  const [limit, message] =
-    mime === "application/pdf"
-      ? [MAX_PDF_UPLOAD_BYTES, "PDFs can be at most 2,000 MiB"]
-      : UPLOAD_MIME_DOCUMENTS.includes(mime)
-        ? [MAX_OTHER_DOCUMENT_UPLOAD_BYTES, "Documents other than PDFs can be at most 50 MiB"]
-        : mime.startsWith("image/")
-          ? [
-              MAX_DIRECT_IMAGE_UPLOAD_BYTES,
-              "Images uploaded in one request can be at most 10 MiB; upload larger images in parts",
-            ]
-          : mime.startsWith("audio/") || mime.startsWith("video/")
-            ? [
-                inParts ? MAX_LONG_MEDIA_UPLOAD_BYTES : MAX_MEDIA_UPLOAD_BYTES,
-                "Audio and video files can be at most 50 MiB in one request, or 2 GiB in parts",
-              ]
-            : [MAX_NON_IMAGE_UPLOAD_BYTES, "Files can be at most 5,000 MiB"];
-  if (size > limit) {
-    throw new CalmLensError(API_ERROR_CODES.UPLOAD_TOO_LARGE, {
-      message,
-      details: { limitBytes: limit, source: "plan" },
-    });
-  }
+const assertPartDecodes = (part: AssetBinaryPayloadInput) => {
+  // As a final part, only the base64 boundary is checked, not the minimum part size.
+  const validation = validateAssetPayload(part, { multipart: true, isFinal: true });
+  if (!validation.ok) throw invalidPayload(validation.error);
 };
 
-/** Checks upload options before anything is sent. */
 const isBlob = (value: unknown): value is Blob =>
   typeof Blob !== "undefined" && value instanceof Blob;
 
@@ -358,10 +304,7 @@ export const withContentObject = <T extends object>(options: T): T => {
 
 export const prepareSubmitAssetOptions = (
   input: SubmitAssetOptions | UploadPresetSubmitAssetOptions,
-  {
-    deferUploadChecks = false,
-    partSizeBytes = DEFAULT_PART_SIZE_BYTES,
-  }: { deferUploadChecks?: boolean; partSizeBytes?: number } = {},
+  { partSizeBytes = DEFAULT_PART_SIZE_BYTES }: { partSizeBytes?: number } = {},
 ): PreparedSubmitAssetOptions => {
   const options = withContentObject(input) as PreparedSubmitAssetOptions;
   if (!options || typeof options !== "object") {
@@ -370,67 +313,22 @@ export const prepareSubmitAssetOptions = (
   if (!("content" in options) && !("url" in options) && !("part" in options)) {
     throw invalidPayload("Either file content, URL, or multipart part is required");
   }
-  if (!options.name) {
-    throw invalidPayload("Asset name is required");
-  }
+  // `isFinal` belongs to a part: without one, the request has nowhere to carry it.
   if (!("part" in options) && "isFinal" in options) {
     throw invalidPayload("isFinal is only valid for multipart uploads");
   }
-  if ("part" in options && options.part.partNumber && options.part.partNumber > 1) {
-    throw new CalmLensError(API_ERROR_CODES.UPLOAD_USE_UPLOAD_PART, {
-      message: "Use uploadPart for multipart upload parts after the first part",
-    });
-  }
   if ("content" in options) {
-    assertDeclaredPayloadSize(options.content);
-    assertValidUploadMimeType(options.content.type);
+    assertUploadMimeType(options.content.type);
     const inParts = splitsIntoParts(options.content, partSizeBytes);
     if (inParts && (options.idempotencyKey?.length ?? 0) > MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH) {
       throw invalidArgument(
         `idempotencyKey can be at most ${MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters for an upload sent in parts`,
       );
     }
-    if (!deferUploadChecks && inParts && isImageMimeType(options.content.type)) {
-      if ((getAssetPayloadByteLength(options.content) ?? 0) > MAX_IMAGE_UPLOAD_BYTES) {
-        throw new CalmLensError(API_ERROR_CODES.UPLOAD_TOO_LARGE, {
-          message: "Multipart image uploads cannot exceed 20 MiB.",
-          details: { limitBytes: MAX_IMAGE_UPLOAD_BYTES, source: "plan" },
-        });
-      }
-    } else if (!deferUploadChecks) {
-      assertUploadSize(
-        options.content.type,
-        options.content.sizeInBytes ?? getAssetPayloadByteLength(options.content),
-        inParts,
-      );
-    }
-    if (!("plainText" in options.content)) {
-      const validation = validateAssetPayload(options.content);
-      if (!validation.ok) throw invalidPayload(validation.error);
-    }
   }
   if ("part" in options) {
-    assertDeclaredPayloadSize(options.part, options.part.sizeInBytes ?? options.sizeInBytes);
-    assertValidUploadMimeType(options.part.type);
-    const partSizeInBytes = options.part.sizeInBytes ?? getAssetPayloadByteLength(options.part);
-    if (!deferUploadChecks && isImageMimeType(options.part.type) && partSizeInBytes !== undefined) {
-      if (partSizeInBytes > MAX_IMAGE_UPLOAD_BYTES) {
-        throw new CalmLensError(API_ERROR_CODES.UPLOAD_TOO_LARGE, {
-          message: "Multipart image uploads cannot exceed 20 MiB.",
-          details: { limitBytes: MAX_IMAGE_UPLOAD_BYTES, source: "plan" },
-        });
-      }
-    }
-    // A declared whole-file size over the limit for parts can never finish.
-    if (!deferUploadChecks && !isImageMimeType(options.part.type)) {
-      assertUploadSize(options.part.type, options.totalSizeInBytes, true);
-    }
-    // Deferred, only the base64 part boundary is checked here; the API checks part sizes.
-    const validation = validateAssetPayload(options.part, {
-      multipart: true,
-      isFinal: deferUploadChecks || options.part.isFinal,
-    });
-    if (!validation.ok) throw invalidPayload(validation.error);
+    assertUploadMimeType(options.part.type);
+    assertPartDecodes(options.part);
   }
   return options;
 };
@@ -700,11 +598,6 @@ export class CalmLensConnection {
   /** How the client waits between polls and retries. */
   get sleep(): (ms: number, signal: AbortSignal | undefined) => Promise<void> {
     return this.hooks?.sleep ?? sleep;
-  }
-
-  /** Whether multipart size checks are left to the API (mock clients only). */
-  get deferUploadChecks(): boolean {
-    return this.hooks?.deferUploadChecks ?? false;
   }
 
   get timeoutMs() {
@@ -1010,12 +903,7 @@ export class CalmLensConnection {
     if (!part) throw invalidArgument("Part options are required");
     if (this.call.extraBody)
       throw invalidArgument("A part's body is its bytes: extraBody can't apply");
-    assertDeclaredPayloadSize(part);
-    const validation = validateAssetPayload(part, {
-      multipart: true,
-      isFinal: this.deferUploadChecks || part.isFinal,
-    });
-    if (!validation.ok) throw invalidPayload(validation.error);
+    assertPartDecodes(part);
     const query = new URLSearchParams({
       partNumber: String(part.partNumber),
       isFinal: String(part.isFinal ?? false),

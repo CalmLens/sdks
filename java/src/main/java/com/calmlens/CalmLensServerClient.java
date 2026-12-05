@@ -118,12 +118,8 @@ public final class CalmLensServerClient implements AutoCloseable {
     return assets >= 3 && parts.size() > assets + 3 ? String.join("/", parts.subList(0, assets + 3)) : trimmed;
   }
 
-  /** The resources that take a lens or transform: the rendered file and the preview. */
-  private static final Set<String> SELECTABLE_CDN_RESOURCES = Set.of("rendered", "preview");
   /** The asset segment prefix that names an asset by its external ID. */
   private static final String EXTERNAL_ID_SEGMENT_PREFIX = "ext:";
-  /** The ISO 3166-1 alpha-2 countries a viewer's region can be. EU is not a viewer country. */
-  private static final Set<String> VIEWER_COUNTRIES = Set.of(("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split(" "));
 
   /** Header carrying {@code v1=<hex>} HMAC-SHA256 signatures (comma-separated during secret rotation). */
   public static final String WEBHOOK_SIGNATURE_HEADER = "x-calmlens-signature";
@@ -136,7 +132,6 @@ public final class CalmLensServerClient implements AutoCloseable {
   /** The longest signed asset URL lifetime the API accepts, in seconds: 24 hours. */
   public static final long MAX_SIGNED_URL_EXPIRES_IN_SECONDS = 24 * 60 * 60;
 
-  private static final long MULTIPART_MIN_PART_BYTES = 5L * 1024 * 1024;
   private static final Pattern HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
   private static final Set<String> RESTRICTED_HEADERS = Set.of("connection", "content-length", "expect", "host", "upgrade", "x-api-key");
   /** Headers the SDK sets on API requests, which {@link RequestOptions} can't set either. */
@@ -292,8 +287,6 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final boolean responseValidation;
   private final System.Logger logger;
   private final System.Logger.Level logLevel;
-  /** Leaves multipart size checks to the API; set by the mock so its API answers them in the API's order. */
-  private boolean deferUploadChecks;
   /** The wall clock that signed URLs and upload tokens expire by: the system's, or a mock's. */
   private LongSupplier currentTimeMillis = System::currentTimeMillis;
 
@@ -301,9 +294,8 @@ public final class CalmLensServerClient implements AutoCloseable {
     com.calmlens.internal.ClientAccess.Holder.install(new com.calmlens.internal.ClientAccess() {
       @Override public CalmLensServerClient build(Builder builder, Transport transport, Sleeper sleeper, LongSupplier nanoTime,
           int defaultMaxRetries, boolean deferUploadChecks) {
-        CalmLensServerClient client = new CalmLensServerClient(builder, transport, sleeper, nanoTime, defaultMaxRetries);
-        client.deferUploadChecks = deferUploadChecks;
-        return client;
+        // deferUploadChecks is no longer read: the client leaves upload sizes to the API.
+        return new CalmLensServerClient(builder, transport, sleeper, nanoTime, defaultMaxRetries);
       }
 
       @Override public SignedUploadToken signUploadToken(String apiKey, UploadTokenSignParams params, long now, String nonce) {
@@ -393,7 +385,6 @@ public final class CalmLensServerClient implements AutoCloseable {
     this.lensCache = base.lensCache;
     this.interruptedUploads = base.interruptedUploads;
     this.asyncExecutor = base.asyncExecutor;
-    this.deferUploadChecks = base.deferUploadChecks;
     this.currentTimeMillis = base.currentTimeMillis;
     this.extraHeaders = extraHeaders;
     this.extraQuery = extraQuery;
@@ -474,15 +465,9 @@ public final class CalmLensServerClient implements AutoCloseable {
   /** The most assets one {@code assets.batch} request takes. */
   public static final int ASSET_BATCH_MAX_ASSETS = 500;
 
-  /** Refuses a batch the API would reject for its size, an ID or the operation. */
+  /** Refuses missing batch params; the API judges their size, IDs and operation. */
   static void validateBatch(@Nullable AssetBatchParams options) {
     if (options == null) throw argument("Batch params are required");
-    java.util.List<String> ids = options.getAssetIds().orElse(null);
-    if (ids == null || ids.isEmpty() || ids.size() > ASSET_BATCH_MAX_ASSETS)
-      throw argument("assetIds must list 1 to " + ASSET_BATCH_MAX_ASSETS + " asset IDs");
-    for (String id : ids) if (id == null || id.isEmpty()) throw argument("Every asset ID must be a non-empty string");
-    if (options.getOperation().isEmpty() || options.getOperation().get() == AssetBatchOperation.UNKNOWN)
-      throw argument("operation must be one of delete, remove-content");
   }
 
   private static CalmLensException argument(String message) { return CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, message); }
@@ -1009,7 +994,6 @@ public final class CalmLensServerClient implements AutoCloseable {
    */
   static String serializeTransform(ImageTransformOptions transform) {
     Map<?, ?> options = transformOptions(transform);
-    assertTransformOptions(Json.GSON.toJsonTree(options));
     List<String> pairs = new ArrayList<>();
     for (String key : sortedKeys(options, "")) appendTransformOption(pairs, key, options.get(key));
     if (pairs.isEmpty()) throw argument("A transform needs at least one option");
@@ -1019,12 +1003,11 @@ public final class CalmLensServerClient implements AutoCloseable {
   /** The image transform options' schema, read once from {@link TransformSchema#JSON}. */
   private static final JsonObject TRANSFORM_OPTIONS_SCHEMA = JsonParser.parseString(TransformSchema.JSON).getAsJsonObject();
 
-  /** The dotted keys of transform options the CDN doesn't know, and those whose values it refuses. */
-
   /**
    * Checks transform options against the image transform schema, as the CDN does, and returns the
    * dotted keys it doesn't know and those whose values it refuses (or that are required and
-   * missing). Null options are left out of a selector, so they are not checked.
+   * missing). Null options are left out of a selector, so they are not checked. Used by the mock
+   * CDN: the client leaves these rules to the CDN.
    */
   static TransformProblems checkTransformOptions(JsonElement options) {
     TransformProblems problems = new TransformProblems(new ArrayList<>(), new ArrayList<>());
@@ -1089,21 +1072,6 @@ public final class CalmLensServerClient implements AutoCloseable {
       } else if (allowed.equals(value)) return true;
     }
     return false;
-  }
-
-  /** Throws {@code sdk/invalid-argument} naming each transform option the CDN would refuse. */
-  private static void assertTransformOptions(JsonElement options) {
-    TransformProblems problems = checkTransformOptions(options);
-    if (problems.isEmpty()) return;
-    List<String> parts = new ArrayList<>();
-    List<String> unknown = problems.unknownKeys(), invalid = problems.invalidKeys();
-    if (!unknown.isEmpty()) parts.add("unknown option" + (unknown.size() > 1 ? "s " : " ") + String.join(", ", unknown));
-    if (!invalid.isEmpty()) parts.add("invalid value" + (invalid.size() > 1 ? "s for " : " for ") + String.join(", ", invalid));
-    Map<String, Object> details = new LinkedHashMap<>();
-    details.put("unknownKeys", List.copyOf(unknown));
-    details.put("invalidKeys", List.copyOf(invalid));
-    throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "Transform options are invalid: " + String.join("; ", parts)
-        + ". Pass the options themselves, such as new ImageTransformOptions().width(640).format(\"webp\").", details, 0, null, null, null, null);
   }
 
   /** A CDN selector as the CDN reads it: an optional lens and the transform options, each null when absent. */
@@ -1660,7 +1628,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   /**
    * Whether the API accepts an upload of this MIME type: an image, audio, video, text, document or
    * website type, not a container such as {@code application/octet-stream}. It refuses any other
-   * type with {@code upload/unsupported-type}.
+   * type with {@code upload/unsupported-type}. Used by the mock API: the client leaves it to the API.
    */
   static boolean isAcceptedUploadMimeType(String type) {
     String mime = normalizeUploadMimeType(type);
@@ -1669,71 +1637,20 @@ public final class CalmLensServerClient implements AutoCloseable {
         || UploadMimeTypes.TYPES.contains(mime);
   }
 
-  /** The API's message for an upload type it refuses. */
+  /** The API's message for an upload type it refuses, as the mock API sends it. */
   static String rejectedUploadMimeTypeMessage(String type) {
     return normalizeUploadMimeType(type) + " is not a valid upload file type. Uploads must use a concrete file MIME type that CalmLens"
         + " can store and process, such as image/png, image/jpeg, application/pdf, or text/plain.";
   }
 
+  /**
+   * Refuses an upload without a MIME type: the request's content type needs one. Which types are
+   * accepted is the API's to judge.
+   */
   private static void checkMimeType(String type) {
-    if (!isAcceptedUploadMimeType(type))
-      throw CalmLensException.of(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, rejectedUploadMimeTypeMessage(type), Map.of("mimeType", type, "source", "calmlens"), 0, null, null, null, null);
-  }
-
-  /**
-   * Refuses, before anything is sent, a multipart part under 5 MiB that is not the last and, for
-   * images, a first part over 20 MiB. A stream of unknown length is left to the API.
-   */
-  private void checkPartSize(long size, boolean last, boolean firstImagePart) {
-    if (deferUploadChecks || size < 0) return;
-    if (firstImagePart && size > MULTIPART_IMAGE_LIMIT_BYTES) throw multipartImageTooLarge();
-    if (!last && size < MULTIPART_MIN_PART_BYTES)
-      throw payloadError("Multipart upload parts must be at least 5MiB except the final part.");
-  }
-
-  /**
-   * Refuses, before anything is sent, content whose known size is over the API's limit for its
-   * type. In one request, images can be up to 10 MiB (larger ones are uploaded in parts), audio and
-   * video up to 50 MiB and other files up to 5,000 MiB. Sent in parts ({@code inParts}), audio and
-   * video can be up to 2 GiB. However it is sent, a PDF can be up to 2,000 MiB and another document
-   * (Word, spreadsheet, presentation, OpenDocument or RTF) up to 50 MiB. The API holds free uploads,
-   * made before billing is set up, to 50 MiB itself. {@code mime} is normalized
-   * ({@link #normalizeUploadMimeType}). Images in parts are checked apart. A stream of unknown
-   * length is left to the API.
-   */
-  private void checkUploadSize(long size, String mime, boolean inParts) {
-    if (deferUploadChecks || size < 0) return;
-    long limit;
-    String message;
-    if (mime.equals("application/pdf")) {
-      limit = 2000L * 1024 * 1024;
-      message = "PDFs can be at most 2,000 MiB";
-    } else if (UploadMimeTypes.DOCUMENTS.contains(mime)) {
-      limit = 50L * 1024 * 1024;
-      message = "Documents other than PDFs can be at most 50 MiB";
-    } else if (mime.startsWith("image/")) {
-      limit = 10L * 1024 * 1024;
-      message = "Images uploaded in one request can be at most 10 MiB; upload larger images in parts";
-    } else if (mime.startsWith("audio/") || mime.startsWith("video/")) {
-      limit = (inParts ? 2048L : 50L) * 1024 * 1024;
-      message = "Audio and video files can be at most 50 MiB in one request, or 2 GiB in parts";
-    } else {
-      limit = 5000L * 1024 * 1024;
-      message = "Files can be at most 5,000 MiB";
-    }
-    if (size > limit) throw uploadTooLarge(limit, message);
-  }
-
-  /** Images sent in parts total at most 20 MiB. */
-  private static final long MULTIPART_IMAGE_LIMIT_BYTES = 20L * 1024 * 1024;
-
-  /** {@code upload/too-large} for the plan's limit, with the details the API sends. */
-  private static CalmLensException uploadTooLarge(long limitBytes, String message) {
-    return CalmLensException.of(ErrorCodes.UPLOAD_TOO_LARGE, message, Map.of("limitBytes", limitBytes, "source", "plan"), 0, null, null, null, null);
-  }
-
-  private static CalmLensException multipartImageTooLarge() {
-    return uploadTooLarge(MULTIPART_IMAGE_LIMIT_BYTES, "Multipart image uploads cannot exceed 20 MiB.");
+    if (type.isBlank())
+      throw CalmLensException.of(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, "The upload has no type. Give its MIME type, such as image/png.",
+          Map.of("mimeType", type, "source", "calmlens"), 0, null, null, null, null);
   }
 
   /** The request body for upload content: exactly one source, sent without copying files or streams. */
@@ -1780,7 +1697,6 @@ public final class CalmLensServerClient implements AutoCloseable {
       // A stream without a declared size is sent chunked, without sizeInBytes.
       default -> body = Transport.Body.ofStream(stream, declared == null ? -1 : declared);
     }
-    if (declared != null && body.length() >= 0 && declared != body.length()) throw payloadError("sizeInBytes must match the payload byte length");
     return body;
   }
 
@@ -1818,7 +1734,6 @@ public final class CalmLensServerClient implements AutoCloseable {
     JsonObject o = encode(options);
     if (List.of("content", "part", "url").stream().noneMatch(k -> o.has(k) && !o.get(k).isJsonNull()))
       throw payloadError("Either file content, URL, or multipart part is required");
-    if (str(o, "name", "").isEmpty()) throw payloadError("Asset name is required");
     if (List.of("content", "part", "url").stream().filter(k -> o.has(k) && !o.get(k).isJsonNull()).count() != 1)
       throw payloadError("Supply exactly one of content, part, or url");
     JsonObject query = new JsonObject();
@@ -1833,27 +1748,17 @@ public final class CalmLensServerClient implements AutoCloseable {
     boolean multipart = o.has("part");
     Content content = (multipart ? options.getPart() : options.getContent()).orElse(null);
     JsonObject encoded = o.getAsJsonObject(multipart ? "part" : "content");
-    if (multipart && encoded.has("partNumber") && encoded.get("partNumber").getAsLong() > 1)
-      throw CalmLensException.of(ErrorCodes.UPLOAD_USE_UPLOAD_PART, "Use uploadPart for multipart upload parts after the first part");
     boolean text = encoded.has("plainText") && !encoded.get("plainText").isJsonNull();
     // Like the API, plain text content without a type is text/plain; a part needs one.
     String type = str(encoded, "type", text && !multipart ? "text/plain" : "");
     checkMimeType(type);
     Transport.Body body = payload(content, encoded, multipart);
-    String mime = normalizeUploadMimeType(type);
     // Content the client can read again is sent in parts when it is larger than one part.
     boolean split = !multipart && !text && body.replayable() && body.length() > partSizeBytes;
     if (split) {
       if (key != null && key.length() > MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH)
         throw argument("An idempotency key can be at most " + MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH + " characters for an upload sent in parts");
-      if (!mime.startsWith("image/")) checkUploadSize(body.length(), mime, true);
-      else if (!deferUploadChecks && body.length() > MULTIPART_IMAGE_LIMIT_BYTES) throw multipartImageTooLarge();
-    } else if (multipart) {
-      checkPartSize(body.length(), flag(encoded, "isFinal"), mime.startsWith("image/"));
-      // A declared whole-file size over the limit for parts can never finish.
-      if (!mime.startsWith("image/") && o.has("totalSizeInBytes") && !o.get("totalSizeInBytes").isJsonNull())
-        checkUploadSize(o.get("totalSizeInBytes").getAsLong(), mime, true);
-    } else checkUploadSize(body.length(), mime, false);
+    }
     // The asset's fields go in the body, never the query, which proxies and servers log.
     JsonObject fields = withExtras(UploadForm.fields(o), extraBody);
     if (text) {
@@ -1875,7 +1780,9 @@ public final class CalmLensServerClient implements AutoCloseable {
     if (split) return uploadInParts(fields, query, body, type, key);
     if (body.length() >= 0) query.addProperty("sizeInBytes", body.length());
     if (multipart) {
-      query.addProperty("partNumber", 1);
+      // The API judges the part number: a later part goes to uploadPart.
+      if (encoded.has("partNumber") && !encoded.get("partNumber").isJsonNull()) query.add("partNumber", encoded.get("partNumber"));
+      else query.addProperty("partNumber", 1);
       query.addProperty("isFinal", flag(encoded, "isFinal"));
       if (o.has("totalSizeInBytes") && !o.get("totalSizeInBytes").isJsonNull()) query.add("totalSizeInBytes", o.get("totalSizeInBytes"));
     }
@@ -1976,10 +1883,9 @@ public final class CalmLensServerClient implements AutoCloseable {
     if (options == null || options.getPart().isEmpty()) throw argument("Part params are required");
     JsonObject o = encode(options);
     JsonObject part = o.getAsJsonObject("part");
-    if (!part.has("partNumber") || part.get("partNumber").getAsLong() < 1)
-      throw CalmLensException.of(ErrorCodes.UPLOAD_PART_INVALID_NUMBER, "partNumber must be a positive integer");
+    if (!part.has("partNumber") || part.get("partNumber").isJsonNull())
+      throw CalmLensException.of(ErrorCodes.UPLOAD_PART_INVALID_NUMBER, "partNumber is required");
     Transport.Body body = payload(options.getPart().get(), part, true);
-    checkPartSize(body.length(), flag(part, "isFinal"), false);
     JsonObject query = new JsonObject();
     if (o.has("wait")) query.add("wait", o.get("wait"));
     query.add("partNumber", part.get("partNumber"));
@@ -2139,7 +2045,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     String presetId = options.getUploadPresetId().orElse(null);
     id(presetId);
     int ttl = options.getExpiresIn().orElse(DEFAULT_UPLOAD_TOKEN_EXPIRES_IN_SECONDS);
-    if (ttl < 1 || ttl > 3600) throw argument("expiresIn must be a whole number from 1 to 3600");
+    if (ttl < 1) throw argument("expiresIn must be a whole number of seconds, at least 1");
     String externalId = options.getExternalId().orElse(null);
     if (externalId != null && externalId.isEmpty()) throw argument("externalId must be a non-empty string");
     long expiresAt = now + ttl * 1000L;
@@ -2225,8 +2131,8 @@ public final class CalmLensServerClient implements AutoCloseable {
     JsonElement region = given.get("region"), ageConfirmed = given.get("ageConfirmed");
     JsonObject sent = new JsonObject();
     if (region != null && !region.isJsonNull()) {
-      if (!(region.isJsonPrimitive() && region.getAsJsonPrimitive().isString() && VIEWER_COUNTRIES.contains(region.getAsString())))
-        throw argument("viewerClaims.region must be an ISO 3166-1 alpha-2 country code, such as DE");
+      if (!(region.isJsonPrimitive() && region.getAsJsonPrimitive().isString()))
+        throw argument("viewerClaims.region must be a string, such as DE");
       sent.add("region", region);
     }
     if (ageConfirmed != null && !ageConfirmed.isJsonNull()) {
@@ -2248,9 +2154,8 @@ public final class CalmLensServerClient implements AutoCloseable {
   private static String appendAssetLocation(String assetUrl, JsonObject o, Object transform) {
     String resource = resourceOf(o);
     String lens = str(o, "lens", null);
-    String path = CDN_RESOURCE_PATHS.get(resource);
-    if (path == null) throw argument("Resource must be one of " + String.join(", ", CDN_RESOURCES));
-    if ((lens != null || transform != null) && !SELECTABLE_CDN_RESOURCES.contains(resource)) throw argument("The " + resource + " resource takes no lens or transform");
+    // A resource this SDK doesn't know is sent as one path segment, for the CDN to judge.
+    String path = CDN_RESOURCE_PATHS.getOrDefault(resource, id(resource));
     String url = assetUrl + "/" + path;
     List<String> selector = new ArrayList<>();
     if (lens != null) selector.add("@" + id(lens));
@@ -2322,8 +2227,6 @@ public final class CalmLensServerClient implements AutoCloseable {
      * @return the classified asset
      */
     public Asset classify(AssetCreateParams params, @Nullable RequestOptions requestOptions) {
-      if (params != null && params.getContent().flatMap(Content::getPlainText).map(String::isBlank).orElse(false))
-        throw payloadError("Text to classify must be a non-empty string");
       return with(requestOptions, "assets.classify").submit(params, true, key(requestOptions));
     }
 
@@ -2416,7 +2319,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       JsonObject query = encode(params);
       if (query.has("waitTimeout")) {
         long wait = query.get("waitTimeout").getAsLong();
-        if (wait < 1 || wait > MAX_DECISION_WAIT.toSeconds()) throw argument("waitTimeout must be a whole number of seconds from 1 to 30");
+        if (wait < 1) throw argument("waitTimeout must be a whole number of seconds, at least 1");
       }
       if (!query.has("waitFor")) return c.decode(c.json("GET", "/assets/" + id(assetId), query.isEmpty() ? null : query, null), Asset.class);
       Duration wait = query.has("waitTimeout") ? Duration.ofSeconds(query.get("waitTimeout").getAsLong()) : MAX_DECISION_WAIT;
@@ -2784,9 +2687,11 @@ public final class CalmLensServerClient implements AutoCloseable {
      * @return the classified text asset
      */
     public Asset classify(TextClassifyParams params, @Nullable RequestOptions requestOptions) {
-      if (params == null || params.getText().map(String::isBlank).orElse(true)) throw argument("Text to classify must be a non-empty string");
+      if (params == null) throw argument("Params are required");
       JsonObject o = encode(params);
-      String text = o.remove("text").getAsString();
+      JsonElement given = o.remove("text");
+      if (given == null || !given.isJsonPrimitive() || !given.getAsJsonPrimitive().isString()) throw argument("Text to classify must be a string");
+      String text = given.getAsString();
       // Like every SDK, a text without a name is named after its external ID, else "text".
       if (!o.has("name")) o.addProperty("name", str(o, "externalId", "").isEmpty() ? "text" : str(o, "externalId", ""));
       o.add("content", Json.GSON.toJsonTree(Content.text(text)));
@@ -3650,7 +3555,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * externalId}; {@code projectId} defaults to the client's. Use it for public assets; private
      * ones need {@link #signAssetUrl}. Lenses and transforms apply to {@code preview}, and to
      * {@code rendered} when it is an image (the CDN refuses them on rendered PDFs, video and audio
-     * with {@code transform/invalid}); the SDK refuses them on the other resources. Viewer claims are assertions from your app; CalmLens doesn't verify them.
+     * with {@code transform/invalid}) and on the other resources. Viewer claims are assertions from your app; CalmLens doesn't verify them.
      *
      * @param params the asset, resource, selector and viewer claims
      * @return the URL
@@ -3687,7 +3592,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       long expiresIn = DEFAULT_SIGNED_URL_EXPIRES_IN_SECONDS;
       if (o.has("expiresIn")) {
         expiresIn = o.get("expiresIn").getAsLong();
-        if (expiresIn < 1 || expiresIn > MAX_SIGNED_URL_EXPIRES_IN_SECONDS) throw argument("expiresIn must be a whole number of seconds from 1 to 86400");
+        if (expiresIn < 1) throw argument("expiresIn must be a whole number of seconds, at least 1");
       }
       String location = appendAssetLocation("", o, transform);
       String project = id(str(o, "projectId", projectId));
@@ -3982,7 +3887,6 @@ public final class CalmLensServerClient implements AutoCloseable {
     for (JsonElement lens : definitions) {
       if (!lens.isJsonObject() || str(lens.getAsJsonObject(), "identifier", "").isEmpty()) throw argument("Lens identifier is required");
       JsonObject value = lens.getAsJsonObject();
-      id(str(value, "identifier", null));
       String key = lensCacheKey(value);
       keys.add(key);
       if (!lensCache.ensured.containsKey(key)) missing.putIfAbsent(key, value);

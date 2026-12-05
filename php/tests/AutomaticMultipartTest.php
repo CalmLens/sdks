@@ -251,7 +251,7 @@ final class AutomaticMultipartTest extends TestCase
         self::assertSame([8 * self::MIB, 9 * self::MIB], array_map(fn ($request) => strlen($request['body']), $sent));
     }
 
-    public function testRefusesAnInvalidPartSizeAnOverLongKeyAndAnImageOver20MiB(): void
+    public function testRefusesAnInvalidPartSizeAndAnOverLongKey(): void
     {
         foreach ([5 * self::MIB - 1, 64 * self::MIB + 1, 5.5 * self::MIB] as $size) {
             self::assertSame('sdk/invalid-config', self::errorCode(fn () => new ServerClient('key', 'project-1', partSizeBytes: $size)));
@@ -261,8 +261,6 @@ final class AutomaticMultipartTest extends TestCase
         self::assertSame('sdk/invalid-argument', self::errorCode(fn () => $client->assets->create([
             'name' => 'clip.mp4', 'content' => ['bytes' => self::fileOf(6 * self::MIB), 'type' => 'video/mp4']],
             ['idempotencyKey' => str_repeat('k', 241)])));
-        self::assertSame(ErrorCodes::UPLOAD_TOO_LARGE, self::errorCode(fn () => $client->assets->create([
-            'name' => 'huge.png', 'content' => ['bytes' => self::fileOf(21 * self::MIB), 'type' => 'image/png']])));
         self::assertSame([], $sent);
     }
 

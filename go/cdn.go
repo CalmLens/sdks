@@ -27,13 +27,11 @@ type CDNService struct{ c *ServerClient }
 const DefaultSignedURLExpiresIn = 15 * 60
 
 // MaxSignedURLExpiresIn is the longest signed URL lifetime in seconds the CDN accepts: 24 hours.
+// SignAssetURL signs any longer lifetime as asked, and the CDN refuses the URL.
 const MaxSignedURLExpiresIn = 24 * 60 * 60
 
 // externalIDSegmentPrefix starts the asset segment that names an asset by its external ID.
 const externalIDSegmentPrefix = "ext:"
-
-// cdnResources are the resources beneath an asset URL, in the order messages list them.
-var cdnResources = []CDNResource{ResourceOriginal, ResourceRendered, ResourcePreview, ResourcePlaceholder, ResourceHLS, ResourceEmbed, ResourceInfo}
 
 // assetURLOf is the asset URL of u, without its query: an asset URL (…/assets/{projectId}/{asset})
 // as it is, and a resource URL beneath one, such as a URL signed for ResourceOriginal, cut back to
@@ -54,17 +52,9 @@ func assetURLOf(u string) string {
 	return path
 }
 
-// joinResources lists resources for a message.
-func joinResources(resources []CDNResource) string {
-	names := make([]string, len(resources))
-	for i, resource := range resources {
-		names[i] = string(resource)
-	}
-	return strings.Join(names, ", ")
-}
-
-// cdnResourcePaths are where each resource is served beneath an asset URL. The adaptive stream
-// is its HLS master playlist; its media playlists and segments are the other files beneath hls/.
+// cdnResourcePaths are where each known resource is served beneath an asset URL. The adaptive
+// stream is its HLS master playlist; its media playlists and segments are the other files beneath
+// hls/. Any other resource is served at its own name (cdnResourcePath).
 var cdnResourcePaths = map[CDNResource]string{
 	ResourceOriginal:    "original",
 	ResourceRendered:    "rendered",
@@ -75,21 +65,14 @@ var cdnResourcePaths = map[CDNResource]string{
 	ResourceInfo:        "info",
 }
 
-// selectableCDNResource reports the resources that take a lens or transform: the rendered file
-// and the preview. The others (the exact upload, the placeholder, the stream, the embed page and
-// the info) take none.
-func selectableCDNResource(resource CDNResource) bool {
-	return resource == ResourceRendered || resource == ResourcePreview
-}
-
 // CDNAssetURLOptions names an asset and one of its resources. Name the asset by exactly one of
 // AssetID and ExternalID (the external ID it was uploaded with); ProjectID defaults to the
 // client's project.
 //
-// Resource is one of the Resource constants, ResourceRendered when empty; only ResourceRendered
-// and ResourcePreview take a
-// Lens, Transform or TransformOptions, applied in one pass, with transform options replacing the
-// lens's same-named options. Supply Transform (options such as "format=png,width=1024") or
+// Resource is one of the Resource constants, ResourceRendered when empty; any other name is sent
+// as one path segment for the CDN to answer. The CDN applies a Lens, Transform or
+// TransformOptions to ResourceRendered and ResourcePreview, in one pass, with transform options
+// replacing the lens's same-named options. Supply Transform (options such as "format=png,width=1024") or
 // TransformOptions (ImageTransformOptions, or any value that encodes as a JSON object with the
 // same option names; one with no options is rejected), not both.
 //
@@ -117,7 +100,7 @@ type CDNServeOptions struct {
 
 // SignAssetURLOptions signs a private asset's URL. Name the asset by exactly one of AssetID and
 // ExternalID; ProjectID defaults to the client's project. ExpiresIn is the lifetime in whole
-// seconds, from 1 to MaxSignedURLExpiresIn (0 for DefaultSignedURLExpiresIn). Resource is the
+// seconds, at least 1 (0 for DefaultSignedURLExpiresIn); the CDN accepts up to MaxSignedURLExpiresIn. Resource is the
 // resource the URL is signed for (ResourceRendered when empty), and it ends in it: only a URL
 // signed for ResourceOriginal serves the exact upload, and any other serves every other resource
 // beneath its grant.
@@ -198,16 +181,6 @@ type AssetInfoContent struct {
 	HLS             *AssetHls      `json:"hls"`
 }
 
-// viewerCountries are the ISO 3166-1 alpha-2 countries a viewer's region can be. EU is not a
-// viewer country.
-var viewerCountries = func() map[string]bool {
-	countries := map[string]bool{}
-	for _, code := range strings.Fields("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW") {
-		countries[code] = true
-	}
-	return countries
-}()
-
 // assetSegment is the asset segment of an asset URL: the path-encoded asset ID, or "ext:" and the
 // URL-encoded external ID. Exactly one of them must be given.
 func assetSegment(assetID, externalID string) (string, error) {
@@ -225,9 +198,6 @@ func assetSegment(assetID, externalID string) (string, error) {
 func viewerClaimsQuery(claims *ViewerClaims) (string, error) {
 	if claims == nil {
 		return "", nil
-	}
-	if claims.Region != "" && !viewerCountries[claims.Region] {
-		return "", invalid(CodeSDKInvalidArgument, "ViewerClaims.Region must be an ISO 3166-1 alpha-2 country code, such as DE")
 	}
 	sent := struct {
 		Region       string `json:"region,omitempty"`
@@ -259,16 +229,25 @@ func orRendered(resource CDNResource) CDNResource {
 	return resource
 }
 
+// cdnResourcePath is where resource is served beneath an asset URL: a known resource's path, and any
+// other name as one path segment, so the CDN answers a resource this SDK doesn't know yet.
+func cdnResourcePath(resource CDNResource) (string, error) {
+	if path, ok := cdnResourcePaths[resource]; ok {
+		return path, nil
+	}
+	path, err := segment(string(resource))
+	if err != nil {
+		return "", invalid(CodeSDKInvalidArgument, "Resource must be a resource name, not empty, \".\" or \"..\"")
+	}
+	return path, nil
+}
+
 // append adds the location to an asset URL, public or signed: the resource (ResourceRendered
 // when empty), its selector and the viewer claims.
 func (l assetLocation) append(assetURL string) (string, error) {
-	resource := orRendered(l.resource)
-	path, ok := cdnResourcePaths[resource]
-	if !ok {
-		return "", invalid(CodeSDKInvalidArgument, "Resource must be one of "+joinResources(cdnResources))
-	}
-	if !selectableCDNResource(resource) && (l.lens != "" || l.transform != "" || l.transformOptions != nil) {
-		return "", invalid(CodeSDKInvalidArgument, "The "+string(resource)+" resource takes no lens or transform")
+	path, err := cdnResourcePath(orRendered(l.resource))
+	if err != nil {
+		return "", err
 	}
 	endpoint := assetURL + "/" + path
 	transform, _, err := transformSelector(l.transform, l.transformOptions)
@@ -342,8 +321,8 @@ func init() {
 
 // signAssetURL signs at now for the client project clientProjectID, after SignAssetURL's checks.
 func signAssetURL(apiKey, cdnBaseURL, clientProjectID string, options SignAssetURLOptions, now time.Time) (*SignedAssetURL, error) {
-	if options.ExpiresIn < 0 || options.ExpiresIn > MaxSignedURLExpiresIn {
-		return nil, invalid(CodeSDKInvalidArgument, "ExpiresIn must be from 1 to 86400 seconds (0 for the default)")
+	if options.ExpiresIn < 0 {
+		return nil, invalid(CodeSDKInvalidArgument, "ExpiresIn must be a whole number of seconds, at least 1 (0 for the default)")
 	}
 	if _, err := assetSegment(options.AssetID, options.ExternalID); err != nil {
 		return nil, err

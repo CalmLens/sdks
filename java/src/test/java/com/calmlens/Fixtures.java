@@ -209,6 +209,18 @@ final class Fixtures {
    * transform} is an ordinary field.
    */
   static <T> T decode(JsonObject options, Class<T> type) throws ReflectiveOperationException {
+    JsonElement resource = options.get("resource");
+    if (resource != null && resource.isJsonPrimitive() && com.calmlens.params.ApiParams.class.isAssignableFrom(type)
+        && com.calmlens.models.CdnResource.fromValue(resource.getAsString()) == com.calmlens.models.CdnResource.UNKNOWN) {
+      // A resource CdnResource doesn't list is sent as an extra param, as a caller sends it.
+      JsonObject known = options.deepCopy();
+      known.remove("resource");
+      T model = decode(known, type);
+      java.lang.reflect.Field extra = com.calmlens.params.ApiParams.class.getDeclaredField("extraParams");
+      extra.setAccessible(true);
+      extra.set(model, Map.of("resource", resource.getAsString()));
+      return model;
+    }
     T model = JSON_PARAMS.fromJson(options, type);
     JsonElement transform = options.get("transform");
     if (transform == null || transform.isJsonNull() || type == com.calmlens.params.LensCreateParams.class || type == com.calmlens.params.LensUpdateParams.class) return model;

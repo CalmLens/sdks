@@ -3,6 +3,7 @@ package com.calmlens;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.calmlens.exception.*;
+import com.calmlens.internal.ClientAccess;
 import com.calmlens.internal.Json;
 import com.calmlens.models.*;
 import com.calmlens.params.*;
@@ -571,10 +572,16 @@ class ContractTest {
     }
   }
 
-  /** Options the CDN refuses are refused before any URL is built, naming every refused key. */
-  @TestFactory Stream<DynamicTest> refusesInvalidTransformOptions() throws Exception {
+  /**
+   * Options the CDN refuses are the CDN's to judge: the client builds their URL, and the check the
+   * mock CDN applies names every refused key.
+   */
+  @TestFactory Stream<DynamicTest> leavesInvalidTransformOptionsToTheCdn() throws Exception {
     return cases(array("transform-options.json", "invalid"), c -> c.get("options").toString(), testCase -> {
       JsonElement options = testCase.get("options");
+      List<String> unknownKeys = Json.GSON.fromJson(testCase.get("unknownKeys"), new com.google.gson.reflect.TypeToken<List<String>>() {}.getType());
+      List<String> invalidKeys = Json.GSON.fromJson(testCase.get("invalidKeys"), new com.google.gson.reflect.TypeToken<List<String>>() {}.getType());
+      assertEquals(new ClientAccess.TransformProblems(unknownKeys, invalidKeys), ClientAccess.Holder.get().checkTransformOptions(options));
       String reason = TRANSFORM_OPTIONS_REJECTED_BY_TYPE.get(options.toString());
       if (reason != null) {
         assertNotEquals(options, transformRoundTrip(options), reason);
@@ -582,34 +589,54 @@ class ContractTest {
       }
       assertEquals(options, transformRoundTrip(options), "decodes into ImageTransformOptions");
       ImageTransformOptions typed = Json.GSON.fromJson(options, ImageTransformOptions.class);
-      CalmLensException error = assertThrows(CalmLensException.class,
-          () -> refusing().cdn().getAssetUrl(CdnRequestParams.builder().setAssetId("asset-1").setResource(CdnResource.RENDERED).setTransform(typed).build()));
-      assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, error.getCode());
-      List<String> unknownKeys = Json.GSON.fromJson(testCase.get("unknownKeys"), new com.google.gson.reflect.TypeToken<List<String>>() {}.getType());
-      List<String> invalidKeys = Json.GSON.fromJson(testCase.get("invalidKeys"), new com.google.gson.reflect.TypeToken<List<String>>() {}.getType());
-      assertEquals(Map.of("unknownKeys", unknownKeys, "invalidKeys", invalidKeys), error.getDetails());
-      for (String key : unknownKeys) assertTrue(error.getMessage().contains(key), error.getMessage());
-      for (String key : invalidKeys) assertTrue(error.getMessage().contains(key), error.getMessage());
+      String url = refusing().cdn().getAssetUrl(CdnRequestParams.builder().setAssetId("asset-1").setResource(CdnResource.RENDERED).setTransform(typed).build());
+      String prefix = "https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered/";
+      assertTrue(url.startsWith(prefix), url);
+      for (String key : unknownKeys) assertTrue(java.util.regex.Pattern.compile("(^|,)" + java.util.regex.Pattern.quote(key) + "[=.]").matcher(url.substring(prefix.length())).find(), url);
     });
   }
 
   // upload-mime-types.json
 
-  /** Each type the API refuses is refused by {@code assets.create} before anything is sent. */
-  @TestFactory Stream<DynamicTest> refusesUploadsOfRefusedMimeTypesBeforeSending() throws Exception {
-    JsonArray refused = array("upload-mime-types.json", "refused");
+  /**
+   * Which types the API takes is the API's to judge: {@code assets.create} sends each type it
+   * refuses, and the check the mock API applies refuses those and accepts the others.
+   */
+  @TestFactory Stream<DynamicTest> leavesUploadMimeTypesToTheApi() throws Exception {
+    JsonArray refused = array("upload-mime-types.json", "refused"), accepted = array("upload-mime-types.json", "accepted");
     assertFalse(refused.isEmpty(), "no fixture cases");
     List<DynamicTest> tests = new ArrayList<>();
     for (JsonElement element : refused) {
       String type = element.getAsString();
       tests.add(DynamicTest.dynamicTest(type, () -> {
-        CalmLensException error = assertThrows(CalmLensException.class, () -> refusing().assets().create(
+        List<String> sentTypes = new ArrayList<>();
+        CalmLensServerClient client = CalmLensServerClient.builder().apiKey("key").projectId("project-1").maxRetries(0).transport(request -> {
+          sentTypes.add(java.net.URLDecoder.decode(request.uri().getRawQuery().replaceAll("^.*contentType=([^&]*).*$", "$1"), StandardCharsets.UTF_8));
+          return Fixtures.json(415, "{\"code\":\"upload/unsupported-type\"}");
+        }).build();
+        CalmLensException error = assertThrows(CalmLensException.class, () -> client.assets().create(
             AssetCreateParams.builder().setName("x").setContent(Content.base64("aGVsbG8=", type)).build()));
         assertEquals(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, error.getCode());
-        assertEquals(Map.of("mimeType", type, "source", "calmlens"), error.getDetails());
+        assertFalse(error.isLocal());
+        assertEquals(List.of(type), sentTypes);
+        assertFalse(ClientAccess.Holder.get().isAcceptedUploadMimeType(type));
       }));
     }
+    for (JsonElement element : accepted) {
+      String type = element.getAsString();
+      tests.add(DynamicTest.dynamicTest(type, () -> assertTrue(ClientAccess.Holder.get().isAcceptedUploadMimeType(type))));
+    }
     return tests.stream();
+  }
+
+  /** An upload without a type is refused before sending: the request's content type needs one. */
+  @Test void refusesUploadsWithoutATypeBeforeSending() {
+    for (String type : List.of("", "  ")) {
+      CalmLensException error = assertThrows(CalmLensException.class, () -> refusing().assets().create(
+          AssetCreateParams.builder().setName("x").setContent(Content.base64("aGVsbG8=", type)).build()), "\"" + type + "\"");
+      assertEquals(ErrorCodes.UPLOAD_UNSUPPORTED_TYPE, error.getCode());
+      assertTrue(error.isLocal());
+    }
   }
 
   // mock-scenarios.json: replayed against MockCalmLensServerClient.
@@ -948,6 +975,8 @@ class ContractTest {
       want.add("code", wanted.get("code"));
       want.add("status", wanted.get("status"));
       assertEquals(want, actual, label);
+      // The API's message, as the SDK raises it.
+      if (wanted.has("message")) assertEquals("[calmlens] " + wanted.get("message").getAsString(), error.getMessage(), label + ": message");
       if (wanted.has("kind")) Fixtures.assertKind(error, wanted.get("kind").getAsString(), label);
       if (wanted.has("retryAfter")) {
         assertInstanceOf(ApiException.class, error, label);

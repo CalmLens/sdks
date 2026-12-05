@@ -222,8 +222,9 @@ pub(crate) enum Transport {
 }
 
 impl Transport {
-    /// Whether the client leaves multipart size checks to the API: only the in-memory mock's
-    /// does, so its API answers them in the API's order.
+    /// No longer read: the client leaves every upload size check to the API. Kept only because
+    /// the in-memory mock still provides the hook; remove once the mock stops providing it.
+    #[allow(dead_code)]
     pub(crate) fn defers_upload_checks(&self) -> bool {
         match self {
             #[cfg(feature = "testing")]
@@ -750,7 +751,9 @@ pub(crate) fn stream_error(error: Box<dyn std::error::Error + Send + Sync>) -> E
     }
 }
 
-/// The request body for an upload payload, and its size when it is known before sending.
+/// The request body for an upload payload, and its size when it is known before sending. Text,
+/// bytes, base64 and files are sent at their own length; a reader or stream is sent at the size it
+/// was given, which a declared `sizeInBytes` must match, as that size becomes the request's length.
 pub(crate) fn upload_body(
     payload: Payload,
     multipart: bool,
@@ -760,11 +763,11 @@ pub(crate) fn upload_body(
     let (body, size) = match payload {
         Payload::Text(text) => {
             let size = text.len() as u64;
-            (RequestBody::Bytes(Bytes::from(text)), size)
+            return Ok((RequestBody::Bytes(Bytes::from(text)), Some(size)));
         }
         Payload::Bytes(bytes) => {
             let size = bytes.len() as u64;
-            (RequestBody::Bytes(bytes), size)
+            return Ok((RequestBody::Bytes(bytes), Some(size)));
         }
         Payload::Base64(encoded) => {
             let mut encoded: String = encoded
@@ -784,7 +787,7 @@ pub(crate) fn upload_body(
                 .decode(encoded)
                 .map_err(|_| crate::error::invalid_payload("Invalid base64"))?;
             let size = bytes.len() as u64;
-            (RequestBody::Bytes(bytes.into()), size)
+            return Ok((RequestBody::Bytes(bytes.into()), Some(size)));
         }
         Payload::Reader { reader, size } => (
             RequestBody::Stream(Some(reader_stream(reader)), Some(size)),
@@ -795,10 +798,10 @@ pub(crate) fn upload_body(
                 crate::error::invalid_payload(format!("Could not open {}: {cause}", path.display()))
                     .with_source(cause)
             })?;
-            (
+            return Ok((
                 RequestBody::Stream(Some(reader_stream(Box::new(file))), Some(size)),
-                size,
-            )
+                Some(size),
+            ));
         }
         Payload::Stream { stream, size } => (RequestBody::Stream(Some(stream), Some(size)), size),
         Payload::UnsizedStream(stream) => {

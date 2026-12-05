@@ -285,26 +285,16 @@ func TestMultipartLeavesTheWaitChoiceToTheServer(t *testing.T) {
 	if h2.last().URL.Query().Get("wait") != "true" {
 		t.Fatal("wait override not sent", h2.last().URL)
 	}
-	// A declared image total above the maximum is rejected before any byte is sent.
+	// Part sizes and image totals are the API's to judge: a declared total over the image limit
+	// and a small part that isn't the last are sent as given.
 	huge := int64(21 * 1024 * 1024)
-	_, err = c.Assets.Create(ctx, SubmitAssetOptions{Name: "x.png", TotalSizeInBytes: &huge, Part: &Content{Type: "image/png", Bytes: make([]byte, 5*1024*1024)}})
-	if CodeOf(err) != CodeUploadTooLarge || len(h.calls) != 1 {
-		t.Fatal(err)
+	_, err = c.Assets.Create(ctx, SubmitAssetOptions{Name: "x.png", TotalSizeInBytes: &huge, Part: &Content{Type: "image/png", Bytes: make([]byte, 1024)}})
+	if q := h.last().URL.Query(); err != nil || len(h.calls) != 2 || q.Get("totalSizeInBytes") != "22020096" || q.Get("sizeInBytes") != "1024" || q.Get("isFinal") != "false" {
+		t.Fatal(err, len(h.calls), h.last().URL)
 	}
-	// A refusal raised before sending has no HTTP status, and names the plan's 20 MiB limit.
-	var refused *Error
-	if !errors.As(err, &refused) || refused.Status != 0 || refused.Details["limitBytes"] != int64(20*1024*1024) || refused.Details["source"] != "plan" {
-		t.Fatal("local refusal", err, refused.Details)
-	}
-	// A part under 5 MiB that is not the last is refused before sending; a small final image part
-	// that is the whole upload is sent.
 	_, err = other.Assets.UploadPart(ctx, UploadAssetPartOptions{AssetID: "a", Part: Content{PartNumber: 2, Bytes: make([]byte, 1024)}})
-	if CodeOf(err) != CodeUploadPayloadInvalid || len(h2.calls) != 2 {
-		t.Fatal(err)
-	}
-	_, err = c.Assets.Create(ctx, SubmitAssetOptions{Name: "x.png", Part: &Content{Type: "image/png", IsFinal: true, Bytes: make([]byte, 1024)}})
-	if err != nil || len(h.calls) != 2 || h.last().URL.Query().Get("isFinal") != "true" {
-		t.Fatal(err, len(h.calls))
+	if q := h2.last().URL.Query(); err != nil || len(h2.calls) != 3 || q.Get("sizeInBytes") != "1024" || q.Get("isFinal") != "false" {
+		t.Fatal(err, len(h2.calls), h2.last().URL)
 	}
 }
 
@@ -350,17 +340,19 @@ func TestIdempotencyKeysAreSentAndReusedAcrossRetries(t *testing.T) {
 func TestValidation(t *testing.T) {
 	c, h := setup(t)
 	ctx := context.Background()
-	cases := []SubmitAssetOptions{
-		{Name: "x"},
-		{Name: "x", Content: &Content{Type: "application/octet-stream", Bytes: []byte("x")}},
-		{Name: "x", Part: &Content{Type: "image/png", Bytes: []byte("x")}},
-		{Name: "x", Part: &Content{Type: "text/plain", Base64: Ptr("YWJ"), IsFinal: true}},
-		{Name: "x", Part: &Content{Type: "text/plain", Data: strings.NewReader("x"), IsFinal: true}},
-		{Name: "x", Content: &Content{Type: "text/plain", Bytes: []byte("x"), SizeInBytes: Ptr(int64(2))}},
+	cases := []struct {
+		options SubmitAssetOptions
+		code    ErrorCode
+	}{
+		{SubmitAssetOptions{Name: "x"}, CodeUploadPayloadInvalid},
+		{SubmitAssetOptions{Name: "x", Content: &Content{Bytes: []byte("x")}}, CodeUploadUnsupportedType},
+		{SubmitAssetOptions{Name: "x", Part: &Content{Type: " ", Bytes: []byte("x"), IsFinal: true}}, CodeUploadUnsupportedType},
+		{SubmitAssetOptions{Name: "x", Part: &Content{Type: "text/plain", Base64: Ptr("YWJ"), IsFinal: true}}, CodeUploadPayloadInvalid},
+		{SubmitAssetOptions{Name: "x", Part: &Content{Type: "text/plain", Data: strings.NewReader("x"), IsFinal: true}}, CodeUploadPayloadInvalid},
 	}
-	for _, options := range cases {
-		if _, err := c.Assets.Create(ctx, options); err == nil {
-			t.Fatal("expected validation error")
+	for _, c2 := range cases {
+		if _, err := c.Assets.Create(ctx, c2.options); CodeOf(err) != c2.code {
+			t.Fatalf("%+v: got %v, want %s", c2.options, err, c2.code)
 		}
 	}
 	if len(h.calls) != 0 {
@@ -773,7 +765,11 @@ func TestRetrieveSendsTheDecisionWait(t *testing.T) {
 	if got := h.calls[0].URL.Query(); got.Get("waitFor") != "decision" || got.Get("waitTimeout") != "12" {
 		t.Fatal(got)
 	}
-	if _, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a", WaitTimeout: 31}); CodeOf(err) != CodeSDKInvalidArgument || len(h.calls) != 1 {
+	// The API judges the wait's range; only a negative wait, which has no meaning, is refused.
+	if _, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a", WaitTimeout: 31}); err != nil || h.last().URL.Query().Get("waitTimeout") != "31" {
+		t.Fatal(err, h.last().URL)
+	}
+	if _, err := c.Assets.Retrieve(context.Background(), RetrieveAssetOptions{AssetID: "a", WaitTimeout: -1}); CodeOf(err) != CodeSDKInvalidArgument || len(h.calls) != 2 {
 		t.Fatal(err)
 	}
 }
@@ -913,77 +909,6 @@ func TestUploadTimeoutBoundsBinaryUploadsOnly(t *testing.T) {
 	}
 	if _, err = NewServerClient(Options{APIKey: "key", ProjectID: "p", UploadTimeout: -time.Second}); CodeOf(err) != CodeSDKInvalidConfig {
 		t.Fatal(err)
-	}
-}
-
-func TestOversizedOneRequestUploadsAreRefusedBeforeSending(t *testing.T) {
-	c, h := setup(t)
-	ctx := context.Background()
-	cases := []struct {
-		mime string
-		size int64
-	}{
-		{"image/png", 10*1024*1024 + 1},
-		{"video/mp4", 50*1024*1024 + 1},
-		{"application/pdf", 2000*1024*1024 + 1},
-		{"application/vnd.openxmlformats-officedocument.wordprocessingml.document", 50*1024*1024 + 1},
-		{"text/plain", 5000*1024*1024 + 1},
-	}
-	for _, tc := range cases {
-		size := tc.size
-		// The one-shot stream is never read: the declared size is refused first.
-		_, err := c.Assets.Create(ctx, SubmitAssetOptions{Name: "big", Content: &Content{Type: tc.mime, Data: io.MultiReader(strings.NewReader("")), SizeInBytes: &size}})
-		var refused *Error
-		if !errors.As(err, &refused) || refused.Code != CodeUploadTooLarge || refused.Details["limitBytes"] != tc.size-1 || refused.Details["source"] != "plan" {
-			t.Fatal(tc.mime, err)
-		}
-	}
-	if len(h.calls) != 0 {
-		t.Fatal("sent", len(h.calls))
-	}
-	// At the limit the upload is sent in one request (a stream is never split into parts).
-	h.result = JSON{"id": "a", "upload": JSON{"status": "completed"}, "classification": JSON{"status": "processing", "moderation": JSON{"decision": nil}}}
-	size := int64(10 * 1024 * 1024)
-	if _, err := c.Assets.Create(ctx, SubmitAssetOptions{Name: "x.png", Content: &Content{Type: "image/png", Data: io.MultiReader(bytes.NewReader(make([]byte, size))), SizeInBytes: &size}}); err != nil {
-		t.Fatal(err)
-	}
-	if len(h.calls) != 1 {
-		t.Fatal("not sent", len(h.calls))
-	}
-}
-
-// A document's limit holds however it is sent: a declared total over it is refused before the
-// first part, and one at it (or another file's over 50 MiB) is started.
-func TestDocumentUploadsAreLimitedInParts(t *testing.T) {
-	c, h := setup(t)
-	ctx := context.Background()
-	const mib = 1024 * 1024
-	for _, tc := range []struct {
-		mime  string
-		limit int64
-	}{{"application/pdf", 2000 * mib}, {"application/vnd.ms-excel", 50 * mib}} {
-		total := tc.limit + 1
-		_, err := c.Assets.Create(ctx, SubmitAssetOptions{Name: "big", Part: &Content{Type: tc.mime, Bytes: make([]byte, 5*mib)}, TotalSizeInBytes: &total})
-		var refused *Error
-		if !errors.As(err, &refused) || refused.Code != CodeUploadTooLarge || refused.Details["limitBytes"] != tc.limit {
-			t.Fatal(tc.mime, err)
-		}
-	}
-	if len(h.calls) != 0 {
-		t.Fatal("sent", len(h.calls))
-	}
-	h.result = JSON{"id": "a", "upload": JSON{"status": "completed"}, "classification": JSON{"status": "processing", "moderation": JSON{"decision": nil}}}
-	for _, tc := range []struct {
-		mime  string
-		total int64
-	}{{"Application/PDF; charset=binary", 2000 * mib}, {"application/vnd.oasis.opendocument.text", 50 * mib}, {"text/plain", 50*mib + 1}} {
-		total := tc.total
-		if _, err := c.Assets.Create(ctx, SubmitAssetOptions{Name: "doc", Part: &Content{Type: tc.mime, Bytes: make([]byte, 5*mib)}, TotalSizeInBytes: &total}); err != nil {
-			t.Fatal(tc.mime, err)
-		}
-	}
-	if len(h.calls) != 3 {
-		t.Fatal("not sent", len(h.calls))
 	}
 }
 

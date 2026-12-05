@@ -84,87 +84,137 @@ async fn api_errors_have_a_message_and_queued_api_errors_their_status() {
 async fn validation_happens_before_the_transport() {
     let mock = MockServerClient::new().unwrap();
     mock.enqueue(200, json!({"id":"one"}));
-    let blank = mock.assets().classify(SubmitAsset::text(" ")).await;
-    assert_eq!(blank.unwrap_err().code(), &ErrorCode::UploadPayloadInvalid);
-    // An upload with no name and no content.
-    let unnamed = mock.assets().create(SubmitAsset::from_url("", "")).await;
-    assert_eq!(
-        unnamed.unwrap_err().code(),
-        &ErrorCode::UploadPayloadInvalid
-    );
-    let octet = mock
+    // Content without a MIME type has nothing to name it by.
+    let untyped = mock
         .assets()
         .create(SubmitAsset::new(
             "file.bin",
-            Content::bytes(vec![1, 2, 3], "application/octet-stream"),
+            Content::bytes(vec![1, 2, 3], ""),
         ))
-        .await;
-    let octet = octet.unwrap_err();
-    assert_eq!(octet.code(), &ErrorCode::UploadUnsupportedType);
-    assert_eq!(octet.details().get("source"), Some(&json!("calmlens")));
-    let unnumbered = mock
+        .await
+        .unwrap_err();
+    assert_eq!(untyped.code(), &ErrorCode::UploadUnsupportedType);
+    assert_eq!(untyped.details().get("source"), Some(&json!("calmlens")));
+    // A base64 part that doesn't decode on its own.
+    let split = mock
         .assets()
-        .upload_part(UploadPart::new("asset-1", Content::text("x")))
-        .await;
-    assert_eq!(
-        unnumbered.unwrap_err().code(),
-        &ErrorCode::UploadPartInvalidNumber
-    );
+        .upload_part(UploadPart::new(
+            "asset-1",
+            Content {
+                payload: Payload::Base64("aGVsbG".into()),
+                ..Content::text("")
+            }
+            .part(2, true),
+        ))
+        .await
+        .unwrap_err();
+    assert_eq!(split.code(), &ErrorCode::UploadPayloadInvalid);
     assert!(mock.requests().is_empty());
     assert_eq!(mock.remaining_responses(), 1);
 }
 
+/// Rules the API owns (names, text, types, part numbers and sizes) are left to it: each such
+/// request is sent as given, for the API to answer.
 #[tokio::test]
-async fn multipart_sizes_are_refused_before_the_transport_without_a_status() {
+async fn upload_rules_the_api_owns_are_sent_to_it() {
     const MIB: usize = 1024 * 1024;
     let mock = MockServerClient::new().unwrap();
-    mock.enqueue(200, json!({"id":"one"}));
-    let refusals = [
-        // A part under 5 MiB that is not the last.
-        mock.assets()
-            .create(SubmitAsset::multipart(
-                "clip.mp4",
-                Content::bytes(vec![0; MIB], "video/mp4").part(1, false),
-            ))
-            .await
-            .unwrap_err(),
-        mock.assets()
-            .upload_part(UploadPart::new(
-                "asset-1",
-                Content::bytes(vec![0; MIB], "video/mp4").part(2, false),
-            ))
-            .await
-            .unwrap_err(),
-        // An image part over 20 MiB.
-        mock.assets()
-            .create(SubmitAsset::multipart(
-                "large.png",
-                Content::bytes(vec![0; 21 * MIB], "image/png").part(1, false),
-            ))
-            .await
-            .unwrap_err(),
-    ];
-    let codes: Vec<_> = refusals
-        .iter()
-        .map(|error| (error.code().clone(), error.status()))
-        .collect();
+    for _ in 0..7 {
+        mock.enqueue(
+            200,
+            Asset::new("one", AssetClassificationStatus::Queued, None),
+        );
+    }
+    mock.assets()
+        .classify(SubmitAsset::text(" "))
+        .await
+        .unwrap();
     assert_eq!(
-        codes,
-        [
-            (ErrorCode::UploadPayloadInvalid, None),
-            (ErrorCode::UploadPayloadInvalid, None),
-            (ErrorCode::UploadTooLarge, None),
-        ]
+        mock.last_request().unwrap().json().unwrap()["content"]["plainText"],
+        json!(" ")
     );
+    mock.assets()
+        .create(SubmitAsset::new(
+            "",
+            Content::bytes(vec![1, 2, 3], "application/octet-stream"),
+        ))
+        .await
+        .unwrap();
+    let request = mock.last_request().unwrap();
     assert_eq!(
-        refusals[2].details().get("limitBytes"),
-        Some(&json!(20 * MIB))
+        request.query_param("contentType"),
+        Some("application/octet-stream")
     );
-    assert_eq!(refusals[2].details().get("source"), Some(&json!("plan")));
-    assert!(mock.requests().is_empty());
-    assert_eq!(mock.remaining_responses(), 1);
+    assert_eq!(common::upload_form(&request).0["name"], json!(""));
+    mock.assets()
+        .upload_part(UploadPart::new("asset-1", Content::text("x")))
+        .await
+        .unwrap();
+    assert_eq!(
+        mock.last_request().unwrap().query_param("partNumber"),
+        Some("0")
+    );
+    // A first part numbered after 1.
+    mock.assets()
+        .create(SubmitAsset::multipart(
+            "clip.mp4",
+            Content::bytes(vec![0; 8], "video/mp4").part(2, false),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        mock.last_request().unwrap().query_param("partNumber"),
+        Some("2")
+    );
+    // A part under 5 MiB that is not the last.
+    mock.assets()
+        .upload_part(UploadPart::new(
+            "asset-1",
+            Content::bytes(vec![0; MIB], "video/mp4").part(2, false),
+        ))
+        .await
+        .unwrap();
+    let request = mock.last_request().unwrap();
+    assert_eq!(
+        (
+            request.query_param("sizeInBytes"),
+            request.query_param("isFinal")
+        ),
+        (Some("1048576"), Some("false"))
+    );
+    // An image part over 20 MiB.
+    mock.assets()
+        .create(SubmitAsset::multipart(
+            "large.png",
+            Content::bytes(vec![0; 21 * MIB], "image/png").part(1, false),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        mock.last_request().unwrap().query_param("sizeInBytes"),
+        Some("22020096")
+    );
+    // A declared PDF total over the API's limit for documents.
+    mock.assets()
+        .create(
+            SubmitAsset::multipart(
+                "doc.pdf",
+                Content::bytes(vec![0; 8], "application/pdf").part(1, false),
+            )
+            .total_size_in_bytes(2001 * MIB as u64),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        mock.last_request().unwrap().query_param("totalSizeInBytes"),
+        Some("2098200576")
+    );
+    assert_eq!(mock.requests().len(), 7);
+    assert_eq!(mock.remaining_responses(), 0);
 }
 
+/// In-memory content is sent at its own length, leaving a differing declared size to the API; a
+/// reader is sent at the size it was given, so a declared size must match it.
 #[tokio::test]
 async fn declared_payload_sizes_are_checked_for_first_and_later_parts() {
     let mock = MockServerClient::new().unwrap();
@@ -180,7 +230,9 @@ async fn declared_payload_sizes_are_checked_for_first_and_later_parts() {
                 },
             ] {
                 let before = mock.requests().len();
-                if declared == 5 {
+                let reader = matches!(payload, Payload::Reader { .. });
+                let sent = declared == 5 || !reader;
+                if sent {
                     mock.enqueue(
                         200,
                         Asset::new(
@@ -205,7 +257,7 @@ async fn declared_payload_sizes_are_checked_for_first_and_later_parts() {
                         .create(SubmitAsset::multipart("note.txt", part))
                         .await
                 };
-                if declared == 5 {
+                if sent {
                     assert_eq!(result.unwrap().id, "asset-1");
                     let request = mock.last_request().unwrap();
                     if continuation {
@@ -216,7 +268,7 @@ async fn declared_payload_sizes_are_checked_for_first_and_later_parts() {
                         let body = request.json().unwrap();
                         assert_eq!(
                             (&body["part"]["plainText"], &body["sizeInBytes"]),
-                            (&json!("hello"), &json!(5))
+                            (&json!("hello"), &json!(declared))
                         );
                     } else {
                         assert_eq!(request.query_param("sizeInBytes"), Some("5"));
@@ -229,7 +281,7 @@ async fn declared_payload_sizes_are_checked_for_first_and_later_parts() {
             }
         }
     }
-    assert_eq!(mock.requests().len(), 8);
+    assert_eq!(mock.requests().len(), 14);
     assert_eq!(mock.remaining_responses(), 0);
 }
 
@@ -700,94 +752,6 @@ async fn dropping_wait_for_decision_stops_retrieving() {
     tokio::task::yield_now().await;
     // Nothing runs after the future is dropped.
     assert_eq!(mock.requests().len(), 1);
-}
-
-#[tokio::test]
-async fn oversized_one_request_uploads_are_refused_before_the_transport() {
-    const MIB: u64 = 1024 * 1024;
-    let mock = MockServerClient::new().unwrap();
-    for (mime, limit) in [
-        ("image/png", 10 * MIB),
-        ("video/mp4", 50 * MIB),
-        ("application/pdf", 2000 * MIB),
-        (
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            50 * MIB,
-        ),
-        ("text/plain", 5000 * MIB),
-    ] {
-        let size = limit + 1;
-        // The reader is never read: its declared size is refused first.
-        let error = mock
-            .assets()
-            .create(SubmitAsset::new(
-                "big",
-                Content::reader(std::io::empty(), size, mime),
-            ))
-            .await
-            .unwrap_err();
-        assert_eq!(
-            (error.code(), error.status()),
-            (&ErrorCode::UploadTooLarge, None),
-            "{mime}"
-        );
-        assert_eq!(
-            error.details().get("limitBytes"),
-            Some(&json!(limit)),
-            "{mime}"
-        );
-        assert_eq!(
-            error.details().get("source"),
-            Some(&json!("plan")),
-            "{mime}"
-        );
-    }
-    assert!(mock.requests().is_empty());
-}
-
-/// A document's limit holds however it is sent: a declared total over it is refused before the
-/// first part, and one at it (or another file's over 50 MiB) is started.
-#[tokio::test]
-async fn document_totals_over_their_limits_are_refused_before_the_transport() {
-    const MIB: u64 = 1024 * 1024;
-    let mock = MockServerClient::new().unwrap();
-    let first_part = |mime: &str, total: u64| {
-        SubmitAsset::multipart(
-            "doc",
-            Content::bytes(vec![0; 5 * MIB as usize], mime).part(1, false),
-        )
-        .total_size_in_bytes(total)
-    };
-    for (mime, limit) in [
-        ("application/pdf", 2000 * MIB),
-        ("application/vnd.ms-excel", 50 * MIB),
-    ] {
-        let error = mock
-            .assets()
-            .create(first_part(mime, limit + 1))
-            .await
-            .unwrap_err();
-        assert_eq!(*error.code(), ErrorCode::UploadTooLarge, "{mime}");
-        assert_eq!(
-            error.details().get("limitBytes"),
-            Some(&json!(limit)),
-            "{mime}"
-        );
-    }
-    assert!(mock.requests().is_empty());
-    for (mime, total) in [
-        ("Application/PDF; charset=binary", 2000 * MIB),
-        ("application/vnd.oasis.opendocument.text", 50 * MIB),
-        ("text/plain", 50 * MIB + 1),
-    ] {
-        mock.enqueue(200, json!({"id": "doc"}));
-        let sent = mock.assets().create(first_part(mime, total)).await;
-        assert!(
-            !matches!(&sent, Err(error) if *error.code() == ErrorCode::UploadTooLarge),
-            "{mime}: {sent:?}"
-        );
-    }
-    assert_eq!(mock.requests().len(), 3);
 }
 
 /// `get_asset_info` reads `{url}/info` without the API key, keeping only the viewer claims of the

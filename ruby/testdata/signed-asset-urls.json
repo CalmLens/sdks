@@ -194,6 +194,67 @@
         "payload": "k1.QnWiVoCe4plR.s44x38..asset_e5Gm2Rk8XqT3wLp9VbN4",
         "mac": "fe513930796b55da0f41c9f5a84d7ad3"
       }
+    },
+    {
+      "name": "a lifetime over 24 hours, which the CDN refuses",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "expiresIn": 86401
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NnIyOS4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQTOkzwxoHk0EOKLiuURkUg/rendered",
+        "expiresAt": 1700086401000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NnIyOS4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQTOkzwxoHk0EOKLiuURkUg",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s46r29..asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "133a4cf0c681e4d0438a2e2b94464520"
+      }
+    },
+    {
+      "name": "a resource this SDK doesn't list, as one path segment",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "resource": "content"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R/content",
+        "expiresAt": 1700000900000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44x38..asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "0924c34dc6b5794c8eb6c98d56138f11"
+      }
+    },
+    {
+      "name": "the original through a lens, which the CDN refuses",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "resource": "original",
+        "lens": "thumbnail"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC5vLmFzc2V0X2U1R20yUms4WHFUM3dMcDlWYk40zbJp-jhjUpa-sWWLhkQFDw/original/@thumbnail",
+        "expiresAt": 1700000900000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC5vLmFzc2V0X2U1R20yUms4WHFUM3dMcDlWYk40zbJp-jhjUpa-sWWLhkQFDw",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44x38.o.asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "cdb269fa38635296beb1658b8644050f"
+      }
     }
   ],
   "rejections": [
@@ -202,14 +263,6 @@
       "options": {
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
         "expiresIn": 0
-      },
-      "error": "sdk/invalid-argument"
-    },
-    {
-      "name": "lifetime over 24 hours",
-      "options": {
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "expiresIn": 86401
       },
       "error": "sdk/invalid-argument"
     },
@@ -245,23 +298,6 @@
       "name": "empty external ID",
       "options": {
         "externalId": ""
-      },
-      "error": "sdk/invalid-argument"
-    },
-    {
-      "name": "unknown resource",
-      "options": {
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "resource": "content"
-      },
-      "error": "sdk/invalid-argument"
-    },
-    {
-      "name": "the original through a lens",
-      "options": {
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "resource": "original",
-        "lens": "thumbnail"
       },
       "error": "sdk/invalid-argument"
     }

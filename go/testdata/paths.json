@@ -288,7 +288,7 @@
           "region": "XX"
         }
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered?viewerClaims=%7B%22region%22%3A%22XX%22%7D"
     },
     {
       "options": {
@@ -572,7 +572,7 @@
         "resource": "placeholder",
         "lens": "thumbnail"
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/placeholder/@thumbnail"
     },
     {
       "options": {
@@ -580,7 +580,7 @@
         "resource": "placeholder",
         "transform": "width=10"
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/placeholder/width=10"
     },
     {
       "options": {
@@ -590,7 +590,7 @@
           "width": 10
         }
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/placeholder/width=10"
     },
     {
       "options": {
@@ -615,7 +615,7 @@
         "resource": "hls",
         "lens": "thumbnail"
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/hls/index.m3u8/@thumbnail"
     },
     {
       "options": {
@@ -625,7 +625,7 @@
           "width": 10
         }
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/hls/index.m3u8/width=10"
     },
     {
       "options": {
@@ -640,7 +640,7 @@
         "resource": "embed",
         "transform": "width=10"
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/embed/width=10"
     },
     {
       "options": {
@@ -665,7 +665,7 @@
         "resource": "info",
         "lens": "thumbnail"
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/info/@thumbnail"
     },
     {
       "options": {
@@ -680,7 +680,7 @@
         "resource": "original",
         "lens": "thumbnail"
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/original/@thumbnail"
     },
     {
       "options": {
@@ -688,14 +688,14 @@
         "resource": "original",
         "transform": "width=10"
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/original/width=10"
     },
     {
       "options": {
         "assetId": "asset-1",
         "resource": "content"
       },
-      "error": "sdk/invalid-argument"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/content"
     },
     {
       "options": {

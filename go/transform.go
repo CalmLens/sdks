@@ -327,9 +327,6 @@ func serializeTransform(transform any) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err = assertTransformOptions(options); err != nil {
-		return "", err
-	}
 	var pairs []string
 	for _, key := range sortedKeys(options) {
 		if !transformOptionName.MatchString(key) {
@@ -522,7 +519,8 @@ func inEnum(values []any, value any) bool {
 // checkTransformOptions checks decoded transform options against the image transform schema, as
 // the CDN does, and returns the dotted keys it doesn't know and those whose values it refuses (or
 // that are required and missing). Options set to null are left out of a selector, so they are not
-// checked.
+// checked. Only calmlenstest's in-memory CDN uses it (contract.CheckTransformOptions): the client
+// sends any options with valid names and leaves their values to the CDN.
 func checkTransformOptions(options map[string]any) (unknownKeys, invalidKeys []string) {
 	unknownKeys, invalidKeys = []string{}, []string{}
 	var check func(schema transformRule, value any, key string)
@@ -573,34 +571,6 @@ func checkTransformOptions(options map[string]any) (unknownKeys, invalidKeys []s
 	}
 	check(transformSchema, options, "")
 	return unknownKeys, invalidKeys
-}
-
-// assertTransformOptions returns sdk/invalid-argument naming each transform option the CDN would
-// refuse, with the keys in its details.
-func assertTransformOptions(options map[string]any) error {
-	unknownKeys, invalidKeys := checkTransformOptions(options)
-	if len(unknownKeys) == 0 && len(invalidKeys) == 0 {
-		return nil
-	}
-	var problems []string
-	if len(unknownKeys) > 0 {
-		problems = append(problems, plural("unknown option", len(unknownKeys))+" "+strings.Join(unknownKeys, ", "))
-	}
-	if len(invalidKeys) > 0 {
-		problems = append(problems, plural("invalid value", len(invalidKeys))+" for "+strings.Join(invalidKeys, ", "))
-	}
-	return &Error{
-		Code:    CodeSDKInvalidArgument,
-		Message: "Transform options are invalid: " + strings.Join(problems, "; ") + ". Pass the options themselves, such as ImageTransformOptions{Width: calmlens.Ptr(640), Format: calmlens.ImageFormatWebP}.",
-		Details: JSON{"unknownKeys": unknownKeys, "invalidKeys": invalidKeys},
-	}
-}
-
-func plural(word string, count int) string {
-	if count > 1 {
-		return word + "s"
-	}
-	return word
 }
 
 var (

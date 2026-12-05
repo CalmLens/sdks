@@ -6,7 +6,6 @@ import {
   CalmLensConnection,
   expectAsset,
   getMockHooks,
-  invalidPayload,
   MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH,
   newIdempotencyKey,
   prepareSubmitAssetOptions,
@@ -119,7 +118,6 @@ import {
   pollForDecision,
   stringifyQuery,
   toTextAssetOptions,
-  validateBatchAssetsOptions,
   validateServerClientOptions,
 } from "./CalmLensUtils";
 import { isBrowserRuntime, isReactNativeRuntime } from "./CalmLensVersion";
@@ -140,19 +138,6 @@ const getEnsureLensCacheKey = (options: EnsureLensOptions): string =>
   });
 
 const requireId = (value: unknown, name: string): string => encodePathSegment(value, name);
-
-/** `options`, after checking that text it classifies isn't empty. */
-const checkedTextContent = <T extends SubmitAssetOptions>(options: T): T => {
-  if (
-    options &&
-    "content" in options &&
-    "plainText" in options.content &&
-    (typeof options.content.plainText !== "string" || !options.content.plainText.trim())
-  ) {
-    throw invalidPayload("Text to classify must be a non-empty string");
-  }
-  return options;
-};
 
 /** A signal that aborts when any of `signals` does. */
 const anySignal = (signals: AbortSignal[]): AbortSignal => {
@@ -419,7 +404,6 @@ export default class CalmLensServerClient {
   ): Promise<CalmLensResponse<Asset>> {
     const connection = this.#connection.forCall(operation, requestOptions);
     const body = prepareSubmitAssetOptions(options, {
-      deferUploadChecks: connection.deferUploadChecks,
       partSizeBytes: connection.partSizeBytes,
     });
     const uploadsPath = `${this.#projectPath}/assets`;
@@ -539,7 +523,7 @@ export default class CalmLensServerClient {
       ): Promise<CalmLensResponse<Asset>> =>
         this.#submitAsset(
           "text.classify",
-          checkedTextContent(toTextAssetOptions(checked("text.classify", options))),
+          toTextAssetOptions(checked("text.classify", options)),
           true,
           requestOptions,
         ),
@@ -706,7 +690,7 @@ export default class CalmLensServerClient {
       ): Promise<CalmLensResponse<Asset>> =>
         this.#submitAsset(
           "assets.classify",
-          checkedTextContent(checked("assets.classify", options)),
+          checked("assets.classify", options),
           true,
           requestOptions,
         ),
@@ -891,7 +875,9 @@ export default class CalmLensServerClient {
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<BatchAssetsResponse>> => {
         const { assetIds, operation } = checked("assets.batch", options);
-        validateBatchAssetsOptions({ assetIds, operation });
+        if (!Array.isArray(assetIds) || assetIds.some((assetId) => typeof assetId !== "string")) {
+          throw invalidArgument("assetIds must be an array of asset IDs");
+        }
         return this.#send(
           "assets.batch",
           requestOptions,

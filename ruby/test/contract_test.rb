@@ -49,25 +49,32 @@ class ContractTest < Minitest::Test
   end
   each_case('transform', TRANSFORM_OPTIONS['cases']) { |item| item['selector'] }
 
-  # Options the CDN refuses are refused before any URL is built, naming every refused key.
+  # Options the CDN refuses are sent: the client builds the URL, and the mock CDN's check names
+  # every key the CDN refuses with `transform-options/invalid`.
   def replay_invalid_transform(item)
-    client = CalmLens::ServerClient.new(api_key: 'key', project_id: 'project-1', transport: ->(_) { flunk 'sent a request' })
-    error = assert_raises(CalmLens::InvalidArgumentError, item['options'].inspect) do
-      client.cdn.get_asset_url(asset_id: 'asset-1', resource: 'rendered', transform: item['options'])
-    end
-    assert_equal 'sdk/invalid-argument', error.code
-    assert_equal item.slice('unknownKeys', 'invalidKeys'), error.details
-    (item['unknownKeys'] + item['invalidKeys']).each { |key| assert_includes error.message, key }
+    client = CalmLens::ServerClient.new(api_key: 'key', project_id: 'project-1')
+    url = client.cdn.get_asset_url(asset_id: 'asset-1', resource: 'rendered', transform: item['options'])
+    selector = CalmLens.const_get(:Transforms).serialize(item['options'])
+    assert_equal "https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered/#{selector}", url
+    assert_equal [item['unknownKeys'], item['invalidKeys']], CalmLens.const_get(:TransformRules).check(item['options'])
   end
   each_case('invalid_transform', TRANSFORM_OPTIONS['invalid']) { |item| JSON.generate(item['options']) }
 
-  # upload-mime-types.json: an upload of a type the API refuses is refused before it is sent.
+  # upload-mime-types.json: an upload of a type the API refuses is sent, and the API's refusal raised.
   def replay_refused_upload_type(type)
-    client = CalmLens::ServerClient.new(api_key: 'key', project_id: 'project-1', transport: ->(_) { flunk 'sent a request' })
+    sent = []
+    refusal = JSON.generate({ code: 'upload/unsupported-type', message: 'Refused', details: { mimeType: type } })
+    transport = lambda do |request|
+      sent << request
+      CalmLens::Response.new(status: 415, body: refusal, headers: { 'content-type' => 'application/json' })
+    end
+    client = CalmLens::ServerClient.new(api_key: 'key', project_id: 'project-1', transport: transport, max_retries: 0)
     error = assert_raises(CalmLens::Error, type) do
       client.assets.create(name: 'x', content: { base64: 'aGVsbG8=', type: type })
     end
-    assert_equal ['upload/unsupported-type', { 'mimeType' => type, 'source' => 'calmlens' }], [error.code, error.details]
+    assert_equal ['upload/unsupported-type', 415, 1], [error.code, error.status, sent.size]
+    # The mock API's check, which refuses it as the API does.
+    refute CalmLens.const_get(:Internal).accepted_upload_mime_type?(type)
   end
   each_case('refused_upload_type', fixture('upload-mime-types')['refused']) { |type| type }
 
@@ -206,7 +213,7 @@ class ContractTest < Minitest::Test
   end
 
   def check_error(wanted, error, saved, label)
-    assert_equal wanted.slice('code', 'status'), { 'code' => error.code, 'status' => error.status }, label
+    assert_equal(*%w[code status message].filter_map { |key| [wanted[key], error.public_send(key)] if wanted.key?(key) }.transpose, label)
     ERROR_KINDS.fetch(wanted['kind']).each { |kind| assert_kind_of kind, error, "#{label} is #{wanted['kind']}" } if wanted.key?('kind')
     assert_equal wanted['retryAfter'], error.retry_after, "#{label}: retryAfter" if wanted.key?('retryAfter')
     # `details` lists only the keys to compare, and objects in them (such as each of a validation

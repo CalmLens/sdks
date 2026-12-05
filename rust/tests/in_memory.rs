@@ -595,9 +595,13 @@ async fn enqueued_events_fill_in_their_fields_and_join_the_feed() {
 #[tokio::test]
 async fn the_events_feed_refuses_unknown_types_and_an_empty_types_list_filters_nothing() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    for types in [
-        vec![EventType::from("asset.exploded")],
-        vec![EventType::AssetBlocked, EventType::from("blocked")],
+    // Like the API, the issue names the unknown item.
+    for (types, path) in [
+        (vec![EventType::from("asset.exploded")], "types.0"),
+        (
+            vec![EventType::AssetBlocked, EventType::from("blocked")],
+            "types.1",
+        ),
     ] {
         let error = mock
             .events()
@@ -615,7 +619,7 @@ async fn the_events_feed_refuses_unknown_types_and_an_empty_types_list_filters_n
                 &error.details()["issues"][0]["code"]
             ),
             (
-                &json!("types"),
+                &json!(path),
                 &json!(ErrorCode::ValidationInvalidValue.as_str())
             ),
             "{types:?}"
@@ -1623,13 +1627,34 @@ async fn the_history_records_reports_and_decisions() {
         fact(&events_of(&mock, "asset.review-requested")[0], "note"),
         &json!(null)
     );
-    let decided = mock
+    // Like the API's schema, each category may be listed once.
+    let repeated = mock
         .assets()
         .decide(
             DecideAsset::new(&asset.id, AssetModerationDecision::Blocked, "Abuse").categories([
                 ClassificationCategory::Harassment,
                 ClassificationCategory::Harassment,
             ]),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        (
+            repeated.code(),
+            &repeated.details()["issues"][0]["path"],
+            &repeated.details()["issues"][0]["code"]
+        ),
+        (
+            &ErrorCode::ValidationInvalidRequest,
+            &json!("categories"),
+            &json!(ErrorCode::ValidationInvalidValue.as_str())
+        )
+    );
+    let decided = mock
+        .assets()
+        .decide(
+            DecideAsset::new(&asset.id, AssetModerationDecision::Blocked, "Abuse")
+                .categories([ClassificationCategory::Harassment]),
         )
         .await
         .unwrap();
@@ -1799,6 +1824,7 @@ async fn retrieve_asks_calmlens_to_hold_the_response() {
             ("waitTimeout".to_owned(), "30".to_owned())
         ]
     );
+    // A wait over the API's longest is sent for the API to refuse.
     let sent = mock.requests().len();
     let error = mock
         .assets()
@@ -1806,8 +1832,15 @@ async fn retrieve_asks_calmlens_to_hold_the_response() {
         .await
         .unwrap_err();
     assert_eq!(
-        (error.code(), mock.requests().len()),
-        (&ErrorCode::InvalidArgument, sent)
+        (
+            error.status().map(|status| status.as_u16()),
+            mock.requests().len()
+        ),
+        (Some(400), sent + 1)
+    );
+    assert_eq!(
+        mock.last_request().unwrap().query_param("waitTimeout"),
+        Some("31")
     );
 }
 

@@ -7682,12 +7682,29 @@
       ]
     },
     {
-      "name": "a video over 50 MiB in one request is refused before any request",
+      "name": "a video over 50 MiB in one request is sent, and the API's upload/too-large raised",
       "area": "uploads",
       "client": {
         "partSizeBytes": 67108864
       },
-      "responses": [],
+      "responses": [
+        {
+          "status": 413,
+          "body": {
+            "code": "upload/too-large",
+            "message": "The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan's (`plan`) or the upload preset's (`preset`).",
+            "requestId": "req-1",
+            "details": {
+              "limitBytes": 52428800,
+              "source": "plan"
+            }
+          },
+          "headers": {
+            "x-request-id": "req-1",
+            "content-type": "application/json"
+          }
+        }
+      ],
       "steps": [
         {
           "operation": "assets.create",
@@ -7706,8 +7723,8 @@
           "expect": {
             "error": {
               "code": "upload/too-large",
-              "status": null,
-              "requestId": null,
+              "status": 413,
+              "requestId": "req-1",
               "retryAfter": null,
               "details": {
                 "limitBytes": 52428800,
@@ -7717,12 +7734,70 @@
           }
         }
       ],
-      "requests": []
+      "requests": [
+        {
+          "method": "POST",
+          "origin": "https://api.calmlens.com",
+          "path": "/v1/projects/project-1/assets",
+          "rawQuery": "wait=false&contentType=video%2Fmp4&sizeInBytes=53477376",
+          "query": [
+            [
+              "wait",
+              "false"
+            ],
+            [
+              "contentType",
+              "video/mp4"
+            ],
+            [
+              "sizeInBytes",
+              "53477376"
+            ]
+          ],
+          "headers": {
+            "idempotency-key": {
+              "$uuid": "generated-1"
+            },
+            "accept": "application/json",
+            "x-calmlens-upload": "content",
+            "content-type": {
+              "$regex": "^multipart/form-data; ?boundary="
+            }
+          },
+          "form": {
+            "options": {
+              "name": "clip.mp4"
+            },
+            "file": {
+              "contentType": "video/mp4",
+              "bodyLength": 53477376,
+              "bodySha256": "edde6820694795e0094d6ee9a196953845c8ec18f9d586fdde93b29a495a5bb1"
+            }
+          }
+        }
+      ]
     },
     {
-      "name": "a multipart audio upload declaring over 2 GiB is refused before any request",
+      "name": "a multipart audio upload declaring over 2 GiB is sent, and the API's upload/too-large raised",
       "area": "uploads",
-      "responses": [],
+      "responses": [
+        {
+          "status": 413,
+          "body": {
+            "code": "upload/too-large",
+            "message": "The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan's (`plan`) or the upload preset's (`preset`).",
+            "requestId": "req-1",
+            "details": {
+              "limitBytes": 2147483648,
+              "source": "plan"
+            }
+          },
+          "headers": {
+            "x-request-id": "req-1",
+            "content-type": "application/json"
+          }
+        }
+      ],
       "steps": [
         {
           "operation": "assets.create",
@@ -7743,8 +7818,8 @@
           "expect": {
             "error": {
               "code": "upload/too-large",
-              "status": null,
-              "requestId": null,
+              "status": 413,
+              "requestId": "req-1",
               "retryAfter": null,
               "details": {
                 "limitBytes": 2147483648,
@@ -7754,7 +7829,60 @@
           }
         }
       ],
-      "requests": []
+      "requests": [
+        {
+          "method": "POST",
+          "origin": "https://api.calmlens.com",
+          "path": "/v1/projects/project-1/assets",
+          "rawQuery": "wait=false&contentType=audio%2Fmpeg&sizeInBytes=5242880&partNumber=1&isFinal=false&totalSizeInBytes=2147483649",
+          "query": [
+            [
+              "wait",
+              "false"
+            ],
+            [
+              "contentType",
+              "audio/mpeg"
+            ],
+            [
+              "sizeInBytes",
+              "5242880"
+            ],
+            [
+              "partNumber",
+              "1"
+            ],
+            [
+              "isFinal",
+              "false"
+            ],
+            [
+              "totalSizeInBytes",
+              "2147483649"
+            ]
+          ],
+          "headers": {
+            "idempotency-key": {
+              "$uuid": "generated-1"
+            },
+            "accept": "application/json",
+            "x-calmlens-upload": "part",
+            "content-type": {
+              "$regex": "^multipart/form-data; ?boundary="
+            }
+          },
+          "form": {
+            "options": {
+              "name": "talk.mp3"
+            },
+            "file": {
+              "contentType": "audio/mpeg",
+              "bodyLength": 5242880,
+              "bodySha256": "dba67a476fa78973aabb087f214a1010f3bebca053674e0af50dfe5a582112be"
+            }
+          }
+        }
+      ]
     },
     {
       "name": "text.classify sends the text as JSON with a custom name and options",

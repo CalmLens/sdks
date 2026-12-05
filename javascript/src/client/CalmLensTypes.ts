@@ -608,8 +608,11 @@ export type CdnAssetReference =
 
 /** A resource beneath an asset URL, with its selector and viewer claims. */
 export interface CdnAssetLocation {
-  /** The resource. Defaults to `rendered`. */
-  resource?: CdnResource;
+  /**
+   * The resource. Defaults to `rendered`. A name this SDK doesn't list is sent as it is, as one
+   * path segment.
+   */
+  resource?: CdnResource | (string & {});
   /** A named lens, such as `thumbnail`. Needs a resource that takes one. */
   lens?: string;
   /** Transform options, applied after the lens. Needs a resource that takes them. */

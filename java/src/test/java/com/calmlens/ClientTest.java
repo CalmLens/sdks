@@ -398,56 +398,40 @@ class ClientTest {
     assertEquals("https://cdn.calmlens.com/v1/assets/project-1/a%2Fb/rendered", client.cdn().getAssetUrl(CdnRequestParams.builder().setAssetId("a/b").build()));
   }
 
-  @Test void multipartSizesAreRefusedBeforeSendingWithoutAStatus() {
-    CalmLensServerClient client = client(request -> fail("A refused part made an HTTP request"));
-    int mib = 1024 * 1024;
-    Map<String, org.junit.jupiter.api.function.Executable> refusals = new LinkedHashMap<>();
-    refusals.put(ErrorCodes.UPLOAD_PAYLOAD_INVALID + " first", () -> client.assets().create(AssetCreateParams.builder().setName("clip.mp4")
-        .setPart(Content.bytes(new byte[mib], "video/mp4").withPartNumber(1).withIsFinal(false)).build()));
-    refusals.put(ErrorCodes.UPLOAD_PAYLOAD_INVALID + " later", () -> client.assets().uploadPart("asset-1",
-        AssetUploadPartParams.builder().setPart(Content.bytes(new byte[mib], "video/mp4").withPartNumber(2).withIsFinal(false)).build()));
-    refusals.put(ErrorCodes.UPLOAD_TOO_LARGE, () -> client.assets().create(AssetCreateParams.builder().setName("large.png")
-        .setPart(Content.bytes(new byte[21 * mib], "image/png").withPartNumber(1).withIsFinal(false)).build()));
-    refusals.forEach((name, call) -> {
-      CalmLensException error = assertThrows(CalmLensException.class, call, name);
-      assertEquals(name.split(" ")[0], error.getCode(), name);
-      assertEquals(0, error.getStatus(), name);
-      assertTrue(error.isLocal(), name);
-    });
-  }
-
-  @Test void oversizedOneRequestUploadsAreRefusedBeforeSending() {
-    CalmLensServerClient client = client(request -> fail("A refused upload made an HTTP request"));
-    long mib = 1024 * 1024;
-    Map<String, Long> sizes = Map.of("image/png", 10 * mib + 1, "video/mp4", 50 * mib + 1, "application/pdf", 2000 * mib + 1,
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 50 * mib + 1, "text/plain", 5000 * mib + 1);
-    sizes.forEach((type, size) -> {
-      // The stream is never read: its declared size is refused first.
-      CalmLensException error = assertThrows(CalmLensException.class, () -> client.assets().create(AssetCreateParams.builder().setName("big")
-          .setContent(Content.stream(new java.io.ByteArrayInputStream(new byte[0]), size, type)).build()), type);
-      assertEquals(ErrorCodes.UPLOAD_TOO_LARGE, error.getCode(), type);
-      assertEquals(Map.of("limitBytes", size - 1, "source", "plan"), error.getDetails(), type);
-    });
-  }
-
-  @Test void documentTotalsOverTheirLimitsAreRefusedBeforeTheFirstPart() {
+  @Test void uploadSizesAndPartNumbersAreLeftToTheApi() {
     List<Transport.Request> sent = new ArrayList<>();
     CalmLensServerClient client = client(request -> {
       sent.add(request);
-      return json(asset("doc", "processing", "pending"));
+      return json(asset("big", "processing", "pending"));
     });
     int mib = 1024 * 1024;
-    java.util.function.BiFunction<String, Long, AssetCreateParams> firstPart = (type, total) -> AssetCreateParams.builder().setName("doc")
-        .setPart(Content.bytes(new byte[5 * mib], type).withPartNumber(1).withIsFinal(false)).setTotalSizeInBytes(total).build();
-    Map.of("application/pdf", 2000L * mib, "application/vnd.ms-excel", 50L * mib).forEach((type, limit) -> {
-      CalmLensException error = assertThrows(CalmLensException.class, () -> client.assets().create(firstPart.apply(type, limit + 1)), type);
-      assertEquals(ErrorCodes.UPLOAD_TOO_LARGE, error.getCode(), type);
-      assertEquals(Map.of("limitBytes", limit, "source", "plan"), error.getDetails(), type);
-    });
-    assertEquals(0, sent.size());
-    Map.of("Application/PDF; charset=binary", 2000L * mib, "application/vnd.oasis.opendocument.text", 50L * mib, "text/plain", 50L * mib + 1)
-        .forEach((type, total) -> client.assets().create(firstPart.apply(type, total)));
-    assertEquals(3, sent.size());
+    // Each of these is the API's to refuse, so each reaches it as given.
+    client.assets().create(AssetCreateParams.builder().setName("clip.mp4")
+        .setPart(Content.bytes(new byte[mib], "video/mp4").withPartNumber(1).withIsFinal(false)).build());
+    client.assets().uploadPart("asset-1", AssetUploadPartParams.builder()
+        .setPart(Content.bytes(new byte[mib], "video/mp4").withPartNumber(0).withIsFinal(false)).build());
+    client.assets().create(AssetCreateParams.builder().setName("large.png")
+        .setPart(Content.bytes(new byte[21 * mib], "image/png").withPartNumber(3).withIsFinal(false)).build());
+    client.assets().create(AssetCreateParams.builder().setName("doc")
+        .setPart(Content.bytes(new byte[5 * mib], "application/pdf").withPartNumber(1).withIsFinal(false)).setTotalSizeInBytes(2001L * mib).build());
+    client.assets().create(AssetCreateParams.builder().setName("big")
+        .setContent(Content.stream(new java.io.ByteArrayInputStream(new byte[0]), 50L * mib + 1, "video/mp4")).build());
+    List<Map<String, String>> queries = sent.stream().map(request -> {
+      Map<String, String> query = new LinkedHashMap<>();
+      for (String pair : request.uri().getRawQuery().split("&")) query.put(pair.substring(0, pair.indexOf('=')), pair.substring(pair.indexOf('=') + 1));
+      return query;
+    }).toList();
+    assertEquals(5, queries.size());
+    // A part under 5 MiB that isn't the last.
+    assertEquals(List.of("1", String.valueOf(mib), "false"), List.of(queries.get(0).get("partNumber"), queries.get(0).get("sizeInBytes"), queries.get(0).get("isFinal")));
+    // A later part numbered below 1.
+    assertEquals(List.of("0", String.valueOf(mib)), List.of(queries.get(1).get("partNumber"), queries.get(1).get("sizeInBytes")));
+    // A first part over 20 MiB of an image, numbered after 1.
+    assertEquals(List.of("3", String.valueOf(21 * mib)), List.of(queries.get(2).get("partNumber"), queries.get(2).get("sizeInBytes")));
+    // A PDF whose declared total is over the limit for PDFs.
+    assertEquals(String.valueOf(2001L * mib), queries.get(3).get("totalSizeInBytes"));
+    // A video over the one-request limit.
+    assertEquals(String.valueOf(50L * mib + 1), queries.get(4).get("sizeInBytes"));
   }
 
   private static String url(CalmLensServerClient client, ImageTransformOptions transform) {

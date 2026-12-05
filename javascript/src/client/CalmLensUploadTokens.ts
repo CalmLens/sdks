@@ -1,7 +1,6 @@
 import {
   signUploadToken,
   UPLOAD_TOKEN_DEFAULT_TTL_SECONDS,
-  UPLOAD_TOKEN_MAX_TTL_SECONDS,
   uploadTokenKeyPrefix,
 } from "../contract/UploadToken.js";
 import { invalidArgument } from "./CalmLensError";
@@ -22,10 +21,8 @@ export const signUploadTokenWithApiKey = async (
   if (!options || typeof options !== "object") throw invalidArgument("Options are required");
   const { uploadPresetId, externalId, expiresIn = UPLOAD_TOKEN_DEFAULT_TTL_SECONDS } = options;
   encodePathSegment(uploadPresetId, "Upload preset ID");
-  if (!Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > UPLOAD_TOKEN_MAX_TTL_SECONDS) {
-    throw invalidArgument(
-      `expiresIn must be a whole number from 1 to ${UPLOAD_TOKEN_MAX_TTL_SECONDS}`,
-    );
+  if (!Number.isInteger(expiresIn) || expiresIn < 1) {
+    throw invalidArgument("expiresIn must be a whole number of seconds, at least 1");
   }
   if (externalId !== undefined && (typeof externalId !== "string" || !externalId)) {
     throw invalidArgument("externalId must be a non-empty string");

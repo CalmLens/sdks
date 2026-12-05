@@ -146,7 +146,7 @@ class AutomaticMultipartTest < Minitest::Test
     assert_nil sent[2].key
   end
 
-  def test_refuses_a_bad_part_size_an_over_long_key_and_an_image_over_20_mib
+  def test_refuses_a_bad_part_size_and_an_over_long_key
     [(5 * MIB) - 1, (64 * MIB) + 1, 6.0 * MIB].each do |size|
       error = assert_raises(CalmLens::ConfigurationError) { CalmLens::ServerClient.new(api_key: 'key', project_id: 'p', part_size_bytes: size) }
       assert_equal CalmLens::SdkErrorCodes::INVALID_CONFIG, error.code
@@ -157,10 +157,6 @@ class AutomaticMultipartTest < Minitest::Test
                            request_options: { idempotency_key: 'k' * 241 })
     end
     assert_equal CalmLens::SdkErrorCodes::INVALID_ARGUMENT, error.code
-    error = assert_raises(CalmLens::InvalidArgumentError) do
-      client.assets.create(name: 'huge.png', content: { data: file_of(21 * MIB), type: 'image/png' })
-    end
-    assert_equal [CalmLens::ErrorCodes::UPLOAD_TOO_LARGE, { 'limitBytes' => 20 * MIB, 'source' => 'plan' }], [error.code, error.details]
     assert_empty sent
   end
 

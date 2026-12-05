@@ -23,7 +23,7 @@ module CalmLens
       # Within this call, assets.classify's requests report the text.classify operation.
       call(options, __method__) do
         text = options[:text]
-        raise Internal.invalid('Text to classify must be a non-empty string') unless text.is_a?(String) && !text.strip.empty?
+        raise Internal.invalid('text must be a String') unless text.is_a?(String)
 
         external = options[:external_id]
         name = options.fetch(:name) { external.is_a?(String) && !external.empty? ? external : 'text' }

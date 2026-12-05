@@ -37,8 +37,7 @@ from . import error_codes
 from ._option_keys import NULLABLE_OPTION_KEYS
 from ._server_timing import ServerTiming, client_overhead_ms, parse_server_timing
 from ._transform_schema import TRANSFORM_OPTIONS_SCHEMA
-from ._upload_mime_types import (UPLOAD_MIME_DOCUMENTS, UPLOAD_MIME_PREFIXES, UPLOAD_MIME_REJECTED, UPLOAD_MIME_SUFFIXES,
-                                 UPLOAD_MIME_TYPES)
+from ._upload_mime_types import UPLOAD_MIME_PREFIXES, UPLOAD_MIME_REJECTED, UPLOAD_MIME_SUFFIXES, UPLOAD_MIME_TYPES
 from ._version import __version__
 from .errors import (CalmLensAPIError, CalmLensCancelledError, CalmLensConfigurationError, CalmLensConnectionError, CalmLensError,
                      CalmLensInvalidArgumentError, CalmLensInvalidResponseError, CalmLensTimeoutError, _error,
@@ -547,7 +546,9 @@ def _has_rule_type(type: Any, value: Any) -> bool:
 def _check_transform_options(options: Mapping[str, Any]) -> tuple[list[str], list[str]]:
     """Check transform options against the image transform schema, as the CDN does: the dotted
     keys it doesn't know and those whose values it refuses (or that are required and missing).
-    ``None`` options are left out of a selector, so they are not checked."""
+    ``None`` options are left out of a selector, so they are not checked. Only the mock CDN
+    (``calmlens.testing``) uses it: the real client leaves these checks to the CDN, which answers
+    ``transform-options/invalid``."""
     unknown_keys: list[str] = []
     invalid_keys: list[str] = []
 
@@ -582,22 +583,6 @@ def _check_transform_options(options: Mapping[str, Any]) -> tuple[list[str], lis
     return unknown_keys, invalid_keys
 
 
-def _assert_transform_options(options: Mapping[str, Any]) -> None:
-    """Raise ``sdk/invalid-argument`` naming each transform option the CDN would refuse."""
-    unknown_keys, invalid_keys = _check_transform_options(options)
-    if not unknown_keys and not invalid_keys:
-        return
-    problems = []
-    if unknown_keys:
-        problems.append(f"unknown option{'s' if len(unknown_keys) > 1 else ''} {', '.join(unknown_keys)}")
-    if invalid_keys:
-        problems.append(f"invalid value{'s' if len(invalid_keys) > 1 else ''} for {', '.join(invalid_keys)}")
-    raise CalmLensInvalidArgumentError(
-        error_codes.SDK_INVALID_ARGUMENT,
-        f"Transform options are invalid: {'; '.join(problems)}. Pass the options themselves, such as "
-        '{"width": 640, "format": "webp"}.', {"unknownKeys": unknown_keys, "invalidKeys": invalid_keys})
-
-
 def _serialize_transform(transform: Any) -> str:
     """Serialize structured transform options as a CDN selector, such as ``fit=cover,width=640``.
 
@@ -607,7 +592,6 @@ def _serialize_transform(transform: Any) -> str:
     """
     if not isinstance(transform, Mapping):
         raise _invalid("Transform options must be a mapping")
-    _assert_transform_options(transform)
     pairs: list[str] = []
     for key in _sorted_keys(transform):
         _transform_options(pairs, key, transform[key])
@@ -632,17 +616,6 @@ def _has_transform(transform: Any) -> bool:
     return transform is not None and transform != ""
 
 
-#: The ISO 3166-1 alpha-2 countries a viewer's ``region`` can be, as the CDN accepts them.
-VIEWER_COUNTRIES: frozenset[str] = frozenset(
-    "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ "
-    "CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO "
-    "FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE "
-    "JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO "
-    "MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW "
-    "PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM "
-    "TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split())
-
-
 def _url_viewer_claims(claims: Any) -> dict[str, Any] | None:
     """The viewer claims a URL carries: ``region`` when set and ``ageConfirmed`` only when true, in
     that order. No region and an unconfirmed age are the CDN's defaults, left out so default URLs
@@ -652,8 +625,8 @@ def _url_viewer_claims(claims: Any) -> dict[str, Any] | None:
     if not isinstance(claims, Mapping) or any(key not in ("region", "ageConfirmed") for key in claims):
         raise _invalid("viewer_claims takes only region and ageConfirmed")
     region, age_confirmed = claims.get("region"), claims.get("ageConfirmed")
-    if "region" in claims and (not isinstance(region, str) or region not in VIEWER_COUNTRIES):
-        raise _invalid("viewer_claims region must be an ISO 3166-1 alpha-2 country code, such as DE")
+    if "region" in claims and not isinstance(region, str):
+        raise _invalid("viewer_claims region must be a string, such as DE")
     if "ageConfirmed" in claims and not isinstance(age_confirmed, bool):
         raise _invalid("viewer_claims ageConfirmed must be a boolean")
     sent = {**({"region": region} if region else {}), **({"ageConfirmed": True} if age_confirmed is True else {})}
@@ -1131,7 +1104,7 @@ class _FormBody:
 _PAYLOAD_KEYS = ("plainText", "base64", "data")
 
 
-def _payload(payload: object, multipart: bool = False, part_size: bool = True) -> _Body:
+def _payload(payload: object, multipart: bool = False) -> _Body:
     if not isinstance(payload, Mapping):
         raise _invalid("content must be a dict")
     legacy = [k for k in ("uint8Array", "buffer", "bytes") if k in payload]
@@ -1177,49 +1150,9 @@ def _payload(payload: object, multipart: bool = False, part_size: bool = True) -
         raise _invalid(f"data must be bytes, bytearray, memoryview or a binary file, not {type(value).__name__}",
                        error_codes.UPLOAD_PAYLOAD_INVALID)
     if body.stream is None:
+        # In-memory content is sent with its measured length, whatever ``sizeInBytes`` says.
         body.size = len(cast(bytes, body.data))
-        if declared is not None and declared != body.size:
-            raise _invalid("sizeInBytes must match the payload byte length", error_codes.UPLOAD_PAYLOAD_INVALID)
-    if part_size and multipart and not payload.get("isFinal", False) and cast(int, body.size) < 5 * 1024 * 1024:
-        raise _invalid("Multipart upload parts must be at least 5MiB except the final part.",
-                       error_codes.UPLOAD_PAYLOAD_INVALID)
     return body
-
-
-def _upload_too_large(limit: int, message: str) -> CalmLensInvalidArgumentError:
-    """``upload/too-large`` for content over the plan's ``limit`` bytes, as the API answers."""
-    return CalmLensInvalidArgumentError(error_codes.UPLOAD_TOO_LARGE, message, {"limitBytes": limit, "source": "plan"})
-
-
-def _image_size(size: int | None) -> None:
-    limit = 20 * 1024 * 1024
-    if size is not None and size > limit:
-        raise _upload_too_large(limit, "Multipart image uploads cannot exceed 20 MiB.")
-
-
-def _upload_size(mime: str, size: int | None, in_parts: bool = False) -> None:
-    """Refuse content whose known size is over the API's limit for its type, before any of it is
-    sent. In one request, images can be up to 10 MiB (larger ones are uploaded in parts), audio and
-    video up to 50 MiB and other files up to 5,000 MiB. Sent in parts (``in_parts``), audio and video
-    can be up to 2 GiB. However it is sent, a PDF can be up to 2,000 MiB and another document (Word,
-    spreadsheet, presentation, OpenDocument or RTF) up to 50 MiB. The API holds free uploads, made
-    before billing is set up, to 50 MiB itself. Images in parts are checked by ``_image_size``.
-    ``mime`` is normalized (``_normalize_upload_mime_type``)."""
-    if size is None:
-        return
-    if mime == "application/pdf":
-        limit, message = 2000 * 1024 * 1024, "PDFs can be at most 2,000 MiB"
-    elif mime in UPLOAD_MIME_DOCUMENTS:
-        limit, message = 50 * 1024 * 1024, "Documents other than PDFs can be at most 50 MiB"
-    elif mime.startswith("image/"):
-        limit, message = 10 * 1024 * 1024, "Images uploaded in one request can be at most 10 MiB; upload larger images in parts"
-    elif mime.startswith(("audio/", "video/")):
-        limit = (2 * 1024 if in_parts else 50) * 1024 * 1024
-        message = "Audio and video files can be at most 50 MiB in one request, or 2 GiB in parts"
-    else:
-        limit, message = 5000 * 1024 * 1024, "Files can be at most 5,000 MiB"
-    if size > limit:
-        raise _upload_too_large(limit, message)
 
 
 def _normalize_upload_mime_type(mime_type: str) -> str:
@@ -1229,7 +1162,8 @@ def _normalize_upload_mime_type(mime_type: str) -> str:
 def _is_accepted_upload_mime_type(mime_type: str) -> bool:
     """Whether the API accepts an upload of this MIME type: an image, audio, video, text, document
     or website type, not a container such as ``application/octet-stream``. It refuses any other
-    type with ``upload/unsupported-type``."""
+    type with ``upload/unsupported-type``. Only the mock API (``calmlens.testing``) uses it: the
+    real client sends any type and leaves this check to the API."""
     normalized = _normalize_upload_mime_type(mime_type)
     if normalized in UPLOAD_MIME_REJECTED:
         return False
@@ -1238,6 +1172,7 @@ def _is_accepted_upload_mime_type(mime_type: str) -> bool:
 
 
 def _invalid_upload_mime_type(mime_type: object) -> CalmLensInvalidArgumentError:
+    """The API's ``upload/unsupported-type`` for this type, as the mock API (``calmlens.testing``) answers it."""
     normalized = _normalize_upload_mime_type(mime_type) if isinstance(mime_type, str) else ""
     return CalmLensInvalidArgumentError(
         error_codes.UPLOAD_UNSUPPORTED_TYPE,
@@ -1263,21 +1198,12 @@ def _convert(value: Any) -> Any:
     return value
 
 
-#: The most assets one ``assets.batch`` request takes.
-ASSET_BATCH_MAX_ASSETS = 500
-#: The operations ``assets.batch`` runs.
-ASSET_BATCH_OPERATIONS: tuple[str, ...] = ("delete", "remove-content")
-
-
 def _validate_batch(options: Mapping[str, Any]) -> None:
-    """Refuse a batch the API would reject for its size, an ID or the operation."""
+    """Refuse a batch whose ``assetIds`` is not a list of strings. The API checks its size, the IDs
+    and the operation."""
     asset_ids = options.get("assetIds")
-    if not isinstance(asset_ids, list) or not 1 <= len(asset_ids) <= ASSET_BATCH_MAX_ASSETS:
-        raise _invalid(f"assetIds must list 1 to {ASSET_BATCH_MAX_ASSETS} asset IDs")
-    if any(not isinstance(asset_id, str) or not asset_id for asset_id in asset_ids):
-        raise _invalid("Every asset ID must be a non-empty string")
-    if options.get("operation") not in ASSET_BATCH_OPERATIONS:
-        raise _invalid("operation must be one of " + ", ".join(ASSET_BATCH_OPERATIONS))
+    if not isinstance(asset_ids, list) or any(not isinstance(asset_id, str) for asset_id in asset_ids):
+        raise _invalid("assetIds must be a list of asset ID strings")
 
 
 def _merge(operation: str, /, **keywords: Any) -> dict[str, Any]:
@@ -1293,12 +1219,6 @@ def _merge_options(**keywords: Any) -> dict[str, Any]:
     """The keyword arguments given, as the API's camelCase options. A result object (such as a
     policy's ``settings``) is sent as its API JSON."""
     return cast(dict[str, Any], _convert({k: v for k, v in keywords.items() if v is not _UNSET}))
-
-
-def _require(options: Mapping[str, Any], key: str) -> Any:
-    if options.get(key) is None:
-        raise _invalid(f"{key} is required")
-    return options[key]
 
 
 def _positive_number(name: str, value: object, allow_zero: bool = False) -> float:
@@ -1517,7 +1437,8 @@ class CalmLensServerClient:
         self._clock: Callable[[], float] = time.monotonic
         # Milliseconds since the epoch, for the expiry of the asset URLs it signs.
         self._wall_clock_ms: Callable[[], int] = lambda: int(time.time() * 1000)
-        # Leaves multipart size checks to the API; set by the mock so it answers them in the API's order.
+        # No longer read: the client leaves every upload size check to the API. Kept only because
+        # the mock (``calmlens.testing``) still sets it; remove once the mock stops setting it.
         self._defer_upload_checks = False
         self._bind()
 
@@ -1835,7 +1756,6 @@ ENSURE_LENSES_MAX_PER_REQUEST = 100
 _UPLOAD_TOKEN_CONTEXT = "calmlens-upload-token:v1:"
 #: ``upload_tokens.sign``'s lifetime in seconds when ``expires_in`` is omitted: 10 minutes.
 DEFAULT_UPLOAD_TOKEN_EXPIRES_IN = 600
-_UPLOAD_TOKEN_MAX_TTL_SECONDS = 3600
 
 
 def _sign_upload_token(api_key: str, options: Mapping[str, Any], now: int, nonce: str) -> SignedUploadToken:
@@ -1843,8 +1763,8 @@ def _sign_upload_token(api_key: str, options: Mapping[str, Any], now: int, nonce
     preset_id = options.get("uploadPresetId")
     _id(preset_id, "Upload preset ID")
     ttl = options.get("expiresIn", DEFAULT_UPLOAD_TOKEN_EXPIRES_IN)
-    if isinstance(ttl, bool) or not isinstance(ttl, int) or not 1 <= ttl <= _UPLOAD_TOKEN_MAX_TTL_SECONDS:
-        raise _invalid(f"expires_in must be a whole number of seconds from 1 to {_UPLOAD_TOKEN_MAX_TTL_SECONDS}")
+    if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl < 1:
+        raise _invalid("expires_in must be a whole number of seconds, 1 or more")
     external = options.get("externalId")
     if "externalId" in options and (not isinstance(external, str) or not external):
         raise _invalid("externalId must be a non-empty string")
@@ -1953,8 +1873,6 @@ def _asset_url_of(url: str) -> str:
 
 #: Every resource beneath an asset URL, as ``cdn.get_asset_url`` and ``cdn.sign_asset_url`` accept them.
 CDN_RESOURCES: tuple[CdnResource, ...] = tuple(_CDN_RESOURCE_PATHS)
-#: The resources that take a lens or transform: the others are served as they are.
-_SELECTABLE_CDN_RESOURCES = ("rendered", "preview")
 #: The asset segment of a URL that names the asset by its external ID starts with this.
 _EXTERNAL_ID_SEGMENT_PREFIX = "ext:"
 
@@ -1975,15 +1893,19 @@ def _asset_segment(options: Mapping[str, Any]) -> str:
         raise _invalid("externalId must be valid Unicode") from error
 
 
+def _cdn_resource_path(resource: Any) -> str:
+    """The path of a CDN resource beneath its asset URL: a known resource's path (``hls`` is its
+    master playlist), and any other name as one encoded segment, for the CDN to answer."""
+    if isinstance(resource, str) and resource in _CDN_RESOURCE_PATHS:
+        return _CDN_RESOURCE_PATHS[resource]
+    return _id(resource, "resource")
+
+
 def _append_asset_location(asset_url: str, options: Mapping[str, Any]) -> str:
     """Append a resource (``rendered`` unless one is given), its ``@lens`` and transform selector,
     and the viewer claims to an asset URL (public or signed)."""
     resource, lens, transform = options.get("resource", "rendered"), options.get("lens"), options.get("transform")
-    if not isinstance(resource, str) or resource not in _CDN_RESOURCE_PATHS:
-        raise _invalid("resource must be one of " + ", ".join(CDN_RESOURCES))
-    if resource not in _SELECTABLE_CDN_RESOURCES and (lens is not None or transform is not None):
-        raise _invalid(f"The {resource} resource takes no lens or transform")
-    url = asset_url + "/" + _CDN_RESOURCE_PATHS[resource]
+    url = asset_url + "/" + _cdn_resource_path(resource)
     selector = [] if lens is None else ["@" + _id(lens, "lens")]
     if _has_transform(transform):
         selector.append(_transform_path(transform))
@@ -2030,7 +1952,6 @@ class Assets:
         """Search the project's assets by keyword and/or meaning (``mode``: ``keyword``,
         ``semantic`` or ``hybrid``), returning the best ``page_size`` matches (1 to 20, default 10)."""
         merged = _merge("assets.search", query=query, page_size=page_size, mode=mode)
-        _require(merged, "query")
         return _load(AssetSearchResponse, self._c._request("GET", self._c._project("assets/search"), query=merged))
 
     def list(self, *, cursor: str = _UNSET,
@@ -2062,9 +1983,8 @@ class Assets:
 
     def _retrieve(self, path: str, query: Mapping[str, Any], deadline: float | None = None) -> Any:
         wait = query.get("waitTimeout", MAX_DECISION_WAIT if query.get("waitFor") is not None else 0)
-        if "waitTimeout" in query and (isinstance(wait, bool) or not isinstance(wait, int)
-                                       or not 1 <= wait <= MAX_DECISION_WAIT):
-            raise _invalid(f"wait_timeout must be a whole number of seconds from 1 to {MAX_DECISION_WAIT}")
+        if "waitTimeout" in query and (isinstance(wait, bool) or not isinstance(wait, int)):
+            raise _invalid("wait_timeout must be a whole number of seconds")
         timeout = max(_call_options().get("timeout", self._c.timeout), wait + HELD_RESPONSE_TIMEOUT_MARGIN) \
             if wait else None
         return self._c._request("GET", path, query=dict(query) or None, timeout=timeout, deadline=deadline)
@@ -2231,10 +2151,6 @@ class Assets:
         return self._classify(merged, _call_options().get("idempotency_key"))
 
     def _classify(self, merged: dict[str, Any], idempotency_key: str | None) -> Asset:
-        payload = merged.get("content")
-        if isinstance(payload, Mapping) and "plainText" in payload and (
-                not isinstance(payload["plainText"], str) or not payload["plainText"].strip()):
-            raise _invalid("Text to classify must be a non-empty string", error_codes.UPLOAD_PAYLOAD_INVALID)
         return self._submit(merged, True, idempotency_key)
 
     def _submit(self, options: dict[str, Any], wait: bool, idempotency_key: str | None) -> Asset:
@@ -2246,8 +2162,6 @@ class Assets:
             raise
 
     def _send_upload(self, options: dict[str, Any], wait: bool, key: str, resume: bool) -> Asset:
-        if not options.get("name"):
-            raise _invalid("Asset name is required", error_codes.UPLOAD_PAYLOAD_INVALID)
         if sum(k in options for k in ("content", "part", "url")) != 1 or "isFinal" in options:
             raise _invalid("Supply exactly one of content, part, or url; isFinal belongs in part",
                            error_codes.UPLOAD_PAYLOAD_INVALID)
@@ -2260,26 +2174,19 @@ class Assets:
             raise _invalid("content must be a dict")
         # As the API does, ``content`` text without a type is ``text/plain``.
         mime = payload.get("type", "text/plain" if not multipart and "plainText" in payload else "")
-        if not isinstance(mime, str) or not _is_accepted_upload_mime_type(mime):
-            raise _invalid_upload_mime_type(mime)
-        normalized = _normalize_upload_mime_type(mime)
-        if multipart and payload.get("partNumber", 1) != 1:
-            raise CalmLensInvalidArgumentError(error_codes.UPLOAD_USE_UPLOAD_PART,
-                                          "Use upload_part for multipart upload parts after the first part")
+        # The form part needs a type; which types are accepted is the API's to say.
+        if not isinstance(mime, str) or not mime.strip():
+            raise _invalid("The upload has no type: pass a MIME type such as image/png, application/pdf or text/plain",
+                           error_codes.UPLOAD_UNSUPPORTED_TYPE)
+        part_number = payload.get("partNumber", 1)
+        if multipart and type(part_number) is not int:
+            raise _invalid("partNumber must be an integer", error_codes.UPLOAD_PAYLOAD_INVALID)
         total = options.get("totalSizeInBytes")
-        if total is not None and (not multipart or type(total) is not int or total <= 0):
-            raise _invalid("total_size_in_bytes is a positive integer for multipart uploads",
-                           error_codes.UPLOAD_PAYLOAD_INVALID)
-        checked = not self._c._defer_upload_checks
-        if checked and multipart and normalized.startswith("image/") and total is not None:
-            # Like the API, a declared image total is checked before the part itself.
-            _image_size(total)
-        elif checked and multipart:
-            # A declared whole-file size over the limit for parts can never finish.
-            _upload_size(normalized, total, in_parts=True)
-        body = _payload(payload, multipart, checked)
-        if checked and multipart and normalized.startswith("image/"):
-            _image_size(body.size)
+        if total is not None and not multipart:
+            raise _invalid("total_size_in_bytes belongs with a part", error_codes.UPLOAD_PAYLOAD_INVALID)
+        if total is not None and type(total) is not int:
+            raise _invalid("total_size_in_bytes must be an integer", error_codes.UPLOAD_PAYLOAD_INVALID)
+        body = _payload(payload, multipart)
         fields = {k: options[k] for k in _UPLOAD_OPTION_KEYS if options.get(k) is not None}
         # The query holds only transport values; the asset's fields go in the body.
         query: dict[str, Any] = {"wait": wait, "contentType": mime, "sizeInBytes": body.size}
@@ -2290,13 +2197,7 @@ class Assets:
             if len(key) > _MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH:
                 raise _invalid(f"idempotency_key can have at most {_MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters "
                                "for content uploaded in parts")
-            if checked and normalized.startswith("image/"):
-                _image_size(body.size)
-            elif checked:
-                _upload_size(normalized, body.size, in_parts=True)
             return self._upload_in_parts(fields, query, mime, body, key, resume=resume)
-        if checked and not multipart:
-            _upload_size(normalized, body.size)
         if "plainText" in payload:
             # Text is a JSON body, with only ``wait`` in the query, sent with the API timeout.
             text: dict[str, Any] = {"plainText": payload["plainText"], "type": mime}
@@ -2313,7 +2214,7 @@ class Assets:
             return _expect_asset(self._c._request("POST", self._c._project("assets"), query={"wait": wait},
                                                   body=sent, idempotency_key=key))
         if multipart:
-            query.update(partNumber=1, isFinal=payload.get("isFinal", False), totalSizeInBytes=total)
+            query.update(partNumber=part_number, isFinal=payload.get("isFinal", False), totalSizeInBytes=total)
         form = _FormBody(fields, mime, body)
         headers = {"Content-Type": form.content_type, "X-CalmLens-Upload": "part" if multipart else "content"}
         if form.size is not None:
@@ -2406,7 +2307,7 @@ class Assets:
     def upload_part(self, *, asset_id: str,
                     part: PartContent = _UNSET, wait: bool = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Send the next part of a multipart upload (``partNumber`` 2, 3, ...; parts are
-        sequential and all but the final one are at least 5 MiB).
+        sequential and the API takes all but the final one only when they are at least 5 MiB).
 
         Whether the final part waits for the decision was chosen when the upload started
         (``classify`` waits, ``create`` doesn't); pass ``wait`` only to override it.
@@ -2417,9 +2318,9 @@ class Assets:
         payload = merged.get("part")
         if not isinstance(payload, Mapping):
             raise _invalid("part must be a dict")
-        if type(payload.get("partNumber")) is not int or payload["partNumber"] < 1:
-            raise CalmLensInvalidArgumentError(error_codes.UPLOAD_PART_INVALID_NUMBER)
-        body = _payload(payload, True, not self._c._defer_upload_checks)
+        if type(payload.get("partNumber")) is not int:
+            raise CalmLensInvalidArgumentError(error_codes.UPLOAD_PART_INVALID_NUMBER, "partNumber must be an integer")
+        body = _payload(payload, True)
         return self._send_part(cast(str, asset), payload["partNumber"], bool(payload.get("isFinal", False)), body,
                                None if merged.get("wait") is None else bool(merged["wait"]),
                                _call_options().get("idempotency_key") or str(uuid.uuid4()))
@@ -2454,10 +2355,6 @@ class Assets:
         merged = _merge("assets.decide", asset_id=asset_id, decision=decision, note=note, categories=categories,
                         confirm_purge=confirm_purge)
         path = "/assets/" + _id(merged.get("assetId"), "assetId") + "/decision"
-        _require(merged, "decision")
-        review_note = _require(merged, "note")
-        if not isinstance(review_note, str) or not review_note.strip():
-            raise _invalid("note must contain text")
         return _load(Asset, self._c._request("POST", path, body={k: v for k, v in merged.items() if k != "assetId"}))
 
     def request_review(self, *, asset_id: str, note: str = _UNSET, reporter_id: str = _UNSET,
@@ -2543,7 +2440,6 @@ class Folders:
                parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Folder:
         """Create a folder, at the project root or inside ``parent_id``."""
         merged = _merge("folders.create", name=name, parent_id=parent_id)
-        _require(merged, "name")
         return _load(Folder, self._c._request("POST", self._c._project("folders"), body=merged))
 
     def update(self, *, folder_id: str,
@@ -2602,8 +2498,6 @@ class HashLists:
         """Create a hash list. ``action`` is ``flag`` (report matches) or ``block`` (also block
         close matches)."""
         merged = _merge("hashLists.create", name=name, action=action, description=description)
-        _require(merged, "name")
-        _require(merged, "action")
         return _load(HashList, self._c._request("POST", self._c._project("hash-lists"), body=merged))
 
     def update(self, *, hash_list_id: str,
@@ -2825,7 +2719,6 @@ class ProjectSettings:
         ``aiMediaSearchEnabled`` needs ``search_indexing_budget_units``."""
         merged = _merge("projectSettings.patch", settings=settings, revision=revision,
                         search_indexing_budget_units=search_indexing_budget_units)
-        _require(merged, "settings")
         return _load(ProjectSettingsResource, self._c._request("PATCH", self._c._project("settings"), body=merged))
 
 
@@ -2945,9 +2838,6 @@ class Events:
         events; a cursor belongs to the filters it was issued with, so pass the same ones with each
         ``cursor``."""
         merged = _merge("events.list", cursor=cursor, since=since, page_size=page_size, types=types, asset_id=asset_id)
-        start = merged.get("since")
-        if start is not None and (isinstance(start, bool) or not isinstance(start, int) or start < 0):
-            raise _invalid("since must be a whole number of milliseconds, 0 or more")
         types_given = merged.pop("types", None)
         if types_given is not None:
             if isinstance(types_given, str) or not isinstance(types_given, (list, tuple)) \
@@ -3060,8 +2950,8 @@ class CDN:
                         lens=lens, transform=transform, viewer_claims=viewer_claims)
         expires = merged.get("expiresIn", DEFAULT_SIGNED_URL_EXPIRES_IN)
         if isinstance(expires, bool) or not isinstance(expires, (int, float)) or not math.isfinite(expires) \
-                or not float(expires).is_integer() or not 1 <= expires <= MAX_SIGNED_URL_EXPIRES_IN:
-            raise _invalid(f"expires_in must be a whole number of seconds from 1 to {MAX_SIGNED_URL_EXPIRES_IN}")
+                or not float(expires).is_integer() or expires < 1:
+            raise _invalid("expires_in must be a whole number of seconds, 1 or more")
         _asset_segment(merged)
         # The location is appended to the signed URL: check it before signing.
         _append_asset_location("", merged)
@@ -3072,8 +2962,9 @@ class CDN:
         asset = {"assetId": merged["assetId"]} if "assetId" in merged else {"externalId": merged["externalId"]}
         # The grant signs the project ID itself; the URL carries it encoded.
         token = _sign_asset_grant(self._c.api_key, project_id, asset, resource == "original", expires_at)
-        url = f"{self._c.cdn_base_url}/assets/{project}/{token}/{_CDN_RESOURCE_PATHS[resource]}"
-        location = _append_asset_location("", merged)[len(f"/{_CDN_RESOURCE_PATHS[resource]}"):]
+        path = _cdn_resource_path(resource)
+        url = f"{self._c.cdn_base_url}/assets/{project}/{token}/{path}"
+        location = _append_asset_location("", merged)[len(f"/{path}"):]
         return _load(SignedAssetUrl, {"url": url + location, "expiresAt": expires_at})
 
     def get_asset_info(self, url: str, *,
@@ -3296,8 +3187,8 @@ class Text:
                         visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id,
                         external_url=external_url, folder_id=folder_id, upload_preset_id=upload_preset_id)
         value = merged.pop("text", None)
-        if not isinstance(value, str) or not value.strip():
-            raise _invalid("Text to classify must be a non-empty string")
+        if not isinstance(value, str):
+            raise _invalid("text must be a string")
         if "name" not in merged:
             merged["name"] = merged.get("externalId") or "text"
         merged["content"] = {"plainText": value, "type": "text/plain"}

@@ -111,7 +111,7 @@ class ClientTests(ClientTestCase):
 
     def test_invalid_arguments_use_the_invalid_argument_code(self):
         for call in (lambda: self.client.assets.retrieve(asset_id=""),
-                     lambda: self.client.cdn.get_asset_url(asset_id="a", resource="raw")):
+                     lambda: self.client.cdn.get_asset_url(asset_id="a", resource="..")):
             with self.assertRaises(CalmLensInvalidArgumentError) as raised:
                 call()
             self.assertEqual(raised.exception.code, error_codes.SDK_INVALID_ARGUMENT)
@@ -160,10 +160,6 @@ class ClientTests(ClientTestCase):
         list(self.client.events.iter_pages(since=1700000000000, types=["asset.blocked"]))
         self.assertEqual(self.query(0), {"since": ["1700000000000"], "types": ["asset.blocked"]})
         self.assertEqual(self.query(1), {"cursor": ["c2"], "types": ["asset.blocked"]})
-        for options in ({"since": -1}, {"since": 1.5}, {"since": True}):
-            with self.subTest(options=options), self.assertRaises(CalmLensInvalidArgumentError):
-                self.client.events.list(**options)  # type: ignore[arg-type]
-        self.assertEqual(len(self.calls), 2)
 
     def test_policy_settings_and_project_settings_are_merge_patches(self):
         self.result = {"id": "pol_1"}
@@ -232,57 +228,28 @@ class ClientTests(ClientTestCase):
         self.client.assets.upload_part(asset_id="a", wait=True, part={"data": b"x", "isFinal": True, "partNumber": 3})
         self.assertEqual(self.query()["wait"], ["true"])
 
-    def test_multipart_size_refusals_are_raised_before_sending_without_a_status(self):
+    def test_upload_sizes_and_part_numbers_are_left_to_the_api(self):
         mib = 1024 * 1024
-        cases = [
-            ("create", {"name": "x.mp4", "part": {"data": b"x" * mib, "type": "video/mp4"}},
-             error_codes.UPLOAD_PAYLOAD_INVALID),
-            ("upload_part", {"assetId": "a", "part": {"data": b"x" * mib, "partNumber": 2}},
-             error_codes.UPLOAD_PAYLOAD_INVALID),
-            ("create", {"name": "x.png", "part": {"data": b"x" * (21 * mib), "type": "image/png"}},
-             error_codes.UPLOAD_TOO_LARGE),
-        ]
-        for method, options, code in cases:
-            with self.subTest(code=code), self.assertRaises(CalmLensInvalidArgumentError) as raised:
-                getattr(self.client.assets, method)(**_python_options(options))
-            self.assertEqual((raised.exception.code, raised.exception.status), (code, None))
-            if code == error_codes.UPLOAD_TOO_LARGE:
-                self.assertEqual(raised.exception.details, {"limitBytes": 20 * mib, "source": "plan"})
-        self.assertEqual(self.calls, [])
-        # A small image may be sent as one final part.
-        self.client.assets.create(name='x.png', part={'data': b'x' * mib, 'is_final': True, 'type': 'image/png'})
-        self.assertEqual((self.query()["partNumber"], self.query()["isFinal"]), (["1"], ["true"]))
-
-    def test_oversized_one_request_uploads_are_refused_before_sending(self):
-        mib = 1024 * 1024
-        for mime, limit in [("image/png", 10 * mib), ("video/mp4", 50 * mib), ("application/pdf", 2000 * mib),
-                            ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", 50 * mib),
-                            ("text/plain", 5000 * mib)]:
-            size = limit + 1
-            # A stream that can't be read again goes in one request; its declared size is refused first.
-            content = {"data": Unseekable(b""), "sizeInBytes": size, "type": mime}
-            with self.subTest(mime=mime), self.assertRaises(CalmLensInvalidArgumentError) as raised:
-                self.client.assets.create(name="big", content=content)
-            self.assertEqual((raised.exception.code, raised.exception.status, raised.exception.details),
-                             (error_codes.UPLOAD_TOO_LARGE, None, {"limitBytes": limit, "source": "plan"}))
-        self.assertEqual(self.calls, [])
-        self.client.assets.create(name="x.png", content={"data": Unseekable(b"x" * 10 * mib), "sizeInBytes": 10 * mib,
-                                                          "type": "image/png"})
-        self.assertEqual(len(self.calls), 1)
-
-    def test_documents_over_their_limits_are_refused_in_parts_and_started_at_them(self):
-        mib = 1024 * 1024
-        for mime, limit in [("application/pdf", 2000 * mib), ("application/vnd.ms-excel", 50 * mib)]:
-            part = {"data": b"x" * 8, "type": mime}
-            with self.subTest(mime=mime), self.assertRaises(CalmLensInvalidArgumentError) as raised:
-                self.client.assets.create(name="big", part=part, total_size_in_bytes=limit + 1)
-            self.assertEqual((raised.exception.code, raised.exception.details),
-                             (error_codes.UPLOAD_TOO_LARGE, {"limitBytes": limit, "source": "plan"}))
-        self.assertEqual(self.calls, [])
-        for mime, total in [("Application/PDF; charset=binary", 2000 * mib),
-                            ("application/vnd.oasis.opendocument.text", 50 * mib), ("text/plain", 50 * mib + 1)]:
-            self.client.assets.create(name="doc", part={"data": b"x" * 5 * mib, "type": mime}, total_size_in_bytes=total)
+        # A non-final part under 5 MiB, a declared size that isn't the payload's and a first part
+        # numbered 2 are all sent, for the API to answer.
+        self.client.assets.create(name="x.mp4", part={"data": b"x" * mib, "type": "video/mp4", "partNumber": 2})
+        self.assertEqual((self.query()["partNumber"], self.query()["sizeInBytes"]), (["2"], [str(mib)]))
+        self.client.assets.upload_part(asset_id="a", part={"data": b"x", "partNumber": 0, "sizeInBytes": 5})
+        self.assertEqual((self.query()["partNumber"], self.query()["sizeInBytes"]), (["0"], ["1"]))
+        # A stream declared larger than the API takes in one request is sent with its declared length.
+        self.client.assets.create(name="big.png", content={"data": Unseekable(b"x" * 11 * mib), "sizeInBytes": 11 * mib,
+                                                            "type": "image/png"})
+        self.assertEqual(self.query()["sizeInBytes"], [str(11 * mib)])
         self.assertEqual(len(self.calls), 3)
+
+    def test_an_upload_needs_a_type_and_any_type_is_sent(self):
+        for content in ({"data": b"x"}, {"data": b"x", "type": ""}, {"data": b"x", "type": None}):
+            with self.subTest(content=content), self.assertRaises(CalmLensInvalidArgumentError) as raised:
+                self.client.assets.create(name="x", content=content)
+            self.assertEqual((raised.exception.code, raised.exception.status), (error_codes.UPLOAD_UNSUPPORTED_TYPE, None))
+        self.assertEqual(self.calls, [])
+        self.client.assets.create(name="x", content={"data": b"x", "type": "application/octet-stream"})
+        self.assertEqual(self.form()["type"], "application/octet-stream")
 
     def test_unknown_option_keys_are_refused_before_sending(self):
         calls = [
@@ -300,10 +267,7 @@ class ClientTests(ClientTestCase):
     def test_validation_before_network(self):
         cases = [
             {"name": "x"},
-            {"name": "x", "content": {"data": b"x", "type": "application/octet-stream"}},
-            {"name": "x", "part": {"data": b"x", "type": "image/png"}},
             {"name": "x", "part": {"base64": "YWJ", "isFinal": True, "type": "text/plain"}},
-            {"name": "x", "content": {"data": b"x", "sizeInBytes": 2, "type": "text/plain"}},
             {"name": "x", "totalSizeInBytes": 5, "content": {"data": b"x", "type": "text/plain"}},
         ]
         for options in cases:
@@ -538,10 +502,13 @@ class WaitForDecisionTests(ClientTestCase):
         _, timeouts = self._long_poll()
         self.client.assets.retrieve(asset_id="asset-1", wait_for="decision", wait_timeout=5)
         self.assertEqual((self.query(), timeouts), ({"waitFor": ["decision"], "waitTimeout": ["5"]}, [15]))
-        for wait in (0, 31, 1.5, True):
+        for wait in (1.5, True):
             with self.subTest(wait=wait), self.assertRaises(CalmLensInvalidArgumentError):
                 self.client.assets.retrieve(asset_id="asset-1", wait_for="decision", wait_timeout=wait)
         self.assertEqual(len(self.calls), 1)
+        # The API judges the wait's range; the response is still awaited for the wait asked for.
+        self.client.assets.retrieve(asset_id="asset-1", wait_for="decision", wait_timeout=45)
+        self.assertEqual((self.query()["waitTimeout"], timeouts), (["45"], [15, 55]))
 
     def test_keeps_waiting_while_the_asset_is_queued_or_processing_even_once_a_reviewer_decided_it(self):
         def asset(classification, moderation):
@@ -752,12 +719,6 @@ class AutomaticMultipartTests(ClientTestCase):
         self.assertEqual((raised.exception.code, self.calls), (error_codes.SDK_INVALID_ARGUMENT, []))
         self.client.assets.create(name="v.mp4", content=content, options={"idempotency_key": "k" * 240})
         self.assertEqual(self.calls[-1].get_header("Idempotency-key"), "k" * 240 + ":part-2")
-
-    def test_images_over_20_mib_are_refused_before_sending(self):
-        with self.assertRaises(CalmLensInvalidArgumentError) as raised:
-            self.client.assets.create(name="x.png", content={"data": b"x" * (20 * MIB + 1), "type": "image/png"})
-        self.assertEqual((raised.exception.code, raised.exception.details, self.calls),
-                         (error_codes.UPLOAD_TOO_LARGE, {"limitBytes": 20 * MIB, "source": "plan"}, []))
 
 
 if __name__ == "__main__":

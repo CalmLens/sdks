@@ -40,7 +40,7 @@ from calmlens import (CalmLensAPIError, CalmLensError, CalmLensServerClient, Cal
 from calmlens import _mock_classification, _signed_test_inputs
 from calmlens import errors as errors_module
 from calmlens._option_keys import NULLABLE_OPTION_KEYS
-from calmlens.client import _serialize_transform
+from calmlens.client import _check_transform_options, _is_accepted_upload_mime_type, _serialize_transform
 from calmlens.testing import MockCalmLensServerClient, create_mock_api_key, sign_upload_token
 from calmlens.types import IMAGE_TRANSFORM_COLOUR_KEYS, ImageTransformOptions
 from calmlens.webhooks import create_webhook_headers, create_webhook_signature_header
@@ -277,12 +277,6 @@ def _body_bytes(data: Any) -> bytes:
 # ---- requests.json, paths.json, errors.json ---------------------------------------------------
 
 class RequestTests(unittest.TestCase):
-    def test_rejects_empty_and_whitespace_review_notes_before_transport(self) -> None:
-        for note in ("", " \t\n"):
-            with self.subTest(note=note), self.assertRaises(CalmLensInvalidArgumentError) as raised:
-                _client().assets.decide(asset_id="asset-1", decision="blocked", note=note)
-            self.assertEqual(raised.exception.code, "sdk/invalid-argument")
-
     def test_javascript_requests(self) -> None:
         """Each request fixture sends the recorded request and returns the recorded response."""
         for index, fixture in enumerate(_fixture("requests.json"), 1):
@@ -512,27 +506,16 @@ class TransformTests(unittest.TestCase):
             with self.subTest(options=case["options"]):
                 self.assertEqual(_serialize_transform(case["options"]), case["selector"])
 
-    def test_refuses_invalid_transform_options(self) -> None:
-        """Options the CDN refuses are refused before any URL is built or request sent, naming every
-        unknown and invalid key, in CDN URLs, served requests and signed URLs alike."""
+    def test_sends_invalid_options_leaving_the_keys_they_name_to_the_cdn(self) -> None:
+        """The client builds a URL with options the CDN refuses; the mock CDN's check names every
+        unknown and invalid key, as the CDN refuses them with ``transform-options/invalid``."""
         client = _client()
-        calls = {
-            "cdn.get_asset_url": lambda options: client.cdn.get_asset_url(asset_id="asset-1", resource="rendered",
-                                                                          transform=options),
-            "cdn.serve": lambda options: client.cdn.serve(asset_id="asset-1", transform=options),
-            "cdn.sign_asset_url": lambda options: client.cdn.sign_asset_url(asset_id="asset-1", resource="rendered",
-                                                                            transform=options),
-        }
         for case in self.fixture["invalid"]:
-            for name, call in calls.items():
-                with self.subTest(name, options=case["options"]):
-                    with self.assertRaises(CalmLensInvalidArgumentError) as raised:
-                        call(case["options"])
-                    self.assertEqual(raised.exception.code, "sdk/invalid-argument")
-                    self.assertEqual(raised.exception.details,
-                                     {"unknownKeys": case["unknownKeys"], "invalidKeys": case["invalidKeys"]})
-                    for key in [*case["unknownKeys"], *case["invalidKeys"]]:
-                        self.assertIn(key, str(raised.exception))
+            with self.subTest(options=case["options"]):
+                url = client.cdn.get_asset_url(asset_id="asset-1", resource="rendered", transform=case["options"])
+                self.assertEqual(url, "https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered/"
+                                 + _serialize_transform(case["options"]))
+                self.assertEqual(_check_transform_options(case["options"]), (case["unknownKeys"], case["invalidKeys"]))
 
     def test_option_names(self) -> None:
         self.assertEqual(sorted(typing.get_type_hints(ImageTransformOptions)), sorted(self.fixture["options"]))
@@ -544,15 +527,21 @@ class TransformTests(unittest.TestCase):
 class UploadMimeTypeTests(unittest.TestCase):
     fixture = _fixture("upload-mime-types.json")
 
-    def test_refuses_types_the_api_refuses_before_sending(self) -> None:
-        """The client refuses each type the API refuses, as content or as a multipart upload's first
-        part, without sending a request (``_client`` fails on any request)."""
+    def test_sends_types_the_api_refuses_and_raises_its_refusal(self) -> None:
         for mime_type in self.fixture["refused"]:
-            for mode in ("content", "part"):
-                with self.subTest(mime_type, mode=mode), self.assertRaises(CalmLensInvalidArgumentError) as raised:
-                    _client().assets.create(name="x", **{mode: {"base64": "aGVsbG8=", "type": mime_type}})
-                self.assertEqual(raised.exception.code, "upload/unsupported-type")
-                self.assertEqual(raised.exception.details, {"mimeType": mime_type, "source": "calmlens"})
+            with self.subTest(mime_type):
+                sent: list[str] = []
+
+                def transport(request: Any, timeout: float, mime_type: str = mime_type) -> _Response:
+                    sent.append(request.url)
+                    return _json_response({"code": "upload/unsupported-type", "message": "Unsupported type",
+                                           "details": {"mimeType": mime_type, "source": "calmlens"}}, 415)
+                with self.assertRaises(CalmLensAPIError) as raised:
+                    _client(transport).assets.create(name="x", content={"base64": "aGVsbG8=", "type": mime_type})
+                self.assertEqual((raised.exception.code, raised.exception.status, len(sent)),
+                                 ("upload/unsupported-type", 415, 1))
+                # The mock API's check, which refuses it as the API does.
+                self.assertFalse(_is_accepted_upload_mime_type(mime_type))
 
 
 # ---- client-cases.json ------------------------------------------------------------------------
@@ -1447,7 +1436,11 @@ class MockScenarioTests(unittest.TestCase):
                     if "retryAfter" in want:
                         self.assertEqual(error.retry_after, want.pop("retryAfter"), f"{label}: retryAfter")
                     kind = want.pop("kind", None)
-                    self.assertEqual({"code": error.code, "status": error.status}, want, label)
+                    if "message" in want:
+                        self.assertEqual(error.message, want.pop("message"), f"{label}: message")
+                    # An error the client raises itself has no HTTP status, and its fixture names none.
+                    actual = {"code": error.code, **({"status": error.status} if "status" in want else {})}
+                    self.assertEqual(actual, want, label)
                     if kind is not None:
                         self.assertEqual(_kind_problems(error, kind), [], f"{label}: kind")
                     # ``details`` lists only the keys to compare, and objects in them (such as each
@@ -1497,6 +1490,18 @@ class MockScenarioTests(unittest.TestCase):
         if "bodyPrefixBase64" in want:
             prefix = base64.b64decode(want["bodyPrefixBase64"])
             self.assertEqual(result["bytes"][:len(prefix)], prefix, f"{label}: body prefix")
+
+
+class MockValidationMessageTests(unittest.TestCase):
+    """mock-validation.json: the message the mock gives each validation issue is the API's, from
+    the generated table, with its placeholders filled from the value sent."""
+
+    def test_messages(self) -> None:
+        for case in _fixture("mock-validation.json")["cases"]:
+            with self.subTest(operation=case["operation"], path=case["path"], code=case["code"]):
+                value = case["value"] if "value" in case else testing._ABSENT
+                self.assertEqual(testing._validation_message(case["operation"], case["path"], case["code"], value,
+                                                             case.get("key")), case["message"])
 
 
 class SignedTestInputTests(unittest.TestCase):

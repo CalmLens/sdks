@@ -321,13 +321,6 @@ describe("automatic multipart uploads", () => {
         idempotencyKey: "k".repeat(241),
       }),
     ).rejects.toMatchObject({ code: "sdk/invalid-argument" });
-    // An image over 20 MiB can't be sent at all.
-    await expect(
-      client.assets.create({
-        name: "huge.png",
-        content: { uint8Array: fileOf(21 * MiB), type: "image/png" },
-      }),
-    ).rejects.toMatchObject({ code: "upload/too-large" });
     expect(sent).toEqual([]);
   });
 

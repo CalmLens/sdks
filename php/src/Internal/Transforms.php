@@ -39,7 +39,6 @@ final class Transforms
         if (!is_array($value) || ($value !== [] && array_is_list($value))) {
             Values::invalid('Transform options must be an object');
         }
-        self::assertValid($value);
         $pairs = [];
         self::append($pairs, '', $value);
         if ($pairs === []) {
@@ -85,7 +84,8 @@ final class Transforms
     /**
      * Checks transform options against the image transform schema, as the CDN does, and returns
      * the dotted keys it doesn't know and those whose values it refuses (or that are required and
-     * missing). Null options are left out of a selector, so they are not checked.
+     * missing). Null options are left out of a selector, so they are not checked. Used by
+     * MockServerClient's CDN: the client leaves these rules to the CDN.
      *
      * @return array{unknownKeys: list<string>, invalidKeys: list<string>}
      */
@@ -164,24 +164,6 @@ final class Transforms
             }
         }
         return false;
-    }
-
-    /** Fails with `sdk/invalid-argument` naming each transform option the CDN would refuse. */
-    private static function assertValid(array $options): void
-    {
-        ['unknownKeys' => $unknown, 'invalidKeys' => $invalid] = self::check($options);
-        if ($unknown === [] && $invalid === []) {
-            return;
-        }
-        $problems = [];
-        if ($unknown !== []) {
-            $problems[] = 'unknown option' . (count($unknown) > 1 ? 's ' : ' ') . implode(', ', $unknown);
-        }
-        if ($invalid !== []) {
-            $problems[] = 'invalid value' . (count($invalid) > 1 ? 's' : '') . ' for ' . implode(', ', $invalid);
-        }
-        Values::invalid('Transform options are invalid: ' . implode('; ', $problems)
-            . ". Pass the options themselves, such as ['width' => 640, 'format' => 'webp'].", details: ['unknownKeys' => $unknown, 'invalidKeys' => $invalid]);
     }
 
     /**

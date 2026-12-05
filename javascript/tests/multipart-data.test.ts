@@ -55,38 +55,6 @@ describe("multipart binary field names", () => {
     }
   });
 
-  test("rejects incorrect declared sizes before sending first or later parts", async () => {
-    const requests: unknown[] = [];
-    const client = new CalmLensServerClient({
-      apiKey: "test-api-key",
-      projectId,
-      fetch: async (...args) => {
-        requests.push(args);
-        return Response.json({});
-      },
-    });
-    for (const payload of [
-      { base64: "aGVsbG8=" },
-      { uint8Array: [104, 101, 108, 108, 111] },
-      { data: new Blob(["hello"]) },
-      { data: Uint8Array.from([104, 101, 108, 108, 111]).buffer },
-    ]) {
-      await expect(
-        client.assets.create({
-          name: "note",
-          part: { ...payload, type: "text/plain", partNumber: 1, isFinal: true, sizeInBytes: 6 },
-        }),
-      ).rejects.toMatchObject({ code: "upload-payload/invalid" });
-      await expect(
-        client.assets.uploadPart({
-          assetId: "asset-1",
-          part: { ...payload, partNumber: 2, isFinal: true, sizeInBytes: 6 },
-        }),
-      ).rejects.toMatchObject({ code: "upload-payload/invalid" });
-    }
-    expect(requests).toEqual([]);
-  });
-
   test("passes direct and multipart ReadableStream bodies through without buffering", async () => {
     const bodies: Array<BodyInit | null | undefined> = [];
     const uploadFetch: typeof fetch = async (_input, init) => {
@@ -354,7 +322,7 @@ describe("multipart binary field names", () => {
     }
   });
 
-  test("checks a single image part locally and leaves accumulated sizes to the API", async () => {
+  test("leaves image part sizes and accumulated sizes to the API", async () => {
     const assetId = "asset_987fcdeb51a243d7b890";
     const urls: URL[] = [];
     const fetchImpl: typeof fetch = async (input) => {
@@ -375,17 +343,16 @@ describe("multipart binary field names", () => {
       name: "direct-limit.png",
       content: { uint8Array: new Uint8Array(1), type: "image/png" },
     });
-    await expect(
-      client.assets.create({
-        name: "multipart-limit.png",
-        part: {
-          uint8Array: new Uint8Array(MAX_IMAGE_UPLOAD_BYTES + 1),
-          type: "image/png",
-          isFinal: true,
-        },
-      }),
-    ).rejects.toMatchObject({ code: "upload/too-large" });
-    expect(urls).toHaveLength(1);
+    // Over the API's image limit: sent, for the API to refuse.
+    await client.assets.create({
+      name: "multipart-limit.png",
+      part: {
+        uint8Array: new Uint8Array(MAX_IMAGE_UPLOAD_BYTES + 1),
+        type: "image/png",
+        isFinal: true,
+      },
+    });
+    expect(urls).toHaveLength(2);
 
     const oneByteStream = () =>
       new ReadableStream({
@@ -404,10 +371,10 @@ describe("multipart binary field names", () => {
         sizeInBytes: 2 * MIN_MULTIPART_UPLOAD_PART_BYTES - 2,
       },
     });
-    expect(urls[1]!.searchParams.get("totalSizeInBytes")).toBe(
+    expect(urls[2]!.searchParams.get("totalSizeInBytes")).toBe(
       String(2 * MIN_MULTIPART_UPLOAD_PART_BYTES - 1),
     );
-    expect(urls[1]!.searchParams.get("wait")).toBe("false");
+    expect(urls[2]!.searchParams.get("wait")).toBe("false");
 
     // The API knows the declared and accumulated size, so a small final part is sent to it.
     await client.assets.uploadPart({
@@ -415,7 +382,7 @@ describe("multipart binary field names", () => {
       wait: true,
       part: { data: oneByteStream(), partNumber: 2, isFinal: true, sizeInBytes: 1 },
     });
-    expect(urls[2]!.pathname).toBe(`/v1/assets/${assetId}/part`);
-    expect(urls[2]!.searchParams.get("wait")).toBe("true");
+    expect(urls[3]!.pathname).toBe(`/v1/assets/${assetId}/part`);
+    expect(urls[3]!.searchParams.get("wait")).toBe("true");
   });
 });

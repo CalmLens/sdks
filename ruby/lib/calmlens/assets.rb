@@ -21,19 +21,6 @@ module CalmLens
     # API refuses them there.
     UPLOAD_OPTION_KEYS = %w[name processingOptions visibility metadata tags authorId context externalId externalUrl
                             folderId uploadPresetId].freeze
-    MAX_MULTIPART_IMAGE_BYTES = 20 * 1024 * 1024
-    # The API's limits for one-request uploads: images up to 10 MiB (larger ones are uploaded in
-    # parts), audio and video up to 50 MiB and other files up to 5,000 MiB.
-    MAX_DIRECT_IMAGE_BYTES = 10 * 1024 * 1024
-    MAX_MEDIA_BYTES = 50 * 1024 * 1024
-    MAX_FILE_BYTES = 5000 * 1024 * 1024
-    # However they are sent, PDFs can be up to 2,000 MiB and other documents (Word, spreadsheets,
-    # presentations, OpenDocument and RTF) up to 50 MiB.
-    MAX_PDF_BYTES = 2000 * 1024 * 1024
-    MAX_OTHER_DOCUMENT_BYTES = 50 * 1024 * 1024
-    # Audio and video sent in parts can be up to 2 GiB; the API holds free uploads, made before
-    # billing is set up, to MAX_MEDIA_BYTES itself.
-    MAX_LONG_MEDIA_BYTES = 2 * 1024 * 1024 * 1024
     # The longest `idempotency_key` of an upload sent in parts: each part's key adds `:part-<n>`.
     MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240
     # The classification statuses of a settled asset: `completed` (with its decision in
@@ -51,11 +38,6 @@ module CalmLens
     # A held request ({#retrieve} with `wait_for:`) waits for its response at least its
     # `wait_timeout` plus this many seconds, whatever the client's `timeout`.
     HELD_RESPONSE_TIMEOUT_MARGIN = 10
-    # The operations {#batch} runs: `delete` deletes each asset with its child assets and stored
-    # content; `remove-content` removes its stored content and keeps the record.
-    BATCH_OPERATIONS = %w[delete remove-content].freeze
-    # The most assets one {#batch} request takes.
-    MAX_BATCH_ASSETS = 500
 
     # Searches assets by meaning or keyword.
     # @option options [String] :query
@@ -257,16 +239,14 @@ module CalmLens
     # asset, with a `batch-id` fact naming `batchId`. Assets under a safety hold are skipped. Not
     # retried: it carries no `Idempotency-Key`.
     # @option options [Array<String>] :asset_ids 1 to 500 asset IDs
-    # @option options [String] :operation one of {BATCH_OPERATIONS}
+    # @option options [String] :operation `delete` deletes each asset with its child assets and
+    #   stored content; `remove-content` removes its stored content and keeps the record
     # @return [AssetBatch] `batch_id`, `status` (`queued`) and `asset_count`
     def batch(**options)
       call(options, __method__) do |api, request|
         ids = api['assetIds']
-        unless ids.is_a?(Array) && ids.size.between?(1, MAX_BATCH_ASSETS)
-          raise Internal.invalid("asset_ids must list 1 to #{MAX_BATCH_ASSETS} asset IDs")
-        end
-        raise Internal.invalid('Every asset ID must be a non-empty string') unless ids.all? { |id| id.is_a?(String) && !id.empty? }
-        raise Internal.invalid("operation must be one of #{BATCH_OPERATIONS.join(', ')}") unless BATCH_OPERATIONS.include?(api['operation'])
+        # The API checks the batch's size, the IDs and the operation.
+        raise Internal.invalid('asset_ids must be an Array of Strings') unless ids.is_a?(Array) && ids.all?(String)
 
         build(AssetBatch, request('POST', project('assets/batch'), body: { 'assetIds' => ids, 'operation' => api['operation'] },
                                                                    request_options: request))
@@ -335,11 +315,6 @@ module CalmLens
     #   only behind your own age check, through signed URLs.
     def classify(**options)
       call(options, __method__) do |api, request|
-        content = api['content']
-        if content.is_a?(Hash) && content.key?('plainText') && (!content['plainText'].is_a?(String) || content['plainText'].strip.empty?)
-          raise Internal.invalid('Text to classify must be a non-empty string', ErrorCodes::UPLOAD_PAYLOAD_INVALID)
-        end
-
         submit(api, request, true)
       end
     end
@@ -360,12 +335,9 @@ module CalmLens
         raise Internal.invalid('part is required') unless part.is_a?(Hash)
 
         number = part['partNumber']
-        unless number.is_a?(Integer) && number.positive?
-          raise Internal.invalid('partNumber must be a positive Integer',
-                                 ErrorCodes::UPLOAD_PART_INVALID_NUMBER)
-        end
+        raise Internal.invalid('partNumber must be an Integer', ErrorCodes::UPLOAD_PART_INVALID_NUMBER) unless number.is_a?(Integer)
 
-        body = UploadBody.from(part, multipart: true, part_size: !@session.defer_upload_checks)
+        body = UploadBody.from(part, multipart: true)
         send_part(api['assetId'], number, part.fetch('isFinal', false), body, api.fetch('wait', nil), request)
       end
     end
@@ -439,7 +411,6 @@ module CalmLens
     end
 
     def send_upload(options, request_options, wait)
-      raise Internal.invalid('Asset name is required', ErrorCodes::UPLOAD_PAYLOAD_INVALID) if options['name'].to_s.empty?
       unless %w[content part url].one? { |key| options.key?(key) } && !options.key?('isFinal')
         raise Internal.invalid('Supply exactly one of content, part, or url; isFinal belongs in part',
                                ErrorCodes::UPLOAD_PAYLOAD_INVALID)
@@ -455,16 +426,11 @@ module CalmLens
 
       # As the API does, `content` text without a type is `text/plain`.
       content = content.merge('type' => 'text/plain') if !multipart && content.key?('plainText') && content['type'].nil?
-      mime = check_mime(content['type'])
-      if multipart && content.fetch('partNumber', 1) != 1
-        raise Internal.invalid('Use uploadPart for multipart upload parts after the first part', ErrorCodes::UPLOAD_USE_UPLOAD_PART)
-      end
+      check_mime(content['type'])
+      body = UploadBody.from(content, multipart: multipart)
+      return upload_in_parts(options, request_options, wait, body) if !multipart && splits?(content, body)
 
-      body = UploadBody.from(content, multipart: multipart, part_size: !@session.defer_upload_checks)
-      return upload_in_parts(options, request_options, wait, mime, body) if !multipart && splits?(content, body)
-
-      check_upload_size(mime, body.size) unless multipart || @session.defer_upload_checks
-      part_query = first_part_query(options, content, mime, body) if multipart
+      part_query = first_part_query(options, content) if multipart
       if content.key?('plainText')
         return expect_asset(request('POST', project('assets'), query: { 'wait' => wait },
                                                                body: text_body(options, content, multipart),
@@ -519,16 +485,12 @@ module CalmLens
     # client with the caller's key did not finish, the call first asks which parts it stored, with
     # the first part's options and an empty file (`Idempotency-Replay-Only`), and sends only the
     # missing parts. Any other call sends part 1 at once: the API replays a part it already has.
-    def upload_in_parts(options, request_options, wait, mime, body)
+    def upload_in_parts(options, request_options, wait, body)
       key = request_options[:idempotency_key]
       if key.length > MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH
         raise Internal.invalid("idempotency_key can have at most #{MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters " \
                                'for content uploaded in parts')
       end
-      unless @session.defer_upload_checks
-        mime.start_with?('image/') ? check_image_size(body.size) : check_upload_size(mime, body.size, in_parts: true)
-      end
-
       total = body.size
       part_size = @session.part_size_bytes
       count = (total + part_size - 1) / part_size
@@ -584,20 +546,18 @@ module CalmLens
                                                                                  headers: headers))
     end
 
-    # The transport values of a first multipart part: its number, whether it is the last and the
-    # declared total.
-    def first_part_query(options, content, mime, body)
+    # The transport values of a first multipart part: its number (1 unless one is given, for the
+    # API to judge), whether it is the last and the declared total.
+    def first_part_query(options, content)
       total = options['totalSizeInBytes']
-      unless total.nil? || (total.is_a?(Integer) && total.positive?)
-        raise Internal.invalid('totalSizeInBytes must be a positive Integer', ErrorCodes::UPLOAD_PAYLOAD_INVALID)
+      unless total.nil? || total.is_a?(Integer)
+        raise Internal.invalid('totalSizeInBytes must be an Integer', ErrorCodes::UPLOAD_PAYLOAD_INVALID)
       end
 
-      final = content.fetch('isFinal', false)
-      unless @session.defer_upload_checks
-        # A declared whole-file size over the limit for parts can never finish.
-        mime.start_with?('image/') ? check_image_size(total || body.size) : check_upload_size(mime, total, in_parts: true)
-      end
-      { 'partNumber' => 1, 'isFinal' => final, 'totalSizeInBytes' => total }
+      number = content.fetch('partNumber', 1)
+      raise Internal.invalid('partNumber must be an Integer', ErrorCodes::UPLOAD_PAYLOAD_INVALID) unless number.is_a?(Integer)
+
+      { 'partNumber' => number, 'isFinal' => content.fetch('isFinal', false), 'totalSizeInBytes' => total }
     end
 
     # Like the API's asset responses: an ID, string statuses for the upload and classification, and a
@@ -614,51 +574,13 @@ module CalmLens
       raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE, 'Expected an asset response', status: 200)
     end
 
+    # An upload needs a type for its form part; which types are accepted is the API's to say.
     def check_mime(type)
-      mime = type.to_s.split(';').first.to_s.strip.downcase
-      unless Internal.accepted_upload_mime_type?(mime)
+      unless type.is_a?(String) && !type.strip.empty?
         raise InvalidArgumentError.new(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE,
-                                       "#{mime} is not a valid upload file type. Uploads must use a concrete file MIME " \
-                                       'type that CalmLens can store and process, such as image/png, image/jpeg, ' \
-                                       'application/pdf, or text/plain.', details: { 'mimeType' => type, 'source' => 'calmlens' })
+                                       'The upload has no type: pass a MIME type such as image/png, application/pdf or text/plain')
       end
       raise Internal.invalid('Content type cannot contain line breaks') unless type.match?(Internal::HEADER_VALUE)
-
-      mime
-    end
-
-    # Refuses content whose known size is over the API's limit for its type, before any of it is
-    # sent: `in_parts` selects the limits for content sent in parts. `mime` is normalized
-    # ({#check_mime}). Images in parts are checked by {#check_image_size}.
-    def check_upload_size(mime, size, in_parts: false)
-      return if size.nil?
-
-      limit, message = if mime == 'application/pdf'
-                         [MAX_PDF_BYTES, 'PDFs can be at most 2,000 MiB']
-                       elsif Internal::UPLOAD_MIME_DOCUMENTS.include?(mime)
-                         [MAX_OTHER_DOCUMENT_BYTES, 'Documents other than PDFs can be at most 50 MiB']
-                       elsif mime.start_with?('image/')
-                         [MAX_DIRECT_IMAGE_BYTES, 'Images uploaded in one request can be at most 10 MiB; upload larger images in parts']
-                       elsif mime.start_with?('audio/', 'video/')
-                         [in_parts ? MAX_LONG_MEDIA_BYTES : MAX_MEDIA_BYTES,
-                          'Audio and video files can be at most 50 MiB in one request, or 2 GiB in parts']
-                       else
-                         [MAX_FILE_BYTES, 'Files can be at most 5,000 MiB']
-                       end
-      raise too_large(message, limit) if size > limit
-    end
-
-    # Images in parts total at most 20 MiB, at any size below that; a declared total is checked
-    # from the start.
-    def check_image_size(size)
-      return unless size > MAX_MULTIPART_IMAGE_BYTES
-
-      raise too_large('Multipart image uploads cannot exceed 20 MiB.', MAX_MULTIPART_IMAGE_BYTES)
-    end
-
-    # `upload/too-large` for content over the plan's `limit` bytes, as the API answers it.
-    def too_large(message, limit)
-      InvalidArgumentError.new(ErrorCodes::UPLOAD_TOO_LARGE, message, details: { 'limitBytes' => limit, 'source' => 'plan' })
     end
   end
 end

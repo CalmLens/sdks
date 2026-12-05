@@ -202,6 +202,31 @@
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
         "signature": "02118068ee408307b2abb2573f7d42f8f89fc438a3dbf44e65efe060c10453ac"
       }
+    },
+    {
+      "name": "lifetime over an hour, which the API refuses when the token is used",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+        "expiresIn": 3601
+      },
+      "now": 1700000000000,
+      "nonce": "00000000-0000-4000-8000-000000000001",
+      "expected": {
+        "token": "clut_eyJ2IjoxLCJ1IjoicHJlc2V0XzRMazhRdzJYbTlSdDVWYjNOYzdQIiwiayI6ImNsc2tfdXNlX2FiY2QiLCJlIjoxNzAwMDAzNjAxMDAwLCJuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIn0.aa9f60168171811400b707a3a44f7ae28491c7837c0667afcb5c271e47f84e49",
+        "expiresAt": 1700003601000,
+        "claims": {
+          "v": 1,
+          "u": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+          "k": "clsk_use_abcd",
+          "e": 1700003601000,
+          "n": "00000000-0000-4000-8000-000000000001"
+        },
+        "body": "eyJ2IjoxLCJ1IjoicHJlc2V0XzRMazhRdzJYbTlSdDVWYjNOYzdQIiwiayI6ImNsc2tfdXNlX2FiY2QiLCJlIjoxNzAwMDAzNjAxMDAwLCJuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIn0",
+        "bodyJson": "{\"v\":1,\"u\":\"preset_4Lk8Qw2Xm9Rt5Vb3Nc7P\",\"k\":\"clsk_use_abcd\",\"e\":1700003601000,\"n\":\"00000000-0000-4000-8000-000000000001\"}",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "signature": "aa9f60168171811400b707a3a44f7ae28491c7837c0667afcb5c271e47f84e49"
+      }
     }
   ],
   "rejections": [
@@ -220,15 +245,6 @@
       "options": {
         "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
         "expiresIn": -1
-      },
-      "error": "sdk/invalid-argument"
-    },
-    {
-      "name": "lifetime over an hour",
-      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
-      "options": {
-        "uploadPresetId": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
-        "expiresIn": 3601
       },
       "error": "sdk/invalid-argument"
     },

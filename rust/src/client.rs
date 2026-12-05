@@ -1064,9 +1064,6 @@ impl ServerClient {
         wait: bool,
         operation: &'static str,
     ) -> Result<Asset> {
-        if options.name.is_empty() {
-            return Err(invalid_payload("Asset name is required"));
-        }
         let sources = [
             options.content.is_some(),
             options.part.is_some(),
@@ -1170,17 +1167,8 @@ impl ServerClient {
             // Like the API, plain text content without a type is text/plain.
             content.mime_type = "text/plain".into();
         }
-        let mime = crate::contract_checks::normalize_upload_mime_type(&content.mime_type);
-        if !crate::contract_checks::is_accepted_upload_mime_type(&content.mime_type) {
-            return Err(crate::contract_checks::invalid_upload_mime_type(
-                &content.mime_type,
-            ));
-        }
-        if multipart && content.part_number.is_some_and(|number| number != 1) {
-            return Err(Error::new(
-                ErrorCode::UploadUseUploadPart,
-                "Use uploadPart for multipart upload parts after the first part",
-            ));
+        if content.mime_type.trim().is_empty() {
+            return Err(missing_upload_mime_type());
         }
         let is_final = content.is_final.unwrap_or(false);
         let deadline = upload_deadline(&content.payload);
@@ -1191,26 +1179,10 @@ impl ServerClient {
         let (source, body, size) = match content.payload {
             Payload::Text(value) => {
                 let size = value.len() as u64;
-                if content
-                    .size_in_bytes
-                    .is_some_and(|declared| declared != size)
-                {
-                    return Err(invalid_payload(
-                        "sizeInBytes must match the payload byte length",
-                    ));
-                }
                 text = Some(value);
                 (None, RequestBody::Empty, Some(size))
             }
             Payload::File { path, size } if !multipart && size > part_size => {
-                if content
-                    .size_in_bytes
-                    .is_some_and(|declared| declared != size)
-                {
-                    return Err(invalid_payload(
-                        "sizeInBytes must match the payload byte length",
-                    ));
-                }
                 (Some(PartSource::File(path)), RequestBody::Empty, Some(size))
             }
             payload => {
@@ -1232,13 +1204,6 @@ impl ServerClient {
                     "idempotency_key can be at most {MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters for an upload sent in parts"
                 )));
             }
-            if !self.inner.transport.defers_upload_checks() {
-                if mime.starts_with("image/") {
-                    check_image_size(size, false)?;
-                } else {
-                    check_upload_size(&mime, size, true)?;
-                }
-            }
             return self
                 .submit_in_parts(
                     operation,
@@ -1248,18 +1213,6 @@ impl ServerClient {
                     (idempotency_key, explicit),
                 )
                 .await;
-        }
-        if multipart && !self.inner.transport.defers_upload_checks() {
-            if mime.starts_with("image/") {
-                check_image_size(size, is_final)?;
-            } else {
-                // A declared whole-file size over the limit for parts can never finish.
-                check_upload_size(&mime, options.total_size_in_bytes, true)?;
-            }
-            check_part_size(size, is_final)?;
-        }
-        if !multipart && !self.inner.transport.defers_upload_checks() {
-            check_upload_size(&mime, size, false)?;
         }
         if let Some(plain_text) = text {
             // Plain text is one JSON body, with the fields beside it.
@@ -1297,7 +1250,7 @@ impl ServerClient {
         query.push("contentType", &content.mime_type);
         query.opt("sizeInBytes", size);
         if multipart {
-            query.push("partNumber", 1);
+            query.push("partNumber", content.part_number.unwrap_or(1));
             query.push("isFinal", is_final);
             query.opt("totalSizeInBytes", options.total_size_in_bytes);
         }
@@ -1323,18 +1276,9 @@ impl ServerClient {
     async fn upload_part(&self, options: UploadPart) -> Result<Asset> {
         let path = format!("/assets/{}/part", id(&options.asset_id)?);
         let part_number = options.part.part_number.unwrap_or(0);
-        if part_number < 1 {
-            return Err(Error::new(
-                ErrorCode::UploadPartInvalidNumber,
-                "Multipart upload part number is invalid.",
-            ));
-        }
         let is_final = options.part.is_final.unwrap_or(false);
         let deadline = upload_deadline(&options.part.payload);
         let (body, size) = upload_body(options.part.payload, true, options.part.size_in_bytes)?;
-        if !self.inner.transport.defers_upload_checks() {
-            check_part_size(size, is_final)?;
-        }
         let idempotency_key = options
             .idempotency_key
             .or_else(|| self.call_idempotency_key())
@@ -1619,70 +1563,18 @@ impl PartSource {
     }
 }
 
-/// Refuses a multipart part under 5 MiB that is not the last, before it is sent.
-fn check_part_size(size: Option<u64>, is_final: bool) -> Result<()> {
-    if !is_final && size.is_some_and(|size| size < 5 * 1024 * 1024) {
-        return Err(invalid_payload(
-            "Multipart upload parts must be at least 5MiB except the final part.",
-        ));
-    }
-    Ok(())
-}
-
-/// Refuses a first multipart image part over 20 MiB before it is sent. Images in parts can be any
-/// size below that, down to a single final part.
-fn check_image_size(size: Option<u64>, _is_final: bool) -> Result<()> {
-    let Some(size) = size else { return Ok(()) };
-    if size > 20 * 1024 * 1024 {
-        return Err(upload_too_large(
-            20 * 1024 * 1024,
-            "Multipart image uploads cannot exceed 20 MiB.",
-        ));
-    }
-    Ok(())
-}
-
-/// Refuses content whose known size is over the API's limit for its type, before it is sent. In
-/// one request, images can be up to 10 MiB (larger ones are uploaded in parts), audio and video up
-/// to 50 MiB and other files up to 5,000 MiB. Sent in parts (`in_parts`), audio and video can be
-/// up to 2 GiB. However it is sent, a PDF can be up to 2,000 MiB and another document (Word,
-/// spreadsheet, presentation, OpenDocument or RTF) up to 50 MiB. The API holds free uploads, made
-/// before billing is set up, to 50 MiB itself. `mime` is normalized
-/// (`normalize_upload_mime_type`); images in parts are checked by `check_image_size`.
-fn check_upload_size(mime: &str, size: Option<u64>, in_parts: bool) -> Result<()> {
-    let Some(size) = size else { return Ok(()) };
-    let (limit, message) = if mime == "application/pdf" {
-        (2000 * 1024 * 1024, "PDFs can be at most 2,000 MiB")
-    } else if crate::upload_mime_types::UPLOAD_MIME_DOCUMENTS.contains(&mime) {
-        (
-            50 * 1024 * 1024,
-            "Documents other than PDFs can be at most 50 MiB",
-        )
-    } else if mime.starts_with("image/") {
-        (
-            10 * 1024 * 1024,
-            "Images uploaded in one request can be at most 10 MiB; upload larger images in parts",
-        )
-    } else if mime.starts_with("audio/") || mime.starts_with("video/") {
-        (
-            if in_parts { 2048 } else { 50 } * 1024 * 1024,
-            "Audio and video files can be at most 50 MiB in one request, or 2 GiB in parts",
-        )
-    } else {
-        (5000 * 1024 * 1024, "Files can be at most 5,000 MiB")
-    };
-    if size > limit {
-        return Err(upload_too_large(limit, message));
-    }
-    Ok(())
-}
-
-/// The `upload/too-large` error for content over the plan's `limit_bytes`, as the API reports it.
-fn upload_too_large(limit_bytes: u64, message: &str) -> Error {
+/// The `upload/unsupported-type` error for content without a MIME type: the request needs one to
+/// name its content. Which types are accepted is the API's to decide.
+fn missing_upload_mime_type() -> Error {
     let mut details = serde_json::Map::new();
-    details.insert("limitBytes".into(), limit_bytes.into());
-    details.insert("source".into(), "plan".into());
-    Error::new(ErrorCode::UploadTooLarge, message).with_details(details)
+    details.insert("mimeType".into(), "".into());
+    details.insert("source".into(), "calmlens".into());
+    Error::new(
+        ErrorCode::UploadUnsupportedType,
+        "The upload has no type: set a MIME type such as image/png, application/pdf or \
+         text/plain",
+    )
+    .with_details(details)
 }
 
 /// Text is small, so it keeps the API timeout; binary files may be arbitrarily large.
@@ -1788,21 +1680,6 @@ fn percent_encode(value: &str, keep: &[u8]) -> String {
 /// The most assets one [`AssetsClient::batch`] request takes.
 pub const ASSET_BATCH_MAX_ASSETS: usize = 500;
 
-/// Refuses a batch the API would reject for its size or an empty ID.
-pub(crate) fn validate_batch(options: &BatchAssets) -> Result<()> {
-    if options.asset_ids.is_empty() || options.asset_ids.len() > ASSET_BATCH_MAX_ASSETS {
-        return Err(invalid_argument(format!(
-            "asset_ids must list 1 to {ASSET_BATCH_MAX_ASSETS} asset IDs"
-        )));
-    }
-    if options.asset_ids.iter().any(String::is_empty) {
-        return Err(invalid_argument(
-            "Every asset ID must be a non-empty string",
-        ));
-    }
-    Ok(())
-}
-
 pub(crate) fn id(value: &str) -> Result<String> {
     if value.is_empty() {
         return Err(invalid_argument("Identifier is required"));
@@ -1833,17 +1710,6 @@ impl AssetsClient<'_> {
     }
     /// Uploads an asset and waits for its moderation decision.
     pub async fn classify(&self, options: SubmitAsset) -> Result<Asset> {
-        if let Some(Content {
-            payload: Payload::Text(text),
-            ..
-        }) = &options.content
-        {
-            if text.trim().is_empty() {
-                return Err(invalid_payload(
-                    "Text to classify must be a non-empty string",
-                ));
-            }
-        }
         self.0
             .for_call()?
             .submit(options, true, "assets.classify")
@@ -1959,20 +1825,12 @@ impl AssetsClient<'_> {
     }
     /// Retrieves an asset's current state. With `wait_for` [`AssetWaitFor::Decision`] the API
     /// holds the response until the asset's classification completes or fails, or until
-    /// `wait_timeout` seconds (1 to [`MAX_RETRIEVE_WAIT_SECONDS`], 30 by default) have passed,
-    /// when it returns the asset as it then is, still pending. Each attempt's timeout is then
-    /// at least the wait plus [`RETRIEVE_WAIT_TIMEOUT_MARGIN`], so the client doesn't give up
+    /// `wait_timeout` seconds (the API takes 1 to [`MAX_RETRIEVE_WAIT_SECONDS`], 30 by default)
+    /// have passed, when it returns the asset as it then is, still pending. Each attempt's
+    /// timeout is then at least the wait plus [`RETRIEVE_WAIT_TIMEOUT_MARGIN`], so the client doesn't give up
     /// before the API answers.
     pub async fn retrieve(&self, options: RetrieveAsset) -> Result<Asset> {
         let path = format!("/assets/{}", id(&options.asset_id)?);
-        if options
-            .wait_timeout
-            .is_some_and(|seconds| !(1..=MAX_RETRIEVE_WAIT_SECONDS).contains(&seconds))
-        {
-            return Err(invalid_argument(format!(
-                "wait_timeout must be a whole number of seconds from 1 to {MAX_RETRIEVE_WAIT_SECONDS}"
-            )));
-        }
         let mut query = Query::default();
         query.opt("waitFor", options.wait_for.as_ref());
         query.opt("waitTimeout", options.wait_timeout);
@@ -2211,7 +2069,6 @@ impl AssetsClient<'_> {
     /// `asset.content-removed` for each asset, with a `batch-id` fact naming `batch_id`. Assets
     /// under a safety hold are skipped. Not retried: it carries no `Idempotency-Key`.
     pub async fn batch(&self, options: BatchAssets) -> Result<BatchAssetsResponse> {
-        validate_batch(&options)?;
         let path = self.0.project_path("assets/batch")?;
         let request = self
             .0
@@ -3052,10 +2909,10 @@ pub(crate) fn sign_asset_url(
     use crate::asset_grant::{sign, GrantAsset, GrantClaims};
 
     let expires_in = options.expires_in.unwrap_or(DEFAULT_SIGNED_URL_EXPIRES_IN);
-    if !(1..=MAX_SIGNED_URL_EXPIRES_IN).contains(&expires_in) {
-        return Err(invalid_argument(format!(
-            "expires_in must be a whole number of seconds from 1 to {MAX_SIGNED_URL_EXPIRES_IN}"
-        )));
+    if expires_in < 1 {
+        return Err(invalid_argument(
+            "expires_in must be a whole number of seconds, at least 1",
+        ));
     }
     asset_segment(options.asset_id.as_deref(), options.external_id.as_deref())?;
     let asset = match (options.asset_id, options.external_id) {
@@ -3071,7 +2928,10 @@ pub(crate) fn sign_asset_url(
     let project_id = options.project_id.as_deref().unwrap_or(client_project_id);
     let project = id(project_id)?;
     // Like the CDN's grants, the expiry is whole seconds, rounded up.
-    let expires_at = (now + expires_in * 1000).div_ceil(1000) * 1000;
+    let expires_at = now
+        .saturating_add(expires_in.saturating_mul(1000))
+        .div_ceil(1000)
+        .saturating_mul(1000);
     let token = sign(
         &GrantClaims {
             project_id: project_id.to_owned(),
@@ -3100,9 +2960,9 @@ pub(crate) fn sign_upload_token(
 
     id(&options.upload_preset_id).map_err(|_| invalid_argument("Upload preset ID is required"))?;
     let ttl = options.expires_in.unwrap_or(DEFAULT_UPLOAD_TOKEN_SECONDS);
-    if !(1..=3600).contains(&ttl) {
+    if ttl < 1 {
         return Err(invalid_argument(
-            "expires_in must be a whole number of seconds from 1 to 3600",
+            "expires_in must be a whole number of seconds, at least 1",
         ));
     }
     if options.external_id.as_deref() == Some("") {
@@ -3160,11 +3020,6 @@ impl TextClient<'_> {
     /// Moderates text as a `text/plain` asset named `name`, else its `external_id`, else
     /// `text`.
     pub async fn classify(&self, options: ClassifyText) -> Result<Asset> {
-        if options.text.trim().is_empty() {
-            return Err(invalid_argument(
-                "Text to classify must be a non-empty string",
-            ));
-        }
         let name = options
             .name
             .or_else(|| options.external_id.clone().filter(|id| !id.is_empty()))
@@ -3224,9 +3079,6 @@ const CDN_RESOURCE_PATHS: [(&str, &str); 7] = [
 /// The asset segment that names an asset by its external ID starts with this.
 const EXTERNAL_ID_SEGMENT_PREFIX: &str = "ext:";
 
-/// The ISO 3166-1 alpha-2 countries a viewer's region can be. EU is not a viewer country.
-const VIEWER_COUNTRIES: &str = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW";
-
 /// The asset segment of an asset URL: the path-encoded asset ID, or `ext:` and the URL-encoded
 /// external ID. Exactly one of them must be given.
 fn asset_segment(asset_id: Option<&str>, external_id: Option<&str>) -> Result<String> {
@@ -3249,13 +3101,10 @@ fn viewer_claims_query(claims: Option<&ViewerClaims>) -> Result<String> {
     };
     let mut sent = Vec::new();
     if let Some(region) = &claims.region {
-        if !VIEWER_COUNTRIES.split(' ').any(|country| country == region) {
-            return Err(invalid_argument(
-                "viewer_claims.region must be an ISO 3166-1 alpha-2 country code, such as DE",
-            ));
-        }
-        // A viewer country needs no JSON escaping.
-        sent.push(format!("\"region\":\"{region}\""));
+        // Which regions are valid is the CDN's to decide; the region is sent as a JSON string.
+        let region = serde_json::to_string(region)
+            .map_err(|cause| invalid_argument(cause.to_string()).with_source(cause))?;
+        sent.push(format!("\"region\":{region}"));
     }
     if claims.age_confirmed == Some(true) {
         sent.push("\"ageConfirmed\":true".to_owned());
@@ -3279,30 +3128,25 @@ impl AssetLocation<'_> {
     fn resource(&self) -> &str {
         self.resource.map_or("rendered", CdnResource::as_str)
     }
-    /// The path the resource is served at beneath the asset URL.
-    fn resource_path(&self) -> Result<&'static str> {
+    /// The path the resource is served at beneath the asset URL. A resource this version doesn't
+    /// know is passed through as one encoded path segment, for the CDN to judge.
+    fn resource_path(&self) -> Result<String> {
         let resource = self.resource();
-        CDN_RESOURCE_PATHS
+        match CDN_RESOURCE_PATHS
             .iter()
             .find(|(name, _)| *name == resource)
-            .map(|(_, path)| *path)
-            .ok_or_else(|| {
-                let names: Vec<&str> = CDN_RESOURCE_PATHS.iter().map(|(name, _)| *name).collect();
-                invalid_argument(format!("Resource must be one of {}", names.join(", ")))
-            })
+        {
+            Some((_, path)) => Ok((*path).to_owned()),
+            None if resource.is_empty() => Err(invalid_argument("Resource is required")),
+            None => {
+                id(resource).map_err(|_| invalid_argument("Resource cannot be \".\" or \"..\""))
+            }
+        }
     }
     /// The asset URL (public or signed) with the location appended: the resource (`rendered`
     /// unless one is given), its selector and the viewer claims.
     fn append(&self, asset_url: &str) -> Result<String> {
-        let resource = self.resource();
         let path = self.resource_path()?;
-        if !matches!(resource, "rendered" | "preview")
-            && (self.lens.is_some() || self.transform.is_some())
-        {
-            return Err(invalid_argument(format!(
-                "The {resource} resource takes no lens or transform"
-            )));
-        }
         let mut url = format!("{asset_url}/{path}");
         let mut selector = Vec::new();
         if let Some(lens) = self.lens {

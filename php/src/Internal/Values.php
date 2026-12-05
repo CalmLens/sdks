@@ -48,7 +48,7 @@ final class Values
     /**
      * Whether the API accepts an upload of this MIME type: an image, audio, video, text, document
      * or website type, not a container such as `application/octet-stream`. It refuses any other
-     * type with `upload/unsupported-type`.
+     * type with `upload/unsupported-type`. Used by the mock's API: the client leaves it to the API.
      */
     public static function acceptedUploadMimeType(string $mimeType): bool
     {
@@ -69,19 +69,7 @@ final class Values
         return in_array($type, UploadMimeTypes::TYPES, true);
     }
 
-    /**
-     * Fails with `upload/unsupported-type` (`details.mimeType`, and `details.source` `calmlens`)
-     * for a type the API refuses.
-     */
-    public static function checkUploadMimeType(string $mimeType): void
-    {
-        if (!self::acceptedUploadMimeType($mimeType)) {
-            self::invalid(self::refusedUploadMimeTypeMessage($mimeType), ErrorCodes::UPLOAD_UNSUPPORTED_TYPE,
-                ['mimeType' => $mimeType, 'source' => 'calmlens']);
-        }
-    }
-
-    /** The API's message for an upload of a type it refuses. */
+    /** The API's message for an upload of a type it refuses, as the mock's API sends it. */
     public static function refusedUploadMimeTypeMessage(string $mimeType): string
     {
         return self::uploadMimeType($mimeType) . ' is not a valid upload file type. Uploads must use a concrete file MIME type that CalmLens can store and process, such as image/png, image/jpeg, application/pdf, or text/plain.';

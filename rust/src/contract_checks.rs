@@ -1,5 +1,6 @@
-//! Checks the SDK shares with the API and CDN: transform options against the image transform
-//! schema, CDN selectors as the CDN reads them, and the upload MIME types the API accepts.
+//! The API's and CDN's checks the in-memory mock makes: transform options against the image
+//! transform schema, CDN selectors as the CDN reads them, and the upload MIME types the API
+//! accepts. The real client leaves them to the API and CDN.
 
 use serde_json::{Map, Value};
 use std::sync::OnceLock;
@@ -121,47 +122,9 @@ pub(crate) fn check_transform_options(options: &Value) -> (Vec<String>, Vec<Stri
     (unknown, invalid)
 }
 
-/// Fails with `sdk/invalid-argument` naming each transform option the CDN would refuse, with
-/// `unknownKeys` and `invalidKeys` in its details.
-pub(crate) fn assert_transform_options(options: &Value) -> crate::Result<()> {
-    let (unknown, invalid) = check_transform_options(options);
-    if unknown.is_empty() && invalid.is_empty() {
-        return Ok(());
-    }
-    let plural = |keys: &[String]| if keys.len() > 1 { "s" } else { "" };
-    let mut problems = Vec::new();
-    if !unknown.is_empty() {
-        problems.push(format!(
-            "unknown option{} {}",
-            plural(&unknown),
-            unknown.join(", ")
-        ));
-    }
-    if !invalid.is_empty() {
-        problems.push(format!(
-            "invalid value{} for {}",
-            plural(&invalid),
-            invalid.join(", ")
-        ));
-    }
-    let mut details = Map::new();
-    details.insert("unknownKeys".into(), unknown.into());
-    details.insert("invalidKeys".into(), invalid.into());
-    Err(crate::Error::new(
-        crate::ErrorCode::InvalidArgument,
-        format!(
-            "Transform options are invalid: {}. Set the options themselves, such as \
-             ImageTransformOptions::new().width(640).format(ImageFormat::Webp).",
-            problems.join("; ")
-        ),
-    )
-    .with_details(details))
-}
-
 /// Whether the API accepts an upload of this MIME type: an image, audio, video, text, document
 /// or website type, not a container such as `application/octet-stream`. It refuses any other
 /// type with `upload/unsupported-type`.
-#[cfg(feature = "async")]
 pub(crate) fn is_accepted_upload_mime_type(mime_type: &str) -> bool {
     use crate::upload_mime_types::{
         UPLOAD_MIME_PREFIXES, UPLOAD_MIME_REJECTED, UPLOAD_MIME_SUFFIXES, UPLOAD_MIME_TYPES,
@@ -180,7 +143,6 @@ pub(crate) fn is_accepted_upload_mime_type(mime_type: &str) -> bool {
 }
 
 /// A MIME type in lower case, without parameters.
-#[cfg(feature = "async")]
 pub(crate) fn normalize_upload_mime_type(mime_type: &str) -> String {
     mime_type
         .split(';')
@@ -192,7 +154,6 @@ pub(crate) fn normalize_upload_mime_type(mime_type: &str) -> String {
 
 /// The `upload/unsupported-type` error for an upload of `mime_type`, with it and the `calmlens`
 /// source in the details.
-#[cfg(feature = "async")]
 pub(crate) fn invalid_upload_mime_type(mime_type: &str) -> crate::Error {
     let mut details = Map::new();
     details.insert("mimeType".into(), mime_type.into());
@@ -210,7 +171,6 @@ pub(crate) fn invalid_upload_mime_type(mime_type: &str) -> crate::Error {
 }
 
 /// A CDN selector's lens and options.
-#[cfg(feature = "testing")]
 pub(crate) struct TransformSelector {
     pub(crate) lens: Option<String>,
     pub(crate) options: Option<Map<String, Value>>,
@@ -221,7 +181,6 @@ pub(crate) struct TransformSelector {
 /// ones (a bare key is `true`). Values are numbers, `true`, `false`, hex colours (`#` added)
 /// for colour options, or text. `None` for anything the CDN refuses as
 /// `transform/invalid`.
-#[cfg(feature = "testing")]
 pub(crate) fn parse_transform_selector(selector: &str) -> Option<TransformSelector> {
     let mut parsed = TransformSelector {
         lens: None,
@@ -290,14 +249,12 @@ pub(crate) fn parse_transform_selector(selector: &str) -> Option<TransformSelect
     Some(parsed)
 }
 
-#[cfg(feature = "testing")]
 fn is_option_name(name: &str) -> bool {
     let mut bytes = name.bytes();
     bytes.next().is_some_and(|b| b.is_ascii_lowercase()) && bytes.all(|b| b.is_ascii_alphanumeric())
 }
 
 /// A selector value as the CDN reads it.
-#[cfg(feature = "testing")]
 fn selector_value(key: &str, text: String) -> Value {
     const COLOUR_KEYS: &[&str] = &["background", "border.color", "trim.border.color"];
     let hex = matches!(text.len(), 3 | 4 | 6 | 8) && text.bytes().all(|b| b.is_ascii_hexdigit());
@@ -317,7 +274,6 @@ fn selector_value(key: &str, text: String) -> Value {
 }
 
 /// Whether `text` matches `^-?(?:0|[1-9]\d*)(?:\.\d+)?$`.
-#[cfg(feature = "testing")]
 fn is_selector_number(text: &str) -> bool {
     let unsigned = text.strip_prefix('-').unwrap_or(text);
     let (whole, fraction) = match unsigned.split_once('.') {
@@ -330,7 +286,6 @@ fn is_selector_number(text: &str) -> bool {
 
 /// Percent-decodes a selector component as `decodeURIComponent` does, or `None` for a malformed
 /// escape or bytes that aren't UTF-8.
-#[cfg(feature = "testing")]
 fn decode_component(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());

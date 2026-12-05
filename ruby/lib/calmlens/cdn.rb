@@ -66,17 +66,6 @@ module CalmLens
       @api_key = api_key
     end
 
-    # The ISO 3166-1 alpha-2 countries a viewer's `region` can be. EU is not a viewer country.
-    VIEWER_COUNTRIES = %w[
-      AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY
-      BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK
-      FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR
-      IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK
-      ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM
-      PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF
-      TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW
-    ].freeze
-
     # Builds an asset's CDN URL without a request: the URL of `resource` (`rendered` unless one is
     # given) beneath the asset URL, with its lens or transform and the viewer claims, ready to fetch.
     # Use it for public assets; private ones need {#sign_asset_url} (or the API key, through
@@ -93,8 +82,8 @@ module CalmLens
     #   decision, a private asset's with a signed URL or download permission, and `asset/not-available`
     #   until the preview is made, shortly after upload) or `info` (the asset's display info, as
     #   {#get_asset_info} reads it); `rendered` by default. Lenses and transforms apply to `preview`, and
-    #   to `rendered` when it is an image; the CDN refuses them on rendered PDFs, video and audio with
-    #   `transform/invalid`, and the SDK refuses them on the other resources.
+    #   to `rendered` when it is an image; the CDN refuses them on rendered PDFs, video and audio, and
+    #   on the other resources, with `transform/invalid`.
     # @option options [String] :lens a lens identifier
     # @option options [String, Hash] :transform options applied in one pass: a selector such as
     #   `width=200,fit=cover`, or structured options such as `{width: 200, fit: 'cover'}`. With a lens,
@@ -222,13 +211,7 @@ module CalmLens
     # Appends a resource (`rendered` unless one is given), its `@lens` and transform selector, and the
     # viewer claims to an asset URL (public or signed).
     def append_location(url, api)
-      resource = api.fetch('resource', 'rendered')
-      raise Internal.invalid("resource must be one of #{RESOURCES.join(', ')}") unless RESOURCE_PATHS.key?(resource)
-      if Internal::UNSELECTABLE_CDN_RESOURCES.include?(resource) && (!api['lens'].nil? || !api['transform'].nil?)
-        raise Internal.invalid("The #{resource} resource takes no lens or transform")
-      end
-
-      url = "#{url}/#{RESOURCE_PATHS.fetch(resource)}"
+      url = "#{url}/#{resource_path(api.fetch('resource', 'rendered'))}"
       transform = api['transform']
       selector = [("@#{Internal.segment(api['lens'])}" if api['lens']),
                   (Transforms.path(transform) unless transform.nil? || transform == '')].compact.join(',')
@@ -236,12 +219,18 @@ module CalmLens
       "#{url}#{viewer_claims_query(api['viewerClaims'])}"
     end
 
+    # The path of a resource beneath its asset URL: a known resource's path (`hls` is its master
+    # playlist), and any other name as one encoded segment, for the CDN to answer.
+    def resource_path(resource)
+      raise Internal.invalid('resource must be a String') unless resource.is_a?(String)
+
+      RESOURCE_PATHS.fetch(resource) { Internal.segment(resource) }
+    end
+
     # Checks sign_asset_url's own options, then the location, before signing.
     def check_signing(api)
       expires = api.fetch('expiresIn', DEFAULT_SIGNED_URL_EXPIRES_IN)
-      unless expires.is_a?(Integer) && expires.between?(1, MAX_SIGNED_URL_EXPIRES_IN)
-        raise Internal.invalid("expires_in must be a whole number of seconds from 1 to #{MAX_SIGNED_URL_EXPIRES_IN}")
-      end
+      raise Internal.invalid('expires_in must be a whole number of seconds, 1 or more') unless expires.is_a?(Integer) && expires >= 1
 
       asset_segment(api)
       append_location('', api)
@@ -253,9 +242,9 @@ module CalmLens
       return '' if claims.nil?
 
       unless claims.is_a?(Hash) && (claims.keys - %w[region ageConfirmed]).empty? &&
-             (!claims.key?('region') || VIEWER_COUNTRIES.include?(claims['region'])) &&
+             (!claims.key?('region') || claims['region'].is_a?(String)) &&
              (!claims.key?('ageConfirmed') || [true, false].include?(claims['ageConfirmed']))
-        raise Internal.invalid('Invalid viewer_claims: region is an ISO 3166-1 alpha-2 country and age_confirmed a boolean')
+        raise Internal.invalid('Invalid viewer_claims: region is a String, such as "DE", and age_confirmed a boolean')
       end
 
       sent = {}

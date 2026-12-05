@@ -39,15 +39,20 @@
 
 #[cfg(feature = "async")]
 mod asset_grant;
+// The API's and CDN's own checks, which only the in-memory mock makes: the real client leaves
+// them to the API and CDN.
+#[cfg(feature = "testing")]
 mod contract_checks;
 mod error;
 pub mod models;
 #[cfg(feature = "async")]
 mod observe;
 mod server_timing;
+#[cfg(feature = "testing")]
 mod transform_schema;
 mod unknown;
-#[cfg(feature = "async")]
+#[cfg(feature = "testing")]
+#[allow(dead_code)]
 mod upload_mime_types;
 mod webhooks;
 

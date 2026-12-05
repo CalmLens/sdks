@@ -15,7 +15,6 @@ module CalmLens
     TOKEN_PREFIX = 'clut_'
     SIGNING_CONTEXT = 'calmlens-upload-token:v1:'
     DEFAULT_TTL_SECONDS = 600
-    MAX_TTL_SECONDS = 3600
 
     # @api private
     def initialize(session, api_key)
@@ -40,9 +39,7 @@ module CalmLens
       preset_id = api['uploadPresetId']
       Internal.segment(preset_id)
       ttl = api.fetch('expiresIn', DEFAULT_TTL_SECONDS)
-      unless ttl.is_a?(Integer) && ttl.between?(1, MAX_TTL_SECONDS)
-        raise Internal.invalid("expiresIn must be a whole number from 1 to #{MAX_TTL_SECONDS}")
-      end
+      raise Internal.invalid('expiresIn must be a whole number, 1 or more') unless ttl.is_a?(Integer) && ttl >= 1
 
       external_id = api['externalId']
       if api.key?('externalId') && !(external_id.is_a?(String) && !external_id.empty?)

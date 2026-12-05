@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { PUBLIC_ERROR_CODES } from "../src/contract/PublicErrorCodes.js";
 import { CalmLensError, CalmLensServerClient } from "../src/server";
 import { createMockApiKey, MockCalmLensServerClient } from "../src/testing";
 
@@ -139,12 +138,24 @@ describe("assets.classify", () => {
     expect(name).toBe("comment-42");
   });
 
-  test("rejects empty text before sending a request", async () => {
+  test("leaves refusing empty text to the API", async () => {
+    const sent: string[] = [];
     const client = new CalmLensServerClient({
       apiKey: "test-api-key",
       projectId,
-      uploadFetch: async () => {
-        throw new Error("should not be called");
+      maxRetries: 0,
+      uploadFetch: async (_url, init) => {
+        sent.push(String(init?.body));
+        return Response.json(
+          {
+            code: "validation/invalid-request",
+            message: "content.plainText: Must contain text other than whitespace",
+            details: {
+              issues: [{ path: "content.plainText", code: "validation/invalid-format" }],
+            },
+          },
+          { status: 400 },
+        );
       },
     });
 
@@ -153,7 +164,9 @@ describe("assets.classify", () => {
       .catch((e) => e);
 
     expect(error).toBeInstanceOf(CalmLensError);
-    expect(error.code).toBe(PUBLIC_ERROR_CODES.UPLOAD_PAYLOAD_INVALID.getId());
+    expect(error.code).toBe("validation/invalid-request");
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(sent[0]!).content.plainText).toBe("   ");
   });
 
   test("is available on the mock client", async () => {

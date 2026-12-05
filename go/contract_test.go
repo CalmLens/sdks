@@ -62,45 +62,36 @@ func TestTransformOptionsContract(t *testing.T) {
 			}
 		})
 	}
-	// Options the CDN would refuse are refused before a URL is built, naming every refused key:
-	// as plain JSON (TransformOptions takes any value that encodes as an object), and as
-	// ImageTransformOptions where the type can hold them.
+	// Options the CDN refuses are still sent: the URL carries them as given and the CDN answers.
+	// The mock CDN's check (contract.CheckTransformOptions) names the keys the CDN refuses.
+	client, err := NewServerClient(Options{APIKey: "key", ProjectID: "project-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range fixture.Invalid {
-		keys := append(append([]string{}, c.UnknownKeys...), c.InvalidKeys...)
 		var compact bytes.Buffer
 		if err := json.Compact(&compact, c.Options); err != nil {
 			t.Fatal(err)
 		}
-		c.Options = compact.Bytes()
-		t.Run("refuses "+string(c.Options), func(t *testing.T) {
-			var options JSON
-			if err := json.Unmarshal(c.Options, &options); err != nil {
-				t.Fatal(err)
-			}
-			checkTransformRefused(t, options, c.UnknownKeys, c.InvalidKeys)
-		})
-		t.Run("refuses typed "+string(c.Options), func(t *testing.T) {
-			var options ImageTransformOptions
+		t.Run("sends "+compact.String(), func(t *testing.T) {
+			var options map[string]any
 			decoder := json.NewDecoder(bytes.NewReader(c.Options))
-			decoder.DisallowUnknownFields()
+			decoder.UseNumber()
 			if err := decoder.Decode(&options); err != nil {
-				t.Skipf("ImageTransformOptions can't hold %s: %v", c.Options, err)
+				t.Fatal(err)
 			}
-			// Some nested types decode leniently: they drop a key they don't have.
-			encoded, err := json.Marshal(options)
+			endpoint, err := client.CDN.GetAssetURL(CDNAssetURLOptions{AssetID: "asset-1", Resource: ResourceRendered, TransformOptions: options})
 			if err != nil {
-				t.Fatal(err)
+				t.Fatalf("%s: %v", compact.String(), err)
 			}
-			var kept map[string]any
-			if err = json.Unmarshal(encoded, &kept); err != nil {
-				t.Fatal(err)
+			selector, err := serializeTransform(options)
+			if want := "https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered/" + selector; err != nil || endpoint != want {
+				t.Fatalf("got %q, want %q (%v)", endpoint, want, err)
 			}
-			for _, key := range keys {
-				if !hasDottedKey(kept, key) {
-					t.Skipf("ImageTransformOptions doesn't keep %s of %s", key, c.Options)
-				}
+			unknownKeys, invalidKeys := checkTransformOptions(options)
+			if !reflect.DeepEqual(unknownKeys, nonNil(c.UnknownKeys)) || !reflect.DeepEqual(invalidKeys, nonNil(c.InvalidKeys)) {
+				t.Fatalf("check gives %v and %v, want %v and %v", unknownKeys, invalidKeys, c.UnknownKeys, c.InvalidKeys)
 			}
-			checkTransformRefused(t, options, c.UnknownKeys, c.InvalidKeys)
 		})
 	}
 	t.Run("options", func(t *testing.T) {
@@ -131,60 +122,17 @@ func TestTransformOptionsContract(t *testing.T) {
 	})
 }
 
-// checkTransformRefused requires GetAssetURL to refuse options with sdk/invalid-argument, naming
-// the unknown and invalid keys in its message and details.
-func checkTransformRefused(t *testing.T, options any, unknownKeys, invalidKeys []string) {
-	t.Helper()
-	client, err := NewServerClient(Options{APIKey: "key", ProjectID: "project-1"})
-	if err != nil {
-		t.Fatal(err)
+func nonNil(values []string) []string {
+	if values == nil {
+		return []string{}
 	}
-	endpoint, err := client.CDN.GetAssetURL(CDNAssetURLOptions{AssetID: "asset-1", Resource: ResourceRendered, TransformOptions: options})
-	var refused *Error
-	if !errors.As(err, &refused) || refused.Code != CodeSDKInvalidArgument {
-		t.Fatalf("got %q, %v; want %s", endpoint, err, CodeSDKInvalidArgument)
-	}
-	want := JSON{"unknownKeys": toAny(unknownKeys), "invalidKeys": toAny(invalidKeys)}
-	got, _ := json.Marshal(refused.Details)
-	var details JSON
-	_ = json.Unmarshal(got, &details)
-	if !reflect.DeepEqual(details, want) {
-		t.Fatalf("details %v, want %v", details, want)
-	}
-	for _, key := range append(append([]string{}, unknownKeys...), invalidKeys...) {
-		if !strings.Contains(refused.Message, key) {
-			t.Errorf("message %q doesn't name %s", refused.Message, key)
-		}
-	}
-}
-
-func toAny(values []string) []any {
-	out := []any{}
-	for _, value := range values {
-		out = append(out, value)
-	}
-	return out
-}
-
-// hasDottedKey reports whether object holds a value at a dotted path such as border.colour.
-func hasDottedKey(object map[string]any, key string) bool {
-	var value any = object
-	for _, part := range strings.Split(key, ".") {
-		parent, ok := value.(map[string]any)
-		if !ok {
-			return false
-		}
-		if value, ok = parent[part]; !ok {
-			return false
-		}
-	}
-	return true
+	return values
 }
 
 // ---- upload-mime-types.json -----------------------------------------------------------------
 
-// Every type the API refuses is refused before anything is sent, with the API's code and the
-// type in its details. The mock scenarios store the accepted types.
+// An upload of a type the API refuses is still sent, and the API's refusal is raised. The mock
+// API's check (contract.AcceptedUploadMimeType) refuses each of these types as the API does.
 func TestUploadMimeTypesContract(t *testing.T) {
 	fixture := fixtures.Read[struct{ Refused []string }](t, "upload-mime-types.json")
 	if len(fixture.Refused) == 0 {
@@ -192,25 +140,25 @@ func TestUploadMimeTypesContract(t *testing.T) {
 	}
 	for _, mimeType := range fixture.Refused {
 		t.Run(mimeType, func(t *testing.T) {
-			transport := &scriptedTransport{}
+			body, _ := json.Marshal(JSON{"code": "upload/unsupported-type", "message": "Unsupported type", "details": JSON{"mimeType": mimeType, "source": "calmlens"}})
+			transport := &scriptedTransport{responses: []scriptedResponse{{Status: 415, Body: body}}}
 			c, err := NewServerClient(Options{APIKey: "key", ProjectID: "project-1", MaxRetries: Ptr(0), HTTPClient: &http.Client{Transport: transport}})
 			if err != nil {
 				t.Fatal(err)
 			}
 			_, err = c.Assets.Create(context.Background(), SubmitAssetOptions{Name: "x", Content: &Content{Type: mimeType, Base64: Ptr("aGVsbG8=")}})
 			var refused *Error
-			if !errors.As(err, &refused) || refused.Code != CodeUploadUnsupportedType || refused.Details["mimeType"] != mimeType || refused.Details["source"] != "calmlens" || len(transport.received) != 0 {
-				t.Fatalf("got %v (details %v) after %d requests; want %s before any request", err, refusedDetails(refused), len(transport.received), CodeUploadUnsupportedType)
+			if !errors.As(err, &refused) || refused.Code != CodeUploadUnsupportedType || refused.Status != 415 || len(transport.received) != 1 {
+				t.Fatalf("got %v after %d requests; want the API's %s", err, len(transport.received), CodeUploadUnsupportedType)
+			}
+			if got := transport.received[0].url.Query().Get("contentType"); got != mimeType {
+				t.Fatalf("sent contentType %q, want %q", got, mimeType)
+			}
+			if acceptedUploadMimeType(mimeType) {
+				t.Fatalf("the mock API's check accepts %s", mimeType)
 			}
 		})
 	}
-}
-
-func refusedDetails(err *Error) JSON {
-	if err == nil {
-		return nil
-	}
-	return err.Details
 }
 
 // ---- webhooks.json --------------------------------------------------------------------------
@@ -603,7 +551,6 @@ func TestUploadTokenContract(t *testing.T) {
 		Prefix                  string
 		SigningContext          string
 		DefaultExpiresInSeconds int
-		MaxExpiresInSeconds     int
 		Signing                 []struct {
 			Name     string
 			APIKey   string `json:"apiKey"`
@@ -625,7 +572,7 @@ func TestUploadTokenContract(t *testing.T) {
 		}
 		Verification []struct{ Name string }
 	}](t, "upload-tokens.json")
-	if fixture.Prefix != uploadTokenPrefix || fixture.SigningContext != uploadTokenSigningContext || fixture.DefaultExpiresInSeconds != uploadTokenDefaultTTLSeconds || fixture.MaxExpiresInSeconds != uploadTokenMaxTTLSeconds {
+	if fixture.Prefix != uploadTokenPrefix || fixture.SigningContext != uploadTokenSigningContext || fixture.DefaultExpiresInSeconds != uploadTokenDefaultTTLSeconds {
 		t.Fatalf("token constants differ: %+v", fixture)
 	}
 	for _, c := range fixture.Signing {

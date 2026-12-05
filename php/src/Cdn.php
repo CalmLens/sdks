@@ -74,17 +74,8 @@ final class Cdn extends Resource
             : $path;
     }
 
-    /**
-     * The resources that take a lens or transform: the rendered file and the preview. The others
-     * (the exact upload, the placeholder, the stream, the embed page and the info) take none.
-     */
-    public const SELECTABLE_RESOURCES = ['rendered', 'preview'];
-
     /** The asset segment that names an asset by its external ID starts with this. */
     private const EXTERNAL_ID_PREFIX = 'ext:';
-
-    /** The ISO 3166-1 alpha-2 countries a viewer's region can be. EU is not a viewer country. */
-    private const VIEWER_COUNTRIES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW';
 
     /**
      * Builds an asset's CDN URL without sending a request: the URL of `resource` (`rendered` unless
@@ -151,8 +142,8 @@ final class Cdn extends Resource
         Values::knownOptions($params, 'cdn.signAssetUrl');
         $api = Values::withoutNulls($params, 'cdn.signAssetUrl');
         $expiresIn = $api['expiresIn'] ?? self::DEFAULT_SIGNED_URL_EXPIRES_IN;
-        if (!is_int($expiresIn) || $expiresIn < 1 || $expiresIn > self::MAX_SIGNED_URL_EXPIRES_IN) {
-            Values::invalid('expiresIn must be a whole number of seconds from 1 to ' . self::MAX_SIGNED_URL_EXPIRES_IN);
+        if (!is_int($expiresIn) || $expiresIn < 1) {
+            Values::invalid('expiresIn must be a whole number of seconds, at least 1');
         }
         self::assetSegment($api);
         // The location is appended to the signed URL: check it before signing.
@@ -273,14 +264,9 @@ final class Cdn extends Resource
     private static function appendLocation(string $assetUrl, array $options): string
     {
         $resource = $options['resource'] ?? 'rendered';
-        if (!is_string($resource) || !isset(self::RESOURCE_PATHS[$resource])) {
-            Values::invalid('resource must be one of ' . implode(', ', self::RESOURCES));
-        }
-        $selected = array_key_exists('lens', $options) || array_key_exists('transform', $options);
-        if ($selected && !in_array($resource, self::SELECTABLE_RESOURCES, true)) {
-            Values::invalid("The $resource resource takes no lens or transform");
-        }
-        $url = $assetUrl . '/' . self::RESOURCE_PATHS[$resource];
+        // A resource this SDK doesn't list is sent as one path segment, for the CDN to judge.
+        $url = $assetUrl . '/' . (is_string($resource) && isset(self::RESOURCE_PATHS[$resource])
+            ? self::RESOURCE_PATHS[$resource] : Values::segment($resource));
         // One path segment: the lens, then options that replace the lens's same-named options.
         $selector = [];
         if (array_key_exists('lens', $options)) {
@@ -309,8 +295,8 @@ final class Cdn extends Resource
             Values::invalid('viewerClaims takes only region and ageConfirmed');
         }
         $region = $claims['region'] ?? null;
-        if ($region !== null && (!is_string($region) || !in_array($region, explode(' ', self::VIEWER_COUNTRIES), true))) {
-            Values::invalid('viewerClaims.region must be an ISO 3166-1 alpha-2 country code, such as DE');
+        if ($region !== null && !is_string($region)) {
+            Values::invalid('viewerClaims.region must be a string, such as DE');
         }
         $ageConfirmed = $claims['ageConfirmed'] ?? null;
         if ($ageConfirmed !== null && !is_bool($ageConfirmed)) {

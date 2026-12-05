@@ -167,9 +167,6 @@ type ServerClient struct {
 	sleep func(context.Context, time.Duration) error
 	// now reads the clock for decision deadlines; tests replace it.
 	now func() time.Time
-	// deferUploadChecks leaves multipart size checks to the API; calmlenstest sets it so its
-	// in-memory API answers them in the API's order.
-	deferUploadChecks bool
 	// userAgent is the SDK's User-Agent with the application's AppInfo.
 	userAgent string
 	// logger is Options.Logger, or the CALMLENS_LOG logger, or nil.
@@ -314,7 +311,9 @@ func init() {
 		c := client.(*ServerClient)
 		c.now, c.sleep = now, sleep
 	}
-	clock.DeferUploadChecks = func(client any) { client.(*ServerClient).deferUploadChecks = true }
+	// No longer read: the client leaves upload sizes to the API. Remove once calmlenstest stops
+	// calling it.
+	clock.DeferUploadChecks = func(any) {}
 }
 
 func sleep(ctx context.Context, d time.Duration) error {

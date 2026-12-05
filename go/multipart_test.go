@@ -223,13 +223,10 @@ func TestPartSizeAndSplitUploadLimits(t *testing.T) {
 	if CodeOf(err) != CodeSDKInvalidArgument {
 		t.Fatal(err)
 	}
-	// An image over 20 MiB cannot be sent at all; one over 10 MiB can, in parts.
-	if _, err = c.Assets.Create(ctx, SubmitAssetOptions{Name: "huge.png", Content: &Content{Type: "image/png", Bytes: fileOf(21 * mib)}}); CodeOf(err) != CodeUploadTooLarge {
-		t.Fatal(err)
-	}
 	if len(h.calls) != 0 {
 		t.Fatal("sent", len(h.calls))
 	}
+	// An image larger than one part is sent in parts.
 	h.next = []reply{uploadReply("uploading", 1), uploadReply("completed", nil)}
 	if _, err = c.Assets.Create(ctx, SubmitAssetOptions{Name: "large.png", Content: &Content{Type: "image/png", Bytes: fileOf(15 * mib)}}); err != nil {
 		t.Fatal(err)

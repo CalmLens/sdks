@@ -1109,8 +1109,8 @@ type AssetIDOptions struct {
 
 // RetrieveAssetOptions identifies the asset AssetsService.Retrieve returns. WaitFor
 // AssetWaitForDecision holds the response until the asset is settled (Classification.Status
-// completed or failed), or until WaitTimeout seconds (1 to MaxAssetWaitTimeout; 0 for the API's
-// default of 30) have passed, when it returns the asset as it then is.
+// completed or failed), or until WaitTimeout seconds (the API takes 1 to MaxAssetWaitTimeout;
+// 0 for the API's default of 30) have passed, when it returns the asset as it then is.
 type RetrieveAssetOptions struct {
 	AssetID     string
 	WaitFor     AssetWaitFor `json:"waitFor,omitempty"`
@@ -1124,7 +1124,7 @@ type AssetWaitFor string
 // AssetWaitForDecision waits for the asset's decision.
 const AssetWaitForDecision AssetWaitFor = "decision"
 
-// MaxAssetWaitTimeout is the longest RetrieveAssetOptions.WaitTimeout in seconds.
+// MaxAssetWaitTimeout is the longest RetrieveAssetOptions.WaitTimeout in seconds the API accepts.
 const MaxAssetWaitTimeout = 30
 
 // RetrieveAssetByExternalIDOptions selects the asset AssetsService.RetrieveByExternalID returns.
@@ -1234,7 +1234,10 @@ type AssetTimelinePage struct {
 // every other representation, and a multipart Part, needs one.
 // Data is streamed without buffering; supply SizeInBytes for multipart streams. A Data
 // reader that implements io.Seeker (such as *os.File) can be rewound, so the upload can be
-// retried; other readers are sent once.
+// retried; other readers are sent once. PlainText, Base64 and Bytes always send their real
+// length. PartNumber numbers a multipart part (a first Part without one is part 1). Which types
+// and sizes an upload may have is the API's to decide: it answers with CodeUploadUnsupportedType
+// or CodeUploadTooLarge.
 type Content struct {
 	Type        string
 	PlainText   *string
@@ -1335,7 +1338,7 @@ const (
 	AssetBatchOperationRemoveContent AssetBatchOperation = "remove-content"
 )
 
-// AssetBatchMaxAssets is the most assets one Assets.Batch request takes.
+// AssetBatchMaxAssets is the most assets the API takes in one Assets.Batch request.
 const AssetBatchMaxAssets = 500
 
 // BatchAssetsOptions selects 1 to 500 assets and the operation to run on them.
@@ -1796,6 +1799,8 @@ type EventResource struct {
 	Kind EventResourceKind `json:"kind"`
 	// ID is the asset's ID, the membership's ID (mem_…) or the API key's ID.
 	ID string `json:"id"`
+	// ExternalID is the asset's externalId when the event was recorded, if any; nil for other kinds.
+	ExternalID *string `json:"externalId,omitempty"`
 	// Sequence increases with each event about the resource, starting at 1. An asset's Sequence
 	// is the Sequence of its latest event.
 	Sequence int64 `json:"sequence"`

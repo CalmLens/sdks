@@ -80,8 +80,6 @@ module CalmLens
     # @return [ProjectSettingsResource] `project_id`, `revision` and `settings`.
     def patch(**options)
       call(options, __method__) do |api, request|
-        raise Internal.invalid('settings is required') unless api['settings'].is_a?(Hash)
-
         build(ProjectSettingsResource, request('PATCH', project('settings'), body: api, request_options: request))
       end
     end

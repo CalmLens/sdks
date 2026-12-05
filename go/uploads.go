@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -62,84 +61,19 @@ func payload(content Content, multipart bool) (io.Reader, *int64, error) {
 		reader = content.Data
 	}
 	size := content.SizeInBytes
-	if reader == nil {
-		actual := int64(len(raw))
-		if size != nil && *size != actual {
-			return nil, nil, invalid(CodeUploadPayloadInvalid, "sizeInBytes must match the payload byte length")
-		}
-		size = &actual
-		reader = bytes.NewReader(raw)
-	}
 	if size != nil && *size < 0 {
 		return nil, nil, invalid(CodeUploadPayloadInvalid, "sizeInBytes cannot be negative")
+	}
+	if reader == nil {
+		// In-memory content always sends its real length; the API compares it with what arrives.
+		actual := int64(len(raw))
+		size = &actual
+		reader = bytes.NewReader(raw)
 	}
 	if multipart && size == nil {
 		return nil, nil, invalid(CodeUploadPayloadInvalid, "Multipart streams require sizeInBytes")
 	}
 	return reader, size, nil
-}
-
-// partSize refuses a non-final multipart part under 5 MiB.
-func partSize(content Content, size *int64) error {
-	if !content.IsFinal && *size < 5*1024*1024 {
-		return invalid(CodeUploadPayloadInvalid, "Multipart upload parts must be at least 5MiB except the final part.")
-	}
-	return nil
-}
-
-// The API's upload limits: in one request, images up to 10 MiB (larger ones are uploaded in
-// parts), audio and video up to 50 MiB and other files up to 5,000 MiB. Sent in parts, images
-// can be up to 20 MiB and audio and video up to 2 GiB. However they are sent, PDFs can be up to
-// 2,000 MiB and other documents (Word, spreadsheets, presentations, OpenDocument and RTF) up to
-// 50 MiB. The API holds free uploads, made before billing is set up, to 50 MiB itself.
-const (
-	maxDirectImageBytes    = 10 * 1024 * 1024
-	maxMultipartImageBytes = 20 * 1024 * 1024
-	maxMediaBytes          = 50 * 1024 * 1024
-	maxLongMediaBytes      = 2 * 1024 * 1024 * 1024
-	maxFileBytes           = 5000 * 1024 * 1024
-	maxPDFBytes            = 2000 * 1024 * 1024
-	maxOtherDocumentBytes  = 50 * 1024 * 1024
-)
-
-// uploadSize refuses content whose known size is over the API's limit for its type, before any
-// of it is sent: inParts selects the limits for content sent in parts. mime is normalized
-// (normalizeUploadMimeType). Images in parts are checked by imageSize.
-func uploadSize(mime string, size *int64, inParts bool) error {
-	if size == nil {
-		return nil
-	}
-	limit, message := int64(maxFileBytes), "Files can be at most 5,000 MiB"
-	switch {
-	case mime == "application/pdf":
-		limit, message = maxPDFBytes, "PDFs can be at most 2,000 MiB"
-	case slices.Contains(uploadMimeDocuments, mime):
-		limit, message = maxOtherDocumentBytes, "Documents other than PDFs can be at most 50 MiB"
-	case strings.HasPrefix(mime, "image/"):
-		limit, message = maxDirectImageBytes, "Images uploaded in one request can be at most 10 MiB; upload larger images in parts"
-	case strings.HasPrefix(mime, "audio/") || strings.HasPrefix(mime, "video/"):
-		limit, message = maxMediaBytes, "Audio and video files can be at most 50 MiB in one request, or 2 GiB in parts"
-		if inParts {
-			limit = maxLongMediaBytes
-		}
-	}
-	if *size > limit {
-		return tooLarge(message, limit)
-	}
-	return nil
-}
-
-// imageSize checks a multipart image total: images in parts can be any size up to 20 MiB.
-func imageSize(size *int64, final bool) error {
-	if size != nil && *size > maxMultipartImageBytes {
-		return tooLarge("Multipart image uploads cannot exceed 20 MiB", maxMultipartImageBytes)
-	}
-	return nil
-}
-
-// tooLarge is the upload/too-large failure for content over the plan's limit of limitBytes.
-func tooLarge(message string, limitBytes int64) error {
-	return &Error{Code: CodeUploadTooLarge, Message: message, Details: JSON{"limitBytes": limitBytes, "source": "plan"}}
 }
 
 // maxUnfinishedUploads is how many interrupted split uploads a client remembers, most recent first.
@@ -269,9 +203,6 @@ func (s *AssetsService) Classify(ctx context.Context, options SubmitAssetOptions
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
-	if options.Content != nil && options.Content.PlainText != nil && strings.TrimSpace(*options.Content.PlainText) == "" {
-		return nil, invalid(CodeUploadPayloadInvalid, "Text to classify must be a non-empty string")
-	}
 	return s.submit(ctx, options, true)
 }
 
@@ -305,9 +236,6 @@ func (s *AssetsService) submit(ctx context.Context, options SubmitAssetOptions, 
 func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptions, wait bool) (*Asset, error) {
 	// The upload's requests each send their own key, derived from options.IdempotencyKey.
 	ctx = withoutIdempotencyKey(ctx)
-	if options.Name == "" {
-		return nil, invalid(CodeUploadPayloadInvalid, "Asset name is required")
-	}
 	count := 0
 	for _, present := range []bool{options.Content != nil, options.Part != nil, options.URL != ""} {
 		if present {
@@ -317,8 +245,8 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 	if count != 1 {
 		return nil, invalid(CodeUploadPayloadInvalid, "Supply exactly one of content, part, or URL")
 	}
-	if options.TotalSizeInBytes != nil && (options.Part == nil || *options.TotalSizeInBytes <= 0) {
-		return nil, invalid(CodeSDKInvalidArgument, "TotalSizeInBytes must be positive and is only used with Part")
+	if options.TotalSizeInBytes != nil && options.Part == nil {
+		return nil, invalid(CodeSDKInvalidArgument, "TotalSizeInBytes is only used with Part")
 	}
 	key := idempotencyKey(options.IdempotencyKey)
 	var result Asset
@@ -340,27 +268,18 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 		text.Type = "text/plain"
 		content = &text
 	}
-	mime := normalizeUploadMimeType(content.Type)
-	if !acceptedUploadMimeType(content.Type) {
+	// Which types and sizes the API accepts is its own to decide; the SDK only needs a type to send.
+	if strings.TrimSpace(content.Type) == "" {
 		return nil, &Error{
 			Code:    CodeUploadUnsupportedType,
-			Message: mime + " is not a valid upload file type. Uploads must use a concrete file MIME type that CalmLens can store and process, such as image/png, image/jpeg, application/pdf, or text/plain.",
+			Message: "The upload has no type: set Content.Type to the file's MIME type, such as image/png, application/pdf or text/plain.",
 			Details: JSON{"mimeType": content.Type, "source": "calmlens"},
 		}
 	}
-	if multipart && content.PartNumber > 1 {
-		return nil, invalid(CodeUploadUseUploadPart, "Use uploadPart for multipart upload parts after the first part")
-	}
-	if multipart && content.PartNumber < 0 {
-		return nil, invalid(CodeUploadPartInvalidNumber, "Part number must be positive")
-	}
-	image := multipart && strings.HasPrefix(mime, "image/") && !s.c.deferUploadChecks
-	// Like the API: a declared image total is checked first, then a single final part as the
-	// whole image, then the part's own size.
-	if image && options.TotalSizeInBytes != nil {
-		if err := imageSize(options.TotalSizeInBytes, true); err != nil {
-			return nil, err
-		}
+	// The first part is part 1 unless the caller numbered it; the API answers any other number.
+	partNumber := content.PartNumber
+	if partNumber == 0 {
+		partNumber = 1
 	}
 	raw, size, err := payload(*content, multipart)
 	if err != nil {
@@ -374,41 +293,13 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 	if split != nil && len(options.IdempotencyKey) > maxSplitIdempotencyKeyLength {
 		return nil, invalid(CodeSDKInvalidArgument, fmt.Sprintf("IdempotencyKey can have at most %d characters for content uploaded in parts", maxSplitIdempotencyKeyLength))
 	}
-	if split != nil && strings.HasPrefix(mime, "image/") {
-		// Images in parts can be up to 20 MiB rather than one request's 10 MiB.
-		if !s.c.deferUploadChecks {
-			if err = imageSize(size, true); err != nil {
-				return nil, err
-			}
-		}
-	} else if !multipart && !s.c.deferUploadChecks {
-		if err = uploadSize(mime, size, split != nil); err != nil {
-			return nil, err
-		}
-	}
-	// A declared whole-file size over the limit for parts can never finish.
-	if multipart && !s.c.deferUploadChecks && !strings.HasPrefix(mime, "image/") {
-		if err = uploadSize(mime, options.TotalSizeInBytes, true); err != nil {
-			return nil, err
-		}
-	}
-	if image && options.TotalSizeInBytes == nil {
-		if err = imageSize(size, content.IsFinal); err != nil {
-			return nil, err
-		}
-	}
-	if multipart && !s.c.deferUploadChecks {
-		if err = partSize(*content, size); err != nil {
-			return nil, err
-		}
-	}
 	fields := uploadFieldsOf(options)
 	params := url.Values{"wait": {strconv.FormatBool(wait)}}
 	if content.PlainText != nil {
 		// Text is small: it goes as JSON with the asset's fields and keeps the API timeout.
 		body := textUpload{uploadFields: fields}
 		if multipart {
-			body.Part = &textPart{PlainText: *content.PlainText, Type: content.Type, PartNumber: 1, IsFinal: content.IsFinal}
+			body.Part = &textPart{PlainText: *content.PlainText, Type: content.Type, PartNumber: partNumber, IsFinal: content.IsFinal}
 			body.SizeInBytes, body.TotalSizeInBytes = content.SizeInBytes, options.TotalSizeInBytes
 		} else {
 			body.Content = &textContent{PlainText: *content.PlainText, Type: content.Type}
@@ -429,7 +320,7 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 	}
 	if multipart {
 		mode = "part"
-		params.Set("partNumber", "1")
+		params.Set("partNumber", strconv.Itoa(partNumber))
 		params.Set("isFinal", strconv.FormatBool(content.IsFinal))
 		if options.TotalSizeInBytes != nil {
 			params.Set("totalSizeInBytes", strconv.FormatInt(*options.TotalSizeInBytes, 10))
@@ -684,17 +575,9 @@ func (s *AssetsService) uploadPart(ctx context.Context, options UploadAssetPartO
 		return nil, err
 	}
 	part := options.Part
-	if part.PartNumber < 1 {
-		return nil, invalid(CodeUploadPartInvalidNumber, "Part number must be positive")
-	}
 	raw, size, err := payload(part, true)
 	if err != nil {
 		return nil, err
-	}
-	if !s.c.deferUploadChecks {
-		if err = partSize(part, size); err != nil {
-			return nil, err
-		}
 	}
 	params := url.Values{"partNumber": {strconv.Itoa(part.PartNumber)}, "isFinal": {strconv.FormatBool(part.IsFinal)}, "sizeInBytes": {strconv.FormatInt(*size, 10)}}
 	if options.Wait != nil {
@@ -723,7 +606,9 @@ func normalizeUploadMimeType(mimeType string) string {
 
 // acceptedUploadMimeType reports whether the API accepts an upload of this MIME type: an image,
 // audio, video, text, document or website type, not a container such as
-// application/octet-stream. The API refuses any other type with upload/unsupported-type.
+// application/octet-stream. The API refuses any other type with upload/unsupported-type. Only
+// calmlenstest's in-memory API uses it (contract.AcceptedUploadMimeType); the client sends any
+// type and leaves the decision to the API.
 func acceptedUploadMimeType(mimeType string) bool {
 	mime := normalizeUploadMimeType(mimeType)
 	for _, rejected := range uploadMimeRejected {

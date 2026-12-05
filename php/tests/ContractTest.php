@@ -989,44 +989,76 @@ final class ContractTest extends TestCase
         }
     }
 
-    /** Options the CDN refuses are refused before a URL is built, naming each key it refuses. */
+    /**
+     * Options the CDN refuses are the CDN's to judge: the client builds their URL, and the check the
+     * mock CDN applies names each key the CDN refuses.
+     */
     #[DataProvider('invalidTransformOptions')]
-    public function testRefusesTransformOptionsTheCdnRefuses(array $case): void
+    public function testLeavesTransformOptionsTheCdnRefusesToTheCdn(array $case): void
     {
-        try {
-            self::offlineClient()->cdn->getAssetUrl(['assetId' => 'asset-1', 'resource' => 'rendered', 'transform' => $case['options']]);
-            self::fail('Expected sdk/invalid-argument');
-        } catch (CalmLensException $error) {
-            self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, $error->errorCode);
-            self::assertSame(['unknownKeys' => $case['unknownKeys'], 'invalidKeys' => $case['invalidKeys']], $error->details);
-            foreach ([...$case['unknownKeys'], ...$case['invalidKeys']] as $key) {
-                self::assertStringContainsString($key, $error->getMessage());
-            }
+        self::assertSame(['unknownKeys' => $case['unknownKeys'], 'invalidKeys' => $case['invalidKeys']],
+            \CalmLens\Internal\Transforms::check($case['options']));
+        $url = self::offlineClient()->cdn->getAssetUrl(['assetId' => 'asset-1', 'resource' => 'rendered', 'transform' => $case['options']]);
+        [$base, $selector] = explode('/rendered/', $url, 2);
+        self::assertSame('https://cdn.calmlens.com/v1/assets/project-1/asset-1', $base);
+        foreach ($case['unknownKeys'] as $key) {
+            self::assertMatchesRegularExpression('/(^|,)' . preg_quote($key, '/') . '[=.]/', $selector);
         }
     }
 
-    public static function refusedUploadMimeTypes(): iterable
+    public static function uploadMimeTypes(): iterable
     {
         foreach (self::fixtures('upload-mime-types')['refused'] as $type) {
-            yield $type => [$type];
+            yield "refused $type" => [$type, false];
+        }
+        foreach (self::fixtures('upload-mime-types')['accepted'] as $type) {
+            yield "accepted $type" => [$type, true];
         }
     }
 
-    /** An upload of a type the API refuses fails before anything is sent. */
-    #[DataProvider('refusedUploadMimeTypes')]
-    public function testRefusesAnUploadOfARefusedTypeBeforeSendingIt(string $type): void
+    /**
+     * Which types the API takes is the API's to judge: the client sends an upload of a type it
+     * refuses and raises its error, and the check the mock API applies refuses those and accepts
+     * the others.
+     */
+    #[DataProvider('uploadMimeTypes')]
+    public function testLeavesUploadMimeTypesToTheApi(string $type, bool $accepted): void
     {
+        self::assertSame($accepted, \CalmLens\Internal\Values::acceptedUploadMimeType($type));
+        if ($accepted) {
+            return;
+        }
+        $mock = new \CalmLens\Testing\MockTransport();
+        $mock->enqueueJson(['code' => ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, 'details' => ['mimeType' => $type, 'source' => 'calmlens']], 415);
         try {
-            self::offlineClient()->assets->create(['name' => 'x', 'content' => ['data' => 'hello', 'type' => $type]]);
+            $mock->client()->assets->create(['name' => 'x', 'content' => ['data' => 'hello', 'type' => $type]]);
             self::fail('Expected upload/unsupported-type');
         } catch (CalmLensException $error) {
-            self::assertSame([ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, ['mimeType' => $type, 'source' => 'calmlens']], [$error->errorCode, $error->details]);
+            self::assertSame([ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, 415], [$error->errorCode, $error->status]);
         }
+        parse_str($mock->requests()[0]->request->getUri()->getQuery(), $query);
+        self::assertSame($type, $query['contentType']);
     }
 
     public function testTransformColourKeysMatchTheFixture(): void
     {
         self::assertSame(self::fixtures('transform-options')['colourKeys'], (new ReflectionClassConstant(\CalmLens\Internal\Transforms::class, 'COLOUR_KEYS'))->getValue());
+    }
+
+    // mock-validation.json: the mock words each validation issue as the API does.
+
+    public static function mockValidationCases(): iterable
+    {
+        foreach (self::fixtures('mock-validation')['cases'] as $case) {
+            yield "{$case['operation']} {$case['path']} {$case['code']} " . (array_key_exists('value', $case) ? json_encode($case['value']) : 'missing') => [$case];
+        }
+    }
+
+    #[DataProvider('mockValidationCases')]
+    public function testMockValidationMessage(array $case): void
+    {
+        self::assertSame($case['message'], \CalmLens\Testing\MockValidationIssue::issueMessage($case['operation'], $case['path'],
+            $case['code'], array_key_exists('value', $case), $case['value'] ?? null, $case['key'] ?? null));
     }
 
     // mock-scenarios.json: replayed against MockServerClient.
@@ -1256,8 +1288,11 @@ final class ContractTest extends TestCase
                         self::fail("$label: expected {$expect['error']['code']}");
                     } catch (CalmLensException|PartialResult $error) {
                         $error = $error instanceof PartialResult ? $error->error : $error;
-                        self::assertSame(['code' => $expect['error']['code'], 'status' => $expect['error']['status']],
+                        self::assertSame(['code' => $expect['error']['code'], 'status' => $expect['error']['status'] ?? $error->status],
                             ['code' => $error->errorCode, 'status' => $error->status], $label);
+                        if (isset($expect['error']['message'])) {
+                            self::assertSame($expect['error']['message'], $error->getMessage(), "$label: message");
+                        }
                         if (isset($expect['error']['kind'])) {
                             self::assertKind($expect['error']['kind'], $error, $label);
                         }

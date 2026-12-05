@@ -254,8 +254,6 @@ module CalmLens
     DECISION_POLL_FACTOR: Float
     DECISION_POLL_MAX_DELAY: Float
     DEFAULT_DECISION_TIMEOUT: Integer
-    BATCH_OPERATIONS: Array[asset_batch_operation]
-    MAX_BATCH_ASSETS: Integer
 
     def search: (query: String, ?mode: asset_search_mode, ?page_size: Integer, ?request_options: request_options) -> AssetSearchResult
     def list: (?cursor: String, ?page_size: Integer, ?sort: sort, ?filter: String?, ?request_options: request_options) -> AssetPage
@@ -350,7 +348,6 @@ module CalmLens
     TOKEN_PREFIX: String
     SIGNING_CONTEXT: String
     DEFAULT_TTL_SECONDS: Integer
-    MAX_TTL_SECONDS: Integer
     private def initialize: (untyped session, String api_key) -> void
     def sign: (upload_preset_id: String, ?external_id: String, ?expires_in: Integer, ?request_options: request_options) -> SignedUploadToken
   end
@@ -377,8 +374,6 @@ module CalmLens
     MAX_SIGNED_URL_EXPIRES_IN: Integer
     # The start of the asset segment that names an asset by its external ID.
     EXTERNAL_ID_PREFIX: String
-    # The ISO 3166-1 alpha-2 countries a viewer's `region` can be.
-    VIEWER_COUNTRIES: Array[String]
     def get_asset_url: (?asset_id: String, ?external_id: String, ?project_id: String, ?resource: cdn_resource, ?lens: String, ?transform: transform_input, ?viewer_claims: viewer_claims, ?request_options: request_options) -> String
     def sign_asset_url: (?asset_id: String, ?external_id: String, ?project_id: String, ?expires_in: Integer, ?resource: cdn_resource, ?lens: String, ?transform: transform_input, ?viewer_claims: viewer_claims, ?request_options: request_options) -> SignedAssetUrl
     def get_asset_info: (String url, ?viewer_claims: viewer_claims?) -> AssetInfo

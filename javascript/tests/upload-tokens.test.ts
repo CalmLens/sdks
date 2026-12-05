@@ -61,15 +61,6 @@ describe("uploadTokens.sign", () => {
     );
   });
 
-  it("rejects lifetimes over an hour", async () => {
-    const client = new CalmLensServerClient({ apiKey: API_KEY, projectId: "project-1" });
-    expect(
-      await errorCode(() =>
-        client.uploadTokens.sign({ uploadPresetId: PRESET_ID, expiresIn: 3601 }),
-      ),
-    ).toBe("sdk/invalid-argument");
-  });
-
   it("signs the same verifiable tokens in the mock client, at the mock's time and without a request", async () => {
     const mock = new MockCalmLensServerClient({
       apiKey: API_KEY,

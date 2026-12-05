@@ -10,9 +10,6 @@ module CalmLens
     # A key the API accepts once HTTP has trimmed spaces and tabs at either end (`check_idempotency_key`).
     IDEMPOTENCY_KEY = /\A[\x20-\x7e]{1,255}\z/n
     HEADER_VALUE = /\A[^\r\n\0]*\z/
-    # The CDN resources that take no lens or transform: the exact upload, the adaptive stream, the embed page,
-    # the placeholder and the display info.
-    UNSELECTABLE_CDN_RESOURCES = %w[original hls embed placeholder info].freeze
 
     module_function
 
@@ -41,13 +38,11 @@ module CalmLens
                     ErrorCodes::IDEMPOTENCY_INVALID_KEY)
     end
 
-    # The request options of a request the API holds for `wait` seconds, 1 to
-    # {Assets::MAX_DECISION_WAIT}: its timeout outlasts the wait by {Assets::HELD_RESPONSE_TIMEOUT_MARGIN}
+    # The request options of a request the API holds for `wait` seconds (the API takes 1 to
+    # {Assets::MAX_DECISION_WAIT}): its timeout outlasts the wait by {Assets::HELD_RESPONSE_TIMEOUT_MARGIN}
     # seconds, whatever the client's `timeout`.
     def held(request_options, wait, timeout)
-      unless wait.is_a?(Integer) && wait.between?(1, Assets::MAX_DECISION_WAIT)
-        raise invalid("wait_timeout must be a whole number of seconds from 1 to #{Assets::MAX_DECISION_WAIT}")
-      end
+      raise invalid('wait_timeout must be a whole number of seconds') unless wait.is_a?(Integer)
 
       request_options.merge(timeout: [request_options.fetch(:timeout, timeout), wait + Assets::HELD_RESPONSE_TIMEOUT_MARGIN].max)
     end
@@ -111,7 +106,8 @@ module CalmLens
 
     # Whether the API accepts an upload of this MIME type: an image, audio, video, text, document or
     # website type, not a container such as `application/octet-stream`. It refuses any other type
-    # with `upload/invalid-mime-type`.
+    # with `upload/unsupported-type`. Only the mock API uses it: the real client sends any type and
+    # leaves this check to the API.
     def accepted_upload_mime_type?(type)
       mime = type.to_s.split(';', 2).first.to_s.strip.downcase
       return false if UPLOAD_MIME_REJECTED.include?(mime)

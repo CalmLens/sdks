@@ -44,12 +44,13 @@ class AssetUrlSigningTest {
     assertTrue(signed.getUrl().matches("https://cdn\\.calmlens\\.com/v1/assets/proj_abc123/sig_[A-Za-z0-9_-]+/preview/@lens_avatar\\?viewerClaims=.+"), signed.getUrl());
   }
 
-  @Test void refusesLifetimesOverADay() {
-    for (long expiresIn : new long[] {0, 86_401}) {
-      CalmLensException error = assertThrows(CalmLensException.class,
-          () -> client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789").setExpiresIn(expiresIn).build()));
-      assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, error.getCode());
-    }
+  @Test void refusesLifetimesUnderASecondAndLeavesTheMaximumToTheCdn() {
+    CalmLensException error = assertThrows(CalmLensException.class,
+        () -> client().cdn().signAssetUrl(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789").setExpiresIn(0L).build()));
+    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, error.getCode());
+    // Over a day is the CDN's to refuse: the URL is signed for the lifetime given.
+    SignedAssetUrl signed = client().cdn().signAssetUrlAt(CdnSignAssetUrlParams.builder().setAssetId("asset_XyZ789").setExpiresIn(86_401L).build(), 1_000_000L);
+    assertEquals(Instant.ofEpochSecond(1_000 + 86_401), signed.getExpiresAt());
   }
 
   @Test void theMockCdnServesUrlsTheClientSignsAndRefusesOthers() throws Exception {

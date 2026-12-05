@@ -23,8 +23,8 @@ final class Text
         $options = $params;
         Values::knownOptions($options, 'text.classify');
         $text = $options['text'] ?? null;
-        if (!is_string($text) || trim($text) === '') {
-            Values::invalid('Text must be a non-empty string');
+        if (!is_string($text)) {
+            Values::invalid('Text must be a string');
         }
         unset($options['text']);
         $options['name'] ??= $options['externalId'] ?? 'text';

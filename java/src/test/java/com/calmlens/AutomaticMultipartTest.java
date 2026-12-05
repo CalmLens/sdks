@@ -188,7 +188,7 @@ class AutomaticMultipartTest {
     assertEquals(List.of("/v1/projects/project-1/assets", "/v1/assets/asset-1/part", "/v1/assets/asset-1"), each(sent, Sent::path));
   }
 
-  @Test void refusesAPartSizeOutsideItsRangeAnOverLongKeyAndAnImageOver20MiB() {
+  @Test void refusesAPartSizeOutsideItsRangeAndAnOverLongKey() {
     for (long size : new long[] {5L * MIB - 1, 64L * MIB + 1})
       assertEquals(ErrorCodes.SDK_INVALID_CONFIG, assertThrows(CalmLensException.class,
           () -> CalmLensServerClient.builder().apiKey("key").projectId("project-1").partSizeBytes(size).build()).getCode());
@@ -197,10 +197,6 @@ class AutomaticMultipartTest {
         .transport(scripted(sent, (request, index) -> uploadResponse(request))).build();
     assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(CalmLensException.class, () -> client.assets().create(
         upload("clip.mp4", Content.bytes(fileOf(9 * MIB), "video/mp4")), key("k".repeat(241)))).getCode());
-    CalmLensException tooLarge = assertThrows(CalmLensException.class, () -> client.assets().create(
-        upload("huge.png", Content.bytes(fileOf(21 * MIB), "image/png"))));
-    assertEquals(ErrorCodes.UPLOAD_TOO_LARGE, tooLarge.getCode());
-    assertEquals(Map.of("limitBytes", 20L * MIB, "source", "plan"), tooLarge.getDetails());
     assertEquals(List.of(), sent);
     // An image over the one-request limit goes in parts.
     client.assets().create(upload("large.png", Content.bytes(fileOf(12 * MIB), "image/png")));

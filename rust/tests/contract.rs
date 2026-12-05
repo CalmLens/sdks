@@ -1015,143 +1015,119 @@ async fn transform_option_contracts() {
     .await;
 }
 
-/// Transform options the CDN refuses, as `ImageTransformOptions` holds them, by `options`: the
-/// typed fields can't hold these values, so the options don't decode or don't keep them.
-const TRANSFORMS_NOT_HELD_BY_TYPE: [(&str, &str); 7] = [
-    (
-        r##"{"border":{"colour":"#ffffff"},"width":640}"##,
-        "ImageBorder has no extra map, so the unknown colour isn't kept",
-    ),
-    (
-        r#"{"trim":{"border":{"keep":1,"size":2}}}"#,
-        "TrimBorderOptions has no extra map, so the unknown size isn't kept",
-    ),
-    (
-        r#"{"gravity":{"x":0.5,"y":0.5}}"#,
-        "GravityPoint::mode is required",
-    ),
-    (r#"{"width":10.5}"#, "ImageTransformOptions::width is a u32"),
-    (r#"{"quality":1.5}"#, "ImageQuality is a u32 or a level"),
-    (
-        r#"{"anim":"false"}"#,
-        "ImageTransformOptions::anim is a bool",
-    ),
-    (
-        r#"{"fit":"cover","trim":{"border":{"keep":"x"}}}"#,
-        "TrimBorderOptions::keep is an f64",
-    ),
-];
-
-/// JSON equality with numbers compared by value, as a decoded `f64` writes `4` as `4.0`.
-fn same_json(left: &Value, right: &Value) -> bool {
-    match (left, right) {
-        (Value::Number(left), Value::Number(right)) => left.as_f64() == right.as_f64(),
-        (Value::Object(left), Value::Object(right)) => {
-            left.len() == right.len()
-                && left
-                    .iter()
-                    .all(|(key, value)| right.get(key).is_some_and(|other| same_json(value, other)))
-        }
-        (Value::Array(left), Value::Array(right)) => {
-            left.len() == right.len() && left.iter().zip(right).all(|(l, r)| same_json(l, r))
-        }
-        _ => left == right,
-    }
-}
-
-/// Every transform the CDN refuses (unknown options, including those in `extra`, and values it
-/// refuses) is refused with `sdk/invalid-argument` naming each key, before a URL is built.
+/// Which transform options and values are valid is the CDN's to decide: every option set
+/// transform-options.json lists as invalid is sent in the URL as given, and the mock CDN's check
+/// refuses it with `transform-options/invalid`, as the CDN does. Only an option name that can't be
+/// a selector key is refused, before a URL is built.
 #[tokio::test]
-async fn refuses_transform_options_the_cdn_refuses() {
-    let fixture = fixture("transform-options");
+async fn transform_options_are_left_to_the_cdn() {
     let client = calmlens::ServerClient::new("key", "project-1").unwrap();
-    let client = &client;
-    each_case(
-        "invalid transform options",
-        named(&fixture["invalid"], "options"),
-        |case| async move {
-            let label = case["options"].to_string();
-            let decoded = serde_json::from_value::<ImageTransformOptions>(case["options"].clone());
-            if let Some((_, reason)) = TRANSFORMS_NOT_HELD_BY_TYPE
-                .iter()
-                .find(|(options, _)| *options == label)
-            {
-                let kept = decoded.as_ref().is_ok_and(|options| {
-                    same_json(&serde_json::to_value(options).unwrap(), &case["options"])
-                });
-                assert!(
-                    !kept,
-                    "{label}: {reason}, yet it decoded and kept the value"
-                );
-                println!("not held by type: {label}: {reason}");
-                return;
-            }
-            let options = decoded.unwrap_or_else(|cause| panic!("{label}: {cause}"));
-            let request = CdnRequest::asset("asset-1")
-                .resource(CdnResource::Rendered)
-                .transform(options);
-            let error = client.cdn().get_asset_url(&request).unwrap_err();
-            assert_eq!(error.code(), &ErrorCode::InvalidArgument, "{label}");
-            assert_eq!(
-                Value::Object(error.details().clone()),
-                json!({
-                    "unknownKeys": case["unknownKeys"],
-                    "invalidKeys": case["invalidKeys"],
-                }),
-                "{label}"
-            );
-            for key in case["unknownKeys"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .chain(case["invalidKeys"].as_array().unwrap())
-            {
-                let key = key.as_str().unwrap();
-                assert!(
-                    error.message().contains(key),
-                    "{label}: message lacks {key}"
-                );
-            }
-        },
-    )
-    .await;
+    let mock = MockServerClient::in_memory(MockOptions::new()).unwrap();
+    let image = mock
+        .assets()
+        .classify(
+            SubmitAsset::new("x.png", Content::bytes(&b"png"[..], "image/png"))
+                .processing_options(ProcessingOptions::new().retain_content(true))
+                .visibility(Visibility::Public),
+        )
+        .await
+        .unwrap();
+    let mut sent = 0;
+    for case in fixture("transform-options")["invalid"].as_array().unwrap() {
+        // ImageTransformOptions holds unknown options in `extra`; a case whose values it can't
+        // hold, or whose keys it drops, can't be built with this SDK.
+        let Ok(options) = serde_json::from_value::<ImageTransformOptions>(case["options"].clone())
+        else {
+            continue;
+        };
+        if serde_json::to_value(&options).unwrap() != case["options"] {
+            continue;
+        }
+        let transform = CdnTransform::from(options);
+        let selector = transform.selector().unwrap();
+        assert_eq!(
+            client
+                .cdn()
+                .get_asset_url(
+                    &CdnRequest::asset("asset-1")
+                        .resource(CdnResource::Rendered)
+                        .transform(transform.clone())
+                )
+                .unwrap(),
+            format!("https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered/{selector}"),
+            "{case}"
+        );
+        let response = mock
+            .cdn()
+            .serve(
+                CdnRequest::new()
+                    .asset_id(image.id.clone())
+                    .transform(transform),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status().as_u16(), 400, "{case}");
+        let body: Value = serde_json::from_slice(&response.bytes().await.unwrap()).unwrap();
+        assert_eq!(body["code"], "transform-options/invalid", "{case}");
+        sent += 1;
+    }
+    assert_ne!(sent, 0, "no invalid case could be built");
+    let named = serde_json::from_value::<ImageTransformOptions>(json!({"Not/AName": 1})).unwrap();
+    let error = client
+        .cdn()
+        .get_asset_url(&CdnRequest::asset("asset-1").transform(named))
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::InvalidArgument);
 }
 
 // upload-mime-types.json
 
-/// Uploads of every type the API refuses are refused with `upload/unsupported-type` before
-/// anything is sent; accepted types are stored in the mock scenarios.
+/// Which upload types are accepted is the API's to decide: each type upload-mime-types.json lists
+/// as refused is sent and the API's refusal raised, and the mock API's check refuses it as the API
+/// does. Only content without a type is refused, with `upload/unsupported-type`, before anything
+/// is sent.
 #[tokio::test]
-async fn refuses_upload_mime_types_the_api_refuses() {
-    let fixture = fixture("upload-mime-types");
-    let mock = &MockServerClient::new().unwrap();
-    each_case(
-        "refused upload MIME types",
-        fixture["refused"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|kind| (kind.to_string(), kind)),
-        |kind| async move {
-            let kind = kind.as_str().unwrap();
-            let error = mock
-                .assets()
-                .create(SubmitAsset::new(
-                    "x",
-                    Content::bytes(b"hello".to_vec(), kind),
-                ))
-                .await
-                .unwrap_err();
-            assert_eq!(error.code(), &ErrorCode::UploadUnsupportedType, "{kind}");
-            assert_eq!(
-                error.details().get("mimeType"),
-                Some(&json!(kind)),
-                "{kind}"
-            );
-        },
-    )
-    .await;
-    assert_eq!(mock.requests().len(), 0);
+async fn upload_mime_types_are_left_to_the_api() {
+    let in_memory = MockServerClient::in_memory(MockOptions::new()).unwrap();
+    let mock = MockServerClient::new().unwrap();
+    let refused = fixture("upload-mime-types")["refused"].clone();
+    let refused = refused.as_array().unwrap();
+    assert!(
+        !refused.is_empty(),
+        "upload-mime-types.json has no refused types"
+    );
+    for kind in refused {
+        let kind = kind.as_str().unwrap();
+        let upload = || SubmitAsset::new("x", Content::bytes(b"hello".to_vec(), kind));
+        mock.enqueue_api_error("upload/unsupported-type", "Unsupported");
+        let error = mock.assets().create(upload()).await.unwrap_err();
+        assert_eq!(
+            (error.code(), error.status().map(|status| status.as_u16())),
+            (&ErrorCode::UploadUnsupportedType, Some(415)),
+            "{kind}"
+        );
+        assert_eq!(
+            mock.last_request().unwrap().query_param("contentType"),
+            Some(kind)
+        );
+        let error = in_memory.assets().create(upload()).await.unwrap_err();
+        assert_eq!(error.code(), &ErrorCode::UploadUnsupportedType, "{kind}");
+    }
+    let sent = mock.requests().len();
+    assert_eq!(sent, refused.len());
+    for kind in ["", " "] {
+        let error = mock
+            .assets()
+            .create(SubmitAsset::new(
+                "x",
+                Content::bytes(b"hello".to_vec(), kind),
+            ))
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), &ErrorCode::UploadUnsupportedType, "{kind:?}");
+        assert_eq!(error.status(), None, "{kind:?}");
+    }
+    assert_eq!(mock.requests().len(), sent);
 }
 
 #[tokio::test]
@@ -1181,6 +1157,33 @@ async fn validation_and_urls() {
     assert_eq!(
         client.cdn().get_asset_url(&both).unwrap(),
         "https://cdn.calmlens.com/v1/assets/project-1/x/rendered/@one,format=avif"
+    );
+    // Which resource takes a lens is the CDN's to decide.
+    let original = CdnRequest::asset("x")
+        .resource(CdnResource::Original)
+        .lens("one");
+    assert_eq!(
+        client.cdn().get_asset_url(&original).unwrap(),
+        "https://cdn.calmlens.com/v1/assets/project-1/x/original/@one"
+    );
+    // A resource this version doesn't know is one encoded path segment.
+    let unknown = CdnRequest::asset("x").resource("content/x");
+    assert_eq!(
+        client.cdn().get_asset_url(&unknown).unwrap(),
+        "https://cdn.calmlens.com/v1/assets/project-1/x/content%2Fx"
+    );
+    for resource in ["", ".", ".."] {
+        let error = client
+            .cdn()
+            .get_asset_url(&CdnRequest::asset("x").resource(resource))
+            .unwrap_err();
+        assert_eq!(error.code(), &ErrorCode::InvalidArgument, "{resource:?}");
+    }
+    // A region is sent as a JSON string, whatever it holds.
+    let claimed = CdnRequest::asset("x").viewer_claims(ViewerClaims::new().region("X\"Y"));
+    assert_eq!(
+        client.cdn().get_asset_url(&claimed).unwrap(),
+        "https://cdn.calmlens.com/v1/assets/project-1/x/rendered?viewerClaims=%7B%22region%22%3A%22X%5C%22Y%22%7D"
     );
 }
 
@@ -1570,6 +1573,13 @@ fn step_refused_by_type(operation: &str, args: &Value) -> Option<&'static str> {
     {
         return Some("WaitForDecision::timeout is a Duration, which cannot be negative");
     }
+    if operation == "events.list"
+        && args
+            .get("since")
+            .is_some_and(|since| since.as_u64().is_none())
+    {
+        return Some("ListEvents::since is a u64, which is a whole number and never negative");
+    }
     (operation == "mock.failNext"
         && args
             .get("times")
@@ -1609,6 +1619,9 @@ async fn check_step(
         );
         if let Some(kind) = wanted["kind"].as_str() {
             common::check_kind(&error, kind, &label);
+        }
+        if let Some(message) = wanted["message"].as_str() {
+            assert_eq!(error.message(), message, "{label}: message");
         }
         if let Some(details) = wanted.get("details") {
             assert!(

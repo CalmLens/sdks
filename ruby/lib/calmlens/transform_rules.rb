@@ -2,7 +2,8 @@
 
 module CalmLens
   # The CDN's rules for transforms: options checked against the image transform schema
-  # (Internal::TRANSFORM_OPTIONS_SCHEMA), and selectors read as the CDN reads them.
+  # (Internal::TRANSFORM_OPTIONS_SCHEMA), and selectors read as the CDN reads them. Only the mock
+  # CDN uses them: the real client leaves these checks to the CDN.
   # @api private
   module TransformRules
     module_function

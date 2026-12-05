@@ -4,11 +4,16 @@
 // Each fixture case is its own test.
 import { describe, expect, it, test } from "bun:test";
 import { Buffer } from "node:buffer";
-import { serializeTransform } from "../src/client/CalmLensUtils";
+import {
+  checkTransformOptions,
+  isAcceptedUploadMimeType,
+  serializeTransform,
+} from "../src/client/CalmLensUtils";
 import * as server from "../src/server";
 import { CalmLensError, parseWebhookEvent } from "../src/server";
 import * as testing from "../src/testing";
 import { createMockApiKey, MockCalmLensServerClient } from "../src/testing";
+import { mockValidationMessage } from "../src/testing/MockValidation";
 import { eventPages, expectErrorKind, testdata } from "./testdata";
 
 describe("webhook parsing", () => {
@@ -51,24 +56,18 @@ describe("transform options", () => {
     invalid: { options: Record<string, unknown>; unknownKeys: string[]; invalidKeys: string[] }[];
   } = testdata("transform-options.json");
   for (const { options, unknownKeys, invalidKeys } of invalid) {
-    test(`refuses ${JSON.stringify(options)}, naming the keys the CDN refuses`, () => {
+    test(`sends ${JSON.stringify(options)}, leaving the keys it names to the CDN`, () => {
       const client = new server.CalmLensServerClient({ apiKey: "key", projectId: "project-1" });
-      let error: unknown;
-      try {
-        client.cdn.getAssetUrl({
-          assetId: "asset-1",
-          resource: "rendered",
-          transform: options as never,
-        });
-      } catch (caught) {
-        error = caught;
-      }
-      expect(error).toBeInstanceOf(CalmLensError);
-      expect((error as CalmLensError).code).toBe("sdk/invalid-argument");
-      expect((error as CalmLensError).details).toEqual({ unknownKeys, invalidKeys });
-      for (const key of [...unknownKeys, ...invalidKeys]) {
-        expect((error as CalmLensError).message).toContain(key);
-      }
+      const url = client.cdn.getAssetUrl({
+        assetId: "asset-1",
+        resource: "rendered",
+        transform: options as never,
+      });
+      expect(url).toBe(
+        `https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered/${serializeTransform(options as never)}`,
+      );
+      // The mock CDN's check, which refuses them with transform-options/invalid as the CDN does.
+      expect(checkTransformOptions(options)).toEqual({ unknownKeys, invalidKeys });
     });
   }
 });
@@ -76,17 +75,30 @@ describe("transform options", () => {
 describe("upload MIME types", () => {
   const { refused }: { refused: string[] } = testdata("upload-mime-types.json");
   for (const type of refused) {
-    test(`refuses an upload of ${type} before sending it`, async () => {
+    test(`sends an upload of ${type} and raises the API's refusal`, async () => {
+      const sent: string[] = [];
       const client = new server.CalmLensServerClient({
         apiKey: "key",
         projectId: "project-1",
-        fetch: async () => {
-          throw new Error("sent a request");
+        maxRetries: 0,
+        fetch: async (input) => {
+          sent.push(String(input));
+          return Response.json(
+            {
+              code: "upload/unsupported-type",
+              message: "Unsupported type",
+              details: { mimeType: type, source: "calmlens" },
+            },
+            { status: 415 },
+          );
         },
       });
       await expect(
         client.assets.create({ name: "x", content: { base64: "aGVsbG8=", type } }),
-      ).rejects.toMatchObject({ code: "upload/unsupported-type", details: { mimeType: type } });
+      ).rejects.toMatchObject({ code: "upload/unsupported-type", status: 415 });
+      expect(sent).toHaveLength(1);
+      // The mock API's check, which refuses it as the API does.
+      expect(isAcceptedUploadMimeType(type)).toBe(false);
     });
   }
 });
@@ -382,6 +394,26 @@ const checkCdnExpectation = (
 };
 
 // Multipart scenarios hash multiple 5 MiB parts; allow for slower shared CI runners.
+describe("mock validation messages", () => {
+  const {
+    cases,
+  }: {
+    cases: {
+      operation: string;
+      path: string;
+      code: string;
+      value?: unknown;
+      key?: string;
+      message: string;
+    }[];
+  } = testdata("mock-validation.json");
+  for (const { operation, path, code, value, key, message } of cases) {
+    test(`${operation} ${path || "(request)"} ${code} ${JSON.stringify(value)}`, () => {
+      expect(mockValidationMessage(operation, path, code, value, key)).toBe(message);
+    });
+  }
+});
+
 describe("shared mock scenarios", () => {
   for (const scenario of scenarios) {
     it(scenario.name, async () => {
@@ -436,14 +468,24 @@ describe("shared mock scenarios", () => {
           }
           if (step.expect?.error) {
             expect(error, label).toBeInstanceOf(CalmLensError);
-            const { code, status, details, retryAfter, kind } = error as CalmLensError;
+            const { code, status, details, retryAfter, kind, message } = error as CalmLensError;
             const {
               details: wantDetails,
               retryAfter: wantRetryAfter,
               kind: wantKind,
               ...want
             } = step.expect.error;
-            expect({ code, status: status ?? null, kind }, label).toEqual({
+            // The message is compared where the fixture gives one, such as a validation error's:
+            // the API's message, after the prefix every CalmLensError message has.
+            expect(
+              {
+                code,
+                status: status ?? null,
+                kind,
+                ...("message" in want && { message: message.replace(/^\[calmlens\] /, "") }),
+              },
+              label,
+            ).toEqual({
               ...want,
               kind: wantKind ?? kind,
             });

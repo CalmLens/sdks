@@ -35,44 +35,41 @@ final class ClientTest extends TestCase
         }
     }
 
-    public function testOversizedOneRequestUploadsAreRefusedBeforeSending(): void
+    public function testUploadSizesPartNumbersAndNamesAreLeftToTheApi(): void
     {
         $mock = new MockTransport();
         $client = $mock->client();
         $mib = 1024 * 1024;
-        $limits = ['image/png' => 10 * $mib, 'video/mp4' => 50 * $mib, 'application/pdf' => 2000 * $mib,
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 50 * $mib, 'text/plain' => 5000 * $mib];
-        foreach ($limits as $type => $limit) {
-            // A one-shot stream goes in one request; an image the client can read again goes in parts.
-            $stream = new \GuzzleHttp\Psr7\NoSeekStream(Utils::streamFor(fopen('php://memory', 'r')));
-            $error = $this->error(ErrorCodes::UPLOAD_TOO_LARGE, fn () => $client->assets->create(['name' => 'big', 'content' => ['type' => $type, 'data' => $stream, 'sizeInBytes' => $limit + 1]]));
-            self::assertSame(['limitBytes' => $limit, 'source' => 'plan'], $error->details, $type);
-        }
-        self::assertSame([], $mock->requests());
-        $mock->enqueueJson(self::ASSET);
-        $client->assets->create(['name' => 'x.png', 'content' => ['type' => 'image/png', 'sizeInBytes' => 10 * $mib,
-            'data' => new \GuzzleHttp\Psr7\NoSeekStream(Utils::streamFor(str_repeat('x', 10 * $mib)))]]);
-        self::assertCount(1, $mock->requests());
-    }
-
-    public function testDocumentTotalsOverTheirLimitsAreRefusedBeforeTheFirstPart(): void
-    {
-        $mock = new MockTransport();
-        $client = $mock->client();
-        $mib = 1024 * 1024;
-        $firstPart = fn (string $type, int $total) => $client->assets->create(['name' => 'doc',
-            'part' => ['type' => $type, 'data' => str_repeat('x', 5 * $mib)], 'totalSizeInBytes' => $total]);
-        foreach (['application/pdf' => 2000 * $mib, 'application/vnd.ms-excel' => 50 * $mib] as $type => $limit) {
-            $error = $this->error(ErrorCodes::UPLOAD_TOO_LARGE, fn () => $firstPart($type, $limit + 1));
-            self::assertSame(['limitBytes' => $limit, 'source' => 'plan'], $error->details, $type);
-        }
-        self::assertSame([], $mock->requests());
-        foreach (['Application/PDF; charset=binary' => 2000 * $mib, 'application/vnd.oasis.opendocument.text' => 50 * $mib,
-            'text/plain' => 50 * $mib + 1] as $type => $total) {
+        // Each of these is the API's to refuse, so each reaches it as given.
+        $calls = [
+            // A video over the one-request limit, from a one-shot stream.
+            fn () => $client->assets->create(['name' => 'big', 'content' => ['type' => 'video/mp4', 'sizeInBytes' => 50 * $mib + 1,
+                'data' => new NoSeekStream(Utils::streamFor(str_repeat('x', 50 * $mib + 1)))]]),
+            // A first part under 5 MiB that isn't the last, numbered after 1.
+            fn () => $client->assets->create(['name' => 'clip.mp4', 'part' => ['type' => 'video/mp4', 'data' => 'a', 'partNumber' => 2]]),
+            // A later part numbered below 1.
+            fn () => $client->assets->uploadPart(['assetId' => 'a', 'part' => ['data' => 'a', 'partNumber' => 0]]),
+            // A PDF whose declared total is over the limit for PDFs.
+            fn () => $client->assets->create(['name' => 'doc', 'part' => ['type' => 'application/pdf', 'data' => str_repeat('x', 5 * $mib)],
+                'totalSizeInBytes' => 2001 * $mib]),
+            // A type the API refuses, without a name.
+            fn () => $client->assets->create(['content' => ['type' => 'application/octet-stream', 'data' => 'a']]),
+        ];
+        foreach ($calls as $call) {
             $mock->enqueueJson(self::ASSET);
-            $firstPart($type, $total);
+            $call();
         }
-        self::assertCount(3, $mock->requests());
+        $queries = array_map(function (RecordedRequest $request): array {
+            parse_str($request->request->getUri()->getQuery(), $query);
+            return $query;
+        }, $mock->requests());
+        self::assertCount(5, $queries);
+        self::assertSame((string) (50 * $mib + 1), $queries[0]['sizeInBytes']);
+        self::assertSame(['2', '1'], [$queries[1]['partNumber'], $queries[1]['sizeInBytes']]);
+        self::assertSame(['0', '1'], [$queries[2]['partNumber'], $queries[2]['sizeInBytes']]);
+        self::assertSame((string) (2001 * $mib), $queries[3]['totalSizeInBytes']);
+        self::assertSame('application/octet-stream', $queries[4]['contentType']);
+        self::assertArrayNotHasKey('name', $mock->requests()[4]->body()['options']);
     }
 
     public function testUnknownOptionsAreRefusedBeforeSending(): void
@@ -115,12 +112,13 @@ final class ClientTest extends TestCase
     public static function invalidUploads(): iterable
     {
         yield [['name' => 'x', 'content' => ['type' => 'text/plain', 'data' => 'a', 'base64' => 'YQ==']], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
-        yield [['name' => 'x', 'content' => ['type' => 'application/octet-stream', 'data' => 'a']], ErrorCodes::UPLOAD_UNSUPPORTED_TYPE];
+        yield [['name' => 'x', 'content' => ['type' => '', 'data' => 'a']], ErrorCodes::UPLOAD_UNSUPPORTED_TYPE];
+        yield [['name' => 'x', 'content' => ['type' => " \t", 'data' => 'a']], ErrorCodes::UPLOAD_UNSUPPORTED_TYPE];
+        yield [['name' => 'x', 'content' => ['type' => "text/plain\r\nX: 1", 'data' => 'a']], ErrorCodes::UPLOAD_UNSUPPORTED_TYPE];
         yield [['name' => 'x', 'content' => ['type' => 'text/plain', 'data' => 'a', 'sizeInBytes' => 2]], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
         yield [['name' => 'x', 'content' => ['type' => 'text/plain', 'base64' => '!!!']], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
-        yield [['name' => 'x', 'part' => ['type' => 'text/plain', 'data' => 'a']], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
-        yield [['name' => 'x', 'part' => ['type' => 'image/png', 'data' => 'a', 'isFinal' => true], 'totalSizeInBytes' => 21 * 1024 * 1024], ErrorCodes::UPLOAD_TOO_LARGE];
-        yield [['name' => 'x', 'part' => ['type' => 'text/plain', 'data' => 'a', 'partNumber' => 2, 'isFinal' => true]], ErrorCodes::UPLOAD_USE_UPLOAD_PART];
+        yield [['name' => 'x', 'part' => ['type' => 'text/plain', 'data' => 'a', 'partNumber' => '2', 'isFinal' => true]], ErrorCodes::UPLOAD_PART_INVALID_NUMBER];
+        yield [['name' => 'x', 'part' => ['type' => 'text/plain', 'data' => 'a'], 'totalSizeInBytes' => '5'], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
     }
 
     #[DataProvider('invalidUploads')]
@@ -374,7 +372,7 @@ final class ClientTest extends TestCase
         $gateway = $this->error('sdk/http-error', fn () => $client->assets->retrieve(['assetId' => 'a']));
         self::assertInstanceOf(Exception\ServerException::class, $gateway);
         self::assertInstanceOf(Exception\InvalidArgumentException::class, $this->error('sdk/invalid-argument', fn () => $client->assets->retrieve(['assetId' => ''])));
-        self::assertInstanceOf(Exception\InvalidArgumentException::class, $this->error('sdk/invalid-argument', fn () => $client->text->classify(['text' => ' '])));
+        self::assertInstanceOf(Exception\InvalidArgumentException::class, $this->error('sdk/invalid-argument', fn () => $client->text->classify(['text' => 5])));
         self::assertInstanceOf(Exception\ConfigurationException::class, $this->error('sdk/invalid-config', fn () => new ServerClient('key', 'p', timeout: 0)));
     }
 

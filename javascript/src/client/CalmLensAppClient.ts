@@ -101,7 +101,6 @@ export default class CalmLensAppClient {
     }
     // A Blob or File becomes `{ data, type }`, with a File's name as the default.
     const prepared = prepareSubmitAssetOptions(options, {
-      deferUploadChecks: connection.deferUploadChecks,
       partSizeBytes: connection.partSizeBytes,
     });
     const token = await this.newUploadToken();

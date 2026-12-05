@@ -8,28 +8,24 @@ module CalmLens
   # @api private
   class UploadBody
     PAYLOAD_KEYS = %w[plainText base64 data bytes].freeze
-    MIN_PART_BYTES = 5 * 1024 * 1024
 
     attr_reader :size
 
     # Builds the body from upload content options (`plainText`, `base64`, or `data`/`bytes` as a
-    # String or IO). IO input is streamed, never read into memory.
-    # @param part_size [Boolean] check that a multipart part other than the last has 5 MiB.
-    def self.from(content, multipart:, part_size: true)
+    # String or IO). IO input is streamed, never read into memory. In-memory content is sent with
+    # its measured length; `sizeInBytes` sets how much of an IO is sent.
+    def self.from(content, multipart:)
       raise Internal.invalid('Upload content must be a Hash', ErrorCodes::UPLOAD_PAYLOAD_INVALID) unless content.is_a?(Hash)
 
       keys = PAYLOAD_KEYS.select { |key| content.key?(key) }
       raise Internal.invalid('Supply exactly one payload representation', ErrorCodes::UPLOAD_PAYLOAD_INVALID) unless keys.size == 1
 
-      body = build(keys.first, content.fetch(keys.first), content['sizeInBytes'], multipart)
-      if content.key?('sizeInBytes') && content['sizeInBytes'] != body.size
-        raise Internal.invalid('sizeInBytes must match the payload byte length', ErrorCodes::UPLOAD_PAYLOAD_INVALID)
+      declared = content['sizeInBytes']
+      unless declared.nil? || (declared.is_a?(Integer) && declared >= 0)
+        raise Internal.invalid('sizeInBytes must be a non-negative Integer', ErrorCodes::UPLOAD_PAYLOAD_INVALID)
       end
-      if part_size && multipart && !content.fetch('isFinal', false) && body.size && body.size < MIN_PART_BYTES
-        raise Internal.invalid('Multipart upload parts must be at least 5MiB except the final part.',
-                               ErrorCodes::UPLOAD_PAYLOAD_INVALID)
-      end
-      body
+
+      build(keys.first, content.fetch(keys.first), declared, multipart)
     end
 
     def self.build(kind, value, declared, multipart)

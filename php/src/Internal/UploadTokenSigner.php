@@ -20,8 +20,8 @@ final class UploadTokenSigner
         $preset = $options['uploadPresetId'] ?? null;
         Values::segment($preset);
         $ttl = $options['expiresIn'] ?? UploadTokens::DEFAULT_EXPIRES_IN;
-        if (!is_int($ttl) || $ttl < 1 || $ttl > UploadTokens::MAX_EXPIRES_IN) {
-            Values::invalid('expiresIn must be an integer from 1 to 3600');
+        if (!is_int($ttl) || $ttl < 1) {
+            Values::invalid('expiresIn must be a whole number of seconds, at least 1');
         }
         if (array_key_exists('externalId', $options) && (!is_string($options['externalId']) || $options['externalId'] === '')) {
             Values::invalid('externalId must be non-empty');

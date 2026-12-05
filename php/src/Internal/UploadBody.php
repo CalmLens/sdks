@@ -11,8 +11,11 @@ use Psr\Http\Message\StreamInterface;
 /** @internal */
 final class UploadBody
 {
-    /** `$checkPartSize` refuses non-final multipart parts under 5 MiB before sending, as the API would. */
-    public static function from(mixed $content, bool $multipart, bool $checkPartSize = true): StreamInterface
+    /**
+     * The body of upload content. A declared `sizeInBytes` must match the bytes left: it becomes the
+     * request's length. Part sizes are the API's to judge.
+     */
+    public static function from(mixed $content, bool $multipart): StreamInterface
     {
         if (!is_array($content)) {
             Values::invalid('Content must be an array', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
@@ -55,9 +58,6 @@ final class UploadBody
         }
         if (isset($content['isFinal']) && !is_bool($content['isFinal'])) {
             Values::invalid('isFinal must be a boolean', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
-        }
-        if ($checkPartSize && $multipart && !($content['isFinal'] ?? false) && $size < 5 * 1024 * 1024) {
-            Values::invalid('Non-final parts must be at least 5MiB', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
         }
         return new UploadStream($stream, $size);
     }
