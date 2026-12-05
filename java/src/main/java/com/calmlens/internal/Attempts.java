@@ -10,7 +10,7 @@ public final class Attempts {
 
   static {
     try {
-      DURATION = CalmLensException.class.getDeclaredField("attemptDurationMs");
+      DURATION = CalmLensException.class.getDeclaredField("attemptDuration");
       DURATION.setAccessible(true);
     } catch (NoSuchFieldException missing) {
       throw new IllegalStateException(missing);
@@ -25,7 +25,7 @@ public final class Attempts {
    */
   public static void recordDuration(CalmLensException failure, Duration duration) {
     try {
-      DURATION.set(failure, duration.toNanos() / 1e6);
+      DURATION.set(failure, duration);
     } catch (IllegalAccessException unreachable) {
       throw new IllegalStateException(unreachable);
     }

@@ -7,9 +7,8 @@ module CalmLens
   # Option conversion, identifier encoding and argument checks shared by the resources.
   # @api private
   module Internal
-    # A key the API can receive as a header value; the API checks the rest (1 to 255 printable
-    # ASCII characters, once HTTP has trimmed the value) and answers `idempotency/invalid-key`.
-    IDEMPOTENCY_KEY = /\A[^\r\n\0]+\z/
+    # A key the API accepts once HTTP has trimmed spaces and tabs at either end (`check_idempotency_key`).
+    IDEMPOTENCY_KEY = /\A[\x20-\x7e]{1,255}\z/n
     HEADER_VALUE = /\A[^\r\n\0]*\z/
     # The CDN resources that take no lens or transform: the exact upload, the adaptive stream, the embed page,
     # the placeholder and the display info.
@@ -30,6 +29,16 @@ module CalmLens
     # @return [InvalidArgumentError]
     def invalid(message, code = SdkErrorCodes::INVALID_ARGUMENT)
       InvalidArgumentError.new(code, message)
+    end
+
+    # Refuses, before sending, a key the API would refuse: it takes 1 to 255 printable ASCII
+    # characters once HTTP has trimmed spaces and tabs at either end. The error has the API's code,
+    # `idempotency/invalid-key`.
+    def check_idempotency_key(key)
+      return key if key.b.gsub(/\A[ \t]+|[ \t]+\z/n, '').match?(IDEMPOTENCY_KEY)
+
+      raise invalid('An idempotency key must be 1 to 255 printable ASCII characters, such as a UUID.',
+                    ErrorCodes::IDEMPOTENCY_INVALID_KEY)
     end
 
     # The request options of a request the API holds for `wait` seconds, 1 to

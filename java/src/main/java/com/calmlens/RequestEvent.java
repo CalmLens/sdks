@@ -4,7 +4,6 @@ import java.time.Duration;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
@@ -72,15 +71,13 @@ public final class RequestEvent {
   public Optional<ServerTiming> getServerTiming() { return Optional.ofNullable(serverTiming); }
 
   /**
-   * The attempt's time outside CalmLens, in milliseconds: {@link #getDuration()} less the server's
-   * total (never below 0), spent on the network, TLS, sending the request body and the caller's own
-   * machine.
+   * The attempt's time outside CalmLens: {@link #getDuration()} less the server's total (never
+   * below zero), spent on the network, TLS, sending the request body and the caller's own machine.
    *
    * @return the overhead; empty when {@link #getServerTiming()} is
    */
-  public OptionalDouble getClientOverheadMs() {
-    return serverTiming == null ? OptionalDouble.empty()
-        : OptionalDouble.of(Math.max(0, duration.toNanos() / 1e6 - serverTiming.getTotalMs()));
+  public Optional<Duration> getClientOverhead() {
+    return Optional.ofNullable(ServerTiming.clientOverhead(duration, serverTiming));
   }
 
   /** The log line: {@code text.classify POST /v1/text/classify 200 1240 ms (server 380 ms: db 120, moderation 210; client 860 ms) req …}. */
@@ -90,13 +87,13 @@ public final class RequestEvent {
     line.append(method).append(' ').append(path).append(' ').append(status == 0 && errorCode != null ? errorCode : String.valueOf(status))
         .append(' ').append(duration.toMillis()).append(" ms");
     if (serverTiming != null) {
-      line.append(" (server ").append(Math.round(serverTiming.getTotalMs())).append(" ms");
+      line.append(" (server ").append(roundedMillis(serverTiming.getTotal())).append(" ms");
       String largest = serverTiming.getPhases().entrySet().stream()
-          .sorted(Map.Entry.<String, Double>comparingByValue(Comparator.reverseOrder())).limit(3)
-          .map(phase -> phase.getKey() + " " + Math.round(phase.getValue())).collect(Collectors.joining(", "));
+          .sorted(Map.Entry.<String, Duration>comparingByValue(Comparator.reverseOrder())).limit(3)
+          .map(phase -> phase.getKey() + " " + roundedMillis(phase.getValue())).collect(Collectors.joining(", "));
       if (!largest.isEmpty()) line.append(": ").append(largest);
       if (serverTiming.isCold()) line.append(", cold start");
-      line.append("; client ").append(Math.round(getClientOverheadMs().orElseThrow())).append(" ms)");
+      line.append("; client ").append(roundedMillis(getClientOverhead().orElseThrow())).append(" ms)");
     }
     if (status != 0 && errorCode != null) line.append(' ').append(errorCode);
     if (requestId != null) line.append(" req ").append(requestId);
@@ -104,11 +101,14 @@ public final class RequestEvent {
     return line.toString();
   }
 
+  /** {@code duration} in whole milliseconds, rounded. */
+  private static long roundedMillis(Duration duration) { return Math.round(duration.toNanos() / 1e6); }
+
   @Override public String toString() {
     return "RequestEvent[" + (operation == null ? "" : operation + " ") + method + " " + path + " attempt=" + attempt + " status=" + status
         + (requestId == null ? "" : " requestId=" + requestId) + (errorCode == null ? "" : " error=" + errorCode)
         + " duration=" + duration.toMillis() + "ms"
-        + (serverTiming == null ? "" : " server=" + Math.round(serverTiming.getTotalMs()) + "ms client=" + Math.round(getClientOverheadMs().orElseThrow()) + "ms")
+        + (serverTiming == null ? "" : " server=" + roundedMillis(serverTiming.getTotal()) + "ms client=" + roundedMillis(getClientOverhead().orElseThrow()) + "ms")
         + (delay == null ? "" : " retryIn=" + delay.toMillis() + "ms") + "]";
   }
 }

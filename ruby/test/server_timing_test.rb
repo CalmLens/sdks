@@ -63,7 +63,9 @@ class ServerTimingTest < Minitest::Test
     timing = events.first[:server_timing]
     assert_equal [0.5, { 'db' => 0.1, 'moderation' => 0.3 }, true], [timing.total_ms, timing.phases, timing.cold?]
     assert_operator events.first[:client_overhead_ms], :>=, 4.5
-    assert_in_delta (events.first[:duration] * 1000) - 0.5, events.first[:client_overhead_ms], 0.001
+    # Every duration is in milliseconds: the attempt took at least the transport's 5 ms.
+    assert_operator events.first[:duration_ms], :>=, 5
+    assert_in_delta events.first[:duration_ms] - 0.5, events.first[:client_overhead_ms], 0.001
     assert_match(/server=1ms \(moderation 0, db 0\) client=\d+ms cold=true/, log.string)
   end
 

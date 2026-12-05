@@ -1293,14 +1293,19 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * The caller's key, or a new one. The API decides which keys are valid ({@link
-   * ErrorCodes#IDEMPOTENCY_INVALID_KEY}); only values no HTTP header can carry are refused here.
+   * The caller's key, or a new one. A key the API would refuse is refused before sending, with the
+   * API's code ({@link ErrorCodes#IDEMPOTENCY_INVALID_KEY}): it takes 1 to 255 printable ASCII
+   * characters once HTTP has trimmed spaces and tabs at either end.
    */
   private static String idempotencyKey(String key) {
     if (key == null) return UUID.randomUUID().toString();
-    for (int i = 0; i < key.length(); i++) {
-      char c = key.charAt(i);
-      if (c < 0x20 || c == 0x7f || c > 0xff) throw argument("An idempotency key cannot contain control or non-Latin-1 characters");
+    int start = 0, end = key.length();
+    while (start < end && (key.charAt(start) == ' ' || key.charAt(start) == '\t')) start++;
+    while (end > start && (key.charAt(end - 1) == ' ' || key.charAt(end - 1) == '\t')) end--;
+    boolean valid = end > start && end - start <= 255;
+    for (int i = start; valid && i < end; i++) valid = key.charAt(i) >= 0x20 && key.charAt(i) <= 0x7e;
+    if (!valid) {
+      throw CalmLensException.of(ErrorCodes.IDEMPOTENCY_INVALID_KEY, "An idempotency key must be 1 to 255 printable ASCII characters, such as a UUID.");
     }
     return key;
   }

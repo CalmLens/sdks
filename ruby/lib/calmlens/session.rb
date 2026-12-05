@@ -107,10 +107,10 @@ module CalmLens
       elsif raw
         headers['Transfer-Encoding'] = 'chunked'
       end
-      headers['Idempotency-Key'] = request_options[:idempotency_key] || SecureRandom.uuid if idempotent || request_options[:idempotency_key]
+      key = request_options[:idempotency_key] || (SecureRandom.uuid if idempotent)
+      headers['Idempotency-Key'] = Internal.check_idempotency_key(key) if key
       limit = request_options.fetch(:max_response_bytes, @max_response_bytes)
       deadline = request_options.fetch(:upload_timeout, @upload_timeout) if upload
-      key = headers['Idempotency-Key']
       execute(method, url, headers, raw, request_options, deadline: deadline) { |response| parse(method, response, limit, key, any_body:) }
     end
 
@@ -308,16 +308,16 @@ module CalmLens
     # Reports one attempt to the `on_request` hook and the logger, never the API key, bodies or a
     # CDN URL, which may be signed, and gives `error` the attempt's timing.
     def observe(request, context, delay, error)
-      duration = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - context[:started]).round(6)
+      duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - context[:started]) * 1000).round(3)
       timing = ServerTiming.parse(context[:server_timing]) unless error&.local?
-      overhead = ServerTiming.client_overhead_ms(duration * 1000, timing)
+      overhead = ServerTiming.client_overhead_ms(duration_ms, timing)
       error&.record_timing(timing, overhead)
       return unless @on_request || @logger
 
-      event = { operation: Thread.current[:calmlens_operation], method: request.method,
-                path: loggable_path(request.url, context[:authenticate]), attempt: context[:attempt] + 1, delay: delay,
+      event = { operation: Thread.current[:calmlens_operation], method: request.method, delay_ms: delay && (delay * 1000).round,
+                path: loggable_path(request.url, context[:authenticate]), attempt: context[:attempt] + 1,
                 status: context[:status] || error&.status, request_id: context[:request_id] || error&.request_id,
-                error_code: error&.code, duration: duration, server_timing: timing, client_overhead_ms: overhead }
+                error_code: error&.code, duration_ms: duration_ms, server_timing: timing, client_overhead_ms: overhead }
       @on_request&.call(event)
       log(:info) do
         outcome = if delay
@@ -326,7 +326,7 @@ module CalmLens
                     (error ? "failed with #{error.code}" : 'done')
                   end
         "calmlens: #{event[:operation] || request.method} #{event[:method]} #{event[:path] || '[cdn]'} " \
-          "status=#{event[:status].inspect} attempt=#{event[:attempt]} duration=#{event[:duration]}s " \
+          "status=#{event[:status].inspect} attempt=#{event[:attempt]} duration=#{event[:duration_ms].round}ms " \
           "#{timing&.summary(overhead)}request_id=#{event[:request_id].inspect} #{outcome}"
       end
     end

@@ -9,7 +9,7 @@ require 'logger'
 client = CalmLens::ServerClient.new(api_key: 'key', project_id: 'project', timeout: 30, max_retry_delay: 4,
                                     app_info: { name: 'my-app', version: '1.2.0', url: 'https://example.com' },
                                     logger: Logger.new($stdout), log_level: 'debug',
-                                    on_request: ->(event) { [event[:operation], event[:status], event[:duration]] })
+                                    on_request: ->(event) { [event[:operation], event[:status], event[:duration_ms]] })
 from_env = CalmLens::ServerClient.new
 
 asset = client.text.classify(text: 'Hello', name: 'greeting', external_id: 'post-1',

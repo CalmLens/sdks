@@ -315,7 +315,8 @@ class ClientTests(ClientTestCase):
         with self.assertRaises(CalmLensInvalidArgumentError) as raised:
             self.client.assets.create(name="x", content={"plainText": "a", "type": "text/plain"},
                                       options={"idempotency_key": "k\r\nX-Evil: 1"})
-        self.assertEqual(raised.exception.code, error_codes.SDK_INVALID_ARGUMENT)
+        # An idempotency key the API would refuse gets the API's code before anything is sent.
+        self.assertEqual(raised.exception.code, error_codes.IDEMPOTENCY_INVALID_KEY)
         with self.assertRaises(CalmLensInvalidArgumentError):
             self.client.cdn.serve(asset_id="a", init={"headers": {"Range": "bytes=0-1\r\nX: y"}})
         self.assertEqual(self.calls, [])
@@ -899,8 +900,8 @@ class ClientSetupTests(unittest.TestCase):
         self.assertEqual([(a.operation, a.method, a.path, a.attempt, a.status, a.request_id) for a in attempts],
                          [("assets.retrieve", "GET", "/v1/assets/a", 1, 503, "req-a"),
                           ("assets.retrieve", "GET", "/v1/assets/a", 2, 200, "req-b")])
-        self.assertIsNotNone(attempts[0].delay)
-        self.assertIsNone(attempts[1].delay)
+        self.assertIsNotNone(attempts[0].delay_ms)
+        self.assertIsNone(attempts[1].delay_ms)
         self.assertEqual(len(logs.records), 2)
         self.assertFalse(any("secret-key" in record.getMessage() for record in logs.records))
 
@@ -923,6 +924,8 @@ class RequestTimingTests(unittest.TestCase):
         timing = attempts[0].server_timing
         self.assertEqual((timing.total_ms, dict(timing.phases), timing.cold),
                          (380.5, {"db": 120.0, "moderation": 210.0}, True))
+        # Every duration is in milliseconds: the attempt's, its server time and the rest.
+        self.assertAlmostEqual(attempts[0].duration_ms, 1240)
         self.assertAlmostEqual(attempts[0].client_overhead_ms, 1240 - 380.5)
         self.assertIn("server 380 ms: moderation 210, db 120; client 860 ms", logs.records[0].getMessage())
 

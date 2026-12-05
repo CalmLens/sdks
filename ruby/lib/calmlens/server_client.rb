@@ -92,10 +92,10 @@ module CalmLens
     # @param log_level [String, nil] `info` (each attempt's outcome) or `debug` (also each attempt as
     #   it starts); `CALMLENS_LOG` by default, else `info` when a logger is given.
     # @param on_request [#call, nil] called after each attempt with
-    #   `{operation:, method:, path:, attempt:, delay:, status:, request_id:, error_code:, duration:,
-    #   server_timing:, client_overhead_ms:}`: `operation` is the method, such as `assets.retrieve`
-    #   (nil for {#request}), `delay` the wait before the next attempt (nil when there is none),
-    #   `error_code` the attempt's error, `duration` its seconds, `server_timing` how long CalmLens
+    #   `{operation:, method:, path:, attempt:, delay_ms:, status:, request_id:, error_code:, duration_ms:,
+    #   server_timing:, client_overhead_ms:}`, every duration in milliseconds: `operation` is the method, such as
+    #   `assets.retrieve` (nil for {#request}), `delay_ms` the wait before the next attempt (nil when there is none),
+    #   `error_code` the attempt's error, `duration_ms` how long it took, `server_timing` how long CalmLens
     #   spent on it (a {ServerTiming} from the `Server-Timing` header; nil when no response arrived,
     #   the header was missing or the client is a mock), `client_overhead_ms` the milliseconds spent
     #   outside CalmLens (network, TLS, sending the body, this machine; nil without `server_timing`),

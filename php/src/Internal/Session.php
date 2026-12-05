@@ -6,6 +6,7 @@ namespace CalmLens\Internal;
 
 use CalmLens\ApiResponse;
 use CalmLens\CalmLensException;
+use CalmLens\ErrorCodes;
 use CalmLens\Version;
 use GuzzleHttp\Psr7\Request;
 use Http\Discovery\Exception\NotFoundException;
@@ -216,9 +217,8 @@ final class Session
         if (array_key_exists('maxResponseBytes', $options) && (!is_int($options['maxResponseBytes']) || $options['maxResponseBytes'] < 1)) {
             Values::invalid('maxResponseBytes must be a positive integer', $code);
         }
-        // The API checks the key's characters and length (`idempotency/invalid-key`).
-        if (isset($options['idempotencyKey']) && (!is_string($options['idempotencyKey']) || $options['idempotencyKey'] === '')) {
-            Values::invalid('An idempotency key must be a non-empty string', $code);
+        if (isset($options['idempotencyKey']) && !is_string($options['idempotencyKey'])) {
+            Values::invalid('An idempotency key must be a string', $code);
         }
     }
 
@@ -256,7 +256,7 @@ final class Session
             $headers['Content-Length'] = (string) $raw->getSize();
         }
         if ($idempotent || isset($options['idempotencyKey'])) {
-            $headers['Idempotency-Key'] = $options['idempotencyKey'] ?? Values::uuid();
+            $headers['Idempotency-Key'] = self::idempotencyKey($options['idempotencyKey'] ?? Values::uuid());
         }
         $settings = $options + $this->defaults;
         if ($upload) {
@@ -325,6 +325,22 @@ final class Session
     }
 
     /** `Retry-After` in seconds (whole seconds or an HTTP date; 0 retries at once), or null. */
+    /**
+     * `$key`, refused before sending when the API would refuse it, with the API's code
+     * (`idempotency/invalid-key`): it takes 1 to 255 printable ASCII characters once HTTP has
+     * trimmed spaces and tabs at either end.
+     */
+    private static function idempotencyKey(string $key): string
+    {
+        if (preg_match('/\A[\x20-\x7e]{1,255}\z/', trim($key, " \t")) !== 1) {
+            Values::invalid(
+                'An idempotency key must be 1 to 255 printable ASCII characters, such as a UUID.',
+                ErrorCodes::IDEMPOTENCY_INVALID_KEY,
+            );
+        }
+        return $key;
+    }
+
     public static function retryAfter(?string $value): ?int
     {
         $value = trim((string) $value);
@@ -471,7 +487,7 @@ final class Session
      * Reports one attempt to the `onAttempt` hook and the logger: its operation (null for a raw
      * request), method and URL path, 1-based attempt number, `delayMs` before the next attempt (null
      * for the last one), status and request ID (null without a response), the error code it failed
-     * with, its duration in milliseconds, the server's own time from the response's
+     * with, its `durationMs`, the server's own time from the response's
      * `Server-Timing` header (`serverTiming`, null without a response or the header) and the rest
      * (`clientOverheadMs`). The path has no query, and a CDN path hides its asset segment, which can
      * be a signed grant; no header or body is reported. The error the attempt raised records its
@@ -494,7 +510,7 @@ final class Session
         }
         $event = ['operation' => $this->operation, 'method' => $method, 'path' => $path, 'attempt' => $attempt + 1,
             'delayMs' => $delay, 'status' => $status, 'requestId' => $requestId, 'errorCode' => $errorCode,
-            'duration' => $duration, 'serverTiming' => $timing, 'clientOverheadMs' => $overhead];
+            'durationMs' => $duration, 'serverTiming' => $timing, 'clientOverheadMs' => $overhead];
         if ($this->onAttempt !== null) {
             ($this->onAttempt)($event);
         }

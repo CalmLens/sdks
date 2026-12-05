@@ -3649,10 +3649,11 @@ final class MockApi {
 
   /**
    * Whether the mock client's key may share assets in the folder ({@code assets:share}): always for
-   * a key without grants ({@code mock-key}), else as its grants allow.
+   * a key without grants, as a server integration's key can, else as its grants allow.
    */
   private boolean canShare(String folderId) {
-    if (grants == null && !clientApiKey.startsWith("sk_test_")) return true;
+    JsonArray granted = grantsOf(clientApiKey);
+    if (granted == null || granted.isEmpty()) return true;
     return hasGrant(folderId, clientApiKey, "assets:share");
   }
 
@@ -3661,15 +3662,8 @@ final class MockApi {
   private boolean hasGrant(String folderId, String apiKey, String wanted) {
     // A request without the API key, as a browser sends it, has no grants.
     if (apiKey == null) return false;
-    JsonArray granted = grants;
-    if (granted == null) {
-      if (apiKey == null || !apiKey.startsWith("sk_test_")) return false;
-      try {
-        granted = JsonParser.parseString(new String(Base64.getUrlDecoder().decode(apiKey.substring(8)), StandardCharsets.UTF_8)).getAsJsonArray();
-      } catch (RuntimeException invalid) {
-        return false;
-      }
-    }
+    JsonArray granted = grantsOf(apiKey);
+    if (granted == null) return false;
     try {
       for (JsonElement element : granted) {
         JsonObject grant = element.getAsJsonObject();
@@ -3688,6 +3682,17 @@ final class MockApi {
       return false;
     }
     return false;
+  }
+
+  /** The grants of {@code apiKey}: the mock's own while they are set, else those a test key carries. */
+  private JsonArray grantsOf(String apiKey) {
+    if (grants != null) return grants;
+    if (apiKey == null || !apiKey.startsWith("sk_test_")) return null;
+    try {
+      return JsonParser.parseString(new String(Base64.getUrlDecoder().decode(apiKey.substring(8)), StandardCharsets.UTF_8)).getAsJsonArray();
+    } catch (RuntimeException invalid) {
+      return null;
+    }
   }
 
   /** Renders a ThumbHash as the small PNG the CDN's placeholder resource serves. */

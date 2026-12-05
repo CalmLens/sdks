@@ -18,9 +18,9 @@ module CalmLens
 
     def check_request_options(request)
       key = request[:idempotency_key]
-      if !key.nil? && !(key.is_a?(String) && key.match?(IDEMPOTENCY_KEY))
-        raise invalid('idempotency_key must be a non-empty String without line breaks')
-      end
+      raise invalid('idempotency_key must be a String') unless key.nil? || key.is_a?(String)
+
+      check_idempotency_key(key) unless key.nil?
 
       %i[timeout open_timeout upload_timeout].each do |name|
         next if request[name].nil? || positive?(request[name])

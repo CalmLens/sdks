@@ -495,6 +495,22 @@ pub(crate) fn invalid_payload(message: impl Into<String>) -> Error {
 pub(crate) fn invalid_argument(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidArgument, message)
 }
+/// Refuses, before anything is sent, an `Idempotency-Key` the API would refuse: it takes 1 to 255
+/// printable ASCII characters once HTTP has trimmed spaces and tabs at either end. The error has
+/// the API's code, `idempotency/invalid-key`.
+#[cfg(feature = "async")]
+pub(crate) fn check_idempotency_key(key: &str) -> Result<()> {
+    let trimmed = key.trim_matches([' ', '\t']);
+    if (1..=255).contains(&trimmed.len())
+        && trimmed.bytes().all(|byte| (0x20..=0x7e).contains(&byte))
+    {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorCode::IdempotencyInvalidKey,
+        "An idempotency key must be 1 to 255 printable ASCII characters, such as a UUID.",
+    ))
+}
 #[cfg(feature = "async")]
 pub(crate) fn invalid_config(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidConfig, message)

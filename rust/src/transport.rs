@@ -63,6 +63,9 @@ impl Prepared {
         }
     }
     pub fn header(mut self, name: &'static str, value: &str) -> Result<Self> {
+        if name == "idempotency-key" {
+            crate::error::check_idempotency_key(value)?;
+        }
         let value = HeaderValue::from_str(value)
             .map_err(|_| invalid_argument(format!("Invalid {name} header value")))?;
         self.headers.insert(HeaderName::from_static(name), value);

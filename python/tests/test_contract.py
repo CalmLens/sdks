@@ -792,7 +792,7 @@ class ClientCaseTests(unittest.TestCase):
         if "attempts" in case:
             self.assertEqual([{"operation": attempt.operation, "method": attempt.method, "path": attempt.path,
                                "attempt": attempt.attempt,
-                               "delayMs": None if attempt.delay is None else attempt.delay * 1000,
+                               "delayMs": attempt.delay_ms,
                                "status": attempt.status, "requestId": attempt.request_id,
                                "errorCode": attempt.error_code} for attempt in attempts], case["attempts"], "attempts")
         if "logs" in case:

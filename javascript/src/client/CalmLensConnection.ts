@@ -15,7 +15,12 @@ import {
   MAX_PDF_UPLOAD_BYTES,
   normalizeUploadMimeType,
 } from "../contract/SharedConstants.js";
-import { CalmLensError, invalidArgument, SDK_ERROR_CODES } from "./CalmLensError";
+import {
+  assertValidIdempotencyKey,
+  CalmLensError,
+  invalidArgument,
+  SDK_ERROR_CODES,
+} from "./CalmLensError";
 import { API_ERROR_CODES } from "./CalmLensErrorCodes";
 import { type LogLevel, resolveLogLevel } from "./CalmLensLogging";
 import { REQUEST_OPTION_KEYS } from "./CalmLensOptionKeys";
@@ -516,8 +521,10 @@ export const validateCallOptions = (options: RequestOptions | undefined) => {
   if (maxRetries !== undefined && (!Number.isSafeInteger(maxRetries) || maxRetries < 0)) {
     throw invalidArgument("maxRetries must be a non-negative integer");
   }
-  if (idempotencyKey !== undefined && (typeof idempotencyKey !== "string" || !idempotencyKey)) {
-    throw invalidArgument("idempotencyKey must be a non-empty string");
+  if (idempotencyKey !== undefined) {
+    if (typeof idempotencyKey !== "string")
+      throw invalidArgument("idempotencyKey must be a string");
+    assertValidIdempotencyKey(idempotencyKey);
   }
   for (const [name, value] of Object.entries({ headers, extraQuery, extraBody })) {
     if (value !== undefined && (!value || typeof value !== "object" || Array.isArray(value))) {

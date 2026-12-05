@@ -166,7 +166,7 @@ final class ClientOptionsTest extends TestCase
         ], array_map(fn (array $e) => [$e['operation'], $e['method'], $e['path'], $e['attempt'], $e['delayMs'], $e['status'],
             $e['requestId'], $e['errorCode']], $events));
         foreach ($events as $event) {
-            self::assertIsFloat($event['duration']);
+            self::assertIsFloat($event['durationMs']);
         }
     }
 
@@ -181,7 +181,7 @@ final class ClientOptionsTest extends TestCase
         // Every Server-Timing header counts.
         $timing = ['totalMs' => 0.5, 'phases' => ['db' => 0.25, 'moderation' => 0.125], 'cold' => true];
         self::assertSame($timing, $events[0]['serverTiming']);
-        self::assertEqualsWithDelta(max(0.0, $events[0]['duration'] - 0.5), $events[0]['clientOverheadMs'], 1e-9);
+        self::assertEqualsWithDelta(max(0.0, $events[0]['durationMs'] - 0.5), $events[0]['clientOverheadMs'], 1e-9);
         try {
             $client->folders->retrieve(['folderId' => 'gone']);
             self::fail('Expected a not-found error');

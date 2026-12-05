@@ -39,7 +39,7 @@ module ClientCaseSupport
   def check_attempts(want, events)
     got = events.map do |event|
       { 'operation' => event[:operation], 'method' => event[:method], 'path' => event[:path], 'attempt' => event[:attempt],
-        'delayMs' => event[:delay] && (event[:delay] * 1000).round, 'status' => event[:status], 'requestId' => event[:request_id],
+        'delayMs' => event[:delay_ms], 'status' => event[:status], 'requestId' => event[:request_id],
         'errorCode' => event[:error_code] }
     end
     assert_equal want, got, 'attempts'

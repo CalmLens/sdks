@@ -586,7 +586,7 @@ final class ContractTest extends TestCase
             $options = self::clientOptions(($case['client'] ?? []) + (!empty($case['clientFromEnv']) ? array_diff_key($fixed, ['apiKey' => 0, 'projectId' => 0]) : $fixed));
             $client = new ServerClient(...$options, httpClient: new Client(['handler' => $handler]),
                 onAttempt: function (array $event) use (&$attempts) {
-                    unset($event['duration'], $event['serverTiming'], $event['clientOverheadMs']);
+                    unset($event['durationMs'], $event['serverTiming'], $event['clientOverheadMs']);
                     $attempts[] = $event;
                 },
                 logger: isset($case['logs']) ? $logger : null);

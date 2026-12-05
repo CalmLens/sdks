@@ -4378,9 +4378,11 @@ export class MockCalmLensApi {
     }
     if (!asset) return notFound();
     // Like the CDN (assertGrantSignerMayShare), a grant works only while its key may share the
-    // asset's folder.
+    // asset's folder. The mock's default key has no grants and may share every asset, as a server
+    // integration's key can.
     if (
       grant &&
+      this.grants.length > 0 &&
       !permits(
         this.grants,
         "assets:share",

@@ -3501,8 +3501,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 asset = find(lambda a: a["id"] == identifier)
             if asset is None:
                 return self._failure_response(_Failure(error_codes.ASSET_NOT_FOUND, "Asset not found", 404))
-            # Like the CDN, a grant works only while its key may share the asset's folder.
-            if grant is not None and not self._permits("assets:share", asset.get("folderId")):
+            # Like the CDN, a grant works only while its key may share the asset's folder. The mock's
+            # default key has no grants and may share every asset, as a server integration's key can.
+            if grant is not None and self._grants and not self._permits("assets:share", asset.get("folderId")):
                 return self._failure_response(_Failure(
                     error_codes.SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", 403))
             if resource == "original" and grant is not None and not grant[1]:

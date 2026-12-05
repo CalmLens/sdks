@@ -2321,8 +2321,9 @@ module CalmLens
         grant, item = resolve_asset(raw_segments[2])
         return grant if grant.is_a?(Response)
         return asset_not_found unless item && RESOURCES.include?(resource)
-        # Like the CDN, a grant works only while its key may share the asset's folder.
-        if grant && !permits?('assets:share', item['folderId'])
+        # Like the CDN, a grant works only while its key may share the asset's folder. The mock's
+        # default key has no grants and may share every asset, as a server integration's key can.
+        if grant && !@grants.empty? && !permits?('assets:share', item['folderId'])
           return error(ErrorCodes::SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", status: 403)
         end
 

@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
 
@@ -51,7 +50,7 @@ public class CalmLensException extends RuntimeException {
   private final @Nullable String body;
   private final transient @Nullable ServerTiming serverTiming;
   /** How long the attempt that raised this took, in milliseconds; the client records it (internal.Attempts). */
-  private volatile @Nullable Double attemptDurationMs;
+  private volatile @Nullable Duration attemptDuration;
   /** The write's {@code Idempotency-Key}; the client records it (internal.ErrorTags). */
   private volatile @Nullable String idempotencyKey;
   /** The upload's external ID; the client records it (internal.ErrorTags). */
@@ -153,16 +152,17 @@ public class CalmLensException extends RuntimeException {
   public Optional<ServerTiming> getServerTiming() { return Optional.ofNullable(serverTiming); }
 
   /**
-   * The failed attempt's time outside CalmLens, in milliseconds: its duration less {@link
-   * #getServerTiming()}'s total (never below 0), spent on the network, TLS, sending the request
-   * body and the caller's own machine.
+   * The failed attempt's time outside CalmLens: its duration less {@link #getServerTiming()}'s
+   * total (never below zero), spent on the network, TLS, sending the request body and the caller's
+   * own machine.
    *
    * @return the overhead; empty when there is no server timing
    */
-  public OptionalDouble getClientOverheadMs() {
-    Double duration = attemptDurationMs;
-    return serverTiming == null || duration == null ? OptionalDouble.empty()
-        : OptionalDouble.of(Math.max(0, duration - serverTiming.getTotalMs()));
+  public Optional<Duration> getClientOverhead() {
+    Duration duration = attemptDuration;
+    if (serverTiming == null || duration == null) return Optional.empty();
+    Duration overhead = duration.minus(serverTiming.getTotal());
+    return Optional.of(overhead.isNegative() ? Duration.ZERO : overhead);
   }
 
   /** @return the response headers, with case-insensitive names; empty without a response */

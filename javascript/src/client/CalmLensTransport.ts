@@ -1,4 +1,9 @@
-import { CalmLensError, MAX_ERROR_BODY_LENGTH, SDK_ERROR_CODES } from "./CalmLensError";
+import {
+  assertValidIdempotencyKey,
+  CalmLensError,
+  MAX_ERROR_BODY_LENGTH,
+  SDK_ERROR_CODES,
+} from "./CalmLensError";
 import { type CalmLensLogger, describeAttempt, type LogLevel } from "./CalmLensLogging";
 import { withLastResponse } from "./CalmLensPagination";
 import { getClientOverheadMs, parseServerTiming } from "./CalmLensServerTiming";
@@ -295,7 +300,10 @@ export class CalmLensTransport {
     if (this.settings.apiKey) headers.set("x-api-key", this.settings.apiKey);
     // Browsers set their own User-Agent, and a custom one would need a CORS preflight.
     if (!isBrowserRuntime()) headers.set("user-agent", getUserAgent(this.settings.appInfo));
-    if (request.idempotencyKey) headers.set("idempotency-key", request.idempotencyKey);
+    if (request.idempotencyKey) {
+      assertValidIdempotencyKey(request.idempotencyKey);
+      headers.set("idempotency-key", request.idempotencyKey);
+    }
     return Object.fromEntries(headers.entries());
   }
 

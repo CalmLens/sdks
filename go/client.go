@@ -511,6 +511,9 @@ func (c *ServerClient) send(ctx context.Context, spec call, out any) (err error)
 		idempotencyKey = params.IdempotencyKey
 	}
 	if idempotencyKey != "" {
+		if !validIdempotencyKey(idempotencyKey) {
+			return invalid(CodeIdempotencyInvalidKey, "An idempotency key must be 1 to 255 printable ASCII characters, such as a UUID.")
+		}
 		headers.Set("Idempotency-Key", idempotencyKey)
 		// Every error of a request sent with a key carries it, to repeat the request with it.
 		defer func() {
@@ -881,4 +884,20 @@ func (c *ServerClient) EnsureLenses(ctx context.Context, options EnsureLensesOpt
 		return nil, &Error{Code: CodeSDKInvalidResponse, Message: "Could not copy lenses", Cause: err}
 	}
 	return cloned, nil
+}
+
+// validIdempotencyKey reports whether the API accepts key as an Idempotency-Key: 1 to 255
+// printable ASCII characters once HTTP has trimmed spaces and tabs at either end. The client
+// refuses any other key before sending, with the API's code, idempotency/invalid-key.
+func validIdempotencyKey(key string) bool {
+	trimmed := strings.Trim(key, " \t")
+	if len(trimmed) == 0 || len(trimmed) > 255 {
+		return false
+	}
+	for i := 0; i < len(trimmed); i++ {
+		if trimmed[i] < 0x20 || trimmed[i] > 0x7e {
+			return false
+		}
+	}
+	return true
 }

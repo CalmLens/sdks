@@ -141,9 +141,6 @@ class ServerClientTest < Minitest::Test
       -> { client.assets.retrieve('') },
       -> { client.cdn.serve(asset_id: 'a', init: { headers: { 'X-Test' => "a\r\nb" } }) },
       -> { client.cdn.serve(asset_id: 'a', init: { method: 'POST' }) },
-      lambda {
-        client.assets.create(name: 'n', content: { plain_text: 'x', type: 'text/plain' }, request_options: { idempotency_key: "bad key\n" })
-      },
       -> { client.assets.list(request_options: { unknown: 1 }) },
       -> { client.assets.update('a', name: "\xFF".b.force_encoding('UTF-8')) },
       -> { client.assets.wait_for_decision('a', timeout: -1) },
@@ -151,6 +148,11 @@ class ServerClientTest < Minitest::Test
     ].each_with_index do |action, index|
       assert_equal 'sdk/invalid-argument', assert_raises(CalmLens::InvalidArgumentError, index.to_s) { action.call }.code
     end
+    # An idempotency key the API would refuse gets the API's code before anything is sent.
+    error = assert_raises(CalmLens::InvalidArgumentError) do
+      client.assets.create(name: 'n', content: { plain_text: 'x', type: 'text/plain' }, request_options: { idempotency_key: "bad key\n" })
+    end
+    assert_equal 'idempotency/invalid-key', error.code
   end
 
   # Upload fields such as earlier posts and author IDs never reach the URL, which

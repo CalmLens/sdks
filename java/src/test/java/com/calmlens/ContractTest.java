@@ -79,10 +79,10 @@ class ContractTest {
       }
       assertNotNull(timing);
       JsonObject want = expected.getAsJsonObject();
-      assertEquals(want.get("totalMs").getAsDouble(), timing.getTotalMs());
+      assertEquals(millis(want.get("totalMs").getAsDouble()), timing.getTotal());
       assertEquals(want.get("cold").getAsBoolean(), timing.isCold());
-      Map<String, Double> phases = new java.util.LinkedHashMap<>();
-      want.getAsJsonObject("phases").entrySet().forEach(phase -> phases.put(phase.getKey(), phase.getValue().getAsDouble()));
+      Map<String, Duration> phases = new java.util.LinkedHashMap<>();
+      want.getAsJsonObject("phases").entrySet().forEach(phase -> phases.put(phase.getKey(), millis(phase.getValue().getAsDouble())));
       assertEquals(phases, timing.getPhases());
     });
   }
@@ -91,14 +91,17 @@ class ContractTest {
   @TestFactory Stream<DynamicTest> clientOverheadContracts() throws Exception {
     return cases(array("server-timing.json", "overhead"), item -> item.get("durationMs") + " ms, " + item.get("header"), item -> {
       JsonElement header = item.get("header");
-      Duration duration = Duration.ofNanos(Math.round(item.get("durationMs").getAsDouble() * 1e6));
+      Duration duration = millis(item.get("durationMs").getAsDouble());
       RequestEvent event = new RequestEvent("assets.retrieve", "GET", "/v1/assets/a", 1, null, 200, null, null, duration,
           ServerTiming.parse(header.isJsonNull() ? null : header.getAsString()));
       JsonElement expected = item.get("clientOverheadMs");
-      if (expected.isJsonNull()) assertTrue(event.getClientOverheadMs().isEmpty(), event.toString());
-      else assertEquals(expected.getAsDouble(), event.getClientOverheadMs().orElseThrow(), 1e-9);
+      if (expected.isJsonNull()) assertTrue(event.getClientOverhead().isEmpty(), event.toString());
+      else assertEquals(millis(expected.getAsDouble()), event.getClientOverhead().orElseThrow());
     });
   }
+
+  /** Fractional milliseconds from a fixture as a duration, to the nanosecond. */
+  private static Duration millis(double milliseconds) { return Duration.ofNanos(Math.round(milliseconds * 1e6)); }
 
   // requests.json
 

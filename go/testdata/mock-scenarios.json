@@ -9263,7 +9263,7 @@
         {
           "operation": "assets.create",
           "args": {
-            "name": "too-long.png",
+            "name": "invalid-key.png",
             "content": {
               "base64": "aGVsbG8=",
               "type": "image/png"
@@ -9273,15 +9273,33 @@
           "expect": {
             "error": {
               "code": "idempotency/invalid-key",
-              "status": 400,
-              "kind": "bad-request"
+              "status": null,
+              "kind": "invalid-argument"
             }
           }
         },
         {
           "operation": "assets.create",
           "args": {
-            "name": "accent.png",
+            "name": "invalid-key.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "idempotencyKey": "   "
+          },
+          "expect": {
+            "error": {
+              "code": "idempotency/invalid-key",
+              "status": null,
+              "kind": "invalid-argument"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "invalid-key.png",
             "content": {
               "base64": "aGVsbG8=",
               "type": "image/png"
@@ -9291,8 +9309,62 @@
           "expect": {
             "error": {
               "code": "idempotency/invalid-key",
-              "status": 400,
-              "kind": "bad-request"
+              "status": null,
+              "kind": "invalid-argument"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "invalid-key.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "idempotencyKey": "emoji-🙂"
+          },
+          "expect": {
+            "error": {
+              "code": "idempotency/invalid-key",
+              "status": null,
+              "kind": "invalid-argument"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "invalid-key.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "idempotencyKey": "line\nbreak"
+          },
+          "expect": {
+            "error": {
+              "code": "idempotency/invalid-key",
+              "status": null,
+              "kind": "invalid-argument"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "invalid-key.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "idempotencyKey": "tab\tinside"
+          },
+          "expect": {
+            "error": {
+              "code": "idempotency/invalid-key",
+              "status": null,
+              "kind": "invalid-argument"
             }
           }
         },
@@ -13578,6 +13650,55 @@
             "cdn": {
               "status": 403,
               "code": "signed-url/invalid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a URL signed by the mock's default key is served",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "private.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            },
+            "visibility": "private"
+          },
+          "save": "a",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "cdn.signAssetUrl",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            }
+          },
+          "save": "signed"
+        },
+        {
+          "operation": "mock.fetchCdn",
+          "args": {
+            "url": {
+              "$ref": "signed.url"
+            }
+          },
+          "expect": {
+            "cdn": {
+              "status": 200,
+              "headers": {
+                "Content-Type": "image/png"
+              }
             }
           }
         }

@@ -232,8 +232,8 @@ module CalmLens
   # Your integration's name, version and URL, added to the User-Agent.
   type app_info = { name: String, ?version: String, ?url: String }
   # One request attempt, as ServerClient's `on_request:` hook receives it.
-  type request_event = { operation: String?, method: String, path: String?, attempt: Integer, delay: number?,
-                         status: Integer?, request_id: String?, error_code: String?, duration: Float,
+  type request_event = { operation: String?, method: String, path: String?, attempt: Integer, delay_ms: Integer?,
+                         status: Integer?, request_id: String?, error_code: String?, duration_ms: Float,
                          server_timing: ServerTiming?, client_overhead_ms: Float? }
 
   # A Ruby Logger, or anything with `info` and `debug` taking a block.

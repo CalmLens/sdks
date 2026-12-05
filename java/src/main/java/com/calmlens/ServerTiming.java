@@ -1,5 +1,6 @@
 package com.calmlens;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -13,28 +14,28 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * How long CalmLens itself spent on a request, read from the response's {@code Server-Timing}
- * header: the whole handler ({@link #getTotalMs()}), its named phases, such as {@code db} or {@code
+ * header: the whole handler ({@link #getTotal()}), its named phases, such as {@code db} or {@code
  * moderation}, and whether the request started a new server instance ({@link #isCold()}). The rest
  * of an attempt's duration was spent outside CalmLens: the network, TLS, sending the request body
  * and the caller's own machine.
  */
 public final class ServerTiming {
   private static final Pattern DURATION = Pattern.compile("[0-9]+(\\.[0-9]+)?");
-  private final double totalMs;
-  private final Map<String, Double> phases;
+  private final Duration total;
+  private final Map<String, Duration> phases;
   private final boolean cold;
 
-  private ServerTiming(double totalMs, Map<String, Double> phases, boolean cold) {
-    this.totalMs = totalMs;
+  private ServerTiming(Duration total, Map<String, Duration> phases, boolean cold) {
+    this.total = total;
     this.phases = Collections.unmodifiableMap(phases);
     this.cold = cold;
   }
 
-  /** @return the server's time on the request, in milliseconds: the {@code total} metric */
-  public double getTotalMs() { return totalMs; }
+  /** @return the server's time on the request: the {@code total} metric */
+  public Duration getTotal() { return total; }
 
-  /** @return every other metric with a duration, by name, in milliseconds and in the header's order */
-  public Map<String, Double> getPhases() { return phases; }
+  /** @return every other metric with a duration, by name, in the header's order */
+  public Map<String, Duration> getPhases() { return phases; }
 
   /** @return whether the request was the first a new server instance handled (the {@code cold} metric) */
   public boolean isCold() { return cold; }
@@ -60,10 +61,10 @@ public final class ServerTiming {
    */
   public static @Nullable ServerTiming parse(@Nullable String header) {
     if (header == null) return null;
-    Double total = null;
+    Duration total = null;
     boolean cold = false;
     Set<String> seen = new HashSet<>();
-    Map<String, Double> phases = new LinkedHashMap<>();
+    Map<String, Duration> phases = new LinkedHashMap<>();
     for (String metric : split(header, ',')) {
       List<String> parts = split(metric, ';');
       String name = trim(parts.get(0));
@@ -78,7 +79,7 @@ public final class ServerTiming {
         hasDur = true;
         dur = equals < 0 ? null : trim(parameter.substring(equals + 1));
       }
-      Double duration = dur != null && DURATION.matcher(dur).matches() ? Double.valueOf(dur) : null;
+      Duration duration = dur != null && DURATION.matcher(dur).matches() ? millis(Double.parseDouble(dur)) : null;
       if (name.equals("cold")) cold = true;
       else if (duration == null) continue;
       else if (name.equals("total")) total = duration;
@@ -86,6 +87,19 @@ public final class ServerTiming {
     }
     return total == null ? null : new ServerTiming(total, phases, cold);
   }
+
+  /**
+   * The part of an attempt spent outside CalmLens: {@code duration} less the server's total, never
+   * below zero; null without a timing. Internal: not part of the public API.
+   */
+  static @Nullable Duration clientOverhead(@Nullable Duration duration, @Nullable ServerTiming timing) {
+    if (duration == null || timing == null) return null;
+    Duration overhead = duration.minus(timing.total);
+    return overhead.isNegative() ? Duration.ZERO : overhead;
+  }
+
+  /** A {@code Server-Timing} duration, in fractional milliseconds, to the nanosecond. */
+  private static Duration millis(double milliseconds) { return Duration.ofNanos(Math.round(milliseconds * 1e6)); }
 
   /** Splits on {@code separator} outside double-quoted strings. */
   private static List<String> split(String text, char separator) {
@@ -112,12 +126,12 @@ public final class ServerTiming {
   }
 
   @Override public boolean equals(Object other) {
-    return other instanceof ServerTiming timing && timing.totalMs == totalMs && timing.cold == cold && timing.phases.equals(phases);
+    return other instanceof ServerTiming timing && timing.total.equals(total) && timing.cold == cold && timing.phases.equals(phases);
   }
 
-  @Override public int hashCode() { return java.util.Objects.hash(totalMs, phases, cold); }
+  @Override public int hashCode() { return java.util.Objects.hash(total, phases, cold); }
 
   @Override public String toString() {
-    return "ServerTiming[total=" + totalMs + "ms phases=" + phases + (cold ? " cold" : "") + "]";
+    return "ServerTiming[total=" + total + " phases=" + phases + (cold ? " cold" : "") + "]";
   }
 }

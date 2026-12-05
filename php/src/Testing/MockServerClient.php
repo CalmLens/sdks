@@ -3543,11 +3543,12 @@ final class MockServerClient
 
     /**
      * Whether the client's key may share assets in the folder (`assets:share`), as the URLs it
-     * signs need: always for the default mock key, which has no grant list, else as its grants allow.
+     * signs need: always for a key without grants, such as the default mock key, as a server
+     * integration's key can, else as its grants allow.
      */
     private function canShare(?string $folderId): bool
     {
-        return $this->grants === null || $this->hasGrant($folderId, 'assets:share');
+        return ($this->grants ?? []) === [] || $this->hasGrant($folderId, 'assets:share');
     }
 
     private function hasGrant(?string $folderId, string $action): bool

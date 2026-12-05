@@ -107,7 +107,7 @@ public final class RequestOptions {
      * read. Without one, an upload gets a key the client generates for each call and reuses for
      * that call's automatic retries, and other writes are not retried. Pass your own (1 to 255 printable
      * ASCII characters, such as a UUID stored with your record) to retry safely across processes;
-     * the API refuses other keys with {@link ErrorCodes#IDEMPOTENCY_INVALID_KEY}. Spaces at either
+     * the client refuses other keys before sending, with {@link ErrorCodes#IDEMPOTENCY_INVALID_KEY}. Spaces at either
      * end are trimmed in transit, so {@code " order-17 "} is the same key as {@code "order-17"}.
      *
      * @param value the key, or null for a generated one

@@ -147,13 +147,13 @@ class RequestAttempt:
     path: str
     #: 1 for the first attempt, 2 for the first retry and so on.
     attempt: int
-    #: Seconds the client waits before retrying, or ``None`` when it doesn't retry.
-    delay: float | None
+    #: Milliseconds the client waits before retrying, or ``None`` when it doesn't retry.
+    delay_ms: float | None
     #: The response's HTTP status, or ``None`` when no response arrived.
     status: int | None
     request_id: str | None
-    #: Seconds the attempt took.
-    duration: float
+    #: Milliseconds the attempt took. Every duration the hook receives is in milliseconds.
+    duration_ms: float
     #: The error code the attempt failed with, such as ``sdk/http-error`` or
     #: ``sdk/transport-error``, or ``None`` when it succeeded.
     error_code: str | None = None
@@ -161,7 +161,7 @@ class RequestAttempt:
     #: ``None`` when no response arrived, the header was missing or unreadable, or the client is a mock.
     server_timing: ServerTiming | None = None
     #: Milliseconds of the attempt spent outside CalmLens (network, TLS, sending the body, this
-    #: machine): ``duration`` less ``server_timing.total_ms``, never negative; ``None`` without
+    #: machine): ``duration_ms`` less ``server_timing.total_ms``, never negative; ``None`` without
     #: ``server_timing``.
     client_overhead_ms: float | None = None
 
@@ -670,6 +670,21 @@ def _header_value(name: str, value: object) -> str:
     """Reject header values that http.client would refuse (or that would split headers)."""
     if not isinstance(value, str) or any(c in value for c in "\r\n\0"):
         raise _invalid(f"Header {name} must be a string without line breaks")
+    return value
+
+
+_IDEMPOTENCY_KEY = re.compile(r"[\x20-\x7e]{1,255}")
+
+
+def _idempotency_key(value: object) -> str:
+    """Refuse, before sending, a key the API would refuse: it takes 1 to 255 printable ASCII
+    characters once HTTP has trimmed spaces and tabs at either end. The error has the API's code,
+    ``idempotency/invalid-key``."""
+    if not isinstance(value, str):
+        raise _invalid("An idempotency key must be a string")
+    if not _IDEMPOTENCY_KEY.fullmatch(value.strip(" \t")):
+        raise _invalid("An idempotency key must be 1 to 255 printable ASCII characters, such as a UUID.",
+                       error_codes.IDEMPOTENCY_INVALID_KEY)
     return value
 
 
@@ -1565,18 +1580,19 @@ class CalmLensServerClient:
                    error: CalmLensError | None = None) -> None:
         """Report one attempt to the ``on_attempt`` hook and the logger, without the API key, the
         query, bodies or signed URLs, and give ``error`` the attempt's timing."""
-        duration = time.monotonic() - started
+        duration_ms = (time.monotonic() - started) * 1000
         timing = parse_server_timing((headers or {}).get("server-timing"))
-        overhead = client_overhead_ms(duration * 1000, timing)
+        overhead = client_overhead_ms(duration_ms, timing)
         if error is not None:
             error.server_timing, error.client_overhead_ms = timing, overhead
-        event = RequestAttempt(operation, method, urlsplit(url).path, attempt, delay, status, request_id,
-                               duration, error_code, timing, overhead)
+        event = RequestAttempt(operation, method, urlsplit(url).path, attempt,
+                               None if delay is None else delay * 1000, status, request_id,
+                               duration_ms, error_code, timing, overhead)
         if self.logger.isEnabledFor(logging.DEBUG if delay is not None else logging.INFO):
             outcome = f"HTTP {status}" if status is not None else "no response"
             self.logger.log(logging.DEBUG if delay is not None else logging.INFO,
                             "%s %s %s: %s%s in %.0f ms%s%s", operation or "request", event.method, event.path,
-                            outcome, f" (request {request_id})" if request_id else "", event.duration * 1000,
+                            outcome, f" (request {request_id})" if request_id else "", event.duration_ms,
                             _timing_summary(timing, overhead),
                             f", retrying in {delay:.2f}s (attempt {attempt + 1})" if delay is not None else "")
         if self.on_attempt is not None:
@@ -1593,7 +1609,7 @@ class CalmLensServerClient:
             # its asset back) don't send it.
             idempotency_key = call.get("idempotency_key")
         if idempotency_key is not None:
-            request_headers["Idempotency-Key"] = _header_value("Idempotency-Key", idempotency_key)
+            request_headers["Idempotency-Key"] = _idempotency_key(idempotency_key)
         if "extra_body" in call and isinstance(body, Mapping):
             body = {**body, **call["extra_body"]}
         if body is not None:

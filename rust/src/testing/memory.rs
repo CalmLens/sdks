@@ -3866,8 +3866,10 @@ impl Backend {
         let Some(asset) = found else {
             return not_found();
         };
-        // Like the CDN, the key that signed a grant must be able to share the asset.
+        // Like the CDN, the key that signed a grant must be able to share the asset. The mock's
+        // default key has no grants and may share every asset, as a server integration's key can.
         if grant.is_some()
+            && !self.grants.is_empty()
             && !self.can(
                 text(&asset["folderId"]),
                 &self.options.api_key,

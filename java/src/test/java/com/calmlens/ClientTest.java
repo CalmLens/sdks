@@ -294,15 +294,16 @@ class ClientTest {
     RequestEvent event = events.get(0);
     ServerTiming timing = event.getServerTiming().orElseThrow();
     // Every Server-Timing header counts.
-    assertEquals(0.5, timing.getTotalMs());
-    assertEquals(Map.of("db", 0.25, "moderation", 0.125), timing.getPhases());
+    assertEquals(Duration.ofNanos(500_000), timing.getTotal());
+    assertEquals(Map.of("db", Duration.ofNanos(250_000), "moderation", Duration.ofNanos(125_000)), timing.getPhases());
     assertTrue(timing.isCold());
-    assertEquals(Math.max(0, event.getDuration().toNanos() / 1e6 - 0.5), event.getClientOverheadMs().orElseThrow(), 1e-9);
+    Duration overhead = event.getDuration().minus(timing.getTotal());
+    assertEquals(overhead.isNegative() ? Duration.ZERO : overhead, event.getClientOverhead().orElseThrow());
 
     NotFoundException error = assertThrows(NotFoundException.class, () -> client.assets().retrieve("gone"));
     RequestEvent failed = events.get(1);
     assertEquals(timing, error.getServerTiming().orElseThrow());
-    assertEquals(failed.getClientOverheadMs().orElseThrow(), error.getClientOverheadMs().orElseThrow(), 1e-9);
+    assertEquals(failed.getClientOverhead().orElseThrow(), error.getClientOverhead().orElseThrow());
   }
 
   @Test void attemptsWithoutAResponseHaveNoServerTiming() {
@@ -312,9 +313,9 @@ class ClientTest {
     TimeoutException error = assertThrows(TimeoutException.class, () -> client.assets().retrieve("a"));
     assertEquals(1, events.size());
     assertTrue(events.get(0).getServerTiming().isEmpty());
-    assertTrue(events.get(0).getClientOverheadMs().isEmpty());
+    assertTrue(events.get(0).getClientOverhead().isEmpty());
     assertTrue(error.getServerTiming().isEmpty());
-    assertTrue(error.getClientOverheadMs().isEmpty());
+    assertTrue(error.getClientOverhead().isEmpty());
   }
 
   @Test void theMocksAttemptsHaveNoServerTiming() {
@@ -325,7 +326,7 @@ class ClientTest {
     assertEquals(List.of("assets.create", "assets.retrieve"), events.stream().map(event -> event.getOperation().orElseThrow()).distinct().toList());
     events.forEach(event -> {
       assertTrue(event.getServerTiming().isEmpty(), event.toString());
-      assertTrue(event.getClientOverheadMs().isEmpty(), event.toString());
+      assertTrue(event.getClientOverhead().isEmpty(), event.toString());
     });
   }
 
@@ -376,7 +377,8 @@ class ClientTest {
     }
     assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(CalmLensException.class,
         () -> client.cdn().serve(CdnRequestParams.builder().setAssetId("x").setInit(HttpOptions.builder().setHeaders(Map.of("Host", "evil")).build()).build())).getCode());
-    assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(CalmLensException.class,
+    // An idempotency key the API would refuse gets the API's code before anything is sent.
+    assertEquals(ErrorCodes.IDEMPOTENCY_INVALID_KEY, assertThrows(CalmLensException.class,
         () -> client.assets().create(AssetCreateParams.builder().setName("hi").setContent(Content.text("hi")).build(),
             RequestOptions.builder().setIdempotencyKey("bad\nkey").build())).getCode());
     assertEquals(ErrorCodes.SDK_INVALID_CONFIG, assertThrows(ConfigurationException.class,

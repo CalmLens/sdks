@@ -304,6 +304,20 @@ export const calmLensError = (
 export const invalidArgument = (message: string, details?: CalmLensErrorDetails) =>
   new CalmLensError(SDK_ERROR_CODES.INVALID_ARGUMENT, { message, details });
 
+/**
+ * Refuses, before anything is sent, an `Idempotency-Key` the API would refuse: it takes 1 to 255
+ * printable ASCII characters once HTTP has trimmed spaces and tabs at either end. The error has the
+ * API's code, `idempotency/invalid-key`.
+ */
+export const assertValidIdempotencyKey = (key: string) => {
+  const trimmed = key.replace(/^[ \t]+|[ \t]+$/g, "");
+  if (!/^[\x20-\x7e]{1,255}$/.test(trimmed)) {
+    throw new CalmLensError(API_ERROR_CODES.IDEMPOTENCY_INVALID_KEY, {
+      message: "An idempotency key must be 1 to 255 printable ASCII characters, such as a UUID.",
+    });
+  }
+};
+
 export const invalidConfig = (message: string) =>
   new CalmLensError(SDK_ERROR_CODES.INVALID_CONFIG, { message });
 
