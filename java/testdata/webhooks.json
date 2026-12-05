@@ -20,8 +20,8 @@
     {
       "secret": "whsec_test",
       "timestamp": "1760000000",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":2},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1760000000000}",
-      "signature": "v1=50aeada24ce62eb17bb5a43b98db001a90ada8de44dd794a9a8e220d3e379079"
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"externalId\":null,\"sequence\":2},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1760000000000}",
+      "signature": "v1=41005f97fe7d9a478d7fcd76ec7b0bd402259ae9da8230332cd7ec2cce2e1e59"
     }
   ],
   "verification": [
@@ -38,8 +38,8 @@
       "name": "payload",
       "secret": "whsec_test",
       "timestamp": "1760000000",
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":2},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1760000000000}",
-      "signature": "v1=50aeada24ce62eb17bb5a43b98db001a90ada8de44dd794a9a8e220d3e379079",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"externalId\":null,\"sequence\":2},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1760000000000}",
+      "signature": "v1=41005f97fe7d9a478d7fcd76ec7b0bd402259ae9da8230332cd7ec2cce2e1e59",
       "now": 1760000000,
       "valid": true
     },
@@ -323,6 +323,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset-1",
+          "externalId": null,
           "sequence": 2
         },
         "actor": {
@@ -353,6 +354,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset-1",
+          "externalId": null,
           "sequence": 2
         },
         "facts": [
@@ -405,6 +407,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "externalId": null,
           "sequence": 1
         },
         "facts": [
@@ -437,6 +440,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "externalId": null,
           "sequence": 1
         },
         "facts": [
@@ -467,6 +471,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "externalId": null,
           "sequence": 3
         },
         "facts": [
@@ -513,6 +518,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "externalId": null,
           "sequence": 3
         },
         "facts": [
@@ -553,6 +559,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "externalId": null,
           "sequence": 4
         },
         "facts": [
@@ -577,6 +584,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "externalId": null,
           "sequence": 4
         },
         "facts": [
@@ -1019,10 +1027,10 @@
   "parsed": [
     {
       "name": "completed review confirmation",
-      "body": "{\"id\":\"evt_review\",\"type\":\"asset.review-completed\",\"createdAt\":1700000000000,\"projectId\":\"project-1\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":7},\"actor\":{\"type\":\"user\",\"id\":\"reviewer-1\"},\"severity\":\"low\",\"facts\":[{\"key\":\"review-id\",\"value\":\"rev_8Xm3Rk2Lq7Vt9Wb4Np6C\"},{\"key\":\"decision\",\"value\":\"allowed\"},{\"key\":\"applied-to-asset\",\"value\":false},{\"key\":\"note\",\"value\":null}]}",
+      "body": "{\"id\":\"evt_review\",\"type\":\"asset.review-completed\",\"createdAt\":1700000000000,\"projectId\":\"project-1\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"externalId\":\"post-42\",\"sequence\":7},\"actor\":{\"type\":\"user\",\"id\":\"reviewer-1\"},\"severity\":\"low\",\"facts\":[{\"key\":\"review-id\",\"value\":\"rev_8Xm3Rk2Lq7Vt9Wb4Np6C\"},{\"key\":\"decision\",\"value\":\"allowed\"},{\"key\":\"applied-to-asset\",\"value\":false},{\"key\":\"note\",\"value\":null}]}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=1e6246773505b64b54afd6a6c5d06d4a9583bbc97a89ccd6b8fd0c3b0613a7db",
+      "signature": "v1=fece0d3b121c2e02a0ec74a3773f2a3074e52a4b546821275f86266273ae1701",
       "now": 1700000000,
       "expected": {
         "id": "evt_review",
@@ -1032,6 +1040,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset-1",
+          "externalId": "post-42",
           "sequence": 7
         },
         "actor": {
@@ -2970,6 +2979,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset-1",
+          "externalId": "post-42",
           "sequence": 7
         },
         "actor": {
@@ -3000,6 +3010,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset-1",
+          "externalId": "post-42",
           "sequence": 7
         },
         "facts": [
@@ -3012,7 +3023,7 @@
         ],
         "createdAt": 1700000000000
       },
-      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"sequence\":7},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-1\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"Asset blocked\",\"description\":\"héllo 🌍\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset-1\",\"externalId\":\"post-42\",\"sequence\":7},\"facts\":[{\"key\":\"flagged-categories\",\"value\":[\"harassment\"]}],\"createdAt\":1700000000000}",
       "secret": "key",
       "deliveryId": "delivery-1",
       "timestampSeconds": 1700000000,
@@ -3020,7 +3031,7 @@
         "content-type": "application/json",
         "x-calmlens-delivery": "delivery-1",
         "x-calmlens-timestamp": "1700000000",
-        "x-calmlens-signature": "v1=6c91b6cb004f732fb05598508f21f82b51f7f6052bb2c7e30331810254ba0dcd"
+        "x-calmlens-signature": "v1=ecb45fd5c58960745980883d82184a2741c15054c5018395e3991f9249111bef"
       },
       "isTest": false
     },
@@ -3120,6 +3131,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "externalId": null,
           "sequence": 1
         },
         "facts": [
@@ -3158,6 +3170,7 @@
         "resource": {
           "kind": "asset",
           "id": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "externalId": null,
           "sequence": 1
         },
         "facts": [
@@ -3182,7 +3195,7 @@
         ],
         "createdAt": 1700000000000
       },
-      "body": "{\"id\":\"event-test-send\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"beach.jpg blocked\",\"description\":\"No longer delivered. Its content is kept. Possible violations: sexual.\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"sequence\":1},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"event-test-send\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.blocked\",\"severity\":\"high\",\"title\":\"beach.jpg blocked\",\"description\":\"No longer delivered. Its content is kept. Possible violations: sexual.\",\"resource\":{\"kind\":\"asset\",\"id\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\",\"externalId\":null,\"sequence\":1},\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"flagged-categories\",\"value\":[\"sexual\"]},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "deliveryId": "delivery-test",
       "timestampSeconds": 1700000000,
@@ -3190,7 +3203,7 @@
         "content-type": "application/json",
         "x-calmlens-delivery": "delivery-test",
         "x-calmlens-timestamp": "1700000000",
-        "x-calmlens-signature": "v1=43a2927941a3d654c73677d17522ed0d0fe840999c36212873fc0e3a2ab4db32"
+        "x-calmlens-signature": "v1=51675895b1033737f6d59e028ab76fb728d6b588ff2be0b3b626f44b9dbffdb9"
       },
       "isTest": true
     }

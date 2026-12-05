@@ -1762,7 +1762,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if asset_id:
                 sequence = self._asset_event_sequences.get(asset_id, 0) + 1
                 self._asset_event_sequences[asset_id] = sequence
-                resource = {"kind": "asset", "id": asset_id, "sequence": sequence}
+                asset = self.database_storage.assets.get(asset_id)
+                resource = {
+                    "kind": "asset",
+                    "id": asset_id,
+                    "externalId": asset.get("externalId") if asset else None,
+                    "sequence": sequence,
+                }
             event: dict[str, Any] = {"id": self.create_id("evt"), "projectId": self.project_id,
                             "actor": copy.deepcopy(_MOCK_API_KEY_ACTOR if actor is None else actor),
                             "type": type,

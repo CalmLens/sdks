@@ -18,6 +18,7 @@ declare const EVENT_RESOURCE_SCHEMA: zod.ZodObject<{
     member: "member";
   }>;
   id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
+  externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
   sequence: zod.ZodNumber;
 }, zod.core.$strict>;
 type EventResource = zod.infer<typeof EVENT_RESOURCE_SCHEMA>;
@@ -78,6 +79,7 @@ declare const EVENT_SCHEMA: zod.ZodObject<{
   title: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
   description: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
   resourceId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
+  resourceExternalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
   resourceSequence: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
   facts: zod.ZodArray<zod.ZodObject<{
     key: zod.ZodString;
@@ -152,6 +154,7 @@ declare const PUBLIC_EVENT_SCHEMA: zod.ZodObject<{
       member: "member";
     }>;
     id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
+    externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
     sequence: zod.ZodNumber;
   }, zod.core.$strict>>;
   facts: zod.ZodArray<zod.ZodObject<{

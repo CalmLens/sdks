@@ -104589,6 +104589,7 @@
           "resource": {
             "kind": "asset",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -104639,6 +104640,7 @@
           "resource": {
             "kind": "member",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -104689,6 +104691,7 @@
           "resource": {
             "kind": "api-key",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -104739,6 +104742,7 @@
           "resource": {
             "kind": "asset",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -104789,6 +104793,7 @@
           "resource": {
             "kind": "member",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -104839,6 +104844,7 @@
           "resource": {
             "kind": "api-key",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -104889,6 +104895,7 @@
           "resource": {
             "kind": "asset",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -104939,6 +104946,7 @@
           "resource": {
             "kind": "member",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -104989,6 +104997,7 @@
           "resource": {
             "kind": "api-key",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105039,6 +105048,7 @@
           "resource": {
             "kind": "asset",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105089,6 +105099,7 @@
           "resource": {
             "kind": "member",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105139,6 +105150,7 @@
           "resource": {
             "kind": "api-key",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105189,6 +105201,7 @@
           "resource": {
             "kind": "asset",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105239,6 +105252,7 @@
           "resource": {
             "kind": "member",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105289,6 +105303,7 @@
           "resource": {
             "kind": "api-key",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105339,6 +105354,7 @@
           "resource": {
             "kind": "asset",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105389,6 +105405,7 @@
           "resource": {
             "kind": "member",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105439,6 +105456,7 @@
           "resource": {
             "kind": "api-key",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105489,6 +105507,7 @@
           "resource": {
             "kind": "asset",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105539,6 +105558,7 @@
           "resource": {
             "kind": "member",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105589,6 +105609,7 @@
           "resource": {
             "kind": "api-key",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105639,6 +105660,7 @@
           "resource": {
             "kind": "asset",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105689,6 +105711,7 @@
           "resource": {
             "kind": "member",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105739,6 +105762,7 @@
           "resource": {
             "kind": "api-key",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105789,6 +105813,7 @@
           "resource": {
             "kind": "asset",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105839,6 +105864,7 @@
           "resource": {
             "kind": "member",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105889,6 +105915,7 @@
           "resource": {
             "kind": "api-key",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105939,6 +105966,7 @@
           "resource": {
             "kind": "asset",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -105989,6 +106017,7 @@
           "resource": {
             "kind": "member",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -106039,6 +106068,7 @@
           "resource": {
             "kind": "api-key",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [
@@ -106089,6 +106119,7 @@
           "resource": {
             "kind": "asset",
             "id": "example",
+            "externalId": "example",
             "sequence": 1
           },
           "facts": [

@@ -1831,6 +1831,9 @@ final class MockApi {
     JsonObject resource = new JsonObject();
     resource.addProperty("kind", "asset");
     resource.addProperty("id", assetId);
+    JsonObject asset = storage.assets.get(assetId);
+    JsonElement ext = asset == null ? null : asset.get("externalId");
+    resource.add("externalId", ext != null && ext.isJsonPrimitive() ? ext : JsonNull.INSTANCE);
     resource.addProperty("sequence", nextAssetSequence(assetId));
     return resource;
   }

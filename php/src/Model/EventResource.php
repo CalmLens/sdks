@@ -13,6 +13,7 @@ use CalmLens\CalmLensObject;
  *
  * @property-read self::KIND_*|string $kind
  * @property-read string $id
+ * @property-read string|null $externalId
  * @property-read int $sequence
  */
 final class EventResource extends CalmLensObject

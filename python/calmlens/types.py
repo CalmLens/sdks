@@ -1468,6 +1468,7 @@ class EventResource(CalmLensObject):
     """The resource an event is about and the event's place in that resource's sequence."""
     kind: EventResourceKind
     id: str
+    external_id: Optional[str]
     #: Increases with each event about the same resource. Deliveries can arrive out of order: see
     #: :func:`~calmlens.webhooks.is_newer_event`.
     sequence: int

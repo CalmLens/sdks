@@ -17,7 +17,7 @@ const event: TypedEvent = {
   severity: "high",
   title: "Asset blocked",
   description: "Blocked by your policy",
-  resource: { kind: "asset", id: "asset_8fK2mQx7Lp4NvB3tRz9Y", sequence: 2 },
+  resource: { kind: "asset", id: "asset_8fK2mQx7Lp4NvB3tRz9Y", externalId: null, sequence: 2 },
   actor: { type: "automated", id: null },
   facts: [
     { key: "asset-name", value: "photo.jpg" },
@@ -30,7 +30,12 @@ describe("webhook payload and headers", () => {
   it("match shared/WebhookPayload, which the server uses", async () => {
     // The server builds the payload from the stored event, which keeps the resource flat.
     const stored = ({ resource, ...rest }: TypedEvent) =>
-      ({ ...rest, resourceId: resource?.id, resourceSequence: resource?.sequence }) as Event;
+      ({
+        ...rest,
+        resourceId: resource?.id,
+        resourceExternalId: resource?.externalId,
+        resourceSequence: resource?.sequence,
+      }) as Event;
     expect(builders.toWebhookEventPayload(event)).toEqual(
       shared.toWebhookEventPayload(stored(event)),
     );

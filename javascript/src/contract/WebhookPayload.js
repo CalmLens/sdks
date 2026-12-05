@@ -1,11 +1,10 @@
 import { c as createMetaType, l as metaStore, n as idField, o as primaryIdField, s as updatedAt, t as EXAMPLE_IDS } from "./Ids-BBz_iuDy.js";
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
-import "./Media-B2PMcUf7.js";
-import "./SharedConstants-CxzZSxDw.js";
+import "./SharedConstants-DOMUKN1t.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
-import { o as msg, r as MODERATION_QUALIFIERS } from "./TestRegionalActions-C4peqpip.js";
-import { n as JURISDICTION_SCHEMA } from "./Jurisdiction-uODFGQGo.js";
+import { o as msg, r as MODERATION_QUALIFIERS } from "./TestRegionalActions-BFXnayVc.js";
+import { n as JURISDICTION_SCHEMA } from "./Jurisdiction-Vo0P7dP1.js";
 import "./ModerationContextLimits-Dk5YDtLQ.js";
 import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-Dwk78TtG.js";
 import * as zod from "zod";
@@ -1689,6 +1688,7 @@ const buildEventFields = () => ({
 	title: saneStringField().describe("Short human-readable summary"),
 	description: saneStringField({ type: "large" }).nullish().describe("Longer human-readable explanation"),
 	resourceId: saneStringField().nullish(),
+	resourceExternalId: saneStringField().nullish(),
 	resourceSequence: zod.number().int().positive().nullish(),
 	facts: EVENT_FACTS_SCHEMA.describe("Registered event facts. See [Event facts](/docs/api/events#event-facts)."),
 	notify: zod.boolean().nullish().describe("Whether the event triggers in-app notifications"),
@@ -1708,11 +1708,13 @@ const UNPUBLISHED_EVENT_FIELD_KEYS = [
 	"updatedAt",
 	"readAt",
 	"resourceId",
+	"resourceExternalId",
 	"resourceSequence"
 ];
 const EVENT_RESOURCE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.strictObject({
 	kind: EVENT_RESOURCE_KIND_SCHEMA.describe("What the event is about: `asset`, `member` (a membership of the project) or `api-key`"),
 	id: saneStringField().describe("ID of the asset, membership or API key. A member who leaves and joins again has a new membership, with a new ID."),
+	externalId: saneStringField().nullish().describe("For an asset: the asset's `externalId` when the event was recorded, or `null` when it had none. Omitted for other resource kinds."),
 	sequence: zod.number().int().positive().describe("The event's place among the events about this resource: it increases with each later event about the same resource. Deliveries can arrive out of order, so store the highest `sequence` you have processed for each resource and ignore an event with a lower one. A retrieved asset's `sequence` is its latest event's.")
 }).meta(metaStore([docPropertyInfo({
 	description: "The resource an event is about, and the event's place in its sequence",
@@ -1732,11 +1734,17 @@ const getPublicEventFields = () => publicEventFields ??= buildPublicEventFields(
 /** The resource a stored event is about, as the API sends it (`resource`). */
 const getEventResource = (event) => {
 	const kind = getEventResourceKind(event.type);
-	return kind && event.resourceId && event.resourceSequence ? {
+	if (!kind || !event.resourceId || !event.resourceSequence) return null;
+	return kind === "asset" ? {
+		kind,
+		id: event.resourceId,
+		externalId: event.resourceExternalId ?? null,
+		sequence: event.resourceSequence
+	} : {
 		kind,
 		id: event.resourceId,
 		sequence: event.resourceSequence
-	} : null;
+	};
 };
 /** An event as `GET /events` lists it and webhooks deliver it. */
 const PUBLIC_EVENT_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.strictObject(getPublicEventFields()).meta(metaStore([docPropertyInfo({
@@ -1755,6 +1763,7 @@ const PUBLIC_EVENT_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.strictObject(ge
 		resource: {
 			kind: "asset",
 			id: EXAMPLE_IDS.asset,
+			externalId: null,
 			sequence: 1
 		},
 		facts: [
@@ -1809,6 +1818,7 @@ const TYPED_EVENT_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.discriminatedUni
 		resource: {
 			kind: "asset",
 			id: EXAMPLE_IDS.asset,
+			externalId: null,
 			sequence: 1
 		},
 		facts: [

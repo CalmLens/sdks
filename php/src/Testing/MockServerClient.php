@@ -628,7 +628,8 @@ final class MockServerClient
      * Adds an event to the feed returned by `events.list`. Omitted `id`, `projectId`, `severity`,
      * `title`, `description`, `actor` (the mock API key, `API_KEY_ACTOR`), `facts` and `createdAt`
      * are filled in. With `assetId` the event is about that asset: its `resource` is
-     * `['kind' => 'asset', 'id' => $assetId, 'sequence' => ...]`, numbered like the API's with the
+     * `['kind' => 'asset', 'id' => $assetId, 'externalId' => ..., 'sequence' => ...]` (the asset's
+     * external ID now, or null), numbered like the API's with the
      * asset's next number from 1, and the asset's `sequence` becomes that number. Without one its
      * `resource` is null. Any `resource` given is ignored. Like the API's events, it carries no
      * copy of its asset: read that with `events->retrieveAsset`. Pass the result to
@@ -642,7 +643,8 @@ final class MockServerClient
         $resource = null;
         if (is_string($assetId) && $assetId !== '') {
             $sequence = $this->assetEventSequences[$assetId] = ($this->assetEventSequences[$assetId] ?? 0) + 1;
-            $resource = ['kind' => 'asset', 'id' => $assetId, 'sequence' => $sequence];
+            // Like the API, the asset's external ID when the event was recorded.
+            $resource = ['kind' => 'asset', 'id' => $assetId, 'externalId' => $this->assets[$assetId]['externalId'] ?? null, 'sequence' => $sequence];
         }
         unset($event['assetId'], $event['resource']);
         $event += ['id' => ($this->createId)('evt'), 'projectId' => $this->projectId, 'severity' => 'low',

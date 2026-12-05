@@ -1,2 +1,2 @@
-import { a as MAX_OTHER_DOCUMENT_UPLOAD_BYTES, c as getRejectedUploadMimeTypeError, i as MAX_NON_IMAGE_UPLOAD_BYTES, l as normalizeUploadMimeType, n as MAX_DIRECT_IMAGE_UPLOAD_BYTES, o as MAX_PDF_UPLOAD_BYTES, r as MAX_IMAGE_UPLOAD_BYTES, s as MIN_MULTIPART_UPLOAD_PART_BYTES, t as DOMAIN } from "./SharedConstants-DDgs09C3.js";
-export { DOMAIN, MAX_DIRECT_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_BYTES, MAX_NON_IMAGE_UPLOAD_BYTES, MAX_OTHER_DOCUMENT_UPLOAD_BYTES, MAX_PDF_UPLOAD_BYTES, MIN_MULTIPART_UPLOAD_PART_BYTES, getRejectedUploadMimeTypeError, normalizeUploadMimeType };
+import { a as normalizeUploadMimeType, i as getRejectedUploadMimeTypeError, n as MAX_IMAGE_UPLOAD_BYTES, r as MIN_MULTIPART_UPLOAD_PART_BYTES, t as DOMAIN } from "./SharedConstants-nmG_MDER.js";
+export { DOMAIN, MAX_IMAGE_UPLOAD_BYTES, MIN_MULTIPART_UPLOAD_PART_BYTES, getRejectedUploadMimeTypeError, normalizeUploadMimeType };

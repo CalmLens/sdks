@@ -901,7 +901,7 @@ final class MockServerClientTest extends TestCase
         $event = $mock->enqueueEvent(['type' => 'asset.blocked', 'assetId' => $asset['id']]);
         self::assertArrayNotHasKey('asset', $event->toArray());
         self::assertInstanceOf(EventResource::class, $event->resource);
-        self::assertSame(['kind' => 'asset', 'id' => $asset['id'], 'sequence' => 2], $event['resource']->toArray());
+        self::assertSame(['kind' => 'asset', 'id' => $asset['id'], 'externalId' => 'post-1', 'sequence' => 2], $event['resource']->toArray());
         self::assertArrayNotHasKey('assetId', $event->toArray());
         $listed = $mock->client()->events->list(['cursor' => $start['nextCursor']])['items'];
         self::assertSame([[$asset['id'], 1, false], [$asset['id'], 2, false]],
@@ -911,7 +911,7 @@ final class MockServerClientTest extends TestCase
             $mock->client()->events->list(['cursor' => $filtered['nextCursor'], ...$filter])['items']));
         $delivery = json_decode((string) $mock->webhookRequest($event, 'https://example.com/hook', 'secret')->getBody(), true);
         self::assertArrayNotHasKey('asset', $delivery);
-        self::assertSame(['kind' => 'asset', 'id' => $asset['id'], 'sequence' => 2], $delivery['resource']);
+        self::assertSame(['kind' => 'asset', 'id' => $asset['id'], 'externalId' => 'post-1', 'sequence' => 2], $delivery['resource']);
         self::assertNull($mock->enqueueEvent(['type' => 'api-key.created'])->resource);
     }
 

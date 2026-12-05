@@ -1799,6 +1799,8 @@ type EventResource struct {
 	Kind EventResourceKind `json:"kind"`
 	// ID is the asset's ID, the membership's ID (mem_…) or the API key's ID.
 	ID string `json:"id"`
+	// ExternalID is the asset's externalId when the event was recorded, if any; nil for other kinds.
+	ExternalID *string `json:"externalId,omitempty"`
 	// Sequence increases with each event about the resource, starting at 1. An asset's Sequence
 	// is the Sequence of its latest event.
 	Sequence int64 `json:"sequence"`

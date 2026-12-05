@@ -1863,6 +1863,7 @@
           "operation": "assets.classify",
           "args": {
             "name": "blocked.png",
+            "externalId": "post-blocked",
             "content": {
               "base64": "aGVsbG8=",
               "type": "image/png"
@@ -2062,6 +2063,7 @@
               "items.0.resource.id": {
                 "$ref": "blocked.id"
               },
+              "items.0.resource.externalId": "post-blocked",
               "items.0.actor.type": "user",
               "hasMore": false
             }
@@ -15409,6 +15411,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "metadataFields.delete"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "events.retrieveAsset"
           }
         },
         {

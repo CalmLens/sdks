@@ -267,9 +267,15 @@ module CalmLens
                    'createdAt' => time }.merge(event.except('assetId', 'resource'))
         record['title'] ||= record['type']
         # Like the API: each event about an asset takes the asset's next number; others have none.
-        record['resource'] = asset_id ? { 'kind' => 'asset', 'id' => asset_id, 'sequence' => (@asset_event_sequences[asset_id] += 1) } : nil
-        # The asset's `sequence` follows, so every copy of it returned from now on has it.
         stored = asset_id && @state.assets[asset_id]
+        record['resource'] = if asset_id
+          {
+            'kind' => 'asset',
+            'id' => asset_id,
+            'externalId' => stored ? stored['externalId'] : nil,
+            'sequence' => (@asset_event_sequences[asset_id] += 1)
+          }
+        end
         stored['sequence'] = record['resource']['sequence'] if stored
         @state.events << record
         record

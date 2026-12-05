@@ -1096,13 +1096,14 @@ var (
 	automatedActor    = calmlens.Actor{Type: calmlens.ActorAutomated}
 )
 
-// addEvent records an event about asset, caused by actor, in the feed.
+// addEvent records an event about asset, caused by actor, in the feed. Its resource names the
+// asset's external ID as it is when the event is recorded, or null, as the API's does.
 func (m *MockServerClient) addEvent(eventType, severity string, a calmlens.JSON, actor calmlens.Actor, facts []any) {
 	now := m.options.Now()
 	m.events = append(m.events, calmlens.JSON{
 		"id": m.options.CreateID("evt"), "projectId": m.options.ProjectID, "actor": calmlens.JSON{"type": actor.Type, "id": actor.ID},
 		"type": eventType, "severity": severity, "title": eventType,
-		"description": nil, "resource": calmlens.JSON{"kind": string(calmlens.EventResourceKindAsset), "id": a["id"], "sequence": m.nextSequence(text(a["id"]))},
+		"description": nil, "resource": calmlens.JSON{"kind": string(calmlens.EventResourceKindAsset), "id": a["id"], "externalId": a["externalId"], "sequence": m.nextSequence(text(a["id"]))},
 		"facts": facts, "createdAt": now,
 	})
 }

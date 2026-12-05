@@ -1,4 +1,4 @@
-import { i as Actor, r as TypedEvent, t as Event } from "./Event-Cyb0izRC.js";
+import { i as Actor, r as TypedEvent, t as Event } from "./Event-DrxDuO0H.js";
 import { a as EventResourceKind, i as EventFacts } from "./EventCatalog-DvfGya0r.js";
 import * as zod from "zod";
 export declare const WEBHOOK_DELIVERY_HEADER = "x-calmlens-delivery";
@@ -32,6 +32,7 @@ export declare const WEBHOOK_EVENT_PAYLOAD_SCHEMA: zod.ZodDiscriminatedUnion<[zo
       member: "member";
     }>;
     id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
+    externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
     sequence: zod.ZodNumber;
   }, zod.core.$strict>>;
   createdAt: zod.ZodNumber;
@@ -62,6 +63,7 @@ export declare const WEBHOOK_EVENT_PAYLOAD_SCHEMA: zod.ZodDiscriminatedUnion<[zo
       member: "member";
     }>;
     id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
+    externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
     sequence: zod.ZodNumber;
   }, zod.core.$strict>>;
   createdAt: zod.ZodNumber;
@@ -95,6 +97,7 @@ declare const RECEIVED_WEBHOOK_EVENT_PAYLOAD_SCHEMA: zod.ZodObject<{
   resource: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
     kind: zod.ZodString;
     id: zod.ZodString;
+    externalId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     sequence: zod.ZodNumber;
   }, zod.core.$loose>>>;
   facts: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
@@ -126,6 +129,7 @@ interface ReceivedWebhookEventPayload {
   resource?: {
     kind: EventResourceKind | (string & {});
     id: string;
+    externalId?: string | null;
     sequence: number;
   } | null;
   facts?: ReceivedFact;

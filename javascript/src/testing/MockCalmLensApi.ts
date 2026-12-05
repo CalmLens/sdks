@@ -1266,11 +1266,15 @@ export class MockCalmLensApi {
    * the stored event.
    */
   async enqueueEvent(input: MockEventInput): Promise<TypedEvent> {
-    return this.pushEvent(input);
+    const asset = input.assetId ? await this.databaseStorage.getAsset(input.assetId) : undefined;
+    return this.pushEvent(input, asset?.externalId ?? null);
   }
 
   /** Adds an event to the feed, filling the fields the API always sets. */
-  private pushEvent({ assetId, ...input }: MockEventInput): TypedEvent {
+  private pushEvent(
+    { assetId, ...input }: MockEventInput,
+    externalId: string | null = null,
+  ): TypedEvent {
     const now = this.now();
     // Like the API: each event about an asset takes the asset's next number; others have none.
     const sequence = assetId ? (this.assetEventSequences.get(assetId) ?? 0) + 1 : null;
@@ -1286,7 +1290,8 @@ export class MockCalmLensApi {
       facts: [],
       createdAt: now,
       ...input,
-      resource: assetId && sequence !== null ? { kind: "asset", id: assetId, sequence } : null,
+      resource:
+        assetId && sequence !== null ? { kind: "asset", id: assetId, externalId, sequence } : null,
     } as TypedEvent;
     this.eventFeed.push(event);
     return event;
@@ -1556,7 +1561,7 @@ export class MockCalmLensApi {
           : []),
         { key: "note", value: review.note },
       ],
-    } as MockEventInput);
+    } as MockEventInput, asset.externalId ?? null);
   }
 
   /**
@@ -1640,7 +1645,7 @@ export class MockCalmLensApi {
           : []),
         { key: "note", value: review?.note ?? null },
       ],
-    } as MockEventInput);
+    } as MockEventInput, stored.externalId ?? null);
     return stored;
   }
 
@@ -2670,7 +2675,7 @@ export class MockCalmLensApi {
         { key: "review-reason", value: "reported" },
         { key: "uncertain-categories", value: moderation.pendingReview?.uncertainCategories ?? [] },
       ],
-    } as MockEventInput);
+    } as MockEventInput, asset.externalId ?? null);
   }
 
   /**
@@ -2698,7 +2703,7 @@ export class MockCalmLensApi {
         { key: "note", value: entry.note },
         { key: "reporter-id", value: entry.reporterId },
       ],
-    } as MockEventInput);
+    } as MockEventInput, asset.externalId ?? null);
   }
 
   private async listAssets(query: URLSearchParams) {
@@ -3742,7 +3747,7 @@ export class MockCalmLensApi {
         assetNameFact(asset),
         { key: "file-format", value: asset.content.format ?? null },
       ],
-    } as MockEventInput);
+    } as MockEventInput, asset.externalId ?? null);
   }
 
   /**
@@ -3767,7 +3772,7 @@ export class MockCalmLensApi {
             value: asset.classification.failureReason ?? "processing-error",
           },
         ],
-      } as MockEventInput);
+      } as MockEventInput, asset.externalId ?? null);
       return;
     }
     const flaggedCategories = decision.report()?.flaggedCategories ?? [];
@@ -3791,7 +3796,7 @@ export class MockCalmLensApi {
         { key: "asset-type", value: asset.type },
         assetNameFact(asset),
       ],
-    } as MockEventInput);
+    } as MockEventInput, asset.externalId ?? null);
     this.pushEvent({
       ...event,
       type: `asset.${status}`,
@@ -3802,7 +3807,7 @@ export class MockCalmLensApi {
         { key: "asset-type", value: asset.type },
         assetNameFact(asset),
       ],
-    } as MockEventInput);
+    } as MockEventInput, asset.externalId ?? null);
     // Like AssetDecisionEvents.ts: the closest match, after the decision.
     const match = asset.classification.moderation.raw?.hashMatches?.[0];
     if (match)
@@ -3822,7 +3827,7 @@ export class MockCalmLensApi {
           { key: "asset-type", value: asset.type },
           assetNameFact(asset),
         ],
-      } as MockEventInput);
+      } as MockEventInput, asset.externalId ?? null);
   }
 
   /**
@@ -3909,7 +3914,7 @@ export class MockCalmLensApi {
         { key: "asset-type", value: asset.type },
         ...(batchId ? [{ key: "batch-id", value: batchId }] : []),
       ],
-    } as MockEventInput);
+    } as MockEventInput, asset.externalId ?? null);
   }
 
   // ---- Upload presets (app clients) --------------------------------------------------------

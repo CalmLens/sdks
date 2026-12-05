@@ -957,7 +957,12 @@ type T_shared_51 = {
   createdAt: number;
   updatedAt?: number;
 };
-type T_shared_52 = { kind: "asset" | "member" | "api-key"; id: string; sequence: number };
+type T_shared_52 = {
+  kind: "asset" | "member" | "api-key";
+  id: string;
+  externalId?: string | null;
+  sequence: number;
+};
 type T_shared_53 = {
   key: "asset-type";
   value:

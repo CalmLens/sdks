@@ -1984,7 +1984,12 @@ impl Backend {
         let event = json!({
             "id": self.create_id("evt"), "projectId": self.options.project_id, "type": event_type,
             "severity": severity, "title": event_type, "description": null,
-            "resource": { "kind": "asset", "id": asset["id"], "sequence": sequence },
+            "resource": {
+                "kind": "asset",
+                "id": asset["id"],
+                "externalId": asset.get("externalId").cloned().unwrap_or(Value::Null),
+                "sequence": sequence,
+            },
             "actor": actor, "facts": facts, "createdAt": now,
         });
         self.storage.events.push(event);

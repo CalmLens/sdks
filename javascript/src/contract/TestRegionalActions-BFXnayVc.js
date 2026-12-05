@@ -1,5 +1,5 @@
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
-import { n as JURISDICTION_SCHEMA } from "./Jurisdiction-uODFGQGo.js";
+import { n as JURISDICTION_SCHEMA } from "./Jurisdiction-Vo0P7dP1.js";
 import * as z from "zod";
 // packages/shared/src/Messages.ts
 /**
