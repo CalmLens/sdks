@@ -39,6 +39,8 @@ from ._asset_filters import ASSET_FILTER_FIELDS
 from ._jurisdictions import EU_COUNTRIES, JURISDICTIONS
 from ._mock_classification import CATEGORIES, QUALIFIERS
 from ._mock_url_asset_types import MOCK_URL_EXTENSION_TYPES
+from ._upload_mime_types import UPLOAD_MIME_DOCUMENTS
+from ._mock_validation_messages import MOCK_VALIDATION_MESSAGE_INDEX, MOCK_VALIDATION_MESSAGES
 from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_TIMEOUT, DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_PART_SIZE_BYTES,
                      DEFAULT_TIMEOUT, MAX_SIGNED_URL_EXPIRES_IN, USER_AGENT,
                      CalmLensServerClient, CDNResponse, _CDN_RESOURCE_PATHS,
@@ -464,14 +466,22 @@ class _Answer:
 
 
 class _Failure(Exception):
-    """An API error the fake answers with."""
+    """An API error the fake answers with. A validation refusal made by ``_invalid_field`` keeps its
+    ``issue`` (code, path, value sent and unknown key) until the operation answering it is known,
+    when ``for_operation`` words it as the API does."""
 
     def __init__(self, code: str, message: str | None = None, status: int | None = None,
-                 details: Mapping[str, Any] | None = None):
+                 details: Mapping[str, Any] | None = None, issue: _Issue | None = None):
         super().__init__(code)
         self.code, self.message = code, message
         self.status = status or error_codes.STATUS_BY_CODE.get(code, 400)
         self.details = dict(details or {})
+        self.issue = issue
+
+    def for_operation(self, operation: str) -> _Failure:
+        """This failure as the API words it for ``operation``: a validation refusal gets the issue
+        message the API's schema gives; any other failure is returned as it is."""
+        return self if self.issue is None else _invalid_field(*self.issue, operation=operation)
 
 
 def _duplicate_external_id(holder: Mapping[str, Any]) -> _Failure:
@@ -543,10 +553,10 @@ def _parse_sort(value: Any, fields: tuple[str, ...], most: int) -> list[dict[str
     for part in (item.strip() for item in str(value).split(",")):
         field = part.removeprefix("-")
         if not _SORT_FIELD.fullmatch(part) or field not in fields or any(rule["field"] == field for rule in sort):
-            raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "sort")
+            raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "sort", value)
         sort.append({"field": field, "direction": "desc" if part.startswith("-") else "asc"})
     if len(sort) > most:
-        raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "sort")
+        raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "sort", value)
     return sort
 
 
@@ -561,23 +571,31 @@ def _mock_preset_settings() -> dict[str, Any]:
 
 def _check_policy_settings(settings: Any) -> None:
     """Refuse settings the API refuses: every category, each with an ``action`` and its
-    ``allowances`` and ``restrictions`` lists, and no other category. The first problem is the
-    ``validation/invalid-request`` issue."""
-    categories = settings.get("categorySettings") if isinstance(settings, dict) else None
+    ``allowances`` and ``restrictions`` lists and no other field, and no other category. The first
+    problem is the ``validation/invalid-request`` issue."""
+    if not isinstance(settings, dict):
+        raise _invalid_field("validation/invalid-type", "settings", settings)
+    categories = settings.get("categorySettings", _ABSENT)
     if not isinstance(categories, dict):
-        raise _invalid_field("validation/invalid-type", "settings.categorySettings")
+        raise _invalid_field("validation/invalid-type", "settings.categorySettings", categories)
     for category in CATEGORIES:
-        value = categories.get(category)
+        path = f"settings.categorySettings.{category}"
+        value = categories.get(category, _ABSENT)
         if not isinstance(value, dict):
-            raise _invalid_field("validation/invalid-type", f"settings.categorySettings.{category}")
+            raise _invalid_field("validation/invalid-type", path, value)
+        action = value.get("action", _ABSENT)
+        if action not in _STATUS_ACTION.values():
+            raise _invalid_field("validation/invalid-value", f"{path}.action", action)
         for key in ("allowances", "restrictions"):
-            if not isinstance(value.get(key), list):
-                raise _invalid_field("validation/invalid-type", f"settings.categorySettings.{category}.{key}")
-        if not isinstance(value.get("action"), str):
-            raise _invalid_field("validation/invalid-value", f"settings.categorySettings.{category}.action")
-    for key in categories:
-        if key not in CATEGORIES:
-            raise _invalid_field("validation/unknown-field", f"settings.categorySettings.{key}")
+            rules = value.get(key, _ABSENT)
+            if not isinstance(rules, list):
+                raise _invalid_field("validation/invalid-type", f"{path}.{key}", rules)
+        unknown = next((key for key in value if key not in ("action", "allowances", "restrictions")), None)
+        if unknown is not None:
+            raise _invalid_field("validation/unknown-field", path, value, unknown)
+    unknown = next((key for key in categories if key not in CATEGORIES), None)
+    if unknown is not None:
+        raise _invalid_field("validation/unknown-field", "settings.categorySettings", categories, unknown)
 
 
 def _split_top_level(text: str, separator: str) -> list[str]:
@@ -859,7 +877,7 @@ _OPERATIONS = frozenset({
     "assets.listChildren", "assets.iterateChildren", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
     "assets.classify", "assets.uploadPart",
     "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
-    "assets.removeContent", "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "cdn.signAssetUrl", "events.list",
+    "assets.removeContent", "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
     "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
     "folders.delete", "folders.move", "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
@@ -1078,11 +1096,92 @@ def _upload_form(raw: bytes | None, content_type: str) -> tuple[str, bytes]:
     return parts[0][1].decode("utf-8", "replace"), parts[1][1]
 
 
-def _invalid_field(code: str, path: str) -> _Failure:
+class _Absent:
+    """A field the request leaves out, which zod reports as ``undefined``."""
+
+    def __repr__(self) -> str:
+        return "ABSENT"
+
+
+#: The value of a field the request leaves out, for ``_validation_message``.
+_ABSENT: Any = _Absent()
+
+#: A validation issue before it is worded: its code, path, the value sent there and, for
+#: ``validation/unknown-field``, the unknown key.
+_Issue = tuple[str, str, Any, Optional[str]]
+
+#: The SDK operations the API's request table lists under another operation sending the same
+#: request, whose validation messages they share.
+_VALIDATION_OPERATIONS = {"assets.classify": "assets.create", "text.classify": "assets.create"}
+
+
+def _received_type(value: Any) -> str:
+    """zod's name for the type of a JSON value: ``undefined`` for one left out."""
+    if value is _ABSENT:
+        return "undefined"
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "NaN" if isinstance(value, float) and math.isnan(value) else "number"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, (list, tuple)):
+        return "array"
+    return "object"
+
+
+def _validation_message(operation: str, path: str, code: str, value: Any = _ABSENT, key: str | None = None) -> str:
+    """The message the API's schema gives for an issue: ``operation`` is the SDK operation (a
+    JavaScript method path such as ``assets.decide``), ``path`` the field (``.``-separated, array
+    items by index, empty for the whole request), ``value`` what was sent there (``_ABSENT`` when
+    nothing was) and ``key`` the unknown field's name for ``validation/unknown-field``. A field the
+    table doesn't list gets ``Invalid input``."""
+    pattern = ".".join("*" if part.isdigit() else part for part in path.split(".")) if path else ""
+    index = MOCK_VALIDATION_MESSAGE_INDEX.get(f"{_VALIDATION_OPERATIONS.get(operation, operation)} {pattern} {code}")
+    if index is None:
+        return "Invalid input"
+    fraction = (isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+                and not float(value).is_integer())
+    return (MOCK_VALIDATION_MESSAGES[index].replace("{received}", _received_type(value))
+            .replace("{number}", "int" if fraction else "number").replace("{key}", key or ""))
+
+
+def _invalid_field(code: str, path: str, value: Any = _ABSENT, key: str | None = None, *,
+                   operation: str = "") -> _Failure:
     """A request the API's schema refuses: ``validation/invalid-request`` with HTTP 400, listing the
-    field and its issue ``code`` (such as ``validation/too-big``) in ``details.issues``."""
-    return _Failure(error_codes.VALIDATION_INVALID_REQUEST, f"Invalid {path}", 400,
-                    {"issues": [{"path": path, "message": f"Invalid {path}", "code": code}]})
+    issue ``code`` (such as ``validation/too-big``) at ``path`` in ``details.issues``. ``value`` is
+    what was sent at ``path`` (``_ABSENT`` when nothing was) and ``key`` the unknown field's name,
+    with ``path`` its object's. The message is the API's for ``operation``; the fake fills that in
+    when it answers (``_Failure.for_operation``)."""
+    issue = _validation_message(operation, path, code, value, key)
+    return _Failure(error_codes.VALIDATION_INVALID_REQUEST, f"{path}: {issue}" if path else issue, 400,
+                    {"issues": [{"path": path, "message": issue, "code": code}]}, (code, path, value, key))
+
+
+#: A number as JavaScript's ``Number`` reads a string: decimal, exponent, ``Infinity`` or a
+#: ``0x``/``0o``/``0b`` integer.
+_JS_NUMBER = re.compile(r"[+-]?(?:(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|Infinity)|0[xX][0-9a-fA-F]+"
+                        r"|0[oO][0-7]+|0[bB][01]+")
+
+
+def _query_number(value: Any, coerce: bool = False) -> Any:
+    """A query value as the API reads it for a field its schema wants a whole number for: a string
+    JavaScript reads as a finite whole number becomes that ``int``. Any other value stays as it is:
+    the API puts a converted value back as the string sent when the field still refuses its type,
+    as it does a number that isn't whole. A field the schema converts itself (``coerce``,
+    ``z.coerce.number()``) reads any string as JavaScript's ``Number`` does: a number that isn't
+    whole stays one, blank text is 0 and other text is NaN."""
+    if not isinstance(value, str):
+        return value
+    text = value.strip()
+    if not _JS_NUMBER.fullmatch(text):
+        return (0 if not text else math.nan) if coerce else value
+    number = float(int(text, 0)) if text[:2].lower() in ("0x", "0o", "0b") else float(text)
+    if not math.isfinite(number):
+        return number if coerce else value
+    return int(number) if number.is_integer() else number if coerce else value
 
 
 def _served_url_key(url: object) -> str | None:
@@ -1138,12 +1237,12 @@ def _check_metadata(metadata: Any) -> None:
     if metadata is None:
         return
     if not isinstance(metadata, list):
-        raise _invalid_field("validation/invalid-type", "metadata")
+        raise _invalid_field("validation/invalid-type", "metadata", metadata)
     for index, item in enumerate(metadata):
         if not isinstance(item, dict):
-            raise _invalid_field("validation/invalid-type", f"metadata.{index}")
-        if not isinstance(item.get("id"), str):
-            raise _invalid_field("validation/invalid-type", f"metadata.{index}.id")
+            raise _invalid_field("validation/invalid-type", f"metadata.{index}", item)
+        if not isinstance(item.get("id", _ABSENT), str):
+            raise _invalid_field("validation/invalid-type", f"metadata.{index}.id", item.get("id", _ABSENT))
         if "value" not in item:
             raise _invalid_field("validation/invalid-value", f"metadata.{index}.value")
 
@@ -1152,6 +1251,8 @@ def _check_metadata(metadata: Any) -> None:
 _COMPONENT_SAFE = "~!*'()-._"
 #: How far ahead of the mock's clock a signing clock may run, as the CDN allows.
 _GRANT_CLOCK_SKEW_MS = 60_000
+#: The longest an upload token may last, as the API allows.
+_UPLOAD_TOKEN_MAX_TTL_SECONDS = 3600
 #: A key-signed grant's payload: ``k1.<key ID>.<expiry, base 36>.<flags>.<asset>``.
 _API_KEY_GRANT = re.compile(r"k1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?)\.(.+)", re.S)
 
@@ -1181,6 +1282,45 @@ def _read_asset_grant(api_key: str, project_id: str, segment: str
         return None
     return asset, match.group(3) == "o", expires_at
 
+
+#: The ISO 3166-1 alpha-2 countries a viewer's ``region`` can be, as the CDN accepts them.
+_VIEWER_COUNTRIES: frozenset[str] = frozenset(
+    "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ "
+    "CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO "
+    "FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE "
+    "JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO "
+    "MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW "
+    "PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM "
+    "TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split())
+
+
+def _viewer_claims(text: str | None) -> dict[str, Any] | None:
+    """A ``viewerClaims`` query value as the CDN reads it: a JSON object with an optional ``region``
+    (a country) and boolean ``ageConfirmed``, ``{}`` when none is sent, or None when the CDN refuses
+    it with ``viewer-claims/invalid``."""
+    try:
+        claims = {} if text is None else json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(claims, dict) or ("region" in claims and claims["region"] not in _VIEWER_COUNTRIES) \
+            or ("ageConfirmed" in claims and not isinstance(claims["ageConfirmed"], bool)):
+        return None
+    return claims
+
+
+def _grant_expiry(segment: str) -> int | None:
+    """The expiry, in milliseconds, a key-signed grant (``sig_…``) names, read before its MAC is
+    checked, or None when it names none."""
+    try:
+        signed = base64.urlsafe_b64decode(segment.removeprefix("sig_") + "=" * (-len(segment) % 4))
+        match = _API_KEY_GRANT.fullmatch(signed[:-16].decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return int(match.group(2), 36) * 1000 if match is not None and len(signed) > 16 else None
+
+
+#: The resources the CDN serves under an asset; any other path is ``request/route-not-found``.
+_CDN_RESOURCES = ("original", "hls", "embed", "rendered", "preview", "info", "placeholder")
 
 _SELECTOR_LENS = re.compile(r"[a-z0-9-]{1,50}")
 _SELECTOR_NAME = re.compile(r"[a-z][a-zA-Z0-9]*")
@@ -1252,19 +1392,19 @@ def _parse_transform_selector(selector: str) -> tuple[str | None, dict[str, Any]
     return lens, options
 
 
-def _bounded_int(value: Any, path: str, maximum: int) -> int:
-    """A query integer from 1 to ``maximum``, refused like the API's schema."""
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        raise _invalid_field("validation/invalid-type", path) from None
-    if not math.isfinite(number) or number < 1:
-        raise _invalid_field("validation/too-small", path)
-    if number > maximum:
-        raise _invalid_field("validation/too-big", path)
-    if not isinstance(value, int):
-        raise _invalid_field("validation/invalid-type", path)
-    return value
+def _bounded_int(value: Any, path: str, maximum: int | None, coerce: bool = False, minimum: int = 1) -> int:
+    """A query integer from ``minimum`` to ``maximum`` (no upper limit when None), refused like the
+    API's schema: a whole number first, then its range. ``coerce`` for a field the schema converts
+    itself (``_query_number``)."""
+    number = _query_number(value, coerce)
+    if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) \
+            or not float(number).is_integer():
+        raise _invalid_field("validation/invalid-type", path, number)
+    if number < minimum:
+        raise _invalid_field("validation/too-small", path, number)
+    if maximum is not None and number > maximum:
+        raise _invalid_field("validation/too-big", path, number)
+    return int(number)
 
 
 def _is_file_accepted(name: object, content_type: str, accepted: Iterable[str]) -> bool:
@@ -1317,8 +1457,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
                          connect_timeout=connect_timeout, max_retries=max_retries,
                          max_response_bytes=max_response_bytes, part_size_bytes=part_size_bytes,
                          transport=self._serve, app_info=app_info, logger=logger, on_attempt=on_attempt)
-        # The fake API answers multipart size checks in the API's order.
-        self._defer_upload_checks = True
         self._state_lock = threading.RLock()
         self._requests: list[MockRequest] = []
         self._errors: list[BaseException] = []
@@ -1585,11 +1723,18 @@ class MockCalmLensServerClient(CalmLensServerClient):
             claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
         except ValueError:
             claims = None
-        if not hmac.compare_digest(signature, expected) or not isinstance(claims, dict) \
-                or claims.get("u") != preset_id:
+        # In the API's order: the preset, the expiry, the lifetime, then the signature.
+        if not isinstance(claims, dict) or claims.get("u") != preset_id:
             raise _Failure(error_codes.UPLOAD_TOKEN_INVALID)
         if not isinstance(claims.get("e"), int) or claims["e"] <= self.now():
             raise _Failure(error_codes.UPLOAD_TOKEN_EXPIRED)
+        if claims["e"] > self.now() + _UPLOAD_TOKEN_MAX_TTL_SECONDS * 1000 + _GRANT_CLOCK_SKEW_MS:
+            raise _Failure(error_codes.UPLOAD_TOKEN_INVALID,
+                           f"The upload token lasts longer than {_UPLOAD_TOKEN_MAX_TTL_SECONDS} seconds, the longest an "
+                           "upload token may last. Sign it with a shorter expiresIn.",
+                           details={"maxExpiresInSeconds": _UPLOAD_TOKEN_MAX_TTL_SECONDS})
+        if not hmac.compare_digest(signature, expected):
+            raise _Failure(error_codes.UPLOAD_TOKEN_INVALID)
         if claims.get("n") in self._used_upload_tokens:
             raise _Failure(error_codes.UPLOAD_TOKEN_USED)
         return claims
@@ -1747,29 +1892,30 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _decide_request(self, asset: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
         """``POST /assets/:id/decision`` as the API validates and applies it. An asset still
         uploading or processing is refused with ``asset/processing``."""
-        decision = body.get("decision")
+        decision = body.get("decision", _ABSENT)
         if decision not in _REVIEW_DECISIONS:
-            raise _invalid_field("validation/invalid-union", "decision")
-        note = body.get("note")
+            raise _invalid_field("validation/invalid-value", "decision", decision)
+        note = body.get("note", _ABSENT)
         if not isinstance(note, str):
-            raise _invalid_field("validation/invalid-type", "note")
+            raise _invalid_field("validation/invalid-type", "note", note)
         note = note.strip()
         if not note:
-            raise _invalid_field("validation/too-small", "note")
+            raise _invalid_field("validation/too-small", "note", note)
         if len(note) > _MAX_DECISION_NOTE_LENGTH:
-            raise _invalid_field("validation/too-big", "note")
+            raise _invalid_field("validation/too-big", "note", note)
         categories = body.get("categories")
         if categories is not None:
-            if not isinstance(categories, list) or len(categories) > len(CATEGORIES):
-                raise _invalid_field("validation/invalid-type" if not isinstance(categories, list)
-                                     else "validation/too-big", "categories")
+            if not isinstance(categories, list):
+                raise _invalid_field("validation/invalid-type", "categories", categories)
+            if len(categories) > len(CATEGORIES):
+                raise _invalid_field("validation/too-big", "categories", categories)
             for index, category in enumerate(categories):
                 if category not in CATEGORIES:
-                    raise _invalid_field("validation/invalid-value", f"categories.{index}")
+                    raise _invalid_field("validation/invalid-value", f"categories.{index}", category)
             if len(set(categories)) != len(categories):
-                raise _invalid_field("custom", "categories")
+                raise _invalid_field("validation/invalid-value", "categories", categories)
         if decision == "purged" and body.get("confirmPurge") is not True:
-            raise _invalid_field("validation/invalid-value", "confirmPurge")
+            raise _invalid_field("validation/invalid-value", "confirmPurge", body.get("confirmPurge", _ABSENT))
         if asset["upload"]["status"] == "uploading" or asset["classification"]["status"] == "processing":
             raise _Failure(error_codes.ASSET_PROCESSING)
         status = asset["classification"]["moderation"]["decision"]
@@ -1809,12 +1955,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return None
         note = body["note"]
         if not isinstance(note, str):
-            raise _invalid_field("validation/invalid-type", "note")
+            raise _invalid_field("validation/invalid-type", "note", note)
         note = note.strip()
         if not note:
-            raise _invalid_field("validation/too-small", "note")
+            raise _invalid_field("validation/too-small", "note", note)
         if len(note) > _MAX_DECISION_NOTE_LENGTH:
-            raise _invalid_field("validation/too-big", "note")
+            raise _invalid_field("validation/too-big", "note", note)
         return note
 
     @staticmethod
@@ -1824,12 +1970,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return None
         reporter = body["reporterId"]
         if not isinstance(reporter, str):
-            raise _invalid_field("validation/invalid-type", "reporterId")
+            raise _invalid_field("validation/invalid-type", "reporterId", reporter)
         reporter = reporter.strip()
         if not reporter:
-            raise _invalid_field("validation/too-small", "reporterId")
+            raise _invalid_field("validation/too-small", "reporterId", reporter)
         if len(reporter) > 256:
-            raise _invalid_field("validation/too-big", "reporterId")
+            raise _invalid_field("validation/too-big", "reporterId", reporter)
         return reporter
 
     def _pending_review_of(self, asset: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -2132,7 +2278,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                                       upload, content_type))
             except _Failure as failure_response:
                 # A failed request frees its idempotency key.
-                return self._failure_response(failure_response)
+                return self._failure_response(failure_response.for_operation(operation))
             # Like the API: a new folder or hash list is 201 Created, a queued batch 202 Accepted,
             # and deletes answer 200 with an empty object.
             status = {"folders.create": 201, "hashLists.create": 201, "policies.create": 201, "lenses.create": 201,
@@ -2306,11 +2452,22 @@ class MockCalmLensServerClient(CalmLensServerClient):
             fields = {k: v for k, v in body.items() if k not in ("content", "part", "sizeInBytes", "totalSizeInBytes")}
             text = body.get("content", body.get("part"))
             if text is None:
+                if not isinstance(body.get("name", _ABSENT), str):
+                    raise _invalid_field("validation/invalid-type", "name", body.get("name", _ABSENT))
                 return fields, None, False, True, None
             # As the API does, ``content`` text without a type is ``text/plain``; a part needs its type.
-            mime = text.get("type", "text/plain" if "content" in body else None) if isinstance(text, dict) else None
-            if not isinstance(text, dict) or not isinstance(text.get("plainText"), str) or not isinstance(mime, str):
-                raise _invalid_field("validation/invalid-type", "content" if "content" in body else "part")
+            mime = text.get("type", "text/plain" if "content" in body else _ABSENT) if isinstance(text, dict) else None
+            where = "content" if "content" in body else "part"
+            if not isinstance(text, dict):
+                raise _invalid_field("validation/invalid-value", where, text)
+            if not isinstance(text.get("plainText", _ABSENT), str):
+                raise _invalid_field("validation/invalid-type", f"{where}.plainText", text.get("plainText", _ABSENT))
+            if not isinstance(mime, str):
+                raise _invalid_field("validation/invalid-type", f"{where}.type", mime)
+            if where == "content" and not re.search(r"\S", text["plainText"]):
+                raise _invalid_field("validation/invalid-format", "content.plainText", text["plainText"])
+            if not isinstance(body.get("name", _ABSENT), str):
+                raise _invalid_field("validation/invalid-type", "name", body.get("name", _ABSENT))
             part = body.get("part")
             final = not isinstance(part, dict) or part.get("isFinal") is True
             return ({**fields, "contentType": mime}, text["plainText"].encode("utf-8"), part is not None,
@@ -2324,9 +2481,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "The options part must be a JSON object with the asset's fields")
         unknown = next((key for key in options if key not in _UPLOAD_OPTION_KEYS), None)
         if unknown is not None:
-            raise _invalid_field("validation/unknown-field", unknown)
-        if not isinstance(options.get("name"), str):
-            raise _invalid_field("validation/invalid-type", "name")
+            raise _invalid_field("validation/unknown-field", "", options, unknown)
+        if not isinstance(options.get("name", _ABSENT), str):
+            raise _invalid_field("validation/invalid-type", "name", options.get("name", _ABSENT))
         multipart = upload == "part"
         return ({**options, "contentType": query.get("contentType", "")}, file, multipart,
                 not multipart or bool(query.get("isFinal")), query.get("totalSizeInBytes"))
@@ -2334,6 +2491,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _create_asset(self, upload: str, content_type: str, query: dict[str, Any], body: dict[str, Any],
                       raw: bytes | None, now: int) -> dict[str, Any]:
         options, content, multipart, final, total = self._upload_fields(upload, content_type, query, body, raw)
+        if multipart:
+            # Like the API, a first part must be part 1: later parts go to uploadPart.
+            part = body.get("part") if upload not in ("content", "part") else None
+            number = _query_number(part.get("partNumber", 1) if isinstance(part, dict) else query.get("partNumber", 1))
+            if number != 1:
+                raise _Failure(error_codes.UPLOAD_USE_UPLOAD_PART)
         options = self._apply_upload_preset(options, total if total is not None or content is None else len(content))
         # A URL upload fetches the URL: a served URL's content is stored and typed by its content
         # type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
@@ -2350,6 +2513,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         kind = (_infer_asset_type(served[1]) if served is not None
                 else _url_asset_type(options["url"]) if "url" in options else _infer_asset_type(mime))
         size = None if content is None else len(content)
+        if size is not None:
+            # Like the API, the type's limit applies to the declared total of an upload in parts, or
+            # else to what has arrived.
+            limited = self._type_size_failure(mime, total if multipart and total is not None else size, multipart)
+            if limited is not None:
+                raise limited
         if multipart:
             # Like the API, a declared total is checked before anything is stored, then a single
             # final part is checked as the whole upload.
@@ -2358,6 +2527,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 if final else self._total_size_error(total, cast(int, size), False))
             if failure:
                 raise self._size_failure(failure)
+        if content is not None:
+            declared = body.get("sizeInBytes") if upload not in ("content", "part") else query.get("sizeInBytes")
+            self._check_payload_size(_query_number(declared), len(content), multipart, final)
         if options.get("folderId"):
             self._folder(options["folderId"])
         external_id = options.get("externalId")
@@ -2461,6 +2633,41 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "processingOptions": processing}
 
     @staticmethod
+    def _check_payload_size(declared: Any, received: int, multipart: bool, final: bool) -> None:
+        """Like the API: a declared ``sizeInBytes`` must be the size of the payload that came with
+        it, and a part other than the final one must be at least 5 MiB. Refused before anything is
+        stored."""
+        if declared is not None and declared != received:
+            raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "sizeInBytes must match the upload payload size")
+        if multipart and not final and received < 5 * _MIB:
+            raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID,
+                           "Multipart upload parts must be at least 5MiB except the final part.")
+
+    @staticmethod
+    def _type_size_failure(mime: Any, size: int, in_parts: bool) -> _Failure | None:
+        """``upload/too-large`` for content over the API's limit for its type: in one request, images
+        up to 10 MiB, audio and video up to 50 MiB and other files up to 5,000 MiB; in parts, audio
+        and video up to 2 GiB (images in parts are held to 20 MiB by ``_image_size_error``). However
+        it is sent, a PDF can be up to 2,000 MiB and another document up to 50 MiB."""
+        normalized = _normalize_upload_mime_type(mime) if isinstance(mime, str) else ""
+        if normalized == "application/pdf":
+            limit, message = 2000 * _MIB, "PDFs can be at most 2,000 MiB"
+        elif normalized in UPLOAD_MIME_DOCUMENTS:
+            limit, message = 50 * _MIB, "Documents other than PDFs can be at most 50 MiB"
+        elif normalized.startswith("image/"):
+            if in_parts:
+                return None
+            limit, message = 10 * _MIB, "Images uploaded in one request can be at most 10 MiB; upload larger images in parts"
+        elif normalized.startswith(("audio/", "video/")):
+            limit = (2 * 1024 if in_parts else 50) * _MIB
+            message = "Audio and video files can be at most 50 MiB in one request, or 2 GiB in parts"
+        else:
+            limit, message = 5000 * _MIB, "Files can be at most 5,000 MiB"
+        if size <= limit:
+            return None
+        return _Failure(error_codes.UPLOAD_TOO_LARGE, message, details={"limitBytes": limit, "source": "plan"})
+
+    @staticmethod
     def _image_size_error(kind: str, size: int) -> str | None:
         """Like the API: image uploads in parts total at most 20 MiB."""
         return error_codes.UPLOAD_TOO_LARGE if kind == "image" and size > 20 * _MIB else None
@@ -2552,7 +2759,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         for index, item in enumerate(items):
             asset_id = item.get("assetId") if isinstance(item, Mapping) else None
             if not isinstance(asset_id, str) or not _ASSET_ID_PATTERN.fullmatch(asset_id):
-                raise _invalid_field("validation/invalid-format", f"context.items.{index}.assetId")
+                raise _invalid_field("validation/invalid-format", f"context.items.{index}.assetId", asset_id)
         posts = []
         missing: list[dict[str, Any]] = []
         for item in items:
@@ -2789,12 +2996,15 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _upload_part(self, asset: dict[str, Any], query: dict[str, Any], raw: bytes | None, now: int) -> None:
         # In the API's order: the upload must be open, parts arrive in order, image totals and the
         # declared total are checked, then the part itself.
+        # Like the API's query schema, the part number and size are whole numbers from 1.
+        number = _bounded_int(query.get("partNumber", _ABSENT), "partNumber", None, coerce=True)
+        if "sizeInBytes" in query:
+            _bounded_int(query["sizeInBytes"], "sizeInBytes", None, coerce=True)
         upload = self._uploads.get(asset["id"])
         if upload is None or asset["upload"]["status"] != "uploading":
             raise _Failure(error_codes.UPLOAD_NOT_OPEN)
         expected = (asset["upload"].get("partsReceived") or 0) + 1
-        number = query.get("partNumber")
-        if number != expected or cast(int, number) > _MAX_UPLOAD_PARTS:
+        if number != expected or number > _MAX_UPLOAD_PARTS:
             raise _Failure(error_codes.UPLOAD_PART_INVALID_NUMBER, f"Expected part {expected}",
                            details={"expectedPartNumber": expected, "receivedPartNumber": number})
         final = bool(query.get("isFinal"))
@@ -2803,9 +3013,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                    or self._total_size_error(upload["total"], received, final))
         if failure:
             raise self._size_failure(failure)
-        if not final and len(raw or b"") < 5 * _MIB:
-            raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "Multipart upload parts must be at least 5MiB except "
-                                                               "the final part.")
+        self._check_payload_size(_query_number(query.get("sizeInBytes")), len(raw or b""), True, final)
         self.image_storage.content[asset["id"]]["parts"][number] = raw or b""
         asset["content"]["sizeInBytes"] = received
         # Like the API, a completed upload no longer counts parts.
@@ -2830,7 +3038,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if method == "PATCH" and not suffix:
             _check_metadata(body.get("metadata"))
             if "name" in body and body["name"] is None:
-                raise _invalid_field("validation/invalid-type", "name")
+                raise _invalid_field("validation/invalid-type", "name", None)
         note = self._review_note(body) if suffix == "review-requests" else None
         reporter_id = self._reporter_id(body) if suffix == "review-requests" else None
         asset = self._asset(identifier)
@@ -2896,19 +3104,21 @@ class MockCalmLensServerClient(CalmLensServerClient):
         assets and records ``asset.deleted`` with the asset as it was; ``remove-content`` removes the
         content like ``remove_content``. Each event carries the batch's ``batch-id`` fact. Mock assets
         carry no safety holds, so none is skipped."""
-        asset_ids = body.get("assetIds")
+        asset_ids = body.get("assetIds", _ABSENT)
         if not isinstance(asset_ids, list):
-            raise _invalid_field("validation/invalid-type", "assetIds")
+            raise _invalid_field("validation/invalid-type", "assetIds", asset_ids)
         if not asset_ids:
-            raise _invalid_field("validation/too-small", "assetIds")
+            raise _invalid_field("validation/too-small", "assetIds", asset_ids)
         if len(asset_ids) > 500:
-            raise _invalid_field("validation/too-big", "assetIds")
+            raise _invalid_field("validation/too-big", "assetIds", asset_ids)
         for index, asset_id in enumerate(asset_ids):
-            if not isinstance(asset_id, str) or not _ASSET_ID_PATTERN.fullmatch(asset_id):
-                raise _invalid_field("validation/invalid-format", f"assetIds.{index}")
-        operation = body.get("operation")
+            if not isinstance(asset_id, str):
+                raise _invalid_field("validation/invalid-type", f"assetIds.{index}", asset_id)
+            if not _ASSET_ID_PATTERN.fullmatch(asset_id):
+                raise _invalid_field("validation/invalid-format", f"assetIds.{index}", asset_id)
+        operation = body.get("operation", _ABSENT)
         if operation not in ("delete", "remove-content"):
-            raise _invalid_field("validation/invalid-value", "operation")
+            raise _invalid_field("validation/invalid-value", "operation", operation)
         assets = [self._asset(asset_id) for asset_id in dict.fromkeys(asset_ids)]
         batch_id = self.create_id("batch")
         for asset in assets:
@@ -2988,9 +3198,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return hash_list
 
     def _create_hash_list(self, body: dict[str, Any], now: int) -> dict[str, Any]:
-        name, description, action = body.get("name"), body.get("description"), body.get("action")
-        if not isinstance(name, str) or not name.strip() or action not in _HASH_LIST_ACTIONS:
-            raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "A hash list needs a name and an action of flag or block")
+        name, description, action = body.get("name", _ABSENT), body.get("description"), body.get("action", _ABSENT)
+        if not isinstance(name, str):
+            raise _invalid_field("validation/invalid-type", "name", name)
+        if not name.strip():
+            raise _invalid_field("validation/invalid-value", "name", name)
+        if action not in _HASH_LIST_ACTIONS:
+            raise _invalid_field("validation/invalid-value", "action", action)
         hash_list = {"id": self.create_id("hl"), "projectId": self.project_id, "name": name.strip(),
                      "description": description if isinstance(description, str) else None, "action": action,
                      "createdAt": now, "updatedAt": now}
@@ -3025,19 +3239,31 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _add_hash_list_entry(self, hash_list: dict[str, Any], body: dict[str, Any]) -> Any:
         """Like the API: a new entry is 201 Created; a hash already in the list answers 200 with
         its entry. ``assetId`` takes the asset's perceptual hash and its quality."""
+        # Like the API's schema: each field, then that exactly one of hash and assetId is sent.
+        for key in ("hash", "assetId"):
+            if body.get(key) is not None and not isinstance(body[key], str):
+                raise _invalid_field("validation/invalid-type", key, body[key])
         hash_value = body["hash"].strip().lower() if isinstance(body.get("hash"), str) else None
+        if hash_value is not None and not _PDQ_HASH.fullmatch(hash_value):
+            raise _invalid_field("validation/invalid-format", "hash", body["hash"])
+        asset_id = body.get("assetId")
+        if asset_id is not None and not _ASSET_ID_PATTERN.fullmatch(asset_id):
+            raise _invalid_field("validation/invalid-format", "assetId", asset_id)
         quality = body.get("quality")
-        quality = quality if isinstance(quality, int) and not isinstance(quality, bool) else None
-        asset_id = body.get("assetId") if isinstance(body.get("assetId"), str) else None
+        if quality is not None:
+            if isinstance(quality, bool) or not isinstance(quality, (int, float)) or not float(quality).is_integer():
+                raise _invalid_field("validation/invalid-type", "quality", quality)
+            if quality < 0:
+                raise _invalid_field("validation/too-small", "quality", quality)
+            if quality > 100:
+                raise _invalid_field("validation/too-big", "quality", quality)
         if (hash_value is None) == (asset_id is None):
-            raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "Send either hash or assetId")
+            raise _invalid_field("validation/invalid-value", "", body)
         if asset_id is not None:
             content = self._asset(asset_id)["content"]
             if not content.get("perceptualHash"):
                 raise _Failure(error_codes.HASH_LIST_ASSET_NOT_HASHED)
             hash_value, quality = content["perceptualHash"], content.get("perceptualHashQuality")
-        if not _PDQ_HASH.fullmatch(cast(str, hash_value)):
-            raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID, "Use a PDQ hash of 64 hexadecimal characters")
         entries = self.database_storage.hash_list_entries
         existing = next((e for e in entries.values() if e["hashListId"] == hash_list["id"] and e["hash"] == hash_value),
                         None)
@@ -3153,12 +3379,20 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _create_policy(self, body: dict[str, Any]) -> dict[str, Any]:
         name, preset_id, settings = body.get("name"), body.get("presetId"), body.get("settings")
-        named = isinstance(name, str) and bool(name.strip())
-        if (settings is None) == (preset_id is None) or (preset_id is not None and preset_id not in _MOCK_PRESET_NAMES) \
-                or (preset_id is None and not named):
-            raise _Failure(error_codes.VALIDATION_INVALID_VALUE, "Send settings with a name, or presetId")
-        if preset_id is None:
+        # Like the API's schema: each field, then the request as a whole.
+        if name is not None and not isinstance(name, str):
+            raise _invalid_field("validation/invalid-type", "name", name)
+        if isinstance(name, str) and not name.strip():
+            raise _invalid_field("validation/too-small", "name", name)
+        if preset_id is not None and preset_id not in _MOCK_PRESET_NAMES:
+            raise _invalid_field("validation/invalid-value", "presetId", preset_id)
+        if settings is not None:
             _check_policy_settings(settings)
+        if (settings is None) == (preset_id is None):
+            raise _invalid_field("validation/invalid-value", "settings", body.get("settings", _ABSENT))
+        named = isinstance(name, str)
+        if preset_id is None and not named:
+            raise _invalid_field("validation/invalid-value", "name", body.get("name", _ABSENT))
         description = body["description"] if isinstance(body.get("description"), str) else ""
         if preset_id is not None:
             policy = self._new_policy(cast(str, name).strip() if named else _MOCK_PRESET_NAMES[preset_id],
@@ -3173,18 +3407,27 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _ensure_upload_presets(self, body: dict[str, Any]) -> dict[str, Any]:
         """Like the API: every preset's revision and settings are checked before any is saved."""
-        definitions = body.get("uploadPresets")
-        if not isinstance(definitions, list) or not definitions:
-            raise _invalid_field("validation/too-small", "uploadPresets")
+        definitions = body.get("uploadPresets", _ABSENT)
+        if not isinstance(definitions, list):
+            raise _invalid_field("validation/invalid-type", "uploadPresets", definitions)
+        if not definitions:
+            raise _invalid_field("validation/too-small", "uploadPresets", definitions)
 
         def unique(value: Any) -> list[str] | None:
             return list(dict.fromkeys(value)) if isinstance(value, list) and value else None
 
         plans: list[tuple[dict[str, Any] | None, dict[str, Any]]] = []
         for index, definition in enumerate(definitions):
+            if not isinstance(definition, dict):
+                raise _invalid_field("validation/invalid-type", f"uploadPresets.{index}", definition)
             for field_name in ("key", "name"):
-                if not isinstance(definition.get(field_name), str) or not definition[field_name]:
-                    raise _invalid_field("validation/invalid-type", f"uploadPresets.{index}.{field_name}")
+                value = definition.get(field_name, _ABSENT)
+                if not isinstance(value, str):
+                    raise _invalid_field("validation/invalid-type", f"uploadPresets.{index}.{field_name}", value)
+                if not value:
+                    # Like the API: an empty key is too short, an empty name not long enough.
+                    raise _invalid_field("validation/too-small" if field_name == "key" else "validation/invalid-value",
+                                         f"uploadPresets.{index}.{field_name}", value)
             existing = self._upload_presets.get(definition["key"])
             current = existing["revision"] if existing else 0
             if "revision" in definition and definition["revision"] != current:
@@ -3238,9 +3481,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _update_project_settings(self, body: dict[str, Any]) -> dict[str, Any]:
         """Replace the settings: those left out return to their defaults."""
         self._check_settings_revision(body.get("revision"))
-        settings = body.get("settings")
+        settings = body.get("settings", _ABSENT)
         if not isinstance(settings, dict):
-            raise _invalid_field("validation/invalid-type", "settings")
+            raise _invalid_field("validation/invalid-type", "settings", settings)
         before, previous = self._project_settings_view()["settings"], self._project_settings_values
         self._project_settings_values = settings
         if self._project_settings_view()["settings"] == before:
@@ -3255,9 +3498,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _ensure_metadata_fields(self, body: dict[str, Any]) -> dict[str, Any]:
         """Create or replace fields by ID, keeping the others in order."""
         self._check_settings_revision(body.get("revision"))
-        fields = body.get("fields")
-        if not isinstance(fields, list) or not fields:
-            raise _invalid_field("validation/too-small", "fields")
+        fields = body.get("fields", _ABSENT)
+        if not isinstance(fields, list):
+            raise _invalid_field("validation/invalid-type", "fields", fields)
+        if not fields:
+            raise _invalid_field("validation/too-small", "fields", fields)
         by_id = {field.get("id"): field for field in fields}
         known = {field["id"] for field in self._metadata_field_list}
         merged = [by_id.get(field["id"], field) for field in self._metadata_field_list]
@@ -3294,14 +3539,19 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return lens
 
     def _lenses_put(self, body: dict[str, Any], now: int) -> dict[str, Any]:
-        if not isinstance(body.get("lenses"), list) or not body["lenses"]:
-            raise _invalid_field("validation/too-small", "lenses")
+        lenses = body.get("lenses", _ABSENT)
+        if not isinstance(lenses, list):
+            raise _invalid_field("validation/invalid-type", "lenses", lenses)
+        if not lenses:
+            raise _invalid_field("validation/too-small", "lenses", lenses)
         return {"lenses": [copy.deepcopy(self._save_lens(definition, now)) for definition in body["lenses"]]}
 
     def _create_lens(self, body: dict[str, Any], now: int) -> dict[str, Any]:
-        identifier = body.get("identifier")
-        if not isinstance(identifier, str) or not identifier:
-            raise _invalid_field("validation/invalid-type", "identifier")
+        identifier = body.get("identifier", _ABSENT)
+        if not isinstance(identifier, str):
+            raise _invalid_field("validation/invalid-type", "identifier", identifier)
+        if not identifier:
+            raise _invalid_field("validation/too-small", "identifier", identifier)
         if identifier in self._mock_lenses:
             raise _Failure(error_codes.LENS_IDENTIFIER_TAKEN, details={"identifier": identifier})
         return copy.deepcopy(self._save_lens(body, now))
@@ -3326,15 +3576,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
         no real time, and is returned as it is."""
         wait_for = query.get("waitFor")
         if wait_for is not None and wait_for != "decision":
-            raise _invalid_field("validation/invalid-value", "waitFor")
-        wait = query.get("waitTimeout", 30)
+            raise _invalid_field("validation/invalid-value", "waitFor", wait_for)
+        wait = _query_number(query.get("waitTimeout", 30))
         if "waitTimeout" in query:
-            if isinstance(wait, bool) or not isinstance(wait, int):
-                raise _invalid_field("validation/invalid-type", "waitTimeout")
+            if isinstance(wait, bool) or not isinstance(wait, (int, float)) or not float(wait).is_integer():
+                raise _invalid_field("validation/invalid-type", "waitTimeout", wait)
             if wait < 1:
-                raise _invalid_field("validation/too-small", "waitTimeout")
+                raise _invalid_field("validation/too-small", "waitTimeout", wait)
             if wait > 30:
-                raise _invalid_field("validation/too-big", "waitTimeout")
+                raise _invalid_field("validation/too-big", "waitTimeout", wait)
+            wait = int(wait)
         if wait_for is not None and asset["classification"]["status"] not in ("completed", "failed"):
             self._advance(wait)
         return asset
@@ -3348,11 +3599,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # ``types`` is a comma-separated list of event types and ``assetId`` an asset ID, as the API takes.
         types_value = query.get("types")
         types = [] if types_value is None else str(types_value).split(",")
-        if types_value is not None and not all(_EVENT_TYPE_PATTERN.fullmatch(type) for type in types):
-            raise _invalid_field("validation/invalid-value", "types")
+        refused = next((index for index, type in enumerate(types) if not _EVENT_TYPE_PATTERN.fullmatch(type)), None)
+        if refused is not None:
+            raise _invalid_field("validation/invalid-value", f"types.{refused}", types[refused])
         asset_id = query.get("assetId")
         if asset_id is not None and not _ASSET_ID_PATTERN.fullmatch(str(asset_id)):
-            raise _invalid_field("validation/invalid-format", "assetId")
+            raise _invalid_field("validation/invalid-format", "assetId", asset_id)
         filters = base64.urlsafe_b64encode(json.dumps([sorted(set(types)), asset_id]).encode()).decode()
 
         def matches(event: Mapping[str, Any]) -> bool:
@@ -3362,13 +3614,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
         events = [e for e in self.database_storage.events if e["projectId"] == self.project_id]
         cursor = query.get("cursor")
-        since = query.get("since")
-        if since is not None and (isinstance(since, bool) or not isinstance(since, int)):
-            raise _invalid_field("validation/invalid-type", "since")
+        since = _query_number(query.get("since"))
+        if since is not None and (isinstance(since, bool) or not isinstance(since, (int, float))
+                                  or not float(since).is_integer()):
+            raise _invalid_field("validation/invalid-type", "since", since)
         if since is not None and since < 0:
-            raise _invalid_field("validation/too-small", "since")
+            raise _invalid_field("validation/too-small", "since", since)
         if since is not None and cursor:
-            raise _invalid_field("custom", "since")
+            raise _invalid_field("validation/invalid-value", "since", since)
+        if since is not None:
+            since = int(since)
         if since is not None:
             # Like the API: from the first event created at ``since`` or later, oldest first.
             following = next((index for index, event in enumerate(events) if event["createdAt"] >= since),
@@ -3406,11 +3661,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # keyword matching. Like the API's query schema: a trimmed query of 1 to 200 characters
         # and a page size of 1 to 20.
         text = str(query.get("query", "")).strip()
+        if "query" not in query:
+            raise _invalid_field("validation/invalid-type", "query")
         if not text:
-            raise _invalid_field("validation/too-small", "query")
+            raise _invalid_field("validation/too-small", "query", text)
         if len(text) > _MAX_SEARCH_QUERY_LENGTH:
-            raise _invalid_field("validation/too-big", "query")
-        limit = _bounded_int(query.get("pageSize", 10), "pageSize", _MAX_SEARCH_LIMIT)
+            raise _invalid_field("validation/too-big", "query", text)
+        limit = _bounded_int(query.get("pageSize", 10), "pageSize", _MAX_SEARCH_LIMIT, coerce=True)
         normalized = text.lower()
         tokens = list(dict.fromkeys(normalized.split()))[:_MAX_SEARCH_TOKENS]
         items: list[dict[str, Any]] = []
@@ -3490,6 +3747,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._failure_response(_Failure(error_codes.ASSET_NOT_FOUND, "Asset not found", 404))
         project, segment, resource = unquote(segments[1]), segments[2], segments[3]
         selector_path = segments[4:]
+        # Like the CDN's router: an unknown resource, and the info or placeholder with anything after
+        # it, is a path no route serves.
+        if resource not in _CDN_RESOURCES or (resource in ("info", "placeholder") and selector_path):
+            return self._failure_response(_Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, "Route not found", 404))
         no_rendered_version = _Failure("asset/no-rendered-version", "This asset has no such resource", 404)
         invalid_transform = _Failure(error_codes.TRANSFORM_INVALID, "Invalid transform selector", 400)
         # Like the CDN, the adaptive stream's files sit beneath ``/hls/`` (its master playlist is
@@ -3501,8 +3762,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         except _InvalidSelector:
             return self._failure_response(invalid_transform)
         has_selector = lens is not None or transform_options is not None
-        if resource in ("original", "embed", "info") and has_selector:
+        if resource in ("original", "embed") and has_selector:
             return self._failure_response(invalid_transform)
+        # Like the CDN, the viewer's claims are read before the asset (the info reads its own).
+        claims = _viewer_claims(query.get("viewerClaims"))
+        if claims is None and resource not in ("info", "placeholder"):
+            return self._failure_response(_Failure(error_codes.VIEWER_CLAIMS_INVALID, "Invalid viewer claims", 400))
         not_available = _Failure("asset/not-available", "Asset is not available", 403)
         with self._state_lock:
             def find(match: Callable[[dict[str, Any]], bool]) -> dict[str, Any] | None:
@@ -3513,8 +3778,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # grant (``sig_…``) or its ID.
             grant: tuple[dict[str, str], bool, int] | None = None
             if segment.startswith("sig_"):
+                # Like the CDN, a grant lasting longer than a signed URL may is refused for its
+                # lifetime before its signature is checked: the URL carries the expiry.
+                expiry = _grant_expiry(segment)
+                if expiry is not None and expiry > self.now() + MAX_SIGNED_URL_EXPIRES_IN * 1000 + _GRANT_CLOCK_SKEW_MS:
+                    return self._failure_response(_Failure(
+                        error_codes.SIGNED_URL_INVALID,
+                        f"The signed URL lasts longer than {MAX_SIGNED_URL_EXPIRES_IN} seconds (24 hours), the longest "
+                        "a signed URL may last. Sign it with a shorter expiresIn.", 403,
+                        {"maxExpiresInSeconds": MAX_SIGNED_URL_EXPIRES_IN}))
                 grant = _read_asset_grant(self.api_key, project, segment) if project == self.project_id else None
-                if grant is None or grant[2] > self.now() + MAX_SIGNED_URL_EXPIRES_IN * 1000 + _GRANT_CLOCK_SKEW_MS:
+                if grant is None:
                     return self._failure_response(_Failure(
                         error_codes.SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", 403))
                 if grant[2] <= self.now():
@@ -3588,15 +3862,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # Then the regional outcomes for the viewer's region: one stricter than the decision
             # needs a region claim, a regional block withholds the asset, and a regional age
             # restriction makes it age-restricted for this viewer.
-            claims = json.loads(query.get("viewerClaims", "{}"))
-            effective = self._viewer_status(asset, status, claims)
+            effective = self._viewer_status(asset, status, cast(dict[str, Any], claims))
             if effective == "region-required":
                 return self._failure_response(_Failure(error_codes.VIEWER_REGION_REQUIRED, "Viewer region required", 403))
             if effective in ("blocked", "purged"):
                 return self._failure_response(not_available)
             # Then access: age-restricted assets need ``viewerClaims.ageConfirmed=true`` whatever
             # the key, and private assets need the download permission for the asset's folder.
-            if effective == "age-restricted" and claims.get("ageConfirmed") is not True:
+            if effective == "age-restricted" and cast(dict[str, Any], claims).get("ageConfirmed") is not True:
                 return self._failure_response(_Failure("viewer/age-confirmation-required", "Age confirmation required", 403))
             private = asset["visibility"] != "public"
             if private and not authorised:
@@ -3664,9 +3937,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         private = asset["visibility"] != "public"
         if private and not authorised:
             return self._failure_response(_Failure("asset/not-found", "Asset not found", 404))
-        try:
-            claims = json.loads(query.get("viewerClaims", "{}"))
-        except ValueError:
+        claims = _viewer_claims(query.get("viewerClaims"))
+        if claims is None:
             return self._failure_response(_Failure(error_codes.VIEWER_CLAIMS_INVALID, "Invalid viewer claims", 400))
         content, classification = asset["content"], asset["classification"]
         status = classification["moderation"].get("decision")

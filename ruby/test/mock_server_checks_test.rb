@@ -1,0 +1,72 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require 'calmlens'
+require 'calmlens/testing'
+require 'stringio'
+
+# What the mock refuses as the API and CDN do, now that the client sends these requests as given.
+class MockServerChecksTest < Minitest::Test
+  MIB = 1024 * 1024
+
+  def refusal(&)
+    error = assert_raises(CalmLens::Error, &)
+    [error.code, error.status, error.details]
+  end
+
+  def test_uploads_over_the_limit_for_one_request_or_for_parts_are_refused
+    mock = CalmLens::MockServerClient.new(part_size_bytes: 64 * MIB)
+    image = refusal { mock.assets.create(name: 'x.png', content: { data: 'x'.b * ((10 * MIB) + 1), type: 'image/png' }) }
+    assert_equal ['upload/too-large', 413, { 'limitBytes' => 10 * MIB, 'source' => 'plan' }], image
+    pdf = refusal do
+      mock.assets.create(name: 'x.pdf', part: { data: 'x'.b * 5 * MIB, type: 'application/pdf' }, total_size_in_bytes: 2001 * MIB)
+    end
+    assert_equal ['upload/too-large', 413, { 'limitBytes' => 2000 * MIB, 'source' => 'plan' }], pdf
+    assert_empty mock.state.assets
+    mock.assets.create(name: 'x.png', content: { data: 'x'.b * 10 * MIB, type: 'image/png' })
+    assert_equal 1, mock.state.assets.size
+  end
+
+  def test_a_first_part_numbered_after_one_and_a_declared_size_that_isnt_the_payloads_are_refused
+    mock = CalmLens::MockServerClient.new
+    later = refusal { mock.assets.create(name: 'x.mp4', part: { data: 'x'.b * MIB, type: 'video/mp4', part_number: 2 }) }
+    assert_equal ['upload/use-upload-part', 409], later.take(2)
+    declared = refusal do
+      mock.assets.create(name: 'x.txt', part: { plain_text: 'hello', type: 'text/plain', size_in_bytes: 3, is_final: true })
+    end
+    assert_equal ['upload-payload/invalid', 400], declared.take(2)
+    assert_empty mock.state.assets
+  end
+
+  def test_text_of_only_whitespace_and_an_upload_without_a_name_are_refused_by_the_schema
+    mock = CalmLens::MockServerClient.new
+    blank = refusal { mock.text.classify(text: " \n ") }
+    assert_equal ['validation/invalid-request', 400, [%w[content.plainText validation/invalid-format]]],
+                 [*blank.take(2), blank[2]['issues'].map { |issue| issue.values_at('path', 'code') }]
+    unnamed = refusal { mock.assets.create(content: { plain_text: 'hello' }) }
+    assert_equal([%w[name validation/invalid-type]], unnamed[2]['issues'].map { |issue| issue.values_at('path', 'code') })
+  end
+
+  def test_the_cdn_refuses_a_region_that_isnt_a_country_and_a_signed_url_lasting_over_a_day
+    mock = CalmLens::MockServerClient.new
+    asset = mock.assets.create(name: 'note.txt', content: { plain_text: 'hello' }, visibility: 'public')
+    url = mock.cdn.get_asset_url(asset_id: asset['id'])
+    region = refusal { mock.cdn.get_asset_info(url, viewer_claims: { region: 'XX' }) }
+    assert_equal ['viewer-claims/invalid', 400], region.take(2)
+    # A country is read as the viewer's region, not refused.
+    assert_equal mock.cdn.get_asset_info(url)['availability'], mock.cdn.get_asset_info(url, viewer_claims: { region: 'GB' })['availability']
+    signed = mock.cdn.sign_asset_url(asset_id: asset['id'], expires_in: (24 * 60 * 60) + 120)
+    response = mock.fetch_cdn(signed['url'])
+    assert_equal [403, 'signed-url/invalid', { 'maxExpiresInSeconds' => 86_400 }],
+                 [response.status, *JSON.parse(response.body).values_at('code', 'details')]
+  end
+
+  def test_an_upload_token_lasting_over_an_hour_is_refused
+    mock = CalmLens::MockServerClient.new
+    preset = mock.upload_presets.ensure(upload_presets: [{ key: 'avatars', name: 'Avatars', access: 'token' }])['uploadPresets'][0]
+    token = mock.upload_tokens.sign(upload_preset_id: preset['id'], expires_in: 2 * 60 * 60)['token']
+    refused = refusal { mock.receive_preset_upload(preset['id'], 'hi', name: 'a.txt', upload_token: token) }
+    assert_equal ['upload-token/invalid', { 'maxExpiresInSeconds' => 3600 }], refused.values_at(0, 2)
+    assert_empty mock.state.assets
+  end
+end

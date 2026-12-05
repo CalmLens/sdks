@@ -660,9 +660,8 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     if (!projectFromOptions && Objects.requireNonNull(options, "options").projectId != null)
       throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "The builder sets the project ID; leave Options.projectId unset");
     // Unless the builder sets maxRetries, each queued failure or response answers one call.
-    // The in-memory API answers multipart size checks in the API's order.
     client = ClientAccess.Holder.get().build(builder, this::send, delay -> skippedNanos.addAndGet(delay.toNanos()),
-        () -> System.nanoTime() + skippedNanos.get(), 0, true);
+        () -> System.nanoTime() + skippedNanos.get(), 0, false);
     projectId = client.getProjectId();
     api = new MockApi(projectId, client.getBaseUrl(), client.getCdnBaseUrl(), Objects.requireNonNull(options, "options").copy(),
         ClientAccess.Holder.get().apiKey(client));

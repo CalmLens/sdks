@@ -1,0 +1,113 @@
+# frozen_string_literal: true
+
+require_relative 'validation_messages'
+
+module CalmLens
+  module Testing
+    # The messages the mock's validation refusals carry, read from the API's own (see
+    # validation_messages.rb), so a refusal reads like the API's `validation/invalid-request`.
+    # @api private
+    module MockValidation
+      # The value at a missing field, which zod reports as `undefined`.
+      ABSENT = Object.new.freeze
+
+      # The SDK operation each API route answers, by method and path (`*` for an ID), under the name
+      # the message table gives its request.
+      ROUTE_OPERATIONS = {
+        'GET projects/*/events' => 'events.list',
+        'PUT projects/*/lenses' => 'ensureLenses',
+        'GET projects/*/lenses' => 'lenses.list',
+        'POST projects/*/lenses' => 'lenses.create',
+        'GET projects/*/folders' => 'folders.list',
+        'POST projects/*/folders' => 'folders.create',
+        'GET projects/*/hash-lists' => 'hashLists.list',
+        'POST projects/*/hash-lists' => 'hashLists.create',
+        'PUT projects/*/policy' => 'policies.assign',
+        'GET projects/*/assets' => 'assets.list',
+        'POST projects/*/assets' => 'assets.create',
+        'GET projects/*/assets/search' => 'assets.search',
+        'GET projects/*/assets/by-external-id/*' => 'assets.retrieveByExternalId',
+        'GET projects/*/assets/*/timeline' => 'assets.listTimeline',
+        'POST projects/*/assets/batch' => 'assets.batch',
+        'GET projects/*/upload-presets' => 'uploadPresets.list',
+        'PUT projects/*/upload-presets' => 'uploadPresets.ensure',
+        'PUT projects/*/settings' => 'projectSettings.update',
+        'PUT projects/*/metadata-fields' => 'metadataFields.ensure',
+        'DELETE projects/*/metadata-fields/*' => 'metadataFields.delete',
+        'GET assets/*' => 'assets.retrieve',
+        'PATCH assets/*' => 'assets.update',
+        'GET assets/*/children' => 'assets.listChildren',
+        'POST assets/*/decision' => 'assets.decide',
+        'POST assets/*/review-requests' => 'assets.requestReview',
+        'POST assets/*/move' => 'assets.move',
+        'POST assets/*/part' => 'assets.uploadPart',
+        'GET folders' => 'folders.list',
+        'PATCH folders/*' => 'folders.update',
+        'POST folders/*/move' => 'folders.move',
+        'PATCH hash-lists/*' => 'hashLists.update',
+        'GET hash-lists/*/entries' => 'hashLists.listEntries',
+        'POST hash-lists/*/entries' => 'hashLists.addEntry',
+        'GET policies' => 'policies.list',
+        'POST policies' => 'policies.create',
+        'PATCH policies/*' => 'policies.update',
+        'POST policies/*/reset' => 'policies.reset',
+        'POST policies/*/upgrade' => 'policies.upgrade',
+        'PUT policies/*/automatic-updates' => 'policies.setAutomaticUpdates',
+        'PATCH lenses/*' => 'lenses.update'
+      }.freeze
+
+      module_function
+
+      # The SDK operation whose request `method` sends to the path `parts`, nil for one the table
+      # doesn't cover (such as a preset upload). The first matching route counts, as in the fake's router.
+      def operation_for(method, parts)
+        ROUTE_OPERATIONS.find do |route, _|
+          verb, *pattern = route.split(%r{[ /]})
+          verb == method && pattern.size == parts.size && pattern.zip(parts).all? { |want, part| want == '*' || want == part }
+        end&.last
+      end
+
+      # The issue message the API gives for `code` at `path` (`.`-separated, array items by index)
+      # in a request `operation` sends (a JavaScript method path such as `assets.decide`): `value` is
+      # what was sent there (ABSENT for a missing field) and `key` an unknown field's name.
+      # "Invalid input" when the table has no message for it.
+      def message(operation, path, code, value = ABSENT, key: nil)
+        pattern = path.split('.').map { |segment| segment.match?(/\A\d+\z/) ? '*' : segment }.join('.')
+        index = MOCK_VALIDATION_MESSAGE_INDEX["#{operation} #{pattern} #{code}"]
+        return 'Invalid input' unless index
+
+        MOCK_VALIDATION_MESSAGES[index].gsub('{received}', received_type(value))
+                                       .gsub('{number}', fractional?(value) ? 'int' : 'number')
+                                       .gsub('{key}', key.to_s)
+      end
+
+      # The API's refusal for one issue: `validation/invalid-request` (400) with its message, which
+      # leads with the path unless the issue is about the whole request.
+      def failure(operation, path, code, value = ABSENT, key: nil)
+        issue = message(operation, path, code, value, key: key)
+        Failure.new(ErrorCodes::VALIDATION_INVALID_REQUEST, path.empty? ? issue : "#{path}: #{issue}",
+                    details: { 'issues' => [{ 'path' => path, 'message' => issue, 'code' => code }] }, status: 400)
+      end
+
+      # zod's name for the type of a JSON value.
+      def received_type(value)
+        case value
+        when ABSENT then 'undefined'
+        when nil then 'null'
+        when Array then 'array'
+        when String then 'string'
+        when true, false then 'boolean'
+        when Float then value.nan? ? 'NaN' : 'number'
+        when Numeric then 'number'
+        else 'object' # a Hash, the only other JSON value
+        end
+      end
+
+      # Whether a value is a finite number that isn't whole, which zod expects as an `int`.
+      def fractional?(value) = value.is_a?(Float) && value.finite? && !(value % 1).zero?
+
+      # The value at `key` of a Hash, or ABSENT when it has no such key (or isn't a Hash).
+      def at(object, key) = object.is_a?(Hash) && object.key?(key) ? object[key] : ABSENT
+    end
+  end
+end

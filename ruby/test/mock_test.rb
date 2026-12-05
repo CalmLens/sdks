@@ -243,7 +243,7 @@ class MockTest < Minitest::Test
 
   def test_the_events_feed_refuses_an_unknown_type_and_a_malformed_asset_id
     mock = CalmLens::MockServerClient.new
-    { { types: ['not a type'] } => 'types', { asset_id: 'fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P' } => 'assetId' }.each do |options, path|
+    { { types: %w[asset.uploaded bogus] } => 'types.1', { asset_id: 'fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P' } => 'assetId' }.each do |options, path|
       error = assert_raises(CalmLens::BadRequestError, path) { mock.events.list(**options) }
       assert_equal 'validation/invalid-request', error.code
       assert_equal([path], error.details['issues'].map { |issue| issue['path'] })

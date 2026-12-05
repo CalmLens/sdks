@@ -42,7 +42,7 @@ import type { TypedEvent } from "../contract/Event.js";
 import type { Folder } from "../contract/Folder.js";
 import { type IdPrefix, isId } from "../contract/Ids.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
-import { EU_COUNTRIES } from "../contract/Jurisdiction.js";
+import { EU_COUNTRIES, VIEWER_CLAIMS_SCHEMA } from "../contract/Jurisdiction.js";
 import { CLASSIFICATION_CATEGORIES } from "../contract/ModerationCategories.js";
 import {
   MODERATION_CONTEXT_MAX_ITEM_CHARACTERS,
@@ -56,7 +56,7 @@ import {
   MAX_IMAGE_UPLOAD_BYTES,
   normalizeUploadMimeType,
 } from "../contract/SharedConstants.js";
-import { decodeUploadToken } from "../contract/UploadToken.js";
+import { decodeUploadToken, UPLOAD_TOKEN_MAX_TTL_SECONDS } from "../contract/UploadToken.js";
 import { isFileAccepted } from "../ui/UploadController";
 import { MOCK_API_KEY_ID } from "./MockApiKey";
 import {
@@ -76,6 +76,7 @@ import {
   parseSort,
   searchAssets,
 } from "./MockUtils";
+import { mockValidationMessage } from "./MockValidation";
 
 // The in-memory CalmLens API and CDN behind the mock clients. The mocks run the real clients,
 // whose `fetch` is `MockCalmLensApi.handle`: every request is answered here with the API's
@@ -568,9 +569,23 @@ const fail = (
   );
 
 /**
- * A request the API's schema refuses: `validation/invalid-request` with HTTP 400, listing the field
- * and its issue code (such as `validation/too-big`) in `details.issues`.
+ * The viewer claims a CDN request carries, in its query or else its header, as the CDN reads them
+ * (ViewerClaims.ts): `undefined` when they aren't JSON or the API's VIEWER_CLAIMS_SCHEMA refuses
+ * them, such as a region that isn't a viewer country.
  */
+const readViewerClaims = (request: MockRequest): MockViewerClaims | undefined => {
+  const raw = request.query.get("viewerClaims") ?? request.headers.get("X-CalmLens-Viewer-Claims");
+  if (raw === null) return {};
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  const parsed = VIEWER_CLAIMS_SCHEMA.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+};
+
 /** Clocks differ a little between the server that signs and the CDN. */
 const GRANT_CLOCK_SKEW_MS = 60_000;
 
@@ -586,8 +601,9 @@ const fromBase64UrlBytes = (value: string): Uint8Array | undefined => {
 
 /**
  * Reads a grant `cdn.signAssetUrl` signed with `apiKey` for `projectId`, as the CDN reads one
- * (CdnSignatureUtils.ts): `undefined` unless it names this key and its MAC matches, or when it
- * would outlive the longest a URL may last.
+ * (CdnSignatureUtils.ts): `lifetime` when it would outlive the longest a URL may last (checked
+ * before its MAC, as the URL carries the expiry), else `undefined` unless it names this key and
+ * its MAC matches.
  */
 const readApiKeyGrant = async (
   segment: string,
@@ -596,6 +612,7 @@ const readApiKeyGrant = async (
   now: number,
 ): Promise<
   | { asset: { assetId: string } | { externalId: string }; original: boolean; expiresAt: number }
+  | "lifetime"
   | undefined
 > => {
   const bytes = fromBase64UrlBytes(segment.slice(ASSET_GRANT_TOKEN_PREFIX.length));
@@ -611,7 +628,7 @@ const readApiKeyGrant = async (
   const decoded = decodeApiKeyAssetGrantPayload(payload);
   if (!decoded) return undefined;
   if (decoded.expiresAt > now + SIGNED_ASSET_URL_MAX_TTL_SECONDS * 1000 + GRANT_CLOCK_SKEW_MS)
-    return undefined;
+    return "lifetime";
   const secret = await apiKeySigningSecret(apiKey);
   if ((await assetGrantKeyId(secret)) !== decoded.keyId) return undefined;
   const expected = await apiKeyAssetGrantMac(secret, projectId, payload);
@@ -621,10 +638,40 @@ const readApiKeyGrant = async (
   return { asset: decoded.asset, original: decoded.original, expiresAt: decoded.expiresAt };
 };
 
-const invalidField = (code: string, path: string) =>
-  new ApiFailure(400, API_ERROR_CODES.VALIDATION_INVALID_REQUEST, `Invalid ${path}`, {
-    issues: [{ path, message: `Invalid ${path}`, code }],
-  });
+/**
+ * A request the API's schema refuses: `validation/invalid-request` (HTTP 400) with one issue in
+ * `details.issues`. Its message depends on the operation whose request is refused, which
+ * `answer` knows: `resolve` gives the failure the API sends, with the API's message for the
+ * field (MockValidationMessages.ts). `value` is what was sent at `path` (`undefined` when left
+ * out); an unknown field's issue is on its parent object, with `key` naming it.
+ */
+class ValidationFailure extends ApiFailure {
+  constructor(
+    readonly issue: { code: string; path: string; value: unknown; key?: string },
+    operation = "",
+  ) {
+    const message = mockValidationMessage(
+      operation,
+      issue.path,
+      issue.code,
+      issue.value,
+      issue.key,
+    );
+    super(
+      400,
+      API_ERROR_CODES.VALIDATION_INVALID_REQUEST,
+      issue.path ? `${issue.path}: ${message}` : message,
+      { issues: [{ path: issue.path, message, code: issue.code }] },
+    );
+  }
+
+  resolve(operation: string): ValidationFailure {
+    return new ValidationFailure(this.issue, operation);
+  }
+}
+
+const invalidField = (code: string, path: string, value: unknown, key?: string) =>
+  new ValidationFailure({ code, path, value, ...(key !== undefined && { key }) });
 
 /** The asset fields an upload carries in its body; the API refuses them in the query string. */
 const UPLOAD_OPTION_KEYS = [
@@ -714,16 +761,17 @@ const assertNoUploadOptionsInQuery = (query: URLSearchParams) => {
  */
 const checkMetadata = (metadata: unknown) => {
   if (metadata === undefined || metadata === null) return;
-  if (!Array.isArray(metadata)) throw invalidField("validation/invalid-type", "metadata");
+  if (!Array.isArray(metadata)) throw invalidField("validation/invalid-type", "metadata", metadata);
   metadata.forEach((item: unknown, index) => {
     if (typeof item !== "object" || item === null || Array.isArray(item)) {
-      throw invalidField("validation/invalid-type", `metadata.${index}`);
+      throw invalidField("validation/invalid-type", `metadata.${index}`, item);
     }
-    if (typeof (item as { id?: unknown }).id !== "string") {
-      throw invalidField("validation/invalid-type", `metadata.${index}.id`);
+    const { id, value } = item as { id?: unknown; value?: unknown };
+    if (typeof id !== "string") {
+      throw invalidField("validation/invalid-type", `metadata.${index}.id`, id);
     }
-    if ((item as { value?: unknown }).value === undefined) {
-      throw invalidField("validation/invalid-value", `metadata.${index}.value`);
+    if (value === undefined) {
+      throw invalidField("validation/invalid-value", `metadata.${index}.value`, value);
     }
   });
 };
@@ -788,27 +836,70 @@ const mockPresetSettings = (): Policy["settings"] =>
  */
 const checkPolicySettings = (settings: unknown) => {
   const categories = (settings as { categorySettings?: Record<string, unknown> })?.categorySettings;
-  if (!categories || typeof categories !== "object")
-    throw invalidField("validation/invalid-type", "settings.categorySettings");
+  if (!categories || typeof categories !== "object" || Array.isArray(categories))
+    throw invalidField("validation/invalid-type", "settings.categorySettings", categories);
   for (const category of CLASSIFICATION_CATEGORIES) {
+    const path = `settings.categorySettings.${category}`;
     const value = categories[category] as Record<string, unknown> | undefined;
-    if (!value || typeof value !== "object")
-      throw invalidField("validation/invalid-type", `settings.categorySettings.${category}`);
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      throw invalidField("validation/invalid-type", path, value);
     for (const key of ["allowances", "restrictions"])
       if (!Array.isArray(value[key]))
-        throw invalidField(
-          "validation/invalid-type",
-          `settings.categorySettings.${category}.${key}`,
-        );
+        throw invalidField("validation/invalid-type", `${path}.${key}`, value[key]);
     if (typeof value.action !== "string")
-      throw invalidField(
-        "validation/invalid-value",
-        `settings.categorySettings.${category}.action`,
-      );
+      throw invalidField("validation/invalid-value", `${path}.action`, value.action);
+    // Like the API's strict schema, an unknown field is an issue on the object holding it.
+    const unknown = Object.keys(value).find((key) => !CATEGORY_SETTING_KEYS.includes(key));
+    if (unknown !== undefined) throw invalidField("validation/unknown-field", path, value, unknown);
   }
-  for (const key of Object.keys(categories))
-    if (!(CLASSIFICATION_CATEGORIES as readonly string[]).includes(key))
-      throw invalidField("validation/unknown-field", `settings.categorySettings.${key}`);
+  const unknown = Object.keys(categories).find(
+    (key) => !(CLASSIFICATION_CATEGORIES as readonly string[]).includes(key),
+  );
+  if (unknown !== undefined)
+    throw invalidField(
+      "validation/unknown-field",
+      "settings.categorySettings",
+      categories,
+      unknown,
+    );
+};
+
+/** The fields a category's policy settings hold (MODERATION_POLICY_SETTINGS_SCHEMA). */
+const CATEGORY_SETTING_KEYS: readonly string[] = ["action", "allowances", "restrictions"];
+
+/**
+ * The operation whose request schema the API validates a request with, for its messages:
+ * `assets.classify` and `text.classify` send `assets.create`'s request.
+ */
+const validatedOperation = (operation: MockCalmLensOperation | undefined): string =>
+  operation === "assets.classify" || operation === "text.classify"
+    ? "assets.create"
+    : (operation ?? "");
+
+/**
+ * A folder name as the API's schema (FOLDER_NAME_SCHEMA) reads it: a string, trimmed, of 1 to
+ * 100 characters.
+ */
+const checkFolderName = (name: unknown): string => {
+  if (typeof name !== "string") throw invalidField("validation/invalid-type", "name", name);
+  const trimmed = name.trim();
+  if (!trimmed) throw invalidField("validation/too-small", "name", trimmed);
+  if (trimmed.length > 100) throw invalidField("validation/too-big", "name", trimmed);
+  return trimmed;
+};
+
+/**
+ * A hash list's fields as the API's schema reads them: a name with text other than whitespace
+ * and an action of `flag` or `block`, both required to create a list.
+ */
+const checkHashListFields = (body: Record<string, unknown>, create: boolean) => {
+  const { name, action } = body;
+  if (create || name !== undefined) {
+    if (typeof name !== "string") throw invalidField("validation/invalid-type", "name", name);
+    if (!name.trim()) throw invalidField("validation/invalid-value", "name", name);
+  }
+  if ((create || action !== undefined) && action !== "flag" && action !== "block")
+    throw invalidField("validation/invalid-value", "action", action);
 };
 
 /** The client methods that send a request, the one it is recorded under first. */
@@ -999,7 +1090,8 @@ interface UploadFields {
   url?: string;
   contentType?: string;
   bytes?: Uint8Array<ArrayBuffer>;
-  part?: { partNumber: number; isFinal: boolean; totalSizeInBytes?: number };
+  /** A first part's number and whether it is the last, the declared total and its own size. */
+  part?: { partNumber: number; isFinal: boolean; totalSizeInBytes?: number; sizeInBytes?: number };
 }
 
 const createMonotonicClock = () => {
@@ -1345,27 +1437,31 @@ export class MockCalmLensApi {
    */
   private async decideAsset(assetId: string, body: Record<string, unknown>): Promise<Asset> {
     const { decision, note: rawNote, categories: rawCategories } = body;
-    if (decision === "purged") {
-      if (body.confirmPurge !== true)
-        throw invalidField("validation/invalid-value", "confirmPurge");
-    } else if (!REVIEW_DECISIONS.includes(decision as MockReviewDecision)) {
-      throw invalidField("validation/invalid-value", "decision");
-    }
-    if (typeof rawNote !== "string") throw invalidField("validation/invalid-type", "note");
+    // In the API schema's order: the decision picks the schema, then its note, categories and
+    // purge confirmation.
+    if (!REVIEW_DECISIONS.includes(decision as MockReviewDecision))
+      throw invalidField("validation/invalid-value", "decision", decision);
+    if (typeof rawNote !== "string") throw invalidField("validation/invalid-type", "note", rawNote);
     const note = rawNote.trim();
-    if (!note) throw invalidField("validation/too-small", "note");
-    if (note.length > MAX_DECISION_NOTE_LENGTH) throw invalidField("validation/too-big", "note");
-    if (
-      rawCategories !== undefined &&
-      (!Array.isArray(rawCategories) ||
-        rawCategories.some(
-          (category) => !(CLASSIFICATION_CATEGORIES as readonly unknown[]).includes(category),
-        ))
-    )
-      throw invalidField("validation/invalid-value", "categories");
+    if (!note) throw invalidField("validation/too-small", "note", note);
+    if (note.length > MAX_DECISION_NOTE_LENGTH)
+      throw invalidField("validation/too-big", "note", note);
+    if (rawCategories !== undefined) {
+      if (!Array.isArray(rawCategories))
+        throw invalidField("validation/invalid-type", "categories", rawCategories);
+      rawCategories.forEach((category, index) => {
+        if (!(CLASSIFICATION_CATEGORIES as readonly unknown[]).includes(category))
+          throw invalidField("validation/invalid-value", `categories.${index}`, category);
+      });
+      if (rawCategories.length > CLASSIFICATION_CATEGORIES.length)
+        throw invalidField("validation/too-big", "categories", rawCategories);
+      if (new Set(rawCategories).size !== rawCategories.length)
+        throw invalidField("validation/invalid-value", "categories", rawCategories);
+    }
+    if (decision === "purged" && body.confirmPurge !== true)
+      throw invalidField("validation/invalid-value", "confirmPurge", body.confirmPurge);
     // Like the API (getDecisionCategories), allowing records no categories.
-    const categories =
-      decision === "allowed" ? [] : [...new Set((rawCategories ?? []) as string[])];
+    const categories = decision === "allowed" ? [] : ((rawCategories ?? []) as string[]);
     const asset = await this.findOwnAsset(assetId);
     if (asset.upload.status === "uploading" || asset.classification.status === "processing") {
       throw fail(API_ERROR_CODES.ASSET_PROCESSING);
@@ -1820,6 +1916,8 @@ export class MockCalmLensApi {
       answer = await this.route(request, session);
     } catch (failure) {
       // A failed request frees its idempotency key, like the API.
+      if (failure instanceof ValidationFailure)
+        return this.failureResponse(failure.resolve(validatedOperation(operation)), url);
       if (failure instanceof ApiFailure) return this.failureResponse(failure, url);
       throw failure;
     }
@@ -2128,7 +2226,7 @@ export class MockCalmLensApi {
       body.settings !== undefined &&
       (typeof body.settings !== "object" || Array.isArray(body.settings) || body.settings === null)
     )
-      throw invalidField("validation/invalid-type", "settings");
+      throw invalidField("validation/invalid-type", "settings", body.settings);
     const settings =
       body.settings === undefined
         ? undefined
@@ -2199,12 +2297,10 @@ export class MockCalmLensApi {
   private readonly hashListEntries = new Map<string, HashListEntry>();
 
   private createHashList(body: Record<string, unknown>): HashList {
-    const { name, description, action } = body;
-    if (typeof name !== "string" || !name.trim() || (action !== "flag" && action !== "block")) {
-      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, {
-        message: "A hash list needs a name and an action of flag or block",
-      });
-    }
+    checkHashListFields(body, true);
+    const { description } = body;
+    const name = body.name as string;
+    const action = body.action as HashList["action"];
     const now = this.now();
     const list: HashList = {
       id: this.createId("hl"),
@@ -2233,6 +2329,7 @@ export class MockCalmLensApi {
   }
 
   private updateHashList(hashListId: string, body: Record<string, unknown>): HashList {
+    checkHashListFields(body, false);
     const list = this.findHashList(hashListId);
     const updated: HashList = {
       ...list,
@@ -2269,25 +2366,20 @@ export class MockCalmLensApi {
     hashListId: string,
     body: Record<string, unknown>,
   ): Promise<Answer> {
-    const list = this.findHashList(hashListId);
     let hash = typeof body.hash === "string" ? body.hash.trim().toLowerCase() : undefined;
     let quality = typeof body.quality === "number" ? body.quality : null;
     const assetId = typeof body.assetId === "string" ? body.assetId : undefined;
-    if ((hash === undefined) === (assetId === undefined)) {
-      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, {
-        message: "Send either hash or assetId",
-      });
-    }
+    // Like the API's schema, before the list is looked up.
+    if (hash !== undefined && !/^[0-9a-f]{64}$/.test(hash))
+      throw invalidField("validation/invalid-format", "hash", body.hash);
+    if ((hash === undefined) === (assetId === undefined))
+      throw invalidField("validation/invalid-value", "", body);
+    const list = this.findHashList(hashListId);
     if (assetId) {
       const { content } = await this.findOwnAsset(assetId);
       if (!content.perceptualHash) throw fail(API_ERROR_CODES.HASH_LIST_ASSET_NOT_HASHED);
       hash = content.perceptualHash;
       quality = content.perceptualHashQuality ?? null;
-    }
-    if (!/^[0-9a-f]{64}$/.test(hash!)) {
-      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, {
-        message: "Use a PDQ hash of 64 hexadecimal characters",
-      });
     }
     const existing = [...this.hashListEntries.values()].find(
       (entry) => entry.hashListId === list.id && entry.hash === hash,
@@ -2307,15 +2399,21 @@ export class MockCalmLensApi {
     return [201, entry];
   }
 
-  /** The request's JSON body, or `{}` without one. */
+  /**
+   * The request's JSON body: `{}` without one or when it isn't JSON, as the API reads it. A body
+   * that isn't an object is refused as the API's object schemas refuse it.
+   */
   private json(request: MockRequest): Record<string, unknown> {
     if (request.bytes.byteLength === 0) return {};
+    let body: unknown;
     try {
-      const body = JSON.parse(new TextDecoder().decode(request.bytes));
-      return body && typeof body === "object" ? body : {};
+      body = JSON.parse(new TextDecoder().decode(request.bytes));
     } catch {
-      throw invalidField("validation/invalid-type", "");
+      return {};
     }
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      throw invalidField("validation/invalid-type", "", body);
+    return body as Record<string, unknown>;
   }
 
   // ---- Query values ------------------------------------------------------------------------
@@ -2328,19 +2426,38 @@ export class MockCalmLensApi {
   private checkDecisionWait(query: URLSearchParams): void {
     const waitFor = query.get("waitFor");
     if (waitFor !== null && waitFor !== "decision")
-      throw invalidField("validation/invalid-value", "waitFor");
+      throw invalidField("validation/invalid-value", "waitFor", waitFor);
     const waitTimeout = this.integer(query, "waitTimeout", 30);
-    if (waitTimeout < 1) throw invalidField("validation/too-small", "waitTimeout");
-    if (waitTimeout > 30) throw invalidField("validation/too-big", "waitTimeout");
+    if (waitTimeout < 1) throw invalidField("validation/too-small", "waitTimeout", waitTimeout);
+    if (waitTimeout > 30) throw invalidField("validation/too-big", "waitTimeout", waitTimeout);
   }
 
   private integer(query: URLSearchParams, name: string, fallback: number): number {
     const raw = query.get(name);
     if (raw === null) return fallback;
     const value = Number(raw);
-    if (raw.trim() === "" || !Number.isFinite(value))
-      throw invalidField("validation/invalid-type", name);
-    if (!Number.isInteger(value)) throw invalidField("validation/invalid-type", name);
+    // Like the API's query coercion, a value the field still refuses keeps its string.
+    if (raw.trim() === "" || !Number.isInteger(value))
+      throw invalidField("validation/invalid-type", name, raw);
+    return value;
+  }
+
+  /**
+   * A field the API's schema reads with `z.coerce.number().int()`: the text is converted first,
+   * so `1.5` is a number that isn't whole and other text is NaN. With `positive`, it must be at
+   * least 1.
+   */
+  private coercedInteger(
+    query: URLSearchParams,
+    name: string,
+    fallback: number,
+    { positive = false } = {},
+  ): number {
+    const raw = query.get(name);
+    if (raw === null) return fallback;
+    const value = Number(raw);
+    if (!Number.isInteger(value)) throw invalidField("validation/invalid-type", name, value);
+    if (positive && value < 1) throw invalidField("validation/too-small", name, value);
     return value;
   }
 
@@ -2350,7 +2467,7 @@ export class MockCalmLensApi {
       query.get("sort"),
       fields,
       max,
-      () => invalidField("validation/invalid-value", "sort") as unknown as Error,
+      () => invalidField("validation/invalid-value", "sort", query.get("sort")) as unknown as Error,
     );
   }
 
@@ -2360,7 +2477,7 @@ export class MockCalmLensApi {
   ): Error =>
     (code === "cursor/invalid"
       ? fail(API_ERROR_CODES.CURSOR_INVALID)
-      : invalidField(code, path ?? "pageSize")) as unknown as Error;
+      : invalidField(code, path ?? "pageSize", undefined)) as unknown as Error;
 
   /**
    * A cursor list's query, checked like CURSOR_PAGE_QUERY_SCHEMA before anything else: `pageSize`
@@ -2368,8 +2485,8 @@ export class MockCalmLensApi {
    */
   private pageQuery(query: URLSearchParams) {
     const pageSize = this.integer(query, "pageSize", DEFAULT_PAGE_SIZE);
-    if (pageSize < 1) throw invalidField("validation/too-small", "pageSize");
-    if (pageSize > 100) throw invalidField("validation/too-big", "pageSize");
+    if (pageSize < 1) throw invalidField("validation/too-small", "pageSize", pageSize);
+    if (pageSize > 100) throw invalidField("validation/too-big", "pageSize", pageSize);
     return {
       pageSize,
       cursor: query.get("cursor") ?? undefined,
@@ -2433,20 +2550,20 @@ export class MockCalmLensApi {
   private async requestReview(assetId: string, body: Record<string, unknown>): Promise<Answer> {
     const { note: rawNote, reporterId: rawReporterId } = body;
     if (rawReporterId !== undefined && typeof rawReporterId !== "string")
-      throw invalidField("validation/invalid-type", "reporterId");
+      throw invalidField("validation/invalid-type", "reporterId", rawReporterId);
     // Like the API's schema (REPORTER_ID_SCHEMA): trimmed, 1 to 256 characters.
     const reporterId = rawReporterId?.trim();
     if (reporterId !== undefined && !reporterId)
-      throw invalidField("validation/too-small", "reporterId");
+      throw invalidField("validation/too-small", "reporterId", reporterId);
     if (reporterId && reporterId.length > 256)
-      throw invalidField("validation/too-big", "reporterId");
+      throw invalidField("validation/too-big", "reporterId", reporterId);
     if (rawNote !== undefined && typeof rawNote !== "string") {
-      throw invalidField("validation/invalid-type", "note");
+      throw invalidField("validation/invalid-type", "note", rawNote);
     }
     const note = rawNote?.trim();
-    if (note !== undefined && !note) throw invalidField("validation/too-small", "note");
+    if (note !== undefined && !note) throw invalidField("validation/too-small", "note", note);
     if (note && note.length > MAX_DECISION_NOTE_LENGTH) {
-      throw invalidField("validation/too-big", "note");
+      throw invalidField("validation/too-big", "note", note);
     }
     const asset = await this.findOwnAsset(assetId);
     if (asset.content.safetyHold) {
@@ -2608,12 +2725,16 @@ export class MockCalmLensApi {
    */
   private async searchAssets(params: URLSearchParams) {
     // Like the API's query schema: a trimmed query of 1 to 200 characters, 1 to 20 results.
-    const query = (params.get("query") ?? "").trim();
-    if (!query) throw invalidField("validation/too-small", "query");
-    if (query.length > MAX_SEARCH_QUERY_LENGTH) throw invalidField("validation/too-big", "query");
-    const pageSize = this.integer(params, "pageSize", 10);
-    if (pageSize < 1) throw invalidField("validation/too-small", "pageSize");
-    if (pageSize > MAX_SEARCH_PAGE_SIZE) throw invalidField("validation/too-big", "pageSize");
+    const rawQuery = params.get("query");
+    if (rawQuery === null) throw invalidField("validation/invalid-type", "query", undefined);
+    const query = rawQuery.trim();
+    if (!query) throw invalidField("validation/too-small", "query", query);
+    if (query.length > MAX_SEARCH_QUERY_LENGTH)
+      throw invalidField("validation/too-big", "query", query);
+    const pageSize = this.coercedInteger(params, "pageSize", 10);
+    if (pageSize < 1) throw invalidField("validation/too-small", "pageSize", pageSize);
+    if (pageSize > MAX_SEARCH_PAGE_SIZE)
+      throw invalidField("validation/too-big", "pageSize", pageSize);
     const assets = await this.databaseStorage.listAssets(this.projectId);
     const extractedTexts = new Map(
       await Promise.all(
@@ -2642,8 +2763,8 @@ export class MockCalmLensApi {
   private async listTimeline(assetId: string, query: URLSearchParams) {
     const asset = await this.findOwnAsset(assetId);
     const pageSize = this.integer(query, "pageSize", DEFAULT_PAGE_SIZE);
-    if (pageSize < 1) throw invalidField("validation/too-small", "pageSize");
-    if (pageSize > 100) throw invalidField("validation/too-big", "pageSize");
+    if (pageSize < 1) throw invalidField("validation/too-small", "pageSize", pageSize);
+    if (pageSize > 100) throw invalidField("validation/too-big", "pageSize", pageSize);
     if (asset.content.safetyHold) {
       throw fail(API_ERROR_CODES.ASSET_HELD, { details: { hold: "safety" } });
     }
@@ -2653,7 +2774,7 @@ export class MockCalmLensApi {
 
   private async updateAsset(assetId: string, body: Record<string, unknown>): Promise<Asset> {
     checkMetadata(body.metadata);
-    if (body.name === null) throw invalidField("validation/invalid-type", "name");
+    if (body.name === null) throw invalidField("validation/invalid-type", "name", body.name);
     const asset = await this.findOwnAsset(assetId);
     // Like the API: an externalId stays unique in the project; `null` clears a field.
     if (body.externalId) {
@@ -2712,18 +2833,20 @@ export class MockCalmLensApi {
    * carry no safety holds, so none is skipped.
    */
   private async batch(body: Record<string, unknown>) {
-    const assetIds = Array.isArray(body.assetIds) ? (body.assetIds as unknown[]) : [];
-    const operation = body.operation;
-    if (assetIds.length === 0) throw invalidField("validation/too-small", "assetIds");
-    if (assetIds.length > 500) throw invalidField("validation/too-big", "assetIds");
-    if (operation !== "delete" && operation !== "remove-content") {
-      throw invalidField("validation/invalid-value", "operation");
-    }
-    assetIds.forEach((assetId, index) => {
-      if (typeof assetId !== "string" || !isId(assetId, "asset")) {
-        throw invalidField("validation/invalid-format", `assetIds.${index}`);
-      }
+    const { assetIds, operation } = body;
+    if (!Array.isArray(assetIds))
+      throw invalidField("validation/invalid-type", "assetIds", assetIds);
+    if (assetIds.length === 0) throw invalidField("validation/too-small", "assetIds", assetIds);
+    if (assetIds.length > 500) throw invalidField("validation/too-big", "assetIds", assetIds);
+    assetIds.forEach((assetId: unknown, index) => {
+      if (typeof assetId !== "string")
+        throw invalidField("validation/invalid-type", `assetIds.${index}`, assetId);
+      if (!isId(assetId, "asset"))
+        throw invalidField("validation/invalid-format", `assetIds.${index}`, assetId);
     });
+    if (operation !== "delete" && operation !== "remove-content") {
+      throw invalidField("validation/invalid-value", "operation", operation);
+    }
     const assets: Asset[] = [];
     for (const assetId of new Set(assetIds as string[])) {
       assets.push(await this.findOwnAsset(assetId));
@@ -2818,13 +2941,10 @@ export class MockCalmLensApi {
     if (upload !== "content" && upload !== "part") {
       const body = this.json(request);
       checkMetadata(body.metadata);
-      const {
-        content,
-        part,
-        sizeInBytes: _size,
-        totalSizeInBytes,
-        ...fields
-      } = body as Record<string, unknown> & {
+      const { content, part, sizeInBytes, totalSizeInBytes, ...fields } = body as Record<
+        string,
+        unknown
+      > & {
         content?: { plainText?: unknown; type?: unknown };
         part?: { plainText?: unknown; type?: unknown; partNumber?: unknown; isFinal?: unknown };
         totalSizeInBytes?: unknown;
@@ -2833,9 +2953,14 @@ export class MockCalmLensApi {
       if (text === undefined) return fields as unknown as UploadFields;
       // As the API does, `content` text without a type is `text/plain`; a part needs its type.
       const type = content && text.type === undefined ? "text/plain" : text.type;
-      if (typeof text.plainText !== "string" || typeof type !== "string") {
-        throw invalidField("validation/invalid-type", content ? "content" : "part");
-      }
+      // Like the API's schema, which reports the plain-text option of the payload union.
+      const field = content ? "content" : "part";
+      if (typeof text.plainText !== "string")
+        throw invalidField("validation/invalid-type", `${field}.plainText`, text.plainText);
+      if (typeof type !== "string")
+        throw invalidField("validation/invalid-type", `${field}.type`, text.type);
+      if (content && !/\S/.test(text.plainText))
+        throw invalidField("validation/invalid-format", "content.plainText", text.plainText);
       return {
         ...(fields as unknown as UploadFields),
         contentType: type,
@@ -2845,6 +2970,7 @@ export class MockCalmLensApi {
               partNumber: typeof part.partNumber === "number" ? part.partNumber : 1,
               isFinal: part.isFinal === true,
               totalSizeInBytes: typeof totalSizeInBytes === "number" ? totalSizeInBytes : undefined,
+              sizeInBytes: typeof sizeInBytes === "number" ? sizeInBytes : undefined,
             }
           : undefined,
       };
@@ -2866,8 +2992,9 @@ export class MockCalmLensApi {
     const unknown = Object.keys(options).find(
       (key) => !(UPLOAD_OPTION_KEYS as readonly string[]).includes(key),
     );
-    if (unknown !== undefined) throw invalidField("validation/unknown-field", unknown);
-    if (typeof options.name !== "string") throw invalidField("validation/invalid-type", "name");
+    if (unknown !== undefined) throw invalidField("validation/unknown-field", "", options, unknown);
+    if (typeof options.name !== "string")
+      throw invalidField("validation/invalid-type", "name", options.name);
     checkMetadata(options.metadata);
     const total = query.get("totalSizeInBytes");
     return {
@@ -2877,10 +3004,16 @@ export class MockCalmLensApi {
       part:
         upload === "part"
           ? {
-              partNumber: this.integer(query, "partNumber", 1),
+              partNumber: this.coercedInteger(query, "partNumber", 1, { positive: true }),
               isFinal: query.get("isFinal") === "true",
               totalSizeInBytes:
-                total === null ? undefined : this.integer(query, "totalSizeInBytes", 0),
+                total === null
+                  ? undefined
+                  : this.coercedInteger(query, "totalSizeInBytes", 0, { positive: true }),
+              sizeInBytes:
+                query.get("sizeInBytes") === null
+                  ? undefined
+                  : this.coercedInteger(query, "sizeInBytes", 0, { positive: true }),
             }
           : undefined,
     };
@@ -2953,6 +3086,8 @@ export class MockCalmLensApi {
   }
 
   private async storeAsset(fields: UploadFields, queue: boolean): Promise<Asset> {
+    if (typeof fields.name !== "string")
+      throw invalidField("validation/invalid-type", "name", fields.name);
     if (!fields.name)
       throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, { message: "Asset name is required" });
     // A URL upload fetches the URL: a served URL's content is stored and typed by its content
@@ -2994,6 +3129,7 @@ export class MockCalmLensApi {
       if (!validation.ok) {
         throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, { message: validation.error });
       }
+      this.checkDeclaredPartSize(part.sizeInBytes, partSize);
       if (!part.isFinal) {
         const totalError = this.multipartTotalSizeError(part.totalSizeInBytes, partSize, false);
         if (totalError) throw fail(totalError);
@@ -3123,10 +3259,21 @@ export class MockCalmLensApi {
     return stored;
   }
 
+  /**
+   * Like the API (uploadR2MultipartPart), a part whose declared `sizeInBytes` isn't the size of
+   * the bytes it carries is refused before anything is stored.
+   */
+  private checkDeclaredPartSize(declared: number | undefined, received: number): void {
+    if (declared !== undefined && declared !== received)
+      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, {
+        message: "sizeInBytes must match the multipart upload payload size",
+      });
+  }
+
   /** Continues a multipart upload: parts must arrive in order while it is `uploading`. */
   private async uploadPart(assetId: string, request: MockRequest): Promise<Asset> {
     const { query, bytes } = request;
-    const partNumber = this.integer(query, "partNumber", 0);
+    const partNumber = this.coercedInteger(query, "partNumber", 0, { positive: true });
     const isFinal = query.get("isFinal") === "true";
     // In the API's order: the upload must be open, parts arrive in order, image totals and
     // the declared total are checked, then the part itself (5 MiB unless it is the last).
@@ -3149,6 +3296,12 @@ export class MockCalmLensApi {
     if (!validation.ok) {
       throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, { message: validation.error });
     }
+    this.checkDeclaredPartSize(
+      query.get("sizeInBytes") === null
+        ? undefined
+        : this.coercedInteger(query, "sizeInBytes", 0, { positive: true }),
+      bytes.byteLength,
+    );
 
     await this.imageStorage.putPart(assetId, { uint8Array: bytes, partNumber, isFinal });
     // `wait=false` queues the final part; without `wait`, the upload's saved choice applies.
@@ -3235,7 +3388,11 @@ export class MockCalmLensApi {
     // Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
     items.forEach((item, index) => {
       if (!isId(item.assetId, "asset"))
-        throw invalidField("validation/invalid-format", `context.items.${index}.assetId`);
+        throw invalidField(
+          "validation/invalid-format",
+          `context.items.${index}.assetId`,
+          item.assetId,
+        );
     });
     const posts = await Promise.all(
       items.map(async (item) => {
@@ -3802,6 +3959,12 @@ export class MockCalmLensApi {
     if (preset.access === "token" && !token)
       throw fail(API_ERROR_CODES.UPLOAD_PRESET_TOKEN_REQUIRED);
     const claims = token ? decodeUploadToken(token.replace(/^Bearer /, ""))?.claims : undefined;
+    // Like the API, a token that would outlive the longest a token may last is refused.
+    if (claims && claims.e > this.now() + UPLOAD_TOKEN_MAX_TTL_SECONDS * 1000 + GRANT_CLOCK_SKEW_MS)
+      throw fail(API_ERROR_CODES.UPLOAD_TOKEN_INVALID, {
+        message: `The upload token lasts longer than ${UPLOAD_TOKEN_MAX_TTL_SECONDS} seconds, the longest an upload token may last. Sign it with a shorter expiresIn.`,
+        details: { maxExpiresInSeconds: UPLOAD_TOKEN_MAX_TTL_SECONDS },
+      });
     // Like the API, a signed token uploads one asset, claimed before the upload is checked. The
     // mock verifies no signatures, so it checks only tokens it can read.
     if (claims && this.usedUploadTokens.has(claims.n))
@@ -3875,19 +4038,18 @@ export class MockCalmLensApi {
   private listEvents(query: URLSearchParams) {
     const pageSize = this.integer(query, "pageSize", DEFAULT_PAGE_SIZE);
     // Like the API's query schema: an integer from 1 to 100.
-    if (pageSize < 1) throw invalidField("validation/too-small", "pageSize");
-    if (pageSize > MAX_PAGE_SIZE) throw invalidField("validation/too-big", "pageSize");
+    if (pageSize < 1) throw invalidField("validation/too-small", "pageSize", pageSize);
+    if (pageSize > MAX_PAGE_SIZE) throw invalidField("validation/too-big", "pageSize", pageSize);
     // `types` is a comma-separated list of event types and `assetId` an asset ID, as the API takes.
     const typesValue = query.get("types");
     const types = typesValue === null ? [] : typesValue.split(",");
-    if (
-      typesValue !== null &&
-      (types.length === 0 || types.some((type) => !EVENT_TYPE_PATTERN.test(type)))
-    )
-      throw invalidField("validation/invalid-value", "types");
+    types.forEach((type, index) => {
+      if (!EVENT_TYPE_PATTERN.test(type))
+        throw invalidField("validation/invalid-value", `types.${index}`, type);
+    });
     const assetId = query.get("assetId");
     if (assetId !== null && !isId(assetId, "asset"))
-      throw invalidField("validation/invalid-format", "assetId");
+      throw invalidField("validation/invalid-format", "assetId", assetId);
     // Like the API, a cursor belongs to the filters it was issued with.
     const filter = btoa(JSON.stringify([[...new Set(types)].sort(), assetId]));
     const matches = (event: TypedEvent) =>
@@ -3898,17 +4060,8 @@ export class MockCalmLensApi {
     if (sinceValue !== null) {
       // Like the API: `since` is a time in epoch milliseconds, sent in place of a cursor.
       const since = this.integer(query, "since", 0);
-      if (since < 0) throw invalidField("validation/too-small", "since");
-      if (cursor) {
-        throw new ApiFailure(
-          400,
-          API_ERROR_CODES.VALIDATION_INVALID_REQUEST,
-          "Send either cursor or since",
-          {
-            issues: [{ path: "since", message: "Send either cursor or since", code: "custom" }],
-          },
-        );
-      }
+      if (since < 0) throw invalidField("validation/too-small", "since", since);
+      if (cursor) throw invalidField("validation/invalid-value", "since", since);
       const start = this.eventFeed.findIndex((event) => event.createdAt >= since);
       return this.eventsPage(
         start === -1 ? this.eventFeed.length : start,
@@ -4002,10 +4155,7 @@ export class MockCalmLensApi {
   }
 
   private async createFolder(body: Record<string, unknown>): Promise<Folder> {
-    const name = body.name;
-    if (typeof name !== "string" || !name) {
-      throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, { message: "Folder name is required" });
-    }
+    const name = checkFolderName(body.name);
     const parentId = (body.parentId as string | null | undefined) ?? null;
     if (parentId) await this.findOwnFolder(parentId);
     await this.assertUniqueFolderName(name, parentId);
@@ -4022,8 +4172,8 @@ export class MockCalmLensApi {
   }
 
   private async updateFolder(folderId: string, body: Record<string, unknown>): Promise<Folder> {
+    const name = body.name === undefined ? undefined : checkFolderName(body.name);
     const folder = await this.findOwnFolder(folderId);
-    const name = body.name as string | undefined;
     if (name !== undefined && name !== folder.name) {
       await this.assertUniqueFolderName(name, folder.parentId ?? null, folderId);
     }
@@ -4117,15 +4267,23 @@ export class MockCalmLensApi {
 
   /** Like the API: every preset's revision and settings are checked before any is saved. */
   private ensureUploadPresets(body: Record<string, unknown>) {
-    const definitions = Array.isArray(body.uploadPresets)
-      ? (body.uploadPresets as Record<string, any>[])
-      : [];
-    if (definitions.length === 0) throw invalidField("validation/too-small", "uploadPresets");
+    if (!Array.isArray(body.uploadPresets))
+      throw invalidField("validation/invalid-type", "uploadPresets", body.uploadPresets);
+    const definitions = body.uploadPresets as Record<string, any>[];
+    if (definitions.length === 0)
+      throw invalidField("validation/too-small", "uploadPresets", definitions);
     const plans = definitions.map((definition, index) => {
-      if (typeof definition.key !== "string" || !definition.key)
-        throw invalidField("validation/invalid-type", `uploadPresets.${index}.key`);
-      if (typeof definition.name !== "string" || !definition.name)
-        throw invalidField("validation/invalid-type", `uploadPresets.${index}.name`);
+      const path = `uploadPresets.${index}`;
+      if (!definition || typeof definition !== "object" || Array.isArray(definition))
+        throw invalidField("validation/invalid-type", path, definition);
+      if (typeof definition.key !== "string")
+        throw invalidField("validation/invalid-type", `${path}.key`, definition.key);
+      if (!definition.key)
+        throw invalidField("validation/too-small", `${path}.key`, definition.key);
+      if (typeof definition.name !== "string")
+        throw invalidField("validation/invalid-type", `${path}.name`, definition.name);
+      if (!definition.name.trim())
+        throw invalidField("validation/invalid-value", `${path}.name`, definition.name);
       const existing = this.configuredPresets.get(definition.key);
       if (definition.revision !== undefined && definition.revision !== (existing?.revision ?? 0))
         throw fail(API_ERROR_CODES.UPLOAD_PRESET_REVISION_CONFLICT, {
@@ -4219,7 +4377,7 @@ export class MockCalmLensApi {
     this.checkSettingsRevision(body.revision);
     const settings = body.settings;
     if (!settings || typeof settings !== "object" || Array.isArray(settings))
-      throw invalidField("validation/invalid-type", "settings");
+      throw invalidField("validation/invalid-type", "settings", settings);
     const before = stringifyJsonCanonical(this.toProjectSettings().settings);
     const previous = this.projectSettingsValues;
     this.projectSettingsValues = { ...(settings as Record<string, unknown>) };
@@ -4236,7 +4394,7 @@ export class MockCalmLensApi {
   private patchProjectSettings(body: Record<string, unknown>): ProjectSettingsResource {
     const settings = body.settings;
     if (!settings || typeof settings !== "object" || Array.isArray(settings))
-      throw invalidField("validation/invalid-type", "settings");
+      throw invalidField("validation/invalid-type", "settings", settings);
     return this.updateProjectSettings({
       ...body,
       settings: applyMergePatch(this.projectSettingsValues, settings),
@@ -4254,8 +4412,10 @@ export class MockCalmLensApi {
   /** Creates or replaces fields by ID, keeping the others in order. */
   private ensureMetadataFields(body: Record<string, unknown>): MetadataFieldsResource {
     this.checkSettingsRevision(body.revision);
-    const fields = Array.isArray(body.fields) ? (body.fields as Record<string, unknown>[]) : [];
-    if (fields.length === 0) throw invalidField("validation/too-small", "fields");
+    if (!Array.isArray(body.fields))
+      throw invalidField("validation/invalid-type", "fields", body.fields);
+    const fields = body.fields as Record<string, unknown>[];
+    if (fields.length === 0) throw invalidField("validation/too-small", "fields", fields);
     const byId = new Map(fields.map((field) => [field.id, field]));
     const merged = [
       ...this.metadataFieldList.map((field) => byId.get(field.id) ?? field),
@@ -4281,8 +4441,10 @@ export class MockCalmLensApi {
 
   /** Saves each lens in order, like the API: new ones, or a changed definition. */
   private ensureLenses(body: Record<string, unknown>) {
-    const lenses = Array.isArray(body.lenses) ? (body.lenses as LensDefinition[]) : [];
-    if (lenses.length === 0) throw invalidField("validation/too-small", "lenses");
+    if (!Array.isArray(body.lenses))
+      throw invalidField("validation/invalid-type", "lenses", body.lenses);
+    const lenses = body.lenses as LensDefinition[];
+    if (lenses.length === 0) throw invalidField("validation/too-small", "lenses", lenses);
     return { lenses: lenses.map((lens) => this.ensureLens(lens)) };
   }
 
@@ -4326,8 +4488,10 @@ export class MockCalmLensApi {
 
   private createLens(body: Record<string, unknown>): Lens {
     const definition = body as LensDefinition;
-    if (typeof definition.identifier !== "string" || !definition.identifier)
-      throw invalidField("validation/invalid-type", "identifier");
+    if (typeof definition.identifier !== "string")
+      throw invalidField("validation/invalid-type", "identifier", definition.identifier);
+    if (!definition.identifier)
+      throw invalidField("validation/too-small", "identifier", definition.identifier);
     if (this.lenses.has(definition.identifier))
       throw fail(API_ERROR_CODES.LENS_IDENTIFIER_TAKEN, {
         details: { identifier: definition.identifier },
@@ -4400,10 +4564,22 @@ export class MockCalmLensApi {
     const assets = await this.databaseStorage.listAssets(this.projectId);
     // Like the CDN (CdnUtils.ts), the asset is `ext:` and its URL-encoded external ID, a grant
     // (`sig_…`) or its ID.
-    let grant: Awaited<ReturnType<typeof readApiKeyGrant>>;
+    let grant: Exclude<Awaited<ReturnType<typeof readApiKeyGrant>>, "lifetime">;
     let asset: Asset | undefined;
     if (assetSegment.startsWith(ASSET_GRANT_TOKEN_PREFIX)) {
-      grant = await readApiKeyGrant(assetSegment, this.apiKey, projectId, this.now());
+      const read = await readApiKeyGrant(assetSegment, this.apiKey, projectId, this.now());
+      if (read === "lifetime") {
+        return this.jsonResponse(
+          403,
+          {
+            code: API_ERROR_CODES.SIGNED_URL_INVALID,
+            message: `The signed URL lasts longer than ${SIGNED_ASSET_URL_MAX_TTL_SECONDS} seconds (24 hours), the longest a signed URL may last. Sign it with a shorter expiresIn.`,
+            details: { maxExpiresInSeconds: SIGNED_ASSET_URL_MAX_TTL_SECONDS },
+          },
+          url,
+        );
+      }
+      grant = read;
       if (!grant) {
         return this.jsonResponse(
           403,
@@ -4520,14 +4696,8 @@ export class MockCalmLensApi {
     // Then the viewer: content still being moderated, regional outcomes for the viewer's region,
     // and age-restricted content, which needs `viewerClaims.ageConfirmed` whatever the key. Then
     // access: private assets need an API key with `assets:download` for the asset's folder.
-    let claims: MockViewerClaims = {};
-    try {
-      claims = JSON.parse(
-        query.get("viewerClaims") ?? request.headers.get("X-CalmLens-Viewer-Claims") ?? "{}",
-      );
-    } catch {
-      return this.jsonResponse(400, { code: "viewer-claims/invalid" }, url);
-    }
+    const claims = readViewerClaims(request);
+    if (!claims) return this.jsonResponse(400, { code: "viewer-claims/invalid" }, url);
     const gate = this.viewerAvailability(asset, claims);
     if (gate.availability === "unavailable")
       return gate.code === "asset/not-available"
@@ -4684,19 +4854,13 @@ export class MockCalmLensApi {
    * A private asset's needs a grant or an API key with `assets:download`.
    */
   private serveInfo(request: MockRequest, asset: Asset, authorised: boolean): Response {
-    const { url, query } = request;
+    const { url } = request;
     const isPrivate = asset.visibility !== "public";
     if (isPrivate && !authorised) {
       return this.jsonResponse(404, { code: "asset/not-found", message: "Asset not found" }, url);
     }
-    let claims: MockViewerClaims = {};
-    try {
-      claims = JSON.parse(
-        query.get("viewerClaims") ?? request.headers.get("X-CalmLens-Viewer-Claims") ?? "{}",
-      );
-    } catch {
-      return this.jsonResponse(400, { code: "viewer-claims/invalid" }, url);
-    }
+    const claims = readViewerClaims(request);
+    if (!claims) return this.jsonResponse(400, { code: "viewer-claims/invalid" }, url);
     const status = asset.classification.moderation.decision;
     const restrictedInfo = isPrivate || status === "blocked" || status === "purged";
     if (restrictedInfo && !authorised)

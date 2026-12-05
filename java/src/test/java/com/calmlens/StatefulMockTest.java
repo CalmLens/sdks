@@ -514,8 +514,10 @@ class StatefulMockTest {
     JsonObject bare = send(api, "POST", assets, java.util.Map.of("contentType", "text/plain"), plain, "hello".getBytes(java.nio.charset.StandardCharsets.UTF_8));
     assertEquals(415, bare.get("status").getAsInt());
     assertEquals(ErrorCodes.REQUEST_UNSUPPORTED_CONTENT_TYPE, bare.get("code").getAsString());
-    // Options the API's strict schema doesn't know are refused.
-    assertIssue(raw(api, "POST", assets, java.util.Map.of("contentType", "text/plain"), "content", "{\"name\":\"x\",\"wait\":true}"), "wait", ErrorCodes.VALIDATION_UNKNOWN_FIELD);
+    // Options the API's strict schema doesn't know are refused, at the options' own (empty) path.
+    JsonObject unknown = raw(api, "POST", assets, java.util.Map.of("contentType", "text/plain"), "content", "{\"name\":\"x\",\"wait\":true}");
+    assertIssue(unknown, "", ErrorCodes.VALIDATION_UNKNOWN_FIELD);
+    assertEquals("Unrecognized key: \"wait\"", unknown.get("message").getAsString());
 
     // The fields come from the options part and the file from the file part.
     JsonObject stored = raw(api, "POST", assets, java.util.Map.of("contentType", "text/plain"), "content", "{\"name\":\"note.txt\",\"authorId\":\"user-1\"}");
@@ -590,8 +592,10 @@ class StatefulMockTest {
     assertEquals(List.of("asset.uploaded " + first.getId(), "asset.uploaded " + second.getId(), "asset.deleted " + first.getId()), seen);
 
     MockApi api = new MockApi("project-1", "https://api.calmlens.com/v1", "https://cdn.calmlens.com/v1", deterministic());
-    for (String types : List.of("", "asset.uploaded,", "Asset.Uploaded", "uploaded"))
-      assertIssue(raw(api, "GET", "/projects/project-1/events", java.util.Map.of("types", types), null, null), "types", "validation/invalid-value");
+    // Like the API, the list's first refused type is the issue's path.
+    for (String types : List.of("", "Asset.Uploaded", "uploaded"))
+      assertIssue(raw(api, "GET", "/projects/project-1/events", java.util.Map.of("types", types), null, null), "types.0", "validation/invalid-value");
+    assertIssue(raw(api, "GET", "/projects/project-1/events", java.util.Map.of("types", "asset.uploaded,"), null, null), "types.1", "validation/invalid-value");
     assertIssue(raw(api, "GET", "/projects/project-1/events", java.util.Map.of("assetId", "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"), null, null),
         "assetId", "validation/invalid-format");
   }

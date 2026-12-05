@@ -77,22 +77,35 @@ func (m *MockServerClient) listUploadPresets(q url.Values) (any, error) {
 // ensureUploadPresets creates or replaces presets by key. Like the API, every preset's revision and
 // settings are checked before any is saved, and an unchanged preset keeps its revision.
 func (m *MockServerClient) ensureUploadPresets(body calmlens.JSON, now int64) (any, error) {
-	definitions, _ := body["uploadPresets"].([]any)
+	definitions, isList := body["uploadPresets"].([]any)
+	if !isList {
+		return nil, validation("validation/invalid-type", "uploadPresets", field(body, "uploadPresets"))
+	}
 	if len(definitions) == 0 {
-		return nil, validation("validation/too-small", "uploadPresets")
+		return nil, validation("validation/too-small", "uploadPresets", definitions)
 	}
 	type plan struct {
 		existing, values calmlens.JSON
 	}
 	plans := make([]plan, 0, len(definitions))
 	for index, value := range definitions {
-		definition, _ := value.(map[string]any)
-		key, name := text(definition["key"]), text(definition["name"])
-		if key == "" {
-			return nil, validation("validation/invalid-type", fmt.Sprintf("uploadPresets.%d.key", index))
+		definition, isObject := value.(map[string]any)
+		if !isObject {
+			return nil, validation("validation/invalid-type", fmt.Sprintf("uploadPresets.%d", index), value)
 		}
-		if name == "" {
-			return nil, validation("validation/invalid-type", fmt.Sprintf("uploadPresets.%d.name", index))
+		key, isKey := definition["key"].(string)
+		switch {
+		case !isKey:
+			return nil, validation("validation/invalid-type", fmt.Sprintf("uploadPresets.%d.key", index), field(definition, "key"))
+		case key == "":
+			return nil, validation("validation/too-small", fmt.Sprintf("uploadPresets.%d.key", index), key)
+		}
+		name, isName := definition["name"].(string)
+		switch {
+		case !isName:
+			return nil, validation("validation/invalid-type", fmt.Sprintf("uploadPresets.%d.name", index), field(definition, "name"))
+		case name == "":
+			return nil, validation("validation/invalid-value", fmt.Sprintf("uploadPresets.%d.name", index), name)
 		}
 		existing := m.config.presets[key]
 		current := 0.0
@@ -282,7 +295,7 @@ func (m *MockServerClient) updateProjectSettings(body calmlens.JSON) (any, error
 	}
 	settings, ok := body["settings"].(map[string]any)
 	if !ok {
-		return nil, validation("validation/invalid-type", "settings")
+		return nil, validation("validation/invalid-type", "settings", field(body, "settings"))
 	}
 	before, previous := m.projectSettings()["settings"], m.config.settings
 	m.config.settings = settings
@@ -299,7 +312,7 @@ func (m *MockServerClient) updateProjectSettings(body calmlens.JSON) (any, error
 func (m *MockServerClient) patchProjectSettings(body calmlens.JSON) (any, error) {
 	patch, ok := body["settings"].(map[string]any)
 	if !ok {
-		return nil, validation("validation/invalid-type", "settings")
+		return nil, validation("validation/invalid-type", "settings", field(body, "settings"))
 	}
 	merged, _ := mergePatch(m.config.settings, patch).(map[string]any)
 	return m.updateProjectSettings(calmlens.JSON{"revision": body["revision"], "settings": merged})
@@ -339,9 +352,12 @@ func (m *MockServerClient) ensureMetadataFields(body calmlens.JSON) (any, error)
 	if err := m.checkSettingsRevision(body["revision"]); err != nil {
 		return nil, err
 	}
-	sent, _ := body["fields"].([]any)
+	sent, isList := body["fields"].([]any)
+	if !isList {
+		return nil, validation("validation/invalid-type", "fields", field(body, "fields"))
+	}
 	if len(sent) == 0 {
-		return nil, validation("validation/too-small", "fields")
+		return nil, validation("validation/too-small", "fields", sent)
 	}
 	byID := map[string]calmlens.JSON{}
 	for _, value := range sent {

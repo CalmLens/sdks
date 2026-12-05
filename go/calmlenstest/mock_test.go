@@ -256,6 +256,34 @@ func TestMockCDNChecksTheGrantsKeyAndSignature(t *testing.T) {
 	if _, code := status(foreign.URL); code != calmlens.CodeSignedURLInvalid {
 		t.Fatal("another key's grant:", code)
 	}
+	// Like the CDN, a grant lasting over 24 hours (and a minute for clock skew) is refused with
+	// the longest a signed URL may last.
+	long, err := c.CDN.SignAssetURL(calmlens.SignAssetURLOptions{ExternalID: "post.1", ExpiresIn: calmlens.MaxSignedURLExpiresIn + 120})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := c.FetchCDN(ctx, long.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lifetime struct {
+		Code    calmlens.ErrorCode
+		Details map[string]any
+	}
+	_ = json.NewDecoder(res.Body).Decode(&lifetime)
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden || lifetime.Code != calmlens.CodeSignedURLInvalid || lifetime.Details["maxExpiresInSeconds"] != float64(calmlens.MaxSignedURLExpiresIn) {
+		t.Fatalf("a grant lasting over 24 hours: %d %+v", res.StatusCode, lifetime)
+	}
+	// Like the CDN, a region claim must be a country.
+	for _, claims := range []string{`{"region":"XX"}`, `{"region":"EU"}`, `{"ageConfirmed":"yes"}`, `{"colour":"red"}`, `null`} {
+		if code, failure := status(signed.URL + "?viewerClaims=" + url.QueryEscape(claims)); code != http.StatusBadRequest || failure != calmlens.CodeViewerClaimsInvalid {
+			t.Fatalf("claims %s: %d %s", claims, code, failure)
+		}
+	}
+	if code, _ := status(signed.URL + "?viewerClaims=" + url.QueryEscape(`{"region":"DE","ageConfirmed":true}`)); code != http.StatusOK {
+		t.Fatal("a country's claims:", code)
+	}
 	tampered := strings.Replace(signed.URL, "/rendered", "", 1)
 	tampered = tampered[:len(tampered)-2] + "AA/rendered"
 	if _, code := status(tampered); code != calmlens.CodeSignedURLInvalid {
@@ -759,7 +787,7 @@ func TestMockEventsFeedRefusesMalformedFiltersAndEnqueuedEventsHaveActors(t *tes
 			t.Fatalf("%+v: got %v, want %s at %s", options, err, code, path)
 		}
 	}
-	refused(calmlens.ListEventsOptions{Types: []calmlens.EventType{calmlens.EventAssetBlocked, "blocked"}}, "validation/invalid-value", "types")
+	refused(calmlens.ListEventsOptions{Types: []calmlens.EventType{calmlens.EventAssetBlocked, "blocked"}}, "validation/invalid-value", "types.1")
 	refused(calmlens.ListEventsOptions{AssetID: "asset-1"}, "validation/invalid-format", "assetId")
 	start, err := c.Events.List(ctx, calmlens.ListEventsOptions{})
 	if err != nil {
@@ -1000,7 +1028,7 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 		{"raw upload metadata item not an object", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":["source"]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata.0")},
 		{"raw upload metadata id not a string", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":[{"id":7,"value":1}]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata.0.id")},
 		{"raw upload metadata without a value", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","metadata":[{"id":"source"}]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "metadata.0.value")},
-		{"upload form option the API doesn't know", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","colour":"red"}`), calmlens.CodeValidationInvalidRequest, issue("validation/unknown-field", "colour")},
+		{"upload form option the API doesn't know", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"name":"x","colour":"red"}`), calmlens.CodeValidationInvalidRequest, issue("validation/unknown-field", "")},
 		{"upload form with its file first", "POST", assets, "contentType=text%2Fplain", upload("content"), fileFirst, calmlens.CodeUploadPayloadInvalid, map[string]any{}},
 		{"raw upload that isn't a form", "POST", assets, "contentType=text%2Fplain", http.Header{"X-Calmlens-Upload": {"content"}, "Content-Type": {"text/plain"}}, "hello", calmlens.CodeRequestUnsupportedContentType, map[string]any{"contentType": "text/plain"}},
 		{"upload form with fields in its query", "POST", assets, "contentType=text%2Fplain&tags=d&authorId=u", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadOptionsInQuery, map[string]any{"fields": []any{"tags", "authorId"}}},
@@ -1010,6 +1038,13 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 		{"raw upload of a refused type", "POST", assets, "contentType=application%2Fzip", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadUnsupportedType, map[string]any{"mimeType": "application/zip", "source": "calmlens"}},
 		{"first part of a refused type", "POST", assets, "isFinal=true&contentType=application%2Fx-made-up", upload("part"), form(`{"name":"x"}`), calmlens.CodeUploadUnsupportedType, map[string]any{"mimeType": "application/x-made-up", "source": "calmlens"}},
 		{"text of a refused type", "POST", assets, "wait=true", jsonHeader, `{"name":"x","content":{"plainText":"hi","type":"application/x-made-up"}}`, calmlens.CodeUploadUnsupportedType, map[string]any{"mimeType": "application/x-made-up", "source": "calmlens"}},
+		{"whitespace text", "POST", assets, "wait=true", jsonHeader, `{"name":"x","content":{"plainText":"  "}}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-format", "content.plainText")},
+		{"text without a name", "POST", assets, "wait=true", jsonHeader, `{"content":{"plainText":"hi"}}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "name")},
+		{"upload form without a name", "POST", assets, "contentType=text%2Fplain", upload("content"), form(`{"tags":[]}`), calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "name")},
+		{"image over 10 MiB in one request", "POST", assets, "contentType=image%2Fpng", upload("content"), "--b\r\nContent-Disposition: form-data; name=\"options\"\r\n\r\n{\"name\":\"x\"}\r\n--b\r\nContent-Disposition: form-data; name=\"file\"\r\n\r\n" + strings.Repeat("x", 10*1024*1024+1) + "\r\n--b--\r\n", calmlens.CodeUploadTooLarge, map[string]any{"limitBytes": float64(10 * 1024 * 1024), "source": "plan"}},
+		{"video declaring over 2 GiB in parts", "POST", assets, "contentType=video%2Fmp4&partNumber=1&isFinal=false&totalSizeInBytes=2147483649", upload("part"), form(`{"name":"x"}`), calmlens.CodeUploadTooLarge, map[string]any{"limitBytes": float64(2 * 1024 * 1024 * 1024), "source": "plan"}},
+		{"first part numbered 2", "POST", assets, "contentType=video%2Fmp4&partNumber=2&isFinal=true", upload("part"), form(`{"name":"x"}`), calmlens.CodeUploadUseUploadPart, map[string]any{}},
+		{"form whose sizeInBytes isn't its file's", "POST", assets, "contentType=text%2Fplain&sizeInBytes=99", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadPayloadInvalid, map[string]any{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1670,6 +1705,18 @@ func TestMockReceivesPresetUploads(t *testing.T) {
 	other, _ := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploadPresetID: open})
 	if _, err = c.ReceivePresetUpload(ctx, PresetUpload{UploadPresetID: avatar, UploadToken: other.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenInvalid {
 		t.Fatalf("another preset's token: %v", err)
+	}
+	// Like the API, a token that would outlive an hour (and a minute for clock skew) is refused
+	// with the longest a token may last.
+	long, err := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploadPresetID: avatar, ExpiresIn: 3600 + 120})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lasting := png
+	lasting.UploadToken = long.Token
+	var lifetime *calmlens.Error
+	if _, err = c.ReceivePresetUpload(ctx, lasting); !errors.As(err, &lifetime) || lifetime.Code != calmlens.CodeUploadTokenInvalid || lifetime.Details["maxExpiresInSeconds"] != 3600 {
+		t.Fatalf("a token lasting over an hour: %v", err)
 	}
 	tooBig := png
 	tooBig.Bytes = []byte("more than ten bytes")

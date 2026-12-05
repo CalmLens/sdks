@@ -2,6 +2,7 @@ package calmlenstest
 
 import (
 	"encoding/json"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -62,29 +63,35 @@ func mockPresetSettings() any {
 // checkPolicySettings refuses settings the API refuses: every category, each with an action and
 // its allowances and restrictions lists, and no other category. The first problem is reported.
 func checkPolicySettings(settings any) error {
-	object, _ := settings.(map[string]any)
+	object, ok := settings.(map[string]any)
+	if !ok {
+		return validation(calmlens.CodeValidationInvalidType, "settings", settings)
+	}
 	categories, ok := object["categorySettings"].(map[string]any)
 	if !ok {
-		return validation(calmlens.CodeValidationInvalidType, "settings.categorySettings")
+		return validation(calmlens.CodeValidationInvalidType, "settings.categorySettings", field(object, "categorySettings"))
 	}
 	for _, category := range mockCategories {
 		path := "settings.categorySettings." + category
 		value, ok := categories[category].(map[string]any)
 		if !ok {
-			return validation(calmlens.CodeValidationInvalidType, path)
+			return validation(calmlens.CodeValidationInvalidType, path, field(categories, category))
 		}
 		for _, key := range []string{"allowances", "restrictions"} {
 			if _, ok := value[key].([]any); !ok {
-				return validation(calmlens.CodeValidationInvalidType, path+"."+key)
+				return validation(calmlens.CodeValidationInvalidType, path+"."+key, field(value, key))
 			}
 		}
 		if _, ok := value["action"].(string); !ok {
-			return validation(calmlens.CodeValidationInvalidValue, path+".action")
+			return validation(calmlens.CodeValidationInvalidValue, path+".action", field(value, "action"))
 		}
 	}
-	for key := range categories {
+	// Like the API, an unknown category is reported at categorySettings; the first by name here, as
+	// a decoded object keeps no order.
+	unknown := slices.Sorted(maps.Keys(categories))
+	for _, key := range unknown {
 		if !slices.Contains(mockCategories, key) {
-			return validation(calmlens.CodeValidationUnknownField, "settings.categorySettings."+key)
+			return unknownField("settings.categorySettings", key)
 		}
 	}
 	return nil
@@ -232,13 +239,33 @@ func (m *MockServerClient) policyRoute(method string, parts []string, body calml
 
 func (m *MockServerClient) createPolicy(body calmlens.JSON) (any, error) {
 	m.ensurePolicies()
-	name, _ := body["name"].(string)
+	// Like the API's schema: each field's own rules first, then the settings, then that a policy
+	// takes either settings or presetId, and a name with settings.
+	rawName, hasName := body["name"]
+	name, isText := rawName.(string)
 	name = strings.TrimSpace(name)
+	switch {
+	case hasName && !isText:
+		return nil, validation("validation/invalid-type", "name", rawName)
+	case hasName && name == "":
+		return nil, validation("validation/too-small", "name", name)
+	}
 	settings, hasSettings := body["settings"]
-	preset, isPreset := body["presetId"].(string)
-	_, known := mockPresetNames[preset]
-	if hasSettings == isPreset || isPreset && !known || !isPreset && name == "" {
-		return nil, fail(calmlens.CodeValidationInvalidValue)
+	rawPreset, isPreset := body["presetId"]
+	preset, _ := rawPreset.(string)
+	if _, known := mockPresetNames[preset]; isPreset && !known {
+		return nil, validation("validation/invalid-value", "presetId", rawPreset)
+	}
+	if hasSettings {
+		if err := checkPolicySettings(settings); err != nil {
+			return nil, err
+		}
+	}
+	if hasSettings == isPreset {
+		return nil, validation("validation/invalid-value", "settings", field(body, "settings"))
+	}
+	if hasSettings && !hasName {
+		return nil, validation("validation/invalid-value", "name", absent)
 	}
 	description, _ := body["description"].(string)
 	if isPreset {
@@ -246,9 +273,6 @@ func (m *MockServerClient) createPolicy(body calmlens.JSON) (any, error) {
 			name = mockPresetNames[preset]
 		}
 		return m.policyJSON(m.newPolicy(name, description, mockPresetSettings(), preset, false)), nil
-	}
-	if err := checkPolicySettings(settings); err != nil {
-		return nil, err
 	}
 	return m.policyJSON(m.newPolicy(name, description, settings, "", false)), nil
 }
@@ -268,7 +292,7 @@ func (m *MockServerClient) savePolicy(policy *mockPolicy, revision any, change f
 func (m *MockServerClient) updatePolicy(policy *mockPolicy, body calmlens.JSON) (any, error) {
 	if patch, ok := body["settings"]; ok {
 		if _, isObject := patch.(map[string]any); !isObject {
-			return nil, validation("validation/invalid-type", "settings")
+			return nil, validation("validation/invalid-type", "settings", patch)
 		}
 		settings := mergePatch(policy.settings, patch)
 		if err := checkPolicySettings(settings); err != nil {

@@ -112,7 +112,6 @@ export const mockClientOptions = (
         },
     now: useTimers ? () => Date.now() : () => api.waitedMs,
     uploadTokenTime: () => ({ now: api.now(), nonce: randomUuid() }),
-    deferUploadChecks: true,
     defaultCdnBaseUrl: "mock://calmlens/v1",
   };
   return { fetch, uploadFetch: fetch, cdnFetch: fetch, [MOCK_HOOKS]: hooks };

@@ -499,6 +499,7 @@ type mockScenario struct {
 			HTTPStatus *int `json:"httpStatus"`
 			Error      *struct {
 				Code       string
+				Message    *string
 				Status     *int
 				Kind       string
 				Details    map[string]any
@@ -1196,6 +1197,9 @@ func TestSharedMockScenarios(t *testing.T) {
 						if string(apiErr.Code) != want.Code || !reflect.DeepEqual(status, want.Status) {
 							t.Fatalf("%s: got %s (status %v), want %s (status %v): %v", label, apiErr.Code, apiErr.Status, want.Code, want.Status, err)
 						}
+						if want.Message != nil && apiErr.Message != *want.Message {
+							t.Fatalf("%s: message %q, want %q", label, apiErr.Message, *want.Message)
+						}
 						checkErrorKind(t, label, err, want.Kind)
 						if want.RetryAfter != nil && (apiErr.RetryAfter == nil || *apiErr.RetryAfter != time.Duration(*want.RetryAfter)*time.Second) {
 							t.Fatalf("%s: Retry-After %v, want %ds", label, apiErr.RetryAfter, *want.RetryAfter)
@@ -1303,6 +1307,29 @@ func checkErrorKind(t *testing.T, label string, err error, kind string) {
 	for name, sentinel := range errorKindSentinels {
 		if errors.Is(wrapped, sentinel) != want[name] {
 			t.Errorf("%s: errors.Is(err, calmlens.%s) = %v, want %v (kind %s)", label, name, !want[name], want[name], kind)
+		}
+	}
+}
+
+// TestMockValidationMessages checks the mock's validation messages against the API's: each case is
+// a field's issue as the API's schema reports it for a request, with the value sent there (absent
+// for a missing field) and, for an unknown field, its name.
+func TestMockValidationMessages(t *testing.T) {
+	fixture := fixtures.Read[struct {
+		Cases []map[string]any
+	}](t, "mock-validation.json")
+	if len(fixture.Cases) == 0 {
+		t.Fatal("no cases")
+	}
+	for _, c := range fixture.Cases {
+		value, sent := c["value"]
+		if !sent {
+			value = absent
+		}
+		key, _ := c["key"].(string)
+		operation, path, code := c["operation"].(string), c["path"].(string), calmlens.ErrorCode(c["code"].(string))
+		if got := mockValidationIssueMessage(operation, path, code, value, key); got != c["message"] {
+			t.Errorf("%s %s %s (%#v): got %q, want %q", operation, path, code, value, got, c["message"])
 		}
 	}
 }

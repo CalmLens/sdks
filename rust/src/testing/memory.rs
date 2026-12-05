@@ -5,6 +5,7 @@ use super::decision::{
     MockModerationTrigger, MockOutcome,
 };
 use super::url_asset_types::MOCK_URL_EXTENSION_TYPES;
+use super::validation;
 use super::MockResponse;
 use crate::contract_checks::{
     check_transform_options, invalid_upload_mime_type, is_accepted_upload_mime_type,
@@ -27,7 +28,10 @@ mod cdn;
 mod configuration;
 mod policies;
 
-use cdn::{serve_info, viewer_status, withheld_unmoderated, EXTERNAL_ID_PREFIX};
+use cdn::{
+    invalid_viewer_claims, read_viewer_claims, serve_info, viewer_status, withheld_unmoderated,
+    EXTERNAL_ID_PREFIX,
+};
 
 pub(super) const API_BASE_URL: &str = "https://api.calmlens.invalid/v1";
 pub(super) const CDN_BASE_URL: &str = "https://cdn.calmlens.invalid/v1";
@@ -463,6 +467,9 @@ struct Failure {
     /// An error the request fails with instead of an API response, such as one a `moderate`
     /// callback returned.
     raised: Option<crate::Error>,
+    /// The field a `validation/invalid-request` refusal names, whose message is filled in for
+    /// the operation the request belongs to.
+    issue: Option<Box<Issue>>,
 }
 fn fail(code: ErrorCode, message: &str) -> Failure {
     custom(
@@ -478,6 +485,7 @@ fn custom(code: &str, status: u16, message: &str) -> Failure {
         message: message.to_owned(),
         details: json!({}),
         raised: None,
+        issue: None,
     }
 }
 /// A failure that fails the request with `error` rather than an API response.
@@ -496,9 +504,6 @@ fn is_asset_id(value: &str) -> bool {
         body.len() == 20 && body.bytes().all(|byte| byte.is_ascii_alphanumeric())
     })
 }
-/// A request the API's schema refuses: `validation/invalid-request` with HTTP 400, listing the
-/// field and its issue code (`validation/<issue>`, such as `validation/too-big`) in
-/// `details.issues`.
 /// The asset fields the API always sets: `metadata` and `tags` are lists, empty when there are
 /// none, and `visibility` is `private` unless the asset is public.
 fn always_set(asset: &mut Value) {
@@ -532,13 +537,72 @@ pub(super) fn merge_patch(target: &mut Value, patch: &Value) {
     }
 }
 
-fn validation(issue: &str, path: &str) -> Failure {
-    let message = format!("Invalid {path}");
-    let mut failure = fail(ErrorCode::ValidationInvalidRequest, &message);
-    failure.details = json!({
-        "issues": [{ "path": path, "message": message, "code": format!("validation/{issue}") }],
+/// The issue codes the API's validation reports.
+#[derive(Clone, Copy, Debug)]
+enum IssueCode {
+    InvalidType,
+    TooSmall,
+    TooBig,
+    InvalidFormat,
+    InvalidValue,
+    UnknownField,
+}
+impl IssueCode {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::InvalidType => "validation/invalid-type",
+            Self::TooSmall => "validation/too-small",
+            Self::TooBig => "validation/too-big",
+            Self::InvalidFormat => "validation/invalid-format",
+            Self::InvalidValue => "validation/invalid-value",
+            Self::UnknownField => "validation/unknown-field",
+        }
+    }
+}
+/// The field a validation refusal names: its path (`.`-separated, array indexes as numbers,
+/// empty for the whole request), issue code, the value sent there (`None` when missing) and, for
+/// an unknown field, its name.
+struct Issue {
+    path: String,
+    code: IssueCode,
+    value: Option<Value>,
+    key: Option<String>,
+}
+/// A request the API's schema refuses: `validation/invalid-request` with HTTP 400, its message
+/// `<path>: <issue message>` (the issue message alone for the whole request) and the issue in
+/// `details.issues`, with the API's message for the operation the request belongs to (filled in
+/// by [`Failure::for_operation`]).
+fn validation(code: IssueCode, path: &str, value: Option<&Value>) -> Failure {
+    issue_failure(Issue {
+        path: path.to_owned(),
+        code,
+        value: value.cloned(),
+        key: None,
+    })
+}
+/// A query parameter the API's schema refuses, with its value as the API's query schema reads it:
+/// a numeric string is a number, but it stays the string sent when the field refuses its type.
+fn query_validation(code: IssueCode, path: &str, value: Option<&String>) -> Failure {
+    let read = value.map(|value| match code {
+        IssueCode::InvalidType => Value::String(value.clone()),
+        _ => validation::query_value(value),
     });
-    failure
+    validation(code, path, read.as_ref())
+}
+/// An unknown field `key` in the object at `parent` (empty for the request itself), which the
+/// API's strict schemas refuse.
+fn unknown_field(parent: &str, key: &str) -> Failure {
+    issue_failure(Issue {
+        path: parent.to_owned(),
+        code: IssueCode::UnknownField,
+        value: None,
+        key: Some(key.to_owned()),
+    })
+}
+fn issue_failure(issue: Issue) -> Failure {
+    let mut failure = fail(ErrorCode::ValidationInvalidRequest, "");
+    failure.issue = Some(Box::new(issue));
+    failure.for_operation(None)
 }
 /// Refuses `metadata` the API's schema refuses: it is `null` or a list of `{ id, value }`
 /// objects with a string `id` and any JSON `value`.
@@ -548,18 +612,62 @@ fn check_metadata(metadata: Option<&Value>) -> Outcome<()> {
     };
     let items = metadata
         .as_array()
-        .ok_or_else(|| validation("invalid-type", "metadata"))?;
+        .ok_or_else(|| validation(IssueCode::InvalidType, "metadata", Some(metadata)))?;
     for (index, item) in items.iter().enumerate() {
-        let item = item
+        let path = format!("metadata.{index}");
+        let fields = item
             .as_object()
-            .ok_or_else(|| validation("invalid-type", &format!("metadata.{index}")))?;
-        if !item.get("id").is_some_and(Value::is_string) {
-            return Err(validation("invalid-type", &format!("metadata.{index}.id")));
-        }
-        if !item.contains_key("value") {
+            .ok_or_else(|| validation(IssueCode::InvalidType, &path, Some(item)))?;
+        if !fields.get("id").is_some_and(Value::is_string) {
             return Err(validation(
-                "invalid-value",
-                &format!("metadata.{index}.value"),
+                IssueCode::InvalidType,
+                &format!("{path}.id"),
+                fields.get("id"),
+            ));
+        }
+        if !fields.contains_key("value") {
+            return Err(validation(
+                IssueCode::InvalidValue,
+                &format!("{path}.value"),
+                None,
+            ));
+        }
+    }
+    Ok(())
+}
+/// Refuses a moderation `context` the API's schema refuses: an object holding only `items`, a
+/// list of at most 20 objects holding only a string `assetId`.
+fn check_context(context: &Value) -> Outcome<()> {
+    let fields = context
+        .as_object()
+        .ok_or_else(|| validation(IssueCode::InvalidType, "context", Some(context)))?;
+    if let Some(key) = fields.keys().find(|key| *key != "items") {
+        return Err(unknown_field("context", key));
+    }
+    let items = match fields.get("items") {
+        Some(Value::Array(items)) => items,
+        other => return Err(validation(IssueCode::InvalidType, "context.items", other)),
+    };
+    if items.len() > 20 {
+        return Err(validation(
+            IssueCode::TooBig,
+            "context.items",
+            fields.get("items"),
+        ));
+    }
+    for (index, item) in items.iter().enumerate() {
+        let path = format!("context.items.{index}");
+        let item_fields = item
+            .as_object()
+            .ok_or_else(|| validation(IssueCode::InvalidType, &path, Some(item)))?;
+        if let Some(key) = item_fields.keys().find(|key| *key != "assetId") {
+            return Err(unknown_field(&path, key));
+        }
+        if !item_fields.get("assetId").is_some_and(Value::is_string) {
+            return Err(validation(
+                IssueCode::InvalidType,
+                &format!("{path}.assetId"),
+                item_fields.get("assetId"),
             ));
         }
     }
@@ -589,20 +697,46 @@ fn bounded(
     high: usize,
     path: &str,
 ) -> Outcome<usize> {
+    bounded_query(value, default, (low, high), path, false)
+}
+/// Like [`bounded`], for a field the API's schema coerces (`z.coerce.number()`): a numeric
+/// string it refuses is reported as the number it read, not the string sent.
+fn bounded_coerced(
+    value: Option<&String>,
+    default: usize,
+    low: usize,
+    high: usize,
+    path: &str,
+) -> Outcome<usize> {
+    bounded_query(value, default, (low, high), path, true)
+}
+fn bounded_query(
+    value: Option<&String>,
+    default: usize,
+    (low, high): (usize, usize),
+    path: &str,
+    coerced: bool,
+) -> Outcome<usize> {
     let Some(value) = value else {
         return Ok(default);
     };
-    let number: f64 = value
-        .parse()
-        .map_err(|_| validation("invalid-type", path))?;
+    let refused = |code| {
+        if coerced {
+            validation(code, path, Some(&validation::query_value(value)))
+        } else {
+            query_validation(code, path, Some(value))
+        }
+    };
+    // Like the API's schema: a whole number is checked first, then its range.
+    let number = validation::query_value(value)
+        .as_f64()
+        .filter(|number| number.fract() == 0.0)
+        .ok_or_else(|| refused(IssueCode::InvalidType))?;
     if number < low as f64 {
-        return Err(validation("too-small", path));
+        return Err(refused(IssueCode::TooSmall));
     }
     if number > high as f64 {
-        return Err(validation("too-big", path));
-    }
-    if number.fract() != 0.0 {
-        return Err(validation("invalid-type", path));
+        return Err(refused(IssueCode::TooBig));
     }
     Ok(number as usize)
 }
@@ -624,6 +758,36 @@ fn unknown_route() -> Failure {
     )
 }
 impl Failure {
+    /// A validation refusal's message and issue as the API gives them for a request of
+    /// `operation` (`"Invalid input"` for an unknown operation or field); other failures as they
+    /// are.
+    fn for_operation(mut self, operation: Option<&str>) -> Self {
+        let Some(issue) = &self.issue else {
+            return self;
+        };
+        // Every upload, text or file, is the same request, which the table names `assets.create`.
+        let operation = match operation {
+            Some("assets.classify" | "text.classify") => "assets.create",
+            Some(operation) => operation,
+            None => "",
+        };
+        let message = validation::issue_message(
+            operation,
+            &issue.path,
+            issue.code.as_str(),
+            issue.value.as_ref(),
+            issue.key.as_deref(),
+        );
+        self.message = if issue.path.is_empty() {
+            message.clone()
+        } else {
+            format!("{}: {message}", issue.path)
+        };
+        self.details = json!({
+            "issues": [{ "path": issue.path, "message": message, "code": issue.code.as_str() }],
+        });
+        self
+    }
     /// The client error this failure gives, as the client would map the API's response.
     fn into_error(self) -> crate::Error {
         match self.raised {
@@ -738,6 +902,38 @@ fn size_failure(code: ErrorCode, message: &str) -> Failure {
 fn total_size_error(total: Option<u64>, received: u64, is_final: bool) -> Option<ErrorCode> {
     let total = total?;
     (received > total || (is_final && received != total)).then_some(ErrorCode::UploadSizeMismatch)
+}
+/// Like the API: `upload/too-large` for content over the limit for its type. In one request, images
+/// can be up to 10 MiB (larger ones are uploaded in parts, see [`image_size_error`]), audio and
+/// video up to 50 MiB and other files up to 5,000 MiB. In parts (`in_parts`), audio and video can
+/// be up to 2 GiB. However it is sent, a PDF can be up to 2,000 MiB and another document up to
+/// 50 MiB.
+fn upload_size_failure(mime: &str, size: u64, in_parts: bool) -> Option<Failure> {
+    let (limit, message) = if mime == "application/pdf" {
+        (2000 * MIB, "PDFs can be at most 2,000 MiB")
+    } else if crate::upload_mime_types::UPLOAD_MIME_DOCUMENTS.contains(&mime) {
+        (50 * MIB, "Documents other than PDFs can be at most 50 MiB")
+    } else if mime.starts_with("image/") {
+        if in_parts {
+            return None;
+        }
+        (
+            10 * MIB,
+            "Images uploaded in one request can be at most 10 MiB; upload larger images in parts",
+        )
+    } else if mime.starts_with("audio/") || mime.starts_with("video/") {
+        (
+            if in_parts { 2048 } else { 50 } * MIB,
+            "Audio and video files can be at most 50 MiB in one request, or 2 GiB in parts",
+        )
+    } else {
+        (5000 * MIB, "Files can be at most 5,000 MiB")
+    };
+    (size > limit).then(|| {
+        let mut failure = fail(ErrorCode::UploadTooLarge, message);
+        failure.details = json!({ "limitBytes": limit, "source": "plan" });
+        failure
+    })
 }
 /// Like the API: an upload has at most this many parts.
 const MAX_UPLOAD_PARTS: u64 = 10_000;
@@ -1428,40 +1624,73 @@ impl Backend {
             decision,
             "allowed" | "limited" | "age-restricted" | "blocked" | "purged"
         ) {
-            return Err(validation("invalid-value", "decision"));
+            return Err(validation(
+                IssueCode::InvalidValue,
+                "decision",
+                body.get("decision"),
+            ));
         }
         let Some(note) = body.get("note").and_then(Value::as_str).map(str::trim) else {
-            return Err(validation("invalid-type", "note"));
+            return Err(validation(IssueCode::InvalidType, "note", body.get("note")));
         };
         if note.is_empty() {
-            return Err(validation("too-small", "note"));
+            return Err(validation(IssueCode::TooSmall, "note", body.get("note")));
         }
         // JavaScript counts string length in UTF-16 code units.
         if note.encode_utf16().count() > 1499 {
-            return Err(validation("too-big", "note"));
+            return Err(validation(IssueCode::TooBig, "note", body.get("note")));
         }
         if decision == "purged" && body.get("confirmPurge") != Some(&Value::Bool(true)) {
-            return Err(validation("invalid-value", "confirmPurge"));
+            return Err(validation(
+                IssueCode::InvalidValue,
+                "confirmPurge",
+                body.get("confirmPurge"),
+            ));
         }
-        // Known categories; like the API, allowing records none, and each is kept once.
+        // Known categories, each listed once; like the API, allowing records none.
         let categories = match body.get("categories") {
             None => Vec::new(),
             Some(Value::Array(listed)) => {
                 let mut categories: Vec<String> = Vec::new();
-                for category in listed {
-                    let Some(category) = category
+                for (index, sent) in listed.iter().enumerate() {
+                    let Some(category) = sent
                         .as_str()
                         .filter(|category| super::classification::CATEGORIES.contains(category))
                     else {
-                        return Err(validation("invalid-value", "categories"));
+                        return Err(validation(
+                            IssueCode::InvalidValue,
+                            &format!("categories.{index}"),
+                            Some(sent),
+                        ));
                     };
-                    if !categories.iter().any(|known| known == category) {
-                        categories.push(category.to_owned());
-                    }
+                    categories.push(category.to_owned());
+                }
+                if listed.len() > super::classification::CATEGORIES.len() {
+                    return Err(validation(
+                        IssueCode::TooBig,
+                        "categories",
+                        body.get("categories"),
+                    ));
+                }
+                let mut unique = categories.clone();
+                unique.sort_unstable();
+                unique.dedup();
+                if unique.len() < categories.len() {
+                    return Err(validation(
+                        IssueCode::InvalidValue,
+                        "categories",
+                        body.get("categories"),
+                    ));
                 }
                 categories
             }
-            Some(_) => return Err(validation("invalid-value", "categories")),
+            Some(other) => {
+                return Err(validation(
+                    IssueCode::InvalidType,
+                    "categories",
+                    Some(other),
+                ))
+            }
         };
         let categories = if decision == "allowed" {
             Vec::new()
@@ -1585,31 +1814,38 @@ impl Backend {
         let reporter_id = match body.get("reporterId") {
             None => None,
             Some(Value::String(reporter)) => Some(reporter.trim().to_owned()),
-            Some(_) => return Err(validation("invalid-type", "reporterId")),
+            Some(other) => {
+                return Err(validation(
+                    IssueCode::InvalidType,
+                    "reporterId",
+                    Some(other),
+                ))
+            }
         };
+        let sent_reporter = body.get("reporterId");
         if reporter_id.as_deref().is_some_and(str::is_empty) {
-            return Err(validation("too-small", "reporterId"));
+            return Err(validation(IssueCode::TooSmall, "reporterId", sent_reporter));
         }
         if reporter_id
             .as_deref()
             .is_some_and(|reporter| reporter.encode_utf16().count() > 256)
         {
-            return Err(validation("too-big", "reporterId"));
+            return Err(validation(IssueCode::TooBig, "reporterId", sent_reporter));
         }
         let note = match body.get("note") {
             None => None,
             Some(Value::String(note)) => Some(note.trim().to_owned()),
-            Some(_) => return Err(validation("invalid-type", "note")),
+            Some(other) => return Err(validation(IssueCode::InvalidType, "note", Some(other))),
         };
         if note.as_deref().is_some_and(str::is_empty) {
-            return Err(validation("too-small", "note"));
+            return Err(validation(IssueCode::TooSmall, "note", body.get("note")));
         }
         // JavaScript counts string length in UTF-16 code units.
         if note
             .as_deref()
             .is_some_and(|note| note.encode_utf16().count() > 1499)
         {
-            return Err(validation("too-big", "note"));
+            return Err(validation(IssueCode::TooBig, "note", body.get("note")));
         }
         let asset = self
             .owned(&self.storage.assets, id)
@@ -1811,21 +2047,30 @@ impl Backend {
     fn batch(&mut self, body: Map<String, Value>, now: u64) -> Outcome<Value> {
         let ids = match body.get("assetIds") {
             Some(Value::Array(ids)) => ids,
-            _ => return Err(validation("invalid-type", "assetIds")),
+            other => return Err(validation(IssueCode::InvalidType, "assetIds", other)),
         };
         if ids.is_empty() {
-            return Err(validation("too-small", "assetIds"));
+            return Err(validation(
+                IssueCode::TooSmall,
+                "assetIds",
+                body.get("assetIds"),
+            ));
         }
         if ids.len() > crate::ASSET_BATCH_MAX_ASSETS {
-            return Err(validation("too-big", "assetIds"));
+            return Err(validation(
+                IssueCode::TooBig,
+                "assetIds",
+                body.get("assetIds"),
+            ));
         }
         let mut unique: Vec<String> = Vec::new();
-        for (index, id) in ids.iter().enumerate() {
-            let Some(id) = id.as_str() else {
-                return Err(validation("invalid-type", &format!("assetIds.{index}")));
+        for (index, sent) in ids.iter().enumerate() {
+            let path = format!("assetIds.{index}");
+            let Some(id) = sent.as_str() else {
+                return Err(validation(IssueCode::InvalidType, &path, Some(sent)));
             };
             if !is_asset_id(id) {
-                return Err(validation("invalid-format", &format!("assetIds.{index}")));
+                return Err(validation(IssueCode::InvalidFormat, &path, Some(sent)));
             }
             if !unique.iter().any(|seen| seen == id) {
                 unique.push(id.to_owned());
@@ -1833,7 +2078,11 @@ impl Backend {
         }
         let operation = body.get("operation").and_then(Value::as_str);
         if !matches!(operation, Some("delete" | "remove-content")) {
-            return Err(validation("invalid-value", "operation"));
+            return Err(validation(
+                IssueCode::InvalidValue,
+                "operation",
+                body.get("operation"),
+            ));
         }
         let mut assets = Vec::with_capacity(unique.len());
         for id in &unique {
@@ -2033,7 +2282,7 @@ impl Backend {
                 raised: Some(error),
                 ..
             }) => Err(error),
-            Err(failure) => Ok(failure.response()),
+            Err(failure) => Ok(failure.for_operation(operation).response()),
         }
     }
 
@@ -2385,8 +2634,9 @@ impl Backend {
     fn used_context(&self, items: &[ModerationContextItem]) -> Outcome<Option<Value>> {
         if let Some(index) = items.iter().position(|item| !is_asset_id(&item.asset_id)) {
             return Err(validation(
-                "invalid-format",
+                IssueCode::InvalidFormat,
                 &format!("context.items.{index}.assetId"),
+                Some(&Value::String(items[index].asset_id.clone())),
             ));
         }
         let (mut found, mut missing) = (Vec::new(), Vec::new());
@@ -2741,12 +2991,24 @@ impl Backend {
             None => Vec::new(),
             Some(types) => types.split(',').collect(),
         };
-        if types.iter().any(|kind| !EventType::from(*kind).is_known()) {
-            return Err(validation("invalid-value", "types"));
+        // Like the API's query schema, which reads `types` as a list.
+        if let Some(index) = types
+            .iter()
+            .position(|kind| !EventType::from(*kind).is_known())
+        {
+            return Err(validation(
+                IssueCode::InvalidValue,
+                &format!("types.{index}"),
+                Some(&Value::String(types[index].to_owned())),
+            ));
         }
         let asset_id = q.get("assetId").map(String::as_str);
         if asset_id.is_some_and(|id| !is_asset_id(id)) {
-            return Err(validation("invalid-format", "assetId"));
+            return Err(query_validation(
+                IssueCode::InvalidFormat,
+                "assetId",
+                q.get("assetId"),
+            ));
         }
         types.sort_unstable();
         types.dedup();
@@ -2769,12 +3031,20 @@ impl Backend {
         // it can't be sent with a cursor.
         let since = match q.get("since") {
             None => None,
-            Some(_) if q.contains_key("cursor") => return Err(validation("custom", "since")),
-            Some(since) => Some(
-                since
-                    .parse::<u64>()
-                    .map_err(|_| validation("invalid-type", "since"))?,
-            ),
+            Some(since) => {
+                let refused = |code| query_validation(code, "since", Some(since));
+                let number = validation::query_value(since)
+                    .as_f64()
+                    .filter(|number| number.fract() == 0.0)
+                    .ok_or_else(|| refused(IssueCode::InvalidType))?;
+                if number < 0.0 {
+                    return Err(refused(IssueCode::TooSmall));
+                }
+                if q.contains_key("cursor") {
+                    return Err(refused(IssueCode::InvalidValue));
+                }
+                Some(number as u64)
+            }
         };
         let start = match q.get("cursor") {
             // Events are kept in the order they were created: start at the first at or after it.
@@ -2863,9 +3133,13 @@ impl Backend {
 
     /// Creates a lens whose identifier is new to the project.
     fn create_lens(&mut self, body: Map<String, Value>, now: u64) -> Outcome<Value> {
-        let identifier = body.get("identifier").map_or("", text);
+        let sent = body.get("identifier");
+        let identifier = match sent {
+            Some(Value::String(identifier)) => identifier.as_str(),
+            other => return Err(validation(IssueCode::InvalidType, "identifier", other)),
+        };
         if identifier.is_empty() {
-            return Err(validation("invalid-type", "identifier"));
+            return Err(validation(IssueCode::TooSmall, "identifier", sent));
         }
         if self.lenses.contains_key(identifier) {
             let mut failure = fail(
@@ -3223,10 +3497,14 @@ impl Backend {
                 .keys()
                 .find(|key| !UPLOAD_OPTION_KEYS.contains(&key.as_str()))
             {
-                return Err(validation("unknown-field", unknown));
+                return Err(unknown_field("", unknown));
             }
             if !form_options.get("name").is_some_and(Value::is_string) {
-                return Err(validation("invalid-type", "name"));
+                return Err(validation(
+                    IssueCode::InvalidType,
+                    "name",
+                    form_options.get("name"),
+                ));
             }
             options = form_options;
             if q.get("sizeInBytes")
@@ -3244,17 +3522,15 @@ impl Backend {
             is_final = q.get("isFinal").is_some_and(|value| value == "true");
             total = match q.get("totalSizeInBytes") {
                 None => None,
-                Some(total) => Some(
-                    total
-                        .parse::<u64>()
-                        .map_err(|_| validation("invalid-type", "totalSizeInBytes"))?,
-                ),
+                Some(total) => Some(total.parse::<u64>().map_err(|_| {
+                    query_validation(IssueCode::InvalidType, "totalSizeInBytes", Some(total))
+                })?),
             };
         } else {
             // Plain text arrives as `content` or `part` in the JSON body.
             let content = options.remove("content");
             let part = options.remove("part");
-            options.remove("sizeInBytes");
+            let declared_size = options.remove("sizeInBytes");
             let declared_total = options.remove("totalSizeInBytes");
             multipart = part.is_some();
             match content.or(part) {
@@ -3269,20 +3545,46 @@ impl Backend {
                         Value::Null if !multipart => Some("text/plain"),
                         kind => kind.as_str(),
                     };
-                    let (Some(plain_text), Some(kind)) = (text["plainText"].as_str(), kind) else {
-                        return Err(validation("invalid-type", field));
+                    // Like the API's schema: content without text matches none of its forms.
+                    if text.get("plainText").is_none() {
+                        return Err(validation(IssueCode::InvalidValue, field, Some(&text)));
+                    }
+                    let Some(plain_text) = text["plainText"].as_str() else {
+                        return Err(validation(
+                            IssueCode::InvalidType,
+                            &format!("{field}.plainText"),
+                            text.get("plainText"),
+                        ));
                     };
+                    let Some(kind) = kind else {
+                        return Err(validation(
+                            IssueCode::InvalidType,
+                            &format!("{field}.type"),
+                            text.get("type"),
+                        ));
+                    };
+                    if plain_text.trim().is_empty() {
+                        return Err(validation(
+                            IssueCode::InvalidFormat,
+                            &format!("{field}.plainText"),
+                            text.get("plainText"),
+                        ));
+                    }
+                    if declared_size
+                        .as_ref()
+                        .is_some_and(|size| size.as_u64() != Some(plain_text.len() as u64))
+                    {
+                        return Err(invalid("sizeInBytes does not match the body"));
+                    }
                     mime = kind.to_owned();
                     bytes = plain_text.as_bytes().to_vec();
                     part_number = text["partNumber"].as_u64().unwrap_or(1);
                     is_final = text["isFinal"] == true;
                     total = match declared_total {
                         None | Some(Value::Null) => None,
-                        Some(total) => Some(
-                            total
-                                .as_u64()
-                                .ok_or_else(|| validation("invalid-type", "totalSizeInBytes"))?,
-                        ),
+                        Some(total) => Some(total.as_u64().ok_or_else(|| {
+                            validation(IssueCode::InvalidType, "totalSizeInBytes", Some(&total))
+                        })?),
                     };
                 }
             }
@@ -3301,6 +3603,13 @@ impl Backend {
         let mime = mime.as_str();
         let raw = bytes.as_slice();
         check_metadata(options.get("metadata"))?;
+        if !options.get("name").is_some_and(Value::is_string) {
+            return Err(validation(
+                IssueCode::InvalidType,
+                "name",
+                options.get("name"),
+            ));
+        }
         // A URL upload without fetched content stores nothing.
         let website = url.is_some() && fetched.is_none();
         self.apply_upload_preset(
@@ -3318,6 +3627,26 @@ impl Backend {
             );
             failure.details = json!({ "mimeType": mime, "source": "calmlens" });
             return Err(failure);
+        }
+        // Later parts go to `POST /assets/:id/part`.
+        if multipart && part_number != 1 {
+            return Err(fail(
+                ErrorCode::UploadUseUploadPart,
+                "Use uploadPart for multipart upload parts after the first part",
+            ));
+        }
+        if !website {
+            // In parts, the declared total (or a single final part) is what counts.
+            let size = if multipart {
+                total.or(is_final.then_some(raw.len() as u64))
+            } else {
+                Some(raw.len() as u64)
+            };
+            if let Some(failure) =
+                size.and_then(|size| upload_size_failure(&normalize_mime(mime), size, multipart))
+            {
+                return Err(failure);
+            }
         }
         let kind = match (&served, &url) {
             (Some(served), _) => asset_type(&served.content_type),
@@ -3369,8 +3698,9 @@ impl Backend {
         let context = match options.get("context") {
             None | Some(Value::Null) => None,
             Some(context) => {
+                check_context(context)?;
                 let context: ModerationContext = serde_json::from_value(context.clone())
-                    .map_err(|_| validation("invalid-type", "context"))?;
+                    .map_err(|_| validation(IssueCode::InvalidType, "context", Some(context)))?;
                 self.used_context(&context.items)?
             }
         };
@@ -3511,25 +3841,25 @@ impl Backend {
         // answers at once rather than holding the response.
         if (method, suffix) == ("GET", "") {
             if q.get("waitFor").is_some_and(|wait| wait != "decision") {
-                return Err(validation("invalid-value", "waitFor"));
+                return Err(query_validation(
+                    IssueCode::InvalidValue,
+                    "waitFor",
+                    q.get("waitFor"),
+                ));
             }
-            if let Some(timeout) = q.get("waitTimeout") {
-                let seconds = timeout
-                    .parse::<u32>()
-                    .map_err(|_| validation("invalid-type", "waitTimeout"))?;
-                if seconds < 1 {
-                    return Err(validation("too-small", "waitTimeout"));
-                }
-                if seconds > crate::MAX_RETRIEVE_WAIT_SECONDS {
-                    return Err(validation("too-big", "waitTimeout"));
-                }
-            }
+            bounded(
+                q.get("waitTimeout"),
+                1,
+                1,
+                crate::MAX_RETRIEVE_WAIT_SECONDS as usize,
+                "waitTimeout",
+            )?;
         }
         // Like the API, the body's schema is checked before the asset is looked up.
         if (method, suffix) == ("PATCH", "") {
             check_metadata(body.get("metadata"))?;
             if body.get("name").is_some_and(Value::is_null) {
-                return Err(validation("invalid-type", "name"));
+                return Err(validation(IssueCode::InvalidType, "name", body.get("name")));
             }
         }
         let mut asset = self
@@ -3632,6 +3962,21 @@ impl Backend {
         q: &HashMap<String, String>,
         raw: &[u8],
     ) -> Outcome<(u64, bool)> {
+        // Like the API, the query's schema comes first: a part number from 1 and, when sent, a
+        // size above 0, each a whole number.
+        for (key, required) in [("partNumber", true), ("sizeInBytes", false)] {
+            let sent = q.get(key);
+            if sent.is_none() && !required {
+                continue;
+            }
+            let number = sent
+                .and_then(|sent| validation::query_value(sent).as_f64())
+                .filter(|number| number.fract() == 0.0)
+                .ok_or_else(|| query_validation(IssueCode::InvalidType, key, sent))?;
+            if number < 1.0 {
+                return Err(query_validation(IssueCode::TooSmall, key, sent));
+            }
+        }
         let id = text(&asset["id"]);
         let upload = self.uploads.get(id);
         if upload.is_none() || asset["upload"]["status"] != "uploading" {
@@ -3699,14 +4044,18 @@ impl Backend {
     /// score, then newest first. Semantic search is not simulated.
     fn search(&self, q: &HashMap<String, String>) -> Outcome<Value> {
         // Like the API's query schema: a trimmed query of 1 to 200 characters, 1 to 20 results.
-        let query = q.get("query").map_or("", |query| query.trim());
+        let Some(sent) = q.get("query") else {
+            return Err(validation(IssueCode::InvalidType, "query", None));
+        };
+        let query = sent.trim();
         if query.is_empty() {
-            return Err(validation("too-small", "query"));
+            return Err(query_validation(IssueCode::TooSmall, "query", Some(sent)));
         }
-        if query.chars().count() > 200 {
-            return Err(validation("too-big", "query"));
+        // JavaScript counts string length in UTF-16 code units.
+        if query.encode_utf16().count() > 200 {
+            return Err(query_validation(IssueCode::TooBig, "query", Some(sent)));
         }
-        let page_size = bounded(q.get("pageSize"), 10, 1, 20, "pageSize")?;
+        let page_size = bounded_coerced(q.get("pageSize"), 10, 1, 20, "pageSize")?;
         let normalized = query.to_lowercase();
         let mut tokens: Vec<&str> = Vec::new();
         for token in normalized.split_whitespace() {
@@ -3866,7 +4215,6 @@ impl Backend {
             let now = self.now();
             let longest = (crate::MAX_SIGNED_URL_EXPIRES_IN + 60) * 1000;
             let Some(decoded) = crate::asset_grant::verify(segment, project, &self.options.api_key)
-                .filter(|grant| grant.expires_at <= now + longest)
             else {
                 return custom(
                     ErrorCode::SignedUrlInvalid.as_str(),
@@ -3875,6 +4223,19 @@ impl Backend {
                 )
                 .response();
             };
+            if decoded.expires_at > now + longest {
+                let mut failure = custom(
+                    ErrorCode::SignedUrlInvalid.as_str(),
+                    403,
+                    &format!(
+                        "The signed URL lasts longer than {} seconds (24 hours), the longest a signed URL may last. Sign it with a shorter expiresIn.",
+                        crate::MAX_SIGNED_URL_EXPIRES_IN
+                    ),
+                );
+                failure.details =
+                    json!({ "maxExpiresInSeconds": crate::MAX_SIGNED_URL_EXPIRES_IN });
+                return failure.response();
+            }
             if decoded.expires_at <= now {
                 return custom(
                     ErrorCode::SignedUrlExpired.as_str(),
@@ -4002,9 +4363,9 @@ impl Backend {
         {
             return not_available();
         }
-        let claims: Value =
-            serde_json::from_str(q.get("viewerClaims").map(String::as_str).unwrap_or("{}"))
-                .unwrap_or(Value::Null);
+        let Some(claims) = read_viewer_claims(q) else {
+            return invalid_viewer_claims();
+        };
         // Then the decision's regional outcomes for the viewer's region, which may block the asset
         // or age-restrict it for this viewer.
         let status = match viewer_status(asset, &settings, &claims) {
@@ -4446,7 +4807,7 @@ fn parse_sort(
     let Some(value) = q.get("sort") else {
         return Ok(None);
     };
-    let refused = || validation("invalid-value", "sort");
+    let refused = || query_validation(IssueCode::InvalidValue, "sort", Some(value));
     let mut sort: Vec<(String, bool)> = Vec::new();
     for part in value.split(',').map(str::trim) {
         let field = part.strip_prefix('-').unwrap_or(part);

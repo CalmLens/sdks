@@ -355,7 +355,11 @@ describe("MockCalmLensServerClient", () => {
       expect(error).toBeInstanceOf(CalmLensError);
       expect(error.code).toBe(PUBLIC_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE.getId());
       expect(error.details).toEqual({ mimeType, source: "calmlens" });
+      // The client sends the upload; the in-memory API refuses it with 415, as the API does.
+      expect(client.calls.at(-1)).toMatchObject({ operation: "assets.create", status: 415 });
     }
+    expect(await client.assets.list()).toMatchObject({ items: [] });
+    client.clearCalls();
     // Untyped JavaScript may leave the type out; only a typed Blob in { data } supplies one.
     for (const options of [
       { name: "untyped.png", content: { base64: pngBase64 } },
@@ -443,6 +447,21 @@ describe("MockCalmLensServerClient", () => {
       client.cdn.getAssetUrl({ assetId: asset.id, resource: "rendered" }),
     );
     expect(await unsigned.json()).toMatchObject({ code: "asset/not-found" });
+
+    // The client signs any lifetime; the CDN refuses one over 24 hours, naming the maximum.
+    const tooLong = await client.cdn.signAssetUrl({ assetId: asset.id, expiresIn: 86_400 * 2 });
+    const refused = await client.fetchCdn(tooLong.url);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      code: "signed-url/invalid",
+      details: { maxExpiresInSeconds: 86_400 },
+    });
+    // A region that isn't a viewer country is refused by the CDN's claims schema.
+    const unknownRegion = await client.fetchCdn(
+      `${signed.url}?viewerClaims=${encodeURIComponent(JSON.stringify({ region: "XX" }))}`,
+    );
+    expect(unknownRegion.status).toBe(400);
+    expect(await unknownRegion.json()).toMatchObject({ code: "viewer-claims/invalid" });
 
     now += 60_000;
     const expired = await client.fetchCdn(signed.url);
@@ -742,7 +761,6 @@ describe("MockCalmLensServerClient", () => {
       [string, (client: CalmLensServerClient | MockCalmLensServerClient) => Promise<unknown>]
     > = [
       [invalidPayload, (client) => client.assets.create({ name: "missing-content" } as never)],
-      [invalidPayload, (client) => client.assets.create({ url: "https://example.com" } as never)],
       [invalidArgument, (client) => client.assets.retrieve({ assetId: "" })],
       [
         PUBLIC_ERROR_CODES.ASSET_NOT_FOUND.getId(),
@@ -756,6 +774,14 @@ describe("MockCalmLensServerClient", () => {
         expect(error.code).toBe(code);
       }
     }
+    // The client sends an upload without a name; the API's schema refuses it.
+    const unnamed = (await createClient()
+      .assets.create({ url: "https://example.com" } as never)
+      .catch((caught) => caught)) as CalmLensError;
+    expect(unnamed.code).toBe("validation/invalid-request");
+    expect(unnamed.details.issues).toMatchObject([
+      { path: "name", code: "validation/invalid-type" },
+    ]);
   });
 
   it("exposes webhook verification as a static method", async () => {
@@ -1399,6 +1425,22 @@ describe("MockCalmLensAppClient", () => {
     expect(await codeOf(() => namedApp.assets.create({ name: "d.png", content: photo }))).toBe(
       "upload-token/used",
     );
+    // The server signs any lifetime; the API refuses a token over an hour, naming the maximum.
+    const { token: tooLong } = await server.uploadTokens.sign({
+      uploadPresetId: PRESET,
+      expiresIn: 7200,
+    });
+    const refused = await new MockCalmLensAppClient({
+      uploadPresetId: PRESET,
+      token: tooLong,
+      mockOptions: { server },
+    }).assets
+      .create({ name: "e.png", content: photo })
+      .catch((caught) => caught);
+    expect(refused).toMatchObject({
+      code: "upload-token/invalid",
+      details: { maxExpiresInSeconds: 3600 },
+    });
   });
 
   it("runs the features the preset's processing options turn on", async () => {

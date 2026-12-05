@@ -3,7 +3,10 @@
 //! definitions only: it doesn't check that a preset's folder and policy exist when saving it, or
 //! apply the settings to assets.
 use super::Backend;
-use super::{bounded, cursor_ordering, fail, keyset_page, merge_patch, text, validation, Outcome};
+use super::{
+    bounded, cursor_ordering, fail, keyset_page, merge_patch, query_validation, text, validation,
+    IssueCode, Outcome,
+};
 use crate::error::ErrorCode;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -51,13 +54,21 @@ fn unique_list(value: Option<&Value>) -> Value {
 /// A definition's whole set of stored values: fields left out take their defaults. Refuses what
 /// the API refuses before saving anything.
 fn preset_values(definition: &Value, index: usize) -> Outcome<Map<String, Value>> {
-    for key in ["key", "name"] {
-        if text(&definition[key]).is_empty() {
-            return Err(validation(
-                "invalid-type",
-                &format!("uploadPresets.{index}.{key}"),
-            ));
-        }
+    let path = format!("uploadPresets.{index}");
+    if !definition.is_object() {
+        return Err(validation(IssueCode::InvalidType, &path, Some(definition)));
+    }
+    for (key, empty) in [
+        ("key", IssueCode::TooSmall),
+        ("name", IssueCode::InvalidValue),
+    ] {
+        let sent = definition.get(key);
+        let code = match sent {
+            Some(Value::String(value)) if value.is_empty() => empty,
+            Some(Value::String(_)) => continue,
+            _ => IssueCode::InvalidType,
+        };
+        return Err(validation(code, &format!("{path}.{key}"), sent));
     }
     let or = |key: &str, default: Value| match &definition[key] {
         Value::Null => default,
@@ -136,11 +147,31 @@ impl Backend {
                 claims["v"] == 1 && claims["u"] == preset_id && !text(&claims["n"]).is_empty()
             })
             .ok_or_else(|| error(ErrorCode::UploadTokenInvalid))?;
-        if claims["e"]
-            .as_u64()
-            .is_none_or(|expires| expires <= self.now())
-        {
+        let expires = claims["e"].as_u64();
+        if expires.is_none_or(|expires| expires <= self.now()) {
             return Err(error(ErrorCode::UploadTokenExpired));
+        }
+        // Like the API: a token lasts at most an hour, with a minute of clock skew.
+        if expires
+            .is_some_and(|expires| expires > self.now() + (UPLOAD_TOKEN_MAX_EXPIRES_IN + 60) * 1000)
+        {
+            let mut details = Map::new();
+            details.insert(
+                "maxExpiresInSeconds".into(),
+                UPLOAD_TOKEN_MAX_EXPIRES_IN.into(),
+            );
+            return Err(crate::Error::new(
+                ErrorCode::UploadTokenInvalid,
+                format!(
+                    "The upload token lasts longer than {UPLOAD_TOKEN_MAX_EXPIRES_IN} seconds, the longest an upload token may last. Sign it with a shorter expiresIn."
+                ),
+            )
+            .with_details(details)
+            .with_http_status(
+                ErrorCode::UploadTokenInvalid
+                    .http_status()
+                    .map_or(400, |status| status.as_u16()),
+            ));
         }
         let nonce = text(&claims["n"]).to_owned();
         if self.used_upload_tokens.contains(&nonce) {
@@ -265,11 +296,13 @@ impl Backend {
         body: &Map<String, Value>,
         now: u64,
     ) -> Outcome<Value> {
-        let definitions = body
-            .get("uploadPresets")
+        let sent = body.get("uploadPresets");
+        let definitions = sent
             .and_then(Value::as_array)
-            .filter(|definitions| !definitions.is_empty())
-            .ok_or_else(|| validation("too-small", "uploadPresets"))?;
+            .ok_or_else(|| validation(IssueCode::InvalidType, "uploadPresets", sent))?;
+        if definitions.is_empty() {
+            return Err(validation(IssueCode::TooSmall, "uploadPresets", sent));
+        }
         let mut plans = Vec::with_capacity(definitions.len());
         for (index, definition) in definitions.iter().enumerate() {
             let values = preset_values(definition, index)?;
@@ -392,7 +425,7 @@ impl Backend {
         let settings = body
             .get("settings")
             .and_then(Value::as_object)
-            .ok_or_else(|| validation("invalid-type", "settings"))?;
+            .ok_or_else(|| validation(IssueCode::InvalidType, "settings", body.get("settings")))?;
         let before = self.full_settings();
         let previous = std::mem::replace(&mut self.configuration.settings, settings.clone());
         if self.full_settings() == before {
@@ -411,18 +444,23 @@ impl Backend {
         let patch = body
             .get("settings")
             .filter(|patch| patch.is_object())
-            .ok_or_else(|| validation("invalid-type", "settings"))?;
+            .ok_or_else(|| validation(IssueCode::InvalidType, "settings", body.get("settings")))?;
         let mut settings = Value::Object(self.configuration.settings.clone());
         merge_patch(&mut settings, patch);
         let Value::Object(settings) = settings else {
             unreachable!("a patch of an object is an object");
         };
         if let Some(rule) = settings.get("remoteUrlRule") {
-            for key in ["mode", "domains"] {
+            // A missing mode is not one of the modes; missing domains are not a list.
+            for (key, code) in [
+                ("mode", IssueCode::InvalidValue),
+                ("domains", IssueCode::InvalidType),
+            ] {
                 if rule[key].is_null() {
                     return Err(validation(
-                        "invalid-type",
+                        code,
                         &format!("settings.remoteUrlRule.{key}"),
+                        rule.get(key),
                     ));
                 }
             }
@@ -448,11 +486,13 @@ impl Backend {
     /// Creates or replaces fields by ID, keeping the others in order.
     pub(super) fn ensure_metadata_fields(&mut self, body: &Map<String, Value>) -> Outcome<Value> {
         self.check_settings_revision(body.get("revision").and_then(Value::as_u64))?;
-        let fields = body
-            .get("fields")
+        let sent = body.get("fields");
+        let fields = sent
             .and_then(Value::as_array)
-            .filter(|fields| !fields.is_empty())
-            .ok_or_else(|| validation("too-small", "fields"))?;
+            .ok_or_else(|| validation(IssueCode::InvalidType, "fields", sent))?;
+        if fields.is_empty() {
+            return Err(validation(IssueCode::TooSmall, "fields", sent));
+        }
         let current = &self.configuration.fields;
         let replaced = current.iter().map(|field| {
             fields
@@ -476,6 +516,21 @@ impl Backend {
         id: &str,
         q: &HashMap<String, String>,
     ) -> Outcome<Value> {
+        // Like the API, the query's schema is checked before the field is looked up.
+        let sent = q
+            .get("revision")
+            .map(|revision| {
+                let refused = |code| query_validation(code, "revision", Some(revision));
+                let number = super::validation::query_value(revision)
+                    .as_f64()
+                    .filter(|number| number.fract() == 0.0)
+                    .ok_or_else(|| refused(IssueCode::InvalidType))?;
+                if number <= 0.0 {
+                    return Err(refused(IssueCode::TooSmall));
+                }
+                Ok(number as u64)
+            })
+            .transpose()?;
         let Some(index) = self
             .configuration
             .fields
@@ -489,20 +544,15 @@ impl Backend {
             failure.details = json!({ "fieldId": id });
             return Err(failure);
         };
-        let sent = q
-            .get("revision")
-            .map(|revision| {
-                revision
-                    .parse()
-                    .map_err(|_| validation("invalid-type", "revision"))
-            })
-            .transpose()?;
         self.check_settings_revision(sent)?;
         self.configuration.fields.remove(index);
         self.configuration.revision += 1;
         Ok(self.metadata_fields_json())
     }
 }
+
+/// The longest an upload token may last, in seconds, as the API allows.
+const UPLOAD_TOKEN_MAX_EXPIRES_IN: u64 = 3600;
 
 /// The claims of an upload token signed with `api_key`, or `None` when it isn't one or its
 /// signature doesn't match.

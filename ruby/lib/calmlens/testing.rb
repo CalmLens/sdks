@@ -212,8 +212,6 @@ module CalmLens
                                    now: now, create_id: create_id, moderate: moderate, api_key: api_key,
                                    grants: MockServerClient.grants_of(api_key))
       @state = @fake.state
-      # Like the API, the stand-in checks upload sizes itself, in the API's order.
-      @session.defer_upload_checks = true
       OPERATIONS.each { |resource, methods| track(public_send(resource), Internal.camelize(resource), methods) }
       # Retries and decision checks advance this clock instead of sleeping.
       @waited = 0.0

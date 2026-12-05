@@ -763,7 +763,7 @@ final class MockServerClientTest extends TestCase
         $mock = new MockServerClient();
         $client = $mock->client();
         $error = self::error(fn () => $client->events->list(['types' => ['asset.uploaded', 'not a type']]));
-        self::assertSame([ErrorCodes::VALIDATION_INVALID_REQUEST, ['types']], [$error->errorCode, array_column($error->details['issues'], 'path')]);
+        self::assertSame([ErrorCodes::VALIDATION_INVALID_REQUEST, ['types.1']], [$error->errorCode, array_column($error->details['issues'], 'path')]);
         self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, self::code(fn () => $client->events->list(['types' => ['asset.uploaded,asset.blocked']])));
         self::assertSame(SdkErrorCodes::INVALID_ARGUMENT, self::code(fn () => $client->events->list(['types' => 'asset.uploaded'])));
         $start = $client->events->list(['types' => ['asset.deleted']]);
@@ -1207,6 +1207,137 @@ final class MockServerClientTest extends TestCase
         self::assertSame(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, self::code(fn () => $mock->receiveBrowserUpload($preset['id'],
             ['name' => 'x.exe', 'type' => 'application/x-msdownload', 'token' => $fresh] + $photo)));
         self::assertNull($mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $fresh])['externalId']);
+    }
+
+    /** A policy needs either settings or a known preset, and settings need a name, as the API's schema says. */
+    public function testCreatingAPolicyNeedsSettingsWithANameOrAPreset(): void
+    {
+        $client = (new MockServerClient())->client();
+        $settings = $client->policies->create(['presetId' => 'general-community'])->toArray()['settings'];
+        $issue = fn (array $params): array => array_map(fn (array $issue) => [$issue['path'], $issue['code']],
+            self::error(fn () => $client->policies->create($params))->details['issues']);
+        self::assertSame([['settings', ErrorCodes::VALIDATION_INVALID_VALUE]], $issue(['name' => 'Chat']));
+        self::assertSame([['settings', ErrorCodes::VALIDATION_INVALID_VALUE]], $issue(['name' => 'Chat', 'presetId' => 'general-community', 'settings' => $settings]));
+        self::assertSame([['name', ErrorCodes::VALIDATION_INVALID_VALUE]], $issue(['settings' => $settings]));
+        self::assertSame([['presetId', ErrorCodes::VALIDATION_INVALID_VALUE]], $issue(['presetId' => 'no-such-preset']));
+        self::assertSame('Chat', $client->policies->create(['name' => 'Chat', 'settings' => $settings])['name']);
+    }
+
+    /** Query numbers read as the API reads them: search's page size is converted by its schema, part numbers by the API's query reader. */
+    public function testQueryNumbersAreRefusedAsTheApiReadsThem(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $issue = fn (callable $call): array => array_values(self::error($call)->details['issues'][0]);
+        self::assertSame(['pageSize', 'Invalid input: expected int, received number', ErrorCodes::VALIDATION_INVALID_TYPE],
+            $issue(fn () => $client->assets->search(['query' => 'x', 'pageSize' => '1.5'])));
+        self::assertSame(['pageSize', 'Invalid input: expected number, received string', ErrorCodes::VALIDATION_INVALID_TYPE],
+            $issue(fn () => $client->events->list(['pageSize' => '1.5'])));
+        $started = $client->assets->create(['name' => 'clip.mp4', 'part' => ['type' => 'video/mp4', 'data' => str_repeat('x', 5 * 1024 * 1024)]]);
+        self::assertSame(['partNumber', 'Too small: expected number to be >0', ErrorCodes::VALIDATION_TOO_SMALL],
+            $issue(fn () => $client->assets->uploadPart(['assetId' => $started['id'], 'part' => ['data' => 'a', 'partNumber' => 0]])));
+    }
+
+    /** The client leaves token lifetimes to the API: the mock refuses one over an hour, naming the longest. */
+    public function testABrowserUploadRefusesATokenLastingOverAnHour(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $preset = $client->uploadPresets->ensure(['uploadPresets' => [['key' => 'avatars', 'name' => 'Avatars']]])['uploadPresets'][0];
+        $token = $client->uploadTokens->sign(['uploadPresetId' => $preset['id'], 'expiresIn' => 3600 + 120])['token'];
+        $error = self::error(fn () => $mock->receiveBrowserUpload($preset['id'], ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png', 'token' => $token]));
+        self::assertSame([ErrorCodes::UPLOAD_TOKEN_INVALID, ['maxExpiresInSeconds' => 3600]], [$error->errorCode, $error->details]);
+        $ok = $client->uploadTokens->sign(['uploadPresetId' => $preset['id'], 'expiresIn' => 3600])['token'];
+        self::assertSame('me.png', $mock->receiveBrowserUpload($preset['id'], ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png', 'token' => $ok])['name']);
+    }
+
+    /** The client leaves signed URL lifetimes to the CDN: the mock's refuses one over 24 hours, naming the longest. */
+    public function testTheCdnRefusesASignedUrlLastingOver24Hours(): void
+    {
+        $mock = new MockServerClient();
+        $asset = $mock->decide(self::image($mock, 'private')['id'], 'allowed');
+        $long = $mock->client()->cdn->signAssetUrl(['assetId' => $asset['id'], 'expiresIn' => 86400 + 120]);
+        $refused = $mock->fetchCdn($long['url']);
+        self::assertSame([403, ErrorCodes::SIGNED_URL_INVALID, ['maxExpiresInSeconds' => 86400]],
+            [$refused->getStatusCode(), json_decode((string) $refused->getBody(), true)['code'], json_decode((string) $refused->getBody(), true)['details']]);
+        $day = $mock->client()->cdn->signAssetUrl(['assetId' => $asset['id'], 'expiresIn' => 86400]);
+        self::assertSame(200, $mock->fetchCdn($day['url'])->getStatusCode());
+    }
+
+    /** The client leaves viewer countries to the CDN: the mock's refuses claims whose region isn't one. */
+    public function testTheCdnRefusesAViewerRegionThatIsNotACountry(): void
+    {
+        $mock = new MockServerClient();
+        $asset = $mock->decide(self::image($mock)['id'], 'allowed');
+        foreach (['XX', 'EU'] as $region) {
+            $url = $mock->client()->cdn->getAssetUrl(['assetId' => $asset['id'], 'viewerClaims' => ['region' => $region]]);
+            $refused = $mock->fetchCdn($url);
+            self::assertSame([400, ErrorCodes::VIEWER_CLAIMS_INVALID], [$refused->getStatusCode(), json_decode((string) $refused->getBody(), true)['code']], $region);
+        }
+        $url = $mock->client()->cdn->getAssetUrl(['assetId' => $asset['id'], 'viewerClaims' => ['region' => 'DE']]);
+        self::assertSame(200, $mock->fetchCdn($url)->getStatusCode());
+    }
+
+    /** The client sends every upload's type, size and part number as given; the mock refuses them as the API does. */
+    public function testUploadsAreRefusedForTheirTypeSizeAndPartNumberAsTheApiDoes(): void
+    {
+        $mib = 1024 * 1024;
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $error = self::error(fn () => $client->assets->create(['name' => 'x.bin', 'content' => ['data' => 'a', 'type' => 'application/octet-stream']]));
+        self::assertSame([ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, 'calmlens'], [$error->errorCode, $error->details['source']]);
+        // In one request, from a stream the client can't read again.
+        $once = fn (string $type, int $size) => fn () => $client->assets->create(['name' => 'big', 'content' => ['type' => $type, 'sizeInBytes' => $size,
+            'data' => new \GuzzleHttp\Psr7\NoSeekStream(\GuzzleHttp\Psr7\Utils::streamFor(str_repeat('x', $size)))]]);
+        foreach (['video/mp4' => 50 * $mib, 'image/png' => 10 * $mib] as $type => $limit) {
+            $error = self::error($once($type, $limit + 1));
+            self::assertSame([ErrorCodes::UPLOAD_TOO_LARGE, ['limitBytes' => $limit, 'source' => 'plan']], [$error->errorCode, $error->details], $type);
+        }
+        // A first part's declared total, before anything is stored.
+        $before = count($client->assets->list()['items']);
+        foreach (['application/pdf' => 2000 * $mib, 'application/vnd.ms-excel' => 50 * $mib, 'image/png' => 20 * $mib, 'video/mp4' => 2048 * $mib] as $type => $limit) {
+            $error = self::error(fn () => $client->assets->create(['name' => 'doc', 'part' => ['type' => $type, 'data' => str_repeat('x', 5 * $mib)],
+                'totalSizeInBytes' => $limit + 1]));
+            self::assertSame([ErrorCodes::UPLOAD_TOO_LARGE, ['limitBytes' => $limit, 'source' => 'plan']], [$error->errorCode, $error->details], $type);
+        }
+        self::assertCount($before, $client->assets->list()['items']);
+        // A part before the last under 5 MiB, and a first request that isn't the first part.
+        self::assertSame(ErrorCodes::UPLOAD_PAYLOAD_INVALID, self::code(fn () => $client->assets->create(['name' => 'clip.mp4',
+            'part' => ['type' => 'video/mp4', 'data' => 'a']])));
+        self::assertSame(ErrorCodes::UPLOAD_USE_UPLOAD_PART, self::code(fn () => $client->assets->create(['name' => 'clip.mp4',
+            'part' => ['type' => 'video/mp4', 'data' => 'a', 'partNumber' => 2, 'isFinal' => true]])));
+        self::assertSame(ErrorCodes::UPLOAD_USE_UPLOAD_PART, self::code(fn () => $client->assets->create(['name' => 'notes',
+            'part' => ['type' => 'text/plain', 'plainText' => 'a', 'partNumber' => 2, 'isFinal' => true]])));
+        self::assertCount($before, $client->assets->list()['items']);
+    }
+
+    /** A declared size the file doesn't have refuses the upload, without storing or completing anything. */
+    public function testADeclaredSizeTheFileDoesNotHaveIsRefused(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $browser = (fn () => $this->browser)->call($mock);
+        // The request sent last, again with `sizeInBytes` declared as 99 (to `$path` when given) and without its idempotency key.
+        $resend = function (?string $path = null) use ($mock, $browser): array {
+            $requests = $mock->requests();
+            $request = end($requests)->request->withoutHeader('Idempotency-Key');
+            $uri = $request->getUri();
+            parse_str($uri->getQuery(), $query);
+            $response = $browser->sendRequest($request->withUri(($path === null ? $uri : $uri->withPath($path))
+                ->withQuery(http_build_query(['sizeInBytes' => 99] + $query))));
+            return [$response->getStatusCode(), json_decode((string) $response->getBody(), true)['code'] ?? null];
+        };
+        $client->assets->create(['name' => 'photo.png', 'content' => ['data' => 'png-bytes', 'type' => 'image/png']]);
+        self::assertSame([400, ErrorCodes::UPLOAD_PAYLOAD_INVALID], $resend());
+        self::assertCount(1, $client->assets->list()['items']);
+        // A part of another size than declared leaves its upload open where it was.
+        $part = ['type' => 'video/mp4', 'data' => str_repeat('x', 5 * 1024 * 1024)];
+        $open = $client->assets->create(['name' => 'a.mp4', 'part' => $part]);
+        $other = $client->assets->create(['name' => 'b.mp4', 'part' => $part]);
+        $client->assets->uploadPart(['assetId' => $other['id'], 'part' => ['data' => 'end', 'partNumber' => 2, 'isFinal' => true]]);
+        self::assertSame([400, ErrorCodes::UPLOAD_PAYLOAD_INVALID], $resend('/v1/assets/' . $open['id'] . '/part'));
+        $still = $client->assets->retrieve(['assetId' => $open['id']]);
+        self::assertSame(['uploading', 1], [$still['upload']['status'], $still['upload']['partsReceived']]);
     }
 
     /** A preset anyone may upload through takes a browser upload without a token. */

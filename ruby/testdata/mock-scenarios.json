@@ -3952,10 +3952,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "context.items.0.assetId: Must be a valid ID: \"asset_\" followed by 20 letters or digits",
               "details": {
                 "issues": [
                   {
                     "path": "context.items.0.assetId",
+                    "message": "Must be a valid ID: \"asset_\" followed by 20 letters or digits",
                     "code": "validation/invalid-format"
                   }
                 ]
@@ -4583,10 +4585,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "settings.categorySettings.sexual: Invalid input: expected object, received undefined",
               "details": {
                 "issues": [
                   {
                     "path": "settings.categorySettings.sexual",
+                    "message": "Invalid input: expected object, received undefined",
                     "code": "validation/invalid-type"
                   }
                 ]
@@ -5933,10 +5937,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "sort: Sort by `createdAt` or `id`",
               "details": {
                 "issues": [
                   {
                     "path": "sort",
+                    "message": "Sort by `createdAt` or `id`",
                     "code": "validation/invalid-value"
                   }
                 ]
@@ -7486,10 +7492,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "assetIds.1: Must be a valid ID: \"asset_\" followed by 20 letters or digits",
               "details": {
                 "issues": [
                   {
                     "path": "assetIds.1",
+                    "message": "Must be a valid ID: \"asset_\" followed by 20 letters or digits",
                     "code": "validation/invalid-format"
                   }
                 ]
@@ -8253,10 +8261,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "pageSize: Too big: expected number to be <=100",
               "details": {
                 "issues": [
                   {
                     "path": "pageSize",
+                    "message": "Too big: expected number to be <=100",
                     "code": "validation/too-big"
                   }
                 ]
@@ -8277,11 +8287,62 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "pageSize: Too small: expected number to be >=1",
               "details": {
                 "issues": [
                   {
                     "path": "pageSize",
+                    "message": "Too small: expected number to be >=1",
                     "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "since": -1
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "since: Expected a whole number of milliseconds since the Unix epoch, such as 1767225600000",
+              "details": {
+                "issues": [
+                  {
+                    "path": "since",
+                    "message": "Expected a whole number of milliseconds since the Unix epoch, such as 1767225600000",
+                    "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "feed.nextCursor"
+            },
+            "since": 0
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "since: Send either cursor or since",
+              "details": {
+                "issues": [
+                  {
+                    "path": "since",
+                    "message": "Send either cursor or since",
+                    "code": "validation/invalid-value"
                   }
                 ]
               },
@@ -8445,10 +8506,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "pageSize: Too big: expected number to be <=100",
               "details": {
                 "issues": [
                   {
                     "path": "pageSize",
+                    "message": "Too big: expected number to be <=100",
                     "code": "validation/too-big"
                   }
                 ]
@@ -8466,10 +8529,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "pageSize: Too small: expected number to be >=1",
               "details": {
                 "issues": [
                   {
                     "path": "pageSize",
+                    "message": "Too small: expected number to be >=1",
                     "code": "validation/too-small"
                   }
                 ]
@@ -8586,10 +8651,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "pageSize: Too big: expected number to be <=20",
               "details": {
                 "issues": [
                   {
                     "path": "pageSize",
+                    "message": "Too big: expected number to be <=20",
                     "code": "validation/too-big"
                   }
                 ]
@@ -8608,10 +8675,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "pageSize: Too small: expected number to be >=1",
               "details": {
                 "issues": [
                   {
                     "path": "pageSize",
+                    "message": "Too small: expected number to be >=1",
                     "code": "validation/too-small"
                   }
                 ]
@@ -8629,10 +8698,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "query: Too small: expected string to have >=1 characters",
               "details": {
                 "issues": [
                   {
                     "path": "query",
+                    "message": "Too small: expected string to have >=1 characters",
                     "code": "validation/too-small"
                   }
                 ]
@@ -8650,10 +8721,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "query: Too big: expected string to have <=200 characters",
               "details": {
                 "issues": [
                   {
                     "path": "query",
+                    "message": "Too big: expected string to have <=200 characters",
                     "code": "validation/too-big"
                   }
                 ]
@@ -10071,10 +10144,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "pageSize: Too big: expected number to be <=100",
               "details": {
                 "issues": [
                   {
                     "path": "pageSize",
+                    "message": "Too big: expected number to be <=100",
                     "code": "validation/too-big"
                   }
                 ]
@@ -13263,10 +13338,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "metadata: Expected an array of { id, value } metadata items",
               "details": {
                 "issues": [
                   {
                     "path": "metadata",
+                    "message": "Expected an array of { id, value } metadata items",
                     "code": "validation/invalid-type"
                   }
                 ]
@@ -13289,10 +13366,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "metadata: Expected an array of { id, value } metadata items",
               "details": {
                 "issues": [
                   {
                     "path": "metadata",
+                    "message": "Expected an array of { id, value } metadata items",
                     "code": "validation/invalid-type"
                   }
                 ]
@@ -13317,10 +13396,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "metadata.0: Invalid input: expected object, received string",
               "details": {
                 "issues": [
                   {
                     "path": "metadata.0",
+                    "message": "Invalid input: expected object, received string",
                     "code": "validation/invalid-type"
                   }
                 ]
@@ -13347,10 +13428,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "metadata.0.id: Invalid input: expected string, received undefined",
               "details": {
                 "issues": [
                   {
                     "path": "metadata.0.id",
+                    "message": "Invalid input: expected string, received undefined",
                     "code": "validation/invalid-type"
                   }
                 ]
@@ -13378,10 +13461,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "metadata.0.id: Invalid input: expected string, received number",
               "details": {
                 "issues": [
                   {
                     "path": "metadata.0.id",
+                    "message": "Invalid input: expected string, received number",
                     "code": "validation/invalid-type"
                   }
                 ]
@@ -13408,10 +13493,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "metadata.0.value: Invalid input",
               "details": {
                 "issues": [
                   {
                     "path": "metadata.0.value",
+                    "message": "Invalid input",
                     "code": "validation/invalid-value"
                   }
                 ]
@@ -13466,10 +13553,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "metadata: Expected an array of { id, value } metadata items",
               "details": {
                 "issues": [
                   {
                     "path": "metadata",
+                    "message": "Expected an array of { id, value } metadata items",
                     "code": "validation/invalid-type"
                   }
                 ]
@@ -15320,6 +15409,20 @@
           "args": {
             "failure": "transport-error",
             "operation": "metadataFields.delete"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "cdn.signAssetUrl"
+          },
+          "expect": {
+            "error": {
+              "code": "sdk/invalid-argument",
+              "status": null,
+              "kind": "invalid-argument"
+            }
           }
         }
       ]
@@ -17667,10 +17770,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "note: Too big: expected string to have <=1499 characters",
               "details": {
                 "issues": [
                   {
                     "path": "note",
+                    "message": "Too big: expected string to have <=1499 characters",
                     "code": "validation/too-big"
                   }
                 ]
@@ -17691,10 +17796,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
+              "message": "note: Too small: expected string to have >=1 characters",
               "details": {
                 "issues": [
                   {
                     "path": "note",
+                    "message": "Too small: expected string to have >=1 characters",
                     "code": "validation/too-small"
                   }
                 ]

@@ -361,17 +361,65 @@ class MockTests(unittest.TestCase):
             c.cdn.get_asset_info(signed['url'])
         self.assertEqual((raised.exception.code, raised.exception.status), (error_codes.SIGNED_URL_EXPIRED, 403))
 
-    def test_a_signed_grant_outliving_a_day_is_refused(self):
+    def test_a_signed_grant_outliving_a_day_is_refused_with_the_longest_lifetime(self):
         clock = [1000]
         c = MockCalmLensServerClient(mock_options={"now": lambda: clock[0]})
         asset = c.assets.classify(name="a.png", content={"data": b"png", "type": "image/png"},
                                   processing_options={"retainContent": True}, visibility="private")
-        # Signed by a clock running two minutes ahead of the CDN's, past the skew it allows.
+        # Signed by a clock running two minutes ahead of the CDN's, past the skew it allows, and
+        # signed for two days.
         clock[0] = 121_000
-        url = c.cdn.sign_asset_url(asset_id=asset["id"], expires_in=86400)["url"]
+        ahead = c.cdn.sign_asset_url(asset_id=asset["id"], expires_in=86400)["url"]
         clock[0] = 1000
-        with c.fetch_cdn(url) as response:
-            self.assertEqual(json.loads(response.read())["code"], error_codes.SIGNED_URL_INVALID)
+        for url in (ahead, c.cdn.sign_asset_url(asset_id=asset["id"], expires_in=2 * 86400)["url"]):
+            with c.fetch_cdn(url) as response:
+                body = json.loads(response.read())
+                self.assertEqual((response.status, body["code"], body["details"]),
+                                 (403, error_codes.SIGNED_URL_INVALID, {"maxExpiresInSeconds": 86400}))
+
+    def test_the_cdn_refuses_unknown_resources_and_viewer_regions_that_are_not_countries(self):
+        c = MockCalmLensServerClient(api_key=DOWNLOAD)
+        asset = c.assets.classify(name="a.png", content={"data": b"png", "type": "image/png"},
+                                  processing_options={"retainContent": True}, visibility="public")
+        with c.cdn.serve(asset_id=asset["id"], resource="content") as response:
+            self.assertEqual((response.status, json.loads(response.read())["code"]),
+                             (404, error_codes.REQUEST_ROUTE_NOT_FOUND))
+        for claims in ({"region": "XX"}, {"region": "EU"}):
+            with self.subTest(claims=claims), c.cdn.serve(asset_id=asset["id"], resource="original",
+                                                          viewer_claims=claims) as response:
+                self.assertEqual((response.status, json.loads(response.read())["code"]),
+                                 (400, error_codes.VIEWER_CLAIMS_INVALID))
+        with c.cdn.serve(asset_id=asset["id"], resource="original", viewer_claims={"region": "DE"}) as response:
+            self.assertEqual((response.status, response.read()), (200, b"png"))
+
+    def test_uploads_the_api_refuses_are_refused_before_anything_is_stored(self):
+        # Parts as large as the client allows, so content up to 64 MiB goes in one request.
+        c = MockCalmLensServerClient(part_size_bytes=64 * 1024 * 1024)
+        text = {"plainText": "x", "type": "text/plain"}
+        cases = [
+            (lambda: c.assets.classify(name="a.png", content={"data": b"\0" * (10 * 1024 * 1024 + 1), "type": "image/png"}),
+             error_codes.UPLOAD_TOO_LARGE, {"limitBytes": 10 * 1024 * 1024, "source": "plan"}),
+            (lambda: c.assets.classify(name="a.mp4", content={"data": b"\0" * (50 * 1024 * 1024 + 1), "type": "video/mp4"}),
+             error_codes.UPLOAD_TOO_LARGE, {"limitBytes": 50 * 1024 * 1024, "source": "plan"}),
+            (lambda: c.assets.create(name="a.txt", part={**text, "partNumber": 2, "isFinal": True}),
+             error_codes.UPLOAD_USE_UPLOAD_PART, {}),
+            (lambda: c.assets.create(name="a.txt", part={**text, "isFinal": False}), error_codes.UPLOAD_PAYLOAD_INVALID, {}),
+            (lambda: c.assets.create(name="a.txt", part={**text, "isFinal": True, "sizeInBytes": 2}),
+             error_codes.UPLOAD_PAYLOAD_INVALID, {}),
+            (lambda: c.assets.classify(name="a.txt", content={"plainText": " \n", "type": "text/plain"}),
+             error_codes.VALIDATION_INVALID_REQUEST, {"issues": [{
+                 "path": "content.plainText", "message": "Must contain text other than whitespace",
+                 "code": "validation/invalid-format"}]}),
+            (lambda: c.assets.classify(content=text), error_codes.VALIDATION_INVALID_REQUEST, {"issues": [{
+                "path": "name", "message": "Invalid input: expected string, received undefined",
+                "code": "validation/invalid-type"}]}),
+        ]
+        for index, (send, code, details) in enumerate(cases):
+            with self.subTest(index):
+                with self.assertRaises(CalmLensAPIError) as raised:
+                    send()
+                self.assertEqual((raised.exception.code, raised.exception.details), (code, details))
+        self.assertEqual((c.database_storage.assets, c.image_storage.content), ({}, {}))
 
     def test_a_held_asset_is_unavailable_at_its_signed_url(self):
         c = MockCalmLensServerClient(api_key=SHARE)
@@ -576,7 +624,7 @@ class MockTests(unittest.TestCase):
         pages = list(c.events.iter_pages(cursor=cursor, types=["asset.uploaded"], page_size=1))
         self.assertEqual([([e["type"] for e in page["items"]], page["hasMore"]) for page in pages],
                          [(["asset.uploaded"], True), (["asset.uploaded"], True), (["asset.uploaded"], False)])
-        for query, path, code in (({"types": ["blocked"]}, "types", "validation/invalid-value"),
+        for query, path, code in (({"types": ["blocked"]}, "types.0", "validation/invalid-value"),
                                   ({"asset_id": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"}, "assetId", "validation/invalid-format")):
             with self.subTest(**query), self.assertRaises(CalmLensAPIError) as raised:
                 c.events.list(cursor=cursor, **query)
@@ -879,6 +927,16 @@ class MockProjectConfigurationTests(unittest.TestCase):
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.receive_preset_upload(preset["id"], "hello", name="c.txt", upload_token=foreign)
         self.assertEqual(raised.exception.code, error_codes.UPLOAD_TOKEN_INVALID)
+
+    def test_an_upload_token_lasting_over_an_hour_is_refused_with_the_longest_lifetime(self) -> None:
+        preset = self.client.upload_presets.ensure(upload_presets=[{
+            "key": "avatars", "name": "Avatars", "access": "token"}])["uploadPresets"][0]
+        token = self.client.upload_tokens.sign(upload_preset_id=preset["id"], expires_in=7200)["token"]
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.receive_preset_upload(preset["id"], "hi", name="a.txt", upload_token=token)
+        self.assertEqual((raised.exception.code, raised.exception.details),
+                         (error_codes.UPLOAD_TOKEN_INVALID, {"maxExpiresInSeconds": 3600}))
+        self.assertEqual(self.client.database_storage.assets, {})
 
     def test_a_browser_upload_follows_the_presets_rules(self) -> None:
         preset = self.client.upload_presets.ensure(upload_presets=[{

@@ -12,6 +12,7 @@ use CalmLens\Internal\AssetGrantSigner;
 use CalmLens\Internal\Session;
 use CalmLens\Internal\Transforms;
 use CalmLens\Internal\UploadForm;
+use CalmLens\Internal\UploadMimeTypes;
 use CalmLens\Internal\Values;
 use CalmLens\Model\Asset;
 use CalmLens\Model\Event;
@@ -40,7 +41,7 @@ use Psr\Log\LoggerInterface;
  * CDN serves stored bytes and placeholders; and errors use
  * the API's codes, statuses, `X-Request-Id` header and body shape (schema errors are
  * `validation/invalid-request`, listing each field's `path`, `message` and issue `code`, such as
- * `validation/too-big`, in `details.issues`). It does not classify content: the
+ * `validation/too-big`, in `details.issues`, with the API's wording for the operation). It does not classify content: the
  * `moderate` callable decides each asset the mock moderates (see the constructor), and
  * `completeProcessing` finishes a queued one. A decided asset gets the decision's full report.
  * Content retention follows upload, preset and project settings; when disabled, content is removed once
@@ -107,6 +108,19 @@ final class MockServerClient
     private const WAVEFORM_SIZE = ['width' => 1200, 'height' => 300];
     /** The resources an asset's CDN path names. */
     private const PATH_RESOURCES = ['original', 'rendered', 'preview', 'hls', 'embed', 'placeholder', 'info'];
+    /** The longest a signed asset URL and an upload token may last, in seconds, as the CDN and API allow. */
+    private const SIGNED_URL_MAX_EXPIRES_IN = 86400;
+    private const UPLOAD_TOKEN_MAX_EXPIRES_IN = 3600;
+    /** The ISO 3166-1 alpha-2 countries a viewer's region can be, as the CDN reads claims. EU is not a viewer country. */
+    private const VIEWER_COUNTRIES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW';
+    /** The largest uploads, in bytes, as the API's plan limits allow (with billing set up). */
+    private const MAX_DIRECT_IMAGE_BYTES = 10 * 1024 * 1024;
+    private const MAX_MULTIPART_IMAGE_BYTES = 20 * 1024 * 1024;
+    private const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
+    private const MAX_LONG_MEDIA_BYTES = 2 * 1024 * 1024 * 1024;
+    private const MAX_PDF_BYTES = 2000 * 1024 * 1024;
+    private const MAX_OTHER_DOCUMENT_BYTES = 50 * 1024 * 1024;
+    private const MAX_FILE_BYTES = 5000 * 1024 * 1024;
     /** How strict each decision status is, for regional outcomes. */
     private const STATUS_RANK = ['allowed' => 0, 'limited' => 1, 'age-restricted' => 2, 'blocked' => 3, 'purged' => 4];
 
@@ -307,8 +321,6 @@ final class MockServerClient
         $session->clock = fn (): float => $this->elapsed;
         // URLs the client signs expire by the mock's clock, as its CDN checks them.
         $session->wallClock = fn (): int => ($this->now)();
-        // The stand-in answers multipart size checks in the API's order.
-        $session->deferUploadChecks = true;
         $this->baseUrl = rtrim($baseUrl, '/');
         $this->cdnBaseUrl = rtrim($cdnBaseUrl, '/');
     }
@@ -423,8 +435,9 @@ final class MockServerClient
         if ($claims['e'] <= $now) {
             self::fail(ErrorCodes::UPLOAD_TOKEN_EXPIRED, null, 'This upload token has expired.');
         }
-        if ($claims['e'] > $now + UploadTokens::MAX_EXPIRES_IN * 1000 + self::UPLOAD_TOKEN_CLOCK_SKEW_MS) {
-            self::fail(ErrorCodes::UPLOAD_TOKEN_INVALID, null, 'This upload token is not valid.');
+        if ($claims['e'] > $now + self::UPLOAD_TOKEN_MAX_EXPIRES_IN * 1000 + self::UPLOAD_TOKEN_CLOCK_SKEW_MS) {
+            self::fail(ErrorCodes::UPLOAD_TOKEN_INVALID, null, 'The upload token lasts longer than ' . self::UPLOAD_TOKEN_MAX_EXPIRES_IN
+                . ' seconds, the longest an upload token may last. Sign it with a shorter expiresIn.', ['maxExpiresInSeconds' => self::UPLOAD_TOKEN_MAX_EXPIRES_IN]);
         }
         $expected = hash_hmac('sha256', UploadTokens::SIGNING_CONTEXT . $body, hash('sha256', $this->apiKey));
         if (!hash_equals($expected, substr($token, $dot + 1))) {
@@ -1060,6 +1073,9 @@ final class MockServerClient
             if ($failure->status === null) {
                 throw $failure;
             }
+            if ($failure instanceof MockValidationIssue) {
+                $failure = $failure->forOperations($operations);
+            }
             // Raised by fail(): answer like the API does, and leave the key unsaved.
             return $this->error($failure->errorCode, $failure->getMessage(), $failure->status, $failure->details);
         }
@@ -1095,11 +1111,43 @@ final class MockServerClient
 
     /**
      * A request the API's schema refuses: `validation/invalid-request` with HTTP 400, listing the
-     * field and its issue code (such as `validation/too-big`) in `details.issues`.
+     * field, its issue code (such as `validation/too-big`) and the API's message for it in
+     * `details.issues`. `$sent` is the value the request sent at `$path`, as the API read it (none
+     * when it sent nothing there); answer() words the message for the operation answered.
      */
-    private static function invalid(string $code, string $path): never
+    private static function invalid(string $code, string $path, mixed ...$sent): never
     {
-        self::fail(ErrorCodes::VALIDATION_INVALID_REQUEST, 400, "Invalid $path", ['issues' => [['path' => $path, 'message' => "Invalid $path", 'code' => $code]]]);
+        throw new MockValidationIssue($code, $path, $sent !== [], $sent[0] ?? null);
+    }
+
+    /**
+     * invalid() for the member `$key` of the object at `$parent` (empty for the whole body), sent
+     * as `$object`: with its value when the object has one.
+     */
+    private static function invalidMember(string $code, string $parent, array $object, string $key): never
+    {
+        $path = $parent === '' ? $key : "$parent.$key";
+        array_key_exists($key, $object) ? self::invalid($code, $path, $object[$key]) : self::invalid($code, $path);
+    }
+
+    /** A request the API's schema refuses for an unknown field `$key` in the object at `$parent`. */
+    private static function unknownField(string $parent, string $key): never
+    {
+        throw new MockValidationIssue(ErrorCodes::VALIDATION_UNKNOWN_FIELD, $parent, true, null, $key);
+    }
+
+    /**
+     * A query value for a whole-number field as the API reads it: a string of a whole number is
+     * that number; anything else stays as sent, as the API reports a value its conversion didn't
+     * make a whole number (such as `1.5`) as the string sent.
+     */
+    private static function queryInteger(mixed $value): mixed
+    {
+        if (!is_string($value) || trim($value) === '' || !is_numeric(trim($value))) {
+            return $value;
+        }
+        $number = trim($value) + 0;
+        return is_int($number) || (is_finite($number) && floor($number) === $number) ? $number : $value;
     }
 
     /**
@@ -1112,14 +1160,14 @@ final class MockServerClient
             return;
         }
         if (!is_array($metadata) || !array_is_list($metadata)) {
-            self::invalid('validation/invalid-type', 'metadata');
+            self::invalid('validation/invalid-type', 'metadata', $metadata);
         }
         foreach ($metadata as $index => $item) {
             if (!is_array($item) || ($item !== [] && array_is_list($item))) {
-                self::invalid('validation/invalid-type', "metadata.$index");
+                self::invalid('validation/invalid-type', "metadata.$index", $item);
             }
             if (!is_string($item['id'] ?? null)) {
-                self::invalid('validation/invalid-type', "metadata.$index.id");
+                self::invalidMember('validation/invalid-type', "metadata.$index", $item, 'id');
             }
             if (!array_key_exists('value', $item)) {
                 self::invalid('validation/invalid-value', "metadata.$index.value");
@@ -1226,7 +1274,7 @@ final class MockServerClient
         if ($route === 'PATCH ') {
             self::checkMetadata($json['metadata'] ?? null);
             if (array_key_exists('name', $json) && $json['name'] === null) {
-                self::invalid('validation/invalid-type', 'name');
+                self::invalid('validation/invalid-type', 'name', null);
             }
         }
         if ($route === 'POST review-requests') {
@@ -1307,14 +1355,14 @@ final class MockServerClient
             return;
         }
         if (!is_string($json['reporterId'])) {
-            self::invalid('validation/invalid-type', 'reporterId');
+            self::invalid('validation/invalid-type', 'reporterId', $json['reporterId']);
         }
         $reporter = trim($json['reporterId']);
         if ($reporter === '') {
-            self::invalid('validation/too-small', 'reporterId');
+            self::invalid('validation/too-small', 'reporterId', $reporter);
         }
         if (mb_strlen($reporter) > self::MAX_REPORTER_ID_LENGTH) {
-            self::invalid('validation/too-big', 'reporterId');
+            self::invalid('validation/too-big', 'reporterId', $reporter);
         }
     }
 
@@ -1325,14 +1373,14 @@ final class MockServerClient
             return;
         }
         if (!is_string($json['note'])) {
-            self::invalid('validation/invalid-type', 'note');
+            self::invalid('validation/invalid-type', 'note', $json['note']);
         }
         $note = trim($json['note']);
         if ($note === '') {
-            self::invalid('validation/too-small', 'note');
+            self::invalid('validation/too-small', 'note', $note);
         }
         if (mb_strlen($note) > self::MAX_NOTE_LENGTH) {
-            self::invalid('validation/too-big', 'note');
+            self::invalid('validation/too-big', 'note', $note);
         }
     }
 
@@ -1474,14 +1522,27 @@ final class MockServerClient
         };
     }
 
-    /** Like the API: image uploads in parts total at most 20 MiB, at any size below that. */
-    private static function imageSizeError(string $type, int $size, bool $final): ?string
+    /**
+     * Refuses an upload of `$mime` (an asset of `$type`) over the plan's limit, like the API: in one
+     * request, images up to 10 MiB, audio and video up to 50 MiB and other files up to 5,000 MiB;
+     * in parts (`$multipart`, at any size below the limit), images up to 20 MiB and audio and video
+     * up to 2 GiB. However it is sent, a PDF can be up to 2,000 MiB and another document 50 MiB.
+     */
+    private static function checkSize(string $mime, string $type, int $size, bool $multipart): void
     {
-        return match (true) {
-            $type !== 'image' => null,
-            $size > Assets::MAX_MULTIPART_IMAGE_BYTES => ErrorCodes::UPLOAD_TOO_LARGE,
-            default => null,
+        $base = self::baseMimeType($mime);
+        $limit = match (true) {
+            in_array($type, ['video', 'audio'], true) => $multipart ? self::MAX_LONG_MEDIA_BYTES : self::MAX_MEDIA_BYTES,
+            $base === 'application/pdf' => self::MAX_PDF_BYTES,
+            in_array($base, UploadMimeTypes::DOCUMENTS, true) => self::MAX_OTHER_DOCUMENT_BYTES,
+            $type === 'image' => $multipart ? self::MAX_MULTIPART_IMAGE_BYTES : self::MAX_DIRECT_IMAGE_BYTES,
+            default => self::MAX_FILE_BYTES,
         };
+        if ($size > $limit) {
+            self::fail(ErrorCodes::UPLOAD_TOO_LARGE, null, $multipart && $type === 'image' ? 'Multipart image uploads cannot exceed 20 MiB.'
+                : 'The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan\'s (`plan`) or the upload preset\'s (`preset`).',
+                ['limitBytes' => $limit, 'source' => 'plan']);
+        }
     }
 
     /** Like the API: the parts may not overshoot a declared total, and must reach it at the end. */
@@ -1490,14 +1551,38 @@ final class MockServerClient
         return $total !== null && ($received > $total || ($final && $received !== $total)) ? ErrorCodes::UPLOAD_SIZE_MISMATCH : null;
     }
 
-    /** Fails with `$code`; `upload/too-large` carries the plan's limit for images in parts. */
+    /** Fails with `$code`, when there is one. */
     private static function failIf(?string $code): void
     {
-        if ($code === ErrorCodes::UPLOAD_TOO_LARGE) {
-            self::fail($code, null, 'Multipart image uploads cannot exceed 20 MiB', ['limitBytes' => Assets::MAX_MULTIPART_IMAGE_BYTES, 'source' => 'plan']);
-        }
         if ($code !== null) {
             self::fail($code);
+        }
+    }
+
+    /**
+     * A positive whole number from the query, such as a part number or size, refused like the
+     * API's schema; null when the query doesn't send it.
+     */
+    private static function queryCount(array $query, string $key): ?int
+    {
+        if (!array_key_exists($key, $query)) {
+            return null;
+        }
+        $value = self::queryInteger($query[$key]);
+        if (!is_int($value) && !is_float($value)) {
+            self::invalid('validation/invalid-type', $key, $value);
+        }
+        if ($value < 1) {
+            self::invalid('validation/too-small', $key, $value);
+        }
+        return (int) $value;
+    }
+
+    /** Like the API: an upload's first request sends its first part; later ones go to uploadPart. */
+    private static function checkFirstPart(mixed $partNumber): void
+    {
+        if (is_int($partNumber) && $partNumber > 1) {
+            self::fail(ErrorCodes::UPLOAD_USE_UPLOAD_PART, null, 'Use uploadPart for multipart upload parts after the first part');
         }
     }
 
@@ -1516,6 +1601,9 @@ final class MockServerClient
         if ($upload === '') {
             $fields = array_diff_key($json, array_flip(['content', 'part', 'sizeInBytes', 'totalSizeInBytes']));
             $multipart = array_key_exists('part', $json);
+            if (!is_string($json['name'] ?? null)) {
+                self::invalidMember('validation/invalid-type', '', $json, 'name');
+            }
             if (!$multipart && !array_key_exists('content', $json)) {
                 return $this->createFromUrl($fields, $queue);
             }
@@ -1525,7 +1613,19 @@ final class MockServerClient
                 $text['type'] = 'text/plain';
             }
             if (!is_array($text) || !is_string($text['plainText'] ?? null) || !is_string($text['type'] ?? null)) {
-                self::invalid('validation/invalid-type', $multipart ? 'part' : 'content');
+                self::invalid('validation/invalid-value', $multipart ? 'part' : 'content', $text);
+            }
+            if (!$multipart && trim($text['plainText']) === '') {
+                self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'content.plainText', $text['plainText']);
+            }
+            if ($multipart && array_key_exists('partNumber', $text) && !is_int($text['partNumber'])) {
+                self::invalid('validation/invalid-type', 'part.partNumber', $text['partNumber']);
+            }
+            if ($multipart && ($text['partNumber'] ?? 1) < 1) {
+                self::invalid('validation/too-small', 'part.partNumber', $text['partNumber']);
+            }
+            if ($multipart) {
+                self::checkFirstPart($text['partNumber'] ?? 1);
             }
             return $this->createAsset(array_replace($fields, ['contentType' => $text['type'], 'isFinal' => $text['isFinal'] ?? false,
                 'totalSizeInBytes' => $json['totalSizeInBytes'] ?? null]), $queue, $text['plainText'], $multipart);
@@ -1547,11 +1647,21 @@ final class MockServerClient
         $options = json_decode($form['options'], true);
         foreach (array_keys($options) as $key) {
             if (!in_array($key, UploadForm::FIELDS, true)) {
-                self::invalid('validation/unknown-field', (string) $key);
+                self::unknownField('', (string) $key);
             }
         }
         if (!is_string($options['name'] ?? null)) {
-            self::invalid('validation/invalid-type', 'name');
+            self::invalidMember('validation/invalid-type', '', $options, 'name');
+        }
+        $partNumber = self::queryCount($query, 'partNumber');
+        $declared = self::queryCount($query, 'sizeInBytes');
+        self::queryCount($query, 'totalSizeInBytes');
+        if ($upload === 'part') {
+            self::checkFirstPart($partNumber ?? 1);
+        }
+        // Like the API, a declared size the file doesn't have refuses the upload before anything is stored.
+        if ($declared !== null && $declared !== strlen($form['file'])) {
+            self::fail(ErrorCodes::UPLOAD_PAYLOAD_INVALID, null, 'Upload payload is invalid.');
         }
         return $this->createAsset($options + ['contentType' => $query['contentType'] ?? '', 'isFinal' => $query['isFinal'] ?? null,
             'totalSizeInBytes' => $query['totalSizeInBytes'] ?? null], $queue, $form['file'], $upload === 'part');
@@ -1598,12 +1708,19 @@ final class MockServerClient
         if ($multipart) {
             // Like the API, a declared total is checked before anything is stored, then a single
             // final part as the whole upload, then the part itself.
-            self::failIf(($total === null ? null : self::imageSizeError($type, $total, true))
-                ?? ($final ? self::totalSizeError($total, $size, true) ?? self::imageSizeError($type, $size, true) : null));
+            if ($total !== null) {
+                self::checkSize($mime, $type, $total, true);
+            }
+            if ($final) {
+                self::failIf(self::totalSizeError($total, $size, true));
+                self::checkSize($mime, $type, $size, true);
+            }
             if (!$final && $size < 5 * self::MIB) {
                 self::fail(ErrorCodes::UPLOAD_PAYLOAD_INVALID, null, 'Parts before the last must be at least 5 MiB');
             }
             self::failIf($final ? null : self::totalSizeError($total, $size, false));
+        } elseif ($bytes !== null && $fetchedFrom === null) {
+            self::checkSize($mime, $type, $size, false);
         }
         if (isset($options['folderId'])) {
             $this->folder($options['folderId']);
@@ -1677,19 +1794,27 @@ final class MockServerClient
     private function selectContext(mixed $items): ?array
     {
         if (!is_array($items) || !array_is_list($items)) {
-            self::invalid('validation/invalid-type', 'context.items');
+            self::invalid('validation/invalid-type', 'context.items', $items);
         }
         if (count($items) > self::CONTEXT_MAX_ITEMS) {
-            self::invalid('validation/too-big', 'context.items');
+            self::invalid('validation/too-big', 'context.items', $items);
         }
         // Like the API's schema, every reference is checked, a malformed asset ID included, before any lookup.
         foreach ($items as $index => $item) {
-            $id = is_array($item) ? ($item['assetId'] ?? null) : null;
-            if (!is_string($id) || array_keys($item) !== ['assetId']) {
-                self::invalid('validation/invalid-type', "context.items.$index");
+            if (!is_array($item) || ($item !== [] && array_is_list($item))) {
+                self::invalid('validation/invalid-type', "context.items.$index", $item);
+            }
+            $id = $item['assetId'] ?? null;
+            if (!is_string($id)) {
+                self::invalidMember('validation/invalid-type', "context.items.$index", $item, 'assetId');
             }
             if (!preg_match(self::ASSET_ID_PATTERN, $id)) {
-                self::invalid('validation/invalid-format', "context.items.$index.assetId");
+                self::invalid('validation/invalid-format', "context.items.$index.assetId", $id);
+            }
+            foreach (array_keys($item) as $key) {
+                if ($key !== 'assetId') {
+                    self::unknownField("context.items.$index", (string) $key);
+                }
             }
         }
         $posts = [];
@@ -2055,19 +2180,26 @@ final class MockServerClient
     private function uploadPart(array $asset, array $query, string $bytes): array
     {
         $id = $asset['id'];
+        // Like the API, the query is checked against its schema first.
+        $number = self::queryCount($query, 'partNumber') ?? 0;
+        $declared = self::queryCount($query, 'sizeInBytes');
         if ($asset['upload']['status'] !== 'uploading') {
             self::fail(ErrorCodes::UPLOAD_NOT_OPEN);
         }
         $expected = ($asset['upload']['partsReceived'] ?? 0) + 1;
-        $number = (int) ($query['partNumber'] ?? 0);
         // Like the API, an upload has at most 10,000 parts.
         if ($number !== $expected || $number > self::MAX_UPLOAD_PARTS) {
             self::fail(ErrorCodes::UPLOAD_PART_INVALID_NUMBER, null, "Expected part $expected", ['expectedPartNumber' => $expected, 'receivedPartNumber' => $number]);
         }
+        // Like the API, a declared size the part doesn't have refuses it before anything is stored.
+        if ($declared !== null && $declared !== strlen($bytes)) {
+            self::fail(ErrorCodes::UPLOAD_PAYLOAD_INVALID, null, 'Upload payload is invalid.');
+        }
         $final = self::flag($query['isFinal'] ?? null);
         $received = ($asset['content']['sizeInBytes'] ?? 0) + strlen($bytes);
         $upload = $this->uploads[$id] ?? ['queue' => false, 'total' => null];
-        self::failIf(self::imageSizeError($asset['type'], $received, $final) ?? self::totalSizeError($upload['total'], $received, $final));
+        self::checkSize((string) $asset['content']['format'], $asset['type'], $received, true);
+        self::failIf(self::totalSizeError($upload['total'], $received, $final));
         if (!$final && strlen($bytes) < 5 * self::MIB) {
             self::fail(ErrorCodes::UPLOAD_PAYLOAD_INVALID, null, 'Parts before the last must be at least 5 MiB');
         }
@@ -2136,20 +2268,20 @@ final class MockServerClient
     {
         $decision = $json['decision'] ?? null;
         if (!is_string($decision) || !in_array($decision, self::DECISIONS, true)) {
-            self::invalid('validation/invalid-value', 'decision');
+            self::invalidMember('validation/invalid-value', '', $json, 'decision');
         }
         if (!is_string($json['note'] ?? null)) {
-            self::invalid('validation/invalid-type', 'note');
+            self::invalidMember('validation/invalid-type', '', $json, 'note');
         }
         $note = trim($json['note']);
         if ($note === '') {
-            self::invalid('validation/too-small', 'note');
+            self::invalid('validation/too-small', 'note', $note);
         }
         if (mb_strlen($note) > 1499) {
-            self::invalid('validation/too-big', 'note');
+            self::invalid('validation/too-big', 'note', $note);
         }
         if ($decision === 'purged' && ($json['confirmPurge'] ?? null) !== true) {
-            self::invalid('validation/invalid-value', 'confirmPurge');
+            self::invalidMember('validation/invalid-value', '', $json, 'confirmPurge');
         }
         $categories = self::decisionCategories($json['categories'] ?? null, $decision);
         if ($asset['upload']['status'] === 'uploading' || $asset['classification']['status'] === 'processing') {
@@ -2214,15 +2346,15 @@ final class MockServerClient
             return [];
         }
         if (!is_array($categories) || !array_is_list($categories)) {
-            self::invalid('validation/invalid-type', 'categories');
+            self::invalid('validation/invalid-type', 'categories', $categories);
         }
         foreach ($categories as $index => $category) {
             if (!is_string($category) || !in_array($category, Classification::CATEGORIES, true)) {
-                self::invalid('validation/invalid-value', "categories.$index");
+                self::invalid('validation/invalid-value', "categories.$index", $category);
             }
         }
         if (count(array_unique($categories)) !== count($categories)) {
-            self::invalid('validation/custom', 'categories');
+            self::invalid('validation/invalid-value', 'categories', $categories);
         }
         return $decision === 'allowed' ? [] : $categories;
     }
@@ -2311,22 +2443,25 @@ final class MockServerClient
     {
         $ids = $json['assetIds'] ?? null;
         if (!is_array($ids) || !array_is_list($ids)) {
-            self::invalid('validation/invalid-type', 'assetIds');
+            self::invalidMember('validation/invalid-type', '', $json, 'assetIds');
         }
         if (count($ids) < 1) {
-            self::invalid('validation/too-small', 'assetIds');
+            self::invalid('validation/too-small', 'assetIds', $ids);
         }
         if (count($ids) > Assets::MAX_BATCH_ASSETS) {
-            self::invalid('validation/too-big', 'assetIds');
+            self::invalid('validation/too-big', 'assetIds', $ids);
         }
         foreach ($ids as $index => $id) {
-            if (!is_string($id) || !preg_match(self::ASSET_ID_PATTERN, $id)) {
-                self::invalid('validation/invalid-format', "assetIds.$index");
+            if (!is_string($id)) {
+                self::invalid('validation/invalid-type', "assetIds.$index", $id);
+            }
+            if (!preg_match(self::ASSET_ID_PATTERN, $id)) {
+                self::invalid('validation/invalid-format', "assetIds.$index", $id);
             }
         }
         $operation = $json['operation'] ?? null;
         if (!in_array($operation, Assets::BATCH_OPERATIONS, true)) {
-            self::invalid('validation/invalid-value', 'operation');
+            self::invalidMember('validation/invalid-value', '', $json, 'operation');
         }
         $assets = [];
         foreach (array_unique($ids) as $id) {
@@ -2416,21 +2551,25 @@ final class MockServerClient
         return $this->page($this->assets, $query, Values::json([$this->projectId, $query['filter'] ?? null]));
     }
 
-    /** A page size from the query, refused like the API's schema outside 1 to `$max`. */
-    private static function size(array $query, string $key, int $default, int $max): int
+    /**
+     * A page size from the query, refused like the API's schema outside 1 to `$max`. With
+     * `$coerce`, the schema converts any numeric string to a number itself (`z.coerce`).
+     */
+    private static function size(array $query, string $key, int $default, int $max, bool $coerce = false): int
     {
         if (!array_key_exists($key, $query)) {
             return $default;
         }
-        $value = $query[$key];
-        if (!is_string($value) || !is_numeric($value) || (float) $value < 1) {
-            self::invalid('validation/too-small', $key);
+        $raw = $query[$key];
+        $value = $coerce && is_string($raw) && is_numeric(trim($raw)) ? trim($raw) + 0 : self::queryInteger($raw);
+        if (!is_int($value) && !(is_float($value) && floor($value) === $value)) {
+            self::invalid('validation/invalid-type', $key, $value);
         }
-        if ((float) $value > $max) {
-            self::invalid('validation/too-big', $key);
+        if ($value < 1) {
+            self::invalid('validation/too-small', $key, $value);
         }
-        if (!preg_match('/^\d+$/D', $value)) {
-            self::invalid('validation/invalid-type', $key);
+        if ($value > $max) {
+            self::invalid('validation/too-big', $key, $value);
         }
         return (int) $value;
     }
@@ -2466,18 +2605,21 @@ final class MockServerClient
             return null;
         }
         $value = $query['sort'];
+        if (!is_string($value)) {
+            self::invalid('validation/invalid-type', 'sort', $value);
+        }
         $sort = [];
-        foreach (is_string($value) ? explode(',', $value) : [null] as $part) {
+        foreach (explode(',', $value) as $part) {
             $part = trim((string) $part);
             $field = ltrim($part, '-');
             if (!preg_match('/^-?[A-Za-z][A-Za-z0-9.]*$/D', $part) || !in_array($field, $fields, true)
                 || in_array($field, array_column($sort, 'field'), true)) {
-                self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'sort');
+                self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'sort', $value);
             }
             $sort[] = ['field' => $field, 'direction' => str_starts_with($part, '-') ? 'desc' : 'asc'];
         }
         if (count($sort) > $max) {
-            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'sort');
+            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'sort', $value);
         }
         return $sort;
     }
@@ -2770,14 +2912,18 @@ final class MockServerClient
     private function search(array $query): array
     {
         // Like the API's query schema: a trimmed query of 1 to 200 characters, 1 to 20 results.
-        $text = trim((string) ($query['query'] ?? ''));
+        $text = $query['query'] ?? null;
+        if (!is_string($text)) {
+            self::invalidMember('validation/invalid-type', '', $query, 'query');
+        }
+        $text = trim($text);
         if ($text === '') {
-            self::invalid('validation/too-small', 'query');
+            self::invalid('validation/too-small', 'query', $text);
         }
         if (mb_strlen($text) > 200) {
-            self::invalid('validation/too-big', 'query');
+            self::invalid('validation/too-big', 'query', $text);
         }
-        $limit = self::size($query, 'pageSize', 10, 20);
+        $limit = self::size($query, 'pageSize', 10, 20, true);
         $normalized = strtolower($text);
         $tokens = array_slice(array_values(array_unique(preg_split('/\s+/', $normalized))), 0, 8);
         $items = [];
@@ -2842,8 +2988,11 @@ final class MockServerClient
 
     private function createFolder(array $json): array
     {
-        if (!is_string($json['name'] ?? null) || $json['name'] === '') {
-            self::fail(ErrorCodes::UPLOAD_PAYLOAD_INVALID, null, 'Folder name is required');
+        if (!is_string($json['name'] ?? null)) {
+            self::invalidMember('validation/invalid-type', '', $json, 'name');
+        }
+        if ($json['name'] === '') {
+            self::invalid('validation/too-small', 'name', '');
         }
         $parentId = $json['parentId'] ?? null;
         if ($parentId !== null) {
@@ -2952,8 +3101,14 @@ final class MockServerClient
     private function createHashList(array $json): array
     {
         $name = $json['name'] ?? null;
-        if (!is_string($name) || trim($name) === '' || !self::hashListAction($json['action'] ?? null)) {
-            self::fail(ErrorCodes::UPLOAD_PAYLOAD_INVALID, null, 'A hash list needs a name and an action of flag or block');
+        if (!is_string($name)) {
+            self::invalidMember('validation/invalid-type', '', $json, 'name');
+        }
+        if (trim($name) === '') {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'name', $name);
+        }
+        if (!self::hashListAction($json['action'] ?? null)) {
+            self::invalidMember(ErrorCodes::VALIDATION_INVALID_VALUE, '', $json, 'action');
         }
         $now = ($this->now)();
         $list = ['id' => ($this->createId)('hl'), 'projectId' => $this->projectId, 'name' => trim($name),
@@ -3003,7 +3158,10 @@ final class MockServerClient
         $quality = is_int($json['quality'] ?? null) ? $json['quality'] : null;
         $assetId = is_string($json['assetId'] ?? null) ? $json['assetId'] : null;
         if (($hash === null) === ($assetId === null)) {
-            self::fail(ErrorCodes::UPLOAD_PAYLOAD_INVALID, null, 'Send either hash or assetId');
+            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, '', $json);
+        }
+        if ($hash !== null && !preg_match('/^[0-9a-f]{64}$/D', $hash)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'hash', $json['hash']);
         }
         if ($assetId !== null) {
             $content = ($this->assets[$assetId] ?? self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found'))['content'];
@@ -3012,9 +3170,6 @@ final class MockServerClient
             }
             $hash = $content['perceptualHash'];
             $quality = $content['perceptualHashQuality'] ?? null;
-        }
-        if (!preg_match('/^[0-9a-f]{64}$/D', $hash)) {
-            self::fail(ErrorCodes::UPLOAD_PAYLOAD_INVALID, null, 'Use a PDQ hash of 64 hexadecimal characters');
         }
         foreach ($this->hashListEntries as $entry) {
             if ($entry['hashListId'] === $list['id'] && $entry['hash'] === $hash) {
@@ -3039,13 +3194,22 @@ final class MockServerClient
     {
         $size = self::size($query, 'pageSize', self::DEFAULT_PAGE_SIZE, self::MAX_PAGE_SIZE);
         $typesValue = $query['types'] ?? null;
-        $types = $typesValue === null ? [] : explode(',', (string) $typesValue);
-        if ($typesValue !== null && (!is_string($typesValue) || array_filter($types, fn ($type) => !preg_match(self::EVENT_TYPE_PATTERN, $type)) !== [])) {
-            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'types');
+        // Like the API, a comma-separated list, each item an event type.
+        $types = $typesValue === null ? [] : (is_string($typesValue) ? explode(',', $typesValue) : $typesValue);
+        if (!is_array($types) || !array_is_list($types)) {
+            self::invalid('validation/invalid-type', 'types', $types);
+        }
+        foreach ($types as $index => $type) {
+            if (!is_string($type) || !preg_match(self::EVENT_TYPE_PATTERN, $type)) {
+                self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, "types.$index", $type);
+            }
         }
         $assetId = $query['assetId'] ?? null;
-        if ($assetId !== null && (!is_string($assetId) || !preg_match(self::ASSET_ID_PATTERN, $assetId))) {
-            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'assetId');
+        if ($assetId !== null && !is_string($assetId)) {
+            self::invalid('validation/invalid-type', 'assetId', $assetId);
+        }
+        if ($assetId !== null && !preg_match(self::ASSET_ID_PATTERN, $assetId)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'assetId', $assetId);
         }
         // Like the API, a cursor belongs to the filters it was issued with.
         $unique = array_values(array_unique($types));
@@ -3056,15 +3220,15 @@ final class MockServerClient
         $continuing = isset($query['cursor']) && $query['cursor'] !== '';
         // Like the API, `since` starts the feed at that time (0 reads every event kept), not with a cursor.
         if (isset($query['since'])) {
+            $since = self::queryInteger($query['since']);
             if (!is_string($query['since']) || !preg_match('/^-?\d{1,15}$/D', $query['since'])) {
-                self::invalid('validation/invalid-type', 'since');
+                self::invalid('validation/invalid-type', 'since', $since);
             }
-            if ((int) $query['since'] < 0) {
-                self::invalid('validation/too-small', 'since');
+            if ($since < 0) {
+                self::invalid('validation/too-small', 'since', $since);
             }
             if ($continuing) {
-                self::fail(ErrorCodes::VALIDATION_INVALID_REQUEST, 400, 'Send either cursor or since',
-                    ['issues' => [['path' => 'since', 'message' => 'Send either cursor or since', 'code' => 'custom']]]);
+                self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'since', $since);
             }
             $next = 0;
             while ($next < count($this->events) && $this->events[$next]['createdAt'] < (int) $query['since']) {
@@ -3132,26 +3296,29 @@ final class MockServerClient
     private static function checkPolicySettings(mixed $settings): void
     {
         $categories = is_array($settings) ? ($settings['categorySettings'] ?? null) : null;
+        if (!is_array($settings) || ($settings !== [] && array_is_list($settings))) {
+            self::invalid('validation/invalid-type', 'settings', $settings);
+        }
         if (!is_array($categories) || ($categories !== [] && array_is_list($categories))) {
-            self::invalid('validation/invalid-type', 'settings.categorySettings');
+            self::invalidMember('validation/invalid-type', 'settings', $settings, 'categorySettings');
         }
         foreach (Classification::CATEGORIES as $category) {
             $value = $categories[$category] ?? null;
             if (!is_array($value) || ($value !== [] && array_is_list($value))) {
-                self::invalid('validation/invalid-type', "settings.categorySettings.$category");
+                self::invalidMember('validation/invalid-type', 'settings.categorySettings', $categories, $category);
             }
             foreach (['allowances', 'restrictions'] as $key) {
                 if (!is_array($value[$key] ?? null) || !array_is_list($value[$key])) {
-                    self::invalid('validation/invalid-type', "settings.categorySettings.$category.$key");
+                    self::invalidMember('validation/invalid-type', "settings.categorySettings.$category", $value, $key);
                 }
             }
             if (!is_string($value['action'] ?? null)) {
-                self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, "settings.categorySettings.$category.action");
+                self::invalidMember(ErrorCodes::VALIDATION_INVALID_VALUE, "settings.categorySettings.$category", $value, 'action');
             }
         }
         foreach (array_keys($categories) as $key) {
             if (!in_array($key, Classification::CATEGORIES, true)) {
-                self::invalid('validation/unknown-field', "settings.categorySettings.$key");
+                self::unknownField('settings.categorySettings', (string) $key);
             }
         }
     }
@@ -3199,9 +3366,18 @@ final class MockServerClient
         $name = $json['name'] ?? null;
         $preset = is_string($json['presetId'] ?? null) ? $json['presetId'] : null;
         $settings = $json['settings'] ?? null;
-        if (($settings === null) === ($preset === null) || ($preset !== null && !isset(self::PRESET_NAMES[$preset]))
-            || ($preset === null && (!is_string($name) || trim($name) === ''))) {
-            self::fail(ErrorCodes::VALIDATION_INVALID_VALUE, null, 'Send settings with a name, or presetId');
+        // Like the API's schema: a known preset, then either settings or a preset, and settings with a name.
+        if (array_key_exists('presetId', $json) && ($preset === null || !isset(self::PRESET_NAMES[$preset]))) {
+            self::invalidMember(ErrorCodes::VALIDATION_INVALID_VALUE, '', $json, 'presetId');
+        }
+        if (($settings === null) === ($preset === null)) {
+            self::invalidMember(ErrorCodes::VALIDATION_INVALID_VALUE, '', $json, 'settings');
+        }
+        if ($name !== null && !is_string($name)) {
+            self::invalid('validation/invalid-type', 'name', $name);
+        }
+        if ($preset === null && (!is_string($name) || trim($name) === '')) {
+            self::invalidMember(ErrorCodes::VALIDATION_INVALID_VALUE, '', $json, 'name');
         }
         if ($preset === null) {
             self::checkPolicySettings($settings);
@@ -3237,7 +3413,7 @@ final class MockServerClient
                 $settings = null;
                 if (array_key_exists('settings', $json)) {
                     if (!is_array($json['settings']) || ($json['settings'] !== [] && array_is_list($json['settings']))) {
-                        self::invalid('validation/invalid-type', 'settings');
+                        self::invalid('validation/invalid-type', 'settings', $json['settings']);
                     }
                     $settings = self::mergePatch($policy['settings'], $json['settings']);
                     self::checkPolicySettings($settings);
@@ -3338,8 +3514,11 @@ final class MockServerClient
     /** POST /projects/:projectId/lenses: a lens whose identifier is new to the project. */
     private function createLens(array $json): array
     {
-        if (!is_string($json['identifier'] ?? null) || $json['identifier'] === '') {
-            self::invalid('validation/invalid-type', 'identifier');
+        if (!is_string($json['identifier'] ?? null)) {
+            self::invalidMember('validation/invalid-type', '', $json, 'identifier');
+        }
+        if ($json['identifier'] === '') {
+            self::invalid('validation/too-small', 'identifier', '');
         }
         if (isset($this->lenses[$json['identifier']])) {
             self::fail(ErrorCodes::LENS_IDENTIFIER_TAKEN, null, 'The project already has a lens with this identifier.', ['identifier' => $json['identifier']]);
@@ -3391,17 +3570,29 @@ final class MockServerClient
     private function ensureUploadPresets(array $json): array
     {
         $definitions = $json['uploadPresets'] ?? null;
-        if (!is_array($definitions) || !array_is_list($definitions) || $definitions === []) {
-            self::invalid('validation/too-small', 'uploadPresets');
+        if (!is_array($definitions) || !array_is_list($definitions)) {
+            self::invalidMember('validation/invalid-type', '', $json, 'uploadPresets');
+        }
+        if ($definitions === []) {
+            self::invalid('validation/too-small', 'uploadPresets', []);
         }
         $list = fn (mixed $value): ?array => is_array($value) && $value !== [] ? array_values(array_unique($value)) : null;
         $plans = [];
         foreach ($definitions as $index => $definition) {
-            if (!is_array($definition) || !is_string($definition['key'] ?? null) || $definition['key'] === '') {
-                self::invalid('validation/invalid-type', "uploadPresets.$index.key");
+            if (!is_array($definition) || ($definition !== [] && array_is_list($definition))) {
+                self::invalid('validation/invalid-type', "uploadPresets.$index", $definition);
             }
-            if (!is_string($definition['name'] ?? null) || $definition['name'] === '') {
-                self::invalid('validation/invalid-type', "uploadPresets.$index.name");
+            if (!is_string($definition['key'] ?? null)) {
+                self::invalidMember('validation/invalid-type', "uploadPresets.$index", $definition, 'key');
+            }
+            if ($definition['key'] === '') {
+                self::invalid('validation/too-small', "uploadPresets.$index.key", '');
+            }
+            if (!is_string($definition['name'] ?? null)) {
+                self::invalidMember('validation/invalid-type', "uploadPresets.$index", $definition, 'name');
+            }
+            if ($definition['name'] === '') {
+                self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, "uploadPresets.$index.name", '');
             }
             $existing = $this->uploadPresets[$definition['key']] ?? null;
             if (array_key_exists('revision', $definition) && $definition['revision'] !== ($existing['revision'] ?? 0)) {
@@ -3476,7 +3667,7 @@ final class MockServerClient
         $this->checkSettingsRevision($json['revision'] ?? null);
         $settings = $json['settings'] ?? null;
         if (!is_array($settings) || ($settings !== [] && array_is_list($settings))) {
-            self::invalid('validation/invalid-type', 'settings');
+            self::invalidMember('validation/invalid-type', '', $json, 'settings');
         }
         $before = $this->toProjectSettings()['settings'];
         $previous = $this->projectSettingsValues;
@@ -3494,7 +3685,7 @@ final class MockServerClient
     {
         $settings = $json['settings'] ?? null;
         if (!is_array($settings) || ($settings !== [] && array_is_list($settings))) {
-            self::invalid('validation/invalid-type', 'settings');
+            self::invalidMember('validation/invalid-type', '', $json, 'settings');
         }
         return $this->updateProjectSettings(['settings' => self::mergePatch($this->projectSettingsValues, $settings)] + $json);
     }
@@ -3529,13 +3720,19 @@ final class MockServerClient
     {
         $this->checkSettingsRevision($json['revision'] ?? null);
         $fields = $json['fields'] ?? null;
-        if (!is_array($fields) || !array_is_list($fields) || $fields === []) {
-            self::invalid('validation/too-small', 'fields');
+        if (!is_array($fields) || !array_is_list($fields)) {
+            self::invalidMember('validation/invalid-type', '', $json, 'fields');
+        }
+        if ($fields === []) {
+            self::invalid('validation/too-small', 'fields', []);
         }
         $byId = [];
         foreach ($fields as $index => $field) {
-            if (!is_array($field) || !is_string($field['id'] ?? null)) {
-                self::invalid('validation/invalid-type', "fields.$index.id");
+            if (!is_array($field) || ($field !== [] && array_is_list($field))) {
+                self::invalid('validation/invalid-type', "fields.$index", $field);
+            }
+            if (!is_string($field['id'] ?? null)) {
+                self::invalidMember('validation/invalid-type', "fields.$index", $field, 'id');
             }
             $byId[$field['id']] = $field;
         }
@@ -3643,9 +3840,14 @@ final class MockServerClient
         $invalidGrant = fn () => $this->json(403, ['code' => ErrorCodes::SIGNED_URL_INVALID, 'message' => "The signed asset URL's grant is invalid"]);
         if (str_starts_with($assetSegment, AssetGrantSigner::PREFIX)) {
             $grant = $this->verifiedGrant($assetSegment);
-            // The CDN refuses a grant expiring more than 24 hours (and a minute's clock skew) ahead.
-            if ($grant === null || $grant['expiresAt'] > ($this->now)() + (Cdn::MAX_SIGNED_URL_EXPIRES_IN + 60) * 1000) {
+            if ($grant === null) {
                 return $invalidGrant();
+            }
+            // The CDN refuses a grant expiring more than 24 hours (and a minute's clock skew) ahead.
+            if ($grant['expiresAt'] > ($this->now)() + (self::SIGNED_URL_MAX_EXPIRES_IN + 60) * 1000) {
+                return $this->json(403, ['code' => ErrorCodes::SIGNED_URL_INVALID, 'message' => 'The signed URL lasts longer than '
+                    . self::SIGNED_URL_MAX_EXPIRES_IN . ' seconds (24 hours), the longest a signed URL may last. Sign it with a shorter expiresIn.',
+                    'details' => ['maxExpiresInSeconds' => self::SIGNED_URL_MAX_EXPIRES_IN]]);
             }
             if ($grant['expiresAt'] <= ($this->now)()) {
                 return $this->json(403, ['code' => ErrorCodes::SIGNED_URL_EXPIRED, 'message' => 'The signed URL has expired']);
@@ -3712,8 +3914,10 @@ final class MockServerClient
             || ($resource === 'original' && $stored === null)) {
             return $notAvailable();
         }
-        $claims = json_decode($query['viewerClaims'] ?? '{}', true);
-        $claims = is_array($claims) ? $claims : [];
+        $claims = self::viewerClaims($query);
+        if ($claims === null) {
+            return $this->json(400, ['code' => ErrorCodes::VIEWER_CLAIMS_INVALID, 'message' => self::VIEWER_CLAIMS_INVALID_MESSAGE]);
+        }
         // Then the decision's regional outcomes for the viewer's region, like the CDN.
         $regional = $this->regionalOutcome($asset, $status, $claims);
         if ($regional === 'region-required') {
@@ -3784,6 +3988,33 @@ final class MockServerClient
             + (in_array($base, self::ACTIVE_CONTENT_TYPES, true) || str_ends_with($base, '+xml') ? ['Content-Disposition' => 'attachment'] : []));
     }
 
+    private const VIEWER_CLAIMS_INVALID_MESSAGE = 'Supply a viewerClaims object with an optional region and boolean ageConfirmed.';
+
+    /**
+     * The viewer claims a CDN request sends, read as the CDN reads them: a JSON object whose
+     * `region`, when given, is a viewer country and whose `ageConfirmed`, when given, is a boolean.
+     * Empty without claims; null when the CDN refuses them (`viewer-claims/invalid`).
+     */
+    private static function viewerClaims(array $query): ?array
+    {
+        if (!array_key_exists('viewerClaims', $query)) {
+            return [];
+        }
+        $claims = is_string($query['viewerClaims']) ? json_decode($query['viewerClaims']) : null;
+        if (!$claims instanceof \stdClass) {
+            return null;
+        }
+        $claims = (array) $claims;
+        $region = $claims['region'] ?? null;
+        if (array_key_exists('region', $claims) && (!is_string($region) || !in_array($region, explode(' ', self::VIEWER_COUNTRIES), true))) {
+            return null;
+        }
+        if (array_key_exists('ageConfirmed', $claims) && !is_bool($claims['ageConfirmed'])) {
+            return null;
+        }
+        return $claims;
+    }
+
     /**
      * The display info at `/info`, like the CDN's: the allowlisted fields and whether the viewer
      * the claims describe can see the content, decided as the other resources decide it. A private
@@ -3795,9 +4026,9 @@ final class MockServerClient
         if ($private && !$authorised) {
             return $this->json(404, ['code' => 'asset/not-found', 'message' => 'Asset not found']);
         }
-        $claims = json_decode($query['viewerClaims'] ?? '{}', true);
-        if (!is_array($claims)) {
-            return $this->json(400, ['code' => ErrorCodes::VIEWER_CLAIMS_INVALID, 'message' => 'Invalid viewer claims']);
+        $claims = self::viewerClaims($query);
+        if ($claims === null) {
+            return $this->json(400, ['code' => ErrorCodes::VIEWER_CLAIMS_INVALID, 'message' => self::VIEWER_CLAIMS_INVALID_MESSAGE]);
         }
         $content = $asset['content'];
         $status = $asset['classification']['moderation']['decision'];

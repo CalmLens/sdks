@@ -2,8 +2,8 @@
 //! policy, following automatic updates (`live`). The mock's presets have one release, version 1,
 //! with [`preset_settings`], and uploads are never decided by a policy.
 use super::{
-    bounded, cursor_ordering, fail, keyset_page, merge_patch, unknown_route, validation, Backend,
-    Outcome,
+    bounded, cursor_ordering, fail, keyset_page, merge_patch, unknown_field, unknown_route,
+    validation, Backend, IssueCode, Outcome,
 };
 use crate::error::ErrorCode;
 use serde_json::{json, Map, Value};
@@ -59,30 +59,43 @@ fn preset_settings() -> Value {
 /// `allowances` and `restrictions` lists, and no other category.
 fn check_settings(settings: &Value) -> Outcome<()> {
     let Some(categories) = settings["categorySettings"].as_object() else {
-        return Err(validation("invalid-type", "settings.categorySettings"));
+        return Err(validation(
+            IssueCode::InvalidType,
+            "settings.categorySettings",
+            settings.get("categorySettings"),
+        ));
     };
     for category in CATEGORIES {
         let path = format!("settings.categorySettings.{category}");
-        let Some(value) = categories.get(category).filter(|value| value.is_object()) else {
-            return Err(validation("invalid-type", &path));
+        let sent = categories.get(category);
+        let Some(value) = sent.and_then(Value::as_object) else {
+            return Err(validation(IssueCode::InvalidType, &path, sent));
         };
         for key in ["allowances", "restrictions"] {
-            if !value[key].is_array() {
-                return Err(validation("invalid-type", &format!("{path}.{key}")));
+            if !value.get(key).is_some_and(Value::is_array) {
+                return Err(validation(
+                    IssueCode::InvalidType,
+                    &format!("{path}.{key}"),
+                    value.get(key),
+                ));
             }
         }
-        if !value["action"].is_string() {
-            return Err(validation("invalid-value", &format!("{path}.action")));
+        if !matches!(
+            value.get("action").and_then(Value::as_str),
+            Some("allow" | "limit" | "age-restrict" | "block" | "purge")
+        ) {
+            return Err(validation(
+                IssueCode::InvalidValue,
+                &format!("{path}.action"),
+                value.get("action"),
+            ));
         }
     }
     if let Some(unknown) = categories
         .keys()
         .find(|key| !CATEGORIES.contains(&key.as_str()))
     {
-        return Err(validation(
-            "unknown-field",
-            &format!("settings.categorySettings.{unknown}"),
-        ));
+        return Err(unknown_field("settings.categorySettings", unknown));
     }
     Ok(())
 }
@@ -277,6 +290,31 @@ impl Backend {
             .filter(|name| !name.is_empty());
         let preset = body.get("presetId").and_then(Value::as_str);
         let settings = body.get("settings").cloned();
+        // Like the API's schema: settings or a preset, a name with settings, and a known preset.
+        if settings.is_some() == body.contains_key("presetId") {
+            return Err(validation(
+                IssueCode::InvalidValue,
+                "settings",
+                body.get("settings"),
+            ));
+        }
+        if let Some(sent) = body.get("name").filter(|name| !name.is_string()) {
+            return Err(validation(IssueCode::InvalidType, "name", Some(sent)));
+        }
+        if settings.is_some() && name.is_none() {
+            return Err(validation(
+                IssueCode::InvalidValue,
+                "name",
+                body.get("name"),
+            ));
+        }
+        if body.contains_key("presetId") && preset.and_then(preset_name).is_none() {
+            return Err(validation(
+                IssueCode::InvalidValue,
+                "presetId",
+                body.get("presetId"),
+            ));
+        }
         let index = match (settings, preset) {
             (None, Some(preset)) if preset_name(preset).is_some() => self.new_policy(
                 name.unwrap_or(preset_name(preset).unwrap_or_default())
@@ -294,12 +332,7 @@ impl Backend {
                     None,
                 )
             }
-            _ => {
-                return Err(fail(
-                    ErrorCode::ValidationInvalidValue,
-                    "Send settings with a name, or presetId",
-                ))
-            }
+            _ => unreachable!("the checks above refuse every other request"),
         };
         Ok(self.policy_json(index))
     }
@@ -328,7 +361,7 @@ impl Backend {
         let patched = match body.get("settings") {
             None => None,
             Some(patch) if !patch.is_object() => {
-                return Err(validation("invalid-type", "settings"))
+                return Err(validation(IssueCode::InvalidType, "settings", Some(patch)))
             }
             Some(patch) => {
                 let mut settings = self.policies.stored[index].settings.clone();

@@ -9,6 +9,35 @@ use std::collections::HashMap;
 /// The asset segment of a URL that names the asset by its external ID starts with this.
 pub(super) const EXTERNAL_ID_PREFIX: &str = "ext:";
 
+/// The ISO 3166-1 alpha-2 countries a viewer's region can be, as the CDN's schema lists them. EU
+/// is not a viewer country.
+const VIEWER_COUNTRIES: &str = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW";
+
+/// The viewer claims in the `viewerClaims` query parameter, like the CDN (ViewerClaims.ts):
+/// absent claims are `null`; claims that aren't JSON, or aren't an object with an optional
+/// country `region` and an optional boolean `ageConfirmed`, are `None`, which the CDN refuses
+/// with [`invalid_viewer_claims`].
+pub(super) fn read_viewer_claims(q: &HashMap<String, String>) -> Option<Value> {
+    let Some(raw) = q.get("viewerClaims") else {
+        return Some(Value::Null);
+    };
+    serde_json::from_str::<Value>(raw).ok().filter(|claims| {
+        claims.is_object()
+            && claims.get("region").is_none_or(|region| {
+                region
+                    .as_str()
+                    .is_some_and(|region| VIEWER_COUNTRIES.split(' ').any(|c| c == region))
+            })
+            && claims
+                .get("ageConfirmed")
+                .is_none_or(serde_json::Value::is_boolean)
+    })
+}
+/// The CDN's refusal of viewer claims [`read_viewer_claims`] can't read.
+pub(super) fn invalid_viewer_claims() -> super::MockResponse {
+    fail(ErrorCode::ViewerClaimsInvalid, "Invalid viewer claims").response()
+}
+
 /// Whether the CDN withholds an asset that is still being moderated, like the CDN
 /// (AssetAvailability.ts): while the project's `blockUnmoderatedAssets` setting is on, a queued
 /// or processing asset is not available.
@@ -110,14 +139,8 @@ pub(super) fn serve_info(
     if private && !authorised {
         return custom("asset/not-found", 404, "Asset not found").response();
     }
-    let claims = match q.get("viewerClaims") {
-        None => Value::Null,
-        Some(raw) => match serde_json::from_str::<Value>(raw) {
-            Ok(claims) => claims,
-            Err(_) => {
-                return fail(ErrorCode::ViewerClaimsInvalid, "Invalid viewer claims").response()
-            }
-        },
+    let Some(claims) = read_viewer_claims(q) else {
+        return invalid_viewer_claims();
     };
     let content = &asset["content"];
     let classification = &asset["classification"];

@@ -18,6 +18,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"math"
 	"math/bits"
 	"net/http"
 	"net/url"
@@ -152,6 +153,8 @@ type CapturedRequest struct {
 type upload struct {
 	queue     bool
 	totalSize *int64
+	// mime is the upload's content type, for the API's size limit for it.
+	mime string
 }
 
 type replay struct {
@@ -813,36 +816,36 @@ func (m *MockServerClient) decideAsset(id string, body calmlens.JSON) (any, erro
 	switch decision {
 	case OutcomeAllowed, OutcomeLimited, OutcomeAgeRestricted, OutcomeBlocked, OutcomePurged:
 	default:
-		return nil, validation("validation/invalid-value", "decision")
+		return nil, validation("validation/invalid-value", "decision", field(body, "decision"))
 	}
 	note, isText := body["note"].(string)
 	note = strings.TrimSpace(note)
 	switch {
 	case !isText:
-		return nil, validation("validation/invalid-type", "note")
+		return nil, validation("validation/invalid-type", "note", field(body, "note"))
 	case note == "":
-		return nil, validation("validation/too-small", "note")
+		return nil, validation("validation/too-small", "note", note)
 	case len(utf16.Encode([]rune(note))) > maxDecisionNote:
-		return nil, validation("validation/too-big", "note")
+		return nil, validation("validation/too-big", "note", note)
 	}
 	var categories []any
 	if raw, given := body["categories"]; given {
 		list, isList := raw.([]any)
 		if !isList {
-			return nil, validation("validation/invalid-type", "categories")
+			return nil, validation("validation/invalid-type", "categories", raw)
 		}
 		for i, category := range list {
 			if !slices.Contains(mockCategories, text(category)) {
-				return nil, validation("validation/invalid-value", "categories."+strconv.Itoa(i))
+				return nil, validation("validation/invalid-value", "categories."+strconv.Itoa(i), category)
 			}
 			if slices.Index(list, category) != i {
-				return nil, validation("custom", "categories")
+				return nil, validation("validation/invalid-value", "categories", raw)
 			}
 		}
 		categories = list
 	}
 	if decision == OutcomePurged && body["confirmPurge"] != true {
-		return nil, validation("validation/invalid-value", "confirmPurge")
+		return nil, validation("validation/invalid-value", "confirmPurge", field(body, "confirmPurge"))
 	}
 	a, err := m.asset(id)
 	if err != nil {
@@ -931,11 +934,11 @@ func (m *MockServerClient) requestReview(id string, body calmlens.JSON) (any, er
 		value = strings.TrimSpace(value)
 		switch {
 		case !isText:
-			return nil, validation("validation/invalid-type", "note")
+			return nil, validation("validation/invalid-type", "note", raw)
 		case value == "":
-			return nil, validation("validation/too-small", "note")
+			return nil, validation("validation/too-small", "note", value)
 		case len(utf16.Encode([]rune(value))) > maxDecisionNote:
-			return nil, validation("validation/too-big", "note")
+			return nil, validation("validation/too-big", "note", value)
 		}
 		note = value
 	}
@@ -945,11 +948,11 @@ func (m *MockServerClient) requestReview(id string, body calmlens.JSON) (any, er
 		value = strings.TrimSpace(value)
 		switch {
 		case !isText:
-			return nil, validation("validation/invalid-type", "reporterId")
+			return nil, validation("validation/invalid-type", "reporterId", raw)
 		case value == "":
-			return nil, validation("validation/too-small", "reporterId")
+			return nil, validation("validation/too-small", "reporterId", value)
 		case len(utf16.Encode([]rune(value))) > maxReporterID:
-			return nil, validation("validation/too-big", "reporterId")
+			return nil, validation("validation/too-big", "reporterId", value)
 		}
 		reporterID = value
 	}
@@ -1267,7 +1270,6 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 		runtime.Gosched()
 		return nil
 	})
-	clock.DeferUploadChecks(client)
 	mock.grants = keyGrants(options.APIKey)
 	mock.ServerClient = client
 	return mock, nil
@@ -1333,9 +1335,19 @@ type apiError struct {
 	code    calmlens.ErrorCode
 	status  int
 	details calmlens.JSON
+	// message is the API's message, when the mock gives one; otherwise the code stands in.
+	message string
+	// issue is a validation refusal's issue until the operation answering the request gives it its
+	// message (resolveIssue).
+	issue *validationIssue
 }
 
-func (e *apiError) Error() string { return string(e.code) }
+func (e *apiError) Error() string {
+	if e.message != "" {
+		return e.message
+	}
+	return string(e.code)
+}
 
 func fail(code calmlens.ErrorCode) error {
 	status, ok := calmlens.PublicErrorStatus(code)
@@ -1468,6 +1480,9 @@ func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response
 	}
 	m.status = 0
 	result, err := m.dispatch(req.Method, parts, req.URL.Query(), raw, req.Header)
+	if refused := (*apiError)(nil); errors.As(err, &refused) {
+		refused.resolveIssue(validationOperation(operations))
+	}
 	var invalidDecision *calmlens.Error
 	if errors.As(err, &invalidDecision) {
 		// Options.Moderate returned an invalid decision: the client returns its error as is.
@@ -1799,64 +1814,91 @@ func checkMetadata(metadata any) error {
 	}
 	items, ok := metadata.([]any)
 	if !ok {
-		return validation("validation/invalid-type", "metadata")
+		return validation("validation/invalid-type", "metadata", metadata)
 	}
 	for index, entry := range items {
 		item, ok := entry.(map[string]any)
 		if !ok {
-			return validation("validation/invalid-type", fmt.Sprintf("metadata.%d", index))
+			return validation("validation/invalid-type", fmt.Sprintf("metadata.%d", index), entry)
 		}
 		if _, ok := item["id"].(string); !ok {
-			return validation("validation/invalid-type", fmt.Sprintf("metadata.%d.id", index))
+			return validation("validation/invalid-type", fmt.Sprintf("metadata.%d.id", index), field(item, "id"))
 		}
 		if _, ok := item["value"]; !ok {
-			return validation("validation/invalid-value", fmt.Sprintf("metadata.%d.value", index))
+			return validation("validation/invalid-value", fmt.Sprintf("metadata.%d.value", index), absent)
 		}
 	}
 	return nil
 }
 
-// validation is a request the API's schema refuses: validation/invalid-request with HTTP 400,
-// listing the field and its issue code (such as validation/too-big) in details.issues.
-func validation(code calmlens.ErrorCode, path string) error {
-	issue := calmlens.JSON{"path": path, "message": "Invalid " + path, "code": code}
-	return &apiError{code: calmlens.CodeValidationInvalidRequest, status: http.StatusBadRequest, details: calmlens.JSON{"issues": []any{issue}}}
+// coercedIntRange is intRange for a field the API's schema converts itself (z.coerce): the value
+// is JavaScript's Number of the text sent, NaN for text that isn't a number and 0 for blank text,
+// and is reported as that number.
+func coercedIntRange(q url.Values, name string, fallback, low, high int) (int, error) {
+	if !q.Has(name) {
+		return fallback, nil
+	}
+	parsed, ok := queryNumber(q.Get(name))
+	switch {
+	case strings.TrimSpace(q.Get(name)) == "":
+		parsed = 0
+	case !ok:
+		parsed = math.NaN()
+	}
+	switch {
+	case math.IsNaN(parsed) || parsed != math.Trunc(parsed):
+		return 0, validation("validation/invalid-type", name, parsed)
+	case parsed < float64(low):
+		return 0, validation("validation/too-small", name, parsed)
+	case parsed > float64(high):
+		return 0, validation("validation/too-big", name, parsed)
+	}
+	return int(parsed), nil
 }
 
 // intRange reads an integer query parameter that must be within [low, high], or fallback when
 // it is absent.
 func intRange(q url.Values, name string, fallback, low, high int) (int, error) {
-	value := q.Get(name)
-	if value == "" {
+	if !q.Has(name) {
 		return fallback, nil
 	}
-	parsed, err := strconv.Atoi(value)
+	value := q.Get(name)
+	parsed, ok := queryNumber(value)
 	switch {
-	case err != nil:
-		return 0, validation("validation/invalid-type", name)
-	case parsed < low:
-		return 0, validation("validation/too-small", name)
-	case parsed > high:
-		return 0, validation("validation/too-big", name)
+	case !ok || parsed != math.Trunc(parsed):
+		// Like the API's query coercion, a value the field refuses as the wrong type is reported as
+		// the string sent.
+		return 0, validation("validation/invalid-type", name, value)
+	case parsed < float64(low):
+		return 0, validation("validation/too-small", name, parsed)
+	case parsed > float64(high):
+		return 0, validation("validation/too-big", name, parsed)
 	}
-	return parsed, nil
+	return int(parsed), nil
 }
 
 const (
 	// defaultPageSize is how many items every cursor list returns when the query has no pageSize.
-	defaultPageSize     = 50
-	maxEventsPageSize   = 100
-	maxPageSize         = 100
-	maxSearchPageSize   = 20
-	maxSearchQuery      = 200
-	maxFolderPageSize   = 100
-	minMultipartPart    = 5 * 1024 * 1024
-	maxMultipartImage   = 20 * 1024 * 1024
-	maxUploadParts      = 10_000 // the most parts an upload can have, as in the API
-	mockThumbHash       = "1QcSHQRnh493V4dIh4eXh1h4kJUI"
-	mockAverageColor    = "#7f7f7f"
-	defaultContentType  = "application/octet-stream"
-	cdnProtectionPolicy = "sandbox; default-src 'none'"
+	defaultPageSize   = 50
+	maxEventsPageSize = 100
+	maxPageSize       = 100
+	maxSearchPageSize = 20
+	maxSearchQuery    = 200
+	maxFolderPageSize = 100
+	minMultipartPart  = 5 * 1024 * 1024
+	maxMultipartImage = 20 * 1024 * 1024
+	// The API's other plan size limits (uploadLimit).
+	maxDirectImageUpload   = 10 * 1024 * 1024
+	maxMediaUpload         = 50 * 1024 * 1024
+	maxLongMediaUpload     = 2 * 1024 * 1024 * 1024
+	maxPDFUpload           = 2000 * 1024 * 1024
+	maxOtherDocumentUpload = 50 * 1024 * 1024
+	maxFileUpload          = 5000 * 1024 * 1024
+	maxUploadParts         = 10_000 // the most parts an upload can have, as in the API
+	mockThumbHash          = "1QcSHQRnh493V4dIh4eXh1h4kJUI"
+	mockAverageColor       = "#7f7f7f"
+	defaultContentType     = "application/octet-stream"
+	cdnProtectionPolicy    = "sandbox; default-src 'none'"
 )
 
 // jsonBody reports a request whose body is JSON: an application/json body that isn't a raw upload's
@@ -2006,14 +2048,14 @@ func (m *MockServerClient) listEvents(q url.Values) (any, error) {
 	var types []string
 	if q.Has("types") {
 		types = strings.Split(q.Get("types"), ",")
-		if slices.ContainsFunc(types, func(t string) bool { return !eventTypePattern.MatchString(t) }) {
-			return nil, validation("validation/invalid-value", "types")
+		if index := slices.IndexFunc(types, func(t string) bool { return !eventTypePattern.MatchString(t) }); index >= 0 {
+			return nil, validation("validation/invalid-value", "types."+strconv.Itoa(index), types[index])
 		}
 		types = sortedUnique(types)
 	}
 	assetID := q.Get("assetId")
 	if q.Has("assetId") && !assetIDPattern.MatchString(assetID) {
-		return nil, validation("validation/invalid-format", "assetId")
+		return nil, validation("validation/invalid-format", "assetId", assetID)
 	}
 	matches := func(event calmlens.JSON) bool {
 		return (len(types) == 0 || slices.Contains(types, text(event["type"]))) && (assetID == "" || isAboutAsset(event, assetID))
@@ -2027,15 +2069,14 @@ func (m *MockServerClient) listEvents(q url.Values) (any, error) {
 	position := len(m.events)
 	switch {
 	case q.Has("since") && cursor != "":
-		issue := calmlens.JSON{"path": "since", "message": "Send either cursor or since", "code": "custom"}
-		return nil, &apiError{code: calmlens.CodeValidationInvalidRequest, status: http.StatusBadRequest, details: calmlens.JSON{"issues": []any{issue}}}
+		return nil, validation("validation/invalid-value", "since", q.Get("since"))
 	case q.Has("since"):
-		since, err := strconv.ParseInt(q.Get("since"), 10, 64)
-		if err != nil {
-			return nil, validation("validation/invalid-type", "since")
+		since, ok := queryNumber(q.Get("since"))
+		if !ok || since != math.Trunc(since) {
+			return nil, validation("validation/invalid-type", "since", q.Get("since"))
 		}
 		if since < 0 {
-			return nil, validation("validation/too-small", "since")
+			return nil, validation("validation/too-small", "since", since)
 		}
 		position = slices.IndexFunc(m.events, func(event calmlens.JSON) bool { return number(event["createdAt"]) >= float64(since) })
 		if position < 0 {
@@ -2079,15 +2120,18 @@ var lensFields = []string{"name", "description", "type", "active", "transform"}
 // ensureLenses saves each definition in order like the API: a new identifier is created, an
 // unchanged definition returns the stored lens, and a changed one is updated in place.
 func (m *MockServerClient) ensureLenses(body calmlens.JSON, now int64) (any, error) {
-	definitions, _ := body["lenses"].([]any)
+	definitions, isList := body["lenses"].([]any)
+	if !isList {
+		return nil, validation("validation/invalid-type", "lenses", field(body, "lenses"))
+	}
 	if len(definitions) == 0 {
-		return nil, validation("validation/too-small", "lenses")
+		return nil, validation("validation/too-small", "lenses", definitions)
 	}
 	result := []calmlens.JSON{}
-	for _, value := range definitions {
+	for index, value := range definitions {
 		definition, ok := value.(map[string]any)
 		if !ok {
-			return nil, fail(calmlens.CodeUploadPayloadInvalid)
+			return nil, validation("validation/invalid-type", "lenses."+strconv.Itoa(index), value)
 		}
 		old := m.lenses[text(definition["identifier"])]
 		if old == nil {
@@ -2161,9 +2205,12 @@ func (m *MockServerClient) listLenses(q url.Values) (any, error) {
 
 // createLens creates a lens whose identifier is new to the project, like the API.
 func (m *MockServerClient) createLens(body calmlens.JSON, now int64) (any, error) {
-	identifier := text(body["identifier"])
+	identifier, isText := body["identifier"].(string)
+	if !isText {
+		return nil, validation("validation/invalid-type", "identifier", field(body, "identifier"))
+	}
 	if identifier == "" {
-		return nil, validation("validation/invalid-type", "identifier")
+		return nil, validation("validation/too-small", "identifier", identifier)
 	}
 	if m.lenses[identifier] != nil {
 		failure := fail(calmlens.CodeLensIdentifierTaken).(*apiError)
@@ -2208,6 +2255,11 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	}
 	mode := headers.Get("X-CalmLens-Upload")
 	multipart := mode == "part"
+	// The first part's number: the query's for an upload form, the part's own for text.
+	firstPart := 1.0
+	if multipart && q.Has("partNumber") {
+		firstPart, _ = queryNumber(q.Get("partNumber"))
+	}
 	options := body
 	mime := q.Get("contentType")
 	isFinal := q.Get("isFinal") == "true"
@@ -2226,19 +2278,30 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 			return nil, fail(calmlens.CodeUploadPayloadInvalid)
 		}
 	} else if body["content"] != nil || body["part"] != nil {
-		field := "content"
+		name := "content"
 		if body["part"] != nil {
-			field, multipart = "part", true
+			name, multipart = "part", true
 		}
-		text := asJSON(body[field])
+		// Like the API's schema: content or a part is an object (the API's union reports any other
+		// value at content), its plainText a string, with text other than whitespace in content, and
+		// its type a string.
+		text, isObject := body[name].(map[string]any)
+		if !isObject {
+			return nil, validation("validation/invalid-value", "content", body[name])
+		}
 		plainText, isText := text["plainText"].(string)
 		textType, isType := text["type"].(string)
 		if !multipart && text["type"] == nil {
 			// The API defaults content's type to text/plain; a part needs one.
 			textType, isType = "text/plain", true
 		}
-		if !isText || !isType {
-			return nil, validation("validation/invalid-type", field)
+		switch {
+		case !isText:
+			return nil, validation("validation/invalid-type", name+".plainText", field(text, "plainText"))
+		case !multipart && strings.TrimSpace(plainText) == "":
+			return nil, validation("validation/invalid-format", "content.plainText", plainText)
+		case !isType:
+			return nil, validation("validation/invalid-type", name+".type", field(text, "type"))
 		}
 		options = calmlens.JSON{}
 		for key, value := range body {
@@ -2248,6 +2311,9 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		}
 		raw, mime, hasContent = []byte(plainText), textType, true
 		if multipart {
+			if partNumber, ok := text["partNumber"].(float64); ok {
+				firstPart = partNumber
+			}
 			isFinal = text["isFinal"] == true
 			if total, ok := body["totalSizeInBytes"].(float64); ok {
 				declaredTotal = strconv.FormatFloat(total, 'f', -1, 64)
@@ -2256,6 +2322,9 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	}
 	if err := checkMetadata(options["metadata"]); err != nil {
 		return nil, err
+	}
+	if _, named := options["name"].(string); !named {
+		return nil, validation("validation/invalid-type", "name", field(options, "name"))
 	}
 	// A multipart upload is checked against its declared total, when it gives one.
 	uploadSize := int64(len(raw))
@@ -2290,11 +2359,21 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	case options["url"] != nil:
 		kind = urlAssetType(text(options["url"]))
 	}
+	// Content sent in one request is held to the plan's limit for one request.
+	if hasContent && !multipart {
+		if err := uploadSizeError(kind, mime, int64(len(raw)), false); err != nil {
+			return nil, err
+		}
+	}
 	// wait=false queues the asset; a multipart upload saves the choice for its final part.
 	queue := q.Get("wait") == "false"
 	open := multipart && !isFinal
 	var total *int64
 	if multipart {
+		// Like the API, later parts go to the part endpoint.
+		if firstPart > 1 {
+			return nil, fail(calmlens.CodeUploadUseUploadPart)
+		}
 		if declared := declaredTotal; declared != "" {
 			size, err := strconv.ParseInt(declared, 10, 64)
 			if err != nil {
@@ -2305,7 +2384,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		// Like the API: a declared total is checked before anything is stored, then a single
 		// final part as the whole upload, then the part itself.
 		if total != nil {
-			if err := imageSizeError(kind, *total, true); err != nil {
+			if err := uploadSizeError(kind, mime, *total, true); err != nil {
 				return nil, err
 			}
 		}
@@ -2313,7 +2392,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 			if err := totalSizeError(total, int64(len(raw)), true); err != nil {
 				return nil, err
 			}
-			if err := imageSizeError(kind, int64(len(raw)), true); err != nil {
+			if err := uploadSizeError(kind, mime, int64(len(raw)), true); err != nil {
 				return nil, err
 			}
 		}
@@ -2415,7 +2494,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		m.ImageStorage.Content[id] = &StoredContent{Type: mime, Parts: map[int][]byte{1: raw}}
 	}
 	if open {
-		m.uploads[id] = &upload{queue: queue, totalSize: total}
+		m.uploads[id] = &upload{queue: queue, totalSize: total, mime: mime}
 		m.DatabaseStorage.Assets[id] = a
 		return a, nil
 	}
@@ -2463,7 +2542,7 @@ func (m *MockServerClient) usedContext(value any) (any, error) {
 	}
 	for i, item := range context.Items {
 		if !assetIDPattern.MatchString(item.AssetID) {
-			return nil, validation("validation/invalid-format", "context.items."+strconv.Itoa(i)+".assetId")
+			return nil, validation("validation/invalid-format", "context.items."+strconv.Itoa(i)+".assetId", item.AssetID)
 		}
 	}
 	type found struct {
@@ -2522,10 +2601,35 @@ func (m *MockServerClient) contextText(a calmlens.JSON) string {
 	return string(runes)
 }
 
-// imageSizeError is the API's rule for image uploads in parts: at most 20 MiB, at any size below.
-func imageSizeError(kind string, size int64, final bool) error {
-	if kind == string(calmlens.AssetTypeImage) && size > maxMultipartImage {
-		return &apiError{code: calmlens.CodeUploadTooLarge, status: http.StatusRequestEntityTooLarge, details: calmlens.JSON{"limitBytes": maxMultipartImage, "source": "plan"}}
+// uploadLimit is the API's (plan's) size limit for an upload of kind with content type mime, sent
+// in one request or in parts: audio and video up to 50 MiB in one request or 2 GiB in parts, PDFs
+// up to 2,000 MiB and other documents up to 50 MiB however they are sent, images up to 10 MiB in
+// one request or 20 MiB in parts, and other files up to 5,000 MiB.
+func uploadLimit(kind, mime string, multipart bool) int64 {
+	switch kind {
+	case string(calmlens.AssetTypeAudio), string(calmlens.AssetTypeVideo):
+		if multipart {
+			return maxLongMediaUpload
+		}
+		return maxMediaUpload
+	case string(calmlens.AssetTypeMultimediaDocument):
+		if normalized, _, _ := strings.Cut(strings.ToLower(mime), ";"); strings.TrimSpace(normalized) == "application/pdf" {
+			return maxPDFUpload
+		}
+		return maxOtherDocumentUpload
+	case string(calmlens.AssetTypeImage):
+		if multipart {
+			return maxMultipartImage
+		}
+		return maxDirectImageUpload
+	}
+	return maxFileUpload
+}
+
+// uploadSizeError is the API's upload/too-large for an upload over its plan limit (uploadLimit).
+func uploadSizeError(kind, mime string, size int64, multipart bool) error {
+	if limit := uploadLimit(kind, mime, multipart); size > limit {
+		return &apiError{code: calmlens.CodeUploadTooLarge, status: http.StatusRequestEntityTooLarge, details: calmlens.JSON{"limitBytes": limit, "source": "plan"}}
 	}
 	return nil
 }
@@ -3127,26 +3231,26 @@ func newID(prefix string) string {
 func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, error) {
 	ids, ok := body["assetIds"].([]any)
 	if !ok {
-		return nil, validation("validation/invalid-type", "assetIds")
+		return nil, validation("validation/invalid-type", "assetIds", field(body, "assetIds"))
 	}
 	if len(ids) < 1 {
-		return nil, validation("validation/too-small", "assetIds")
+		return nil, validation("validation/too-small", "assetIds", ids)
 	}
 	if len(ids) > calmlens.AssetBatchMaxAssets {
-		return nil, validation("validation/too-big", "assetIds")
+		return nil, validation("validation/too-big", "assetIds", ids)
 	}
 	for index, id := range ids {
 		value, isString := id.(string)
 		if !isString {
-			return nil, validation("validation/invalid-type", fmt.Sprintf("assetIds.%d", index))
+			return nil, validation("validation/invalid-type", fmt.Sprintf("assetIds.%d", index), id)
 		}
 		if !assetIDPattern.MatchString(value) {
-			return nil, validation("validation/invalid-format", fmt.Sprintf("assetIds.%d", index))
+			return nil, validation("validation/invalid-format", fmt.Sprintf("assetIds.%d", index), value)
 		}
 	}
 	operation := calmlens.AssetBatchOperation(text(body["operation"]))
 	if operation != calmlens.AssetBatchOperationDelete && operation != calmlens.AssetBatchOperationRemoveContent {
-		return nil, validation("validation/invalid-value", "operation")
+		return nil, validation("validation/invalid-value", "operation", field(body, "operation"))
 	}
 	var assets []calmlens.JSON
 	seen := map[string]bool{}
@@ -3203,7 +3307,7 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 			return nil, err
 		}
 		if value, ok := body["name"]; ok && value == nil {
-			return nil, validation("validation/invalid-type", "name")
+			return nil, validation("validation/invalid-type", "name", value)
 		}
 	}
 	a, err := m.asset(id)
@@ -3294,7 +3398,7 @@ func (m *MockServerClient) uploadPart(a calmlens.JSON, id string, q url.Values, 
 		size += int64(len(value))
 	}
 	final := q.Get("isFinal") == "true"
-	if err := imageSizeError(text(a["type"]), size, final); err != nil {
+	if err := uploadSizeError(text(a["type"]), state.mime, size, true); err != nil {
 		return err
 	}
 	if err := totalSizeError(state.totalSize, size, final); err != nil {
@@ -3515,8 +3619,11 @@ func sortOrder(q url.Values, fields []string, max int, fallback sortRule) ([]sor
 		for _, part := range strings.Split(q.Get("sort"), ",") {
 			part = strings.TrimSpace(part)
 			field := strings.TrimPrefix(part, "-")
-			if !sortPart.MatchString(part) || !contains(fields, field) || slices.ContainsFunc(ordering, func(rule sortRule) bool { return rule.Field == field }) {
-				return nil, validation("validation/invalid-value", "sort")
+			if !sortPart.MatchString(part) || !contains(fields, field) {
+				return nil, validation("validation/invalid-value", "sort", q.Get("sort"))
+			}
+			if slices.ContainsFunc(ordering, func(rule sortRule) bool { return rule.Field == field }) {
+				return nil, validationMessage("validation/invalid-value", "sort", "`"+field+"` is listed twice")
 			}
 			direction := sortAscending
 			if strings.HasPrefix(part, "-") {
@@ -3525,7 +3632,11 @@ func sortOrder(q url.Values, fields []string, max int, fallback sortRule) ([]sor
 			ordering = append(ordering, sortRule{Field: field, Direction: direction})
 		}
 		if len(ordering) > max {
-			return nil, validation("validation/invalid-value", "sort")
+			plural := "s"
+			if max == 1 {
+				plural = ""
+			}
+			return nil, validationMessage("validation/invalid-value", "sort", fmt.Sprintf("Sort by at most %d field%s", max, plural))
 		}
 	}
 	if len(ordering) == 0 {
@@ -3630,14 +3741,17 @@ var searchFields = []string{"name", "id", "externalId", "tags", "type", "content
 // Semantic search is not simulated, so semanticStatus is "disabled".
 func (m *MockServerClient) search(q url.Values) (any, error) {
 	// Like the API's query schema: a trimmed query of 1 to 200 characters, 1 to 20 results.
+	if !q.Has("query") {
+		return nil, validation("validation/invalid-type", "query", absent)
+	}
 	queryText := strings.TrimSpace(q.Get("query"))
 	if queryText == "" {
-		return nil, validation("validation/too-small", "query")
+		return nil, validation("validation/too-small", "query", queryText)
 	}
 	if len([]rune(queryText)) > maxSearchQuery {
-		return nil, validation("validation/too-big", "query")
+		return nil, validation("validation/too-big", "query", queryText)
 	}
-	limit, err := intRange(q, "pageSize", 10, 1, maxSearchPageSize)
+	limit, err := coercedIntRange(q, "pageSize", 10, 1, maxSearchPageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -3783,8 +3897,12 @@ const mockEmbedHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8
 // a private asset fetched without a grant or download permission is always 404 asset/not-found,
 // including its placeholder and /info.
 func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, header http.Header) (int, []byte, string) {
-	errorBody := func(status int, code calmlens.ErrorCode, message string) (int, []byte, string) {
-		data, _ := json.Marshal(calmlens.JSON{"code": code, "message": message})
+	errorBody := func(status int, code calmlens.ErrorCode, message string, details ...calmlens.JSON) (int, []byte, string) {
+		body := calmlens.JSON{"code": code, "message": message}
+		if len(details) > 0 {
+			body["details"] = details[0]
+		}
+		data, _ := json.Marshal(body)
 		return status, data, "application/json"
 	}
 	noRenderedVersion := func() (int, []byte, string) {
@@ -3830,6 +3948,12 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 	var asset calmlens.JSON
 	switch raw := escaped[2]; {
 	case strings.HasPrefix(raw, assetgrant.TokenPrefix):
+		// Like the CDN, a key-signed grant that would outlive the longest a signed URL may last
+		// (with a minute for clock skew) is refused before its signature is checked: the URL
+		// carries its expiry.
+		if expiresAt, ok := grantExpiry(raw); ok && expiresAt > m.options.Now()+(calmlens.MaxSignedURLExpiresIn+60)*1000 {
+			return errorBody(http.StatusForbidden, calmlens.CodeSignedURLInvalid, fmt.Sprintf("The signed URL lasts longer than %d seconds (24 hours), the longest a signed URL may last. Sign it with a shorter expiresIn.", calmlens.MaxSignedURLExpiresIn), calmlens.JSON{"maxExpiresInSeconds": calmlens.MaxSignedURLExpiresIn})
+		}
 		// Like the CDN, a grant names the key that signed it; the mock knows only its own key.
 		decoded, ok := assetgrant.Verify(raw, m.options.ProjectID, m.options.APIKey)
 		if !ok {
@@ -3925,8 +4049,10 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 	}
 	// Then the decision's regional outcomes for the viewer's region claim: a block refuses
 	// everyone there, and an age restriction applies as the asset's own would.
-	claims := map[string]any{}
-	_ = json.Unmarshal([]byte(req.URL.Query().Get("viewerClaims")), &claims)
+	claims, valid := readViewerClaims(req.URL.Query())
+	if !valid {
+		return errorBody(http.StatusBadRequest, calmlens.CodeViewerClaimsInvalid, "Supply a viewerClaims object with an optional region and boolean ageConfirmed.")
+	}
 	moderation, regionRequired := m.regionalModeration(asset, moderation, claims)
 	if regionRequired {
 		return errorBody(http.StatusForbidden, "viewer/region-required", "A region claim is required")
@@ -4046,9 +4172,9 @@ func (m *MockServerClient) serveInfo(req *http.Request, asset calmlens.JSON, aut
 	if private && !authorised {
 		return errorBody(http.StatusNotFound, "asset/not-found", "Asset not found")
 	}
-	claims := map[string]any{}
-	if raw := req.URL.Query().Get("viewerClaims"); raw != "" && json.Unmarshal([]byte(raw), &claims) != nil {
-		return errorBody(http.StatusBadRequest, calmlens.CodeViewerClaimsInvalid, "Invalid viewer claims")
+	claims, valid := readViewerClaims(req.URL.Query())
+	if !valid {
+		return errorBody(http.StatusBadRequest, calmlens.CodeViewerClaimsInvalid, "Supply a viewerClaims object with an optional region and boolean ageConfirmed.")
 	}
 	content := section(asset, "content")
 	classification := section(asset, "classification")
@@ -4337,4 +4463,21 @@ func boolOrder(value bool) int {
 		return 1
 	}
 	return 0
+}
+
+// grantExpiry is the expiry, in Unix milliseconds, a key-signed grant token carries in its payload
+// (`<version>.<key ID>.<expiry seconds, base 36>.<flags>.<asset>` before its MAC), read without
+// checking its signature.
+func grantExpiry(token string) (int64, bool) {
+	data, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(token, assetgrant.TokenPrefix))
+	const macBytes = 16 // the grant's truncated HMAC-SHA256
+	if err != nil || len(data) <= macBytes {
+		return 0, false
+	}
+	parts := strings.SplitN(string(data[:len(data)-macBytes]), ".", 5)
+	if len(parts) != 5 {
+		return 0, false
+	}
+	seconds, err := strconv.ParseInt(parts[2], 36, 64)
+	return seconds * 1000, err == nil
 }

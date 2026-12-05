@@ -3,9 +3,11 @@ package calmlenstest
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"mime"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"calmlens.com/go/calmlens"
@@ -103,17 +105,18 @@ func formOptions(text string) (calmlens.JSON, error) {
 	if err := json.Unmarshal([]byte(text), &options); err != nil || options == nil {
 		return nil, fail(calmlens.CodeUploadPayloadInvalid)
 	}
-	for key := range options {
+	// The first unknown field by name: a decoded object keeps no order.
+	for _, key := range slices.Sorted(maps.Keys(options)) {
 		known := false
 		for _, allowed := range uploadOptionKeys {
 			known = known || key == allowed
 		}
 		if !known {
-			return nil, validation("validation/unknown-field", key)
+			return nil, unknownField("", key)
 		}
 	}
 	if _, ok := options["name"].(string); !ok {
-		return nil, validation("validation/invalid-type", "name")
+		return nil, validation("validation/invalid-type", "name", field(options, "name"))
 	}
 	return options, nil
 }

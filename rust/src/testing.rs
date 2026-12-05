@@ -27,6 +27,9 @@ mod jurisdictions;
 mod memory;
 mod placeholder;
 mod url_asset_types;
+mod validation;
+// Generated (packages/sdk-contract/mockValidation.ts).
+mod validation_messages;
 
 pub use decision::{
     IntoMockDecision, MockDecision, MockModerationContent, MockModerationInput,
@@ -211,7 +214,9 @@ impl MockTransport {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
-    /// Whether an in-memory API answers requests, which then makes the multipart size checks.
+    /// No longer used: the client leaves every upload check to the API, which the in-memory API
+    /// makes. Kept only while `Transport::defers_upload_checks` (transport.rs) still calls it;
+    /// remove both together.
     pub(crate) fn defers_upload_checks(&self) -> bool {
         self.state().backend.is_some()
     }

@@ -10,6 +10,9 @@ require_relative 'mock_decision'
 require_relative 'jurisdictions'
 require_relative 'rsql'
 require_relative 'url_asset_types'
+require_relative 'mock_validation'
+require_relative 'upload_limits'
+require_relative 'viewer_claims'
 
 module CalmLens
   module Testing
@@ -65,10 +68,15 @@ module CalmLens
       DEFAULT_PAGE_SIZE = 50
       MAX_PAGE_SIZE = 100
       REVIEW_DECISIONS = %w[allowed limited age-restricted blocked purged].freeze
+      # The actions a policy category takes.
+      POLICY_ACTIONS = %w[allow limit age-restrict block purge].freeze
       # How strict each moderation status is, for regional outcomes (Jurisdiction.ts).
       REGIONAL_RANK = { 'allowed' => 0, 'limited' => 1, 'age-restricted' => 2, 'blocked' => 3, 'purged' => 4 }.freeze
       # How far past the longest URL lifetime the CDN accepts a grant's expiry, for clock skew.
       GRANT_CLOCK_SKEW_MS = 60_000
+      # The longest a signed URL and an upload token may last, in seconds.
+      MAX_SIGNED_URL_EXPIRES_IN = 24 * 60 * 60
+      MAX_UPLOAD_TOKEN_EXPIRES_IN = 60 * 60
       MAX_DECISION_NOTE_LENGTH = 1499
       # The ID of every mock API key ({MockServerClient::API_KEY_ID}).
       API_KEY_ID = 'key_mock0000000000000000'
@@ -91,6 +99,8 @@ module CalmLens
       AUTOMATED_ACTOR = { 'type' => 'automated', 'id' => nil }.freeze
       # An event type's shape (`resource.action`), as the mock checks `types` without the catalog.
       EVENT_TYPE_PATTERN = /\A[a-z][a-z-]*\.[a-z][a-z-]*\z/
+      # The most event types an events request may filter by (each catalog type once).
+      MAX_EVENT_TYPES = 31
       # The resources an asset's CDN path names.
       RESOURCES = %w[original rendered preview hls embed placeholder info].freeze
       # The page the mock serves at `/embed`, standing in for the CDN's embed page.
@@ -98,7 +108,6 @@ module CalmLens
                    '<body></body></html>'
 
       MIN_PART = 5 * 1024 * 1024
-      MAX_MULTIPART_IMAGE = 20 * 1024 * 1024
       # Like the API: an upload has at most this many parts.
       MAX_PARTS = 10_000
       # The ThumbHash the mock gives every processed asset's preview, standing in for one computed
@@ -318,13 +327,15 @@ module CalmLens
         fail!(ErrorCodes::UPLOAD_PRESET_TOKEN_REQUIRED) if preset['access'] == 'token' && claims.nil?
         fields = { 'name' => name, 'uploadPresetId' => preset_id, 'contentType' => type }
         fields['externalId'] = claims['x'] if claims&.key?('x')
-        asset = create_asset(apply_upload_preset(fields, data), queue, data: data)
+        asset = create_whole(apply_upload_preset(fields, data), data, queue)
         @used_upload_tokens << claims['n'] if claims
         deep_copy(asset)
       end
 
       # @return [Response]
       def handle(method, url, headers, body)
+        @operation = nil
+        @raw_query = {}
         if url.start_with?("#{@cdn_base_url}/")
           serve(method, url.delete_prefix(@cdn_base_url), headers)
         else
@@ -369,6 +380,10 @@ module CalmLens
           fail!(ErrorCodes::UPLOAD_TOKEN_INVALID)
         end
         fail!(ErrorCodes::UPLOAD_TOKEN_EXPIRED) unless claims['e'].is_a?(Integer) && claims['e'] > @now.call
+        if claims['e'] > @now.call + (MAX_UPLOAD_TOKEN_EXPIRES_IN * 1000) + GRANT_CLOCK_SKEW_MS
+          fail!(ErrorCodes::UPLOAD_TOKEN_INVALID, 'The upload token lasts longer than an upload token may last',
+                details: { 'maxExpiresInSeconds' => MAX_UPLOAD_TOKEN_EXPIRES_IN })
+        end
         fail!(ErrorCodes::UPLOAD_TOKEN_USED) if @used_upload_tokens.include?(claims['n'])
         claims
       end
@@ -509,14 +524,16 @@ module CalmLens
       # events' actor. An asset still uploading or processing is refused with `asset/processing`.
       def decide_request(item, json)
         decision = json['decision']
-        invalid!('validation/invalid-union', 'decision') unless REVIEW_DECISIONS.include?(decision)
-        note = json['note']
-        invalid!('validation/invalid-type', 'note') unless note.is_a?(String)
+        invalid!('validation/invalid-value', 'decision', MockValidation.at(json, 'decision')) unless REVIEW_DECISIONS.include?(decision)
+        note = MockValidation.at(json, 'note')
+        invalid!('validation/invalid-type', 'note', note) unless note.is_a?(String)
         note = note.strip
-        invalid!('validation/too-small', 'note') if note.empty?
-        invalid!('validation/too-big', 'note') if note.length > MAX_DECISION_NOTE_LENGTH
+        invalid!('validation/too-small', 'note', note) if note.empty?
+        invalid!('validation/too-big', 'note', note) if note.length > MAX_DECISION_NOTE_LENGTH
         categories = decision_categories(json)
-        invalid!('validation/invalid-value', 'confirmPurge') if decision == 'purged' && json['confirmPurge'] != true
+        if decision == 'purged' && json['confirmPurge'] != true
+          invalid!('validation/invalid-value', 'confirmPurge', MockValidation.at(json, 'confirmPurge'))
+        end
         processing = item['upload']['status'] == 'uploading' || item['classification']['status'] == 'processing'
         fail!(ErrorCodes::ASSET_PROCESSING) if processing
         status = item['classification']['moderation']['decision']
@@ -545,12 +562,12 @@ module CalmLens
         return [] unless json.key?('categories')
 
         categories = json['categories']
-        invalid!('validation/invalid-type', 'categories') unless categories.is_a?(Array)
-        invalid!('validation/too-big', 'categories') if categories.size > MockClassification::CATEGORIES.size
+        invalid!('validation/invalid-type', 'categories', categories) unless categories.is_a?(Array)
+        invalid!('validation/too-big', 'categories', categories) if categories.size > MockClassification::CATEGORIES.size
         categories.each_with_index do |category, index|
-          invalid!('validation/invalid-value', "categories.#{index}") unless MockClassification::CATEGORIES.include?(category)
+          invalid!('validation/invalid-value', "categories.#{index}", category) unless MockClassification::CATEGORIES.include?(category)
         end
-        invalid!('custom', 'categories') unless categories.uniq.size == categories.size
+        invalid!('validation/invalid-value', 'categories', categories) unless categories.uniq.size == categories.size
         categories
       end
 
@@ -619,10 +636,10 @@ module CalmLens
         return unless json.key?('reporterId')
 
         reporter = json['reporterId']
-        invalid!('validation/invalid-type', 'reporterId') unless reporter.is_a?(String)
+        invalid!('validation/invalid-type', 'reporterId', reporter) unless reporter.is_a?(String)
         reporter = reporter.strip
-        invalid!('validation/too-small', 'reporterId') if reporter.empty?
-        invalid!('validation/too-big', 'reporterId') if reporter.length > MAX_REPORTER_ID_LENGTH
+        invalid!('validation/too-small', 'reporterId', reporter) if reporter.empty?
+        invalid!('validation/too-big', 'reporterId', reporter) if reporter.length > MAX_REPORTER_ID_LENGTH
         reporter
       end
 
@@ -646,11 +663,10 @@ module CalmLens
       def route_not_found!(method, parts) = fail!(ErrorCodes::REQUEST_ROUTE_NOT_FOUND, "No route for #{method} /#{parts.join('/')}")
 
       # A request the API's schema refuses: `validation/invalid-request` with HTTP 400, listing the
-      # field and its issue code (such as `validation/too-big`) in `details.issues`.
-      def invalid!(code, path)
-        message = "Invalid #{path}"
-        raise Failure.new(ErrorCodes::VALIDATION_INVALID_REQUEST, message,
-                          details: { 'issues' => [{ 'path' => path, 'message' => message, 'code' => code }] }, status: 400)
+      # field, its issue code (such as `validation/too-big`) and the API's message for the value sent
+      # there (`value`, ABSENT for a missing field; `key` names an unknown field) in `details.issues`.
+      def invalid!(code, path, value = MockValidation::ABSENT, key: nil)
+        raise MockValidation.failure(@operation, path, code, value, key: key)
       end
 
       # Like the API's schema (METADATA_ITEM_SCHEMA): metadata is nil or a list of `{id, value}`
@@ -658,10 +674,10 @@ module CalmLens
       def check_metadata(metadata)
         return if metadata.nil?
 
-        invalid!('validation/invalid-type', 'metadata') unless metadata.is_a?(Array)
+        invalid!('validation/invalid-type', 'metadata', metadata) unless metadata.is_a?(Array)
         metadata.each_with_index do |item, index|
-          invalid!('validation/invalid-type', "metadata.#{index}") unless item.is_a?(Hash)
-          invalid!('validation/invalid-type', "metadata.#{index}.id") unless item['id'].is_a?(String)
+          invalid!('validation/invalid-type', "metadata.#{index}", item) unless item.is_a?(Hash)
+          invalid!('validation/invalid-type', "metadata.#{index}.id", MockValidation.at(item, 'id')) unless item['id'].is_a?(String)
           invalid!('validation/invalid-value', "metadata.#{index}.value") unless item.key?('value')
         end
       end
@@ -673,16 +689,16 @@ module CalmLens
         return unless method == 'PATCH' && action.nil?
 
         check_metadata(json['metadata'])
-        invalid!('validation/invalid-type', 'name') if json.key?('name') && json['name'].nil?
+        invalid!('validation/invalid-type', 'name', nil) if json.key?('name') && json['name'].nil?
       end
 
       def check_review_note(json)
         return unless json.key?('note')
 
         note = json['note']
-        invalid!('validation/invalid-type', 'note') unless note.is_a?(String)
-        invalid!('validation/too-small', 'note') if note.strip.empty?
-        invalid!('validation/too-big', 'note') if note.strip.length > MAX_DECISION_NOTE_LENGTH
+        invalid!('validation/invalid-type', 'note', note) unless note.is_a?(String)
+        invalid!('validation/too-small', 'note', note) if note.strip.empty?
+        invalid!('validation/too-big', 'note', note) if note.strip.length > MAX_DECISION_NOTE_LENGTH
       end
 
       # Like the API: an upload's metadata is checked, then its MIME type, which must be one the
@@ -696,18 +712,27 @@ module CalmLens
               details: { 'mimeType' => type, 'source' => 'calmlens' })
       end
 
-      # Like the API's query schema: an integer from 1 to `max`.
-      def check_range(value, path, max)
-        invalid!('validation/too-small', path) if !value.is_a?(Numeric) || value < 1
-        invalid!('validation/too-big', path) if value > max
-        invalid!('validation/invalid-type', path) unless value.is_a?(Integer)
-        value
+      # Like the API's query schema: an integer from 1 to `max`. A query value the API converted to a
+      # number is put back as the text sent when the schema still refuses its type, unless the field
+      # coerces its own value (`coerced: false`).
+      def check_range(value, path, max, coerced: true)
+        invalid!('validation/invalid-type', path, coerced ? sent_query(path, value) : value) unless whole_number?(value)
+        invalid!('validation/too-small', path, value) if value < 1
+        invalid!('validation/too-big', path, value) if value > max
+        value.to_i
       end
+
+      # A number zod's `int()` accepts.
+      def whole_number?(value) = value.is_a?(Integer) || (value.is_a?(Float) && value.finite? && (value % 1).zero?)
+
+      # The text a query field was sent as, or `value` for a field the query didn't hold.
+      def sent_query(path, value) = @raw_query.fetch(path, value)
 
       def api(method, relative, headers, body)
         uri = URI.parse(relative)
         parts = uri.path.split('/').reject(&:empty?).map { |part| URI.decode_www_form_component(part) }
-        query = URI.decode_www_form(uri.query.to_s).to_h.to_h { |key, value| [key, query_value(key, value)] }
+        @raw_query = URI.decode_www_form(uri.query.to_s).to_h
+        query = @raw_query.to_h { |key, value| [key, query_value(key, value)] }
         content_type = header(headers, 'Content-Type')
         upload = header(headers, 'X-CalmLens-Upload')
         # A raw upload's body is the file itself, whatever its type.
@@ -715,6 +740,8 @@ module CalmLens
         # HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
         key = header(headers, 'Idempotency-Key')&.to_s&.gsub(/\A[ \t\r\n]+|[ \t\r\n]+\z/, '')
         request = { query: query, json: json, body: body, upload: upload, content_type: content_type }
+        # The SDK operation this request is, for the API's validation messages.
+        @operation = MockValidation.operation_for(method, parts)
         replay_only = header(headers, 'Idempotency-Replay-Only') == 'true'
         # Like the API, every write (POST, PUT, PATCH, DELETE) runs under its key; reads ignore it.
         return dispatch(method, parts, request) unless (key || replay_only) && !%w[GET HEAD].include?(method)
@@ -771,12 +798,15 @@ module CalmLens
 
       def header(headers, name) = headers.find { |key, _| key.to_s.casecmp?(name) }&.last
 
+      # A query value as the API's schema reads it: numbers and booleans in the fields that take them,
+      # anything else as the text sent.
       def query_value(key, value)
         return value unless JSON_QUERY.include?(key)
 
-        JSON.parse(value)
+        parsed = JSON.parse(value)
+        [Numeric, TrueClass, FalseClass].any? { |type| parsed.is_a?(type) } ? parsed : value
       rescue JSON::ParserError
-        fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, "#{key} is not valid JSON")
+        value
       end
 
       def dispatch(method, parts, request)
@@ -854,14 +884,17 @@ module CalmLens
       # content like DELETE /assets/:id/content. Each event carries the batch's `batch-id` fact. Mock
       # assets carry no safety holds.
       def batch(json)
-        ids = json['assetIds']
-        invalid!('validation/invalid-type', 'assetIds') unless ids.is_a?(Array)
-        invalid!('validation/too-small', 'assetIds') if ids.empty?
-        invalid!('validation/too-big', 'assetIds') if ids.size > 500
+        ids = MockValidation.at(json, 'assetIds')
+        invalid!('validation/invalid-type', 'assetIds', ids) unless ids.is_a?(Array)
+        invalid!('validation/too-small', 'assetIds', ids) if ids.empty?
+        invalid!('validation/too-big', 'assetIds', ids) if ids.size > 500
         ids.each_with_index do |id, index|
-          invalid!('validation/invalid-format', "assetIds.#{index}") unless id.is_a?(String) && id.match?(ASSET_ID_PATTERN)
+          invalid!('validation/invalid-type', "assetIds.#{index}", id) unless id.is_a?(String)
+          invalid!('validation/invalid-format', "assetIds.#{index}", id) unless id.match?(ASSET_ID_PATTERN)
         end
-        invalid!('validation/invalid-value', 'operation') unless %w[delete remove-content].include?(json['operation'])
+        unless %w[delete remove-content].include?(json['operation'])
+          invalid!('validation/invalid-value', 'operation', MockValidation.at(json, 'operation'))
+        end
         items = ids.uniq.map do |id|
           item = @state.assets[id]
           fail!(ErrorCodes::ASSET_NOT_FOUND) unless item && item['projectId'] == @project_id
@@ -934,12 +967,15 @@ module CalmLens
       # key holds every permission, so no event type is excluded.
       def events(query)
         size = check_range(query.fetch('pageSize', DEFAULT_PAGE_SIZE), 'pageSize', MAX_PAGE_SIZE)
+        # Like the API, `types` is split at commas (so an empty value is one empty type).
         types = query.key?('types') ? query['types'].to_s.split(',', -1) : []
-        if query.key?('types') && (types.empty? || types.any? { |type| !type.match?(EVENT_TYPE_PATTERN) })
-          invalid!('validation/invalid-value', 'types')
+        types = [''] if query.key?('types') && types.empty?
+        invalid!('validation/too-big', 'types', types) if types.size > MAX_EVENT_TYPES
+        types.each_with_index do |type, index|
+          invalid!('validation/invalid-value', "types.#{index}", type) unless type.match?(EVENT_TYPE_PATTERN)
         end
         asset_id = query['assetId']
-        invalid!('validation/invalid-format', 'assetId') if asset_id && !asset_id.match?(ASSET_ID_PATTERN)
+        invalid!('validation/invalid-format', 'assetId', asset_id) if asset_id && !asset_id.match?(ASSET_ID_PATTERN)
         filter = [JSON.generate([types.uniq.sort, asset_id])].pack('m0')
         matches = lambda { |event|
           (types.empty? || types.include?(event['type'])) && (asset_id.nil? || event.dig('resource', 'id') == asset_id)
@@ -965,9 +1001,10 @@ module CalmLens
         feed = @state.events
         if query.key?('since')
           since = query['since']
-          invalid!('validation/invalid-type', 'since') unless since.is_a?(Integer)
-          invalid!('validation/too-small', 'since') if since.negative?
-          invalid!('custom', 'since') if query['cursor']
+          invalid!('validation/invalid-type', 'since', sent_query('since', since)) unless whole_number?(since)
+          invalid!('validation/too-small', 'since', since) if since.negative?
+          invalid!('validation/invalid-value', 'since', since) if query['cursor']
+          since = since.to_i
           return feed.index { |event| event['createdAt'] >= since } || feed.size
         end
         return unless query['cursor']
@@ -1008,7 +1045,8 @@ module CalmLens
       # POST /projects/:id/lenses: like the API, the identifier must be new to the project.
       def create_lens(json)
         identifier = json['identifier']
-        invalid!('validation/invalid-type', 'identifier') unless identifier.is_a?(String) && !identifier.empty?
+        invalid!('validation/invalid-type', 'identifier', MockValidation.at(json, 'identifier')) unless identifier.is_a?(String)
+        invalid!('validation/too-small', 'identifier', identifier) if identifier.empty?
         fail!(ErrorCodes::LENS_IDENTIFIER_TAKEN, details: { 'identifier' => identifier }) if @state.lenses.key?(identifier)
 
         # Like the API, a new lens is 201 Created.
@@ -1048,13 +1086,12 @@ module CalmLens
       # stored presets come back in the order sent.
       def ensure_upload_presets(json)
         definitions = json['uploadPresets']
-        invalid!('validation/too-small', 'uploadPresets') unless definitions.is_a?(Array) && !definitions.empty?
+        invalid!('validation/invalid-type', 'uploadPresets', MockValidation.at(json, 'uploadPresets')) unless definitions.is_a?(Array)
+        invalid!('validation/too-small', 'uploadPresets', definitions) if definitions.empty?
 
         plans = definitions.each_with_index.map do |definition, index|
-          %w[key name].each do |field|
-            value = definition[field]
-            invalid!('validation/invalid-type', "uploadPresets.#{index}.#{field}") unless value.is_a?(String) && !value.empty?
-          end
+          invalid!('validation/invalid-type', "uploadPresets.#{index}", definition) unless definition.is_a?(Hash)
+          check_preset_names(definition, index)
           existing = @upload_presets[definition['key']]
           stored = existing ? existing['revision'] : 0
           if definition.key?('revision') && definition['revision'] != stored
@@ -1118,10 +1155,20 @@ module CalmLens
         fail!(ErrorCodes::PROJECT_SETTINGS_REVISION_CONFLICT)
       end
 
+      # Like the API's schema: a preset's `key` is 1 or more characters and its `name` isn't empty.
+      def check_preset_names(definition, index)
+        key = MockValidation.at(definition, 'key')
+        invalid!('validation/invalid-type', "uploadPresets.#{index}.key", key) unless key.is_a?(String)
+        invalid!('validation/too-small', "uploadPresets.#{index}.key", key) if key.empty?
+        name = MockValidation.at(definition, 'name')
+        invalid!('validation/invalid-type', "uploadPresets.#{index}.name", name) unless name.is_a?(String)
+        invalid!('validation/invalid-value', "uploadPresets.#{index}.name", name) if name.empty?
+      end
+
       # Replaces the settings: those left out return to their defaults. A real change bumps the revision.
       def update_project_settings(json)
         check_settings_revision(json['revision'])
-        invalid!('validation/invalid-type', 'settings') unless json['settings'].is_a?(Hash)
+        invalid!('validation/invalid-type', 'settings', MockValidation.at(json, 'settings')) unless json['settings'].is_a?(Hash)
 
         before = show_project_settings['settings']
         previous = @project_settings
@@ -1140,7 +1187,8 @@ module CalmLens
       def ensure_metadata_fields(json)
         check_settings_revision(json['revision'])
         fields = json['fields']
-        invalid!('validation/too-small', 'fields') unless fields.is_a?(Array) && !fields.empty?
+        invalid!('validation/invalid-type', 'fields', MockValidation.at(json, 'fields')) unless fields.is_a?(Array)
+        invalid!('validation/too-small', 'fields', fields) if fields.empty?
 
         by_id = fields.to_h { |field| [field['id'], field] }
         known = @metadata_fields.map { |field| field['id'] }
@@ -1166,10 +1214,15 @@ module CalmLens
       # distinct) must appear in some field, including the asset's own text while its content is
       # stored. Results rank by the API's score, then newest first.
       def search(query)
-        text = query['query'].to_s.strip
-        invalid!('validation/too-small', 'query') if text.empty?
-        invalid!('validation/too-big', 'query') if text.length > MAX_SEARCH_QUERY_LENGTH
-        limit = check_range(query.fetch('pageSize', 10), 'pageSize', MAX_SEARCH_PAGE_SIZE)
+        text = MockValidation.at(query, 'query')
+        invalid!('validation/invalid-type', 'query', text) unless text.is_a?(String)
+        text = text.strip
+        invalid!('validation/too-small', 'query', text) if text.empty?
+        invalid!('validation/too-big', 'query', text) if text.length > MAX_SEARCH_QUERY_LENGTH
+        # Search coerces its page size, so text that isn't a number is NaN and empty text is 0.
+        size = query.fetch('pageSize', 10)
+        size = size.strip.empty? ? 0 : Float(size, exception: false) || Float::NAN if size.is_a?(String)
+        limit = check_range(size, 'pageSize', MAX_SEARCH_PAGE_SIZE, coerced: false)
         normalized = text.downcase
         tokens = normalized.split(/\s+/).uniq.first(MAX_SEARCH_TOKENS)
         items = project_assets.filter_map do |item|
@@ -1290,9 +1343,18 @@ module CalmLens
         }
       end
 
-      # Like the API: image uploads in parts total at most 20 MiB, at any size below that.
-      def image_size_error(type, size, _final)
-        ErrorCodes::UPLOAD_TOO_LARGE if type == 'image' && size > MAX_MULTIPART_IMAGE
+      # A whole file in one request: its type, then its size within the type's one-request limit.
+      def create_whole(fields, data, queue)
+        check_upload(fields)
+        MockUploadLimits.check(fields['contentType'], data.bytesize, in_parts: false)
+        create_asset(fields, queue, data: data)
+      end
+
+      # Like the API: a declared `sizeInBytes` must be the size of the bytes sent.
+      def check_declared_size(declared, data)
+        return if declared.nil? || declared == data.to_s.bytesize
+
+        fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, 'sizeInBytes must match the upload payload size')
       end
 
       # Like the API: the parts may not overshoot a declared total, and must reach it at the end.
@@ -1300,12 +1362,6 @@ module CalmLens
         return if total.nil?
 
         ErrorCodes::UPLOAD_SIZE_MISMATCH if received > total || (final && received != total)
-      end
-
-      # The failure for a size error code, with the limit `upload/too-large` carries.
-      def size_failure!(code)
-        details = code == ErrorCodes::UPLOAD_TOO_LARGE ? { 'limitBytes' => MAX_MULTIPART_IMAGE, 'source' => 'plan' } : nil
-        fail!(code, details: details)
       end
 
       def check_part_size(size, final)
@@ -1331,9 +1387,13 @@ module CalmLens
 
         options, bytes = form_fields(body, request[:content_type])
         fields = options.merge('contentType' => query['contentType'])
-        return create_asset(apply_upload_preset(fields, bytes), queue, data: bytes) if upload == 'content'
+        if upload == 'content'
+          check_declared_size(query['sizeInBytes'], bytes)
+          return create_whole(apply_upload_preset(fields, bytes), bytes, queue)
+        end
 
-        start_multipart(apply_upload_preset(fields.merge(query.slice('isFinal', 'totalSizeInBytes')), bytes), bytes, queue)
+        start_multipart(apply_upload_preset(fields.merge(query.slice('isFinal', 'totalSizeInBytes')), bytes), bytes, queue,
+                        number: query.fetch('partNumber', 1), declared: query['sizeInBytes'])
       end
 
       # An API-key upload through a preset, as the API applies it: the preset gives the folder and
@@ -1388,19 +1448,30 @@ module CalmLens
 
       # A JSON create: text as `content` or a first `part` (`{ plainText, type }`), or a URL.
       def create_from_json(json, queue)
+        invalid!('validation/invalid-type', 'name', MockValidation.at(json, 'name')) unless json['name'].is_a?(String)
         key = %w[content part].find { |name| json.key?(name) }
         return create_from_url(apply_upload_preset(json), queue) unless key
 
         text = json[key]
         # As the API does, `content` text without a type is `text/plain`; a part needs its type.
         text = text.merge('type' => 'text/plain') if key == 'content' && text.is_a?(Hash) && !text.key?('type')
-        invalid!('validation/invalid-type', key) unless text.is_a?(Hash) && text['plainText'].is_a?(String) && text['type'].is_a?(String)
+        check_plain_text(key, text)
         fields = json.except('content', 'part', 'sizeInBytes', 'totalSizeInBytes').merge('contentType' => text['type'])
         data = text['plainText'].encode(Encoding::UTF_8).b
-        return create_asset(apply_upload_preset(fields, data), queue, data: data) if key == 'content'
+        return create_whole(apply_upload_preset(fields, data), data, queue) if key == 'content'
 
         part = fields.merge('isFinal' => text['isFinal'] == true, 'totalSizeInBytes' => json['totalSizeInBytes'])
-        start_multipart(apply_upload_preset(part, data), data, queue)
+        start_multipart(apply_upload_preset(part, data), data, queue, number: text.fetch('partNumber', 1), declared: json['sizeInBytes'])
+      end
+
+      # Like the API's schema: JSON content is `{ plainText, type }`, and `content` text must hold
+      # more than whitespace.
+      def check_plain_text(key, text)
+        invalid!('validation/invalid-value', key, text) unless text.is_a?(Hash)
+        plain = MockValidation.at(text, 'plainText')
+        invalid!('validation/invalid-type', "#{key}.plainText", plain) unless plain.is_a?(String)
+        invalid!('validation/invalid-format', "#{key}.plainText", plain) if key == 'content' && plain.match?(/\A[[:space:]]*\z/)
+        invalid!('validation/invalid-type', "#{key}.type", MockValidation.at(text, 'type')) unless text['type'].is_a?(String)
       end
 
       # A URL upload: the mock fetches a URL {#serve_url} registered, storing its content and typing
@@ -1439,22 +1510,25 @@ module CalmLens
           fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, "The options part must be a JSON object with the asset's fields")
         end
         unknown = options.keys.find { |name| !Assets::UPLOAD_OPTION_KEYS.include?(name) }
-        invalid!('validation/unknown-field', unknown) if unknown
-        invalid!('validation/invalid-type', 'name') unless options['name'].is_a?(String)
+        invalid!('validation/unknown-field', '', options, key: unknown) if unknown
+        invalid!('validation/invalid-type', 'name', MockValidation.at(options, 'name')) unless options['name'].is_a?(String)
         [options, form[1]]
       end
 
       # In the API's order: a declared total, then a single final part as the whole upload, then the
       # part itself. Whether to wait and the declared total are saved with an open upload.
-      def start_multipart(fields, data, queue)
+      def start_multipart(fields, data, queue, number:, declared:)
         check_upload(fields)
+        fail!(ErrorCodes::UPLOAD_USE_UPLOAD_PART, 'Send parts after the first to the upload part route') unless number == 1
+        check_declared_size(declared, data)
         total = fields['totalSizeInBytes']
-        type = kind(fields['contentType'].to_s, nil)
+        mime = fields['contentType'].to_s
         final = fields['isFinal'] == true
         size = data.to_s.bytesize
-        code = (total && image_size_error(type, total, true)) ||
-               (final ? total_size_error(total, size, true) || image_size_error(type, size, true) : nil)
-        size_failure!(code) if code
+        # A declared total over the limit for parts could never finish.
+        MockUploadLimits.check(mime, total, in_parts: true) if total.is_a?(Integer)
+        fail!(total_size_error(total, size, true)) if final && total_size_error(total, size, true)
+        MockUploadLimits.check(mime, size, in_parts: true)
         check_part_size(size, final)
         fail!(total_size_error(total, size, false)) if !final && total_size_error(total, size, false)
 
@@ -1565,7 +1639,10 @@ module CalmLens
           asset_id = item.is_a?(Hash) ? item['assetId'] : nil
           next if asset_id.is_a?(String) && asset_id.match?(ASSET_ID_PATTERN)
 
-          invalid!('validation/invalid-format', "context.items.#{index}.assetId")
+          path = "context.items.#{index}"
+          invalid!('validation/invalid-type', path, item) unless item.is_a?(Hash)
+          invalid!('validation/invalid-type', "#{path}.assetId", MockValidation.at(item, 'assetId')) unless asset_id.is_a?(String)
+          invalid!('validation/invalid-format', "#{path}.assetId", asset_id)
         end
         posts = []
         missing = []
@@ -1845,7 +1922,7 @@ module CalmLens
       # waits, so an unsettled asset moves the client's clock on by the wait, takes no real time, and
       # is returned as it is.
       def wait_for_decision(item, query)
-        invalid!('validation/invalid-value', 'waitFor') if query.key?('waitFor') && query['waitFor'] != 'decision'
+        invalid!('validation/invalid-value', 'waitFor', query['waitFor']) if query.key?('waitFor') && query['waitFor'] != 'decision'
         wait = query.key?('waitTimeout') ? check_range(query['waitTimeout'], 'waitTimeout', 30) : 30
         @advance&.call(wait) if query.key?('waitFor') && !%w[completed failed].include?(item['classification']['status'])
         item
@@ -1906,11 +1983,12 @@ module CalmLens
                 details: { 'expectedPartNumber' => expected, 'receivedPartNumber' => number })
         end
         final = query['isFinal'] == true
+        check_declared_size(query['sizeInBytes'], body)
         size = body.to_s.bytesize
         received = item['content']['sizeInBytes'].to_i + size
         upload = @state.uploads[item['id']] || {}
-        code = image_size_error(item['type'], received, final) || total_size_error(upload['total'], received, final)
-        size_failure!(code) if code
+        MockUploadLimits.check(item['content']['format'], received, in_parts: true)
+        fail!(total_size_error(upload['total'], received, final)) if total_size_error(upload['total'], received, final)
         check_part_size(size, final)
 
         stored = (@state.content[item['id']] ||= { 'type' => item['content']['format'].to_s, 'parts' => {} })
@@ -1962,7 +2040,9 @@ module CalmLens
       end
 
       def create_folder(json)
-        fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, 'Folder name is required') if json['name'].to_s.empty?
+        name = MockValidation.at(json, 'name')
+        invalid!('validation/invalid-type', 'name', name) unless name.is_a?(String)
+        invalid!('validation/too-small', 'name', name) if name.empty?
         check_folder(json['parentId']) if json['parentId']
         unique_name(json['name'], json['parentId'])
         now = @now.call
@@ -2049,26 +2129,36 @@ module CalmLens
       # with an `action` and its `allowances` and `restrictions` lists, and no other category.
       def check_policy_settings(settings)
         categories = settings.is_a?(Hash) ? settings['categorySettings'] : nil
-        invalid!('validation/invalid-type', 'settings.categorySettings') unless categories.is_a?(Hash)
+        invalid!('validation/invalid-type', 'settings', settings) unless settings.is_a?(Hash)
+        unless categories.is_a?(Hash)
+          invalid!('validation/invalid-type', 'settings.categorySettings', MockValidation.at(settings, 'categorySettings'))
+        end
         MockClassification::CATEGORIES.each do |category|
           path = "settings.categorySettings.#{category}"
-          value = categories[category]
-          invalid!('validation/invalid-type', path) unless value.is_a?(Hash)
-          %w[allowances restrictions].each { |key| invalid!('validation/invalid-type', "#{path}.#{key}") unless value[key].is_a?(Array) }
-          invalid!('validation/invalid-value', "#{path}.action") unless value['action'].is_a?(String)
+          value = MockValidation.at(categories, category)
+          invalid!('validation/invalid-type', path, value) unless value.is_a?(Hash)
+          %w[allowances restrictions].each do |key|
+            invalid!('validation/invalid-type', "#{path}.#{key}", MockValidation.at(value, key)) unless value[key].is_a?(Array)
+          end
+          action = MockValidation.at(value, 'action')
+          invalid!('validation/invalid-value', "#{path}.action", action) unless POLICY_ACTIONS.include?(action)
         end
         unknown = categories.keys.find { |key| !MockClassification::CATEGORIES.include?(key) }
-        invalid!('validation/unknown-field', "settings.categorySettings.#{unknown}") if unknown
+        invalid!('validation/unknown-field', 'settings.categorySettings', categories, key: unknown) if unknown
       end
 
       def create_policy(json)
         ensure_policies
         name, preset_id, settings = json.values_at('name', 'presetId', 'settings')
-        named = name.is_a?(String) && !name.strip.empty?
-        if settings.nil? == preset_id.nil? || (preset_id && !PRESET_NAMES.key?(preset_id)) || (preset_id.nil? && !named)
-          fail!(ErrorCodes::VALIDATION_INVALID_VALUE, 'Send settings with a name, or presetId')
+        check_policy_name(json)
+        invalid!('validation/invalid-value', 'presetId', preset_id) if json.key?('presetId') && !PRESET_NAMES.key?(preset_id)
+        check_policy_settings(settings) if json.key?('settings')
+        # The API's refinements: settings or presetId, and a name with settings.
+        if json.key?('settings') == json.key?('presetId')
+          invalid!('validation/invalid-value', 'settings', MockValidation.at(json, 'settings'))
         end
-        check_policy_settings(settings) unless preset_id
+        invalid!('validation/invalid-value', 'name') unless preset_id || json.key?('name')
+        named = json.key?('name')
         description = json['description'].is_a?(String) ? json['description'] : ''
         item = if preset_id
                  origin = { 'id' => preset_id, 'version' => 1, 'own' => false }
@@ -2111,7 +2201,18 @@ module CalmLens
         end
       end
 
+      # Like the API's schema: a policy's name is 1 to 80 characters once trimmed.
+      def check_policy_name(json)
+        return unless json.key?('name')
+
+        name = json['name']
+        invalid!('validation/invalid-type', 'name', name) unless name.is_a?(String)
+        invalid!('validation/too-small', 'name', name.strip) if name.strip.empty?
+        invalid!('validation/too-big', 'name', name.strip) if name.strip.length > 80
+      end
+
       def update_policy(item, json)
+        check_policy_name(json)
         check_policy_settings(json['settings']) if json.key?('settings')
         values = %w[name description].select { |key| json[key].is_a?(String) }
                                      .to_h { |key| [key, key == 'name' ? json[key].strip : json[key]] }
@@ -2155,10 +2256,10 @@ module CalmLens
       def hash_list_action?(action) = %w[flag block].include?(action)
 
       def create_hash_list(json)
-        name = json['name']
-        unless name.is_a?(String) && !name.strip.empty? && hash_list_action?(json['action'])
-          fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, 'A hash list needs a name and an action of flag or block')
-        end
+        name = MockValidation.at(json, 'name')
+        invalid!('validation/invalid-type', 'name', name) unless name.is_a?(String)
+        invalid!('validation/invalid-value', 'name', name) if name.strip.empty?
+        invalid!('validation/invalid-value', 'action', MockValidation.at(json, 'action')) unless hash_list_action?(json['action'])
         now = @now.call
         item = { 'id' => @create_id.call('hl'), 'projectId' => @project_id, 'name' => name.strip,
                  'description' => json['description'].is_a?(String) ? json['description'] : nil,
@@ -2191,12 +2292,21 @@ module CalmLens
         touch(item)
       end
 
+      # Like the API's schema: a String `hash` of 64 hexadecimal characters or an asset ID, not both.
+      def check_hash_list_entry(json, hash, asset_id)
+        invalid!('validation/invalid-type', 'hash', json['hash']) if json.key?('hash') && hash.nil?
+        invalid!('validation/invalid-type', 'assetId', json['assetId']) if json.key?('assetId') && asset_id.nil?
+        invalid!('validation/invalid-format', 'hash', json['hash']) if hash && !hash.match?(/\A\h{64}\z/)
+        invalid!('validation/invalid-format', 'assetId', asset_id) if asset_id && !asset_id.match?(ASSET_ID_PATTERN)
+        invalid!('validation/invalid-value', '', json) if hash.nil? == asset_id.nil?
+      end
+
       # Like the API: a hash or an image asset's hash; a hash already in the list returns its entry (200).
       def add_hash_list_entry(list, json)
         hash = json['hash'].is_a?(String) ? json['hash'].strip.downcase : nil
         quality = json['quality'].is_a?(Numeric) ? json['quality'] : nil
         asset_id = json['assetId'].is_a?(String) ? json['assetId'] : nil
-        fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, 'Send either hash or assetId') if hash.nil? == asset_id.nil?
+        check_hash_list_entry(json, hash, asset_id)
         if asset_id
           asset = @state.assets[asset_id]
           fail!(ErrorCodes::ASSET_NOT_FOUND) unless asset && asset['projectId'] == @project_id
@@ -2205,7 +2315,6 @@ module CalmLens
           hash = content['perceptualHash']
           quality = content['perceptualHashQuality']
         end
-        fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID, 'Use a PDQ hash of 64 hexadecimal characters') unless hash.match?(/\A\h{64}\z/)
 
         existing = @state.hash_list_entries.values.find { |entry| entry['hashListId'] == list['id'] && entry['hash'] == hash }
         return existing if existing
@@ -2250,11 +2359,11 @@ module CalmLens
       def parse_sort(value, fields, max)
         sort = value.to_s.split(',', -1).map(&:strip).map do |part|
           field = part.delete_prefix('-')
-          invalid!('validation/invalid-value', 'sort') unless part.match?(/\A-?[A-Za-z][A-Za-z0-9.]*\z/) && fields.include?(field)
+          invalid!('validation/invalid-value', 'sort', value) unless part.match?(/\A-?[A-Za-z][A-Za-z0-9.]*\z/) && fields.include?(field)
           { 'field' => field, 'direction' => part.start_with?('-') ? 'desc' : 'asc' }
         end
         fields_sent = sort.map { |rule| rule['field'] }
-        invalid!('validation/invalid-value', 'sort') if sort.empty? || fields_sent.uniq.size != fields_sent.size || sort.size > max
+        invalid!('validation/invalid-value', 'sort', value) if sort.empty? || fields_sent.uniq.size != fields_sent.size || sort.size > max
         sort
       end
 
@@ -2389,8 +2498,10 @@ module CalmLens
       def resolve_asset(segment)
         if segment.start_with?('sig_')
           grant = MockGrant.read(@api_key, @project_id, segment)
-          if grant.nil? || grant[:expires_at] > @now.call + (CDN::MAX_SIGNED_URL_EXPIRES_IN * 1000) + GRANT_CLOCK_SKEW_MS
-            return error(ErrorCodes::SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", status: 403)
+          return error(ErrorCodes::SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", status: 403) unless grant
+          if grant[:expires_at] > @now.call + (MAX_SIGNED_URL_EXPIRES_IN * 1000) + GRANT_CLOCK_SKEW_MS
+            return error(ErrorCodes::SIGNED_URL_INVALID, 'The signed URL lasts longer than a signed URL may last',
+                         details: { 'maxExpiresInSeconds' => MAX_SIGNED_URL_EXPIRES_IN }, status: 403)
           end
           return error(ErrorCodes::SIGNED_URL_EXPIRED, 'The signed URL has expired', status: 403) if grant[:expires_at] <= @now.call
 
@@ -2419,15 +2530,13 @@ module CalmLens
         restricted ||= %w[blocked purged].include?(item['classification']['moderation']['decision'])
         return not_available if restricted && !authorised
 
-        claims = JSON.parse(params.fetch('viewerClaims', '{}'))
+        claims = MockViewerClaims.parse(params['viewerClaims'])
         body = { 'id' => item['id'], 'projectId' => item['projectId'], 'type' => item['type'], 'externalUrl' => item['externalUrl'],
                  'content' => item['content'].slice(*%w[format width height durationSeconds pageCount rendered preview hls]),
-                 'availability' => availability(item, claims.is_a?(Hash) ? claims : {}) }
+                 'availability' => availability(item, claims) }
         cdn_response(method, JSON.generate(body), { 'content-type' => 'application/json',
                                                     'cache-control' => restricted ? 'private, no-store' : 'public, no-cache',
                                                     'cache-tag' => "asset-#{item['id']}" })
-      rescue JSON::ParserError
-        error(ErrorCodes::VIEWER_CLAIMS_INVALID, 'Invalid viewer claims', status: 400)
       end
 
       # Whether a viewer can see an asset's content now, decided as the other resources decide it.
@@ -2546,10 +2655,7 @@ module CalmLens
         [stored['parts'].sort.map(&:last).join.b, type]
       end
 
-      def viewer_claims(params)
-        claims = JSON.parse(params.fetch('viewerClaims', '{}'))
-        claims.is_a?(Hash) ? claims : {}
-      end
+      def viewer_claims(params) = MockViewerClaims.parse(params['viewerClaims'])
 
       def delivery_cache_control(restricted, grant, params)
         return 'private, no-store' if params.key?('viewerClaims')

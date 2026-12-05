@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -98,6 +99,9 @@ func (m *MockServerClient) ReceivePresetUpload(ctx context.Context, upload Prese
 	return asset, nil
 }
 
+// uploadTokenMaxTTLSeconds is the longest an upload token may last, as the API allows: an hour.
+const uploadTokenMaxTTLSeconds = 3600
+
 type uploadTokenClaims struct {
 	V int    `json:"v"`
 	U string `json:"u"`
@@ -117,12 +121,23 @@ func (m *MockServerClient) readUploadToken(token, presetID string) (uploadTokenC
 	mac.Write([]byte("calmlens-upload-token:v1:" + body))
 	got, hexErr := hex.DecodeString(signature)
 	data, decodeErr := base64.RawURLEncoding.DecodeString(body)
-	if !strings.HasPrefix(token, "clut_") || !ok || hexErr != nil || decodeErr != nil || !hmac.Equal(got, mac.Sum(nil)) ||
+	if !strings.HasPrefix(token, "clut_") || !ok || hexErr != nil || decodeErr != nil ||
 		json.Unmarshal(data, &claims) != nil || claims.V != 1 || claims.U != presetID || claims.N == "" {
 		return claims, mockError(calmlens.CodeUploadTokenInvalid)
 	}
+	// Like the API: expiry, then a lifetime over the longest a token may last (with a minute for
+	// clock skew), then the signature.
 	if claims.E <= m.options.Now() {
 		return claims, mockError(calmlens.CodeUploadTokenExpired)
+	}
+	if claims.E > m.options.Now()+(uploadTokenMaxTTLSeconds+60)*1000 {
+		failure := mockError(calmlens.CodeUploadTokenInvalid).(*calmlens.Error)
+		failure.Message = fmt.Sprintf("The upload token lasts longer than %d seconds, the longest an upload token may last. Sign it with a shorter expiresIn.", uploadTokenMaxTTLSeconds)
+		failure.Details = calmlens.JSON{"maxExpiresInSeconds": uploadTokenMaxTTLSeconds}
+		return claims, failure
+	}
+	if !hmac.Equal(got, mac.Sum(nil)) {
+		return claims, mockError(calmlens.CodeUploadTokenInvalid)
 	}
 	return claims, nil
 }
