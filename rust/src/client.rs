@@ -494,8 +494,8 @@ pub struct RequestOptions {
     /// option first. When [`ServerClient::ensure_lenses`] sends several requests, request `n`
     /// carries `<key>:chunk-<n>`, so the key can be at most 240 characters.
     pub idempotency_key: Option<String>,
-    /// Extra request headers. The SDK's `X-Api-Key`, `User-Agent` and `Authorization` can't be
-    /// replaced.
+    /// Extra request headers. The SDK's `X-Api-Key`, `User-Agent`, `X-CalmLens-Client` and
+    /// `Authorization` can't be replaced.
     pub headers: Vec<(String, String)>,
     /// Extra query parameters, added after the SDK's own.
     pub extra_query: Vec<(String, String)>,
@@ -929,6 +929,7 @@ impl ServerClient {
                 .map_err(|_| invalid_argument(format!("Invalid header name {name:?}")))?;
             if [http::header::USER_AGENT, http::header::AUTHORIZATION].contains(&name)
                 || name == "x-api-key"
+                || name == "x-calmlens-client"
             {
                 continue;
             }
@@ -982,6 +983,10 @@ impl ServerClient {
         request
             .headers
             .insert(http::header::USER_AGENT, self.inner.user_agent.clone());
+        request.headers.insert(
+            "x-calmlens-client",
+            HeaderValue::from_static(crate::CLIENT_HEADER),
+        );
         Ok(request)
     }
     async fn send(&self, request: Prepared) -> Result<(u16, HeaderMap, Bytes)> {

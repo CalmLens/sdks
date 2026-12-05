@@ -83,6 +83,8 @@ import org.jspecify.annotations.Nullable;
 public final class CalmLensServerClient implements AutoCloseable {
   /** This SDK's version, from its Maven manifest. */
   public static final String VERSION = loadVersion();
+  /** The {@code X-CalmLens-Client} every request sends: the SDK's name and version, as in its User-Agent. */
+  static final String CLIENT_HEADER = "calmlens-java/" + VERSION;
   /** The production API. */
   public static final String DEFAULT_BASE_URL = "https://api.calmlens.com/v1";
   /** The production CDN. */
@@ -135,7 +137,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   private static final Pattern HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
   private static final Set<String> RESTRICTED_HEADERS = Set.of("connection", "content-length", "expect", "host", "upgrade", "x-api-key");
   /** Headers the SDK sets on API requests, which {@link RequestOptions} can't set either. */
-  private static final Set<String> SDK_HEADERS = Set.of("accept", "content-type", "idempotency-key", "user-agent", "x-calmlens-upload");
+  private static final Set<String> SDK_HEADERS = Set.of("accept", "content-type", "idempotency-key", "user-agent", "x-calmlens-client", "x-calmlens-upload");
   /** The API deadline of each request attempt when {@link Builder#timeout(Duration)} is not set: 120 seconds. */
   public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(120);
   /** Automatic retries when {@link Builder#maxRetries(int)} is not set. */
@@ -1296,11 +1298,12 @@ public final class CalmLensServerClient implements AutoCloseable {
     if (closed.get()) throw CalmLensException.of(ErrorCodes.SDK_CLIENT_CLOSED, "The client is closed");
   }
 
-  /** The API key and User-Agent, and {@code accept} unless it is null, after the call's extra headers. */
+  /** The API key, User-Agent and client header, and {@code accept} unless it is null, after the call's extra headers. */
   private Map<String, String> baseHeaders(@Nullable String accept) {
     Map<String, String> headers = new LinkedHashMap<>(extraHeaders);
     headers.put("X-Api-Key", apiKey);
     headers.put("User-Agent", userAgent);
+    headers.put("X-CalmLens-Client", CLIENT_HEADER);
     if (accept != null) headers.put("Accept", accept);
     return headers;
   }
@@ -3662,6 +3665,7 @@ public final class CalmLensServerClient implements AutoCloseable {
         }
       Map<String, String> headers = new LinkedHashMap<>(c.extraHeaders);
       headers.put("User-Agent", userAgent);
+      headers.put("X-CalmLens-Client", CLIENT_HEADER);
       headers.put("Accept", "application/json");
       Reply reply = c.execute(new Call("GET", base + "/info" + viewerClaimsQuery(claims), headers, null, c.timeout, true));
       try {

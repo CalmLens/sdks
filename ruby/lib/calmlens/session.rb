@@ -12,6 +12,8 @@ module CalmLens
   class Session
     RETRYABLE_STATUSES = [429, 500, 502, 503, 504].freeze
     USER_AGENT = "calmlens-ruby/#{VERSION} (ruby/#{RUBY_VERSION})".freeze
+    # The `X-CalmLens-Client` every request sends: the SDK's name and version, as in its User-Agent.
+    CLIENT_HEADER = "calmlens-ruby/#{VERSION}".freeze
 
     # Raised through the transport so an exception from the caller's streaming block is
     # re-raised unchanged instead of being mistaken for a network failure.
@@ -203,8 +205,10 @@ module CalmLens
     end
 
     def headers_for(extra, authenticate: true)
-      headers = extra.reject { |name, _| %w[x-api-key user-agent authorization].include?(name.downcase) }
-                     .merge('User-Agent' => @user_agent)
+      headers = extra.reject do |name, _|
+        %w[x-api-key user-agent x-calmlens-client authorization].include?(name.downcase)
+      end
+      headers = headers.merge('User-Agent' => @user_agent, 'X-CalmLens-Client' => CLIENT_HEADER)
       authenticate ? headers.merge('X-Api-Key' => @api_key) : headers
     end
 

@@ -67,7 +67,8 @@ __all__ = ["CalmLensServerClient", "CDNResponse", "Transport", "TransportRequest
 @dataclass(frozen=True)
 class TransportRequest:
     """One HTTP request for a :data:`Transport` to send, exactly as given: the client has already
-    added every header (``User-Agent``, ``X-Api-Key``, ``Content-Type``, ``Idempotency-Key``). A
+    added every header (``User-Agent``, ``X-CalmLens-Client``, ``X-Api-Key``, ``Content-Type``,
+    ``Idempotency-Key``). A
     ``body`` that is a binary file is streamed and can be read only once."""
     method: str
     url: str
@@ -374,6 +375,8 @@ _RETRY_MAX_DELAY = 8.0
 #: ``Retry-After`` values above this are not waited for; the error is raised instead.
 _MAX_RETRY_AFTER_SECONDS = 60.0
 USER_AGENT = f"calmlens-python/{__version__} ({platform.python_implementation().lower()}/{platform.python_version()})"
+#: The ``X-CalmLens-Client`` header every request sends: the SDK's name and version, as in ``USER_AGENT``.
+CLIENT_HEADER = f"calmlens-python/{__version__}"
 
 #: The API base URL when neither ``base_url`` nor ``CALMLENS_BASE_URL`` gives one.
 DEFAULT_BASE_URL = "https://api.calmlens.com/v1"
@@ -1502,8 +1505,9 @@ class CalmLensServerClient:
             for existing in [key for key in headers if key.lower() == name.lower()]:
                 del headers[existing]
             headers[name] = value
-        for existing in [key for key in headers if key.lower() == "x-api-key"]:
+        for existing in [key for key in headers if key.lower() in ("x-api-key", "x-calmlens-client")]:
             del headers[existing]
+        headers["X-CalmLens-Client"] = CLIENT_HEADER
         headers["X-Api-Key"] = _header_value("X-Api-Key", self.api_key)
         return headers
 
@@ -2991,7 +2995,8 @@ class CDN:
                 except ValueError as error:
                     raise _invalid("The asset URL's viewerClaims are not JSON") from error
         request = TransportRequest("GET", _asset_url_of(path) + "/info" + _viewer_claims_query(claims),
-                                   {"User-Agent": self._c.user_agent, "Accept": "application/json"})
+                                   {"User-Agent": self._c.user_agent, "X-CalmLens-Client": CLIENT_HEADER,
+                                    "Accept": "application/json"})
         limit = self._c.max_response_bytes
         try:
             with self._c.transport(request, self._c.timeout) as response:

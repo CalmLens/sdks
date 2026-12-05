@@ -6,6 +6,7 @@ use CalmLens\CalmLensException;
 use CalmLens\Exception;
 use CalmLens\Model\Folder;
 use CalmLens\ServerClient;
+use CalmLens\Version;
 use CalmLens\Testing\MockHttpClient;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
@@ -86,6 +87,8 @@ final class ClientOptionsTest extends TestCase
         $client->folders->retrieve(['folderId' => 'folder-1']);
         self::assertStringEndsWith(' board/2.1 (https://board.example)', $this->sent[0]->getHeaderLine('User-Agent'));
         self::assertStringStartsWith('calmlens-php/', $this->sent[0]->getHeaderLine('User-Agent'));
+        // The client header names the SDK alone, without the app.
+        self::assertSame('calmlens-php/' . Version::VERSION, $this->sent[0]->getHeaderLine('X-CalmLens-Client'));
         self::assertSame('sdk/invalid-config', self::code(fn () => $this->client([], ['appInfo' => ['name' => 'two words']])));
     }
 

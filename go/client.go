@@ -616,6 +616,7 @@ func (c *ServerClient) attempt(ctx context.Context, method, endpoint string, hea
 	req.Header = headers.Clone()
 	req.Header.Set("X-Api-Key", c.options.APIKey)
 	req.Header.Set("User-Agent", c.userAgent)
+	req.Header.Set("X-CalmLens-Client", clientHeader)
 	res, err := c.http.Do(req)
 	if err != nil {
 		return transportError(err)

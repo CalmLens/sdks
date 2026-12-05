@@ -38,7 +38,7 @@ fn the_environment_supplies_the_api_key_project_and_base_url() {
 }
 
 #[tokio::test]
-async fn app_info_is_appended_to_the_user_agent() {
+async fn app_info_is_appended_to_the_user_agent_not_the_client_header() {
     let mock = MockServerClient::from_builder(ServerClient::builder("key", "project-1").app_info(
         "Gallery",
         Some("2.1.0"),
@@ -57,6 +57,11 @@ async fn app_info_is_appended_to_the_user_agent() {
             "{} Gallery/2.1.0 (https://gallery.example)",
             calmlens::user_agent()
         )
+    );
+    // The client header names the SDK alone, without the app.
+    assert_eq!(
+        mock.last_request().unwrap().headers["x-calmlens-client"],
+        format!("calmlens-rust/{}", calmlens::VERSION)
     );
     let invalid = ServerClient::builder("key", "project-1")
         .app_info("Gallery\n", None, None)

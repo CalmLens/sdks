@@ -398,6 +398,7 @@ class ClientTests(ClientTestCase):
         with self.client.cdn.serve(asset_id='a', init={'headers': {'x-api-key': 'wrong', 'range': 'bytes=0-1'}}) as response:
             self.assertEqual(self.calls[-1].get_header("X-api-key"), "key")
             self.assertEqual(self.calls[-1].get_header("Range"), "bytes=0-1")
+            self.assertEqual(self.calls[-1].get_header("X-CalmLens-Client"), f"calmlens-python/{calmlens.__version__}")
             self.assertEqual((response.content_type, response.request_id, response.ok), ("image/png", "req_cdn", True))
             self.assertEqual(response.get_asset_info(), calmlens.ServedAssetInfo(80, 60))
             self.assertEqual(list(response.iter_bytes(4)), [b"0123", b"4567", b"89"])
@@ -978,8 +979,11 @@ class ClientConstructorParityTests(unittest.TestCase):
             calls.append(request)
             return Response(ASSET)
         client = CalmLensServerClient(api_key="key", project_id="p", transport=transport,
-                                      default_headers={"X-Team": "a", "X-Api-Key": "other"})
+                                      default_headers={"X-Team": "a", "X-Api-Key": "other",
+                                                       "X-CalmLens-Client": "other/1.0"})
         client.assets.retrieve(asset_id="a")
         client.assets.retrieve(asset_id="a", options={"headers": {"X-Team": "b"}})
-        self.assertEqual([(call.get_header("X-Team"), call.get_header("X-Api-Key")) for call in calls],
-                         [("a", "key"), ("b", "key")])
+        client_header = f"calmlens-python/{calmlens.__version__}"
+        self.assertEqual([(call.get_header("X-Team"), call.get_header("X-Api-Key"),
+                           call.get_header("X-CalmLens-Client")) for call in calls],
+                         [("a", "key", client_header), ("b", "key", client_header)])

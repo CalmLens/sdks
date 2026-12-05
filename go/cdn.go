@@ -399,6 +399,7 @@ func (s *CDNService) GetAssetInfo(ctx context.Context, assetURL string, options 
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", s.c.userAgent)
+	req.Header.Set("X-CalmLens-Client", clientHeader)
 	res, err := s.c.http.Do(req)
 	if err != nil {
 		return nil, transportError(err)
@@ -510,6 +511,7 @@ func (s *CDNService) attempt(ctx context.Context, method, endpoint string, heade
 	}
 	req.Header.Set("X-Api-Key", s.c.options.APIKey)
 	req.Header.Set("User-Agent", s.c.userAgent)
+	req.Header.Set("X-CalmLens-Client", clientHeader)
 	response, err := s.c.http.Do(req)
 	if !timer.Stop() && timedOut.Load() {
 		cancel()

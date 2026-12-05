@@ -79,7 +79,7 @@ final class Session
     private static ?array $requestOptions = null;
     /** Headers the SDK sets itself, which `headers` can't replace. */
     private const PROTECTED_HEADERS = ['x-api-key', 'authorization', 'user-agent', 'idempotency-key', 'content-type', 'content-length',
-        'accept', 'host', 'x-calmlens-upload'];
+        'accept', 'host', 'x-calmlens-client', 'x-calmlens-upload'];
     private string $userAgent;
 
     public function __construct(
@@ -400,7 +400,7 @@ final class Session
     private function execute(string $method, string $url, array $headers, ?StreamInterface $body, array $settings, bool $cdn = false, bool $apiKey = true, ?float $deadline = null): ResponseInterface
     {
         foreach ($headers as $key => $_) {
-            if (in_array(strtolower((string) $key), ['x-api-key', 'user-agent', 'authorization'], true)) {
+            if (in_array(strtolower((string) $key), ['x-api-key', 'user-agent', 'x-calmlens-client', 'authorization'], true)) {
                 unset($headers[$key]);
             }
         }
@@ -408,6 +408,7 @@ final class Session
             $headers['X-Api-Key'] = $this->apiKey;
         }
         $headers['User-Agent'] = $this->userAgent;
+        $headers['X-CalmLens-Client'] = Version::CLIENT_HEADER;
         // Reads and requests carrying an Idempotency-Key are safe to repeat, unless their body is a one-shot stream.
         $retryable = (in_array($method, ['GET', 'HEAD'], true) || isset($headers['Idempotency-Key']))
             && ($body === null || $body->isSeekable());

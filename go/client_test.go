@@ -427,6 +427,9 @@ func TestRequestsIdentifyTheSDKAndHideTheKey(t *testing.T) {
 	if got := h.last().Header.Get("User-Agent"); !strings.HasPrefix(got, "calmlens-go/"+Version+" (go") {
 		t.Fatal(got)
 	}
+	if got := h.last().Header.Get("X-CalmLens-Client"); got != "calmlens-go/"+Version {
+		t.Fatal(got)
+	}
 	for _, text := range []string{fmt.Sprint(c), fmt.Sprintf("%+v", c), fmt.Sprintf("%#v", c), fmt.Sprintf("%+v", *c), fmt.Sprintf("%#v", *c), fmt.Sprint(c.options), fmt.Sprintf("%#v", c.options), fmt.Sprintf("%+v", c.options)} {
 		if strings.Contains(text, "sk_live_secret") {
 			t.Fatal("API key printed:", text)
@@ -663,7 +666,8 @@ func TestCDNURLsAndServeHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	res.Body.Close()
-	if h.last().Header.Get("X-Api-Key") != "key" || h.last().Header.Get("Range") != "bytes=0-1" {
+	if h.last().Header.Get("X-Api-Key") != "key" || h.last().Header.Get("Range") != "bytes=0-1" ||
+		h.last().Header.Get("X-CalmLens-Client") != "calmlens-go/"+Version {
 		t.Fatal(h.last().Header)
 	}
 }

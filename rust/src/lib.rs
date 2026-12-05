@@ -100,6 +100,10 @@ pub use transport::{
 /// This SDK's version, from its Cargo manifest.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// The `X-CalmLens-Client` every request sends: the SDK's name and version, as in its
+/// `User-Agent`, e.g. `calmlens-rust/0.1.0`.
+pub const CLIENT_HEADER: &str = concat!("calmlens-rust/", env!("CARGO_PKG_VERSION"));
+
 /// The `User-Agent` the SDK sends: `calmlens-rust/<version> (rustc/<compiler version>)`.
 pub fn user_agent() -> String {
     format!(

@@ -33,6 +33,12 @@ export const getUserAgent = (appInfo?: {
   return `${sdk} ${app}${appInfo.url ? ` (${appInfo.url})` : ""}`;
 };
 
+/**
+ * The `X-CalmLens-Client` the SDK sends on every request, in browsers too: its name and version,
+ * as in its `User-Agent`, e.g. `calmlens-js/0.10.0`.
+ */
+export const CLIENT_HEADER_VALUE = `calmlens-js/${SDK_VERSION}`;
+
 /** True in a web page, where API keys would be visible to every visitor. */
 export const isBrowserRuntime = (): boolean =>
   typeof (globalThis as { window?: unknown }).window !== "undefined" &&

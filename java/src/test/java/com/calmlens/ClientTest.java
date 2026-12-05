@@ -92,9 +92,14 @@ class ClientTest {
     Matcher version = Pattern.compile("<artifactId>calmlens-sdk</artifactId>\\s*<version>([^<]+)</version>").matcher(Files.readString(Path.of("pom.xml")));
     assertTrue(version.find());
     assertEquals(version.group(1), CalmLensServerClient.VERSION);
-    String[] agent = {null};
-    client(request -> { agent[0] = request.headers().get("User-Agent"); return Fixtures.json(200, ALLOWED); }).assets().retrieve("a");
+    String[] agent = {null, null};
+    client(request -> {
+      agent[0] = request.headers().get("User-Agent");
+      agent[1] = request.headers().get("X-CalmLens-Client");
+      return Fixtures.json(200, ALLOWED);
+    }).assets().retrieve("a");
     assertEquals("calmlens-java/" + CalmLensServerClient.VERSION + " (java/" + Runtime.version() + ")", agent[0]);
+    assertEquals("calmlens-java/" + version.group(1), agent[1]);
   }
 
   @Test void webhookVerificationUsesExactRawBytes() {

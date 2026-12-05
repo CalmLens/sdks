@@ -16,7 +16,7 @@ import (
 // Zero fields keep the client's settings.
 type Params struct {
 	// Headers are added to each request of the call. They can't replace the headers the SDK
-	// sets itself (X-Api-Key, User-Agent, Accept, Content-Type and Idempotency-Key).
+	// sets itself (X-Api-Key, User-Agent, X-CalmLens-Client, Accept, Content-Type and Idempotency-Key).
 	Headers http.Header
 	// ExtraQuery holds query parameters this SDK doesn't declare, such as one added to the API
 	// after it; they are added to each request's query.

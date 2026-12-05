@@ -103,7 +103,9 @@ class TransportTest < Minitest::Test
   def test_requests_identify_the_sdk_and_runtime
     with_server do |client, server|
       client.assets.retrieve('asset')
-      assert_equal "calmlens-ruby/#{CalmLens::VERSION} (ruby/#{RUBY_VERSION})", server.requests.pop[:headers]['user-agent']
+      headers = server.requests.pop[:headers]
+      assert_equal "calmlens-ruby/#{CalmLens::VERSION} (ruby/#{RUBY_VERSION})", headers['user-agent']
+      assert_equal "calmlens-ruby/#{CalmLens::VERSION}", headers['x-calmlens-client']
     end
   end
 

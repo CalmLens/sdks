@@ -26,7 +26,7 @@ const recordingFetch = (respond: (request: Request) => Response | Promise<Respon
 };
 
 describe("client identity and secrets", () => {
-  test("sends a User-Agent with the package version and runtime", async () => {
+  test("sends a User-Agent and X-CalmLens-Client with the package version", async () => {
     const { fetchImpl, requests } = recordingFetch(() =>
       Response.json({
         id: "a",
@@ -41,6 +41,7 @@ describe("client identity and secrets", () => {
     expect(requests[0]!.headers.get("user-agent")).toBe(
       `calmlens-js/${manifest.version} (bun/${Bun.version})`,
     );
+    expect(requests[0]!.headers.get("x-calmlens-client")).toBe(`calmlens-js/${manifest.version}`);
   });
 
   test("keeps the API key out of inspect and JSON output", () => {
@@ -86,6 +87,8 @@ describe("browser guard", () => {
     await client.assets.retrieve({ assetId: "a" });
     // A custom User-Agent would force a CORS preflight in browsers.
     expect(requests[0]!.headers.has("user-agent")).toBe(false);
+    // The client header still names the SDK, which the API's CORS allows.
+    expect(requests[0]!.headers.get("x-calmlens-client")).toBe(`calmlens-js/${SDK_VERSION}`);
   });
 });
 

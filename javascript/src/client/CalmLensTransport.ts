@@ -8,7 +8,7 @@ import { type CalmLensLogger, describeAttempt, type LogLevel } from "./CalmLensL
 import { withLastResponse } from "./CalmLensPagination";
 import { getClientOverheadMs, parseServerTiming } from "./CalmLensServerTiming";
 import type { AppInfo, RequestAttempt } from "./CalmLensTypes";
-import { getUserAgent, isBrowserRuntime } from "./CalmLensVersion";
+import { CLIENT_HEADER_VALUE, getUserAgent, isBrowserRuntime } from "./CalmLensVersion";
 
 /** Retry delays grow from this base, doubling per attempt, with jitter. */
 export const RETRY_BASE_DELAY_MS = 500;
@@ -300,6 +300,7 @@ export class CalmLensTransport {
     if (this.settings.apiKey) headers.set("x-api-key", this.settings.apiKey);
     // Browsers set their own User-Agent, and a custom one would need a CORS preflight.
     if (!isBrowserRuntime()) headers.set("user-agent", getUserAgent(this.settings.appInfo));
+    headers.set("x-calmlens-client", CLIENT_HEADER_VALUE);
     if (request.idempotencyKey) {
       assertValidIdempotencyKey(request.idempotencyKey);
       headers.set("idempotency-key", request.idempotencyKey);

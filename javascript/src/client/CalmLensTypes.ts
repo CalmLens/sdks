@@ -376,7 +376,7 @@ export interface RequestOptions {
    * CalmLens runs it once and replays its response. Uploads generate one when you pass none.
    */
   idempotencyKey?: string;
-  /** Extra headers. The SDK's own (`X-Api-Key`, `User-Agent`, `Idempotency-Key`) win. */
+  /** Extra headers. The SDK's own (`X-Api-Key`, `User-Agent`, `X-CalmLens-Client`, `Idempotency-Key`) win. */
   headers?: Record<string, string>;
   /**
    * Query parameters to add, sent as they are without the SDK's option check, for API fields

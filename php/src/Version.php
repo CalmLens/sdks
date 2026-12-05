@@ -8,6 +8,9 @@ final class Version
 {
     public const VERSION = '0.44.0';
 
+    /** The `X-CalmLens-Client` every request sends: the SDK's name and version, as in its `User-Agent`. */
+    public const CLIENT_HEADER = 'calmlens-php/' . self::VERSION;
+
     /** The `User-Agent` the SDK sends, e.g. `calmlens-php/0.1.0 (php/8.4.1)`. */
     public static function userAgent(): string
     {
