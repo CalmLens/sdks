@@ -4949,7 +4949,7 @@ string_enum! {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EventResource {
@@ -4958,27 +4958,8 @@ pub struct EventResource {
     pub kind: EventResourceKind,
     /// The resource's ID: an asset ID, a membership ID or an API key ID.
     pub id: String,
-    /// For an asset: the asset's `externalId` when the event was recorded, if any.
-    #[serde(default)]
-    pub external_id: Option<String>,
     /// Increases with each event about the resource.
     pub sequence: u64,
-}
-impl serde::Serialize for EventResource {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeStruct;
-        let include_external_id =
-            self.kind == EventResourceKind::Asset || self.external_id.is_some();
-        let len = if include_external_id { 4 } else { 3 };
-        let mut state = serializer.serialize_struct("EventResource", len)?;
-        state.serialize_field("kind", &self.kind)?;
-        state.serialize_field("id", &self.id)?;
-        if include_external_id {
-            state.serialize_field("externalId", &self.external_id)?;
-        }
-        state.serialize_field("sequence", &self.sequence)?;
-        state.end()
-    }
 }
 impl EventResource {
     /// A resource of `kind` with `id` and `sequence`.
@@ -4986,7 +4967,6 @@ impl EventResource {
         Self {
             kind: kind.into(),
             id: id.into(),
-            external_id: None,
             sequence,
         }
     }
