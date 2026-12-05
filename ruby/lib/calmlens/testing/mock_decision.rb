@@ -74,8 +74,14 @@ module CalmLens
 
       checked = qualifiers.to_h do |qualifier, qualifier_score|
         qualifier = qualifier.to_s
-        known = MockClassification::QUALIFIERS[category].include?(qualifier)
-        raise Internal.invalid("#{qualifier} is not a qualifier of #{category}") unless known
+        allowed = MockClassification::QUALIFIERS[category]
+        unless allowed.include?(qualifier)
+          # The same details as a test input's unknown qualifier.
+          raise InvalidArgumentError.new(SdkErrorCodes::INVALID_ARGUMENT,
+                                         "Unknown #{category} qualifier #{qualifier.inspect}: choose from #{allowed.join(', ')}",
+                                         details: { 'category' => category, 'qualifier' => qualifier,
+                                                    'reason' => 'unknown-qualifier', 'allowed' => allowed.dup })
+        end
         raise Internal.invalid("#{qualifier}'s score must be from 0 to 1") unless score?(qualifier_score)
 
         [qualifier, qualifier_score]

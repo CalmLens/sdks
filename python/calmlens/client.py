@@ -158,7 +158,7 @@ class RequestAttempt:
     #: ``sdk/transport-error``, or ``None`` when it succeeded.
     error_code: str | None = None
     #: How long CalmLens spent on the attempt, from the response's ``Server-Timing`` header, or
-    #: ``None`` when no response arrived, the header was missing or unreadable, or the client is a mock.
+    #: ``None`` when no response arrived or the header was missing or unreadable.
     server_timing: ServerTiming | None = None
     #: Milliseconds of the attempt spent outside CalmLens (network, TLS, sending the body, this
     #: machine): ``duration_ms`` less ``server_timing.total_ms``, never negative; ``None`` without
@@ -176,6 +176,18 @@ _LAST_RESPONSE: contextvars.ContextVar[CalmLensResponse | None] = contextvars.Co
 _CANCELLED: contextvars.ContextVar[threading.Event | None] = contextvars.ContextVar(
     "calmlens_cancelled", default=None)
 _REQUEST_OPTION_KEYS = frozenset(RequestOptions.__annotations__)
+
+_Sent = TypeVar("_Sent")
+
+
+def _as_operation(operation: str, send: Callable[[], _Sent]) -> _Sent:
+    """Send a request of the current call as ``operation``, such as the parts of an upload as
+    ``assets.uploadPart``, so the attempt hook, logs and mock name it as they name that method."""
+    token = _CALL.set((operation, _CALL.get()[1]))
+    try:
+        return send()
+    finally:
+        _CALL.reset(token)
 
 
 def _timing_summary(timing: ServerTiming | None, overhead: float | None) -> str:
@@ -2365,7 +2377,8 @@ class Assets:
         while number <= count:
             final = number == count
             try:
-                asset = self._send_part(asset_id, number, final, piece(number), None, f"{key}:part-{number}")
+                asset = _as_operation("assets.uploadPart", lambda: self._send_part(
+                    asset_id, number, final, piece(number), None, f"{key}:part-{number}"))
             except CalmLensAPIError as error:
                 expected = error.details.get("expectedPartNumber")
                 if (error.code == error_codes.UPLOAD_PART_INVALID_NUMBER and type(expected) is int
@@ -2375,7 +2388,7 @@ class Assets:
                     continue
                 if final and error.code == error_codes.UPLOAD_NOT_OPEN:
                     # The final part completed the upload, but its response was lost.
-                    return self.retrieve(asset_id=asset_id)
+                    return _as_operation("assets.retrieve", lambda: self.retrieve(asset_id=asset_id))
                 raise
             number += 1
         return asset

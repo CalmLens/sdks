@@ -28,6 +28,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -1051,7 +1052,20 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     return new Transport.Response(response.status(), response.headers(), body);
   }
 
+  /**
+   * The in-memory API's answer to an API request (not a CDN one) with {@code Server-Timing}, as the
+   * API's carry, its total the time the mock took, so request listeners and exceptions get the
+   * server timing and client overhead live requests do.
+   */
+  private Transport.Response timed(Request captured, Transport.Response response, long started) {
+    if (api.isCdn(captured.url())) return response;
+    Map<String, List<String>> headers = new LinkedHashMap<>(response.headers());
+    headers.put("Server-Timing", List.of(String.format(Locale.ROOT, "total;dur=%.3f", (System.nanoTime() - started) / 1e6)));
+    return new Transport.Response(response.status(), headers, response.body());
+  }
+
   private Transport.Response answer(Request captured) throws IOException, InterruptedException {
+    long started = System.nanoTime();
     Queued next;
     synchronized (this) {
       Set<String> operations = api.operations(captured);
@@ -1062,13 +1076,13 @@ public final class MockCalmLensServerClient implements AutoCloseable {
         if (pending.failure.equals("transport-error")) throw new java.net.ConnectException("Simulated network failure");
         if (pending.failure.equals("timeout")) throw new HttpTimeoutException("The operation timed out");
         Transport.Response failure = MockApi.error(MockApi.Failure.of(pending.failure, pending.details));
-        if (pending.retryAfter == null) return failure;
+        if (pending.retryAfter == null) return timed(captured, failure, started);
         Map<String, List<String>> headers = new LinkedHashMap<>(failure.headers());
         headers.put("Retry-After", List.of(pending.retryAfter.toString()));
-        return new Transport.Response(failure.status(), headers, failure.body().readAllBytes());
+        return timed(captured, new Transport.Response(failure.status(), headers, failure.body().readAllBytes()), started);
       }
       if (!responses.isEmpty() && responses.peek().matches(captured.method(), captured.path())) next = responses.remove();
-      else return api.answer(captured);
+      else return timed(captured, api.answer(captured), started);
     }
     if (next.failure() != null) {
       if (next.failure() instanceof IOException e) throw e;

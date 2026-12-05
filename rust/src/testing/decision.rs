@@ -224,9 +224,17 @@ impl MockDecision {
         let mut checked: Vec<(&'static str, f64)> = Vec::with_capacity(qualifiers.len());
         for &(qualifier, qualifier_score) in qualifiers {
             let Some(&qualifier) = known.iter().find(|known| **known == qualifier) else {
+                // The same details as a test input's unknown qualifier.
+                let mut details = serde_json::Map::new();
+                details.insert("category".into(), category.into());
+                details.insert("qualifier".into(), qualifier.into());
+                details.insert("reason".into(), "unknown-qualifier".into());
+                details.insert("allowed".into(), known.to_vec().into());
                 return Err(invalid_argument(format!(
-                    "{qualifier} is not a qualifier of {category}"
-                )));
+                    "Unknown {category} qualifier \"{qualifier}\"; choose from {}",
+                    known.join(", ")
+                ))
+                .with_details(details));
             };
             if !is_score(qualifier_score) {
                 return Err(invalid_argument(format!(

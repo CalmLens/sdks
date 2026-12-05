@@ -70,8 +70,10 @@ final class MockDecision
             throw self::invalid("$category's score must be from 0 to 1");
         }
         foreach ($qualifiers as $qualifier => $qualifierScore) {
-            if (!in_array($qualifier, Classification::QUALIFIERS[$category], true)) {
-                throw self::invalid("$qualifier is not a qualifier of $category");
+            if (!in_array($qualifier, $allowed = Classification::QUALIFIERS[$category], true)) {
+                // The same details as a test input's unknown qualifier.
+                throw self::invalid("Unknown $category qualifier \"$qualifier\": choose from " . implode(', ', $allowed),
+                    ['category' => $category, 'qualifier' => $qualifier, 'reason' => 'unknown-qualifier', 'allowed' => $allowed]);
             }
             if (!self::isScore($qualifierScore)) {
                 throw self::invalid("$qualifier's score must be from 0 to 1");
@@ -301,8 +303,9 @@ final class MockDecision
         };
     }
 
-    private static function invalid(string $message): InvalidArgumentException
+    /** @param array<string, mixed> $details */
+    private static function invalid(string $message, array $details = []): InvalidArgumentException
     {
-        return new InvalidArgumentException(SdkErrorCodes::INVALID_ARGUMENT, $message);
+        return new InvalidArgumentException(SdkErrorCodes::INVALID_ARGUMENT, $message, details: $details);
     }
 }

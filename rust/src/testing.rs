@@ -258,7 +258,12 @@ impl MockTransport {
         let url = &attempt.url;
         let mut state = self.state();
         let number = state.requests.len() + 1;
-        let reply = match state.replies.pop_front() {
+        let scripted = state.replies.pop_front();
+        // The in-memory API's answers to API requests carry `Server-Timing`, as the API's do.
+        let timed = scripted.is_none()
+            && state.backend.is_some()
+            && memory::under(url, &state.base_urls[1]).is_none();
+        let reply = match scripted {
             Some(reply) => Some(reply),
             None => state.backend.as_mut().map(|backend| {
                 let Some(queued) =
@@ -329,6 +334,14 @@ impl MockTransport {
                         "x-request-id",
                         HeaderValue::from_str(&request_id).expect("valid header value"),
                     );
+                }
+                if timed {
+                    // Its total is the time the in-memory API took on the virtual clock, which
+                    // stands still while it answers, so attempts and errors get server timing
+                    // and client overhead as live ones do.
+                    response
+                        .headers
+                        .insert("server-timing", HeaderValue::from_static("total;dur=0"));
                 }
                 Ok(Exchange {
                     status: response.status,

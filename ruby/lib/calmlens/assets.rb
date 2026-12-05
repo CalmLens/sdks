@@ -556,15 +556,17 @@ module CalmLens
       while number <= count
         final = number == count
         begin
-          asset = send_part(id, number, final, piece.call(number), nil,
-                            request_options.merge(idempotency_key: "#{key}:part-#{number}"))
+          part_options = request_options.merge(idempotency_key: "#{key}:part-#{number}")
+          asset = as_operation('assets.uploadPart') { send_part(id, number, final, piece.call(number), nil, part_options) }
         rescue Error => e
           expected = e.details.is_a?(Hash) ? e.details['expectedPartNumber'] : nil
           if e.code == ErrorCodes::UPLOAD_PART_INVALID_NUMBER && expected.is_a?(Integer) && expected > number && expected <= count
             number = expected
             next
           end
-          return get_asset(id, request_options.except(:idempotency_key)) if final && e.code == ErrorCodes::UPLOAD_NOT_OPEN
+          if final && e.code == ErrorCodes::UPLOAD_NOT_OPEN
+            return as_operation('assets.retrieve') { get_asset(id, request_options.except(:idempotency_key)) }
+          end
 
           raise
         end

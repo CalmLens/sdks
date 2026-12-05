@@ -421,6 +421,21 @@ func TestMockServesOnlyAbsoluteURLsWithAContentType(t *testing.T) {
 	}
 }
 
+// harassment.insult is a test input signal; the qualifier it declares is harassment-abuse.
+func TestDecisionRefusesAnUnknownQualifierWithTheTestInputDetails(t *testing.T) {
+	err := NewDecision(OutcomeBlocked).Flag("harassment", 0.93, map[string]float64{"harassment-insult": 0.91}).Err()
+	var sdkError *calmlens.Error
+	if !errors.As(err, &sdkError) || sdkError.Code != calmlens.CodeSDKInvalidArgument {
+		t.Fatalf("got %v, want sdk/invalid-argument", err)
+	}
+	details := sdkError.Details
+	allowed, _ := details["allowed"].([]string)
+	if details["category"] != "harassment" || details["qualifier"] != "harassment-insult" || details["reason"] != "unknown-qualifier" ||
+		!slices.Contains(allowed, "harassment-abuse") {
+		t.Fatalf("details %v", details)
+	}
+}
+
 func TestMockReturnsAnInvalidModerateDecisionFromTheRequest(t *testing.T) {
 	c, _ := NewServerClient(Options{Moderate: func(ModerationInput) *Decision {
 		return NewDecision(OutcomeBlocked).Flag("violence", 2, nil)
@@ -1413,7 +1428,7 @@ func TestMockSetPerceptualHashMakesANearMatchOfAListedImage(t *testing.T) {
 	}
 }
 
-func TestMockAttemptsAndErrorsHaveNoServerTiming(t *testing.T) {
+func TestMockAttemptsAndErrorsHaveServerTimingAsLiveOnes(t *testing.T) {
 	var attempts []calmlens.Attempt
 	c, err := NewServerClient(Options{OnAttempt: func(a calmlens.Attempt) { attempts = append(attempts, a) }})
 	if err != nil {
@@ -1425,16 +1440,28 @@ func TestMockAttemptsAndErrorsHaveNoServerTiming(t *testing.T) {
 	}
 	_, err = c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: "asset_missing"})
 	var apiErr *calmlens.Error
-	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusNotFound || apiErr.ServerTiming != nil || apiErr.ClientOverhead != nil {
+	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusNotFound || apiErr.ServerTiming == nil || apiErr.ClientOverhead == nil {
 		t.Fatalf("%#v", err)
 	}
-	if len(attempts) != 2 || attempts[0].Status != http.StatusOK {
+	if err = c.FailNextRequest(RequestFailure{Code: FailureTransportError}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Folders.List(ctx, calmlens.ListFoldersOptions{}); calmlens.CodeOf(err) != calmlens.CodeSDKTransportError {
+		t.Fatalf("%v", err)
+	}
+	if len(attempts) != 3 || attempts[0].Status != http.StatusOK {
 		t.Fatalf("%+v", attempts)
 	}
-	for _, attempt := range attempts {
-		if attempt.ServerTiming != nil || attempt.ClientOverhead != nil {
+	for _, attempt := range attempts[:2] {
+		timing := attempt.ServerTiming
+		if timing == nil || attempt.ClientOverhead == nil || timing.Cold || len(timing.Phases) != 0 || timing.Total < 0 ||
+			timing.Total > attempt.Duration || *attempt.ClientOverhead != attempt.Duration-timing.Total {
 			t.Fatalf("%+v", attempt)
 		}
+	}
+	// A simulated network failure gets no response, so no timing, as live.
+	if attempts[2].ServerTiming != nil || attempts[2].ClientOverhead != nil {
+		t.Fatalf("%+v", attempts[2])
 	}
 }
 

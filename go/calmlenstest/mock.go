@@ -1320,8 +1320,14 @@ func (m *MockServerClient) roundTrip(req *http.Request, raw []byte) (*http.Respo
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	sent := len(m.requests)
+	started := time.Now()
 	res, err := m.answer(req, raw)
 	m.lastStatus = 0
+	if res != nil && !strings.HasPrefix(req.URL.String(), m.options.CDNBaseURL+"/") {
+		// Like the API's responses, with the time the in-memory API took as its total, so
+		// attempts and errors get ServerTiming and ClientOverhead as live ones do.
+		res.Header.Set("Server-Timing", fmt.Sprintf("total;dur=%.3f", float64(time.Since(started).Microseconds())/1000))
+	}
 	if res != nil {
 		m.lastStatus = res.StatusCode
 		if len(m.requests) > sent {

@@ -102,6 +102,12 @@ func withCall(ctx context.Context, operation string, params Params) (context.Con
 	return context.WithValue(ctx, operationKey{}, operation), nil
 }
 
+// asOperation sends a call's requests as another method's, such as an upload's later parts as
+// assets.uploadPart, so OnAttempt, logs and the mock name them as they name that method.
+func asOperation(ctx context.Context, operation string) context.Context {
+	return context.WithValue(ctx, operationKey{}, operation)
+}
+
 // operationOf is the name of the method a request belongs to.
 func operationOf(ctx context.Context) string {
 	operation, _ := ctx.Value(operationKey{}).(string)

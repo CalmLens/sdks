@@ -146,33 +146,71 @@ async fn timeouts_and_responses_without_the_header_have_no_server_timing() {
     assert_eq!((event.server_timing, event.client_overhead), (None, None));
 }
 
-/// The mock never reports a server timing, even for a response that sets the header.
+/// The in-memory mock's API answers carry server timing as live ones do, and a response a test
+/// scripts is read as it would be from the network.
 #[tokio::test]
-async fn mock_attempts_and_errors_have_no_server_timing() {
+async fn mock_attempts_and_errors_carry_server_timing_as_live_ones_do() {
     let events: Arc<Mutex<Vec<AttemptEvent>>> = Arc::default();
     let seen = events.clone();
-    let mock = MockServerClient::from_builder(
-        ServerClient::builder("key", "project-1")
+    let mock = MockServerClient::in_memory(
+        calmlens::testing::MockOptions::new()
             .on_attempt(move |event| seen.lock().unwrap().push(event.clone())),
     )
     .unwrap();
-    mock.enqueue_response(
-        calmlens::testing::MockResponse::json(
-            404,
-            serde_json::json!({"code": "folder/not-found", "message": "No folder"}),
-        )
-        .header("server-timing", "total;dur=12"),
-    );
     let error = mock
         .folders()
         .retrieve(calmlens::models::FolderId::new("fldr_1"))
         .await
         .unwrap_err();
     assert_eq!(error.status(), Some(http::StatusCode::NOT_FOUND));
+    // No time passes on the mock's virtual clock while it answers.
+    let zero = |timing: Option<&ServerTiming>| {
+        timing.map(|timing| (timing.total, timing.phases.is_empty(), timing.cold))
+    };
     assert_eq!(
-        (error.server_timing(), error.client_overhead()),
+        (zero(error.server_timing()), error.client_overhead()),
+        (Some((Duration::ZERO, true, false)), Some(Duration::ZERO))
+    );
+    mock.fail_next_request(
+        calmlens::testing::MockFailure::TransportError,
+        calmlens::testing::MockFailureOptions::new(),
+    )
+    .unwrap();
+    let failed = mock
+        .folders()
+        .retrieve(calmlens::models::FolderId::new("fldr_1"))
+        .await
+        .unwrap_err();
+    assert_eq!(failed.code(), &ErrorCode::TransportError);
+    let events = events.lock().unwrap().clone();
+    assert_eq!(
+        (
+            zero(events[0].server_timing.as_ref()),
+            events[0].client_overhead
+        ),
+        (Some((Duration::ZERO, true, false)), Some(Duration::ZERO))
+    );
+    // A simulated network failure gets no response, so no timing, as live.
+    assert_eq!(
+        (events[1].server_timing.as_ref(), events[1].client_overhead),
         (None, None)
     );
-    let event = events.lock().unwrap()[0].clone();
-    assert_eq!((event.server_timing, event.client_overhead), (None, None));
+
+    let scripted = MockServerClient::new().unwrap();
+    scripted.enqueue_response(
+        calmlens::testing::MockResponse::json(
+            404,
+            serde_json::json!({"code": "folder/not-found", "message": "No folder"}),
+        )
+        .header("server-timing", "total;dur=12"),
+    );
+    let error = scripted
+        .folders()
+        .retrieve(calmlens::models::FolderId::new("fldr_1"))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.server_timing().map(|timing| timing.total),
+        Some(Duration::from_millis(12))
+    );
 }

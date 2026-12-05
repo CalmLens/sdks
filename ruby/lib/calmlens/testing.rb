@@ -499,8 +499,10 @@ module CalmLens
       path, query = Internal.split_url(request.url).last.split('?', 2)
       base = request.url.start_with?("#{cdn_base_url}/") ? URI(cdn_base_url).path : URI(base_url).path
       call = Thread.current[@call_key]
-      # The later parts of a content upload sent in parts count as assets.uploadPart.
-      call = { operation: 'assets.uploadPart' } if request.method == 'POST' && path.delete_prefix(base).match?(%r{\A/assets/[^/]+/part\z})
+      # Requests a call sends as another method, an upload's later parts (assets.uploadPart) and
+      # its read-back (assets.retrieve), count as that method, as on_request names them.
+      inner = Thread.current[:calmlens_operation]
+      call = { operation: inner } if call && %w[assets.uploadPart assets.retrieve].include?(inner)
       @mock_lock.synchronize do
         record = Request.new(method: request.method, url: request.url, path: decode_path(path.delete_prefix(base)),
                              query: URI.decode_www_form(query.to_s).to_h, headers: request.headers.dup, body: body)
@@ -512,12 +514,24 @@ module CalmLens
     end
 
     def answer(request, body, failure)
-      return fail_request(failure) if failure
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      api = !request.url.start_with?("#{cdn_base_url}/")
+      return timed(fail_request(failure), started) if failure
 
       queued = @queue.shift
       raise queued if queued.is_a?(Exception)
+      return queued if queued
 
-      queued || @fake.handle(request.method, request.url, request.headers, body)
+      response = @fake.handle(request.method, request.url, request.headers, body)
+      api ? timed(response, started) : response
+    end
+
+    # The in-memory API's response with `Server-Timing`, as the API's carry, its total the time the
+    # mock took, so `on_request` and errors get `server_timing` and `client_overhead_ms` as live.
+    def timed(response, started)
+      total = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round(3)
+      Response.new(status: response.status, headers: response.headers.merge('server-timing' => "total;dur=#{total}"),
+                   body: response.body)
     end
 
     # Each segment of a request path, percent-decoded.

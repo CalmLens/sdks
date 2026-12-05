@@ -1924,6 +1924,8 @@ public final class CalmLensServerClient implements AutoCloseable {
       asset = decode(upload(project("assets"), query, form.body(), form.contentType(), "part", base, false), Asset.class);
     }
     String path = "/assets/" + id(asset.getId()) + "/part";
+    // Later parts are uploadPart's requests, as request listeners, logs and the mock name them.
+    CalmLensServerClient parts = with(null, "assets.uploadPart", false);
     // Part 1 is stored by now: carry on after the last part the API has.
     int received = asset.getUpload().getPartsReceived().orElse(0);
     for (long number = received >= 2 && received < count ? received + 1 : 2; number <= count; ) {
@@ -1935,7 +1937,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       partQuery.addProperty("isFinal", last);
       partQuery.addProperty("sizeInBytes", part.length());
       try {
-        asset = decode(upload(path, partQuery, part, null, "part", base + ":part-" + number, false), Asset.class);
+        asset = decode(parts.upload(path, partQuery, part, null, "part", base + ":part-" + number, false), Asset.class);
       } catch (CalmLensException error) {
         if (error.isLocal()) throw error;
         Object expected = error.getDetails().get("expectedPartNumber");

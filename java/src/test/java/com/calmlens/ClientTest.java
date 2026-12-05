@@ -318,16 +318,26 @@ class ClientTest {
     assertTrue(error.getClientOverhead().isEmpty());
   }
 
-  @Test void theMocksAttemptsHaveNoServerTiming() {
+  @Test void theMocksAttemptsAndErrorsHaveServerTimingAsLiveOnesDo() {
     List<RequestEvent> events = Collections.synchronizedList(new ArrayList<>());
     MockCalmLensServerClient mock = new MockCalmLensServerClient(CalmLensServerClient.builder().apiKey("key").projectId("project-1").requestListener(events::add));
     String id = mock.client().assets().create("photo.png", new byte[] {1}, "image/png").getId();
-    assertThrows(NotFoundException.class, () -> mock.client().assets().retrieve(id + "-missing"));
+    CalmLensException error = assertThrows(NotFoundException.class, () -> mock.client().assets().retrieve(id + "-missing"));
+    mock.failNextRequest("transport-error");
+    assertThrows(com.calmlens.exception.ConnectionException.class, () -> mock.client().assets().retrieve(id));
     assertEquals(List.of("assets.create", "assets.retrieve"), events.stream().map(event -> event.getOperation().orElseThrow()).distinct().toList());
-    events.forEach(event -> {
-      assertTrue(event.getServerTiming().isEmpty(), event.toString());
-      assertTrue(event.getClientOverhead().isEmpty(), event.toString());
-    });
+    for (RequestEvent event : events.subList(0, events.size() - 1)) {
+      ServerTiming timing = event.getServerTiming().orElseThrow();
+      assertEquals(List.of(Map.of(), false), List.of(timing.getPhases(), timing.isCold()), event.toString());
+      assertTrue(timing.getTotal().compareTo(event.getDuration()) <= 0, event.toString());
+      assertEquals(event.getDuration().minus(timing.getTotal()), event.getClientOverhead().orElseThrow(), event.toString());
+    }
+    assertTrue(error.getServerTiming().isPresent());
+    assertTrue(error.getClientOverhead().isPresent());
+    // A simulated network failure gets no response, so no timing, as live.
+    RequestEvent failed = events.get(events.size() - 1);
+    assertTrue(failed.getServerTiming().isEmpty(), failed.toString());
+    assertTrue(failed.getClientOverhead().isEmpty(), failed.toString());
   }
 
   @Test void uploadAttemptsAreReportedUnderTheMethodCalled() {

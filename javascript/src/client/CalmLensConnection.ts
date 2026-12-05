@@ -943,8 +943,9 @@ export class CalmLensConnection {
         if (tracked) this.interruptedUploads.delete(key);
         return first;
       }
-      // The call's extraBody went with the first part's fields; later parts' bodies are their bytes.
-      const laterParts = this.withCall({ extraBody: undefined });
+      // Later parts are uploadPart's requests, as the attempt hook, logs and mock name them. The
+      // call's extraBody went with the first part's fields; later parts' bodies are their bytes.
+      const laterParts = this.withCall({ operation: "assets.uploadPart", extraBody: undefined });
       let result: unknown = first;
       // Part 1 is always stored by now: carry on after the last part the API has.
       const received = uploaded.upload.partsReceived;

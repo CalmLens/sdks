@@ -5,6 +5,7 @@ import { basename, resolve } from "node:path";
 import { PUBLIC_ERROR_CODES } from "../src/contract/PublicErrorCodes.js";
 import { MIN_MULTIPART_UPLOAD_PART_BYTES } from "../src/contract/SharedConstants.js";
 import { CalmLensError, CalmLensServerClient } from "../src/server";
+import { getImageTestCategories, testInputForSignal } from "../src/test-inputs";
 import {
   createMockApiKey,
   InMemoryMockDatabaseStorage,
@@ -1462,5 +1463,41 @@ describe("MockCalmLensServerClient review requests and deadlines", () => {
     expect(error).toMatchObject({ code: "sdk/timeout", details: { assetId: asset.id } });
     // Checks at 0, 500 and 1250 ms; the next would start at 2375 ms, after the deadline.
     expect(client.callsTo("assets.waitForDecision")).toHaveLength(3);
+  });
+});
+
+describe("mockDecision qualifiers", () => {
+  it("accepts the qualifiers every test input signal declares, so a mock can stand for it", () => {
+    const signals = [...getImageTestCategories(), "violence.graphic"] as const;
+    const declared = signals.flatMap((signal) =>
+      (["text", "image"] as const).flatMap((kind) => testInputForSignal(signal, kind).instances),
+    );
+    expect(declared.some(({ qualifiers }) => qualifiers?.includes("harassment-abuse"))).toBe(true);
+    for (const { category, qualifiers = [] } of declared) {
+      expect(() =>
+        mockDecision("blocked").flag(
+          category,
+          0.9,
+          Object.fromEntries(qualifiers.map((qualifier) => [qualifier, 0.9])),
+        ),
+      ).not.toThrow();
+    }
+  });
+
+  it("refuses a qualifier its category doesn't have with the same details as a test input", () => {
+    // `harassment.insult` is a test input signal; the qualifier it declares is harassment-abuse.
+    expect(() =>
+      mockDecision("blocked").flag("harassment", 0.93, { "harassment-insult": 0.91 }),
+    ).toThrow(
+      expect.objectContaining({
+        code: "sdk/invalid-argument",
+        details: {
+          category: "harassment",
+          qualifier: "harassment-insult",
+          reason: "unknown-qualifier",
+          allowed: expect.arrayContaining(["harassment-abuse", "harassment-threat"]),
+        },
+      }),
+    );
   });
 });

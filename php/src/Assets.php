@@ -611,6 +611,8 @@ final class Assets extends Resource
         $path = '/assets/' . Values::segment($asset['id']) . '/part';
         // Part 1 is stored by now: carry on after the last part the API has.
         $received = $asset['upload']['partsReceived'] ?? null;
+        // Later parts are uploadPart's requests, as onAttempt, logs and the mock name them.
+        $this->session->operation = 'assets.uploadPart';
         for ($number = is_int($received) && $received >= 2 && $received < $count ? $received + 1 : 2; $number <= $count;) {
             $final = $number === $count;
             $part = $piece($number);

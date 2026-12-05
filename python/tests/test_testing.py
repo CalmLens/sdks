@@ -46,6 +46,16 @@ class MockTests(unittest.TestCase):
         self.assertEqual({name: value["someScore"] for name, value in qualifiers.items()},
                          {"violence-threat": 1.0, "violence-attack": 1.0})
 
+    def test_a_flag_refuses_a_qualifier_of_another_name_with_the_same_details_as_a_test_input(self):
+        # ``harassment.insult`` is a test input signal; the qualifier it declares is harassment-abuse.
+        with self.assertRaises(CalmLensError) as raised:
+            mock_decision("blocked").flag("harassment", 0.93, {"harassment-insult": 0.91})
+        error = raised.exception
+        self.assertEqual(error.code, "sdk/invalid-argument")
+        self.assertEqual({key: error.details[key] for key in ("category", "qualifier", "reason")},
+                         {"category": "harassment", "qualifier": "harassment-insult", "reason": "unknown-qualifier"})
+        self.assertIn("harassment-abuse", error.details["allowed"])
+
     def test_a_flag_refuses_qualifiers_that_are_neither_scores_by_name_nor_a_list_of_names(self):
         for qualifiers in ("violence-threat", 1, {"violence-threat"}, ["violence-threat", 2], ["sexual-nudity"]):
             with self.subTest(qualifiers=qualifiers), self.assertRaises(CalmLensError) as raised:

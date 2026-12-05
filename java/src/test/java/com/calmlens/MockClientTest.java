@@ -53,6 +53,17 @@ class MockClientTest {
     return event;
   }
 
+  /** {@code harassment.insult} is a test input signal; the qualifier it declares is harassment-abuse. */
+  @Test void aFlagRefusesAnUnknownQualifierWithTheTestInputDetails() {
+    CalmLensException error = assertThrows(CalmLensException.class,
+        () -> MockDecision.of("blocked").flag("harassment", 0.93, Map.of("harassment-insult", 0.91)));
+    assertEquals("sdk/invalid-argument", error.getCode());
+    Map<String, Object> details = error.getDetails();
+    assertEquals(List.of("harassment", "harassment-insult", "unknown-qualifier"),
+        List.of(details.get("category"), details.get("qualifier"), details.get("reason")));
+    assertTrue(((List<?>) details.get("allowed")).contains("harassment-abuse"), details.toString());
+  }
+
   @Test void nativeBinaryContentArrivesUnchanged() {
     byte[] data = new byte[256];
     for (int i = 0; i < data.length; i++) data[i] = (byte) i;

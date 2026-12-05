@@ -85,11 +85,23 @@ class ServerTimingTest < Minitest::Test
     assert_equal [nil, nil], events.first.values_at(:server_timing, :client_overhead_ms)
   end
 
-  def test_the_mock_reports_no_server_timing
+  def test_the_mock_reports_server_timing_as_live_requests_do
     events = []
     mock = CalmLens::MockServerClient.new(on_request: ->(event) { events << event })
     error = assert_raises(CalmLens::NotFoundError) { mock.assets.retrieve('missing') }
-    assert_equal [nil, nil], events.first.values_at(:server_timing, :client_overhead_ms)
-    assert_equal [nil, nil], [error.server_timing, error.client_overhead_ms]
+    mock.fail_next_request('transport-error')
+    assert_raises(CalmLens::ConnectionError) { mock.assets.list }
+    [events.first, { server_timing: error.server_timing, client_overhead_ms: error.client_overhead_ms }].each do |timed|
+      timing = timed[:server_timing]
+      refute_nil timing
+      assert_equal [{}, false], [timing.phases, timing.cold]
+      assert_operator timing.total_ms, :>=, 0
+      refute_nil timed[:client_overhead_ms]
+    end
+    first = events.first
+    assert_operator first[:server_timing].total_ms, :<=, first[:duration_ms]
+    assert_in_delta first[:duration_ms] - first[:server_timing].total_ms, first[:client_overhead_ms], 0.001
+    # A simulated network failure gets no response, so no timing, as live.
+    assert_equal [nil, nil], events.last.values_at(:server_timing, :client_overhead_ms)
   end
 end

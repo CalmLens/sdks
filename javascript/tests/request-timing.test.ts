@@ -151,7 +151,7 @@ describe("request timing on attempts and errors", () => {
     expect(attempts.map(({ serverTiming }) => serverTiming)).toEqual([TIMING]);
   });
 
-  test("the mock's attempts and errors have null timing", async () => {
+  test("the mock's API answers carry server timing like live ones, and its network failures none", async () => {
     const attempts: RequestAttempt[] = [];
     const mock = new MockCalmLensServerClient({
       apiKey: createMockApiKey(),
@@ -162,17 +162,23 @@ describe("request timing on attempts and errors", () => {
       .retrieve({ folderId: "fldr_missing" })
       .catch((caught) => caught);
     expect(error.code).toBe("folder/not-found");
-    expect(attempts.length).toBeGreaterThanOrEqual(2);
+    mock.failNextRequest("transport-error");
+    const failed = await mock.assets.list().catch((caught) => caught);
+    expect(failed.code).toBe("sdk/transport-error");
+    // Without useTimers no time passes in the mock, so the server's total is 0 ms.
+    const timed = { serverTiming: { totalMs: 0, phases: {}, cold: false }, clientOverheadMs: 0 };
     expect(
-      [...attempts, error].map(({ serverTiming, clientOverheadMs }) => ({
+      [...attempts, error, failed].map(({ operation, serverTiming, clientOverheadMs }) => ({
+        operation,
         serverTiming,
         clientOverheadMs,
       })),
-    ).toEqual(
-      Array.from({ length: attempts.length + 1 }, () => ({
-        serverTiming: null,
-        clientOverheadMs: null,
-      })),
-    );
+    ).toEqual([
+      { operation: "text.classify", ...timed },
+      { operation: "folders.retrieve", ...timed },
+      { operation: "assets.list", serverTiming: null, clientOverheadMs: null },
+      { operation: undefined, ...timed },
+      { operation: undefined, serverTiming: null, clientOverheadMs: null },
+    ]);
   });
 });

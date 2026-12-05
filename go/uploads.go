@@ -628,7 +628,7 @@ func (s *AssetsService) submitInParts(ctx context.Context, params url.Values, fi
 		final := n == count
 		piece := src.part(n, partSize)
 		size := piece.Size()
-		next, err := s.uploadPart(ctx, UploadAssetPartOptions{AssetID: asset.ID, Part: Content{Data: piece, SizeInBytes: &size, PartNumber: n, IsFinal: final}, Params: Params{IdempotencyKey: fmt.Sprintf("%s:part-%d", key, n)}})
+		next, err := s.uploadPart(asOperation(ctx, "assets.uploadPart"), UploadAssetPartOptions{AssetID: asset.ID, Part: Content{Data: piece, SizeInBytes: &size, PartNumber: n, IsFinal: final}, Params: Params{IdempotencyKey: fmt.Sprintf("%s:part-%d", key, n)}})
 		var apiErr *Error
 		if err != nil && errors.As(err, &apiErr) {
 			// The API already has the parts before the one it expects: their responses were lost.

@@ -284,8 +284,13 @@ func (d *Decision) Flag(category string, score float64, qualifiers map[string]fl
 	}
 	entry := flag{score: score, qualifiers: map[string]float64{}}
 	for qualifier, qualifierScore := range qualifiers {
-		if !slices.Contains(mockQualifiers[category], qualifier) {
-			d.fail("%s is not a qualifier of %s", qualifier, category)
+		if allowed := mockQualifiers[category]; !slices.Contains(allowed, qualifier) {
+			// The same details as a test input's unknown qualifier.
+			if d.err == nil {
+				d.err = &calmlens.Error{Code: calmlens.CodeSDKInvalidArgument,
+					Message: fmt.Sprintf("Unknown %s qualifier %q; choose from %s", category, qualifier, strings.Join(allowed, ", ")),
+					Details: calmlens.JSON{"category": category, "qualifier": qualifier, "reason": "unknown-qualifier", "allowed": slices.Clone(allowed)}}
+			}
 			return d
 		}
 		if !isScore(qualifierScore) {

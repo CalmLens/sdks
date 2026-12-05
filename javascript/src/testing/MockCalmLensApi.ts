@@ -1527,6 +1527,7 @@ export class MockCalmLensApi {
     session: MockAppSession | undefined,
   ): Promise<Response> {
     if (init?.signal?.aborted) throw init.signal.reason;
+    const started = this.elapsedMs();
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const cdn = url.startsWith(`${endpoints.cdnBaseUrl}/`);
     const base = cdn ? endpoints.cdnBaseUrl : endpoints.baseUrl;
@@ -1575,6 +1576,7 @@ export class MockCalmLensApi {
         return this.answered(
           call,
           this.failureResponse(fail(failure as ApiErrorCode, { details }), url, retryAfter),
+          started,
         );
       }
       throw this.toFailureError(failure as Exclude<MockRequestFailure, ApiErrorCode>);
@@ -1582,11 +1584,26 @@ export class MockCalmLensApi {
     const response = cdn
       ? await this.serveCdn(request)
       : await this.answer(request, operations[0], session);
-    return this.answered(call, response);
+    return this.answered(call, response, cdn ? undefined : started);
   }
 
-  private answered(call: MockCalmLensCall, response: Response): Response {
+  /**
+   * Records the response's status. An API response (not a CDN one) carries `Server-Timing`, as
+   * the API's do, with the time the in-memory API took as its `total` on the client's clock (no
+   * time passes without `useTimers`), so attempts report `serverTiming` and `clientOverheadMs` as
+   * they do for live requests.
+   */
+  /** The clock the client times attempts with: real time with `useTimers`, else its waits. */
+  private elapsedMs(): number {
+    return this.useTimers ? Date.now() : this.waitedMs;
+  }
+
+  private answered(call: MockCalmLensCall, response: Response, started?: number): Response {
     call.status = response.status;
+    if (started !== undefined) {
+      const total = this.elapsedMs() - started;
+      response.headers.set("Server-Timing", `total;dur=${total}`);
+    }
     return response;
   }
 

@@ -952,16 +952,28 @@ class RequestTimingTests(unittest.TestCase):
         self.assertEqual((raised.exception.server_timing, raised.exception.client_overhead_ms), (None, None))
         self.assertEqual((attempts[0].server_timing, attempts[0].client_overhead_ms), (None, None))
 
-    def test_the_mock_reports_no_server_timing(self):
+    def test_the_mock_reports_server_timing_as_live_requests_do(self):
         from calmlens.testing import MockCalmLensServerClient
         attempts = []
         mock = MockCalmLensServerClient(on_attempt=attempts.append)
         with self.assertRaises(calmlens.CalmLensNotFoundError) as raised:
             mock.assets.retrieve(asset_id="missing")
-        self.assertEqual(len(attempts), 1)
-        self.assertEqual((attempts[0].server_timing, attempts[0].client_overhead_ms), (None, None))
-        self.assertEqual((raised.exception.server_timing, raised.exception.client_overhead_ms), (None, None))
-
+        mock.fail_next_request("transport-error")
+        with self.assertRaises(calmlens.CalmLensError) as failed:
+            mock.assets.list()
+        self.assertEqual(failed.exception.code, "sdk/transport-error")
+        self.assertEqual(len(attempts), 2)
+        for timed in (attempts[0], raised.exception):
+            timing = timed.server_timing
+            self.assertIsNotNone(timing)
+            self.assertEqual((timing.phases, timing.cold), ({}, False))
+            self.assertGreaterEqual(timing.total_ms, 0)
+            self.assertIsNotNone(timed.client_overhead_ms)
+        self.assertLessEqual(attempts[0].server_timing.total_ms, attempts[0].duration_ms)
+        self.assertAlmostEqual(attempts[0].client_overhead_ms,
+                               attempts[0].duration_ms - attempts[0].server_timing.total_ms, places=3)
+        # A simulated network failure gets no response, so no timing, as live.
+        self.assertEqual((attempts[1].server_timing, attempts[1].client_overhead_ms), (None, None))
 
 class ErrorKindTests(ClientTestCase):
     def test_api_errors_are_their_status_kind_and_keep_the_raw_body(self):

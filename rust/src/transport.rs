@@ -399,11 +399,9 @@ async fn execute_attempts(
             ),
             Err(_) => (None, None),
         };
-        let server_timing = match (&result, transport) {
-            #[cfg(feature = "testing")]
-            (_, Transport::Mock(_)) => None,
-            (Ok(exchange), _) => server_timing(&exchange.headers),
-            (Err(_), _) => None,
+        let server_timing = match &result {
+            Ok(exchange) => server_timing(&exchange.headers),
+            Err(_) => None,
         };
         let client_overhead =
             crate::server_timing::client_overhead(duration, server_timing.as_ref());

@@ -269,7 +269,8 @@ final class MockServerClient
      * @param ?LoggerInterface $logger the mock's client's PSR-3 logger, as for `ServerClient`.
      * @param ?\Closure $onAttempt called after each of the mock's client's request attempts with the
      *   same event and operation names as `ServerClient`'s, so tests can check a request log offline;
-     *   its `serverTiming` and `clientOverheadMs` are null.
+     *   API responses carry `Server-Timing`, so `serverTiming` and `clientOverheadMs` are set as
+     *   for live requests, with the time the in-memory API took as the server's total.
      */
     public function __construct(
         public readonly string $projectId = 'project-1',
@@ -952,8 +953,14 @@ final class MockServerClient
         $request = $request->withBody(\GuzzleHttp\Psr7\Utils::streamFor($body));
         $cdn = str_starts_with((string) $request->getUri()->withQuery(''), $this->cdnBaseUrl . '/');
         $recorded = RecordedRequest::of($request, null, $cdn ? $this->cdnBaseUrl : $this->baseUrl);
+        $started = hrtime(true);
         try {
             $answer = $this->answer($request, $body, $cdn, $recorded->path);
+            if (!$cdn && $answer instanceof ResponseInterface) {
+                // Like the API's responses, with the time the in-memory API took as its total, so
+                // attempts and errors get `serverTiming` and `clientOverheadMs` as live ones do.
+                $answer = $answer->withHeader('Server-Timing', sprintf('total;dur=%.3f', (hrtime(true) - $started) / 1e6));
+            }
         } finally {
             $this->history[] = new RecordedRequest($recorded->method, $recorded->path, $recorded->query,
                 isset($answer) && $answer instanceof ResponseInterface ? $answer->getStatusCode() : null, $request);

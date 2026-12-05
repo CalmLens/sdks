@@ -763,6 +763,32 @@ async fn hash_list_entries_come_from_assets_and_go_with_their_list() {
     assert!(mock.with_storage(|storage| storage.hash_list_entries.is_empty()));
 }
 
+/// `harassment.insult` is a test input signal; the qualifier it declares is harassment-abuse.
+/// A flag naming one its category doesn't have is refused with the test input's details.
+#[test]
+fn a_flag_refuses_an_unknown_qualifier_with_the_test_input_details() {
+    let error = MockDecision::new(MockOutcome::Blocked)
+        .flag("harassment", 0.93, &[("harassment-insult", 0.91)])
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::InvalidArgument);
+    let details = error.details();
+    assert_eq!(
+        (
+            &details["category"],
+            &details["qualifier"],
+            &details["reason"]
+        ),
+        (
+            &json!("harassment"),
+            &json!("harassment-insult"),
+            &json!("unknown-qualifier")
+        )
+    );
+    assert!(details["allowed"]
+        .as_array()
+        .is_some_and(|allowed| allowed.contains(&json!("harassment-abuse"))));
+}
+
 /// An error the `moderate` callback returns fails the request that triggered it, as the
 /// client would report it, and leaves no asset behind.
 #[tokio::test]

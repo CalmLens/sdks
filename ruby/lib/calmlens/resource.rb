@@ -56,6 +56,16 @@ module CalmLens
       raise InvalidArgumentError.new(SdkErrorCodes::INVALID_ARGUMENT, e.message), cause: e
     end
 
+    # Sends a request of the current call as `operation`, such as the parts of an upload as
+    # `assets.uploadPart`, so `on_request`, logs and the mock name it as they name that method.
+    def as_operation(operation)
+      outer = Thread.current[:calmlens_operation]
+      Thread.current[:calmlens_operation] = operation
+      yield
+    ensure
+      Thread.current[:calmlens_operation] = outer
+    end
+
     # When the call's `deadline_ms` passes, in seconds on the session's clock: it starts with the
     # call, and a call made within another keeps the earlier deadline.
     def call_deadline(outer, milliseconds)

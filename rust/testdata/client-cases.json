@@ -6744,6 +6744,38 @@
           "bodyLength": 1048576,
           "bodySha256": "8f990ba0b577b51cf009ea049368c16bbda1b21e1b93be07a824758bb253c39b"
         }
+      ],
+      "attempts": [
+        {
+          "operation": "assets.classify",
+          "method": "POST",
+          "path": "/v1/projects/project-1/assets",
+          "attempt": 1,
+          "delayMs": null,
+          "status": 200,
+          "requestId": "req-1",
+          "errorCode": null
+        },
+        {
+          "operation": "assets.uploadPart",
+          "method": "POST",
+          "path": "/v1/assets/asset-1/part",
+          "attempt": 1,
+          "delayMs": null,
+          "status": 200,
+          "requestId": "req-2",
+          "errorCode": null
+        },
+        {
+          "operation": "assets.uploadPart",
+          "method": "POST",
+          "path": "/v1/assets/asset-1/part",
+          "attempt": 1,
+          "delayMs": null,
+          "status": 200,
+          "requestId": "req-3",
+          "errorCode": null
+        }
       ]
     },
     {
@@ -7081,6 +7113,38 @@
             }
           },
           "body": null
+        }
+      ],
+      "attempts": [
+        {
+          "operation": "assets.create",
+          "method": "POST",
+          "path": "/v1/projects/project-1/assets",
+          "attempt": 1,
+          "delayMs": null,
+          "status": 200,
+          "requestId": "req-1",
+          "errorCode": null
+        },
+        {
+          "operation": "assets.uploadPart",
+          "method": "POST",
+          "path": "/v1/assets/asset-1/part",
+          "attempt": 1,
+          "delayMs": null,
+          "status": 409,
+          "requestId": "req-1",
+          "errorCode": "upload/not-open"
+        },
+        {
+          "operation": "assets.retrieve",
+          "method": "GET",
+          "path": "/v1/assets/asset-1",
+          "attempt": 1,
+          "delayMs": null,
+          "status": 200,
+          "requestId": "req-3",
+          "errorCode": null
         }
       ]
     },

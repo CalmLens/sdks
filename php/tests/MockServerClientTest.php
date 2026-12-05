@@ -31,6 +31,34 @@ final class MockServerClientTest extends TestCase
         ]);
     }
 
+    /** A mock API error carries the server timing a live one does. */
+    public function testApiErrorsCarryServerTiming(): void
+    {
+        $mock = new MockServerClient();
+        try {
+            $mock->client()->assets->retrieve(['assetId' => 'asset_missing']);
+            self::fail('expected asset/not-found');
+        } catch (CalmLensException $error) {
+            self::assertSame('asset/not-found', $error->errorCode);
+            self::assertSame([[], false], [$error->serverTiming()['phases'], $error->serverTiming()['cold']]);
+            self::assertNotNull($error->clientOverheadMs());
+        }
+    }
+
+    /** `harassment.insult` is a test input signal; the qualifier it declares is harassment-abuse. */
+    public function testFlagRefusesAnUnknownQualifierWithTheTestInputDetails(): void
+    {
+        try {
+            MockDecision::of('blocked')->flag('harassment', 0.93, ['harassment-insult' => 0.91]);
+            self::fail('expected sdk/invalid-argument');
+        } catch (CalmLensException $error) {
+            self::assertSame('sdk/invalid-argument', $error->errorCode);
+            self::assertSame(['category' => 'harassment', 'qualifier' => 'harassment-insult', 'reason' => 'unknown-qualifier'],
+                array_intersect_key($error->details, array_flip(['category', 'qualifier', 'reason'])));
+            self::assertContains('harassment-abuse', $error->details['allowed']);
+        }
+    }
+
     /** The mock's client reports attempts to `onAttempt` and the logger with the real operation names. */
     public function testReportsEachAttemptToTheClientsHookAndLogger(): void
     {
@@ -53,9 +81,17 @@ final class MockServerClientTest extends TestCase
             array_column($attempts, 'operation'));
         self::assertSame([1, 2, 1, 1], array_column($attempts, 'attempt'));
         self::assertSame([SdkErrorCodes::TRANSPORT_ERROR, null, null, null], array_column($attempts, 'errorCode'));
-        // The mock has no server, so no server timing.
-        self::assertSame([null, null, null, null], array_column($attempts, 'serverTiming'));
-        self::assertSame([null, null, null, null], array_column($attempts, 'clientOverheadMs'));
+        // The simulated network failure gets no response, so no timing, as live; the in-memory
+        // API's answers carry Server-Timing with the time it took as the total.
+        self::assertNull($attempts[0]['serverTiming']);
+        self::assertNull($attempts[0]['clientOverheadMs']);
+        foreach (array_slice($attempts, 1) as $attempt) {
+            $timing = $attempt['serverTiming'];
+            self::assertSame([[], false], [$timing['phases'], $timing['cold']]);
+            self::assertGreaterThanOrEqual(0, $timing['totalMs']);
+            self::assertLessThanOrEqual($attempt['durationMs'], $timing['totalMs']);
+            self::assertEqualsWithDelta($attempt['durationMs'] - $timing['totalMs'], $attempt['clientOverheadMs'], 0.001);
+        }
         self::assertSame([['debug', 'text.classify'], ['info', 'text.classify'], ['info', 'assets.classify'],
             ['info', 'assets.create']], $logger->levels);
     }

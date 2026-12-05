@@ -158,7 +158,11 @@ class MockDecision:
         known = QUALIFIERS[category]
         for qualifier, qualifier_score in scored:
             if not isinstance(qualifier, str) or qualifier not in known:
-                raise _invalid(f"{qualifier!r} is not a qualifier of {category}")
+                # The same details as a test input's unknown qualifier.
+                error = _invalid(f"Unknown {category} qualifier {qualifier!r}: choose from {', '.join(known)}")
+                error.details.update({"category": category, "qualifier": qualifier,
+                                      "reason": "unknown-qualifier", "allowed": list(known)})
+                raise error
             if not _is_score(qualifier_score):
                 raise _invalid(f"{qualifier}'s score must be from 0 to 1")
         if len({qualifier for qualifier, _ in scored}) != len(scored):
@@ -1984,6 +1988,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "decision": ["assets.decide"], "review-requests": ["assets.requestReview"]}.get(suffix, [])
 
     def _serve(self, request: TransportRequest, timeout: float) -> _Response:
+        started = time.monotonic()
         data: Any = request.body
         raw: bytes | None = data.read() if hasattr(data, "read") else data
         headers = dict(request.headers)
@@ -2039,6 +2044,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
         else:
             response = self._answer(request, raw, headers, url.path, query, body, parts,
                                     operations[0] if operations else "")
+        if not cdn:
+            # Like the API's responses, with the time the in-memory API took as its total, so
+            # attempts and errors get ``server_timing`` and ``client_overhead_ms`` as live ones do.
+            response.headers["Server-Timing"] = f"total;dur={(time.monotonic() - started) * 1000:.3f}"
         with self._state_lock:
             # The recorded request gets the status it was answered with, unless it was cleared.
             for index, sent in enumerate(self._requests):

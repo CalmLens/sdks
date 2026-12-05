@@ -161,7 +161,17 @@ public final class MockDecision {
     List<String> known = MockClassification.QUALIFIERS.get(category);
     Map<String, Double> copy = new LinkedHashMap<>();
     for (Map.Entry<String, Double> qualifier : Objects.requireNonNull(qualifiers, "qualifiers").entrySet()) {
-      if (!known.contains(qualifier.getKey())) throw invalid(qualifier.getKey() + " is not a qualifier of " + category);
+      if (!known.contains(qualifier.getKey())) {
+        // The same details as a test input's unknown qualifier.
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("category", category);
+        details.put("qualifier", qualifier.getKey());
+        details.put("reason", "unknown-qualifier");
+        details.put("allowed", List.copyOf(known));
+        throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT,
+            "Unknown " + category + " qualifier \"" + qualifier.getKey() + "\"; choose from " + String.join(", ", known), details, 0, Map.of(),
+            null, null, null);
+      }
       if (qualifier.getValue() == null || !isScore(qualifier.getValue())) throw invalid(qualifier.getKey() + "'s score must be from 0 to 1");
       copy.put(qualifier.getKey(), qualifier.getValue());
     }

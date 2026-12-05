@@ -124,7 +124,11 @@ export class MockDecision {
     const known: readonly string[] = MOCK_QUALIFIERS[category];
     for (const [qualifier, qualifierScore] of Object.entries(qualifiers)) {
       if (!known.includes(qualifier)) {
-        throw invalidArgument(`${qualifier} is not a qualifier of ${category}`);
+        // The same details as a test input's unknown qualifier.
+        throw invalidArgument(
+          `Unknown ${category} qualifier "${qualifier}": choose from ${known.join(", ")}`,
+          { category, qualifier, reason: "unknown-qualifier", allowed: [...known] },
+        );
       }
       if (!isScore(qualifierScore)) {
         throw invalidArgument(`${qualifier}'s score must be from 0 to 1`);
