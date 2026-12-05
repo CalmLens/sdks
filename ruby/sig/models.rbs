@@ -429,7 +429,6 @@ module CalmLens
   end
   class ProjectSettingsResource::Settings < Model
     def retain_content: () -> bool
-    def opt_out_jurisdictions: () -> Array[opt_out_jurisdiction]
     def block_unmoderated_assets: () -> bool
     def store_sensitive_metadata: () -> bool
     def streaming_enabled: () -> bool

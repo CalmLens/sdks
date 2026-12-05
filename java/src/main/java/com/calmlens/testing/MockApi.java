@@ -3174,7 +3174,6 @@ final class MockApi {
 
   private JsonObject toProjectSettings() {
     JsonObject settings = new JsonObject();
-    settings.add("optOutJurisdictions", new JsonArray());
     settings.addProperty("retainContent", true);
     settings.addProperty("blockUnmoderatedAssets", true);
     settings.addProperty("storeSensitiveMetadata", false);
@@ -3908,9 +3907,8 @@ final class MockApi {
   /**
    * Like the CDN (AssetAvailability.ts): content still being moderated is unavailable while the
    * project blocks unmoderated assets. Then the strictest of the decision's regional outcomes that
-   * is stricter than its own status applies, among the viewer's country and, in an EU member
-   * state, the EU, while the project serves that jurisdiction: blocked or purged is unavailable and
-   * age-restricted needs {@code ageConfirmed}. An asset with such an outcome needs the viewer's
+   * is stricter than its own status applies for the viewer's country: blocked or purged is
+   * unavailable and age-restricted needs {@code ageConfirmed}. An asset with such an outcome needs the viewer's
    * region, which the CDN reads from the connection when the claims leave it out; the mock has no
    * connection, so it needs the claim.
    */
@@ -3923,14 +3921,11 @@ final class MockApi {
     JsonObject moderation = classification.getAsJsonObject("moderation");
     String status = str(moderation, "decision");
     int base = REGIONAL_STATUS_RANK.getOrDefault(status == null ? "allowed" : status, 0);
-    Set<String> optedOut = new HashSet<>();
-    if (settings.get("optOutJurisdictions") instanceof JsonArray jurisdictions)
-      jurisdictions.forEach(jurisdiction -> optedOut.add(jurisdiction.getAsString()));
     List<JsonObject> stricter = new ArrayList<>();
     if (moderation.get("regions") instanceof JsonArray regions)
       for (JsonElement element : regions) {
         JsonObject entry = element.getAsJsonObject();
-        if (!optedOut.contains(str(entry, "region")) && REGIONAL_STATUS_RANK.getOrDefault(str(entry, "status"), 0) > base) stricter.add(entry);
+        if (REGIONAL_STATUS_RANK.getOrDefault(str(entry, "status"), 0) > base) stricter.add(entry);
       }
     String delivered = status;
     if (!stricter.isEmpty()) {
@@ -3938,7 +3933,7 @@ final class MockApi {
         return ViewerAvailability.REGION_REQUIRED;
       String region = claimed.getAsString();
       String applied = stricter.stream()
-          .filter(entry -> region.equals(str(entry, "region")) || "EU".equals(str(entry, "region")) && MockJurisdictions.EU_COUNTRIES.contains(region))
+          .filter(entry -> region.equals(str(entry, "region")))
           .map(entry -> str(entry, "status"))
           .max(Comparator.comparingInt(REGIONAL_STATUS_RANK::get)).orElse(null);
       if ("blocked".equals(applied) || "purged".equals(applied)) return ViewerAvailability.NOT_AVAILABLE;

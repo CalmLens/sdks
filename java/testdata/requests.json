@@ -4995,9 +4995,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -5017,9 +5014,7 @@
     "options": {
       "revision": 4,
       "settings": {
-        "optOutJurisdictions": [
-          "EU"
-        ],
+        "retainContent": false,
         "blockUnmoderatedAssets": false,
         "remoteUrlRule": null
       }
@@ -5031,9 +5026,7 @@
       "body": {
         "revision": 4,
         "settings": {
-          "optOutJurisdictions": [
-            "EU"
-          ],
+          "retainContent": false,
           "blockUnmoderatedAssets": false,
           "remoteUrlRule": null
         }
@@ -5044,9 +5037,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -5085,9 +5075,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -5132,9 +5119,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -8078,7 +8062,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "AU",
               "status": "limited",
               "rule": "example",
               "category": "hate"
@@ -8529,7 +8513,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "BR",
               "status": "age-restricted",
               "rule": "example",
               "category": "criminal-activity"
@@ -8980,7 +8964,7 @@
           },
           "regions": [
             {
-              "region": "BR",
+              "region": "DE",
               "status": "blocked",
               "rule": "example",
               "category": "personal-information"
@@ -9431,7 +9415,7 @@
           },
           "regions": [
             {
-              "region": "DE",
+              "region": "AT",
               "status": "purged",
               "rule": "example",
               "category": "profanity"
@@ -9882,7 +9866,7 @@
           },
           "regions": [
             {
-              "region": "AT",
+              "region": "FR",
               "status": "limited",
               "rule": "example",
               "category": "spam"
@@ -10333,7 +10317,7 @@
           },
           "regions": [
             {
-              "region": "FR",
+              "region": "GB",
               "status": "age-restricted",
               "rule": "example",
               "category": "sexual"
@@ -10784,7 +10768,7 @@
           },
           "regions": [
             {
-              "region": "GB",
+              "region": "AU",
               "status": "blocked",
               "rule": "example",
               "category": "violence"
@@ -11235,7 +11219,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "BR",
               "status": "purged",
               "rule": "example",
               "category": "self-harm"
@@ -11686,7 +11670,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "DE",
               "status": "limited",
               "rule": "example",
               "category": "harassment"
@@ -14041,7 +14025,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "AU",
               "status": "limited",
               "rule": "example",
               "category": "hate"
@@ -14512,7 +14496,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "BR",
               "status": "age-restricted",
               "rule": "example",
               "category": "criminal-activity"
@@ -14983,7 +14967,7 @@
           },
           "regions": [
             {
-              "region": "BR",
+              "region": "DE",
               "status": "blocked",
               "rule": "example",
               "category": "personal-information"
@@ -15454,7 +15438,7 @@
           },
           "regions": [
             {
-              "region": "DE",
+              "region": "AT",
               "status": "purged",
               "rule": "example",
               "category": "profanity"
@@ -15925,7 +15909,7 @@
           },
           "regions": [
             {
-              "region": "AT",
+              "region": "FR",
               "status": "limited",
               "rule": "example",
               "category": "spam"
@@ -16396,7 +16380,7 @@
           },
           "regions": [
             {
-              "region": "FR",
+              "region": "GB",
               "status": "age-restricted",
               "rule": "example",
               "category": "sexual"
@@ -16867,7 +16851,7 @@
           },
           "regions": [
             {
-              "region": "GB",
+              "region": "AU",
               "status": "blocked",
               "rule": "example",
               "category": "violence"
@@ -17338,7 +17322,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "BR",
               "status": "purged",
               "rule": "example",
               "category": "self-harm"
@@ -17809,7 +17793,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "DE",
               "status": "limited",
               "rule": "example",
               "category": "harassment"
@@ -20204,7 +20188,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "AU",
               "status": "limited",
               "rule": "example",
               "category": "hate"
@@ -20683,7 +20667,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "BR",
               "status": "age-restricted",
               "rule": "example",
               "category": "criminal-activity"
@@ -21162,7 +21146,7 @@
           },
           "regions": [
             {
-              "region": "BR",
+              "region": "DE",
               "status": "blocked",
               "rule": "example",
               "category": "personal-information"
@@ -21641,7 +21625,7 @@
           },
           "regions": [
             {
-              "region": "DE",
+              "region": "AT",
               "status": "purged",
               "rule": "example",
               "category": "profanity"
@@ -22120,7 +22104,7 @@
           },
           "regions": [
             {
-              "region": "AT",
+              "region": "FR",
               "status": "limited",
               "rule": "example",
               "category": "spam"
@@ -22599,7 +22583,7 @@
           },
           "regions": [
             {
-              "region": "FR",
+              "region": "GB",
               "status": "age-restricted",
               "rule": "example",
               "category": "sexual"
@@ -23078,7 +23062,7 @@
           },
           "regions": [
             {
-              "region": "GB",
+              "region": "AU",
               "status": "blocked",
               "rule": "example",
               "category": "violence"
@@ -23557,7 +23541,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "BR",
               "status": "purged",
               "rule": "example",
               "category": "self-harm"
@@ -24036,7 +24020,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "DE",
               "status": "limited",
               "rule": "example",
               "category": "harassment"
@@ -26581,7 +26565,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "AU",
               "status": "limited",
               "rule": "example",
               "category": "hate"
@@ -27090,7 +27074,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "BR",
               "status": "age-restricted",
               "rule": "example",
               "category": "criminal-activity"
@@ -27599,7 +27583,7 @@
           },
           "regions": [
             {
-              "region": "BR",
+              "region": "DE",
               "status": "blocked",
               "rule": "example",
               "category": "personal-information"
@@ -28108,7 +28092,7 @@
           },
           "regions": [
             {
-              "region": "DE",
+              "region": "AT",
               "status": "purged",
               "rule": "example",
               "category": "profanity"
@@ -28617,7 +28601,7 @@
           },
           "regions": [
             {
-              "region": "AT",
+              "region": "FR",
               "status": "limited",
               "rule": "example",
               "category": "spam"
@@ -29126,7 +29110,7 @@
           },
           "regions": [
             {
-              "region": "FR",
+              "region": "GB",
               "status": "age-restricted",
               "rule": "example",
               "category": "sexual"
@@ -29635,7 +29619,7 @@
           },
           "regions": [
             {
-              "region": "GB",
+              "region": "AU",
               "status": "blocked",
               "rule": "example",
               "category": "violence"
@@ -30144,7 +30128,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "BR",
               "status": "purged",
               "rule": "example",
               "category": "self-harm"
@@ -30653,7 +30637,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "DE",
               "status": "limited",
               "rule": "example",
               "category": "harassment"
@@ -32990,7 +32974,7 @@
                 },
                 "regions": [
                   {
-                    "region": "EU",
+                    "region": "AU",
                     "status": "limited",
                     "rule": "example",
                     "category": "hate"
@@ -33459,7 +33443,7 @@
                 },
                 "regions": [
                   {
-                    "region": "AU",
+                    "region": "BR",
                     "status": "age-restricted",
                     "rule": "example",
                     "category": "criminal-activity"
@@ -33928,7 +33912,7 @@
                 },
                 "regions": [
                   {
-                    "region": "BR",
+                    "region": "DE",
                     "status": "blocked",
                     "rule": "example",
                     "category": "personal-information"
@@ -34397,7 +34381,7 @@
                 },
                 "regions": [
                   {
-                    "region": "DE",
+                    "region": "AT",
                     "status": "purged",
                     "rule": "example",
                     "category": "profanity"
@@ -34866,7 +34850,7 @@
                 },
                 "regions": [
                   {
-                    "region": "AT",
+                    "region": "FR",
                     "status": "limited",
                     "rule": "example",
                     "category": "spam"
@@ -35335,7 +35319,7 @@
                 },
                 "regions": [
                   {
-                    "region": "FR",
+                    "region": "GB",
                     "status": "age-restricted",
                     "rule": "example",
                     "category": "sexual"
@@ -35804,7 +35788,7 @@
                 },
                 "regions": [
                   {
-                    "region": "GB",
+                    "region": "AU",
                     "status": "blocked",
                     "rule": "example",
                     "category": "violence"
@@ -36273,7 +36257,7 @@
                 },
                 "regions": [
                   {
-                    "region": "EU",
+                    "region": "BR",
                     "status": "purged",
                     "rule": "example",
                     "category": "self-harm"
@@ -36742,7 +36726,7 @@
                 },
                 "regions": [
                   {
-                    "region": "AU",
+                    "region": "DE",
                     "status": "limited",
                     "rule": "example",
                     "category": "harassment"
@@ -39051,7 +39035,7 @@
               },
               "regions": [
                 {
-                  "region": "EU",
+                  "region": "AU",
                   "status": "limited",
                   "rule": "example",
                   "category": "hate"
@@ -39512,7 +39496,7 @@
               },
               "regions": [
                 {
-                  "region": "AU",
+                  "region": "BR",
                   "status": "age-restricted",
                   "rule": "example",
                   "category": "criminal-activity"
@@ -39973,7 +39957,7 @@
               },
               "regions": [
                 {
-                  "region": "BR",
+                  "region": "DE",
                   "status": "blocked",
                   "rule": "example",
                   "category": "personal-information"
@@ -40434,7 +40418,7 @@
               },
               "regions": [
                 {
-                  "region": "DE",
+                  "region": "AT",
                   "status": "purged",
                   "rule": "example",
                   "category": "profanity"
@@ -40895,7 +40879,7 @@
               },
               "regions": [
                 {
-                  "region": "AT",
+                  "region": "FR",
                   "status": "limited",
                   "rule": "example",
                   "category": "spam"
@@ -41356,7 +41340,7 @@
               },
               "regions": [
                 {
-                  "region": "FR",
+                  "region": "GB",
                   "status": "age-restricted",
                   "rule": "example",
                   "category": "sexual"
@@ -41817,7 +41801,7 @@
               },
               "regions": [
                 {
-                  "region": "GB",
+                  "region": "AU",
                   "status": "blocked",
                   "rule": "example",
                   "category": "violence"
@@ -42278,7 +42262,7 @@
               },
               "regions": [
                 {
-                  "region": "EU",
+                  "region": "BR",
                   "status": "purged",
                   "rule": "example",
                   "category": "self-harm"
@@ -42739,7 +42723,7 @@
               },
               "regions": [
                 {
-                  "region": "AU",
+                  "region": "DE",
                   "status": "limited",
                   "rule": "example",
                   "category": "harassment"
@@ -45039,7 +45023,7 @@
               },
               "regions": [
                 {
-                  "region": "EU",
+                  "region": "AU",
                   "status": "limited",
                   "rule": "example",
                   "category": "hate"
@@ -45499,7 +45483,7 @@
               },
               "regions": [
                 {
-                  "region": "AU",
+                  "region": "BR",
                   "status": "age-restricted",
                   "rule": "example",
                   "category": "criminal-activity"
@@ -45959,7 +45943,7 @@
               },
               "regions": [
                 {
-                  "region": "BR",
+                  "region": "DE",
                   "status": "blocked",
                   "rule": "example",
                   "category": "personal-information"
@@ -46419,7 +46403,7 @@
               },
               "regions": [
                 {
-                  "region": "DE",
+                  "region": "AT",
                   "status": "purged",
                   "rule": "example",
                   "category": "profanity"
@@ -46879,7 +46863,7 @@
               },
               "regions": [
                 {
-                  "region": "AT",
+                  "region": "FR",
                   "status": "limited",
                   "rule": "example",
                   "category": "spam"
@@ -47339,7 +47323,7 @@
               },
               "regions": [
                 {
-                  "region": "FR",
+                  "region": "GB",
                   "status": "age-restricted",
                   "rule": "example",
                   "category": "sexual"
@@ -47799,7 +47783,7 @@
               },
               "regions": [
                 {
-                  "region": "GB",
+                  "region": "AU",
                   "status": "blocked",
                   "rule": "example",
                   "category": "violence"
@@ -48259,7 +48243,7 @@
               },
               "regions": [
                 {
-                  "region": "EU",
+                  "region": "BR",
                   "status": "purged",
                   "rule": "example",
                   "category": "self-harm"
@@ -48719,7 +48703,7 @@
               },
               "regions": [
                 {
-                  "region": "AU",
+                  "region": "DE",
                   "status": "limited",
                   "rule": "example",
                   "category": "harassment"
@@ -50978,7 +50962,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "AU",
               "status": "limited",
               "rule": "example",
               "category": "hate"
@@ -51429,7 +51413,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "BR",
               "status": "age-restricted",
               "rule": "example",
               "category": "criminal-activity"
@@ -51880,7 +51864,7 @@
           },
           "regions": [
             {
-              "region": "BR",
+              "region": "DE",
               "status": "blocked",
               "rule": "example",
               "category": "personal-information"
@@ -52331,7 +52315,7 @@
           },
           "regions": [
             {
-              "region": "DE",
+              "region": "AT",
               "status": "purged",
               "rule": "example",
               "category": "profanity"
@@ -52782,7 +52766,7 @@
           },
           "regions": [
             {
-              "region": "AT",
+              "region": "FR",
               "status": "limited",
               "rule": "example",
               "category": "spam"
@@ -53233,7 +53217,7 @@
           },
           "regions": [
             {
-              "region": "FR",
+              "region": "GB",
               "status": "age-restricted",
               "rule": "example",
               "category": "sexual"
@@ -53684,7 +53668,7 @@
           },
           "regions": [
             {
-              "region": "GB",
+              "region": "AU",
               "status": "blocked",
               "rule": "example",
               "category": "violence"
@@ -54135,7 +54119,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "BR",
               "status": "purged",
               "rule": "example",
               "category": "self-harm"
@@ -54586,7 +54570,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "DE",
               "status": "limited",
               "rule": "example",
               "category": "harassment"
@@ -56866,7 +56850,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "AU",
               "status": "limited",
               "rule": "example",
               "category": "hate"
@@ -57322,7 +57306,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "BR",
               "status": "age-restricted",
               "rule": "example",
               "category": "criminal-activity"
@@ -57778,7 +57762,7 @@
           },
           "regions": [
             {
-              "region": "BR",
+              "region": "DE",
               "status": "blocked",
               "rule": "example",
               "category": "personal-information"
@@ -58234,7 +58218,7 @@
           },
           "regions": [
             {
-              "region": "DE",
+              "region": "AT",
               "status": "purged",
               "rule": "example",
               "category": "profanity"
@@ -58690,7 +58674,7 @@
           },
           "regions": [
             {
-              "region": "AT",
+              "region": "FR",
               "status": "limited",
               "rule": "example",
               "category": "spam"
@@ -59146,7 +59130,7 @@
           },
           "regions": [
             {
-              "region": "FR",
+              "region": "GB",
               "status": "age-restricted",
               "rule": "example",
               "category": "sexual"
@@ -59602,7 +59586,7 @@
           },
           "regions": [
             {
-              "region": "GB",
+              "region": "AU",
               "status": "blocked",
               "rule": "example",
               "category": "violence"
@@ -60058,7 +60042,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "BR",
               "status": "purged",
               "rule": "example",
               "category": "self-harm"
@@ -60514,7 +60498,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "DE",
               "status": "limited",
               "rule": "example",
               "category": "harassment"
@@ -63484,7 +63468,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "AU",
               "status": "limited",
               "rule": "example",
               "category": "hate"
@@ -63935,7 +63919,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "BR",
               "status": "age-restricted",
               "rule": "example",
               "category": "criminal-activity"
@@ -64386,7 +64370,7 @@
           },
           "regions": [
             {
-              "region": "BR",
+              "region": "DE",
               "status": "blocked",
               "rule": "example",
               "category": "personal-information"
@@ -64837,7 +64821,7 @@
           },
           "regions": [
             {
-              "region": "DE",
+              "region": "AT",
               "status": "purged",
               "rule": "example",
               "category": "profanity"
@@ -65288,7 +65272,7 @@
           },
           "regions": [
             {
-              "region": "AT",
+              "region": "FR",
               "status": "limited",
               "rule": "example",
               "category": "spam"
@@ -65739,7 +65723,7 @@
           },
           "regions": [
             {
-              "region": "FR",
+              "region": "GB",
               "status": "age-restricted",
               "rule": "example",
               "category": "sexual"
@@ -66190,7 +66174,7 @@
           },
           "regions": [
             {
-              "region": "GB",
+              "region": "AU",
               "status": "blocked",
               "rule": "example",
               "category": "violence"
@@ -66641,7 +66625,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "BR",
               "status": "purged",
               "rule": "example",
               "category": "self-harm"
@@ -67092,7 +67076,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "DE",
               "status": "limited",
               "rule": "example",
               "category": "harassment"
@@ -69372,7 +69356,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "AU",
               "status": "limited",
               "rule": "example",
               "category": "hate"
@@ -69828,7 +69812,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "BR",
               "status": "age-restricted",
               "rule": "example",
               "category": "criminal-activity"
@@ -70284,7 +70268,7 @@
           },
           "regions": [
             {
-              "region": "BR",
+              "region": "DE",
               "status": "blocked",
               "rule": "example",
               "category": "personal-information"
@@ -70740,7 +70724,7 @@
           },
           "regions": [
             {
-              "region": "DE",
+              "region": "AT",
               "status": "purged",
               "rule": "example",
               "category": "profanity"
@@ -71196,7 +71180,7 @@
           },
           "regions": [
             {
-              "region": "AT",
+              "region": "FR",
               "status": "limited",
               "rule": "example",
               "category": "spam"
@@ -71652,7 +71636,7 @@
           },
           "regions": [
             {
-              "region": "FR",
+              "region": "GB",
               "status": "age-restricted",
               "rule": "example",
               "category": "sexual"
@@ -72108,7 +72092,7 @@
           },
           "regions": [
             {
-              "region": "GB",
+              "region": "AU",
               "status": "blocked",
               "rule": "example",
               "category": "violence"
@@ -72564,7 +72548,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "BR",
               "status": "purged",
               "rule": "example",
               "category": "self-harm"
@@ -73020,7 +73004,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "DE",
               "status": "limited",
               "rule": "example",
               "category": "harassment"
@@ -75347,7 +75331,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "AU",
               "status": "limited",
               "rule": "example",
               "category": "hate"
@@ -75798,7 +75782,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "BR",
               "status": "age-restricted",
               "rule": "example",
               "category": "criminal-activity"
@@ -76249,7 +76233,7 @@
           },
           "regions": [
             {
-              "region": "BR",
+              "region": "DE",
               "status": "blocked",
               "rule": "example",
               "category": "personal-information"
@@ -76700,7 +76684,7 @@
           },
           "regions": [
             {
-              "region": "DE",
+              "region": "AT",
               "status": "purged",
               "rule": "example",
               "category": "profanity"
@@ -77151,7 +77135,7 @@
           },
           "regions": [
             {
-              "region": "AT",
+              "region": "FR",
               "status": "limited",
               "rule": "example",
               "category": "spam"
@@ -77602,7 +77586,7 @@
           },
           "regions": [
             {
-              "region": "FR",
+              "region": "GB",
               "status": "age-restricted",
               "rule": "example",
               "category": "sexual"
@@ -78053,7 +78037,7 @@
           },
           "regions": [
             {
-              "region": "GB",
+              "region": "AU",
               "status": "blocked",
               "rule": "example",
               "category": "violence"
@@ -78504,7 +78488,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "BR",
               "status": "purged",
               "rule": "example",
               "category": "self-harm"
@@ -78955,7 +78939,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "DE",
               "status": "limited",
               "rule": "example",
               "category": "harassment"
@@ -81225,7 +81209,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "AU",
               "status": "limited",
               "rule": "example",
               "category": "hate"
@@ -81679,7 +81663,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "BR",
               "status": "age-restricted",
               "rule": "example",
               "category": "criminal-activity"
@@ -82133,7 +82117,7 @@
           },
           "regions": [
             {
-              "region": "BR",
+              "region": "DE",
               "status": "blocked",
               "rule": "example",
               "category": "personal-information"
@@ -82587,7 +82571,7 @@
           },
           "regions": [
             {
-              "region": "DE",
+              "region": "AT",
               "status": "purged",
               "rule": "example",
               "category": "profanity"
@@ -83041,7 +83025,7 @@
           },
           "regions": [
             {
-              "region": "AT",
+              "region": "FR",
               "status": "limited",
               "rule": "example",
               "category": "spam"
@@ -83495,7 +83479,7 @@
           },
           "regions": [
             {
-              "region": "FR",
+              "region": "GB",
               "status": "age-restricted",
               "rule": "example",
               "category": "sexual"
@@ -83949,7 +83933,7 @@
           },
           "regions": [
             {
-              "region": "GB",
+              "region": "AU",
               "status": "blocked",
               "rule": "example",
               "category": "violence"
@@ -84403,7 +84387,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "BR",
               "status": "purged",
               "rule": "example",
               "category": "self-harm"
@@ -84857,7 +84841,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "DE",
               "status": "limited",
               "rule": "example",
               "category": "harassment"
@@ -87185,7 +87169,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "AU",
               "status": "limited",
               "rule": "example",
               "category": "hate"
@@ -87645,7 +87629,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "BR",
               "status": "age-restricted",
               "rule": "example",
               "category": "criminal-activity"
@@ -88105,7 +88089,7 @@
           },
           "regions": [
             {
-              "region": "BR",
+              "region": "DE",
               "status": "blocked",
               "rule": "example",
               "category": "personal-information"
@@ -88565,7 +88549,7 @@
           },
           "regions": [
             {
-              "region": "DE",
+              "region": "AT",
               "status": "purged",
               "rule": "example",
               "category": "profanity"
@@ -89025,7 +89009,7 @@
           },
           "regions": [
             {
-              "region": "AT",
+              "region": "FR",
               "status": "limited",
               "rule": "example",
               "category": "spam"
@@ -89485,7 +89469,7 @@
           },
           "regions": [
             {
-              "region": "FR",
+              "region": "GB",
               "status": "age-restricted",
               "rule": "example",
               "category": "sexual"
@@ -89945,7 +89929,7 @@
           },
           "regions": [
             {
-              "region": "GB",
+              "region": "AU",
               "status": "blocked",
               "rule": "example",
               "category": "violence"
@@ -90405,7 +90389,7 @@
           },
           "regions": [
             {
-              "region": "EU",
+              "region": "BR",
               "status": "purged",
               "rule": "example",
               "category": "self-harm"
@@ -90865,7 +90849,7 @@
           },
           "regions": [
             {
-              "region": "AU",
+              "region": "DE",
               "status": "limited",
               "rule": "example",
               "category": "harassment"
@@ -103786,9 +103770,6 @@
       "revision": 1,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
@@ -103822,9 +103803,6 @@
       "revision": 1,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
@@ -103850,9 +103828,7 @@
     "options": {
       "revision": 4,
       "settings": {
-        "optOutJurisdictions": [
-          "EU"
-        ],
+        "retainContent": false,
         "blockUnmoderatedAssets": false,
         "remoteUrlRule": null
       }
@@ -103864,9 +103840,7 @@
       "body": {
         "revision": 4,
         "settings": {
-          "optOutJurisdictions": [
-            "EU"
-          ],
+          "retainContent": false,
           "blockUnmoderatedAssets": false,
           "remoteUrlRule": null
         }
@@ -103877,9 +103851,6 @@
       "revision": 1,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
@@ -103905,9 +103876,7 @@
     "options": {
       "revision": 4,
       "settings": {
-        "optOutJurisdictions": [
-          "EU"
-        ],
+        "retainContent": false,
         "blockUnmoderatedAssets": false,
         "remoteUrlRule": null
       }
@@ -103919,9 +103888,7 @@
       "body": {
         "revision": 4,
         "settings": {
-          "optOutJurisdictions": [
-            "EU"
-          ],
+          "retainContent": false,
           "blockUnmoderatedAssets": false,
           "remoteUrlRule": null
         }
@@ -103932,9 +103899,6 @@
       "revision": 1,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
@@ -103985,9 +103949,6 @@
       "revision": 1,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
@@ -104038,9 +103999,6 @@
       "revision": 1,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
@@ -123093,9 +123051,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -123118,9 +123073,7 @@
     "operation": "projectSettings.update",
     "options": {
       "settings": {
-        "optOutJurisdictions": [
-          "EU"
-        ],
+        "retainContent": false,
         "blockUnmoderatedAssets": false,
         "remoteUrlRule": null
       }
@@ -123131,9 +123084,7 @@
       "query": {},
       "body": {
         "settings": {
-          "optOutJurisdictions": [
-            "EU"
-          ],
+          "retainContent": false,
           "blockUnmoderatedAssets": false,
           "remoteUrlRule": null
         }
@@ -123144,9 +123095,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -123172,9 +123120,7 @@
     "options": {
       "revision": 1,
       "settings": {
-        "optOutJurisdictions": [
-          "EU"
-        ],
+        "retainContent": false,
         "blockUnmoderatedAssets": false,
         "remoteUrlRule": null
       }
@@ -123186,9 +123132,7 @@
       "body": {
         "revision": 1,
         "settings": {
-          "optOutJurisdictions": [
-            "EU"
-          ],
+          "retainContent": false,
           "blockUnmoderatedAssets": false,
           "remoteUrlRule": null
         }
@@ -123199,9 +123143,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -123226,9 +123167,6 @@
       "revision": 4,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
@@ -123255,9 +123193,6 @@
         "revision": 4,
         "settings": {
           "retainContent": true,
-          "optOutJurisdictions": [
-            "EU"
-          ],
           "blockUnmoderatedAssets": true,
           "storeSensitiveMetadata": true,
           "streamingEnabled": true,
@@ -123282,9 +123217,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -123309,9 +123241,6 @@
       "revision": 4,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
@@ -123338,9 +123267,6 @@
         "revision": 4,
         "settings": {
           "retainContent": true,
-          "optOutJurisdictions": [
-            "EU"
-          ],
           "blockUnmoderatedAssets": true,
           "storeSensitiveMetadata": true,
           "streamingEnabled": true,
@@ -123365,9 +123291,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -123391,9 +123314,7 @@
     "options": {
       "revision": 4,
       "settings": {
-        "optOutJurisdictions": [
-          "EU"
-        ],
+        "retainContent": false,
         "blockUnmoderatedAssets": false,
         "remoteUrlRule": null
       },
@@ -123406,9 +123327,7 @@
       "body": {
         "revision": 4,
         "settings": {
-          "optOutJurisdictions": [
-            "EU"
-          ],
+          "retainContent": false,
           "blockUnmoderatedAssets": false,
           "remoteUrlRule": null
         },
@@ -123420,9 +123339,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -123469,9 +123385,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -123522,9 +123435,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -123549,9 +123459,6 @@
       "revision": 4,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
@@ -123578,9 +123485,6 @@
         "revision": 4,
         "settings": {
           "retainContent": true,
-          "optOutJurisdictions": [
-            "EU"
-          ],
           "blockUnmoderatedAssets": true,
           "storeSensitiveMetadata": true,
           "streamingEnabled": true,
@@ -123605,9 +123509,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -123632,9 +123533,6 @@
       "revision": 4,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": true,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
@@ -123661,9 +123559,6 @@
         "revision": 4,
         "settings": {
           "retainContent": true,
-          "optOutJurisdictions": [
-            "EU"
-          ],
           "blockUnmoderatedAssets": true,
           "storeSensitiveMetadata": true,
           "streamingEnabled": true,
@@ -123688,9 +123583,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,
@@ -123741,9 +123633,6 @@
       "revision": 5,
       "settings": {
         "retainContent": true,
-        "optOutJurisdictions": [
-          "EU"
-        ],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": false,
         "streamingEnabled": false,

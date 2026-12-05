@@ -4440,7 +4440,6 @@
                                   "AT",
                                   "FR",
                                   "GB",
-                                  "EU",
                                   "AU",
                                   "BR"
                                 ]
@@ -11183,15 +11182,6 @@
                 "retainContent": {
                   "type": "boolean"
                 },
-                "optOutJurisdictions": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "EU"
-                    ]
-                  }
-                },
                 "blockUnmoderatedAssets": {
                   "type": "boolean"
                 },
@@ -11300,22 +11290,6 @@
                   "type": [
                     "boolean",
                     "null"
-                  ]
-                },
-                "optOutJurisdictions": {
-                  "anyOf": [
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "EU"
-                        ]
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
                   ]
                 },
                 "blockUnmoderatedAssets": {
@@ -13287,7 +13261,6 @@
             "AT",
             "FR",
             "GB",
-            "EU",
             "AU",
             "BR"
           ]
@@ -15873,15 +15846,6 @@
         "retainContent": {
           "type": "boolean"
         },
-        "optOutJurisdictions": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "enum": [
-              "EU"
-            ]
-          }
-        },
         "blockUnmoderatedAssets": {
           "type": "boolean"
         },
@@ -15930,7 +15894,6 @@
       },
       "required": [
         "retainContent",
-        "optOutJurisdictions",
         "blockUnmoderatedAssets",
         "storeSensitiveMetadata",
         "streamingEnabled",

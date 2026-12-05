@@ -574,7 +574,6 @@ module CalmLens
 
   ProjectSettingsResource::Settings.declare(
     retain_content: ["retainContent", nil],
-    opt_out_jurisdictions: ["optOutJurisdictions", [:array, nil]],
     block_unmoderated_assets: ["blockUnmoderatedAssets", nil],
     store_sensitive_metadata: ["storeSensitiveMetadata", nil],
     streaming_enabled: ["streamingEnabled", nil],

@@ -296,7 +296,6 @@ declare const EVENT_TYPE_INFO: {
         AU: "AU";
         BR: "BR";
         DE: "DE";
-        EU: "EU";
         FR: "FR";
         GB: "GB";
       }>>;
@@ -313,7 +312,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      region: "AT" | "AU" | "BR" | "DE" | "EU" | "FR" | "GB";
+      region: "AT" | "AU" | "BR" | "DE" | "FR" | "GB";
       rule: string;
       status: "age-restricted" | "blocked" | "limited" | "purged";
     }>;
@@ -355,7 +354,6 @@ declare const EVENT_TYPE_INFO: {
         AU: "AU";
         BR: "BR";
         DE: "DE";
-        EU: "EU";
         FR: "FR";
         GB: "GB";
       }>;

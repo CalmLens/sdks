@@ -186,7 +186,7 @@ func (d *Decision) WithFaceDetection(faces ...calmlens.DetectedFace) *Decision {
 // Region records a stricter outcome for viewers in region, as classification.moderation.regions
 // reports it: status is OutcomeLimited, OutcomeAgeRestricted, OutcomeBlocked or OutcomePurged,
 // rule names the regional rule and category, when given, is the category it acts on. region is a
-// jurisdiction other than global: "DE", "AT", "FR", "GB", "EU", "AU" or "BR". Each call adds one
+// jurisdiction other than global: "DE", "AT", "FR", "GB", "AU" or "BR". Each call adds one
 // outcome, in call order. The mock CDN applies them for the viewer's region claim. A pending or
 // failed decision, another region or status, an unknown category or more than one category makes
 // Err return an error.

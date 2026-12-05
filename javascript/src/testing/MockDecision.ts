@@ -54,7 +54,7 @@ export type MockDetectedFace = EvaluatedFeature<"faceDetection">["faces"][number
 export type MockRegionalDecision = AssetModeration["regions"][number];
 type Region = MockRegionalDecision["region"];
 type RegionalStatus = MockRegionalDecision["status"];
-const REGIONS: readonly Region[] = ["DE", "AT", "FR", "GB", "EU", "AU", "BR"];
+const REGIONS: readonly Region[] = ["DE", "AT", "FR", "GB", "AU", "BR"];
 const REGIONAL_STATUSES: readonly RegionalStatus[] = [
   "limited",
   "age-restricted",
@@ -153,9 +153,9 @@ export class MockDecision {
 
   /**
    * Adds a stricter `status` for viewers under the jurisdiction `region` (`DE`, `AT`, `FR`, `GB`,
-   * `EU`, `AU` or `BR`), set by the mandatory `rule`, optionally acting on `category`, as
+   * `AU` or `BR`), set by the mandatory `rule`, optionally acting on `category`, as
    * `classification.moderation.regions` reports it. The mock CDN applies it for a viewer whose
-   * `region` claim falls under that jurisdiction, while the project serves it.
+   * `region` claim is that country.
    */
   region(region: Region, status: RegionalStatus, rule: string, category?: Category): this {
     if (this.status === "pending" || this.status === "failed") {

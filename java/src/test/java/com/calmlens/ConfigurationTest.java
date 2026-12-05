@@ -6,7 +6,6 @@ import com.calmlens.exception.CalmLensException;
 import com.calmlens.exception.ConfigurationException;
 import com.calmlens.exception.InvalidArgumentException;
 import com.calmlens.internal.Json;
-import com.calmlens.models.Jurisdiction;
 import com.calmlens.params.ProjectSettingsValuesPatchParams;
 import com.calmlens.params.ProjectSettingsPatchParams;
 import com.calmlens.params.PolicyUpdateParams;
@@ -246,14 +245,14 @@ class ConfigurationTest {
   @Test void updatingSettingsReplacesThemAndOnlyARealChangeTakesARevision() {
     MockCalmLensServerClient mock = mock();
     ProjectSettingsParams input = ProjectSettingsParams.builder()
-        .setOptOutJurisdictions(List.of(Jurisdiction.EU)).setBlockUnmoderatedAssets(false).setStoreSensitiveMetadata(true).setStreamingEnabled(true)
+        .setRetainContent(false).setBlockUnmoderatedAssets(false).setStoreSensitiveMetadata(true).setStreamingEnabled(true)
         .setAiMediaSearchEnabled(true).setRemoteUrlRule(RemoteUrlRuleParams.builder().setMode(RemoteUrlMode.ALLOW).setDomains(List.of("example.com")).build())
         .setHumanReview(HumanReviewSettingsParams.builder().setAllowedSamplePercent(1.5).setReviewMissingEvidence(true).build()).build();
     ProjectSettingsResource saved = mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder().setSettings(input).setRevision(1)
         .setSearchIndexingBudgetUnits(120.0).build());
     assertEquals(120, lastBody(mock).get("searchIndexingBudgetUnits").getAsInt());
     assertEquals(2, saved.getRevision());
-    assertEquals(List.of(Jurisdiction.EU), saved.getSettings().getOptOutJurisdictions());
+    assertFalse(saved.getSettings().getRetainContent());
     assertFalse(saved.getSettings().getBlockUnmoderatedAssets());
     assertTrue(saved.getSettings().getStoreSensitiveMetadata());
     assertTrue(saved.getSettings().getStreamingEnabled());
@@ -269,7 +268,7 @@ class ConfigurationTest {
         .setSettings(ProjectSettingsParams.builder().clearRemoteUrlRule().build()).build());
     assertTrue(lastBody(mock).getAsJsonObject("settings").get("remoteUrlRule").isJsonNull());
     assertEquals(3, reset.getRevision());
-    assertEquals(List.of(), reset.getSettings().getOptOutJurisdictions());
+    assertTrue(reset.getSettings().getRetainContent());
     assertTrue(reset.getSettings().getBlockUnmoderatedAssets());
     assertEquals(java.util.Optional.empty(), reset.getSettings().getRemoteUrlRule());
     var cleared = reset.getSettings().getHumanReview();

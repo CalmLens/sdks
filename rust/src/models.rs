@@ -4074,8 +4074,6 @@ string_enum! {
         Fr = "FR",
         /// The United Kingdom.
         Gb = "GB",
-        /// The European Union.
-        Eu = "EU",
         /// Australia.
         Au = "AU",
         /// Brazil.
@@ -4097,7 +4095,7 @@ string_enum! {
     }
 }
 
-/// A stricter delivery decision in one jurisdiction the project serves.
+/// A stricter delivery decision in one jurisdiction.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -8671,15 +8669,6 @@ impl UploadPresetId {
 }
 
 string_enum! {
-    /// An optional standard a project can opt out of. Jurisdictions with legal rules always
-    /// apply and can't be opted out.
-    OptOutJurisdiction {
-        /// The European Union's optional standard.
-        Eu = "EU",
-    }
-}
-
-string_enum! {
     /// How a [`RemoteUrlRule`] treats its domains.
     RemoteUrlRuleMode {
         /// Accept only these domains.
@@ -8832,9 +8821,6 @@ impl From<HumanReviewSettings> for HumanReviewDefinition {
 pub struct ProjectSettings {
     /// Whether new uploads retain their content.
     pub retain_content: bool,
-    /// Optional standards this project doesn't serve.
-    #[serde(default)]
-    pub opt_out_jurisdictions: Vec<OptOutJurisdiction>,
     /// Whether the CDN refuses to serve assets whose moderation is still pending.
     pub block_unmoderated_assets: bool,
     /// Whether uploaded images keep their embedded metadata (EXIF, XMP and IPTC).
@@ -8907,9 +8893,6 @@ pub struct ProjectSettingsDefinition {
     /// Retention default for new uploads.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub retain_content: Option<bool>,
-    /// Optional standards this project doesn't serve. Defaults to none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub opt_out_jurisdictions: Option<Vec<OptOutJurisdiction>>,
     /// Whether the CDN refuses to serve assets whose moderation is still pending. Defaults to
     /// `true`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -8945,11 +8928,6 @@ impl ProjectSettingsDefinition {
     /// Retention default for new uploads.
     pub fn retain_content(mut self, value: bool) -> Self {
         self.retain_content = Some(value);
-        self
-    }
-    /// Optional standards this project doesn't serve. Defaults to none.
-    pub fn opt_out_jurisdictions(mut self, value: impl Into<Vec<OptOutJurisdiction>>) -> Self {
-        self.opt_out_jurisdictions = Some(value.into());
         self
     }
     /// Whether the CDN refuses to serve assets whose moderation is still pending. Defaults to
@@ -8996,7 +8974,6 @@ impl ProjectSettingsDefinition {
 impl From<ProjectSettings> for ProjectSettingsDefinition {
     fn from(settings: ProjectSettings) -> Self {
         Self {
-            opt_out_jurisdictions: Some(settings.opt_out_jurisdictions),
             retain_content: Some(settings.retain_content),
             block_unmoderated_assets: Some(settings.block_unmoderated_assets),
             store_sensitive_metadata: Some(settings.store_sensitive_metadata),
@@ -9024,9 +9001,6 @@ pub struct ProjectSettingsPatch {
     /// Retention default for new uploads.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub retain_content: Patch<bool>,
-    /// Optional standards this project doesn't serve.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub opt_out_jurisdictions: Patch<Vec<OptOutJurisdiction>>,
     /// Whether the CDN refuses to serve assets whose moderation is still pending.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub block_unmoderated_assets: Patch<bool>,
@@ -9057,11 +9031,6 @@ impl ProjectSettingsPatch {
     /// Retention default for new uploads.
     pub fn retain_content(mut self, value: bool) -> Self {
         self.retain_content = Patch::Value(value);
-        self
-    }
-    /// Optional standards this project doesn't serve, replacing the current list.
-    pub fn opt_out_jurisdictions(mut self, value: impl Into<Vec<OptOutJurisdiction>>) -> Self {
-        self.opt_out_jurisdictions = Patch::Value(value.into());
         self
     }
     /// Whether the CDN refuses to serve assets whose moderation is still pending.

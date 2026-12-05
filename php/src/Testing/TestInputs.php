@@ -126,7 +126,7 @@ final class TestInputs
     public const QUALIFIER_ERRORS = ['unknown' => 'unknown-qualifier', 'automatic' => 'input-type-qualifier', 'repeated' => 'repeated-qualifier'];
 
     private const ACTIONS = ['limit', 'age-restrict', 'block'];
-    private const REGIONS = ['DE', 'AT', 'FR', 'GB', 'EU', 'AU', 'BR'];
+    private const REGIONS = ['DE', 'AT', 'FR', 'GB', 'AU', 'BR'];
     private const REGIONAL_ACTIONS = ['limit', 'age-restrict', 'block'];
     /** Category colours, carried in a test image's chroma only. */
     private const COLOURS = [

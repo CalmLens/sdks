@@ -5,7 +5,6 @@ package com.calmlens.models;
  * CalmLensObject#getRawJsonObject()} still has it.
  */
 public enum Region implements ApiEnum {
-  EU("EU"),
   GB("GB"),
   DE("DE"),
   FR("FR"),
@@ -23,7 +22,7 @@ public enum Region implements ApiEnum {
   @Override public String getValue() { return value; }
 
   /**
-   * @param value an API value, such as {@code "EU"}
+   * @param value an API value, such as {@code "DE"}
    * @return the matching constant, or {@link #UNKNOWN}
    */
   public static Region fromValue(String value) { return ApiEnum.fromValue(Region.class, value); }

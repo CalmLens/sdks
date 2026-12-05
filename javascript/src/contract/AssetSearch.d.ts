@@ -1008,7 +1008,6 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
             AU: "AU";
             BR: "BR";
             DE: "DE";
-            EU: "EU";
             FR: "FR";
             GB: "GB";
           }>;

@@ -377,7 +377,6 @@ impl Backend {
     /// The settings with every default filled in.
     pub(super) fn full_settings(&self) -> Value {
         let mut settings = json!({
-            "optOutJurisdictions": [],
             "retainContent": true,
             "blockUnmoderatedAssets": true,
             "storeSensitiveMetadata": false,

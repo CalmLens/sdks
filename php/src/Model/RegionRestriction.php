@@ -18,7 +18,6 @@ final class RegionRestriction extends CalmLensObject
     public const REGION_AT = 'AT';
     public const REGION_FR = 'FR';
     public const REGION_GB = 'GB';
-    public const REGION_EU = 'EU';
     public const REGION_AU = 'AU';
     public const REGION_BR = 'BR';
 

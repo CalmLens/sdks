@@ -2,14 +2,11 @@ package com.calmlens.params;
 
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
-import com.calmlens.models.Jurisdiction;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** Changes to a project's settings, as a JSON Merge Patch: only the settings you set change, {@code humanReview} merges option by option, lists replace the current one whole, and a cleared setting returns to its default. */
 public final class ProjectSettingsValuesPatchParams extends ApiParams {
   private final @Nullable Patch<Boolean> retainContent;
-  private final @Nullable Patch<List<Jurisdiction>> optOutJurisdictions;
   private final @Nullable Patch<Boolean> blockUnmoderatedAssets;
   private final @Nullable Patch<Boolean> storeSensitiveMetadata;
   private final @Nullable Patch<Boolean> streamingEnabled;
@@ -20,7 +17,6 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
   private ProjectSettingsValuesPatchParams(Builder builder) {
     super(builder);
     this.retainContent = builder.retainContent;
-    this.optOutJurisdictions = builder.optOutJurisdictions;
     this.blockUnmoderatedAssets = builder.blockUnmoderatedAssets;
     this.storeSensitiveMetadata = builder.storeSensitiveMetadata;
     this.streamingEnabled = builder.streamingEnabled;
@@ -34,9 +30,6 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
 
   /** @return whether CalmLens keeps content: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Boolean> getRetainContent() { return java.util.Optional.ofNullable(retainContent == null ? null : retainContent.get()); }
-
-  /** @return jurisdictions the project opts out of, replacing the current list: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
-  public java.util.Optional<List<Jurisdiction>> getOptOutJurisdictions() { return java.util.Optional.ofNullable(optOutJurisdictions == null ? null : optOutJurisdictions.get()); }
 
   /** @return whether unmoderated assets are withheld: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Boolean> getBlockUnmoderatedAssets() { return java.util.Optional.ofNullable(blockUnmoderatedAssets == null ? null : blockUnmoderatedAssets.get()); }
@@ -60,12 +53,11 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("optOutJurisdictions") && optOutJurisdictions != null && optOutJurisdictions.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear(); }
+  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear(); }
 
   /** Builds {@link ProjectSettingsValuesPatchParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable Patch<Boolean> retainContent;
-    private @Nullable Patch<List<Jurisdiction>> optOutJurisdictions;
     private @Nullable Patch<Boolean> blockUnmoderatedAssets;
     private @Nullable Patch<Boolean> storeSensitiveMetadata;
     private @Nullable Patch<Boolean> streamingEnabled;
@@ -87,19 +79,6 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
      * @return this builder
      */
     public Builder clearRetainContent() { this.retainContent = Patch.clear(); return this; }
-
-    /**
-     * @param value jurisdictions the project opts out of, replacing the current list; null unsets it
-     * @return this builder
-     */
-    public Builder setOptOutJurisdictions(@Nullable List<Jurisdiction> value) { this.optOutJurisdictions = value == null ? null : Patch.value(java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value))); return this; }
-
-    /**
-     * Sends null for optOutJurisdictions, returning it to its default.
-     *
-     * @return this builder
-     */
-    public Builder clearOptOutJurisdictions() { this.optOutJurisdictions = Patch.clear(); return this; }
 
     /**
      * @param value whether unmoderated assets are withheld; null unsets it

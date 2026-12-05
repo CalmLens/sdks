@@ -259,7 +259,7 @@ func (m *MockServerClient) uploadPresetRoute(method, id, suffix string) (any, er
 // projectSettings is the settings resource, with defaults filled in.
 func (m *MockServerClient) projectSettings() calmlens.JSON {
 	settings := calmlens.JSON{
-		"retainContent": true, "optOutJurisdictions": []any{}, "blockUnmoderatedAssets": true, "storeSensitiveMetadata": false,
+		"retainContent": true, "blockUnmoderatedAssets": true, "storeSensitiveMetadata": false,
 		"streamingEnabled": false, "aiMediaSearchEnabled": false, "remoteUrlRule": nil,
 	}
 	for key, value := range m.config.settings {

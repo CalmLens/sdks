@@ -8,7 +8,6 @@ use CalmLens\CalmLensObject;
 
 /**
  * @property-read bool $retainContent
- * @property-read list<self::OPT_OUT_JURISDICTIONS_*> $optOutJurisdictions
  * @property-read bool $blockUnmoderatedAssets
  * @property-read bool $storeSensitiveMetadata
  * @property-read bool $streamingEnabled
@@ -18,8 +17,6 @@ use CalmLens\CalmLensObject;
  */
 final class ProjectSettingsValues extends CalmLensObject
 {
-    public const OPT_OUT_JURISDICTIONS_EU = 'EU';
-
     protected const FIELDS = [
         'remoteUrlRule' => RemoteUrlRule::class,
         'humanReview' => HumanReviewSettings::class,

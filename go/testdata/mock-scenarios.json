@@ -2873,9 +2873,9 @@
                 "category": "sexual"
               },
               {
-                "region": "EU",
+                "region": "FR",
                 "status": "age-restricted",
-                "rule": "eu-adult-content",
+                "rule": "fr-adult-content",
                 "category": "sexual"
               }
             ]
@@ -3083,9 +3083,9 @@
                   "category": "sexual"
                 },
                 {
-                  "region": "EU",
+                  "region": "FR",
                   "status": "age-restricted",
-                  "rule": "eu-adult-content",
+                  "rule": "fr-adult-content",
                   "category": "sexual"
                 }
               ]
@@ -3174,13 +3174,35 @@
             },
             "resource": "original",
             "viewerClaims": {
-              "region": "IT"
+              "region": "FR"
             }
           },
           "expect": {
             "cdn": {
               "status": 403,
               "code": "viewer/age-confirmation-required"
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "public.id"
+            },
+            "resource": "original",
+            "viewerClaims": {
+              "region": "IT"
+            }
+          },
+          "expect": {
+            "cdn": {
+              "status": 200,
+              "body": "hello",
+              "headers": {
+                "Content-Type": "image/png",
+                "Cache-Control": "private, no-store"
+              }
             }
           }
         },
@@ -3273,41 +3295,6 @@
           "expect": {
             "result": {
               "availability": "available"
-            }
-          }
-        },
-        {
-          "operation": "projectSettings.update",
-          "args": {
-            "settings": {
-              "optOutJurisdictions": [
-                "EU"
-              ]
-            }
-          },
-          "expect": {
-            "httpStatus": 200
-          }
-        },
-        {
-          "operation": "cdn.serve",
-          "args": {
-            "assetId": {
-              "$ref": "public.id"
-            },
-            "resource": "original",
-            "viewerClaims": {
-              "region": "IT"
-            }
-          },
-          "expect": {
-            "cdn": {
-              "status": 200,
-              "body": "hello",
-              "headers": {
-                "Content-Type": "image/png",
-                "Cache-Control": "private, no-store"
-              }
             }
           }
         },
@@ -4424,7 +4411,6 @@
             "httpStatus": 200,
             "result": {
               "revision": 1,
-              "settings.optOutJurisdictions": [],
               "settings.blockUnmoderatedAssets": true,
               "settings.remoteUrlRule": null
             }

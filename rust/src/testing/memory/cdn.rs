@@ -2,7 +2,6 @@
 use super::{cdn_response, custom, fail, text};
 use crate::error::ErrorCode;
 use crate::testing::decision::REGIONAL_STATUSES;
-use crate::testing::jurisdictions::{EU_COUNTRIES, OPTIONAL_JURISDICTIONS};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -80,32 +79,21 @@ impl RegionalRefusal {
 }
 
 /// The moderation status in force for the viewer the claims describe, like the CDN: a decision's
-/// regional outcomes (`classification.moderation.regions`) in a jurisdiction the project serves
-/// apply to viewers whose `region` claim falls under it (a country's own, or `EU` for an EU member
-/// country), and the strictest one stricter than the asset's own status wins. An asset with such
-/// an outcome needs the claim. A refused viewer gets the reason instead.
+/// regional outcomes (`classification.moderation.regions`) apply to viewers whose `region` claim
+/// names their jurisdiction, and the strictest one stricter than the asset's own status wins. An
+/// asset with such an outcome needs the claim. A refused viewer gets the reason instead.
 pub(super) fn viewer_status<'a>(
     asset: &'a Value,
-    settings: &Value,
     claims: &Value,
 ) -> Result<&'a str, RegionalRefusal> {
     let moderation = &asset["classification"]["moderation"];
     let base = text(&moderation["decision"]);
-    // A project serves every jurisdiction except the optional ones it opted out of.
-    let opted_out = settings["optOutJurisdictions"].as_array();
-    let served = |region: &str| {
-        !OPTIONAL_JURISDICTIONS.contains(&region)
-            || !opted_out
-                .into_iter()
-                .flatten()
-                .any(|opted_out| opted_out == region)
-    };
     let stricter: Vec<(&str, &str)> = moderation["regions"]
         .as_array()
         .into_iter()
         .flatten()
         .map(|entry| (text(&entry["region"]), text(&entry["status"])))
-        .filter(|(region, status)| served(region) && strictness(status) > strictness(base))
+        .filter(|(_, status)| strictness(status) > strictness(base))
         .collect();
     if stricter.is_empty() {
         return Ok(base);
@@ -113,10 +101,9 @@ pub(super) fn viewer_status<'a>(
     let Some(viewer) = claims["region"].as_str() else {
         return Err(RegionalRefusal::RegionRequired);
     };
-    let in_eu = EU_COUNTRIES.contains(&viewer);
     let strictest = stricter
         .into_iter()
-        .filter(|(region, _)| *region == viewer || (*region == "EU" && in_eu))
+        .filter(|(region, _)| *region == viewer)
         .map(|(_, status)| status)
         .max_by_key(|status| strictness(status));
     match strictest {
@@ -159,7 +146,7 @@ pub(super) fn serve_info(
     {
         "unavailable"
     } else {
-        match viewer_status(asset, settings, &claims) {
+        match viewer_status(asset, &claims) {
             Err(_) => "unavailable",
             Ok("age-restricted") if claims["ageConfirmed"] != true => "age-restricted",
             Ok(_) => "available",

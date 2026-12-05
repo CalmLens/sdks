@@ -23,8 +23,8 @@ use std::marker::PhantomData;
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TestInput {
-    /// Delivery actions for regions (`DE`, `AT`, `FR`, `GB`, `EU`, `AU` or `BR`, each at most
-    /// once); at most 7.
+    /// Delivery actions for regions (`DE`, `AT`, `FR`, `GB`, `AU` or `BR`, each at most
+    /// once); at most 6.
     #[serde(default)]
     pub regional_actions: Option<Vec<TestRegionalAction>>,
     /// Categories reported as not assessed; unique, and none with instances.
@@ -371,7 +371,7 @@ fn only_true<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TestRegionalAction {
-    /// The region: `DE`, `AT`, `FR`, `GB`, `EU`, `AU` or `BR`.
+    /// The region: `DE`, `AT`, `FR`, `GB`, `AU` or `BR`.
     pub region: String,
     /// The action there: `limit`, `age-restrict` or `block`.
     pub action: String,
@@ -610,7 +610,7 @@ pub const MEDIA_TEST_SIGNALS: &[&str] = &[
     "violence.graphic",
 ];
 
-const REGIONS: &[&str] = &["DE", "AT", "FR", "GB", "EU", "AU", "BR"];
+const REGIONS: &[&str] = &["DE", "AT", "FR", "GB", "AU", "BR"];
 const ACTIONS: &[&str] = &["limit", "age-restrict", "block"];
 const HEX_WORDS: [&str; 16] = [
     "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "alpha",

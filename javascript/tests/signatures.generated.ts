@@ -311,19 +311,19 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.uploadPresets.delete({});
   void client.uploadPresets.delete({"uploadPresetId":"preset_4Lk8Qw2Xm9Rt5Vb3Nc7P"});
   void client.projectSettings.get();
-  void client.projectSettings.update({"settings":{"optOutJurisdictions":["EU"],"blockUnmoderatedAssets":false,"remoteUrlRule":null}});
+  void client.projectSettings.update({"settings":{"retainContent":false,"blockUnmoderatedAssets":false,"remoteUrlRule":null}});
   // @ts-expect-error projectSettings.update requires settings
   void client.projectSettings.update({});
-  void client.projectSettings.update({"revision":1,"settings":{"optOutJurisdictions":["EU"],"blockUnmoderatedAssets":false,"remoteUrlRule":null}});
-  void client.projectSettings.update({"revision":4,"settings":{"retainContent":true,"optOutJurisdictions":["EU"],"blockUnmoderatedAssets":true,"storeSensitiveMetadata":true,"streamingEnabled":true,"aiMediaSearchEnabled":true,"remoteUrlRule":{"mode":"allow","domains":["example.com"]},"humanReview":{"allowedSamplePercent":1.5,"restrictedSamplePercent":1.5,"uncertaintyMarginPercent":1.5,"reviewMissingEvidence":true}}});
-  void client.projectSettings.update({"revision":4,"settings":{"retainContent":true,"optOutJurisdictions":["EU"],"blockUnmoderatedAssets":true,"storeSensitiveMetadata":true,"streamingEnabled":true,"aiMediaSearchEnabled":true,"remoteUrlRule":{"mode":"deny","domains":["example.com"]},"humanReview":{"allowedSamplePercent":1.5,"restrictedSamplePercent":1.5,"uncertaintyMarginPercent":1.5,"reviewMissingEvidence":true}}});
-  void client.projectSettings.update({"revision":4,"settings":{"optOutJurisdictions":["EU"],"blockUnmoderatedAssets":false,"remoteUrlRule":null},"searchIndexingBudgetUnits":1.5});
+  void client.projectSettings.update({"revision":1,"settings":{"retainContent":false,"blockUnmoderatedAssets":false,"remoteUrlRule":null}});
+  void client.projectSettings.update({"revision":4,"settings":{"retainContent":true,"blockUnmoderatedAssets":true,"storeSensitiveMetadata":true,"streamingEnabled":true,"aiMediaSearchEnabled":true,"remoteUrlRule":{"mode":"allow","domains":["example.com"]},"humanReview":{"allowedSamplePercent":1.5,"restrictedSamplePercent":1.5,"uncertaintyMarginPercent":1.5,"reviewMissingEvidence":true}}});
+  void client.projectSettings.update({"revision":4,"settings":{"retainContent":true,"blockUnmoderatedAssets":true,"storeSensitiveMetadata":true,"streamingEnabled":true,"aiMediaSearchEnabled":true,"remoteUrlRule":{"mode":"deny","domains":["example.com"]},"humanReview":{"allowedSamplePercent":1.5,"restrictedSamplePercent":1.5,"uncertaintyMarginPercent":1.5,"reviewMissingEvidence":true}}});
+  void client.projectSettings.update({"revision":4,"settings":{"retainContent":false,"blockUnmoderatedAssets":false,"remoteUrlRule":null},"searchIndexingBudgetUnits":1.5});
   void client.projectSettings.patch({"settings":{"humanReview":{"uncertaintyMarginPercent":5},"remoteUrlRule":null}});
   // @ts-expect-error projectSettings.patch requires settings
   void client.projectSettings.patch({});
   void client.projectSettings.patch({"revision":1,"settings":{"humanReview":{"uncertaintyMarginPercent":5},"remoteUrlRule":null}});
-  void client.projectSettings.patch({"revision":4,"settings":{"retainContent":true,"optOutJurisdictions":["EU"],"blockUnmoderatedAssets":true,"storeSensitiveMetadata":true,"streamingEnabled":true,"aiMediaSearchEnabled":true,"remoteUrlRule":{"mode":"allow","domains":["example.com"]},"humanReview":{"allowedSamplePercent":1.5,"restrictedSamplePercent":1.5,"uncertaintyMarginPercent":1.5,"reviewMissingEvidence":true}}});
-  void client.projectSettings.patch({"revision":4,"settings":{"retainContent":true,"optOutJurisdictions":["EU"],"blockUnmoderatedAssets":true,"storeSensitiveMetadata":true,"streamingEnabled":true,"aiMediaSearchEnabled":true,"remoteUrlRule":{"mode":"deny","domains":["example.com"]},"humanReview":{"allowedSamplePercent":1.5,"restrictedSamplePercent":1.5,"uncertaintyMarginPercent":1.5,"reviewMissingEvidence":true}}});
+  void client.projectSettings.patch({"revision":4,"settings":{"retainContent":true,"blockUnmoderatedAssets":true,"storeSensitiveMetadata":true,"streamingEnabled":true,"aiMediaSearchEnabled":true,"remoteUrlRule":{"mode":"allow","domains":["example.com"]},"humanReview":{"allowedSamplePercent":1.5,"restrictedSamplePercent":1.5,"uncertaintyMarginPercent":1.5,"reviewMissingEvidence":true}}});
+  void client.projectSettings.patch({"revision":4,"settings":{"retainContent":true,"blockUnmoderatedAssets":true,"storeSensitiveMetadata":true,"streamingEnabled":true,"aiMediaSearchEnabled":true,"remoteUrlRule":{"mode":"deny","domains":["example.com"]},"humanReview":{"allowedSamplePercent":1.5,"restrictedSamplePercent":1.5,"uncertaintyMarginPercent":1.5,"reviewMissingEvidence":true}}});
   void client.projectSettings.patch({"revision":4,"settings":{"humanReview":{"uncertaintyMarginPercent":5},"remoteUrlRule":null},"searchIndexingBudgetUnits":1.5});
   void client.metadataFields.list();
   void client.metadataFields.ensure({"fields":[{"id":"userId","title":"User","type":"string","icon":"user","color":"#2563eb"}]});

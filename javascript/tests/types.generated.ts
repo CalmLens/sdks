@@ -592,7 +592,7 @@ type T_shared_22 = {
   )[];
 };
 type T_shared_23 = {
-  region: "DE" | "AT" | "FR" | "GB" | "EU" | "AU" | "BR";
+  region: "DE" | "AT" | "FR" | "GB" | "AU" | "BR";
   status: "limited" | "age-restricted" | "blocked" | "purged";
   rule: string;
   category?:
@@ -1117,7 +1117,6 @@ type T_shared_71 = {
 };
 type T_shared_70 = {
   retainContent: boolean;
-  optOutJurisdictions: "EU"[];
   blockUnmoderatedAssets: boolean;
   storeSensitiveMetadata: boolean;
   streamingEnabled: boolean;
@@ -2076,11 +2075,7 @@ export function checkTypes(): void {
                 | { key: "asset-name"; value: string | null; url?: string }
                 | T_shared_53
                 | { key: "parent-asset"; value: string; url?: string }
-                | {
-                    key: "region";
-                    value: "DE" | "AT" | "FR" | "GB" | "EU" | "AU" | "BR";
-                    url?: string;
-                  }
+                | { key: "region"; value: "DE" | "AT" | "FR" | "GB" | "AU" | "BR"; url?: string }
                 | { key: "rule"; value: string; url?: string }
                 | {
                     key: "status";
@@ -3046,7 +3041,6 @@ export function checkTypes(): void {
         revision?: number;
         settings: {
           retainContent?: boolean;
-          optOutJurisdictions?: "EU"[];
           blockUnmoderatedAssets?: boolean;
           storeSensitiveMetadata?: boolean;
           streamingEnabled?: boolean;
@@ -3078,7 +3072,6 @@ export function checkTypes(): void {
         revision?: number;
         settings: {
           retainContent?: boolean | null;
-          optOutJurisdictions?: "EU"[] | null;
           blockUnmoderatedAssets?: boolean | null;
           storeSensitiveMetadata?: boolean | null;
           streamingEnabled?: boolean | null;

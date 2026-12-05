@@ -22,7 +22,7 @@ from .types import ClassificationCategory
 #: A scenario instance's policy action.
 SignedTestAction = Literal["limit", "age-restrict", "block"]
 #: A regional action's region.
-SignedTestRegion = Literal["DE", "AT", "FR", "GB", "EU", "AU", "BR"]
+SignedTestRegion = Literal["DE", "AT", "FR", "GB", "AU", "BR"]
 #: A regional action's action.
 SignedTestRegionalActionName = Literal["limit", "age-restrict", "block"]
 #: A shortcut for a common scenario: a category or one of the named signals.
@@ -129,7 +129,7 @@ class PaintedTestImage:
 
 
 _ACTIONS = ("limit", "age-restrict", "block")
-_REGIONS = ("DE", "AT", "FR", "GB", "EU", "AU", "BR")
+_REGIONS = ("DE", "AT", "FR", "GB", "AU", "BR")
 _REGIONAL_ACTIONS = ("limit", "age-restrict", "block")
 _REVIEW_REASONS = ("sampled", "uncertain")
 _KEY = re.compile(r"[a-f0-9]{32}")

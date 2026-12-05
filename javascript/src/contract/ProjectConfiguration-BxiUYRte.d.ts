@@ -1,6 +1,6 @@
-import "./Classification-Bwe3oeUV.js";
+import "./Classification-D_gFVKXB.js";
 import "./SharedConstants-nmG_MDER.js";
-import "./UploadPreset-D6OU-VaN.js";
+import "./UploadPreset-CAqhPCqL.js";
 import * as zod from "zod";
 declare const PUBLIC_UPLOAD_PRESET_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
@@ -110,9 +110,6 @@ type EnsureUploadPresetInput = zod.input<typeof ENSURE_UPLOAD_PRESET_SCHEMA>;
  */
 declare const PUBLIC_PROJECT_SETTINGS_SCHEMA: zod.ZodObject<{
   retainContent: zod.ZodDefault<zod.ZodBoolean>;
-  optOutJurisdictions: zod.ZodDefault<zod.ZodArray<zod.ZodEnum<{
-    EU: "EU";
-  }>>>;
   blockUnmoderatedAssets: zod.ZodDefault<zod.ZodBoolean>;
   storeSensitiveMetadata: zod.ZodDefault<zod.ZodBoolean>;
   streamingEnabled: zod.ZodDefault<zod.ZodBoolean>;
@@ -137,9 +134,6 @@ declare const PROJECT_SETTINGS_RESOURCE_SCHEMA: zod.ZodObject<{
   revision: zod.ZodNumber;
   settings: zod.ZodObject<{
     retainContent: zod.ZodDefault<zod.ZodBoolean>;
-    optOutJurisdictions: zod.ZodDefault<zod.ZodArray<zod.ZodEnum<{
-      EU: "EU";
-    }>>>;
     blockUnmoderatedAssets: zod.ZodDefault<zod.ZodBoolean>;
     storeSensitiveMetadata: zod.ZodDefault<zod.ZodBoolean>;
     streamingEnabled: zod.ZodDefault<zod.ZodBoolean>;
@@ -164,9 +158,6 @@ declare const PUT_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
   revision: zod.ZodOptional<zod.ZodNumber>;
   settings: zod.ZodObject<{
     retainContent: zod.ZodDefault<zod.ZodBoolean>;
-    optOutJurisdictions: zod.ZodDefault<zod.ZodArray<zod.ZodEnum<{
-      EU: "EU";
-    }>>>;
     blockUnmoderatedAssets: zod.ZodDefault<zod.ZodBoolean>;
     storeSensitiveMetadata: zod.ZodDefault<zod.ZodBoolean>;
     streamingEnabled: zod.ZodDefault<zod.ZodBoolean>;
@@ -193,7 +184,6 @@ declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
   searchIndexingBudgetUnits: zod.ZodOptional<zod.ZodNumber>;
   settings: zod.ZodType<{
     retainContent?: boolean | null | undefined;
-    optOutJurisdictions?: "EU"[] | null | undefined;
     blockUnmoderatedAssets?: boolean | null | undefined;
     storeSensitiveMetadata?: boolean | null | undefined;
     streamingEnabled?: boolean | null | undefined;
@@ -210,7 +200,6 @@ declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
     } | null | undefined;
   }, unknown, zod.core.$ZodTypeInternals<{
     retainContent?: boolean | null | undefined;
-    optOutJurisdictions?: "EU"[] | null | undefined;
     blockUnmoderatedAssets?: boolean | null | undefined;
     storeSensitiveMetadata?: boolean | null | undefined;
     streamingEnabled?: boolean | null | undefined;

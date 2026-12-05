@@ -46,7 +46,7 @@ module CalmLens
     Image = Struct.new(:width, :height, :rgba, :png, keyword_init: true)
 
     # The regions a regional action can name.
-    REGIONS = %w[DE AT FR GB EU AU BR].freeze
+    REGIONS = %w[DE AT FR GB AU BR].freeze
     # The signals {generate_text_code}, {paint_image} and {for_signal} accept: `clean` for no
     # findings, the categories and five named shortcuts.
     SIGNALS = (['clean'] + MockClassification::CATEGORIES +

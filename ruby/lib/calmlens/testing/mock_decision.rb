@@ -102,8 +102,8 @@ module CalmLens
     # Adds a regional outcome, as `classification.moderation.regions` reports it: viewers under the
     # `region` jurisdiction get `status` because of the mandatory `rule`, optionally for findings in
     # `category`. The mock CDN applies it for a viewer whose `region` claim is under that
-    # jurisdiction, while the project serves it. Outcomes are reported in call order.
-    # @param region [String] a jurisdiction other than `global`, such as `DE` or `EU`
+    # jurisdiction. Outcomes are reported in call order.
+    # @param region [String] a jurisdiction other than `global`, such as `DE` or `FR`
     # @param status [String] `limited`, `age-restricted`, `blocked` or `purged`
     # @param rule [String]
     # @param category [String, nil]

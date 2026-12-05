@@ -271,8 +271,6 @@ type HumanReviewSettingsInput struct {
 type ProjectSettings struct {
 	responseJSON
 	RetainContent bool `json:"retainContent"`
-	// OptOutJurisdictions are optional standards this project doesn't serve, such as "EU".
-	OptOutJurisdictions []Jurisdiction `json:"optOutJurisdictions"`
 	// BlockUnmoderatedAssets makes the CDN refuse assets whose moderation is still pending.
 	BlockUnmoderatedAssets bool `json:"blockUnmoderatedAssets"`
 	// StoreSensitiveMetadata keeps embedded image metadata (EXIF, XMP and IPTC) on uploads.
@@ -302,8 +300,6 @@ type ProjectSettingsResource struct {
 type ProjectSettingsInput struct {
 	// RetainContent defaults to true.
 	RetainContent *bool `json:"retainContent"`
-	// OptOutJurisdictions defaults to none.
-	OptOutJurisdictions []Jurisdiction `json:"optOutJurisdictions"`
 	// BlockUnmoderatedAssets defaults to true.
 	BlockUnmoderatedAssets *bool `json:"blockUnmoderatedAssets"`
 	// StoreSensitiveMetadata defaults to false.
@@ -324,9 +320,6 @@ func (s ProjectSettingsInput) MarshalJSON() ([]byte, error) {
 	body := map[string]any{}
 	if s.RetainContent != nil {
 		body["retainContent"] = *s.RetainContent
-	}
-	if s.OptOutJurisdictions != nil {
-		body["optOutJurisdictions"] = s.OptOutJurisdictions
 	}
 	if s.BlockUnmoderatedAssets != nil {
 		body["blockUnmoderatedAssets"] = *s.BlockUnmoderatedAssets
@@ -374,7 +367,6 @@ type PatchProjectSettingsOptions struct {
 // HumanReview changes only the fields it sets. See ProjectSettings for what each one does.
 type ProjectSettingsPatch struct {
 	RetainContent          Patch[bool]
-	OptOutJurisdictions    Patch[[]Jurisdiction]
 	BlockUnmoderatedAssets Patch[bool]
 	StoreSensitiveMetadata Patch[bool]
 	StreamingEnabled       Patch[bool]
@@ -389,7 +381,6 @@ type ProjectSettingsPatch struct {
 func (p ProjectSettingsPatch) MarshalJSON() ([]byte, error) {
 	body := map[string]any{}
 	p.RetainContent.put(body, "retainContent")
-	p.OptOutJurisdictions.put(body, "optOutJurisdictions")
 	p.BlockUnmoderatedAssets.put(body, "blockUnmoderatedAssets")
 	p.StoreSensitiveMetadata.put(body, "storeSensitiveMetadata")
 	p.StreamingEnabled.put(body, "streamingEnabled")
@@ -574,14 +565,6 @@ func (s *MetadataFieldsService) Delete(ctx context.Context, options DeleteMetada
 	}
 	return s.c.request(ctx, "DELETE", s.c.project("metadata-fields/"+escaped), params, nil, nil)
 }
-
-// Jurisdiction is an optional standard a project can opt out of serving.
-type Jurisdiction string
-
-const (
-	// JurisdictionEU is the European Union's standard.
-	JurisdictionEU Jurisdiction = "EU"
-)
 
 // RemoteURLRuleMode is how a RemoteURLRule uses its domains.
 type RemoteURLRuleMode string

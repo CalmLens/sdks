@@ -4467,7 +4467,7 @@ impl Backend {
         };
         // Then the decision's regional outcomes for the viewer's region, which may block the asset
         // or age-restrict it for this viewer.
-        let status = match viewer_status(asset, &settings, &claims) {
+        let status = match viewer_status(asset, &claims) {
             Ok(status) => status,
             Err(refusal) => return refusal.response(),
         };

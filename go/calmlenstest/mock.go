@@ -4321,16 +4321,9 @@ var regionalRank = map[string]int{
 }
 
 // regionalModeration is the asset's moderation status for the viewer the claims describe, like the
-// CDN: the strictest regional outcome stricter than moderation whose jurisdiction the project
-// serves (every one but those in settings.optOutJurisdictions) and covers the claimed region (its
-// own, or EU for an EU member country), or else moderation. regionRequired reports an asset
-// with such an outcome somewhere and no region claim.
+// CDN: the strictest regional outcome stricter than moderation for the claimed region, or else
+// moderation. regionRequired reports an asset with such an outcome somewhere and no region claim.
 func (m *MockServerClient) regionalModeration(asset calmlens.JSON, moderation string, claims map[string]any) (status string, regionRequired bool) {
-	optedOut := map[string]bool{}
-	optOut, _ := asJSON(m.projectSettings()["settings"])["optOutJurisdictions"].([]any)
-	for _, jurisdiction := range optOut {
-		optedOut[text(jurisdiction)] = true
-	}
 	region := text(claims["region"])
 	regions, _ := section(section(asset, "classification"), "moderation")["regions"].([]any)
 	status = moderation
@@ -4338,12 +4331,11 @@ func (m *MockServerClient) regionalModeration(asset calmlens.JSON, moderation st
 	for _, value := range regions {
 		entry := asJSON(value)
 		jurisdiction, entryStatus := text(entry["region"]), text(entry["status"])
-		if optedOut[jurisdiction] || regionalRank[entryStatus] <= regionalRank[moderation] {
+		if regionalRank[entryStatus] <= regionalRank[moderation] {
 			continue
 		}
 		stricter = true
-		applies := jurisdiction == region || jurisdiction == "EU" && euCountries[region]
-		if region != "" && applies && regionalRank[entryStatus] > regionalRank[status] {
+		if region != "" && jurisdiction == region && regionalRank[entryStatus] > regionalRank[status] {
 			status = entryStatus
 		}
 	}

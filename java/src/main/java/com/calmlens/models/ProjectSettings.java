@@ -1,7 +1,6 @@
 package com.calmlens.models;
 
 import com.calmlens.internal.Required;
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -9,7 +8,6 @@ import java.util.Optional;
  */
 public final class ProjectSettings extends CalmLensObject {
   @Required private Boolean retainContent;
-  @Required private List<Jurisdiction> optOutJurisdictions;
   @Required private Boolean blockUnmoderatedAssets;
   @Required private Boolean storeSensitiveMetadata;
   @Required private Boolean streamingEnabled;
@@ -21,9 +19,6 @@ public final class ProjectSettings extends CalmLensObject {
 
   /** @return whether new uploads keep their content after processing */
   public boolean getRetainContent() { return required(retainContent, "retainContent"); }
-
-  /** @return optional standards the project doesn't serve, such as {@code EU} */
-  public List<Jurisdiction> getOptOutJurisdictions() { return required(optOutJurisdictions, "optOutJurisdictions"); }
 
   /** @return whether the CDN refuses to serve assets whose moderation is pending */
   public boolean getBlockUnmoderatedAssets() { return required(blockUnmoderatedAssets, "blockUnmoderatedAssets"); }

@@ -1,4 +1,4 @@
-import "./Classification-Bwe3oeUV.js";
+import "./Classification-D_gFVKXB.js";
 import * as zod from "zod";
 /**
  * Where the asset is in the pipeline: waiting for its content or its turn (`queued`), being
@@ -1115,7 +1115,6 @@ declare const ASSET_MODERATION_SCHEMA: zod.ZodObject<{
       AU: "AU";
       BR: "BR";
       DE: "DE";
-      EU: "EU";
       FR: "FR";
       GB: "GB";
     }>;
@@ -6773,7 +6772,6 @@ declare const ASSET_CLASSIFICATION_SCHEMA: zod.ZodObject<{
         AU: "AU";
         BR: "BR";
         DE: "DE";
-        EU: "EU";
         FR: "FR";
         GB: "GB";
       }>;
@@ -12730,7 +12728,6 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
           AU: "AU";
           BR: "BR";
           DE: "DE";
-          EU: "EU";
           FR: "FR";
           GB: "GB";
         }>;

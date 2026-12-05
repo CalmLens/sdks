@@ -157,7 +157,7 @@ public final class TestInputs {
   public static final int COMPACT_CODE_LENGTH = 23;
 
   private static final List<String> ACTIONS = List.of("limit", "age-restrict", "block");
-  private static final List<String> REGIONS = List.of("DE", "AT", "FR", "GB", "EU", "AU", "BR");
+  private static final List<String> REGIONS = List.of("DE", "AT", "FR", "GB", "AU", "BR");
   private static final List<String> REGIONAL_ACTIONS = List.of("limit", "age-restrict", "block");
   private static final Pattern KEY = Pattern.compile("[a-f0-9]{32}");
   private static final String[] WORDS = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "alpha", "bravo", "charlie", "delta", "echo", "foxtrot"};
@@ -353,7 +353,7 @@ public final class TestInputs {
     }
     List<TestInput.RegionalAction> regional = input.regionalActions();
     if (regional != null) {
-      if (regional.size() > REGIONS.size()) throw invalid("A test scenario has at most 7 regional actions");
+      if (regional.size() > REGIONS.size()) throw invalid("A test scenario has at most " + REGIONS.size() + " regional actions");
       Set<String> seen = new HashSet<>();
       for (TestInput.RegionalAction action : regional) {
         if (action == null || !in(REGIONS, action.region()) || !seen.add(action.region()))

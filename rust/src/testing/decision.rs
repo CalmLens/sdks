@@ -264,10 +264,10 @@ impl MockDecision {
     }
     /// Adds a stricter outcome in one jurisdiction, as `classification.moderation.regions`
     /// reports it: `status` (`limited`, `age-restricted`, `blocked` or `purged`) in `region`
-    /// (`DE`, `AT`, `FR`, `GB`, `EU`, `AU` or `BR`) under mandatory rule `rule`, optionally acting
+    /// (`DE`, `AT`, `FR`, `GB`, `AU` or `BR`) under mandatory rule `rule`, optionally acting
     /// on `category`'s findings. Each call adds one entry, in call order. The mock CDN applies an
-    /// entry stricter than the decision's own status to viewers whose `region` claim falls under
-    /// a jurisdiction the project serves, and refuses an asset with one to a viewer without a
+    /// entry stricter than the decision's own status to viewers whose `region` claim names its
+    /// jurisdiction, and refuses an asset with one to a viewer without a
     /// `region` claim (`viewer/region-required`).
     ///
     /// Fails with `sdk/invalid-argument` for any other region or status, an unknown category, or

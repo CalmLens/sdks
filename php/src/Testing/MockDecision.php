@@ -93,7 +93,7 @@ final class MockDecision
 
     /**
      * Adds a regional outcome, as `classification.moderation.regions` reports it: in `$region` (a
-     * jurisdiction other than `global`: DE, AT, FR, GB, EU, AU or BR), the asset is `$status`
+     * jurisdiction other than `global`: DE, AT, FR, GB, AU or BR), the asset is `$status`
      * (`limited`, `age-restricted`, `blocked` or `purged`) by the regional `$rule`, optionally for
      * `$category`. The mock CDN applies it to viewers whose `region` claim is in that jurisdiction.
      * Outcomes are reported in the order they are added.

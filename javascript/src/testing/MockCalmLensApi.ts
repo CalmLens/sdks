@@ -42,7 +42,7 @@ import type { TypedEvent } from "../contract/Event.js";
 import type { Folder } from "../contract/Folder.js";
 import { type IdPrefix, isId } from "../contract/Ids.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
-import { EU_COUNTRIES, VIEWER_CLAIMS_SCHEMA } from "../contract/Jurisdiction.js";
+import { VIEWER_CLAIMS_SCHEMA } from "../contract/Jurisdiction.js";
 import { CLASSIFICATION_CATEGORIES } from "../contract/ModerationCategories.js";
 import {
   MODERATION_CONTEXT_MAX_ITEM_CHARACTERS,
@@ -4447,7 +4447,6 @@ export class MockCalmLensApi {
       revision: this.settingsRevision,
       settings: {
         retainContent: true,
-        optOutJurisdictions: [],
         blockUnmoderatedAssets: true,
         storeSensitiveMetadata: false,
         streamingEnabled: false,
@@ -4907,9 +4906,8 @@ export class MockCalmLensApi {
    * Whether the viewer the claims describe may see an asset that no unconditional check refused,
    * as the CDN decides (AssetAvailability.ts, decideAssetAvailability): while the project blocks
    * unmoderated assets, one still queued or processing is unavailable. Then the strictest of the
-   * decision's regional outcomes that is stricter than its own status applies, among the viewer's
-   * country and, in an EU member state, the EU, while the project serves that jurisdiction:
-   * blocked or purged is unavailable and age-restricted needs `ageConfirmed`. An asset with such an
+   * decision's regional outcomes that is stricter than its own status applies for the viewer's
+   * country: blocked or purged is unavailable and age-restricted needs `ageConfirmed`. An asset with such an
    * outcome needs the viewer's region, which the CDN reads from the connection when the claims
    * leave it out; the mock has no connection, so it needs the claim.
    */
@@ -4926,9 +4924,8 @@ export class MockCalmLensApi {
       return { availability: "unavailable", code: "asset/not-available" };
     const status = asset.classification.moderation.decision;
     const base = REGIONAL_STATUS_RANK[status as keyof typeof REGIONAL_STATUS_RANK] ?? 0;
-    const optedOut: readonly string[] = settings.optOutJurisdictions ?? [];
     const stricter = (asset.classification.moderation.regions ?? []).filter(
-      (entry) => !optedOut.includes(entry.region) && REGIONAL_STATUS_RANK[entry.status] > base,
+      (entry) => REGIONAL_STATUS_RANK[entry.status] > base,
     );
     let delivered = status;
     if (stricter.length) {
@@ -4936,9 +4933,7 @@ export class MockCalmLensApi {
       if (typeof region !== "string" || !region)
         return { availability: "unavailable", code: "viewer/region-required" };
       const applied = stricter
-        .filter(
-          (entry) => entry.region === region || (entry.region === "EU" && EU_COUNTRIES.has(region)),
-        )
+        .filter((entry) => entry.region === region)
         .sort((a, b) => REGIONAL_STATUS_RANK[b.status] - REGIONAL_STATUS_RANK[a.status])[0];
       if (applied?.status === "blocked" || applied?.status === "purged")
         return { availability: "unavailable", code: "asset/not-available" };

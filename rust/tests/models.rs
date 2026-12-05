@@ -622,7 +622,6 @@ fn report_policy_snapshot_decodes_into_typed_models() {
 fn settings_read_convert_to_a_definition_holding_every_setting() {
     let read = json!({
         "retainContent": true,
-        "optOutJurisdictions": ["EU"],
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,

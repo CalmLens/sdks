@@ -1,4 +1,4 @@
-import { n as ClassificationCategory, s as ModerationQualifier } from "./Classification-Bwe3oeUV.js";
+import { n as ClassificationCategory, s as ModerationQualifier } from "./Classification-D_gFVKXB.js";
 import * as z from "zod";
 interface RgbaImage {
   width: number;
@@ -71,7 +71,6 @@ declare const TEST_INPUT_SCHEMA: z.ZodObject<{
       AU: "AU";
       BR: "BR";
       DE: "DE";
-      EU: "EU";
       FR: "FR";
       GB: "GB";
     }>;
@@ -317,7 +316,7 @@ declare function detectTestImage(image: RgbaImage, key: string,
   whole?: boolean;
 }): Promise<{
   regionalActions?: {
-    region: "AT" | "AU" | "BR" | "DE" | "EU" | "FR" | "GB";
+    region: "AT" | "AU" | "BR" | "DE" | "FR" | "GB";
     action: "age-restrict" | "block" | "limit";
   }[] | undefined;
   unassessedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;

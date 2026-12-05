@@ -307,7 +307,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	ASSET_REGIONAL_EVIDENCE_REQUIRED: new ErrorCode({
 		id: "asset/regional-evidence-required",
-		defaultMessage: "This asset needs moderation evidence for the newly served jurisdiction.",
+		defaultMessage: "This asset lacks the moderation evidence a rule in the viewer's jurisdiction needs.",
 		status: 403
 	}),
 	SIGNED_URL_EXPIRED: new ErrorCode({

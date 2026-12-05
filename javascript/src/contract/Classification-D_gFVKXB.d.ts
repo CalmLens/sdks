@@ -2,7 +2,6 @@ import "./ModerationContext-Bj-ABCbC.js";
 import "./PolicyRule-CarhMHrj.js";
 import "./HashList-B-tYWgXP.js";
 import * as z from "zod";
-declare const EU_COUNTRIES: Set<string>;
 /** Customer assertions used only for this CDN request. */
 declare const VIEWER_CLAIMS_SCHEMA: z.ZodObject<{
   region: z.ZodOptional<z.ZodEnum<{
@@ -6679,4 +6678,4 @@ declare const CATEGORIES_SCHEMA: z.ZodObject<{
   }, z.core.$strict>], "status">;
 }, z.core.$strict>;
 type ClassificationCategories = z.infer<typeof CATEGORIES_SCHEMA>;
-export { ClassificationQualifierResults as a, EU_COUNTRIES as c, ClassificationNotEvaluatedReason as i, VIEWER_CLAIMS_SCHEMA as l, ClassificationCategory as n, Likelihood as o, ClassificationCategoryReport as r, ModerationQualifier as s, ClassificationCategories as t };
+export { ClassificationQualifierResults as a, VIEWER_CLAIMS_SCHEMA as c, ClassificationNotEvaluatedReason as i, ClassificationCategory as n, Likelihood as o, ClassificationCategoryReport as r, ModerationQualifier as s, ClassificationCategories as t };

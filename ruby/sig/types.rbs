@@ -86,7 +86,7 @@ module CalmLens
   type asset_rendered_kind = "image" | "pdf" | "video" | "audio"
 
   # The regions whose laws set mandatory delivery rules.
-  type moderation_region = "DE" | "AT" | "FR" | "GB" | "EU" | "AU" | "BR"
+  type moderation_region = "DE" | "AT" | "FR" | "GB" | "AU" | "BR"
 
   # ---- Moderation report (Classification.ts, ProcessingFeatures.ts) ----------------------------
 
@@ -240,9 +240,6 @@ module CalmLens
 
   type upload_preset_access = "token" | "anyone"
 
-  # Jurisdictions a project can opt out of serving.
-  type opt_out_jurisdiction = "EU"
-
   type metadata_field_type = "string" | "number" | "boolean" | "date" | "url"
   type metadata_field_icon = "tag" | "hash" | "user" | "folder" | "layers" | "photo" | "link"
 
@@ -379,7 +376,6 @@ module CalmLens
   }
   # The complete settings: those left out return to their defaults.
   type project_settings_input = {
-    ?opt_out_jurisdictions: Array[opt_out_jurisdiction],
     ?retain_content: bool,
     ?block_unmoderated_assets: bool,
     ?store_sensitive_metadata: bool,
@@ -396,7 +392,6 @@ module CalmLens
   # A JSON Merge Patch of the project's settings, as {ProjectSettings#patch} takes it: settings left
   # out are unchanged, nil returns one to its default and a list replaces the whole list.
   type project_settings_patch = {
-    ?opt_out_jurisdictions: Array[opt_out_jurisdiction]?,
     ?retain_content: bool?,
     ?block_unmoderated_assets: bool?,
     ?store_sensitive_metadata: bool?,

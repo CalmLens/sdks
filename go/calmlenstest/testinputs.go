@@ -22,7 +22,7 @@ import (
 // actions, categories left unassessed, person and face detection results and a human review. A nil
 // list is omitted from the signed scenario; a non-nil empty list is sent as an empty list.
 type TestInput struct {
-	// RegionalActions restrict delivery in up to 7 regions, each listed once.
+	// RegionalActions restrict delivery in up to 6 regions, each listed once.
 	RegionalActions []TestRegionalAction `json:"regionalActions"`
 	// UnassessedCategories are categories reported as not evaluated; none may have instances.
 	UnassessedCategories []string `json:"unassessedCategories"`
@@ -68,7 +68,7 @@ type TestInstance struct {
 	Qualifiers []string `json:"qualifiers,omitempty"`
 }
 
-// TestRegionalAction restricts delivery in one region: DE, AT, FR, GB, EU, AU or BR, with
+// TestRegionalAction restricts delivery in one region: DE, AT, FR, GB, AU or BR, with
 // action "limit", "age-restrict" or "block".
 type TestRegionalAction struct {
 	Region string `json:"region"`
@@ -271,7 +271,7 @@ func testInputQualifiers() map[string][]string {
 
 var (
 	testInputActions    = []string{"limit", "age-restrict", "block"}
-	testRegions         = []string{"DE", "AT", "FR", "GB", "EU", "AU", "BR"}
+	testRegions         = []string{"DE", "AT", "FR", "GB", "AU", "BR"}
 	regionalTestActions = []string{"limit", "age-restrict", "block"}
 )
 

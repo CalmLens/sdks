@@ -2,14 +2,11 @@ package com.calmlens.params;
 
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
-import com.calmlens.models.Jurisdiction;
-import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** A project's settings. */
 public final class ProjectSettingsParams extends ApiParams {
   private final @Nullable Boolean retainContent;
-  private final @Nullable List<Jurisdiction> optOutJurisdictions;
   private final @Nullable Boolean blockUnmoderatedAssets;
   private final @Nullable Boolean storeSensitiveMetadata;
   private final @Nullable Boolean streamingEnabled;
@@ -20,7 +17,6 @@ public final class ProjectSettingsParams extends ApiParams {
   private ProjectSettingsParams(Builder builder) {
     super(builder);
     this.retainContent = builder.retainContent;
-    this.optOutJurisdictions = builder.optOutJurisdictions;
     this.blockUnmoderatedAssets = builder.blockUnmoderatedAssets;
     this.storeSensitiveMetadata = builder.storeSensitiveMetadata;
     this.streamingEnabled = builder.streamingEnabled;
@@ -34,9 +30,6 @@ public final class ProjectSettingsParams extends ApiParams {
 
   /** @return whether CalmLens keeps content; empty when unset */
   public java.util.Optional<Boolean> getRetainContent() { return java.util.Optional.ofNullable(retainContent); }
-
-  /** @return jurisdictions the project opts out of; empty when unset */
-  public java.util.Optional<List<Jurisdiction>> getOptOutJurisdictions() { return java.util.Optional.ofNullable(optOutJurisdictions); }
 
   /** @return whether unmoderated assets are withheld; empty when unset */
   public java.util.Optional<Boolean> getBlockUnmoderatedAssets() { return java.util.Optional.ofNullable(blockUnmoderatedAssets); }
@@ -65,7 +58,6 @@ public final class ProjectSettingsParams extends ApiParams {
   /** Builds {@link ProjectSettingsParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable Boolean retainContent;
-    private @Nullable List<Jurisdiction> optOutJurisdictions;
     private @Nullable Boolean blockUnmoderatedAssets;
     private @Nullable Boolean storeSensitiveMetadata;
     private @Nullable Boolean streamingEnabled;
@@ -80,12 +72,6 @@ public final class ProjectSettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder setRetainContent(@Nullable Boolean value) { this.retainContent = value; return this; }
-
-    /**
-     * @param value jurisdictions the project opts out of; null unsets it
-     * @return this builder
-     */
-    public Builder setOptOutJurisdictions(@Nullable List<Jurisdiction> value) { this.optOutJurisdictions = value == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value)); return this; }
 
     /**
      * @param value whether unmoderated assets are withheld; null unsets it

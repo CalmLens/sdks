@@ -147,7 +147,7 @@
       },
       "body": {
         "code": "asset/regional-evidence-required",
-        "message": "This asset needs moderation evidence for the newly served jurisdiction.",
+        "message": "This asset lacks the moderation evidence a rule in the viewer's jurisdiction needs.",
         "requestId": "req-asset-regional-evidence-required",
         "details": {
           "reason": "asset_regional_evidence_required"

@@ -2038,7 +2038,6 @@ const (
 	RegionAU Region = "AU"
 	RegionBR Region = "BR"
 	RegionDE Region = "DE"
-	RegionEU Region = "EU"
 	RegionFR Region = "FR"
 	RegionGB Region = "GB"
 )

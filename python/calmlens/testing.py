@@ -36,7 +36,7 @@ from urllib.parse import parse_qsl, quote, unquote, urlsplit
 
 from . import error_codes
 from ._asset_filters import ASSET_FILTER_FIELDS
-from ._jurisdictions import EU_COUNTRIES, JURISDICTIONS
+from ._jurisdictions import JURISDICTIONS
 from ._mock_classification import CATEGORIES, QUALIFIERS
 from ._mock_url_asset_types import MOCK_URL_EXTENSION_TYPES
 from ._upload_mime_types import UPLOAD_MIME_DOCUMENTS
@@ -180,7 +180,7 @@ class MockDecision:
 
     def region(self, region: str, status: MockRegionalStatus, rule: str, category: str | None = None) -> MockDecision:
         """Add a regional outcome, as ``classification.moderation.regions`` reports it: in
-        ``region`` (a jurisdiction such as ``DE`` or ``EU``), the mandatory ``rule`` puts
+        ``region`` (a jurisdiction such as ``DE`` or ``FR``), the mandatory ``rule`` puts
         ``status`` (``limited``, ``age-restricted``, ``blocked`` or ``purged``) in force, optionally
         for ``category``'s findings. Entries are reported in call order. The mock CDN applies them
         for the viewer's ``region`` claim. Raises ``sdk/invalid-argument`` for an unknown
@@ -3549,7 +3549,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _project_settings_view(self) -> dict[str, Any]:
         stored = self._project_settings_values
         return {"projectId": self.project_id, "revision": self._settings_revision, "settings": {
-            "retainContent": True, "optOutJurisdictions": [], "blockUnmoderatedAssets": True, "storeSensitiveMetadata": False,
+            "retainContent": True, "blockUnmoderatedAssets": True, "storeSensitiveMetadata": False,
             "streamingEnabled": False, "aiMediaSearchEnabled": False, "remoteUrlRule": None,
             **stored,
             "humanReview": {"allowedSamplePercent": 0, "restrictedSamplePercent": 0, "uncertaintyMarginPercent": 0,
@@ -4058,25 +4058,21 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _viewer_status(self, asset: dict[str, Any], status: str | None, claims: Mapping[str, Any]) -> str | None:
         """The status in force for the viewer ``claims`` describe, like the CDN: the decision, or
-        the strictest regional status stricter than it in a jurisdiction the project serves that
-        covers the viewer's region (its own, or ``EU`` for an EU member country).
+        the strictest regional status stricter than it in the viewer's region.
         ``region-required`` when a regional status is stricter than the decision and the claims
         have no region."""
         regions = asset["classification"]["moderation"].get("regions") or []
         if status not in ("allowed", "limited", "age-restricted") or not regions:
             return status
-        opted_out = self._project_settings_view()["settings"].get("optOutJurisdictions") or []
         base = _STATUS_RANK[status]
         stricter = [entry for entry in regions
-                    if entry["region"] in JURISDICTIONS and entry["region"] not in opted_out
-                    and _STATUS_RANK[entry["status"]] > base]
+                    if entry["region"] in JURISDICTIONS and _STATUS_RANK[entry["status"]] > base]
         if not stricter:
             return status
         viewer = claims.get("region")
         if not isinstance(viewer, str) or not viewer:
             return "region-required"
-        applicable = [entry["status"] for entry in stricter
-                      if entry["region"] == viewer or (entry["region"] == "EU" and viewer in EU_COUNTRIES)]
+        applicable = [entry["status"] for entry in stricter if entry["region"] == viewer]
         return max(applicable, key=_STATUS_RANK.__getitem__, default=status)
 
     def _cdn_response(self, method: str, content: bytes, headers: dict[str, str]) -> _Response:

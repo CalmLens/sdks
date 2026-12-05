@@ -27,7 +27,7 @@ import java.util.List;
  * TestInput input = new TestInput(List.of(new TestInput.Instance("harassment", List.of("harassment-abuse")).withAction("block")));
  * }</pre>
  *
- * @param regionalActions delivery actions in up to 7 regions, each listed once, or null
+ * @param regionalActions delivery actions in up to 6 regions, each listed once, or null
  * @param unassessedCategories categories reported as not evaluated, none with instances, or null
  * @param instances the qualifying instances, at most 128
  * @param detections the person, face and link detection results to report, or null
@@ -128,7 +128,7 @@ public record TestInput(List<RegionalAction> regionalActions, List<String> unass
   /**
    * A delivery action in one region.
    *
-   * @param region {@code DE}, {@code AT}, {@code FR}, {@code GB}, {@code EU}, {@code AU} or {@code BR}
+   * @param region {@code DE}, {@code AT}, {@code FR}, {@code GB}, {@code AU} or {@code BR}
    * @param action {@code limit}, {@code age-restrict} or {@code block}
    */
   public record RegionalAction(String region, String action) {}

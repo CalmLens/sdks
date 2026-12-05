@@ -1,5 +1,5 @@
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
-import { n as JURISDICTION_SCHEMA } from "./Jurisdiction-Vo0P7dP1.js";
+import { n as LEGAL_JURISDICTIONS, t as JURISDICTION_SCHEMA } from "./Jurisdiction-CNOTHhYA.js";
 import * as z from "zod";
 // packages/shared/src/Messages.ts
 /**
@@ -1078,5 +1078,5 @@ const TEST_REGIONAL_ACTIONS_SCHEMA = /* @__PURE__ */ lazySchema(() => z.array(z.
 		"age-restrict",
 		"block"
 	])
-}).strict()).max(7).refine((entries) => new Set(entries.map((entry) => entry.region)).size === entries.length, "Choose each region once"));
+}).strict()).max(LEGAL_JURISDICTIONS.length - 1).refine((entries) => new Set(entries.map((entry) => entry.region)).size === entries.length, "Choose each region once"));
 export { isInputQualifier as a, getModerationQualifiers as i, TEST_INPUT_REVIEW_SCHEMA as n, msg as o, MODERATION_QUALIFIERS as r, TEST_REGIONAL_ACTIONS_SCHEMA as t };

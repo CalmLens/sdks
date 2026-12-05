@@ -8,7 +8,7 @@ error_codes! {
     ViewerRegionInvalid = "viewer-region/invalid", 400;
     /// `viewer/region-required` (HTTP 403): Supply the viewer region when regional delivery controls apply.
     ViewerRegionRequired = "viewer/region-required", 403;
-    /// `asset/regional-evidence-required` (HTTP 403): This asset needs moderation evidence for the newly served jurisdiction.
+    /// `asset/regional-evidence-required` (HTTP 403): This asset lacks the moderation evidence a rule in the viewer's jurisdiction needs.
     AssetRegionalEvidenceRequired = "asset/regional-evidence-required", 403;
     /// `signed-url/expired` (HTTP 403): The signed URL has expired. Create a new one on your server.
     SignedUrlExpired = "signed-url/expired", 403;

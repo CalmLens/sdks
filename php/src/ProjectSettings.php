@@ -38,7 +38,7 @@ final class ProjectSettings extends Resource
      * @param array{
      *     revision?: int,
      *     settings: array{
-     *         retainContent?: bool, optOutJurisdictions?: list<'EU'>, blockUnmoderatedAssets?: bool,
+     *         retainContent?: bool, blockUnmoderatedAssets?: bool,
      *         storeSensitiveMetadata?: bool, streamingEnabled?: bool,
      *         aiMediaSearchEnabled?: bool,
      *         remoteUrlRule?: array{mode: 'allow'|'deny', domains: list<string>}|null,
@@ -71,7 +71,7 @@ final class ProjectSettings extends Resource
      * @param array{
      *     revision?: int,
      *     settings: array{
-     *         retainContent?: ?bool, optOutJurisdictions?: list<'EU'>|null, blockUnmoderatedAssets?: ?bool,
+     *         retainContent?: ?bool, blockUnmoderatedAssets?: ?bool,
      *         storeSensitiveMetadata?: ?bool, streamingEnabled?: ?bool,
      *         aiMediaSearchEnabled?: ?bool,
      *         remoteUrlRule?: array{mode?: 'allow'|'deny'|null, domains?: list<string>|null}|null,

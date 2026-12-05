@@ -1174,7 +1174,7 @@ module CalmLens
       end
 
       def show_project_settings
-        settings = { 'retainContent' => true, 'optOutJurisdictions' => [], 'blockUnmoderatedAssets' => true,
+        settings = { 'retainContent' => true, 'blockUnmoderatedAssets' => true,
                      'storeSensitiveMetadata' => false,
                      'streamingEnabled' => false, 'aiMediaSearchEnabled' => false,
                      'remoteUrlRule' => nil }.merge(@project_settings)
@@ -2601,25 +2601,21 @@ module CalmLens
       end
 
       # The moderation status that applies to the viewer the claims describe (Jurisdiction.ts,
-      # resolveRegionalDecision): the asset's own, or the strictest stricter regional outcome among
-      # the jurisdictions the project serves that the viewer's `region` is under (its own and, for an
-      # EU member country, EU), or `:region_required` when a stricter outcome applies somewhere but
-      # the claims have no region.
+      # resolveRegionalDecision): the asset's own, or the strictest stricter regional outcome for the
+      # viewer's `region`, or `:region_required` when a stricter outcome applies somewhere but the
+      # claims have no region.
       def regional_status(item, claims)
         moderation = item['classification']['moderation']
         own = REGIONAL_RANK.fetch(moderation['decision'], 0)
-        served = MockJurisdictions::ALL - Array(show_project_settings['settings']['optOutJurisdictions'])
         stricter = Array(moderation['regions']).select do |entry|
-          served.include?(entry['region']) && REGIONAL_RANK.fetch(entry['status'], 0) > own
+          MockJurisdictions::ALL.include?(entry['region']) && REGIONAL_RANK.fetch(entry['status'], 0) > own
         end
         return moderation['decision'] if stricter.empty?
 
         region = claims['region']
         return :region_required unless region.is_a?(String)
 
-        applicable = stricter.select do |entry|
-          entry['region'] == region || (entry['region'] == 'EU' && MockJurisdictions::EU_COUNTRIES.include?(region))
-        end
+        applicable = stricter.select { |entry| entry['region'] == region }
         applicable.max_by { |entry| REGIONAL_RANK[entry['status']] }&.fetch('status') || moderation['decision']
       end
 

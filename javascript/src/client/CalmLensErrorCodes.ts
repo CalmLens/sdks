@@ -153,7 +153,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "asset/regional-evidence-required": {
     status: 403,
-    message: "This asset needs moderation evidence for the newly served jurisdiction.",
+    message: "This asset lacks the moderation evidence a rule in the viewer's jurisdiction needs.",
   },
   "signed-url/expired": {
     status: 403,

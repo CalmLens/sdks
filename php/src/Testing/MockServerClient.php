@@ -3608,7 +3608,7 @@ final class MockServerClient
     // Configuration: upload presets, project settings and metadata fields, like the API's.
 
     /** The API's defaults for the project settings. */
-    private const DEFAULT_PROJECT_SETTINGS = ['retainContent' => true, 'optOutJurisdictions' => [], 'blockUnmoderatedAssets' => true, 'storeSensitiveMetadata' => false,
+    private const DEFAULT_PROJECT_SETTINGS = ['retainContent' => true, 'blockUnmoderatedAssets' => true, 'storeSensitiveMetadata' => false,
         'streamingEnabled' => false, 'aiMediaSearchEnabled' => false, 'remoteUrlRule' => null];
     private const DEFAULT_HUMAN_REVIEW = ['allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
         'reviewMissingEvidence' => false];
@@ -4118,18 +4118,16 @@ final class MockServerClient
 
     /**
      * The regional outcome that applies to this viewer, like the CDN: `region-required` when an
-     * outcome in a jurisdiction the project serves is stricter than the asset's own decision and
-     * the claims have no `region`, else the strictest stricter action for the viewer's region (its
-     * own jurisdiction or, in an EU member country, EU) as its status, or null when none applies.
+     * outcome is stricter than the asset's own decision and the claims have no `region`, else the
+     * strictest stricter action for the viewer's region as its status, or null when none applies.
      *
      * @param array<mixed> $claims
      */
     private function regionalOutcome(array $asset, ?string $status, array $claims): ?string
     {
         $base = $status === null ? 0 : self::STATUS_RANK[$status] ?? 0;
-        $served = array_diff(Jurisdictions::ALL, (array) ($this->toProjectSettings()['settings']['optOutJurisdictions'] ?? []));
         $stricter = array_filter($asset['classification']['moderation']['regions'] ?? [],
-            fn (array $entry): bool => in_array($entry['region'], $served, true) && self::STATUS_RANK[$entry['status']] > $base);
+            fn (array $entry): bool => in_array($entry['region'], Jurisdictions::ALL, true) && self::STATUS_RANK[$entry['status']] > $base);
         if ($stricter === []) {
             return null;
         }
@@ -4139,8 +4137,7 @@ final class MockServerClient
         }
         $outcome = null;
         foreach ($stricter as $entry) {
-            $applies = $entry['region'] === $region || ($entry['region'] === 'EU' && in_array($region, Jurisdictions::EU_COUNTRIES, true));
-            if ($applies && ($outcome === null || self::STATUS_RANK[$entry['status']] > self::STATUS_RANK[$outcome])) {
+            if ($entry['region'] === $region && ($outcome === null || self::STATUS_RANK[$entry['status']] > self::STATUS_RANK[$outcome])) {
                 $outcome = $entry['status'];
             }
         }

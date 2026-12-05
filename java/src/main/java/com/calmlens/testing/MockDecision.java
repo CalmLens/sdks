@@ -194,8 +194,8 @@ public final class MockDecision {
   /**
    * Adds a regional outcome without a category. See {@link #region(String, String, String, String)}.
    *
-   * @param region a jurisdiction: {@code DE}, {@code AT}, {@code FR}, {@code GB}, {@code EU},
-   *     {@code AU} or {@code BR}
+   * @param region a jurisdiction: {@code DE}, {@code AT}, {@code FR}, {@code GB}, {@code AU}
+   *     or {@code BR}
    * @param status {@code limited}, {@code age-restricted}, {@code blocked} or {@code purged}
    * @param rule the regional rule that applies, such as {@code de-unconstitutional-symbols}
    * @return this decision
@@ -205,11 +205,10 @@ public final class MockDecision {
   /**
    * Adds a regional outcome, as {@code classification.moderation.regions} reports one: where a
    * jurisdiction's rule gives the asset a stricter status than its own. Each call adds one entry, in
-   * call order. The mock CDN applies the strictest one for the viewer's {@code region} claim, and an
-   * EU entry in every EU member country, while the project serves that jurisdiction.
+   * call order. The mock CDN applies the strictest one for the viewer's {@code region} claim.
    *
-   * @param region a jurisdiction: {@code DE}, {@code AT}, {@code FR}, {@code GB}, {@code EU},
-   *     {@code AU} or {@code BR}
+   * @param region a jurisdiction: {@code DE}, {@code AT}, {@code FR}, {@code GB}, {@code AU}
+   *     or {@code BR}
    * @param status {@code limited}, {@code age-restricted}, {@code blocked} or {@code purged}
    * @param rule the regional rule that applies, such as {@code de-unconstitutional-symbols}
    * @param category the CalmLens category the rule applies to, or null for none

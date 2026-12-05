@@ -60,7 +60,7 @@ __all__ = [
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
     "OcrResult", "UploadPreset", "UploadPresetAccess", "UploadPresetPage", "UploadPresetDefinition", "EnsureUploadPresetsResponse",
-    "OptOutJurisdiction", "RemoteUrlRule", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
+    "RemoteUrlRule", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
     "ProjectSettingsResource", "MetadataFieldType", "MetadataFieldIcon", "MetadataField", "MetadataFieldDefinition", "MetadataFieldsResource",
     "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "LinkDetectionFeatureParams",
     "MetadataItemParams", "ModerationContextItemParams", "ModerationContextParams", "OcrFeatureParams", "PersonDetectionFeatureParams",
@@ -594,7 +594,7 @@ CategoryPolicySource = Union[CategoryPolicyDefaultSource, CategoryPolicyRuleSour
 
 
 class RegionalDecision(CalmLensObject):
-    region: Union[Literal["DE", "AT", "FR", "GB", "EU", "AU", "BR"], str]
+    region: Union[Literal["DE", "AT", "FR", "GB", "AU", "BR"], str]
     #: The status in force in the region, stricter than ``moderation["decision"]``: ``limited``,
     #: ``age-restricted``, ``blocked`` or ``purged``.
     status: Union[Literal["limited", "age-restricted", "blocked", "purged"], str]
@@ -1634,10 +1634,6 @@ class EnsureUploadPresetsResponse(CalmLensObject):
     upload_presets: List[UploadPreset]
 
 
-#: Optional standards a project can choose not to serve.
-OptOutJurisdiction = Literal["EU"]
-
-
 class RemoteUrlRule(CalmLensObject):
     """Which domains a project accepts when content is submitted by URL. A domain also covers its
     subdomains."""
@@ -1683,7 +1679,6 @@ class HumanReviewSettingsInput(TypedDict, total=False):
 class PublicProjectSettings(CalmLensObject):
     """A project's settings, with defaults filled in. Its policy and metadata fields have their own
     methods."""
-    opt_out_jurisdictions: List[Union[OptOutJurisdiction, str]]
     #: When True, the CDN refuses to serve assets whose moderation is still pending.
     retain_content: bool
     block_unmoderated_assets: bool
@@ -1701,10 +1696,9 @@ class PublicProjectSettings(CalmLensObject):
 
 
 class PublicProjectSettingsInput(TypedDict, total=False):
-    """The complete settings to save. Settings left out return to their defaults: no opted-out
-    jurisdictions, ``retainContent`` and ``blockUnmoderatedAssets`` True, the other switches False, and the rest ``None``
+    """The complete settings to save. Settings left out return to their defaults:
+    ``retainContent`` and ``blockUnmoderatedAssets`` True, the other switches False, and the rest ``None``
     or no human review."""
-    opt_out_jurisdictions: List[OptOutJurisdiction]
     retain_content: bool
     block_unmoderated_assets: bool
     store_sensitive_metadata: bool
@@ -1726,7 +1720,6 @@ class PublicProjectSettingsPatch(TypedDict, total=False):
     """A JSON Merge Patch (RFC 7396) of the project's settings, as ``project_settings.patch`` takes
     it: settings left out are unchanged, ``None`` returns one to its default, objects merge member
     by member and a list replaces the whole list. The patched settings are checked whole."""
-    opt_out_jurisdictions: Optional[List[OptOutJurisdiction]]
     retain_content: Optional[bool]
     block_unmoderated_assets: Optional[bool]
     store_sensitive_metadata: Optional[bool]
