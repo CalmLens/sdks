@@ -58,7 +58,8 @@ const SIZE_LIMITS = {
 	token: 1e4
 };
 const saneStringField = (options) => {
-	return zod.string().transform((value) => value.trim()).refine((value) => {
+	const string = zod.string();
+	return (options?.nonBlank ? string.regex(/\S/, "Must contain text other than whitespace") : string).transform((value) => value.trim()).refine((value) => {
 		if (options?.minWidth && value.length < options.minWidth) return false;
 		return true;
 	}, "Not long enough").refine((value) => {

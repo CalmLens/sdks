@@ -4710,7 +4710,6 @@ declare const PATCH_LENS_BODY_SCHEMA: zod.ZodObject<{
 }, zod.core.$strict>;
 type PatchLensBody = zod.infer<typeof PATCH_LENS_BODY_SCHEMA>;
 declare const PATCH_ASSET_BODY_SCHEMA: zod.ZodObject<{
-  name: zod.ZodOptional<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
   externalId: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>>;
   externalUrl: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
   metadata: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodObject<{
@@ -4722,6 +4721,7 @@ declare const PATCH_ASSET_BODY_SCHEMA: zod.ZodObject<{
     private: "private";
     public: "public";
   }>>>>;
+  name: zod.ZodOptional<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
 }, zod.core.$strip>;
 type PatchAssetBody = zod.infer<typeof PATCH_ASSET_BODY_SCHEMA>;
 /** A reviewer's decision on an asset: the status to set, why, and confirmation before purging. */
