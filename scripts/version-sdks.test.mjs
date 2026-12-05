@@ -47,7 +47,11 @@ test("version synchronization updates every native SDK without changing dependen
     assert.doesNotMatch(gemLock, /calmlens \(0\./);
     assert.match(
       readFileSync(join(root, companions.java[0][0]), "utf8"),
-      /<artifactId>calmlens-sdk<\/artifactId>\n {2}<version>1\.2\.3<\/version>/,
+      /<artifactId>calmlens-sdk<\/artifactId>\n {4}<version>1\.2\.3<\/version>/,
+    );
+    assert.match(
+      readFileSync(join(root, companions.java[1][0]), "utf8"),
+      /implementation\("com\.calmlens:calmlens-sdk:1\.2\.3"\)/,
     );
     const example = readFileSync(join(root, "examples/marketplace-listing-java/pom.xml"), "utf8");
     assert.match(example, /<calmlens\.sdk\.version>1\.2\.3<\/calmlens\.sdk\.version>/);

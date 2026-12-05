@@ -18,10 +18,11 @@ already has the version. The `calmlens` CLI is tagged `cli-v<version>`, and rele
 publishes its standalone executables and Homebrew formula. Python, Ruby, Rust and Java
 are tagged `<language>-sdk/v<version>` once the same checks have passed, and
 release-python-sdk.yml, release-ruby-sdk.yml, release-rust-sdk.yml and release-java-sdk.yml
-publish that tag's code to PyPI, RubyGems, crates.io and Maven Central from main's workflow,
-skipping a version the registry already has. PyPI, RubyGems and crates.io trust those
-workflow files and their `pypi`, `rubygems` and `crates-io` environments; Maven Central's
-token and signing key are secrets of the `maven-central` environment. A failed publish remains visible in Actions;
+publish that tag's code to PyPI, RubyGems, crates.io and the CalmLens Maven repository
+(`https://maven.calmlens.com`) from main's workflow, skipping a version the registry already has.
+PyPI, RubyGems and crates.io trust those workflow files and their `pypi`, `rubygems` and
+`crates-io` environments. Java's signing key is a secret of the `maven-central` environment;
+the repository copies the signed files from the tag's GitHub release, so it needs no token. A failed publish remains visible in Actions;
 correct code with a new changeset/version rather than moving a published tag.
 
 Do not hand-edit the proxy package.json versions or release.json. The version command

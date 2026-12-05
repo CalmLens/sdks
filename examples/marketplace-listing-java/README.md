@@ -40,8 +40,9 @@ it already uploaded for a listing whose next upload failed, so no orphaned photo
 ## Run locally
 
 Java 17+ and Maven. The example depends on the SDK from this repository, so install it into
-your local Maven repository first. The JDK's built-in HTTP server is the only other runtime
-dependency.
+your local Maven repository first; without that step, Maven downloads the released SDK from the
+CalmLens Maven repository (`https://maven.calmlens.com`), which the example's `pom.xml` names. The
+JDK's built-in HTTP server is the only other runtime dependency.
 
 ```sh
 sdk_version="$(mvn -q -f java/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)"

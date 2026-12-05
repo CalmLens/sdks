@@ -102,7 +102,9 @@ releases `v<version>`; Packagist installs `calmlens/sdk` from those tags, throug
 Python, Ruby, Rust and Java are tagged `<language>-sdk/v<version>` once the same checks have
 passed; `release-python-sdk.yml`, `release-ruby-sdk.yml`, `release-rust-sdk.yml` and
 `release-java-sdk.yml` publish that tag's code to PyPI, RubyGems and crates.io through trusted
-publishing and to Maven Central with the `maven-central` environment's token and signing key.
+publishing; Java's signed files, signed with the `maven-central` environment's key, go on the
+tag's GitHub release, from which the CalmLens Maven repository (`https://maven.calmlens.com`)
+copies them. Java releases up to 0.43.0 are on Maven Central.
 
 See [.changeset/README.md](.changeset/README.md) for package identifiers and retry guidance.
 The small native `package.json` files are version records for Changesets, not npm packages.

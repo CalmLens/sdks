@@ -14,6 +14,8 @@
     <developerConnection>scm:git:ssh://git@github.com/CalmLens/sdks.git</developerConnection>
     <url>https://github.com/CalmLens/sdks/tree/main/java</url>
   </scm>
+  <!-- Releases from 0.44.0 are served from the CalmLens Maven repository, not Maven Central. -->
+  <distributionManagement><downloadUrl>https://maven.calmlens.com</downloadUrl></distributionManagement>
   <properties><maven.compiler.release>17</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
   <dependencies>
     <dependency><groupId>com.google.code.gson</groupId><artifactId>gson</artifactId><version>2.11.0</version></dependency>
@@ -46,8 +48,9 @@
     </plugin>
   </plugins></build>
   <profiles>
-    <!-- `mvn -P release deploy` (.github/workflows/release-java-sdk.yml): sources and javadoc jars,
-         GPG signatures and the upload to Maven Central, which Central requires for every release. -->
+    <!-- `mvn -P release verify` (.github/workflows/release-java-sdk.yml): sources and javadoc jars and
+         GPG signatures, which the workflow attaches to the tag's GitHub release for
+         https://maven.calmlens.com to serve. -->
     <profile>
       <id>release</id>
       <build><plugins>
@@ -64,11 +67,6 @@
           <groupId>org.apache.maven.plugins</groupId><artifactId>maven-gpg-plugin</artifactId><version>3.2.7</version>
           <configuration><gpgArguments><arg>--pinentry-mode</arg><arg>loopback</arg></gpgArguments></configuration>
           <executions><execution><id>sign-artifacts</id><phase>verify</phase><goals><goal>sign</goal></goals></execution></executions>
-        </plugin>
-        <plugin>
-          <groupId>org.sonatype.central</groupId><artifactId>central-publishing-maven-plugin</artifactId><version>0.12.0</version>
-          <extensions>true</extensions>
-          <configuration><publishingServerId>central</publishingServerId><autoPublish>true</autoPublish><waitUntil>published</waitUntil></configuration>
         </plugin>
       </plugins></build>
     </profile>

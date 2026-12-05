@@ -4,13 +4,42 @@ A thread-safe Java 17+ client for [CalmLens](https://calmlens.com) moderation, s
 
 ## Installation
 
+The SDK is published to the CalmLens Maven repository, `https://maven.calmlens.com`. With Maven, add the repository and the dependency to your `pom.xml`:
+
 ```xml
-<dependency>
-  <groupId>com.calmlens</groupId>
-  <artifactId>calmlens-sdk</artifactId>
-  <version>0.44.0</version>
-</dependency>
+<repositories>
+  <repository>
+    <id>calmlens</id>
+    <url>https://maven.calmlens.com</url>
+  </repository>
+</repositories>
+
+<dependencies>
+  <dependency>
+    <groupId>com.calmlens</groupId>
+    <artifactId>calmlens-sdk</artifactId>
+    <version>0.44.0</version>
+  </dependency>
+</dependencies>
 ```
+
+With Gradle, in the Kotlin or Groovy DSL:
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven {
+        url = uri("https://maven.calmlens.com")
+        content { includeGroup("com.calmlens") }
+    }
+}
+
+dependencies {
+    implementation("com.calmlens:calmlens-sdk:0.44.0")
+}
+```
+
+Every release is signed with GPG, with a `.asc` signature next to each file.
 
 The JAR is the module `com.calmlens` (`requires com.calmlens;`). It needs Java 17 or later; its one runtime dependency is Gson, and its nullness annotations are JSpecify's.
 

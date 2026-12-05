@@ -42,6 +42,11 @@ export const companions = {
       "The Java README's install snippet disagrees with the SDK version",
     ],
     [
+      "java/README.md",
+      /(implementation\("com\.calmlens:calmlens-sdk:)[^"]+("\))/,
+      "The Java README's Gradle snippet disagrees with the SDK version",
+    ],
+    [
       "examples/marketplace-listing-java/pom.xml",
       /(<calmlens\.sdk\.version>)[^<]+(<\/calmlens\.sdk\.version>)/,
       "The Java example's default dependency disagrees with the SDK version",
