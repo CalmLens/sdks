@@ -358,6 +358,7 @@ module CalmLens
   class Event::Resource < Model
     def kind: () -> ("asset" | "member" | "api-key")
     def id: () -> String
+    def external_id: () -> String?
     def sequence: () -> Integer
   end
   class MetadataFieldsResource::Field < Model

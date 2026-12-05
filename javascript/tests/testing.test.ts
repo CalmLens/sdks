@@ -716,7 +716,12 @@ describe("MockCalmLensServerClient", () => {
     expect(uploaded.sequence).toBe(1);
     // asset.classified and asset.allowed follow.
     const processed = await client.completeProcessing(uploaded.id, "allowed");
-    expect((await latest()).resource).toEqual({ kind: "asset", id: uploaded.id, sequence: 3 });
+    expect((await latest()).resource).toEqual({
+      kind: "asset",
+      id: uploaded.id,
+      externalId: null,
+      sequence: 3,
+    });
     expect(processed.sequence).toBe(3);
     const decided = await client.decide(uploaded.id, "blocked");
     const decision = await latest();

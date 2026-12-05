@@ -493,6 +493,7 @@ module CalmLens
   Event::Resource.declare(
     kind: ["kind", nil],
     id: ["id", nil],
+    external_id: ["externalId", nil],
     sequence: ["sequence", nil]
   )
 

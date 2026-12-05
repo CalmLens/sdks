@@ -503,7 +503,7 @@ class MockTests(unittest.TestCase):
         queued = c.enqueue_event("asset.review-requested", asset_id=uploaded.id)
         c.clear_requests()
         retrieved = c.events.retrieve_asset(queued)
-        self.assertEqual((retrieved.id, retrieved.sequence, queued.resource.to_dict()), (uploaded.id, 6, {"kind": "asset", "id": uploaded.id, "sequence": 6}))
+        self.assertEqual((retrieved.id, retrieved.sequence, queued.resource.to_dict()), (uploaded.id, 6, {"kind": "asset", "id": uploaded.id, "externalId": None, "sequence": 6}))
         self.assertEqual([request.path for request in c.requests], [f"/assets/{uploaded.id}"])
         # A webhook delivery's JSON works as well as a listed event.
         self.assertEqual(c.events.retrieve_asset(queued.to_dict()).id, uploaded.id)

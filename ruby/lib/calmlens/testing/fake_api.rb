@@ -268,14 +268,12 @@ module CalmLens
         record['title'] ||= record['type']
         # Like the API: each event about an asset takes the asset's next number; others have none.
         stored = asset_id && @state.assets[asset_id]
-        record['resource'] = if asset_id
-          {
-            'kind' => 'asset',
-            'id' => asset_id,
-            'externalId' => stored ? stored['externalId'] : nil,
-            'sequence' => (@asset_event_sequences[asset_id] += 1)
-          }
-        end
+        record['resource'] = asset_id && {
+          'kind' => 'asset',
+          'id' => asset_id,
+          'externalId' => stored ? stored['externalId'] : nil,
+          'sequence' => (@asset_event_sequences[asset_id] += 1)
+        }
         stored['sequence'] = record['resource']['sequence'] if stored
         @state.events << record
         record
