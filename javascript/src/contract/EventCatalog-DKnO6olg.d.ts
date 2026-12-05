@@ -2757,7 +2757,6 @@ declare const EVENT_TYPE_INFO: {
         admin: "admin";
         configurator: "configurator";
         custom: "custom";
-        editor: "editor";
         viewer: "viewer";
       }>>;
       createdByName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
@@ -2766,7 +2765,7 @@ declare const EVENT_TYPE_INFO: {
     example: NoInfer<{
       keyId: string;
       keyName?: string | null | undefined;
-      role: "admin" | "configurator" | "custom" | "editor" | "viewer";
+      role: "admin" | "configurator" | "custom" | "viewer";
       createdByName?: string | null | undefined;
     }>;
     factInfo: {
@@ -2797,7 +2796,6 @@ declare const EVENT_TYPE_INFO: {
         admin: "admin";
         configurator: "configurator";
         custom: "custom";
-        editor: "editor";
         viewer: "viewer";
       }>;
       createdByName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;

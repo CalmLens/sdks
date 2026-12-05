@@ -1,2 +1,2 @@
-import { a as EventResourceKind, n as EventFact, o as EventSeverity, r as EventFactValues, s as EventType, t as EventCategory } from "./EventCatalog-ChRIWYNI.js";
+import { a as EventResourceKind, n as EventFact, o as EventSeverity, r as EventFactValues, s as EventType, t as EventCategory } from "./EventCatalog-DKnO6olg.js";
 export type { EventCategory, EventFact, EventFactValues, EventResourceKind, EventSeverity, EventType };

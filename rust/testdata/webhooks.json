@@ -2515,10 +2515,10 @@
     },
     {
       "name": "every event type: api-key.created",
-      "body": "{\"id\":\"evt_apikeycreatedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.created\",\"severity\":\"low\",\"title\":\"Production server created\",\"description\":\"Created by alex@example.com.\",\"resource\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"created-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_apikeycreatedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"api-key.created\",\"severity\":\"low\",\"title\":\"Production server created\",\"description\":\"Created by alex@example.com.\",\"resource\":null,\"facts\":[{\"key\":\"key-id\",\"value\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},{\"key\":\"key-name\",\"value\":\"Production server\"},{\"key\":\"role\",\"value\":\"custom\"},{\"key\":\"created-by-name\",\"value\":\"alex@example.com\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=a23a0f7bb4e54b8fb7090ac6bd92457a4ee74601173b90bcd9f18013da20dc59",
+      "signature": "v1=300a4e45090dd297f7f3258d52d76006a8abb8044a454fd2e87eb41ebf6303dc",
       "now": 1700000000,
       "expected": {
         "id": "evt_apikeycreatedxxxxxxx",
@@ -2543,7 +2543,7 @@
           },
           {
             "key": "role",
-            "value": "editor"
+            "value": "custom"
           },
           {
             "key": "created-by-name",

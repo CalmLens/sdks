@@ -9271,7 +9271,6 @@
                                 "enum": [
                                   "admin",
                                   "configurator",
-                                  "editor",
                                   "viewer",
                                   "custom"
                                 ]

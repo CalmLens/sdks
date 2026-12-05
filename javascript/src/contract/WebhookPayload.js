@@ -5,8 +5,8 @@ import "./SharedConstants-DOMUKN1t.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
 import { o as msg, r as MODERATION_QUALIFIERS } from "./TestRegionalActions-BH8ZRwvY.js";
 import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-CNOTHhYA.js";
-import "./ModerationContextLimits-Dk5YDtLQ.js";
 import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-Dwk78TtG.js";
+import "./ModerationContextLimits-Dk5YDtLQ.js";
 import * as zod from "zod";
 // packages/shared/src/DocMetaTypes.ts
 const docPropertyInfo = createMetaType({ id: "docPropertyInfo" });
@@ -67,6 +67,17 @@ const saneStringField = (options) => {
 		return typeof value === "string" && value.length < sizeLimit;
 	}, "Too long");
 };
+// packages/shared/src/ApiKey.ts
+/**
+* The roles a key holds. Keys take their access by what they're for (`API_KEY_PRESETS`), never
+* Editor, which decides reviews; a key that needs exactly that holds custom grants.
+*/
+const API_KEY_ROLE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
+	"admin",
+	"configurator",
+	"viewer",
+	"custom"
+]));
 // packages/shared/src/HashList.ts
 /**
 * What a match does: `flag` reports it on the asset and in an event without changing the
@@ -1435,9 +1446,9 @@ const API_KEY_CREATED = defineEventType({
 			description: "The API key's name.",
 			display: "text"
 		}),
-		role: field(() => ACCESS_ROLE_SCHEMA, {
+		role: field(() => API_KEY_ROLE_SCHEMA, {
 			label: msg("Role"),
-			description: "The access the key was created with: `admin`, `configurator`, `editor`, `viewer` or `custom`.",
+			description: "The role the key was created with: `admin` (Full access), `configurator` (Deploy), `viewer` (Read only) or `custom` (Server integration or custom permissions).",
 			display: "enum",
 			valueLabels: PROJECT_ROLE_LABELS
 		}),
@@ -1452,7 +1463,7 @@ const API_KEY_CREATED = defineEventType({
 	example: {
 		keyId: EXAMPLE_IDS.key,
 		keyName: "Production server",
-		role: "editor",
+		role: "custom",
 		createdByName: "alex@example.com"
 	}
 });

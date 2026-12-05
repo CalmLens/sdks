@@ -2613,7 +2613,7 @@ export function checkTypes(): void {
                 | { key: "key-name"; value: string | null; url?: string }
                 | {
                     key: "role";
-                    value: "admin" | "configurator" | "editor" | "viewer" | "custom";
+                    value: "admin" | "configurator" | "viewer" | "custom";
                     url?: string;
                   }
                 | { key: "created-by-name"; value: string | null; url?: string }

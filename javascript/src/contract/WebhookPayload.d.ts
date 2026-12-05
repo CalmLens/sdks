@@ -1,5 +1,5 @@
-import { i as Actor, r as TypedEvent, t as Event } from "./Event-J8FwRXm7.js";
-import { a as EventResourceKind, i as EventFacts } from "./EventCatalog-ChRIWYNI.js";
+import { i as Actor, r as TypedEvent, t as Event } from "./Event-C5pTVaeG.js";
+import { a as EventResourceKind, i as EventFacts } from "./EventCatalog-DKnO6olg.js";
 import * as zod from "zod";
 export declare const WEBHOOK_DELIVERY_HEADER = "x-calmlens-delivery";
 export declare const WEBHOOK_TIMESTAMP_HEADER = "x-calmlens-timestamp";
