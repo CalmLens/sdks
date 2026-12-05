@@ -176,6 +176,7 @@ final class MockValidationMessages {
       index.put("assets.create metadata.*.id validation/invalid-type", 18);
       index.put("assets.create metadata.*.id validation/invalid-value", 72);
       index.put("assets.create metadata.*.value validation/invalid-value", 10);
+      index.put("assets.create name validation/invalid-format", 41);
       index.put("assets.create name validation/invalid-type", 18);
       index.put("assets.create name validation/invalid-value", 72);
       index.put("assets.create part.base64 validation/invalid-type", 18);
@@ -300,6 +301,7 @@ final class MockValidationMessages {
       index.put("assets.update metadata.*.id validation/invalid-type", 18);
       index.put("assets.update metadata.*.id validation/invalid-value", 72);
       index.put("assets.update metadata.*.value validation/invalid-value", 10);
+      index.put("assets.update name validation/invalid-format", 41);
       index.put("assets.update name validation/invalid-type", 18);
       index.put("assets.update name validation/invalid-value", 72);
       index.put("assets.update tags validation/invalid-type", 13);
@@ -530,13 +532,13 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.when validation/invalid-type", 13);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.when validation/too-big", 50);
       index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.when validation/too-small", 73);
-      index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.when.* validation/invalid-value", 31);
-      index.put("policies.create settings.categorySettings.criminal-activity.restrictions validation/invalid-type", 13);
     }
   }
 
   private static final class Keys1 {
     static void add(Map<String, Integer> index) {
+      index.put("policies.create settings.categorySettings.criminal-activity.allowances.*.when.* validation/invalid-value", 31);
+      index.put("policies.create settings.categorySettings.criminal-activity.restrictions validation/invalid-type", 13);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions validation/too-big", 52);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.* validation/invalid-type", 16);
       index.put("policies.create settings.categorySettings.criminal-activity.restrictions.* validation/unknown-field", 78);
@@ -935,13 +937,13 @@ final class MockValidationMessages {
       index.put("policies.update settings.categorySettings.profanity.restrictions.*.action validation/invalid-value", 22);
       index.put("policies.update settings.categorySettings.profanity.restrictions.*.when validation/invalid-type", 13);
       index.put("policies.update settings.categorySettings.self-harm validation/invalid-type", 16);
-      index.put("policies.update settings.categorySettings.self-harm validation/unknown-field", 78);
-      index.put("policies.update settings.categorySettings.self-harm.action validation/invalid-value", 22);
     }
   }
 
   private static final class Keys2 {
     static void add(Map<String, Integer> index) {
+      index.put("policies.update settings.categorySettings.self-harm validation/unknown-field", 78);
+      index.put("policies.update settings.categorySettings.self-harm.action validation/invalid-value", 22);
       index.put("policies.update settings.categorySettings.self-harm.allowances validation/invalid-type", 13);
       index.put("policies.update settings.categorySettings.self-harm.allowances validation/too-big", 52);
       index.put("policies.update settings.categorySettings.self-harm.allowances.* validation/invalid-type", 16);
