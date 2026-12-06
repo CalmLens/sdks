@@ -37,7 +37,7 @@ module OperationCall
     if keywords.key?(:idempotency_key)
       keywords[:request_options] = { idempotency_key: keywords.delete(:idempotency_key) }.merge(keywords.fetch(:request_options, {}))
     end
-    parameters = CalmLens::Arguments.parameters(target, name.to_sym)
+    parameters = target.method(name).parameters
     positional = parameters.filter_map { |kind, parameter| parameter if %i[req opt].include?(kind) }
     arguments = positional.map { |parameter| keywords.delete(parameter) }
     target.public_send(name, *arguments, **keywords, &)

@@ -141,7 +141,7 @@ module CalmLens
     def get_asset_info(url, viewer_claims: nil)
       base, claims = split_asset_url(url)
       claims = Internal.normalize(viewer_claims) unless viewer_claims.nil?
-      info = @session.cdn_json("#{base}/info#{viewer_claims_query(claims)}")
+      info = as_operation('cdn.getAssetInfo') { @session.cdn_json("#{base}/info#{viewer_claims_query(claims)}") }
       return AssetInfo.new(info) if asset_info?(info)
 
       raise InvalidResponseError.new(SdkErrorCodes::INVALID_RESPONSE, 'The CDN returned no asset info')

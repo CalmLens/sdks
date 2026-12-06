@@ -206,14 +206,12 @@ module CalmLens
       @queue = []
       @received = []
       @failures = []
-      @call_key = :"calmlens_mock_call_#{object_id}"
       super(api_key: api_key, project_id: project_id, base_url: base_url, cdn_base_url: cdn_base_url, max_retries: max_retries,
             **, transport: method(:receive))
       @fake = Testing::FakeAPI.new(project_id: project_id, base_url: self.base_url, cdn_base_url: self.cdn_base_url,
                                    now: now, create_id: create_id, moderate: moderate, api_key: api_key,
                                    grants: MockServerClient.grants_of(api_key))
       @state = @fake.state
-      OPERATIONS.each { |resource, methods| track(public_send(resource), Internal.camelize(resource), methods) }
       # Retries and decision checks advance this clock instead of sleeping.
       @waited = 0.0
       @session.use_clock(monotonic: -> { @mock_lock.synchronize { @waited } },
@@ -366,12 +364,6 @@ module CalmLens
       @session.cdn('GET', url, {}, {}, authenticate: false)
     end
 
-    # @see ServerClient#ensure_lenses
-    def ensure_lenses(**) = operation('ensureLenses') { super }
-
-    # @see ServerClient#ensure_lens
-    def ensure_lens(**) = operation('ensureLens') { super }
-
     # Queues a JSON response for the next request.
     # @param status [Integer]
     # @param body [Object] encoded as JSON
@@ -436,30 +428,6 @@ module CalmLens
 
     def not_found = APIError.class_for(404).new(ErrorCodes::ASSET_NOT_FOUND, 'Asset not found', status: 404)
 
-    # Wraps a resource's methods so requests know which call sent them, for {#fail_next_request}.
-    def track(resource, prefix, methods)
-      mock = self
-      resource.singleton_class.prepend(Module.new do
-        methods.each do |name|
-          define_method(name) do |*args, **options, &block|
-            mock.send(:operation, "#{prefix}.#{Internal.camelize(name)}") { super(*args, **options, &block) }
-          end
-        end
-      end)
-    end
-
-    # Runs a call; calls it makes (text.classify through assets.classify) count as the outer one.
-    def operation(name)
-      return yield if Thread.current[@call_key]
-
-      begin
-        Thread.current[@call_key] = { operation: name }
-        yield
-      ensure
-        Thread.current[@call_key] = nil
-      end
-    end
-
     # Queues a failure for `times` matching requests, after checking it as {#fail_next_request} says.
     def queue_failure(failure, operation:, times:, details:, retry_after:)
       unless failure.is_a?(Exception) || REQUEST_FAILURES.include?(failure) || ErrorCodes::STATUSES.key?(failure)
@@ -500,11 +468,10 @@ module CalmLens
       body = request.body.respond_to?(:read) ? read_stream(request.body) : request.body&.b
       path, query = Internal.split_url(request.url).last.split('?', 2)
       base = request.url.start_with?("#{cdn_base_url}/") ? URI(cdn_base_url).path : URI(base_url).path
-      call = Thread.current[@call_key]
-      # Requests a call sends as another method, an upload's later parts (assets.uploadPart) and
-      # its read-back (assets.retrieve), count as that method, as on_request names them.
-      inner = Thread.current[:calmlens_operation]
-      call = { operation: inner } if call && %w[assets.uploadPart assets.retrieve].include?(inner)
+      # The method that sent the request, as on_request names it: calls a method makes count as
+      # it, except an upload's later parts (assets.uploadPart) and its read-back (assets.retrieve).
+      operation = Thread.current[:calmlens_operation]
+      call = operation && { operation: operation }
       @mock_lock.synchronize do
         record = Request.new(method: request.method, url: request.url, path: decode_path(path.delete_prefix(base)),
                              query: URI.decode_www_form(query.to_s).to_h,
@@ -560,7 +527,5 @@ module CalmLens
       end
       buffer
     end
-
-    Arguments.guard(self)
   end
 end

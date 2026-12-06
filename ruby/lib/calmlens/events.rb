@@ -58,7 +58,7 @@ module CalmLens
       asset_id = resource['id']
       raise Internal.invalid('event resource id must be a String') unless asset_id.is_a?(String)
 
-      @assets.retrieve(asset_id, request_options: request_options)
+      as_operation('events.retrieveAsset') { @assets.retrieve(asset_id, request_options: request_options) }
     end
 
     private

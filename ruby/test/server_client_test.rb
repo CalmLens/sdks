@@ -19,23 +19,25 @@ class ServerClientTest < Minitest::Test
 
   def busy(status = 503, code = 'server/unavailable') = [status, %({"code":"#{code}"}), { 'retry-after' => '0' }]
 
-  # Arguments Ruby would refuse (a positional Hash or Array for keyword options, a missing ID, a
-  # missing or unknown keyword) raise sdk/invalid-argument before any request, like other bad options.
-  def test_arguments_ruby_refuses_raise_invalid_argument_errors
+  # Calls Ruby itself refuses (options passed positionally, a missing ID, an extra argument) raise
+  # Ruby's own ArgumentError, as the methods' real signatures say; options the method doesn't take
+  # raise InvalidArgumentError. Neither sends anything.
+  def test_calls_ruby_refuses_raise_argument_errors_and_unknown_options_invalid_argument_errors
     mock = CalmLens::MockServerClient.new
-    calls = {
+    {
       'ensure_lenses positionally' => -> { mock.ensure_lenses([{ identifier: 'avatar', name: 'Avatar', type: 'image' }]) },
-      'ensure_lens with a Hash' => -> { mock.ensure_lens({ identifier: 'avatar' }) },
       'a resource method positionally' => -> { mock.folders.create({ name: 'Folder' }) },
       'a missing ID' => -> { mock.assets.retrieve },
-      'an extra argument' => -> { mock.assets.retrieve('asset-1', 'asset-2') },
-      'a missing keyword' => -> { CalmLens::Webhooks.verify(payload: '{}') },
-      'an unknown keyword' => -> { CalmLens::Webhooks.verify(payload: '{}', secret: 'whsec_x', signatures: 'v1') },
-      'a mock helper positionally' => -> { mock.enqueue({ status: 503 }) }
-    }
-    calls.each do |label, call|
-      error = assert_raises(CalmLens::InvalidArgumentError, label, &call)
-      assert_equal 'sdk/invalid-argument', error.code, label
+      'an extra argument' => -> { mock.assets.retrieve('asset-1', 'asset-2') }
+    }.each do |label, call|
+      error = assert_raises(ArgumentError, label, &call)
+      refute_kind_of CalmLens::Error, error, label
+    end
+    {
+      'an unknown option' => -> { mock.assets.retrieve('asset-1', bogus: true) },
+      'an unknown lens option' => -> { mock.ensure_lenses(lenses: [], bogus: true) }
+    }.each do |label, call|
+      assert_equal 'sdk/invalid-argument', assert_raises(CalmLens::InvalidArgumentError, label, &call).code, label
     end
     assert_empty mock.requests
   end
