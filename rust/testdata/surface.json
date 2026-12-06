@@ -138,7 +138,7 @@
     {
       "id": "assets.search",
       "kind": "method",
-      "description": "Search accessible assets by keyword or natural language. Images are indexed automatically; enable audio and video search in project settings to include those media types. Results are the best `pageSize` matches (at most 20), ranked by relevance, so this endpoint has no cursor: refine the query, or list assets with a filter, to see more.",
+      "description": "Search accessible assets by keyword or natural language. Images are indexed automatically; enable audio and video search in project settings to include those media types. Results are at most `pageSize` matches (at most 20): in hybrid mode, exact ID, external ID or name matches come first, then keyword and semantic matches in turn, since their scores are on different scales. This endpoint has no cursor: refine the query, or list assets with a filter, to see more.",
       "names": {
         "javascript": "assets.search",
         "python": "assets.search",

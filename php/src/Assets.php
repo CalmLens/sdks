@@ -78,8 +78,10 @@ final class Assets extends Resource
     public const MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240;
 
     /**
-     * The best `pageSize` matches (1 to 20, 10 by default) for a keyword or natural-language `query`,
-     * ranked by relevance. Search has no cursor: refine the query, or list with a filter, for more.
+     * At most `pageSize` matches (1 to 20, 10 by default) for a keyword or natural-language `query`.
+     * A hybrid search lists exact ID, external ID or name matches first, then keyword and semantic
+     * matches in turn, since their scores are on different scales. Search has no cursor: refine the
+     * query, or list with a filter, for more.
      *
      * @param array{query: string, pageSize?: int, mode?: 'keyword'|'semantic'|'hybrid'} $params
      * @param RequestOptions $requestOptions
