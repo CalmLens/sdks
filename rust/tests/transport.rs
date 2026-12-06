@@ -460,3 +460,42 @@ async fn concurrent_ensure_lenses_send_a_definition_once() {
     assert_eq!(second.unwrap()[0].id, "lens-thumb");
     assert_eq!(worker.join().unwrap(), 1);
 }
+
+/// A request cut off by its timeout or by the call's deadline fails with `sdk/timeout`, and its
+/// message says it timed out and after how long rather than repeating the HTTP library's
+/// "error sending request".
+#[tokio::test]
+async fn timeouts_say_the_request_timed_out_and_after_how_long() {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/v1", server.local_addr().unwrap());
+    // Accepts every connection and never answers.
+    let worker = thread::spawn(move || {
+        let mut held = Vec::new();
+        for stream in server.incoming().take(2) {
+            held.push(stream.unwrap());
+        }
+        thread::sleep(Duration::from_secs(2));
+    });
+    let client = ServerClient::builder("key", "project")
+        .base_url(&url)
+        .timeout(Duration::from_millis(150))
+        .max_retries(0)
+        .build()
+        .unwrap();
+    let timed_out = client.assets().retrieve("asset".into()).await.unwrap_err();
+    let past_deadline = client
+        .with_options(calmlens::RequestOptions::new().deadline(Duration::from_millis(150)))
+        .with_timeout(Duration::from_secs(30))
+        .assets()
+        .retrieve("asset".into())
+        .await
+        .unwrap_err();
+    for error in [timed_out, past_deadline] {
+        assert_eq!(error.code().as_str(), "sdk/timeout");
+        let message = error.message().to_lowercase();
+        assert!(message.contains("timed out"), "{message}");
+        assert!(message.contains("ms"), "{message}");
+        assert!(!message.contains("error sending request"), "{message}");
+    }
+    worker.join().unwrap();
+}

@@ -274,12 +274,7 @@ impl Transport {
                     (Some(timeout), Deadline::Headers) => {
                         tokio::time::timeout(timeout, request.send())
                             .await
-                            .map_err(|_| {
-                                Error::new(
-                                    ErrorCode::Timeout,
-                                    format!("No response headers within {timeout:?}"),
-                                )
-                            })?
+                            .map_err(|_| Error::new(ErrorCode::Timeout, timeout_message(timeout)))?
                     }
                     (Some(timeout), _) => request.timeout(timeout).send().await,
                     (None, _) => request.send().await,
@@ -367,17 +362,33 @@ async fn execute_attempts(
         let remaining = options
             .deadline_at
             .map(|deadline_at| deadline_at.saturating_duration_since(transport.now()));
-        let timeout = match remaining {
+        let (timeout, at_deadline) = match remaining {
             Some(Duration::ZERO) => {
                 return Err(Error::new(ErrorCode::Timeout, "The call's deadline passed"))
             }
-            Some(remaining) => Some(timeout.map_or(remaining, |timeout| timeout.min(remaining))),
-            None => timeout,
+            Some(remaining) => match timeout {
+                Some(timeout) if timeout <= remaining => (Some(timeout), false),
+                _ => (Some(remaining), true),
+            },
+            None => (timeout, false),
         };
         let started = transport.now();
         let result = transport
             .exchange(request.attempt(), timeout, request.deadline)
-            .await;
+            .await
+            .map_err(|error| match timeout {
+                // The HTTP library's own message ("error sending request for url ...") doesn't
+                // say the request timed out; its error stays the source.
+                Some(timeout) if error.is_timeout() => {
+                    let after = timeout_message(timeout);
+                    error.with_message(if at_deadline {
+                        format!("{after}, when the call's deadline passed")
+                    } else {
+                        after
+                    })
+                }
+                _ => error,
+            });
         let duration = transport.now().saturating_duration_since(started);
         let (status, request_id) = match &result {
             Ok(exchange) => (
@@ -695,12 +706,22 @@ pub(crate) fn last_response(
 }
 
 pub(crate) fn transport_error(error: reqwest::Error) -> Error {
-    let code = if is_timeout(&error) {
-        ErrorCode::Timeout
+    if is_timeout(&error) {
+        // reqwest's message for a timeout ("error sending request for url ...", "error decoding
+        // response body") doesn't say so.
+        Error::new(
+            ErrorCode::Timeout,
+            format!("The request timed out: {error}"),
+        )
+        .with_source(error)
     } else {
-        ErrorCode::TransportError
-    };
-    Error::new(code, error.to_string()).with_source(error)
+        Error::new(ErrorCode::TransportError, error.to_string()).with_source(error)
+    }
+}
+
+/// The message of a request cut off by its `timeout`, in whole milliseconds.
+fn timeout_message(timeout: Duration) -> String {
+    format!("The request timed out after {} ms", timeout.as_millis())
 }
 
 fn is_timeout(error: &reqwest::Error) -> bool {

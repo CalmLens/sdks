@@ -303,6 +303,12 @@ impl Error {
         self.inner.raw_body = Some(String::from_utf8_lossy(&body[..end]).into_owned());
         self
     }
+    /// Replaces the message, keeping every other field and the source.
+    #[cfg_attr(not(feature = "async"), allow(dead_code))]
+    pub(crate) fn with_message(mut self, message: impl Into<String>) -> Self {
+        self.inner.message = message.into();
+        self
+    }
     /// Records the final attempt's server timing and client overhead.
     #[cfg_attr(not(feature = "async"), allow(dead_code))]
     pub(crate) fn with_timing(
