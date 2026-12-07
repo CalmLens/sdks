@@ -1,5 +1,11 @@
 # @calmlens/sdk-ruby
 
+## 0.47.3
+
+### Patch Changes
+
+- 957e4e1: - `MockModerationInput#asset` is now wrapped as a `CalmLens::Asset` (instead of a raw `Hash`), so `moderate:` callbacks can read snake_case attributes (`input.asset.type`, `input.asset.author_id`) as well as camelCase string keys (`input.asset['type']`, `input.asset['authorId']`).
+
 ## 0.47.2
 
 No changes in this release.
