@@ -9,6 +9,7 @@ const CATEGORY_NAMES: Record<string, string> = {
   "criminal-activity": "criminal activity",
   profanity: "profanity",
   "personal-information": "personal information",
+  spam: "spam",
 };
 
 function refusalMessage({ categories = [] }: { categories?: string[] }) {

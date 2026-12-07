@@ -82,7 +82,7 @@ type PolicyPresetOrigin struct {
 type PolicySettings struct {
 	responseJSON
 	// CategorySettings maps every category, such as CategoryProfanity, to its settings. Settings
-	// you send must define all eight.
+	// you send must define all nine.
 	CategorySettings map[Category]CategoryPolicySettings `json:"categorySettings"`
 }
 

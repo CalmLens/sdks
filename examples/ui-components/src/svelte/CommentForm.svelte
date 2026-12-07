@@ -7,7 +7,7 @@
   const CATEGORY_NAMES: Record<string, string> = {
     harassment: "harassment", hate: "hate speech", sexual: "sexual content", violence: "violence",
     "self-harm": "self-harm", "criminal-activity": "criminal activity", profanity: "profanity",
-    "personal-information": "personal information",
+    "personal-information": "personal information", spam: "spam",
   };
 
   function refusalMessage({ categories = [] }: { categories?: string[] }) {

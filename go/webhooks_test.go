@@ -58,3 +58,28 @@ func TestParseAndVerifyWebhookRequest(t *testing.T) {
 		t.Fatal("empty secret accepted", err)
 	}
 }
+
+func TestToWebhookEventPayloadNormalizesNilFactsForVerification(t *testing.T) {
+	now := time.Unix(1760000000, 0)
+	built := Event{
+		ID:        "evt_123",
+		ProjectID: "proj_123",
+		Type:      EventAssetAllowed,
+		CreatedAt: now.UnixMilli(),
+		Resource: &EventResource{
+			Kind:     EventResourceKindAsset,
+			ID:       "asset_123",
+			Sequence: 1,
+		},
+	}
+	payload := ToWebhookEventPayload(built)
+	ts := strconv.FormatInt(now.Unix(), 10)
+	sig := SignWebhookPayload(payload.RawJSON(), now.Unix(), "secret")
+	parsed, err := ParseWebhookEvent(payload.RawJSON(), sig, ts, "secret", WithNow(now))
+	if err != nil {
+		t.Fatalf("ToWebhookEventPayload produced unverifiable payload (%s): %v", string(payload.RawJSON()), err)
+	}
+	if parsed.ID != built.ID || len(parsed.Facts) != 0 {
+		t.Fatalf("unexpected parsed event: %+v", parsed)
+	}
+}

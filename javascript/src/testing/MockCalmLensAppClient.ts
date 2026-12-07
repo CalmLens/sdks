@@ -24,6 +24,12 @@ export interface MockCalmLensAppClientOptions extends CalmLensAppClientOptions {
      * its own, available as `server`.
      */
     server?: MockCalmLensServerClient;
+    /**
+     * Settings for the preset this client uploads through (`MockUploadPreset`). When
+     * `mockOptions.server` already ensured an upload preset with the same `uploadPresetId` via
+     * `uploadPresets.ensure()`, its settings apply automatically and any fields set here override
+     * them.
+     */
     preset?: MockUploadPreset;
     /** The server's `mockOptions.moderate` when the client creates its own server. */
     moderate?: MockModerate;

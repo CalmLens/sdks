@@ -1478,6 +1478,55 @@ describe("MockCalmLensAppClient", () => {
       "asset/not-found",
     );
   });
+
+  it("applies an upload preset ensured on mockOptions.server automatically", async () => {
+    const face = { box: { left: 0.2, top: 0.2, width: 0.3, height: 0.3 }, confidence: 0.9 };
+    const server = createClient(
+      { moderate: () => mockDecision("allowed").withFaceDetection([face]) },
+      createMockApiKey([
+        {
+          actions: ["upload-presets:write", "assets:read"],
+          folderId: null,
+          includeSubfolders: true,
+        },
+      ]),
+    );
+    const {
+      uploadPresets: [ensured],
+    } = await server.uploadPresets.ensure({
+      uploadPresets: [
+        {
+          key: "profile-photos",
+          name: "Profile photos",
+          access: "token",
+          visibility: "private",
+          processingOptions: { features: { faceDetection: { enabled: true } } },
+        },
+      ],
+    });
+
+    const withoutToken = new MockCalmLensAppClient({
+      uploadPresetId: ensured!.id,
+      mockOptions: { server },
+    });
+    expect(await codeOf(() => withoutToken.assets.create({ name: "a.png", content: photo }))).toBe(
+      "upload-preset/token-required",
+    );
+
+    const { token } = await server.uploadTokens.sign({
+      uploadPresetId: ensured!.id,
+      externalId: "profile-1",
+    });
+    const withToken = new MockCalmLensAppClient({
+      uploadPresetId: ensured!.id,
+      token,
+      mockOptions: { server },
+    });
+    const upload = await withToken.assets.create({ name: "a.png", content: photo });
+    const stored = await server.assets.retrieve({ assetId: upload.id });
+    expect(stored.visibility).toBe("private");
+    expect(stored.classification.faceDetection).toEqual({ status: "evaluated", faces: [face] });
+  });
 });
 
 describe("MockCalmLensServerClient review requests and deadlines", () => {

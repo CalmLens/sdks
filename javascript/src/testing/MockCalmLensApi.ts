@@ -4021,7 +4021,24 @@ export class MockCalmLensApi {
     session: MockAppSession | undefined,
   ) {
     if (!session) throw fail(API_ERROR_CODES.UPLOAD_PRESET_NOT_FOUND);
-    const { preset } = session;
+    const configured = [...this.configuredPresets.values()].find(({ id }) => id === uploadPresetId);
+    const preset: MockUploadPreset = configured
+      ? {
+          access: configured.access,
+          allowedContentTypes: configured.allowedContentTypes,
+          maxSizeInBytes: configured.maxSizeInBytes,
+          folderId: configured.folderId,
+          visibility: configured.visibility,
+          revealDecision: configured.revealDecision,
+          ...session.preset,
+          ...((configured.processingOptions || session.preset.processingOptions) && {
+            processingOptions: {
+              ...configured.processingOptions,
+              ...session.preset.processingOptions,
+            },
+          }),
+        }
+      : session.preset;
     // Like toUploadedAsset in the API: the asset's upload and processing state, and its
     // moderation status only when the preset shows decisions.
     const toUploaded = (asset: Asset): UploadedAsset => ({
@@ -4050,6 +4067,7 @@ export class MockCalmLensApi {
       throw new ApiFailure(404, "not-found", "No such route");
     }
     if (request.method !== "POST") throw new ApiFailure(404, "not-found", "No such route");
+    if (configured && !configured.enabled) throw fail(API_ERROR_CODES.UPLOAD_PRESET_DISABLED);
     const fields = this.uploadFields(request);
     const token = request.headers.get("authorization");
     if (preset.access === "token" && !token)

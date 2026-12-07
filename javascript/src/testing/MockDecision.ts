@@ -180,8 +180,8 @@ export class MockDecision {
 
   /**
    * Leaves the decision waiting for human review, as `classification.moderation.pendingReview`
-   * reports: `sampled`, or `uncertain` with the `uncertainCategories` that made it so. The queue's
-   * decision (`decide` on the mock) clears it; `assets.decide` doesn't, as with the API.
+   * reports: `sampled`, or `uncertain` with the `uncertainCategories` that made it so. Both
+   * `assets.decide` and `decide` on the mock clear it and settle the review, as with the API.
    */
   pendingReview(reason: MockPendingReviewReason, uncertainCategories: Category[] = []): this {
     if (this.status === "pending" || this.status === "failed") {

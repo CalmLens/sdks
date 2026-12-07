@@ -7,6 +7,7 @@ const CATEGORY_NAMES = {
   "criminal-activity": "criminal activity",
   profanity: "profanity",
   "personal-information": "personal information",
+  spam: "spam",
 };
 
 function refusalMessage({ categories = [] }) {

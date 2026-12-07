@@ -43,9 +43,15 @@ func ToWebhookEventPayload(event Event) Event {
 	raw := JSON{}
 	for _, key := range webhookEventFields {
 		if value, ok := source[key]; ok {
-			raw[key] = value
+			if key == "facts" && value == nil {
+				raw[key] = []any{}
+			} else {
+				raw[key] = value
+			}
 		} else if key == "description" || key == "resource" {
 			raw[key] = nil
+		} else if key == "facts" {
+			raw[key] = []any{}
 		}
 	}
 	encoded, _ := json.Marshal(raw)
