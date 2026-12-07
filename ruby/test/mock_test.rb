@@ -408,7 +408,9 @@ class MockTest < Minitest::Test
     assert_equal CalmLens::ErrorCodes::IDEMPOTENCY_KEY_REUSED, JSON.parse(other.body)['code']
     assert_equal 1, mock.state.assets.size
   end
+end
 
+class MockModerationInputTest < Minitest::Test
   def test_mock_moderation_input_asset_is_a_model_with_method_and_hash_access
     seen = []
     mock = CalmLens::MockServerClient.new(moderate: lambda { |input|
@@ -419,7 +421,7 @@ class MockTest < Minitest::Test
         input.asset.author_id,
         input.asset['type'],
         input.asset['name'],
-        input.asset['authorId'],
+        input.asset['authorId']
       ]
       'allowed'
     })
@@ -427,7 +429,7 @@ class MockTest < Minitest::Test
     mock.assets.classify(name: 'photo.png', author_id: 'author-99', content: { data: 'png', type: 'image/png' })
     assert_equal [
       [CalmLens::Asset, 'plaintext-document', 'text', 'author-42', 'plaintext-document', 'text', 'author-42'],
-      [CalmLens::Asset, 'image', 'photo.png', 'author-99', 'image', 'photo.png', 'author-99'],
+      [CalmLens::Asset, 'image', 'photo.png', 'author-99', 'image', 'photo.png', 'author-99']
     ], seen
   end
 end
