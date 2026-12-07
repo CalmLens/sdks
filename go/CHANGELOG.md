@@ -1,5 +1,12 @@
 # @calmlens/sdk-go
 
+## 0.47.4
+
+### Patch Changes
+
+- 9bdbcbd: - `ToWebhookEventPayload` now normalizes nil `Event.Facts` to `[]` instead of `null`, so payloads built from Go `Event` structs verify cleanly with `ParseWebhookEvent` and `VerifyWebhookRequest`.
+  - Updated the `PolicySettings.CategorySettings` comment to reflect all nine categories.
+
 ## 0.47.3
 
 No changes in this release.

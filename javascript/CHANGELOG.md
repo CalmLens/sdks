@@ -1,3 +1,10 @@
+## 0.47.4
+
+### Patch Changes
+
+- 9bdbcbd: - `MockCalmLensAppClient` now resolves upload presets ensured on `mockOptions.server` via `uploadPresets.ensure()`, applying their access, content-type, size, visibility, decision-display, and processing feature settings automatically (with `mockOptions.preset` still overriding individual fields).
+  - Updated `MockDecision#pendingReview` JSDoc to match current API and mock behavior where `assets.decide()` clears `pendingReview`.
+
 ## 0.47.3
 
 No changes in this release.
