@@ -607,8 +607,7 @@ module CalmLens
     end
 
     # The stored asset, still processing.
-    # The stored asset as the API sends it, still processing.
-    attr_accessor asset: Hash[String, untyped]
+    attr_accessor asset: Asset
     attr_accessor content: Content
     attr_accessor trigger: "upload" | "retry" | "complete"
     attr_accessor queued: bool

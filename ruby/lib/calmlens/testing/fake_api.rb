@@ -1601,8 +1601,8 @@ module CalmLens
 
         text = bytes && asset['type'] == 'plaintext-document' ? bytes.dup.force_encoding(Encoding::UTF_8).scrub : nil
         content = MockModerationInput::Content.new(bytes: bytes&.dup, text: text)
-        MockDecision.from(@moderate.call(MockModerationInput.new(asset: deep_copy(asset), content: content, trigger: trigger,
-                                                                 queued: queued)))
+        MockDecision.from(@moderate.call(MockModerationInput.new(asset: CalmLens::Asset.new(deep_copy(asset)),
+                                                                 content: content, trigger: trigger, queued: queued)))
       end
 
       # Like the API: audio, video, documents, websites and plain text over 4 MiB are always
