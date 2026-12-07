@@ -24,11 +24,10 @@ declare const ID_PREFIXES: {
   readonly invitation: "inv";
   readonly transfer: "xfer";
   readonly assetBatch: "batch";
-  readonly supportTicket: "tkt";
-  readonly supportTicketMessage: "msg";
+  readonly ticket: "tkt";
+  readonly ticketMessage: "msg";
   readonly humanReview: "rev";
   readonly appeal: "apl";
-  readonly complianceCase: "case";
   readonly safetyHold: "hold";
   readonly creditPurchase: "cp";
   readonly oauthClient: "oac";
