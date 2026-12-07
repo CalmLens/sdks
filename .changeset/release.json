@@ -2,31 +2,31 @@
   "releases": [
     {
       "sdk": "javascript",
-      "version": "0.47.3"
+      "version": "0.47.4"
     },
     {
       "sdk": "python",
-      "version": "0.47.3"
+      "version": "0.47.4"
     },
     {
       "sdk": "ruby",
-      "version": "0.47.3"
+      "version": "0.47.4"
     },
     {
       "sdk": "rust",
-      "version": "0.47.3"
+      "version": "0.47.4"
     },
     {
       "sdk": "java",
-      "version": "0.47.3"
+      "version": "0.47.4"
     },
     {
       "sdk": "go",
-      "version": "0.47.3"
+      "version": "0.47.4"
     },
     {
       "sdk": "php",
-      "version": "0.47.3"
+      "version": "0.47.4"
     }
   ]
 }
