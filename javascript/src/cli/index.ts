@@ -13,7 +13,13 @@ import {
   readConfigurationState,
 } from "./configuration";
 import { commandHelp, globalHelp, isCliCommand } from "./help";
-import { createLocalSigningSecret, describeEventTypes, listen, unavailableWarning } from "./listen";
+import {
+  createLocalSigningSecret,
+  describeEventTypes,
+  describeSigningSecret,
+  listen,
+  unavailableWarning,
+} from "./listen";
 import {
   credentialsPath,
   DEFAULT_API_URL,
@@ -230,9 +236,11 @@ const main = async () => {
           say(
             [
               `Forwarding CalmLens events for project ${projectId} to ${forwardTo}`,
-              configuredSecret
-                ? "Signing with your CALMLENS_WEBHOOK_SECRET."
-                : `Signing secret: ${secret}\n  Set CALMLENS_WEBHOOK_SECRET to this value in your app, or pass --secret.`,
+              describeSigningSecret({
+                fromFlag: Boolean(values.secret),
+                fromEnv: Boolean(process.env.CALMLENS_WEBHOOK_SECRET),
+                secret,
+              }),
               describeEventTypes(eventTypes, unavailableTypes),
               "Upload something (or run `calmlens trigger`) to see events. Press Ctrl+C to stop.",
               "",

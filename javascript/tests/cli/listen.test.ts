@@ -4,6 +4,7 @@ import {
   type DeliveryRecord,
   deliverEvent,
   describeEventTypes,
+  describeSigningSecret,
   type EventSource,
   formatForwardLine,
   forwardEvent,
@@ -387,5 +388,20 @@ describe("calmlens listen", () => {
     await expect(
       listen({ client, forwardTo: "http://localhost/hook", secret: "s", log: () => {} }),
     ).rejects.toMatchObject({ code: "api-key/invalid" });
+  });
+
+  test("describes where the webhook signing secret came from", () => {
+    expect(describeSigningSecret({ fromFlag: true, fromEnv: false, secret: "s" })).toBe(
+      "Signing with the secret passed to --secret.",
+    );
+    expect(describeSigningSecret({ fromFlag: true, fromEnv: true, secret: "s" })).toBe(
+      "Signing with the secret passed to --secret.",
+    );
+    expect(describeSigningSecret({ fromFlag: false, fromEnv: true, secret: "s" })).toBe(
+      "Signing with your CALMLENS_WEBHOOK_SECRET.",
+    );
+    expect(
+      describeSigningSecret({ fromFlag: false, fromEnv: false, secret: "whsec_local_123" }),
+    ).toContain("Signing secret: whsec_local_123");
   });
 });

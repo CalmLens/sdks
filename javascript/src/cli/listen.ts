@@ -84,6 +84,22 @@ const FATAL_ERROR_CODES = new Set([
 
 export const createLocalSigningSecret = () => `whsec_local_${randomBytes(24).toString("hex")}`;
 
+/** Explains which webhook signing secret `calmlens listen` is using. */
+export const describeSigningSecret = ({
+  fromFlag,
+  fromEnv,
+  secret,
+}: {
+  fromFlag: boolean;
+  fromEnv: boolean;
+  secret: string;
+}) =>
+  fromFlag
+    ? "Signing with the secret passed to --secret."
+    : fromEnv
+      ? "Signing with your CALMLENS_WEBHOOK_SECRET."
+      : `Signing secret: ${secret}\n  Set CALMLENS_WEBHOOK_SECRET to this value in your app, or pass --secret.`;
+
 export const forwardEvent = async (
   event: Event,
   options: Pick<ListenOptions, "forwardTo" | "secret" | "fetchImpl"> & {

@@ -400,26 +400,45 @@ func (s *CDNService) GetAssetInfo(ctx context.Context, assetURL string, options 
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", s.c.userAgent)
 	req.Header.Set("X-CalmLens-Client", clientHeader)
+	record := Attempt{Operation: operationOf(ctx), Method: http.MethodGet, Path: req.URL.EscapedPath(), Attempt: 1}
+	started := time.Now()
 	res, err := s.c.http.Do(req)
+	record.Duration = time.Since(started)
+	if res != nil {
+		record.Status, record.RequestID = res.StatusCode, res.Header.Get("X-Request-Id")
+		record.ServerTiming = parseServerTiming(strings.Join(res.Header.Values("Server-Timing"), ","))
+	}
+	record.ClientOverhead = clientOverhead(record.Duration, record.ServerTiming)
 	if err != nil {
-		return nil, transportError(err)
+		record.Err = transportError(err)
+		s.c.observe(ctx, record, true)
+		return nil, record.Err
 	}
 	defer res.Body.Close()
 	if isRedirect(res) {
-		return nil, redirectError(res)
+		record.Err = redirectError(res)
+		s.c.observe(ctx, record, true)
+		return nil, record.Err
 	}
 	data, err := readLimited(res, s.c.options.MaxResponseBytes)
 	if err != nil {
+		record.Err = err
+		s.c.observe(ctx, record, true)
 		return nil, err
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return nil, responseError(res, data, s.c.now())
+		record.Err = responseError(res, data, s.c.now())
+		s.c.observe(ctx, record, true)
+		return nil, record.Err
 	}
 	var info AssetInfo
 	if err = json.Unmarshal(data, &info); err != nil || info.ID == "" || info.ProjectID == "" || info.Type == "" ||
 		info.Availability != AssetAvailabilityAvailable && info.Availability != AssetAvailabilityAgeRestricted && info.Availability != AssetAvailabilityUnavailable {
-		return nil, &Error{Code: CodeSDKInvalidResponse, Message: "The CDN returned no asset info", Status: res.StatusCode, RequestID: res.Header.Get("X-Request-Id"), Header: res.Header, Cause: err}
+		record.Err = &Error{Code: CodeSDKInvalidResponse, Message: "The CDN returned no asset info", Status: res.StatusCode, RequestID: res.Header.Get("X-Request-Id"), Header: res.Header, Cause: err}
+		s.c.observe(ctx, record, true)
+		return nil, record.Err
 	}
+	s.c.observe(ctx, record, true)
 	return &info, nil
 }
 

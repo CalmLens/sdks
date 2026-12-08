@@ -879,12 +879,12 @@ type DetectedQRCode struct {
 	Box   BoundingBox `json:"box"`
 }
 
-// DetectedLink is a web link found in an image.
+// DetectedLink is a web link found in text or an image.
 type DetectedLink struct {
 	responseJSON
-	// URL is the link, with https:// added when the image left it out.
+	// URL is the link, with https:// added when the content left it out.
 	URL string `json:"url"`
-	// Source is "qr-code" or "text" (found in the text OCR extracted).
+	// Source is "qr-code" or "text" (found in text or OCR-extracted image text).
 	Source DetectedLinkSource `json:"source"`
 }
 
@@ -2024,7 +2024,7 @@ const (
 type DetectedLinkSource string
 
 const (
-	// DetectedLinkSourceText is a link in the image's text.
+	// DetectedLinkSourceText is a link in text (a text upload or text read from an image with OCR).
 	DetectedLinkSourceText DetectedLinkSource = "text"
 	// DetectedLinkSourceQRCode is a link in a QR code.
 	DetectedLinkSourceQRCode DetectedLinkSource = "qr-code"

@@ -206,3 +206,61 @@ func TestErrorsRecordTheRequestAndLogWithoutTheirBody(t *testing.T) {
 		t.Fatal(logs.String())
 	}
 }
+
+func TestCDNGetAssetInfoReportsOnAttempt(t *testing.T) {
+	var attempts []Attempt
+	infoBody := `{"id":"asset_1","projectId":"proj_1","type":"image","content":{"format":"image/png","width":4,"height":3},"availability":"available"}`
+	for _, tc := range []struct {
+		name     string
+		status   int
+		body     string
+		wantErr  bool
+		wantCode ErrorCode
+	}{
+		{name: "ok", status: 200, body: infoBody},
+		{name: "forbidden", status: 403, body: `{"code":"asset/not-available","message":"Blocked"}`, wantErr: true, wantCode: CodeAssetNotAvailable},
+	} {
+		attempts = nil
+		doer := doerFunc(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: tc.status,
+				Header: http.Header{
+					"Content-Type":  {"application/json"},
+					"X-Request-Id":  {"req_" + tc.name},
+					"Server-Timing": {"total;dur=12.5,edge;dur=2.5"},
+				},
+				Body:    io.NopCloser(strings.NewReader(tc.body)),
+				Request: r,
+			}, nil
+		})
+		c, err := NewServerClient(Options{
+			APIKey:            "key",
+			ProjectID:         "proj_1",
+			IgnoreEnvironment: true,
+			HTTPClient:        doer,
+			OnAttempt:         func(a Attempt) { attempts = append(attempts, a) },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = c.CDN.GetAssetInfo(context.Background(), "https://cdn.example.test/v1/assets/proj_1/asset_1", GetAssetInfoOptions{})
+		if (err != nil) != tc.wantErr {
+			t.Fatalf("%s: err=%v, wantErr=%v", tc.name, err, tc.wantErr)
+		}
+		if tc.wantCode != "" && CodeOf(err) != tc.wantCode {
+			t.Fatalf("%s: CodeOf(err)=%q, want %q", tc.name, CodeOf(err), tc.wantCode)
+		}
+		if len(attempts) != 1 {
+			t.Fatalf("%s: got %d attempts, want 1", tc.name, len(attempts))
+		}
+		got := attempts[0]
+		if got.Operation != "cdn.getAssetInfo" || got.Method != "GET" || got.Path != "/v1/assets/proj_1/asset_1/info" ||
+			got.Attempt != 1 || got.Status != tc.status || got.RequestID != "req_"+tc.name ||
+			got.ServerTiming == nil || got.ServerTiming.Total != 12500*time.Microsecond || got.ClientOverhead == nil || *got.ClientOverhead < 0 {
+			t.Fatalf("%s: unexpected attempt %+v", tc.name, got)
+		}
+		if (got.Err != nil) != tc.wantErr {
+			t.Fatalf("%s: attempt Err=%v, wantErr=%v", tc.name, got.Err, tc.wantErr)
+		}
+	}
+}
