@@ -159,6 +159,14 @@ const FIRST_PARTY_COOKIES = {
 		type: "functional",
 		providerName: "CalmLens"
 	},
+	AD_VISIT: {
+		name: "CL_adVisit",
+		description: "Counts visits from ads through sign-in and signup by advertising platform",
+		expirationDescription: "1 day",
+		expirationMs: DAY_MS,
+		type: "marketing",
+		providerName: "CalmLens"
+	},
 	CHATGPT_AD_CLICK: {
 		name: "CL_chatgptAdClick",
 		description: "Links a ChatGPT ad click to signups, moderation checks and credit checkouts",
@@ -200,6 +208,20 @@ const THIRD_PARTY_COOKIES = {
 		type: "marketing",
 		providerName: "Google",
 		isPrefix: true
+	},
+	REDDIT_AD_CLICK: {
+		name: "_rdt_cid",
+		description: "Links completed signups to a Reddit ad click",
+		expirationDescription: "90 days",
+		type: "marketing",
+		providerName: "Reddit"
+	},
+	REDDIT_VISITOR: {
+		name: "_rdt_uuid",
+		description: "Identifies a browser for Reddit ad conversion measurement",
+		expirationDescription: "90 days",
+		type: "marketing",
+		providerName: "Reddit"
 	},
 	X_AD_CLICK: {
 		name: "_twclid",
