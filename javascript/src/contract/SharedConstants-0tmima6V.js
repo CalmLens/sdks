@@ -200,6 +200,27 @@ const THIRD_PARTY_COOKIES = {
 		type: "marketing",
 		providerName: "Google",
 		isPrefix: true
+	},
+	X_AD_CLICK: {
+		name: "_twclid",
+		description: "Stores the X ad click ID so a completed signup can be linked to it",
+		expirationDescription: "390 days",
+		type: "marketing",
+		providerName: "X"
+	},
+	X_VISITOR: {
+		name: "_twpid",
+		description: "X pixel identifier for visitors who arrived from an X ad",
+		expirationDescription: "390 days",
+		type: "marketing",
+		providerName: "X"
+	},
+	X_SESSION: {
+		name: "_twsid",
+		description: "X pixel session for visitors who arrived from an X ad",
+		expirationDescription: "390 days",
+		type: "marketing",
+		providerName: "X"
 	}
 };
 [...Object.values(FIRST_PARTY_COOKIES), ...Object.values(THIRD_PARTY_COOKIES)];
