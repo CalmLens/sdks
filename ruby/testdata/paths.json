@@ -30,6 +30,27 @@
       "error": "sdk/invalid-argument"
     },
     {
+      "operation": "assets.findSimilar",
+      "options": {
+        "assetId": ".."
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "operation": "assets.listVersions",
+      "options": {
+        "assetId": ".."
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "operation": "assets.restore",
+      "options": {
+        "assetId": "."
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
       "operation": "assets.listTimeline",
       "options": {
         "assetId": ".."
@@ -183,9 +204,9 @@
       "error": "sdk/invalid-argument"
     },
     {
-      "operation": "uploadPresets.delete",
+      "operation": "uploaders.delete",
       "options": {
-        "uploadPresetId": ".."
+        "uploaderId": ".."
       },
       "error": "sdk/invalid-argument"
     },

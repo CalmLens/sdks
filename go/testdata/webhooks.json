@@ -1810,6 +1810,43 @@
       "isTest": true
     },
     {
+      "name": "every event type: asset.tagged",
+      "body": "{\"id\":\"evt_assettaggedxxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"asset.tagged\",\"severity\":\"low\",\"title\":\"beach.jpg was tagged\",\"description\":\"Automatic tagging set the asset's tags and, when it had none, its alt text.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=665f28749ef130b1d12da12a0c06ab41d8f5cf1af973552671c3a0cc4317be75",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_assettaggedxxxxxxxxx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "asset.tagged",
+        "severity": "low",
+        "title": "beach.jpg was tagged",
+        "description": "Automatic tagging set the asset's tags and, when it had none, its alt text.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "asset-name",
+            "value": "beach.jpg"
+          },
+          {
+            "key": "asset-type",
+            "value": "image"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
       "name": "every event type: asset.deleted",
       "body": "{\"id\":\"evt_assetdeletedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"api-key\",\"id\":\"key_9Pt3Wm6Rk2Lx8Qv4Nb7C\"},\"type\":\"asset.deleted\",\"severity\":\"low\",\"title\":\"beach.jpg deleted\",\"description\":\"The asset and its stored content were deleted.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
@@ -1873,6 +1910,121 @@
           {
             "key": "asset-type",
             "value": "image"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: asset.trashed",
+      "body": "{\"id\":\"evt_assettrashedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.trashed\",\"severity\":\"low\",\"title\":\"Asset trashed\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=26c95b394f37669277507a7eaa7646689b5faf62d878a4106150412f4142eaa6",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_assettrashedxxxxxxxx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "user",
+          "id": "user_4Rk9Xm2Lq7Vt3Wb8Np6C"
+        },
+        "type": "asset.trashed",
+        "severity": "low",
+        "title": "Asset trashed",
+        "description": null,
+        "resource": null,
+        "facts": [
+          {
+            "key": "asset-name",
+            "value": "beach.jpg"
+          },
+          {
+            "key": "asset-type",
+            "value": "image"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: asset.restored",
+      "body": "{\"id\":\"evt_assetrestoredxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.restored\",\"severity\":\"low\",\"title\":\"Asset restored\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=2c7ff49a520e47c87c1499e2576abc102900984ea4d5242588a9b1b03fc3b266",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_assetrestoredxxxxxxx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "user",
+          "id": "user_4Rk9Xm2Lq7Vt3Wb8Np6C"
+        },
+        "type": "asset.restored",
+        "severity": "low",
+        "title": "Asset restored",
+        "description": null,
+        "resource": null,
+        "facts": [
+          {
+            "key": "asset-name",
+            "value": "beach.jpg"
+          },
+          {
+            "key": "asset-type",
+            "value": "image"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: asset.replaced",
+      "body": "{\"id\":\"evt_assetreplacedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.replaced\",\"severity\":\"low\",\"title\":\"Asset replaced\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"replaced-by-asset-id\",\"value\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=434f2bb7b65f23e94e53a12d53c956a7ed935554792e0697ea022a78dbf7e361",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_assetreplacedxxxxxxx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "user",
+          "id": "user_4Rk9Xm2Lq7Vt3Wb8Np6C"
+        },
+        "type": "asset.replaced",
+        "severity": "low",
+        "title": "Asset replaced",
+        "description": null,
+        "resource": null,
+        "facts": [
+          {
+            "key": "asset-name",
+            "value": "beach.jpg"
+          },
+          {
+            "key": "asset-type",
+            "value": "image"
+          },
+          {
+            "key": "replaced-by-asset-id",
+            "value": "asset_e5Gm2Rk8XqT3wLp9VbN4"
           },
           {
             "key": "test",
@@ -2211,31 +2363,31 @@
       "isTest": true
     },
     {
-      "name": "every event type: upload-preset.daily-limit-reached",
-      "body": "{\"id\":\"evt_uploadpresetdailylim\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"upload-preset.daily-limit-reached\",\"severity\":\"low\",\"title\":\"A client reached Profile photos’s daily limit\",\"description\":\"A client used all 500 uploads it can make each day. Its uploads resume when the day resets; other clients can still upload.\",\"resource\":null,\"facts\":[{\"key\":\"preset-id\",\"value\":\"preset_4Lk8Qw2Xm9Rt5Vb3Nc7P\"},{\"key\":\"preset-name\",\"value\":\"Profile photos\"},{\"key\":\"daily-limit\",\"value\":500},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "name": "every event type: uploader.daily-limit-reached",
+      "body": "{\"id\":\"evt_uploaderdailylimitre\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"system\",\"id\":null},\"type\":\"uploader.daily-limit-reached\",\"severity\":\"low\",\"title\":\"A client reached Profile photos’s daily limit\",\"description\":\"A client used all 500 uploads it can make each day. Its uploads resume when the day resets; other clients can still upload.\",\"resource\":null,\"facts\":[{\"key\":\"uploader-id\",\"value\":\"upl_4Lk8Qw2Xm9Rt5Vb3Nc7P\"},{\"key\":\"uploader-name\",\"value\":\"Profile photos\"},{\"key\":\"daily-limit\",\"value\":500},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=774617e0402f62d46208124820b8b25d4f8f07428354007373d7c829bed6e7a6",
+      "signature": "v1=b91884830f637568dd20ea938ae5f5ddfbaaadce28430549ef4a2fae4b1fce70",
       "now": 1700000000,
       "expected": {
-        "id": "evt_uploadpresetdailylim",
+        "id": "evt_uploaderdailylimitre",
         "projectId": "project-1",
         "actor": {
           "type": "system",
           "id": null
         },
-        "type": "upload-preset.daily-limit-reached",
+        "type": "uploader.daily-limit-reached",
         "severity": "low",
         "title": "A client reached Profile photos’s daily limit",
         "description": "A client used all 500 uploads it can make each day. Its uploads resume when the day resets; other clients can still upload.",
         "resource": null,
         "facts": [
           {
-            "key": "preset-id",
-            "value": "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P"
+            "key": "uploader-id",
+            "value": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P"
           },
           {
-            "key": "preset-name",
+            "key": "uploader-name",
             "value": "Profile photos"
           },
           {
@@ -2294,6 +2446,55 @@
           {
             "key": "strikes",
             "value": 3
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: author.signal-detected",
+      "body": "{\"id\":\"evt_authorsignaldetected\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"author.signal-detected\",\"severity\":\"low\",\"title\":\"Bot or spam signal\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"author-id\",\"value\":\"user-123\"},{\"key\":\"signal\",\"value\":\"repetition\"},{\"key\":\"reason\",\"value\":\"5 copies of the same text in 24 hours\"},{\"key\":\"outcome\",\"value\":\"watch\"},{\"key\":\"asset-id\",\"value\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=b19685c97300251c7e411b4f3b95324a9053db8894a150b4cd2381fa71165f92",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_authorsignaldetected",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "author.signal-detected",
+        "severity": "low",
+        "title": "Bot or spam signal",
+        "description": null,
+        "resource": null,
+        "facts": [
+          {
+            "key": "author-id",
+            "value": "user-123"
+          },
+          {
+            "key": "signal",
+            "value": "repetition"
+          },
+          {
+            "key": "reason",
+            "value": "5 copies of the same text in 24 hours"
+          },
+          {
+            "key": "outcome",
+            "value": "watch"
+          },
+          {
+            "key": "asset-id",
+            "value": "asset_e5Gm2Rk8XqT3wLp9VbN4"
           },
           {
             "key": "test",

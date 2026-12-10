@@ -180,8 +180,8 @@
       "message": "Too long"
     },
     {
-      "operation": "uploadPresets.ensure",
-      "path": "uploadPresets.0.name",
+      "operation": "uploaders.ensure",
+      "path": "uploaders.0.name",
       "code": "validation/invalid-value",
       "variant": "too-long",
       "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",

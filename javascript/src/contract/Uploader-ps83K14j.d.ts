@@ -1,8 +1,9 @@
-import "./Asset-BD0EOTjE.js";
+import "./Asset-D01fE4Od.js";
 import * as zod from "zod";
-declare const UPLOAD_PRESET_SCHEMA: zod.ZodObject<{
+declare const UPLOADER_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
   projectId: zod.ZodString;
+  siteId: zod.ZodString;
   createdByUserId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   key: zod.ZodString;
   revision: zod.ZodNumber;
@@ -43,13 +44,16 @@ declare const UPLOAD_PRESET_SCHEMA: zod.ZodObject<{
       streaming: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
       }, zod.core.$strict>>>;
+      autoTagging: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
+        enabled: zod.ZodBoolean;
+      }, zod.core.$strict>>>;
     }, zod.core.$strict>>>;
   }, zod.core.$strict>>>;
   revealDecision: zod.ZodBoolean;
+  allowOverwrite: zod.ZodBoolean;
   dailyUploadLimit: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
-  allowedOrigins: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString>>>;
   createdAt: zod.ZodNumber;
   updatedAt: zod.ZodOptional<zod.ZodNumber>;
 }, zod.core.$strip>;
-type UploadPreset = zod.infer<typeof UPLOAD_PRESET_SCHEMA>;
-export { UploadPreset as t };
+type Uploader = zod.infer<typeof UPLOADER_SCHEMA>;
+export { Uploader as t };

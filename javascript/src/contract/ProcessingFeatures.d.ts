@@ -8,7 +8,7 @@ import * as zod from "zod";
 /** How mature a feature is. Beta results may change shape. */
 declare const PROCESSING_FEATURE_STAGES: readonly ["beta", "ga"];
 type ProcessingFeatureStage = (typeof PROCESSING_FEATURE_STAGES)[number];
-declare const PROCESSING_FEATURE_IDS: readonly ["ocr", "personDetection", "faceDetection", "linkDetection", "aiGeneratedDetection", "streaming"];
+declare const PROCESSING_FEATURE_IDS: readonly ["ocr", "personDetection", "faceDetection", "linkDetection", "aiGeneratedDetection", "streaming", "autoTagging"];
 type ProcessingFeatureId = (typeof PROCESSING_FEATURE_IDS)[number];
 declare const PROCESSING_FEATURES_SCHEMA: zod.ZodObject<{
   ocr: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
@@ -28,6 +28,9 @@ declare const PROCESSING_FEATURES_SCHEMA: zod.ZodObject<{
     enabled: zod.ZodBoolean;
   }, zod.core.$strict>>>;
   streaming: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
+    enabled: zod.ZodBoolean;
+  }, zod.core.$strict>>>;
+  autoTagging: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
     enabled: zod.ZodBoolean;
   }, zod.core.$strict>>>;
 }, zod.core.$strict>;

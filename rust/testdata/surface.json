@@ -192,6 +192,20 @@
       }
     },
     {
+      "id": "assets.findSimilar",
+      "kind": "method",
+      "description": "List the project's assets most like an asset: by what they show, say or read (`similar`), or images that are the same picture (`duplicates`). Only assets you can read are listed, optionally only those from one site.",
+      "names": {
+        "javascript": "assets.findSimilar",
+        "python": "assets.find_similar",
+        "go": "Assets.FindSimilar",
+        "rust": "assets().find_similar",
+        "java": "assets().findSimilar",
+        "ruby": "assets.find_similar",
+        "php": "assets->findSimilar"
+      }
+    },
+    {
       "id": "assets.listTimeline",
       "kind": "method",
       "description": "Page through every segment of an audio or video asset's findings timeline, in time order. The asset's `classification.moderation.timeline.segmentCount` says how many there are. Lists nothing for other assets or while a copyright hold is on, and returns `asset/held` while a safety hold is on",
@@ -236,7 +250,7 @@
     {
       "id": "assets.delete",
       "kind": "method",
-      "description": "Delete an uploaded asset, its child assets and their stored content from a project. Child assets (those with a `parentId`) are deleted only with the asset they were extracted from.",
+      "description": "Delete an uploaded asset with its child assets. It goes into the project's trash for `trashRetentionDays` (30 by default), where it is no longer delivered or listed but can be restored, and is then deleted for good with its stored content. Deleting an asset already in the trash, or in a project whose `trashRetentionDays` is 0, deletes it for good at once. Child assets (those with a `parentId`) are deleted only with the asset they were extracted from.",
       "names": {
         "javascript": "assets.delete",
         "python": "assets.delete",
@@ -245,6 +259,34 @@
         "java": "assets().delete",
         "ruby": "assets.delete",
         "php": "assets->delete"
+      }
+    },
+    {
+      "id": "assets.restore",
+      "kind": "method",
+      "description": "Restore an asset from the project's trash, with its child assets: it is delivered and listed again, as it was before it was deleted. Refused with `asset/not-trashed` for an asset that isn't in the trash.",
+      "names": {
+        "javascript": "assets.restore",
+        "python": "assets.restore",
+        "go": "Assets.Restore",
+        "rust": "assets().restore",
+        "java": "assets().restore",
+        "ruby": "assets.restore",
+        "php": "assets->restore"
+      }
+    },
+    {
+      "id": "assets.listVersions",
+      "kind": "method",
+      "description": "List the versions of an asset uploaded with the same `externalId` and `overwrite: true`, newest first: the current version, which holds the external ID, then each earlier version it replaced. Name any version of the chain. Every version keeps its own ID and URLs, and is billed as storage until it is deleted. An asset that was never replaced or replacing lists only itself. Overwrite uploads still waiting for their decision, or refused, are not versions until they take over the external ID.",
+      "names": {
+        "javascript": "assets.listVersions",
+        "python": "assets.list_versions",
+        "go": "Assets.ListVersions",
+        "rust": "assets().list_versions",
+        "java": "assets().listVersions",
+        "ruby": "assets.list_versions",
+        "php": "assets->listVersions"
       }
     },
     {
@@ -306,7 +348,7 @@
     {
       "id": "assets.batch",
       "kind": "method",
-      "description": "Delete up to 500 assets, or remove their stored content, in one request. Every asset must exist in the project, the API key needs `assets:delete` for its folder, and `delete` takes only uploaded assets, not child assets (those with a `parentId`); otherwise nothing is queued. The response gives the operation's `batchId` and confirms that it is queued. It then runs in the background: `delete` deletes each asset with its child assets and stored content and records `asset.deleted`, and `remove-content` removes the content as a removal would (reason `requested`) and records `asset.content-removed`; each of those events carries the `batch-id` fact. Assets under a safety hold, or in a folder the key can no longer delete from when the operation runs, are skipped and record no event. To follow the operation, read the events feed filtered by those types or by asset.",
+      "description": "Delete, restore, tag, move or edit the metadata of up to 500 assets, or remove their stored content, in one request. Every asset must exist in the project, and the API key needs `assets:delete` for each asset's folder to delete, restore or remove content, or `assets:update` to tag, move or edit metadata (for `move`, in the target folder too). `delete` and `restore` take only uploaded assets, not child assets (those with a `parentId`). Otherwise nothing is queued. The response gives the operation's `batchId` and confirms that it is queued. It then runs in the background: `delete` moves each asset into the trash and records `asset.trashed`, or deletes it for good and records `asset.deleted`; `restore` records `asset.restored` for each asset it brings back; `remove-content` removes the content as a removal would (reason `requested`) and records `asset.content-removed`. Each of those events carries the `batch-id` fact. Assets under a safety hold, or in a folder the key can no longer change when the operation runs, are skipped and record no event. To follow the operation, read the events feed filtered by those types or by asset.",
       "names": {
         "javascript": "assets.batch",
         "python": "assets.batch",
@@ -469,6 +511,34 @@
         "java": "authors().delete",
         "ruby": "authors.delete",
         "php": "authors->delete"
+      }
+    },
+    {
+      "id": "authors.listSignals",
+      "kind": "method",
+      "description": "List the bot and spam signals CalmLens recorded on an author, newest first: posting faster than a person could, or the same content again and again, with what each did. Signals never change an upload's decision.",
+      "names": {
+        "javascript": "authors.listSignals",
+        "python": "authors.list_signals",
+        "go": "Authors.ListSignals",
+        "rust": "authors().list_signals",
+        "java": "authors().listSignals",
+        "ruby": "authors.list_signals",
+        "php": "authors->listSignals"
+      }
+    },
+    {
+      "id": "sites.listAuthors",
+      "kind": "method",
+      "description": "Get a page of the authors with uploads on one site, each with its `site` counts. An author's status and strikes stay project-wide, so a ban applies on every site.",
+      "names": {
+        "javascript": "sites.listAuthors",
+        "python": "sites.list_authors",
+        "go": "Sites.ListAuthors",
+        "rust": "sites().list_authors",
+        "java": "sites().listAuthors",
+        "ruby": "sites.list_authors",
+        "php": "sites->listAuthors"
       }
     },
     {
@@ -679,6 +749,20 @@
         "java": "commenters().delete",
         "ruby": "commenters.delete",
         "php": "commenters->delete"
+      }
+    },
+    {
+      "id": "commenters.deleteAvatar",
+      "kind": "method",
+      "description": "Remove a commenter's profile picture, so readers see their initial. Its upload is deleted, or for a blocked picture only its content is removed, so the strike stays. A picture imported from your sign-in token comes back only when the token brings a new URL.",
+      "names": {
+        "javascript": "commenters.deleteAvatar",
+        "python": "commenters.delete_avatar",
+        "go": "Commenters.DeleteAvatar",
+        "rust": "commenters().delete_avatar",
+        "java": "commenters().deleteAvatar",
+        "ruby": "commenters.delete_avatar",
+        "php": "commenters->deleteAvatar"
       }
     },
     {
@@ -908,7 +992,7 @@
     {
       "id": "policies.create",
       "kind": "method",
-      "description": "Create a moderation policy in the API key's organisation, from settings or as a copy of a built-in preset. It moderates nothing until you assign it to a project or name it on an upload preset.",
+      "description": "Create a moderation policy in the API key's organisation, from settings or as a copy of a built-in preset. It moderates nothing until you assign it to a project or name it on an uploader.",
       "names": {
         "javascript": "policies.create",
         "python": "policies.create",
@@ -978,7 +1062,7 @@
     {
       "id": "policies.delete",
       "kind": "method",
-      "description": "Delete a policy that no project or upload preset uses. Only policies that no other project uses can be deleted through a project's key.",
+      "description": "Delete a policy that no project or uploader uses. Only policies that no other project uses can be deleted through a project's key.",
       "names": {
         "javascript": "policies.delete",
         "python": "policies.delete",
@@ -992,7 +1076,7 @@
     {
       "id": "policies.retrieveAssigned",
       "kind": "method",
-      "description": "Get the policy the project moderates with. Uploads through an upload preset that names its own policy use that one instead.",
+      "description": "Get the policy the project moderates with. Uploads through an uploader that names its own policy use that one instead.",
       "names": {
         "javascript": "policies.retrieveAssigned",
         "python": "policies.retrieve_assigned",
@@ -1006,7 +1090,7 @@
     {
       "id": "policies.assign",
       "kind": "method",
-      "description": "Choose the policy the project moderates with. Later uploads use it, except those through an upload preset that names its own policy.",
+      "description": "Choose the policy the project moderates with. Later uploads use it, except those through an uploader that names its own policy.",
       "names": {
         "javascript": "policies.assign",
         "python": "policies.assign",
@@ -1018,45 +1102,73 @@
       }
     },
     {
-      "id": "uploadPresets.list",
+      "id": "uploaders.list",
       "kind": "method",
-      "description": "List a page of the project's upload presets, oldest first.",
+      "description": "List a page of the project's uploaders, oldest first.",
       "names": {
-        "javascript": "uploadPresets.list",
-        "python": "upload_presets.list",
-        "go": "UploadPresets.List",
-        "rust": "upload_presets().list",
-        "java": "uploadPresets().list",
-        "ruby": "upload_presets.list",
-        "php": "uploadPresets->list"
+        "javascript": "uploaders.list",
+        "python": "uploaders.list",
+        "go": "Uploaders.List",
+        "rust": "uploaders().list",
+        "java": "uploaders().list",
+        "ruby": "uploaders.list",
+        "php": "uploaders->list"
       }
     },
     {
-      "id": "uploadPresets.ensure",
+      "id": "sites.listUploaders",
       "kind": "method",
-      "description": "Create each upload preset, or replace it with the definition sent, by key. Fields left out take their defaults. An unchanged preset is returned as it is, with the same revision, so deploys can send their presets every time. Every preset is checked before any is saved.",
+      "description": "List a page of one site's uploaders, oldest first.",
       "names": {
-        "javascript": "uploadPresets.ensure",
-        "python": "upload_presets.ensure",
-        "go": "UploadPresets.Ensure",
-        "rust": "upload_presets().ensure",
-        "java": "uploadPresets().ensure",
-        "ruby": "upload_presets.ensure",
-        "php": "uploadPresets->ensure"
+        "javascript": "sites.listUploaders",
+        "python": "sites.list_uploaders",
+        "go": "Sites.ListUploaders",
+        "rust": "sites().list_uploaders",
+        "java": "sites().listUploaders",
+        "ruby": "sites.list_uploaders",
+        "php": "sites->listUploaders"
       }
     },
     {
-      "id": "uploadPresets.delete",
+      "id": "uploaders.ensure",
       "kind": "method",
-      "description": "Delete an upload preset. Browsers can no longer upload through it; assets already uploaded stay.",
+      "description": "Create each uploader, or replace it with the definition sent, by key. Fields left out take their defaults. An unchanged uploader is returned as it is, with the same revision, so deploys can send their uploaders every time. Every uploader is checked before any is saved.",
       "names": {
-        "javascript": "uploadPresets.delete",
-        "python": "upload_presets.delete",
-        "go": "UploadPresets.Delete",
-        "rust": "upload_presets().delete",
-        "java": "uploadPresets().delete",
-        "ruby": "upload_presets.delete",
-        "php": "uploadPresets->delete"
+        "javascript": "uploaders.ensure",
+        "python": "uploaders.ensure",
+        "go": "Uploaders.Ensure",
+        "rust": "uploaders().ensure",
+        "java": "uploaders().ensure",
+        "ruby": "uploaders.ensure",
+        "php": "uploaders->ensure"
+      }
+    },
+    {
+      "id": "uploaders.delete",
+      "kind": "method",
+      "description": "Delete an uploader. Browsers can no longer upload through it; assets already uploaded stay.",
+      "names": {
+        "javascript": "uploaders.delete",
+        "python": "uploaders.delete",
+        "go": "Uploaders.Delete",
+        "rust": "uploaders().delete",
+        "java": "uploaders().delete",
+        "ruby": "uploaders.delete",
+        "php": "uploaders->delete"
+      }
+    },
+    {
+      "id": "sites.listAssets",
+      "kind": "method",
+      "description": "List a page of the assets that came from one site: uploaded through its uploaders, attached to its comments, or named with the site on a server upload. Takes the same filters as List Assets.",
+      "names": {
+        "javascript": "sites.listAssets",
+        "python": "sites.list_assets",
+        "go": "Sites.ListAssets",
+        "rust": "sites().list_assets",
+        "java": "sites().listAssets",
+        "ruby": "sites.list_assets",
+        "php": "sites->listAssets"
       }
     },
     {
@@ -1214,6 +1326,20 @@
       }
     },
     {
+      "id": "assets.iterateVersions",
+      "kind": "method",
+      "description": "Iterates every version of an asset across pages, newest first.",
+      "names": {
+        "javascript": "assets.listVersions",
+        "python": "assets.iter_versions",
+        "go": "Assets.ListVersionsAll",
+        "rust": "assets().iterate_versions",
+        "java": "assets().iterateVersions",
+        "ruby": "assets.list_versions",
+        "php": "assets->eachVersion"
+      }
+    },
+    {
       "id": "assets.iterateTimeline",
       "kind": "method",
       "description": "Iterates every segment of an asset's findings timeline across pages.",
@@ -1298,17 +1424,17 @@
       }
     },
     {
-      "id": "uploadPresets.iterate",
+      "id": "uploaders.iterate",
       "kind": "method",
-      "description": "Iterates every upload preset of the project across pages.",
+      "description": "Iterates every uploader of the project across pages.",
       "names": {
-        "javascript": "uploadPresets.list",
-        "python": "upload_presets.iter",
-        "go": "UploadPresets.ListAll",
-        "rust": "upload_presets().iterate",
-        "java": "uploadPresets().iterate",
-        "ruby": "upload_presets.list",
-        "php": "uploadPresets->each"
+        "javascript": "uploaders.list",
+        "python": "uploaders.iter",
+        "go": "Uploaders.ListAll",
+        "rust": "uploaders().iterate",
+        "java": "uploaders().iterate",
+        "ruby": "uploaders.list",
+        "php": "uploaders->each"
       }
     },
     {
@@ -1926,6 +2052,22 @@
         "java": "CdnResource.CLIP",
         "ruby": "clip",
         "php": "clip"
+      }
+    },
+    {
+      "id": "cdn.resource.captions",
+      "kind": "cdn-resource",
+      "description": "The CDN's captions resource.",
+      "value": "captions",
+      "path": "captions.vtt",
+      "names": {
+        "javascript": "captions",
+        "python": "captions",
+        "go": "ResourceCaptions",
+        "rust": "CdnResource::Captions",
+        "java": "CdnResource.CAPTIONS",
+        "ruby": "captions",
+        "php": "captions"
       }
     },
     {
@@ -2679,6 +2821,20 @@
       "kind": "bad-request"
     },
     {
+      "code": "transform/signature-required",
+      "status": 403,
+      "retryable": false,
+      "local": false,
+      "kind": "permission-denied"
+    },
+    {
+      "code": "transform/signature-invalid",
+      "status": 403,
+      "retryable": false,
+      "local": false,
+      "kind": "permission-denied"
+    },
+    {
       "code": "remote-url/too-many-redirects",
       "status": 400,
       "retryable": false,
@@ -2987,6 +3143,13 @@
       "kind": "conflict"
     },
     {
+      "code": "asset/not-trashed",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
       "code": "folder/not-found",
       "status": 404,
       "retryable": false,
@@ -3062,6 +3225,13 @@
       "retryable": false,
       "local": false,
       "kind": "not-found"
+    },
+    {
+      "code": "human-check/required",
+      "status": 403,
+      "retryable": false,
+      "local": false,
+      "kind": "permission-denied"
     },
     {
       "code": "site/changed",
@@ -3218,6 +3388,20 @@
       "kind": "not-found"
     },
     {
+      "code": "commenter-avatar/uploads-disabled",
+      "status": 403,
+      "retryable": false,
+      "local": false,
+      "kind": "permission-denied"
+    },
+    {
+      "code": "commenter-avatar/changed",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
       "code": "hash-list/not-found",
       "status": 404,
       "retryable": false,
@@ -3323,21 +3507,21 @@
       "kind": "conflict"
     },
     {
-      "code": "upload-preset/not-found",
+      "code": "uploader/not-found",
       "status": 404,
       "retryable": false,
       "local": false,
       "kind": "not-found"
     },
     {
-      "code": "upload-preset/disabled",
+      "code": "uploader/disabled",
       "status": 403,
       "retryable": false,
       "local": false,
       "kind": "permission-denied"
     },
     {
-      "code": "upload-preset/token-required",
+      "code": "uploader/token-required",
       "status": 401,
       "retryable": false,
       "local": false,
@@ -3358,56 +3542,63 @@
       "kind": "rate-limit"
     },
     {
-      "code": "upload-preset/daily-limit-reached",
+      "code": "uploader/daily-limit-reached",
       "status": 429,
       "retryable": true,
       "local": false,
       "kind": "rate-limit"
     },
     {
-      "code": "upload-preset/origin-not-allowed",
+      "code": "uploader/origin-not-allowed",
       "status": 403,
       "retryable": false,
       "local": false,
       "kind": "permission-denied"
     },
     {
-      "code": "upload-preset/field-not-allowed",
+      "code": "uploader/field-not-allowed",
       "status": 400,
       "retryable": false,
       "local": false,
       "kind": "bad-request"
     },
     {
-      "code": "upload-preset/revision-conflict",
+      "code": "uploader/revision-conflict",
       "status": 409,
       "retryable": false,
       "local": false,
       "kind": "conflict"
     },
     {
-      "code": "upload-preset/key-taken",
+      "code": "uploader/key-taken",
       "status": 409,
       "retryable": false,
       "local": false,
       "kind": "conflict"
     },
     {
-      "code": "upload-preset/daily-limit-required",
+      "code": "uploader/daily-limit-required",
       "status": 400,
       "retryable": false,
       "local": false,
       "kind": "bad-request"
     },
     {
-      "code": "upload-preset/invalid-folder",
+      "code": "uploader/invalid-folder",
       "status": 400,
       "retryable": false,
       "local": false,
       "kind": "bad-request"
     },
     {
-      "code": "upload-preset/invalid-policy",
+      "code": "uploader/invalid-site",
+      "status": 400,
+      "retryable": false,
+      "local": false,
+      "kind": "bad-request"
+    },
+    {
+      "code": "uploader/invalid-policy",
       "status": 400,
       "retryable": false,
       "local": false,

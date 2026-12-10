@@ -12,7 +12,7 @@ declare const ID_PREFIXES: {
   readonly folder: "fldr";
   readonly lens: "lens";
   readonly apiKey: "key";
-  readonly uploadPreset: "preset";
+  readonly uploader: "upl";
   readonly connector: "conn";
   readonly connectorDelivery: "dlv";
   readonly hashList: "hl";

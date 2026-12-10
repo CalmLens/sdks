@@ -1,4 +1,4 @@
-import "./Asset-BD0EOTjE.js";
+import "./Asset-D01fE4Od.js";
 import "./Classification-D_gFVKXB.js";
 import * as zod from "zod";
 /**
@@ -6,6 +6,7 @@ import * as zod from "zod";
  * and nesting, plus the viewer's `availability`. It is a pick, so fields added to `Asset` never
  * reach it: no moderation, metadata, names, tags or extracted text. A website's `externalUrl` is
  * its page, which the viewer links to; `content.format` tells a spreadsheet from other documents.
+ * `altText`, which describes the content, is given only to a viewer who can see that content.
  */
 declare const ASSET_INFO_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
@@ -20,6 +21,7 @@ declare const ASSET_INFO_SCHEMA: zod.ZodObject<{
     video: "video";
     website: "website";
   }>;
+  altText: zod.ZodNullable<zod.ZodString>;
   content: zod.ZodObject<{
     format: zod.ZodNullable<zod.ZodString>;
     width: zod.ZodNullable<zod.ZodNumber>;
@@ -61,6 +63,9 @@ declare const ASSET_INFO_SCHEMA: zod.ZodObject<{
         bandwidth: zod.ZodNumber;
         codecs: zod.ZodString;
       }, zod.core.$strip>>;
+    }, zod.core.$strip>>;
+    captions: zod.ZodNullable<zod.ZodObject<{
+      language: zod.ZodNullable<zod.ZodString>;
     }, zod.core.$strip>>;
     preview: zod.ZodNullable<zod.ZodObject<{
       width: zod.ZodNullable<zod.ZodNumber>;

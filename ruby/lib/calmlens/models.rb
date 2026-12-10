@@ -54,13 +54,15 @@ module CalmLens
   class SimilarAssets < ItemList; end
   class Site < Model; end
   class SitePage < Page; end
-  class UploadPreset < Model; end
-  class UploadPresetPage < Page; end
-  class UploadPresetsEnsured < Model; end
+  class Uploader < Model; end
+  class UploaderPage < Page; end
+  class UploadersEnsured < Model; end
+  class Asset::Author < Model; end
   class Asset::Content < Model; end
   class Asset::Context < Model; end
   class Asset::Upload < Model; end
   class AssetSearchResult::Item < Model; end
+  class Author::Site < Model; end
   class CategoryPolicyScore::Source < Model; end
   class Classification::FaceDetection < Model; end
   class Classification::LinkDetection < Model; end
@@ -70,7 +72,6 @@ module CalmLens
   class Comment::Author < Model; end
   class CommentImportResult::Failed < Model; end
   class CommentSettings::SignIn < Model; end
-  class CommentSettings::Theme < Model; end
   class Commenter::Avatar < Model; end
   class CommenterExport::Comment < Model; end
   class CommenterExport::Like < Model; end
@@ -88,7 +89,9 @@ module CalmLens
   class Moderation::Timeline < Model; end
   class Policy::Preset < Model; end
   class ProjectSettingsResource::Settings < Model; end
-  class UploadPreset::ProcessingOptions < Model; end
+  class Site::Theme < Model; end
+  class Uploader::ProcessingOptions < Model; end
+  class Asset::Content::Captions < Model; end
   class Asset::Content::Checksums < Model; end
   class Asset::Content::ExtractedText < Model; end
   class Asset::Content::FileMetadata < Model; end
@@ -107,21 +110,22 @@ module CalmLens
   class Moderation::Raw::HashMatch < Model; end
   class ProjectSettingsResource::Settings::HumanReview < Model; end
   class ProjectSettingsResource::Settings::RemoteUrlRule < Model; end
-  class UploadPreset::ProcessingOptions::Feature < Model; end
-  class UploadPreset::ProcessingOptions::Features < Model; end
+  class Uploader::ProcessingOptions::Feature < Model; end
+  class Uploader::ProcessingOptions::Features < Model; end
   class Asset::Content::FileMetadata::Location < Model; end
   class Asset::Content::Hls::Rendition < Model; end
   class Classification::FaceDetection::Face::AgeRange < Model; end
   class Classification::Ocr::TextRegion::Box < Model; end
   class Moderation::Automated::Policy::Preset < Model; end
-  class UploadPreset::ProcessingOptions::Features::FaceDetection < Model; end
+  class Uploader::ProcessingOptions::Features::FaceDetection < Model; end
 
   Asset.declare(
     id: ["id", nil],
     project_id: ["projectId", nil],
     parent_id: ["parentId", nil],
     folder_id: ["folderId", nil],
-    upload_preset_id: ["uploadPresetId", nil],
+    site_id: ["siteId", nil],
+    uploader_id: ["uploaderId", nil],
     trashed_at: ["trashedAt", nil],
     version_external_id: ["versionExternalId", nil],
     previous_asset_id: ["previousAssetId", nil],
@@ -143,6 +147,7 @@ module CalmLens
     upload: ["upload", [:model, "CalmLens::Asset::Upload"]],
     classification: ["classification", [:model, "CalmLens::Classification"]],
     content: ["content", [:model, "CalmLens::Asset::Content"]],
+    author: ["author", [:model, "CalmLens::Asset::Author"]],
     sequence: ["sequence", nil]
   )
 
@@ -190,7 +195,8 @@ module CalmLens
     last_strike_at: ["lastStrikeAt", nil],
     first_seen_at: ["firstSeenAt", nil],
     last_seen_at: ["lastSeenAt", nil],
-    revision: ["revision", nil]
+    revision: ["revision", nil],
+    site: ["site", [:model, "CalmLens::Author::Site"]]
   )
 
   AuthorPage.declare(
@@ -310,8 +316,7 @@ module CalmLens
     reactions: ["reactions", nil],
     reply_emails: ["replyEmails", nil],
     avatar_uploads: ["avatarUploads", nil],
-    close_after_days: ["closeAfterDays", nil],
-    theme: ["theme", [:model, "CalmLens::CommentSettings::Theme"]]
+    close_after_days: ["closeAfterDays", nil]
   )
 
   CommentThread.declare(
@@ -568,6 +573,7 @@ module CalmLens
     human_check: ["humanCheck", nil],
     avatar_uploader_id: ["avatarUploaderId", nil],
     comments: ["comments", [:model, "CalmLens::CommentSettings"]],
+    theme: ["theme", [:model, "CalmLens::Site::Theme"]],
     created_at: ["createdAt", nil],
     updated_at: ["updatedAt", nil],
     revision: ["revision", nil]
@@ -579,9 +585,10 @@ module CalmLens
     has_more: ["hasMore", nil]
   )
 
-  UploadPreset.declare(
+  Uploader.declare(
     id: ["id", nil],
     project_id: ["projectId", nil],
+    site_id: ["siteId", nil],
     created_by_user_id: ["createdByUserId", nil],
     key: ["key", nil],
     revision: ["revision", nil],
@@ -593,23 +600,27 @@ module CalmLens
     folder_id: ["folderId", nil],
     policy_id: ["policyId", nil],
     visibility: ["visibility", nil],
-    processing_options: ["processingOptions", [:model, "CalmLens::UploadPreset::ProcessingOptions"]],
+    processing_options: ["processingOptions", [:model, "CalmLens::Uploader::ProcessingOptions"]],
     reveal_decision: ["revealDecision", nil],
     allow_overwrite: ["allowOverwrite", nil],
     daily_upload_limit: ["dailyUploadLimit", nil],
-    allowed_origins: ["allowedOrigins", [:array, nil]],
     created_at: ["createdAt", nil],
     updated_at: ["updatedAt", nil]
   )
 
-  UploadPresetPage.declare(
-    items: ["items", [:array, [:model, "CalmLens::UploadPreset"]]],
+  UploaderPage.declare(
+    items: ["items", [:array, [:model, "CalmLens::Uploader"]]],
     next_cursor: ["nextCursor", nil],
     has_more: ["hasMore", nil]
   )
 
-  UploadPresetsEnsured.declare(
-    upload_presets: ["uploadPresets", [:array, [:model, "CalmLens::UploadPreset"]]]
+  UploadersEnsured.declare(
+    uploaders: ["uploaders", [:array, [:model, "CalmLens::Uploader"]]]
+  )
+
+  Asset::Author.declare(
+    status: ["status", nil],
+    status_until: ["statusUntil", nil]
   )
 
   Asset::Content.declare(
@@ -631,6 +642,7 @@ module CalmLens
     extracted_text: ["extractedText", [:model, "CalmLens::Asset::Content::ExtractedText"]],
     rendered: ["rendered", [:model, "CalmLens::Asset::Content::Rendered"]],
     hls: ["hls", [:model, "CalmLens::Asset::Content::Hls"]],
+    captions: ["captions", [:model, "CalmLens::Asset::Content::Captions"]],
     preview: ["preview", [:model, "CalmLens::Asset::Content::Preview"]]
   )
 
@@ -649,6 +661,13 @@ module CalmLens
     asset: ["asset", [:model, "CalmLens::Asset"]],
     score: ["score", nil],
     matched_fields: ["matchedFields", [:array, nil]]
+  )
+
+  Author::Site.declare(
+    site_id: ["siteId", nil],
+    strikes: ["strikes", nil],
+    first_seen_at: ["firstSeenAt", nil],
+    last_seen_at: ["lastSeenAt", nil]
   )
 
   CategoryPolicyScore::Source.declare(
@@ -701,15 +720,6 @@ module CalmLens
   CommentSettings::SignIn.declare(
     sso: ["sso", nil],
     email: ["email", nil]
-  )
-
-  CommentSettings::Theme.declare(
-    color_scheme: ["colorScheme", nil],
-    primary: ["primary", nil],
-    background: ["background", nil],
-    surface: ["surface", nil],
-    radius: ["radius", nil],
-    font_family: ["fontFamily", nil]
   )
 
   Commenter::Avatar.declare(
@@ -846,10 +856,23 @@ module CalmLens
     human_review: ["humanReview", [:model, "CalmLens::ProjectSettingsResource::Settings::HumanReview"]]
   )
 
-  UploadPreset::ProcessingOptions.declare(
+  Site::Theme.declare(
+    color_scheme: ["colorScheme", nil],
+    primary: ["primary", nil],
+    background: ["background", nil],
+    surface: ["surface", nil],
+    radius: ["radius", nil],
+    font_family: ["fontFamily", nil]
+  )
+
+  Uploader::ProcessingOptions.declare(
     retain_content: ["retainContent", nil],
     store_sensitive_metadata: ["storeSensitiveMetadata", nil],
-    features: ["features", [:model, "CalmLens::UploadPreset::ProcessingOptions::Features"]]
+    features: ["features", [:model, "CalmLens::Uploader::ProcessingOptions::Features"]]
+  )
+
+  Asset::Content::Captions.declare(
+    language: ["language", nil]
   )
 
   Asset::Content::Checksums.declare(
@@ -968,17 +991,17 @@ module CalmLens
     domains: ["domains", [:array, nil]]
   )
 
-  UploadPreset::ProcessingOptions::Feature.declare(
+  Uploader::ProcessingOptions::Feature.declare(
     enabled: ["enabled", nil]
   )
 
-  UploadPreset::ProcessingOptions::Features.declare(
-    ocr: ["ocr", [:model, "CalmLens::UploadPreset::ProcessingOptions::Feature"]],
-    person_detection: ["personDetection", [:model, "CalmLens::UploadPreset::ProcessingOptions::Feature"]],
-    face_detection: ["faceDetection", [:model, "CalmLens::UploadPreset::ProcessingOptions::Features::FaceDetection"]],
-    link_detection: ["linkDetection", [:model, "CalmLens::UploadPreset::ProcessingOptions::Feature"]],
-    streaming: ["streaming", [:model, "CalmLens::UploadPreset::ProcessingOptions::Feature"]],
-    auto_tagging: ["autoTagging", [:model, "CalmLens::UploadPreset::ProcessingOptions::Feature"]]
+  Uploader::ProcessingOptions::Features.declare(
+    ocr: ["ocr", [:model, "CalmLens::Uploader::ProcessingOptions::Feature"]],
+    person_detection: ["personDetection", [:model, "CalmLens::Uploader::ProcessingOptions::Feature"]],
+    face_detection: ["faceDetection", [:model, "CalmLens::Uploader::ProcessingOptions::Features::FaceDetection"]],
+    link_detection: ["linkDetection", [:model, "CalmLens::Uploader::ProcessingOptions::Feature"]],
+    streaming: ["streaming", [:model, "CalmLens::Uploader::ProcessingOptions::Feature"]],
+    auto_tagging: ["autoTagging", [:model, "CalmLens::Uploader::ProcessingOptions::Feature"]]
   )
 
   Asset::Content::FileMetadata::Location.declare(
@@ -1011,7 +1034,7 @@ module CalmLens
     version: ["version", nil]
   )
 
-  UploadPreset::ProcessingOptions::Features::FaceDetection.declare(
+  Uploader::ProcessingOptions::Features::FaceDetection.declare(
     enabled: ["enabled", nil],
     age_estimation: ["ageEstimation", nil]
   )

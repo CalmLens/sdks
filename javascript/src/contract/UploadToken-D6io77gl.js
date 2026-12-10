@@ -32,7 +32,7 @@ const decodeUploadToken = (token) => {
 	if (!body || !signature || extra !== void 0 || !/^[0-9a-f]{64}$/.test(signature)) return;
 	try {
 		const claims = JSON.parse(fromBase64Url(body));
-		if (claims.v !== 1 || typeof claims.u !== "string" || typeof claims.k !== "string" || typeof claims.e !== "number" || typeof claims.n !== "string" || claims.x !== void 0 && typeof claims.x !== "string") return;
+		if (claims.v !== 1 || typeof claims.u !== "string" || typeof claims.k !== "string" || typeof claims.e !== "number" || typeof claims.n !== "string" || claims.x !== void 0 && typeof claims.x !== "string" || claims.a !== void 0 && typeof claims.a !== "string") return;
 		return {
 			claims,
 			body,

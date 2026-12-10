@@ -1,4 +1,4 @@
-import { t as RequestErrorCode } from "./RequestInfo-BxH6YIIS.js";
+import { t as RequestErrorCode } from "./RequestInfo-DUjYMpXU.js";
 export declare const PUBLIC_ERROR_CODES: {
   readonly VIEWER_CLAIMS_INVALID: RequestErrorCode;
   readonly VIEWER_AGE_CONFIRMATION_REQUIRED: RequestErrorCode;
@@ -26,6 +26,8 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly SEARCH_UNAVAILABLE: RequestErrorCode;
   readonly TRANSFORM_INVALID: RequestErrorCode;
   readonly TRANSFORM_OPTIONS_INVALID: RequestErrorCode;
+  readonly TRANSFORM_SIGNATURE_REQUIRED: RequestErrorCode;
+  readonly TRANSFORM_SIGNATURE_INVALID: RequestErrorCode;
   readonly REMOTE_URL_TOO_MANY_REDIRECTS: RequestErrorCode;
   readonly CURSOR_INVALID: RequestErrorCode;
   readonly API_KEY_MISSING: RequestErrorCode;
@@ -70,6 +72,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly ASSET_NOT_REVIEWABLE: RequestErrorCode;
   readonly SUPPORT_TICKET_NOT_FOUND: RequestErrorCode;
   readonly ASSET_DUPLICATE_EXTERNAL_ID: RequestErrorCode;
+  readonly ASSET_NOT_TRASHED: RequestErrorCode;
   readonly FOLDER_NOT_FOUND: RequestErrorCode;
   readonly FOLDER_DUPLICATE_NAME: RequestErrorCode;
   readonly FOLDER_NOT_EMPTY: RequestErrorCode;
@@ -81,6 +84,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly AUTHOR_CHANGED: RequestErrorCode;
   readonly AUTHOR_STATUS_UNTIL_INVALID: RequestErrorCode;
   readonly SITE_NOT_FOUND: RequestErrorCode;
+  readonly HUMAN_CHECK_REQUIRED: RequestErrorCode;
   readonly SITE_CHANGED: RequestErrorCode;
   readonly CUSTOM_DOMAIN_NOT_FOUND: RequestErrorCode;
   readonly CUSTOM_DOMAIN_HOSTNAME_TAKEN: RequestErrorCode;
@@ -103,6 +107,8 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly COMMENTER_EMAIL_CODE_INVALID: RequestErrorCode;
   readonly COMMENTER_RESTRICTED: RequestErrorCode;
   readonly COMMENTER_NOT_FOUND: RequestErrorCode;
+  readonly COMMENTER_AVATAR_UPLOADS_DISABLED: RequestErrorCode;
+  readonly COMMENTER_AVATAR_CHANGED: RequestErrorCode;
   readonly HASH_LIST_NOT_FOUND: RequestErrorCode;
   readonly HASH_LIST_ENTRY_NOT_FOUND: RequestErrorCode;
   readonly HASH_LIST_LIMIT_REACHED: RequestErrorCode;
@@ -118,19 +124,20 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly POLICY_PRESET_VERSION_CONFLICT: RequestErrorCode;
   readonly POLICY_PRESET_UPDATE_UNAVAILABLE: RequestErrorCode;
   readonly POLICY_AUTOMATIC_UPDATES_UNAVAILABLE: RequestErrorCode;
-  readonly UPLOAD_PRESET_NOT_FOUND: RequestErrorCode;
-  readonly UPLOAD_PRESET_DISABLED: RequestErrorCode;
-  readonly UPLOAD_PRESET_TOKEN_REQUIRED: RequestErrorCode;
+  readonly UPLOADER_NOT_FOUND: RequestErrorCode;
+  readonly UPLOADER_DISABLED: RequestErrorCode;
+  readonly UPLOADER_TOKEN_REQUIRED: RequestErrorCode;
   readonly REMOTE_URL_NOT_ALLOWED: RequestErrorCode;
   readonly UPLOAD_RATE_LIMIT_REACHED: RequestErrorCode;
-  readonly UPLOAD_PRESET_DAILY_LIMIT_REACHED: RequestErrorCode;
-  readonly UPLOAD_PRESET_ORIGIN_NOT_ALLOWED: RequestErrorCode;
-  readonly UPLOAD_PRESET_FIELD_NOT_ALLOWED: RequestErrorCode;
-  readonly UPLOAD_PRESET_REVISION_CONFLICT: RequestErrorCode;
-  readonly UPLOAD_PRESET_KEY_TAKEN: RequestErrorCode;
-  readonly UPLOAD_PRESET_DAILY_LIMIT_REQUIRED: RequestErrorCode;
-  readonly UPLOAD_PRESET_INVALID_FOLDER: RequestErrorCode;
-  readonly UPLOAD_PRESET_INVALID_POLICY: RequestErrorCode;
+  readonly UPLOADER_DAILY_LIMIT_REACHED: RequestErrorCode;
+  readonly UPLOADER_ORIGIN_NOT_ALLOWED: RequestErrorCode;
+  readonly UPLOADER_FIELD_NOT_ALLOWED: RequestErrorCode;
+  readonly UPLOADER_REVISION_CONFLICT: RequestErrorCode;
+  readonly UPLOADER_KEY_TAKEN: RequestErrorCode;
+  readonly UPLOADER_DAILY_LIMIT_REQUIRED: RequestErrorCode;
+  readonly UPLOADER_INVALID_FOLDER: RequestErrorCode;
+  readonly UPLOADER_INVALID_SITE: RequestErrorCode;
+  readonly UPLOADER_INVALID_POLICY: RequestErrorCode;
   readonly PROJECT_SETTINGS_REVISION_CONFLICT: RequestErrorCode;
   readonly SEARCH_ESTIMATE_CHANGED: RequestErrorCode;
   readonly METADATA_FIELD_NOT_FOUND: RequestErrorCode;

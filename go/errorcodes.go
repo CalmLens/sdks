@@ -57,6 +57,10 @@ const (
 	CodeTransformInvalid ErrorCode = "transform/invalid"
 	// CodeTransformOptionsInvalid is returned with HTTP 400.
 	CodeTransformOptionsInvalid ErrorCode = "transform-options/invalid"
+	// CodeTransformSignatureRequired is returned with HTTP 403.
+	CodeTransformSignatureRequired ErrorCode = "transform/signature-required"
+	// CodeTransformSignatureInvalid is returned with HTTP 403.
+	CodeTransformSignatureInvalid ErrorCode = "transform/signature-invalid"
 	// CodeRemoteURLTooManyRedirects is returned with HTTP 400.
 	CodeRemoteURLTooManyRedirects ErrorCode = "remote-url/too-many-redirects"
 	// CodeCursorInvalid is returned with HTTP 400.
@@ -145,6 +149,8 @@ const (
 	CodeSupportTicketNotFound ErrorCode = "support-ticket/not-found"
 	// CodeAssetDuplicateExternalID is returned with HTTP 409.
 	CodeAssetDuplicateExternalID ErrorCode = "asset/duplicate-external-id"
+	// CodeAssetNotTrashed is returned with HTTP 409.
+	CodeAssetNotTrashed ErrorCode = "asset/not-trashed"
 	// CodeFolderNotFound is returned with HTTP 404.
 	CodeFolderNotFound ErrorCode = "folder/not-found"
 	// CodeFolderDuplicateName is returned with HTTP 409.
@@ -167,6 +173,8 @@ const (
 	CodeAuthorStatusUntilInvalid ErrorCode = "author/status-until-invalid"
 	// CodeSiteNotFound is returned with HTTP 404.
 	CodeSiteNotFound ErrorCode = "site/not-found"
+	// CodeHumanCheckRequired is returned with HTTP 403.
+	CodeHumanCheckRequired ErrorCode = "human-check/required"
 	// CodeSiteChanged is returned with HTTP 409.
 	CodeSiteChanged ErrorCode = "site/changed"
 	// CodeCustomDomainNotFound is returned with HTTP 404.
@@ -211,6 +219,10 @@ const (
 	CodeCommenterRestricted ErrorCode = "commenter/restricted"
 	// CodeCommenterNotFound is returned with HTTP 404.
 	CodeCommenterNotFound ErrorCode = "commenter/not-found"
+	// CodeCommenterAvatarUploadsDisabled is returned with HTTP 403.
+	CodeCommenterAvatarUploadsDisabled ErrorCode = "commenter-avatar/uploads-disabled"
+	// CodeCommenterAvatarChanged is returned with HTTP 409.
+	CodeCommenterAvatarChanged ErrorCode = "commenter-avatar/changed"
 	// CodeHashListNotFound is returned with HTTP 404.
 	CodeHashListNotFound ErrorCode = "hash-list/not-found"
 	// CodeHashListEntryNotFound is returned with HTTP 404.
@@ -241,32 +253,34 @@ const (
 	CodePolicyPresetUpdateUnavailable ErrorCode = "policy/preset-update-unavailable"
 	// CodePolicyAutomaticUpdatesUnavailable is returned with HTTP 409.
 	CodePolicyAutomaticUpdatesUnavailable ErrorCode = "policy/automatic-updates-unavailable"
-	// CodeUploadPresetNotFound is returned with HTTP 404.
-	CodeUploadPresetNotFound ErrorCode = "upload-preset/not-found"
-	// CodeUploadPresetDisabled is returned with HTTP 403.
-	CodeUploadPresetDisabled ErrorCode = "upload-preset/disabled"
-	// CodeUploadPresetTokenRequired is returned with HTTP 401.
-	CodeUploadPresetTokenRequired ErrorCode = "upload-preset/token-required"
+	// CodeUploaderNotFound is returned with HTTP 404.
+	CodeUploaderNotFound ErrorCode = "uploader/not-found"
+	// CodeUploaderDisabled is returned with HTTP 403.
+	CodeUploaderDisabled ErrorCode = "uploader/disabled"
+	// CodeUploaderTokenRequired is returned with HTTP 401.
+	CodeUploaderTokenRequired ErrorCode = "uploader/token-required"
 	// CodeRemoteURLNotAllowed is returned with HTTP 403.
 	CodeRemoteURLNotAllowed ErrorCode = "remote-url/not-allowed"
 	// CodeUploadRateLimitReached is returned with HTTP 429.
 	CodeUploadRateLimitReached ErrorCode = "upload/rate-limit-reached"
-	// CodeUploadPresetDailyLimitReached is returned with HTTP 429.
-	CodeUploadPresetDailyLimitReached ErrorCode = "upload-preset/daily-limit-reached"
-	// CodeUploadPresetOriginNotAllowed is returned with HTTP 403.
-	CodeUploadPresetOriginNotAllowed ErrorCode = "upload-preset/origin-not-allowed"
-	// CodeUploadPresetFieldNotAllowed is returned with HTTP 400.
-	CodeUploadPresetFieldNotAllowed ErrorCode = "upload-preset/field-not-allowed"
-	// CodeUploadPresetRevisionConflict is returned with HTTP 409.
-	CodeUploadPresetRevisionConflict ErrorCode = "upload-preset/revision-conflict"
-	// CodeUploadPresetKeyTaken is returned with HTTP 409.
-	CodeUploadPresetKeyTaken ErrorCode = "upload-preset/key-taken"
-	// CodeUploadPresetDailyLimitRequired is returned with HTTP 400.
-	CodeUploadPresetDailyLimitRequired ErrorCode = "upload-preset/daily-limit-required"
-	// CodeUploadPresetInvalidFolder is returned with HTTP 400.
-	CodeUploadPresetInvalidFolder ErrorCode = "upload-preset/invalid-folder"
-	// CodeUploadPresetInvalidPolicy is returned with HTTP 400.
-	CodeUploadPresetInvalidPolicy ErrorCode = "upload-preset/invalid-policy"
+	// CodeUploaderDailyLimitReached is returned with HTTP 429.
+	CodeUploaderDailyLimitReached ErrorCode = "uploader/daily-limit-reached"
+	// CodeUploaderOriginNotAllowed is returned with HTTP 403.
+	CodeUploaderOriginNotAllowed ErrorCode = "uploader/origin-not-allowed"
+	// CodeUploaderFieldNotAllowed is returned with HTTP 400.
+	CodeUploaderFieldNotAllowed ErrorCode = "uploader/field-not-allowed"
+	// CodeUploaderRevisionConflict is returned with HTTP 409.
+	CodeUploaderRevisionConflict ErrorCode = "uploader/revision-conflict"
+	// CodeUploaderKeyTaken is returned with HTTP 409.
+	CodeUploaderKeyTaken ErrorCode = "uploader/key-taken"
+	// CodeUploaderDailyLimitRequired is returned with HTTP 400.
+	CodeUploaderDailyLimitRequired ErrorCode = "uploader/daily-limit-required"
+	// CodeUploaderInvalidFolder is returned with HTTP 400.
+	CodeUploaderInvalidFolder ErrorCode = "uploader/invalid-folder"
+	// CodeUploaderInvalidSite is returned with HTTP 400.
+	CodeUploaderInvalidSite ErrorCode = "uploader/invalid-site"
+	// CodeUploaderInvalidPolicy is returned with HTTP 400.
+	CodeUploaderInvalidPolicy ErrorCode = "uploader/invalid-policy"
 	// CodeProjectSettingsRevisionConflict is returned with HTTP 409.
 	CodeProjectSettingsRevisionConflict ErrorCode = "project-settings/revision-conflict"
 	// CodeSearchEstimateChanged is returned with HTTP 409.
@@ -330,6 +344,8 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeSearchUnavailable:                 503,
 	CodeTransformInvalid:                  400,
 	CodeTransformOptionsInvalid:           400,
+	CodeTransformSignatureRequired:        403,
+	CodeTransformSignatureInvalid:         403,
 	CodeRemoteURLTooManyRedirects:         400,
 	CodeCursorInvalid:                     400,
 	CodeAPIKeyMissing:                     401,
@@ -374,6 +390,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeAssetNotReviewable:                409,
 	CodeSupportTicketNotFound:             404,
 	CodeAssetDuplicateExternalID:          409,
+	CodeAssetNotTrashed:                   409,
 	CodeFolderNotFound:                    404,
 	CodeFolderDuplicateName:               409,
 	CodeFolderNotEmpty:                    409,
@@ -385,6 +402,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeAuthorChanged:                     409,
 	CodeAuthorStatusUntilInvalid:          422,
 	CodeSiteNotFound:                      404,
+	CodeHumanCheckRequired:                403,
 	CodeSiteChanged:                       409,
 	CodeCustomDomainNotFound:              404,
 	CodeCustomDomainHostnameTaken:         409,
@@ -407,6 +425,8 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeCommenterEmailCodeInvalid:         400,
 	CodeCommenterRestricted:               403,
 	CodeCommenterNotFound:                 404,
+	CodeCommenterAvatarUploadsDisabled:    403,
+	CodeCommenterAvatarChanged:            409,
 	CodeHashListNotFound:                  404,
 	CodeHashListEntryNotFound:             404,
 	CodeHashListLimitReached:              409,
@@ -422,19 +442,20 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodePolicyPresetVersionConflict:       409,
 	CodePolicyPresetUpdateUnavailable:     409,
 	CodePolicyAutomaticUpdatesUnavailable: 409,
-	CodeUploadPresetNotFound:              404,
-	CodeUploadPresetDisabled:              403,
-	CodeUploadPresetTokenRequired:         401,
+	CodeUploaderNotFound:                  404,
+	CodeUploaderDisabled:                  403,
+	CodeUploaderTokenRequired:             401,
 	CodeRemoteURLNotAllowed:               403,
 	CodeUploadRateLimitReached:            429,
-	CodeUploadPresetDailyLimitReached:     429,
-	CodeUploadPresetOriginNotAllowed:      403,
-	CodeUploadPresetFieldNotAllowed:       400,
-	CodeUploadPresetRevisionConflict:      409,
-	CodeUploadPresetKeyTaken:              409,
-	CodeUploadPresetDailyLimitRequired:    400,
-	CodeUploadPresetInvalidFolder:         400,
-	CodeUploadPresetInvalidPolicy:         400,
+	CodeUploaderDailyLimitReached:         429,
+	CodeUploaderOriginNotAllowed:          403,
+	CodeUploaderFieldNotAllowed:           400,
+	CodeUploaderRevisionConflict:          409,
+	CodeUploaderKeyTaken:                  409,
+	CodeUploaderDailyLimitRequired:        400,
+	CodeUploaderInvalidFolder:             400,
+	CodeUploaderInvalidSite:               400,
+	CodeUploaderInvalidPolicy:             400,
 	CodeProjectSettingsRevisionConflict:   409,
 	CodeSearchEstimateChanged:             409,
 	CodeMetadataFieldNotFound:             404,

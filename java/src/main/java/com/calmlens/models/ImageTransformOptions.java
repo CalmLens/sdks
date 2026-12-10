@@ -44,9 +44,9 @@ public final class ImageTransformOptions {
   /** No options set. */
   public ImageTransformOptions() {}
 
-  /** @param value The output format. Leave it out to serve the best format the browser accepts. @return these options */
+  /** @param value The output format. auto, or leaving it out, serves the best format the browser accepts. @return these options */
   public ImageTransformOptions format(String value) { format = value; return this; }
-  /** @return The output format. Leave it out to serve the best format the browser accepts. */
+  /** @return The output format. auto, or leaving it out, serves the best format the browser accepts. */
   public String format() { return format; }
   /** @param value The width in pixels, 1 to 10,000 after dpr. With a size and no fit, the image scales down. @return these options */
   public ImageTransformOptions width(Integer value) { width = value; return this; }
@@ -84,9 +84,9 @@ public final class ImageTransformOptions {
   public ImageTransformOptions contrast(Double value) { contrast = value; return this; }
   /** @return The contrast factor. */
   public Double contrast() { return contrast; }
-  /** @param value The quality: 1 to 100, or a level. Lossy output defaults to high. @return these options */
+  /** @param value The quality: 1 to 100, or a level. Lossy output defaults to auto, which is high. @return these options */
   public ImageTransformOptions quality(Quality value) { quality = value; return this; }
-  /** @return The quality: 1 to 100, or a level. Lossy output defaults to high. */
+  /** @return The quality: 1 to 100, or a level. Lossy output defaults to auto, which is high. */
   public Quality quality() { return quality; }
   /** @param value How the image fits the width and height. @return these options */
   public ImageTransformOptions fit(String value) { fit = value; return this; }

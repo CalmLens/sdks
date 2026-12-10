@@ -7,7 +7,7 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
   properties: {
     format: {
       type: "string",
-      enum: ["jpg", "png", "webp", "avif", "gif"],
+      enum: ["auto", "jpg", "png", "webp", "avif", "gif"],
     },
     width: {
       type: "integer",
@@ -59,7 +59,7 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
         },
         {
           type: "string",
-          enum: ["low", "medium", "high"],
+          enum: ["auto", "low", "medium", "high"],
         },
       ],
     },

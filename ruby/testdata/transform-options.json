@@ -32,7 +32,7 @@
   "cases": [
     {
       "options": {
-        "format": "jpg",
+        "format": "auto",
         "width": 2,
         "height": 2,
         "dpr": 1.5,
@@ -73,7 +73,13 @@
           }
         ]
       },
-      "selector": "anim=false,background=ff0000,blur=1.5,border.color=ff0000,border.width=1.5,brightness=1.5,contrast=1.5,dpr=1.5,fit=scale-down,flip=h,format=jpg,gamma=1.5,gravity=face,height=2,overlays.0.asset=value,overlays.0.background=ff0000,overlays.0.bold=false,overlays.0.color=ff0000,overlays.0.font=sans,overlays.0.gravity=center,overlays.0.opacity=0.5,overlays.0.scale=0.51,overlays.0.size=5,overlays.0.text=value,overlays.0.tile=false,overlays.0.x=-9999,overlays.0.y=-9999,quality=2,rotate=0,saturation=1.5,segment=foreground,sharpen=1.5,trim=border,width=2"
+      "selector": "anim=false,background=ff0000,blur=1.5,border.color=ff0000,border.width=1.5,brightness=1.5,contrast=1.5,dpr=1.5,fit=scale-down,flip=h,format=auto,gamma=1.5,gravity=face,height=2,overlays.0.asset=value,overlays.0.background=ff0000,overlays.0.bold=false,overlays.0.color=ff0000,overlays.0.font=sans,overlays.0.gravity=center,overlays.0.opacity=0.5,overlays.0.scale=0.51,overlays.0.size=5,overlays.0.text=value,overlays.0.tile=false,overlays.0.x=-9999,overlays.0.y=-9999,quality=2,rotate=0,saturation=1.5,segment=foreground,sharpen=1.5,trim=border,width=2"
+    },
+    {
+      "options": {
+        "format": "jpg"
+      },
+      "selector": "format=jpg"
     },
     {
       "options": {
@@ -98,6 +104,12 @@
         "format": "gif"
       },
       "selector": "format=gif"
+    },
+    {
+      "options": {
+        "quality": "auto"
+      },
+      "selector": "quality=auto"
     },
     {
       "options": {

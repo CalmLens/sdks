@@ -1,2 +1,2 @@
-import { n as AuthorUpdateBody, t as Author } from "./Author-ZDz7na28.js";
-export type { Author, AuthorUpdateBody };
+import { n as AuthorSignal, r as AuthorUpdateBody, t as Author } from "./Author-Bcfsabg7.js";
+export type { Author, AuthorSignal, AuthorUpdateBody };

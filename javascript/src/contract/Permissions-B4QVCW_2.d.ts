@@ -36,8 +36,8 @@ declare const ACTION_SCHEMA: zod.ZodEnum<{
   "settings:write": "settings:write";
   "sites:read": "sites:read";
   "sites:write": "sites:write";
-  "upload-presets:read": "upload-presets:read";
-  "upload-presets:write": "upload-presets:write";
+  "uploaders:read": "uploaders:read";
+  "uploaders:write": "uploaders:write";
 }>;
 type PermissionAction = zod.infer<typeof ACTION_SCHEMA>;
 declare const GRANT_SCHEMA: zod.ZodObject<{
@@ -77,8 +77,8 @@ declare const GRANT_SCHEMA: zod.ZodObject<{
     "settings:write": "settings:write";
     "sites:read": "sites:read";
     "sites:write": "sites:write";
-    "upload-presets:read": "upload-presets:read";
-    "upload-presets:write": "upload-presets:write";
+    "uploaders:read": "uploaders:read";
+    "uploaders:write": "uploaders:write";
   }>>;
   folderId: zod.ZodNullable<zod.ZodString>;
   includeSubfolders: zod.ZodBoolean;
@@ -120,8 +120,8 @@ declare const GRANTS_SCHEMA: zod.ZodArray<zod.ZodObject<{
     "settings:write": "settings:write";
     "sites:read": "sites:read";
     "sites:write": "sites:write";
-    "upload-presets:read": "upload-presets:read";
-    "upload-presets:write": "upload-presets:write";
+    "uploaders:read": "uploaders:read";
+    "uploaders:write": "uploaders:write";
   }>>;
   folderId: zod.ZodNullable<zod.ZodString>;
   includeSubfolders: zod.ZodBoolean;

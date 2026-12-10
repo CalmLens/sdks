@@ -26,6 +26,12 @@ const commentWidgetPaths = (siteId) => {
 		counts: `${base}/comment-counts`,
 		/** GET `?thread=<key>`, upgraded to a WebSocket: sends `CommentLiveMessage`s. */
 		live: `${base}/live`,
+		/**
+		* POST with a Turnstile token for `comment-post` in the `x-turnstile-token` header (session) →
+		* `HumanPass`. A site with a human check answers a comment POST without a valid pass in the
+		* `x-calmlens-human-pass` header with `human-check/required`.
+		*/
+		humanCheck: `${base}/human-check`,
 		/** POST `{ token }` → `CommenterSession`: signs in with a token the site's server signed. */
 		ssoSession: `${base}/sessions/sso`,
 		/** POST `{ email }` with a Turnstile token header → `{}`: emails a six-digit code. */
@@ -38,7 +44,19 @@ const commentWidgetPaths = (siteId) => {
 		*/
 		me: `${base}/me`,
 		/** GET (session) → `CommenterExport`. */
-		meExport: `${base}/me/export`
+		meExport: `${base}/me/export`,
+		/**
+		* PUT `{ assetId }` (session) → `Commenter`: makes a picture the commenter uploaded through the
+		* site's avatar uploader, with a token from `avatarUploadToken`, their picture; the one it
+		* replaces is deleted. DELETE (session) → `Commenter`: removes their picture.
+		*/
+		avatar: `${base}/me/avatar`,
+		/**
+		* POST (session) → `{ token, uploaderId, expiresAt }`: an upload token for one picture through
+		* the site's avatar uploader, refused with `commenter-avatar/uploads-disabled` when the site
+		* doesn't let commenters upload one.
+		*/
+		avatarUploadToken: `${base}/me/avatar/upload-token`
 	};
 };
 export { COMMENT_WIDGET_TURNSTILE_HEADER, commentWidgetPaths };

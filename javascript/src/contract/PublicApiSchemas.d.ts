@@ -1,17 +1,20 @@
-import "./Asset-BD0EOTjE.js";
+import "./Asset-D01fE4Od.js";
 import { n as HashListEntry, t as HashList } from "./HashList-B-tYWgXP.js";
 import "./AssetPayload-BpPkhqVM.js";
-import { t as Author } from "./Author-ZDz7na28.js";
-import { g as CommentThread, l as Comment, v as Commenter } from "./Comments-DcOaMf89.js";
-import { r as TypedEvent } from "./Event-DBM2dfl-.js";
-import { t as Folder } from "./Folder-D1CVstEY.js";
-import { s as EventType } from "./EventCatalog-NwER_VxV.js";
-import "./Lens-CLZcyVve.js";
+import { t as Author } from "./Author-Bcfsabg7.js";
+import { _ as CommentThread, u as Comment, y as Commenter } from "./Comments-ooyCIDEI.js";
 import { t as CursorPage } from "./Page-Bwn9Pb4k.js";
-import { i as PUBLIC_UPLOAD_PRESET_SCHEMA } from "./ProjectConfiguration-BT9wK_FE.js";
-import "./RequestInfo-BxH6YIIS.js";
-import { r as Site } from "./Site-DP_h8mgq.js";
+import { t as Folder } from "./Folder-D1CVstEY.js";
+import "./RequestInfo-DUjYMpXU.js";
+import { r as TypedEvent } from "./Event-Bbma54qb.js";
+import { s as EventType } from "./EventCatalog-DnRFBTG1.js";
+import "./Lens-CLZcyVve.js";
+import { i as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-PcLBQQdK.js";
+import { r as Site } from "./Site-B2_l4fBw.js";
 import * as zod from "zod";
+/** What an asset batch operation (`POST /projects/:projectId/assets/batch`) can do to each asset. */
+export declare const ASSET_BATCH_OPERATIONS: readonly ["delete", "restore", "remove-content", "add-tags", "remove-tags", "move", "update-metadata"];
+type AssetBatchOperation = (typeof ASSET_BATCH_OPERATIONS)[number];
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{
   parentId: zod.ZodOptional<zod.ZodString>;
   cursor: zod.ZodOptional<zod.ZodString>;
@@ -43,6 +46,9 @@ declare const GET_ASSETS_PAGE_QUERY_SCHEMA: zod.ZodObject<{
     direction: "asc" | "desc";
   }[], string>>>;
   filter: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
+  trashed: zod.ZodDefault<zod.ZodBoolean>;
+  siteId: zod.ZodOptional<zod.ZodString>;
+  uploaderId: zod.ZodOptional<zod.ZodString>;
 }, zod.core.$strict>;
 type GetAssetsPageQuery = zod.input<typeof GET_ASSETS_PAGE_QUERY_SCHEMA>;
 declare const GET_ASSET_CHILDREN_QUERY_SCHEMA: zod.ZodObject<{
@@ -4720,6 +4726,8 @@ declare const PATCH_ASSET_BODY_SCHEMA: zod.ZodObject<{
     value: zod.ZodJSONSchema;
   }, zod.core.$strip>>>>>;
   tags: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>>>;
+  autoTags: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>>>;
+  altText: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>>;
   visibility: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
     private: "private";
     public: "public";
@@ -4727,6 +4735,11 @@ declare const PATCH_ASSET_BODY_SCHEMA: zod.ZodObject<{
   name: zod.ZodOptional<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
 }, zod.core.$strip>;
 type PatchAssetBody = zod.infer<typeof PATCH_ASSET_BODY_SCHEMA>;
+declare const LIST_ASSET_VERSIONS_QUERY_SCHEMA: zod.ZodObject<{
+  cursor: zod.ZodOptional<zod.ZodString>;
+  pageSize: zod.ZodOptional<zod.ZodNumber>;
+}, zod.core.$strict>;
+type ListAssetVersionsQuery = zod.input<typeof LIST_ASSET_VERSIONS_QUERY_SCHEMA>;
 /** A reviewer's decision on an asset: the status to set, why, and confirmation before purging. */
 declare const POST_ASSET_DECISION_BODY_SCHEMA: zod.ZodDiscriminatedUnion<[zod.ZodObject<{
   decision: zod.ZodEnum<{
@@ -4786,8 +4799,6 @@ declare const ASSET_REVIEW_REQUEST_SCHEMA: zod.ZodObject<{
   createdAt: zod.ZodNumber;
 }, zod.core.$strip>;
 type AssetReviewRequest = zod.infer<typeof ASSET_REVIEW_REQUEST_SCHEMA>;
-declare const ASSET_BATCH_OPERATIONS: readonly ["delete", "remove-content"];
-type AssetBatchOperation = (typeof ASSET_BATCH_OPERATIONS)[number];
 declare const POST_ASSET_BATCH_OPERATION_RESPONSE_SCHEMA: zod.ZodObject<{
   batchId: zod.ZodString;
   status: zod.ZodLiteral<"queued">;
@@ -4818,11 +4829,16 @@ declare const GET_EVENTS_QUERY_SCHEMA: zod.ZodObject<{
     "asset.progress-updated": "asset.progress-updated";
     "asset.purged": "asset.purged";
     "asset.region-restricted": "asset.region-restricted";
+    "asset.replaced": "asset.replaced";
     "asset.reported": "asset.reported";
+    "asset.restored": "asset.restored";
     "asset.retried": "asset.retried";
     "asset.review-completed": "asset.review-completed";
     "asset.review-requested": "asset.review-requested";
+    "asset.tagged": "asset.tagged";
+    "asset.trashed": "asset.trashed";
     "asset.uploaded": "asset.uploaded";
+    "author.signal-detected": "author.signal-detected";
     "author.status-changed": "author.status-changed";
     "connector.disabled": "connector.disabled";
     "project.invitation-sent": "project.invitation-sent";
@@ -4831,7 +4847,7 @@ declare const GET_EVENTS_QUERY_SCHEMA: zod.ZodObject<{
     "project.member-removed": "project.member-removed";
     "project.member-role-changed": "project.member-role-changed";
     "project.transferred": "project.transferred";
-    "upload-preset.daily-limit-reached": "upload-preset.daily-limit-reached";
+    "uploader.daily-limit-reached": "uploader.daily-limit-reached";
     "usage.free-uploads-exhausted": "usage.free-uploads-exhausted";
     "usage.uploads-paused": "usage.uploads-paused";
   }>>>;
@@ -4847,6 +4863,7 @@ type GetEventsResponse = {
 declare const GET_AUTHORS_QUERY_SCHEMA: zod.ZodObject<{
   cursor: zod.ZodOptional<zod.ZodString>;
   pageSize: zod.ZodOptional<zod.ZodNumber>;
+  siteId: zod.ZodOptional<zod.ZodString>;
   status: zod.ZodOptional<zod.ZodEnum<{
     active: "active";
     banned: "banned";
@@ -4860,6 +4877,23 @@ declare const GET_AUTHORS_QUERY_SCHEMA: zod.ZodObject<{
 }, zod.core.$strict>;
 type GetAuthorsQuery = zod.input<typeof GET_AUTHORS_QUERY_SCHEMA>;
 type GetAuthorsResponse = CursorPage<Author>;
+declare const GET_AUTHOR_SIGNALS_RESPONSE_SCHEMA: zod.ZodObject<{
+  items: zod.ZodArray<zod.ZodObject<{
+    kind: zod.ZodEnum<{
+      repetition: "repetition";
+      velocity: "velocity";
+    }>;
+    assetId: zod.ZodString;
+    reason: zod.ZodString;
+    outcome: zod.ZodEnum<{
+      none: "none";
+      strike: "strike";
+      watch: "watch";
+    }>;
+    createdAt: zod.ZodNumber;
+  }, zod.core.$strip>>;
+}, zod.core.$strip>;
+type GetAuthorSignalsResponse = zod.infer<typeof GET_AUTHOR_SIGNALS_RESPONSE_SCHEMA>;
 type GetSitesResponse = CursorPage<Site>;
 type GetCommentThreadsResponse = CursorPage<CommentThread>;
 type GetCommentsResponse = CursorPage<Comment>;
@@ -4909,14 +4943,15 @@ declare const POST_HASH_LIST_ENTRY_BODY_SCHEMA: zod.ZodObject<{
   label: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
 }, zod.core.$strip>;
 type PostHashListEntryBody = zod.infer<typeof POST_HASH_LIST_ENTRY_BODY_SCHEMA>;
-declare const GET_UPLOAD_PRESETS_QUERY_SCHEMA: zod.ZodObject<{
+declare const GET_UPLOADERS_QUERY_SCHEMA: zod.ZodObject<{
   cursor: zod.ZodOptional<zod.ZodString>;
   pageSize: zod.ZodOptional<zod.ZodNumber>;
+  siteId: zod.ZodOptional<zod.ZodString>;
   sort: zod.ZodOptional<zod.ZodPipe<zod.ZodString, zod.ZodTransform<{
     field: string;
     direction: "asc" | "desc";
   }[], string>>>;
 }, zod.core.$strict>;
-type GetUploadPresetsQuery = zod.input<typeof GET_UPLOAD_PRESETS_QUERY_SCHEMA>;
-type GetUploadPresetsResponse = CursorPage<zod.infer<typeof PUBLIC_UPLOAD_PRESET_SCHEMA>>;
-export type { AssetBatchOperation, AssetReviewRequest, AssetTimelineSegment, GetAssetChildrenQuery, GetAssetTimelineQuery, GetAssetsPageQuery, GetAuthorsQuery, GetAuthorsResponse, GetCommentThreadsResponse, GetCommentersResponse, GetCommentsResponse, GetEventsQuery, GetEventsResponse, GetFoldersQuery, GetFoldersResponse, GetHashListEntriesQuery, GetHashListEntriesResponse, GetHashListsQuery, GetHashListsResponse, GetLensesQuery, GetSitesResponse, GetUploadPresetsQuery, GetUploadPresetsResponse, PatchAssetBody, PatchFolderBody, PatchHashListBody, PatchLensBody, PostAssetBatchOperationResponse, PostAssetDecisionBody, PostAssetReviewRequestBody, PostFolderBody, PostHashListBody, PostHashListEntryBody };
+type GetUploadersQuery = zod.input<typeof GET_UPLOADERS_QUERY_SCHEMA>;
+type GetUploadersResponse = CursorPage<zod.infer<typeof PUBLIC_UPLOADER_SCHEMA>>;
+export type { AssetBatchOperation, AssetReviewRequest, AssetTimelineSegment, GetAssetChildrenQuery, GetAssetTimelineQuery, GetAssetsPageQuery, GetAuthorSignalsResponse, GetAuthorsQuery, GetAuthorsResponse, GetCommentThreadsResponse, GetCommentersResponse, GetCommentsResponse, GetEventsQuery, GetEventsResponse, GetFoldersQuery, GetFoldersResponse, GetHashListEntriesQuery, GetHashListEntriesResponse, GetHashListsQuery, GetHashListsResponse, GetLensesQuery, GetSitesResponse, GetUploadersQuery, GetUploadersResponse, ListAssetVersionsQuery, PatchAssetBody, PatchFolderBody, PatchHashListBody, PatchLensBody, PostAssetBatchOperationResponse, PostAssetDecisionBody, PostAssetReviewRequestBody, PostFolderBody, PostHashListBody, PostHashListEntryBody };

@@ -1,4 +1,4 @@
-import { n as PermissionAction } from "./Permissions-Cxbz5S82.js";
+import { n as PermissionAction } from "./Permissions-B4QVCW_2.js";
 import * as zod from "zod";
 declare const EVENT_SEVERITY_SCHEMA: zod.ZodEnum<{
   high: "high";
@@ -77,6 +77,7 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
@@ -91,6 +92,7 @@ declare const EVENT_TYPE_INFO: {
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
+      siteId?: string | undefined;
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       fileFormat?: string | null | undefined;
@@ -117,6 +119,7 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
+      siteId: zod.ZodOptional<zod.ZodString>;
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
@@ -162,6 +165,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -194,6 +198,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      siteId?: string | undefined;
       flaggedCategories: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[];
       moderationStatus: "age-restricted" | "allowed" | "blocked" | "limited" | "pending" | "purged";
       automatedStatus?: "age-restricted" | "allowed" | "blocked" | "limited" | "purged" | undefined;
@@ -231,6 +236,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -291,6 +297,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       region: EventFieldDefinition<zod.ZodEnum<{
         AT: "AT";
         AU: "AU";
@@ -312,6 +319,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      siteId?: string | undefined;
       region: "AT" | "AU" | "BR" | "DE" | "FR" | "GB";
       rule: string;
       status: "age-restricted" | "blocked" | "limited" | "purged";
@@ -349,6 +357,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
       region: zod.ZodEnum<{
         AT: "AT";
         AU: "AU";
@@ -398,6 +407,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -436,6 +446,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
       reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -476,6 +487,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -542,6 +554,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -580,6 +593,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
       reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -620,6 +634,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -686,6 +701,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -724,6 +740,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
       reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -764,6 +781,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -830,6 +848,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -868,6 +887,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
       reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -908,6 +928,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -974,6 +995,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -1012,6 +1034,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
       reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -1052,6 +1075,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -1118,6 +1142,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       previousStatus: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         completed: "completed";
         failed: "failed";
@@ -1145,6 +1170,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      siteId?: string | undefined;
       previousStatus?: "completed" | "failed" | "processing" | "queued" | null | undefined;
       failureReason: "duration-limit" | "file-too-large" | "free-upload-text-limit" | "media-limit" | "multiple-tracks" | "processing-error" | "resolution-limit" | "too-many-items" | "type-mismatch" | "undecodable-content" | "unsupported-format" | "uploads-paused" | "website-unavailable";
     }>;
@@ -1181,6 +1207,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
       previousStatus: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         completed: "completed";
         failed: "failed";
@@ -1225,6 +1252,7 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
@@ -1240,6 +1268,7 @@ declare const EVENT_TYPE_INFO: {
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
+      siteId?: string | undefined;
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       completedSections: number;
@@ -1267,6 +1296,7 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
+      siteId: zod.ZodOptional<zod.ZodString>;
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
@@ -1312,11 +1342,13 @@ declare const EVENT_TYPE_INFO: {
         video: "video";
         website: "website";
       }>>>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      siteId?: string | undefined;
     }>;
     factInfo: {
       label: string;
@@ -1350,6 +1382,81 @@ declare const EVENT_TYPE_INFO: {
         video: "video";
         website: "website";
       }>>>;
+      siteId: zod.ZodOptional<zod.ZodString>;
+    }, zod.core.$strip>;
+  };
+  readonly "asset.tagged": {
+    id: "asset.tagged";
+    name: string;
+    description: string;
+    category: EventCategory;
+    severity: EventSeverity;
+    /** Whether the in-app connector (notification bell) subscribes to the type by default. */
+    notify: boolean;
+    /**
+     * The project-wide permission needed to see events of this type (portal feed, public events
+     * feed) and to subscribe a connector to it.
+     */
+    permission: PermissionAction;
+    /** Types of unreleased features are left out of the published contract until enabled. */
+    enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: undefined;
+    fields: {
+      assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
+      assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
+        audio: "audio";
+        file: "file";
+        image: "image";
+        "multimedia-document": "multimedia-document";
+        "plaintext-document": "plaintext-document";
+        video: "video";
+        website: "website";
+      }>>>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+    };
+    /** Example data, used for synthetic test sends (`createSampleEvent`). */
+    example: NoInfer<{
+      assetName?: string | null | undefined;
+      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      siteId?: string | undefined;
+    }>;
+    factInfo: {
+      label: string;
+      description: string;
+      display: EventFieldDisplay;
+      /** Kept in the data but left out of rendered messages (usually an ID shown by another field). */
+      hidden?: boolean;
+      /**
+       * Personal or account-level data that stays in the portal. Webhook, Slack and email deliveries,
+       * and the public events feed, leave the fact out and word the title and description without it.
+       */
+      inAppOnly?: boolean;
+      /**
+       * A person's name: `actor` names the event's `actor`, `member` the member in the `member-user-id`
+       * fact. Deleting their account removes it from the events that name them.
+       */
+      names?: "actor" | "member";
+      /** Display names for `enum` and `list` values that don't read well humanized. */
+      valueLabels?: Readonly<Record<string, string>>;
+      schema: zod.ZodType<unknown, unknown, zod.core.$ZodTypeInternals<unknown, unknown>>;
+      key: string;
+    }[];
+    values: zod.ZodObject<{
+      assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
+        audio: "audio";
+        file: "file";
+        image: "image";
+        "multimedia-document": "multimedia-document";
+        "plaintext-document": "plaintext-document";
+        video: "video";
+        website: "website";
+      }>>>;
+      siteId: zod.ZodOptional<zod.ZodString>;
     }, zod.core.$strip>;
   };
   readonly "asset.deleted": {
@@ -1384,12 +1491,14 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       batchId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       batchId?: string | undefined;
+      siteId?: string | undefined;
     }>;
     factInfo: {
       label: string;
@@ -1424,10 +1533,88 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       batchId: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
     }, zod.core.$strip>;
   };
   readonly "asset.content-removed": {
     id: "asset.content-removed";
+    name: string;
+    description: string;
+    category: EventCategory;
+    severity: EventSeverity;
+    /** Whether the in-app connector (notification bell) subscribes to the type by default. */
+    notify: boolean;
+    /**
+     * The project-wide permission needed to see events of this type (portal feed, public events
+     * feed) and to subscribe a connector to it.
+     */
+    permission: PermissionAction;
+    /** Types of unreleased features are left out of the published contract until enabled. */
+    enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: undefined;
+    fields: {
+      assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
+      assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
+        audio: "audio";
+        file: "file";
+        image: "image";
+        "multimedia-document": "multimedia-document";
+        "plaintext-document": "plaintext-document";
+        video: "video";
+        website: "website";
+      }>>>>;
+      batchId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+    };
+    /** Example data, used for synthetic test sends (`createSampleEvent`). */
+    example: NoInfer<{
+      assetName?: string | null | undefined;
+      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      batchId?: string | undefined;
+      siteId?: string | undefined;
+    }>;
+    factInfo: {
+      label: string;
+      description: string;
+      display: EventFieldDisplay;
+      /** Kept in the data but left out of rendered messages (usually an ID shown by another field). */
+      hidden?: boolean;
+      /**
+       * Personal or account-level data that stays in the portal. Webhook, Slack and email deliveries,
+       * and the public events feed, leave the fact out and word the title and description without it.
+       */
+      inAppOnly?: boolean;
+      /**
+       * A person's name: `actor` names the event's `actor`, `member` the member in the `member-user-id`
+       * fact. Deleting their account removes it from the events that name them.
+       */
+      names?: "actor" | "member";
+      /** Display names for `enum` and `list` values that don't read well humanized. */
+      valueLabels?: Readonly<Record<string, string>>;
+      schema: zod.ZodType<unknown, unknown, zod.core.$ZodTypeInternals<unknown, unknown>>;
+      key: string;
+    }[];
+    values: zod.ZodObject<{
+      assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
+        audio: "audio";
+        file: "file";
+        image: "image";
+        "multimedia-document": "multimedia-document";
+        "plaintext-document": "plaintext-document";
+        video: "video";
+        website: "website";
+      }>>>;
+      batchId: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
+    }, zod.core.$strip>;
+  };
+  readonly "asset.trashed": {
+    id: "asset.trashed";
     name: string;
     description: string;
     category: EventCategory;
@@ -1500,8 +1687,8 @@ declare const EVENT_TYPE_INFO: {
       batchId: zod.ZodOptional<zod.ZodString>;
     }, zod.core.$strip>;
   };
-  readonly "asset.retried": {
-    id: "asset.retried";
+  readonly "asset.restored": {
+    id: "asset.restored";
     name: string;
     description: string;
     category: EventCategory;
@@ -1531,11 +1718,13 @@ declare const EVENT_TYPE_INFO: {
         video: "video";
         website: "website";
       }>>>>;
+      batchId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      batchId?: string | undefined;
     }>;
     factInfo: {
       label: string;
@@ -1569,6 +1758,155 @@ declare const EVENT_TYPE_INFO: {
         video: "video";
         website: "website";
       }>>>;
+      batchId: zod.ZodOptional<zod.ZodString>;
+    }, zod.core.$strip>;
+  };
+  readonly "asset.replaced": {
+    id: "asset.replaced";
+    name: string;
+    description: string;
+    category: EventCategory;
+    severity: EventSeverity;
+    /** Whether the in-app connector (notification bell) subscribes to the type by default. */
+    notify: boolean;
+    /**
+     * The project-wide permission needed to see events of this type (portal feed, public events
+     * feed) and to subscribe a connector to it.
+     */
+    permission: PermissionAction;
+    /** Types of unreleased features are left out of the published contract until enabled. */
+    enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: undefined;
+    fields: {
+      assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
+      assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
+        audio: "audio";
+        file: "file";
+        image: "image";
+        "multimedia-document": "multimedia-document";
+        "plaintext-document": "plaintext-document";
+        video: "video";
+        website: "website";
+      }>>>>;
+      replacedByAssetId: EventFieldDefinition<zod.ZodString>;
+    };
+    /** Example data, used for synthetic test sends (`createSampleEvent`). */
+    example: NoInfer<{
+      assetName?: string | null | undefined;
+      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      replacedByAssetId: string;
+    }>;
+    factInfo: {
+      label: string;
+      description: string;
+      display: EventFieldDisplay;
+      /** Kept in the data but left out of rendered messages (usually an ID shown by another field). */
+      hidden?: boolean;
+      /**
+       * Personal or account-level data that stays in the portal. Webhook, Slack and email deliveries,
+       * and the public events feed, leave the fact out and word the title and description without it.
+       */
+      inAppOnly?: boolean;
+      /**
+       * A person's name: `actor` names the event's `actor`, `member` the member in the `member-user-id`
+       * fact. Deleting their account removes it from the events that name them.
+       */
+      names?: "actor" | "member";
+      /** Display names for `enum` and `list` values that don't read well humanized. */
+      valueLabels?: Readonly<Record<string, string>>;
+      schema: zod.ZodType<unknown, unknown, zod.core.$ZodTypeInternals<unknown, unknown>>;
+      key: string;
+    }[];
+    values: zod.ZodObject<{
+      assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
+        audio: "audio";
+        file: "file";
+        image: "image";
+        "multimedia-document": "multimedia-document";
+        "plaintext-document": "plaintext-document";
+        video: "video";
+        website: "website";
+      }>>>;
+      replacedByAssetId: zod.ZodString;
+    }, zod.core.$strip>;
+  };
+  readonly "asset.retried": {
+    id: "asset.retried";
+    name: string;
+    description: string;
+    category: EventCategory;
+    severity: EventSeverity;
+    /** Whether the in-app connector (notification bell) subscribes to the type by default. */
+    notify: boolean;
+    /**
+     * The project-wide permission needed to see events of this type (portal feed, public events
+     * feed) and to subscribe a connector to it.
+     */
+    permission: PermissionAction;
+    /** Types of unreleased features are left out of the published contract until enabled. */
+    enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: undefined;
+    fields: {
+      assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
+      assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
+        audio: "audio";
+        file: "file";
+        image: "image";
+        "multimedia-document": "multimedia-document";
+        "plaintext-document": "plaintext-document";
+        video: "video";
+        website: "website";
+      }>>>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+    };
+    /** Example data, used for synthetic test sends (`createSampleEvent`). */
+    example: NoInfer<{
+      assetName?: string | null | undefined;
+      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      siteId?: string | undefined;
+    }>;
+    factInfo: {
+      label: string;
+      description: string;
+      display: EventFieldDisplay;
+      /** Kept in the data but left out of rendered messages (usually an ID shown by another field). */
+      hidden?: boolean;
+      /**
+       * Personal or account-level data that stays in the portal. Webhook, Slack and email deliveries,
+       * and the public events feed, leave the fact out and word the title and description without it.
+       */
+      inAppOnly?: boolean;
+      /**
+       * A person's name: `actor` names the event's `actor`, `member` the member in the `member-user-id`
+       * fact. Deleting their account removes it from the events that name them.
+       */
+      names?: "actor" | "member";
+      /** Display names for `enum` and `list` values that don't read well humanized. */
+      valueLabels?: Readonly<Record<string, string>>;
+      schema: zod.ZodType<unknown, unknown, zod.core.$ZodTypeInternals<unknown, unknown>>;
+      key: string;
+    }[];
+    values: zod.ZodObject<{
+      assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
+        audio: "audio";
+        file: "file";
+        image: "image";
+        "multimedia-document": "multimedia-document";
+        "plaintext-document": "plaintext-document";
+        video: "video";
+        website: "website";
+      }>>>;
+      siteId: zod.ZodOptional<zod.ZodString>;
     }, zod.core.$strip>;
   };
   readonly "asset.review-requested": {
@@ -1603,6 +1941,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       reviewId: EventFieldDefinition<zod.ZodString>;
       automatedStatus: EventFieldDefinition<zod.ZodEnum<{
         "age-restricted": "age-restricted";
@@ -1633,6 +1972,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      siteId?: string | undefined;
       reviewId: string;
       automatedStatus: "age-restricted" | "allowed" | "blocked" | "limited";
       reviewReason: "held" | "reported" | "sampled" | "uncertain";
@@ -1671,6 +2011,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
       reviewId: zod.ZodString;
       automatedStatus: zod.ZodEnum<{
         "age-restricted": "age-restricted";
@@ -1718,6 +2059,7 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
@@ -1734,6 +2076,7 @@ declare const EVENT_TYPE_INFO: {
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
+      siteId?: string | undefined;
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       reviewId: string;
@@ -1762,6 +2105,7 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
+      siteId: zod.ZodOptional<zod.ZodString>;
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
@@ -1809,6 +2153,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       reviewId: EventFieldDefinition<zod.ZodString>;
       decision: EventFieldDefinition<zod.ZodEnum<{
         "age-restricted": "age-restricted";
@@ -1837,6 +2182,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      siteId?: string | undefined;
       reviewId: string;
       decision: "age-restricted" | "allowed" | "blocked" | "limited" | "purged";
       appliedToAsset: boolean;
@@ -1877,6 +2223,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
       reviewId: zod.ZodString;
       decision: zod.ZodEnum<{
         "age-restricted": "age-restricted";
@@ -1933,6 +2280,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       hashListId: EventFieldDefinition<zod.ZodString>;
       hashListName: EventFieldDefinition<zod.ZodString>;
       distance: EventFieldDefinition<zod.ZodNumber>;
@@ -1946,6 +2294,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      siteId?: string | undefined;
       hashListId: string;
       hashListName: string;
       distance: number;
@@ -1984,6 +2333,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
       hashListId: zod.ZodString;
       hashListName: zod.ZodString;
       distance: zod.ZodNumber;
@@ -2025,6 +2375,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       linkVerdict: EventFieldDefinition<zod.ZodEnum<{
         adult: "adult";
         gambling: "gambling";
@@ -2046,6 +2397,7 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
+      siteId?: string | undefined;
       linkVerdict: "adult" | "gambling" | "malware" | "phishing" | "safe" | "unresolved";
       linkUrl: string;
       linkFinalUrl?: string | null | undefined;
@@ -2084,6 +2436,7 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
+      siteId: zod.ZodOptional<zod.ZodString>;
       linkVerdict: zod.ZodEnum<{
         adult: "adult";
         gambling: "gambling";
@@ -2224,8 +2577,8 @@ declare const EVENT_TYPE_INFO: {
       resumesAt: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     }, zod.core.$strip>;
   };
-  readonly "upload-preset.daily-limit-reached": {
-    id: "upload-preset.daily-limit-reached";
+  readonly "uploader.daily-limit-reached": {
+    id: "uploader.daily-limit-reached";
     name: string;
     description: string;
     category: EventCategory;
@@ -2245,14 +2598,16 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      presetId: EventFieldDefinition<zod.ZodString>;
-      presetName: EventFieldDefinition<zod.ZodString>;
+      uploaderId: EventFieldDefinition<zod.ZodString>;
+      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
+      uploaderName: EventFieldDefinition<zod.ZodString>;
       dailyLimit: EventFieldDefinition<zod.ZodNumber>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      presetId: string;
-      presetName: string;
+      uploaderId: string;
+      siteId?: string | undefined;
+      uploaderName: string;
       dailyLimit: number;
     }>;
     factInfo: {
@@ -2277,8 +2632,9 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      presetId: zod.ZodString;
-      presetName: zod.ZodString;
+      uploaderId: zod.ZodString;
+      siteId: zod.ZodOptional<zod.ZodString>;
+      uploaderName: zod.ZodString;
       dailyLimit: zod.ZodNumber;
     }, zod.core.$strip>;
   };
@@ -2367,6 +2723,84 @@ declare const EVENT_TYPE_INFO: {
       statusUntil: zod.ZodNullable<zod.ZodNumber>;
       reason: zod.ZodNullable<zod.ZodString>;
       strikes: zod.ZodNumber;
+    }, zod.core.$strip>;
+  };
+  readonly "author.signal-detected": {
+    id: "author.signal-detected";
+    name: string;
+    description: string;
+    category: EventCategory;
+    severity: EventSeverity;
+    /** Whether the in-app connector (notification bell) subscribes to the type by default. */
+    notify: boolean;
+    /**
+     * The project-wide permission needed to see events of this type (portal feed, public events
+     * feed) and to subscribe a connector to it.
+     */
+    permission: PermissionAction;
+    /** Types of unreleased features are left out of the published contract until enabled. */
+    enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: undefined;
+    fields: {
+      authorId: EventFieldDefinition<zod.ZodString>;
+      signal: EventFieldDefinition<zod.ZodEnum<{
+        repetition: "repetition";
+        velocity: "velocity";
+      }>>;
+      reason: EventFieldDefinition<zod.ZodString>;
+      outcome: EventFieldDefinition<zod.ZodEnum<{
+        none: "none";
+        strike: "strike";
+        watch: "watch";
+      }>>;
+      assetId: EventFieldDefinition<zod.ZodString>;
+    };
+    /** Example data, used for synthetic test sends (`createSampleEvent`). */
+    example: NoInfer<{
+      authorId: string;
+      signal: "repetition" | "velocity";
+      reason: string;
+      outcome: "none" | "strike" | "watch";
+      assetId: string;
+    }>;
+    factInfo: {
+      label: string;
+      description: string;
+      display: EventFieldDisplay;
+      /** Kept in the data but left out of rendered messages (usually an ID shown by another field). */
+      hidden?: boolean;
+      /**
+       * Personal or account-level data that stays in the portal. Webhook, Slack and email deliveries,
+       * and the public events feed, leave the fact out and word the title and description without it.
+       */
+      inAppOnly?: boolean;
+      /**
+       * A person's name: `actor` names the event's `actor`, `member` the member in the `member-user-id`
+       * fact. Deleting their account removes it from the events that name them.
+       */
+      names?: "actor" | "member";
+      /** Display names for `enum` and `list` values that don't read well humanized. */
+      valueLabels?: Readonly<Record<string, string>>;
+      schema: zod.ZodType<unknown, unknown, zod.core.$ZodTypeInternals<unknown, unknown>>;
+      key: string;
+    }[];
+    values: zod.ZodObject<{
+      authorId: zod.ZodString;
+      signal: zod.ZodEnum<{
+        repetition: "repetition";
+        velocity: "velocity";
+      }>;
+      reason: zod.ZodString;
+      outcome: zod.ZodEnum<{
+        none: "none";
+        strike: "strike";
+        watch: "watch";
+      }>;
+      assetId: zod.ZodString;
     }, zod.core.$strip>;
   };
   readonly "project.member-joined": {

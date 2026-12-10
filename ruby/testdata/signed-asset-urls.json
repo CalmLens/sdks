@@ -106,7 +106,7 @@
         }
       },
       "expected": {
-        "url": "https://cdn.calmlens.com/v1/assets/proj_7Nc4Wq2Lm8Xt5Rk9Bv3P/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjTcGXRkeLzi36Rg7Anhxc2d/preview/@thumbnail,format=webp,width=320?viewerClaims=%7B%22region%22%3A%22GB%22%2C%22ageConfirmed%22%3Atrue%7D",
+        "url": "https://cdn.calmlens.com/v1/assets/proj_7Nc4Wq2Lm8Xt5Rk9Bv3P/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjTcGXRkeLzi36Rg7Anhxc2d/preview/@thumbnail,format=webp,width=320?viewerClaims=%7B%22region%22%3A%22GB%22%2C%22ageConfirmed%22%3Atrue%7D&s=m4sHFZbsO-6uQ_MyQaSYxg6106CL",
         "expiresAt": 1700000900000,
         "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjTcGXRkeLzi36Rg7Anhxc2d",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
@@ -167,7 +167,7 @@
         "transform": "width=640,format=avif"
       },
       "expected": {
-        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R/rendered/width=640,format=avif",
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R/rendered/width=640,format=avif?s=m4sHFZbsO-6udNBUI49PLtWvBoYV",
         "expiresAt": 1700000900000,
         "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
@@ -255,51 +255,6 @@
         "payload": "k1.m4sHFZbsO-6u.s44x38.o.asset_e5Gm2Rk8XqT3wLp9VbN4",
         "mac": "cdb269fa38635296beb1658b8644050f"
       }
-    }
-  ],
-  "rejections": [
-    {
-      "name": "lifetime of 0 seconds",
-      "options": {
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "expiresIn": 0
-      },
-      "error": "sdk/invalid-argument"
-    },
-    {
-      "name": "fractional lifetime",
-      "options": {
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "expiresIn": 1.5
-      },
-      "error": "sdk/invalid-argument"
-    },
-    {
-      "name": "no asset",
-      "options": {},
-      "error": "sdk/invalid-argument"
-    },
-    {
-      "name": "both an asset ID and an external ID",
-      "options": {
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "externalId": "post-1"
-      },
-      "error": "sdk/invalid-argument"
-    },
-    {
-      "name": "empty asset ID",
-      "options": {
-        "assetId": ""
-      },
-      "error": "sdk/invalid-argument"
-    },
-    {
-      "name": "empty external ID",
-      "options": {
-        "externalId": ""
-      },
-      "error": "sdk/invalid-argument"
     }
   ],
   "transformSignatureParam": "s",
@@ -416,6 +371,51 @@
       "expected": {
         "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/asset_e5Gm2Rk8XqT3wLp9VbN4/original"
       }
+    }
+  ],
+  "rejections": [
+    {
+      "name": "lifetime of 0 seconds",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "expiresIn": 0
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "fractional lifetime",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "expiresIn": 1.5
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "no asset",
+      "options": {},
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "both an asset ID and an external ID",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "externalId": "post-1"
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "empty asset ID",
+      "options": {
+        "assetId": ""
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "empty external ID",
+      "options": {
+        "externalId": ""
+      },
+      "error": "sdk/invalid-argument"
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { w as WidgetComment } from "./Comments-DcOaMf89.js";
+import { T as WidgetComment } from "./Comments-ooyCIDEI.js";
 /** The header the email sign-in's Turnstile token travels in. */
 export declare const COMMENT_WIDGET_TURNSTILE_HEADER = "x-turnstile-token";
 export declare const commentWidgetPaths: (siteId: string) => {
@@ -23,6 +23,12 @@ export declare const commentWidgetPaths: (siteId: string) => {
   counts: string;
   /** GET `?thread=<key>`, upgraded to a WebSocket: sends `CommentLiveMessage`s. */
   live: string;
+  /**
+   * POST with a Turnstile token for `comment-post` in the `x-turnstile-token` header (session) →
+   * `HumanPass`. A site with a human check answers a comment POST without a valid pass in the
+   * `x-calmlens-human-pass` header with `human-check/required`.
+   */
+  humanCheck: string;
   /** POST `{ token }` → `CommenterSession`: signs in with a token the site's server signed. */
   ssoSession: string;
   /** POST `{ email }` with a Turnstile token header → `{}`: emails a six-digit code. */
@@ -36,6 +42,18 @@ export declare const commentWidgetPaths: (siteId: string) => {
   me: string;
   /** GET (session) → `CommenterExport`. */
   meExport: string;
+  /**
+   * PUT `{ assetId }` (session) → `Commenter`: makes a picture the commenter uploaded through the
+   * site's avatar uploader, with a token from `avatarUploadToken`, their picture; the one it
+   * replaces is deleted. DELETE (session) → `Commenter`: removes their picture.
+   */
+  avatar: string;
+  /**
+   * POST (session) → `{ token, uploaderId, expiresAt }`: an upload token for one picture through
+   * the site's avatar uploader, refused with `commenter-avatar/uploads-disabled` when the site
+   * doesn't let commenters upload one.
+   */
+  avatarUploadToken: string;
 };
 /** What the live connection sends: a comment that appeared or changed, or the thread's count. */
 type CommentLiveMessage = {

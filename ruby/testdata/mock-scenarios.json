@@ -5,6 +5,17 @@
       "mock": {},
       "steps": [
         {
+          "operation": "sites.create",
+          "args": {
+            "name": "Site",
+            "origins": []
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
           "operation": "assets.classify",
           "args": {
             "name": "default.png",
@@ -50,11 +61,14 @@
           }
         },
         {
-          "operation": "uploadPresets.ensure",
+          "operation": "uploaders.ensure",
           "args": {
-            "uploadPresets": [
+            "uploaders": [
               {
                 "key": "retain",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "name": "Retain",
                 "processingOptions": {
                   "retainContent": true
@@ -75,8 +89,8 @@
               "base64": "aGVsbG8=",
               "type": "image/png"
             },
-            "uploadPresetId": {
-              "$ref": "presets.uploadPresets.0.id"
+            "uploaderId": {
+              "$ref": "presets.uploaders.0.id"
             },
             "processingOptions": {
               "features": {
@@ -101,8 +115,8 @@
               "base64": "aGVsbG8=",
               "type": "image/png"
             },
-            "uploadPresetId": {
-              "$ref": "presets.uploadPresets.0.id"
+            "uploaderId": {
+              "$ref": "presets.uploaders.0.id"
             },
             "processingOptions": {
               "retainContent": false
@@ -209,11 +223,25 @@
       "mock": {},
       "steps": [
         {
-          "operation": "uploadPresets.ensure",
+          "operation": "sites.create",
           "args": {
-            "uploadPresets": [
+            "name": "Site",
+            "origins": []
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "uploaders.ensure",
+          "args": {
+            "uploaders": [
               {
                 "key": "open",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "name": "Open",
                 "access": "anyone",
                 "dailyUploadLimit": 100
@@ -226,10 +254,10 @@
           }
         },
         {
-          "operation": "mock.receivePresetUpload",
+          "operation": "mock.receiveUploaderUpload",
           "args": {
-            "uploadPresetId": {
-              "$ref": "presets.uploadPresets.0.id"
+            "uploaderId": {
+              "$ref": "presets.uploaders.0.id"
             },
             "name": "waited.png",
             "content": {
@@ -239,8 +267,8 @@
           },
           "expect": {
             "result": {
-              "uploadPresetId": {
-                "$ref": "presets.uploadPresets.0.id"
+              "uploaderId": {
+                "$ref": "presets.uploaders.0.id"
               },
               "classification.status": "completed",
               "classification.moderation.decision": "allowed"
@@ -248,10 +276,10 @@
           }
         },
         {
-          "operation": "mock.receivePresetUpload",
+          "operation": "mock.receiveUploaderUpload",
           "args": {
-            "uploadPresetId": {
-              "$ref": "presets.uploadPresets.0.id"
+            "uploaderId": {
+              "$ref": "presets.uploaders.0.id"
             },
             "name": "queued.png",
             "content": {
@@ -262,8 +290,8 @@
           },
           "expect": {
             "result": {
-              "uploadPresetId": {
-                "$ref": "presets.uploadPresets.0.id"
+              "uploaderId": {
+                "$ref": "presets.uploaders.0.id"
               },
               "classification.status": "processing",
               "classification.moderation.decision": null
@@ -4380,6 +4408,18 @@
           }
         },
         {
+          "operation": "authors.listSignals",
+          "args": {
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 0
+            }
+          }
+        },
+        {
           "operation": "mock.decide",
           "args": {
             "assetId": {
@@ -4626,6 +4666,19 @@
           }
         },
         {
+          "operation": "authors.listSignals",
+          "args": {
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "error": {
+              "code": "author/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
           "operation": "authors.delete",
           "args": {
             "authorId": "user/42 é"
@@ -4782,6 +4835,7 @@
               "origins": [
                 "https://dailybugle.example"
               ],
+              "humanCheck": "invisible",
               "comments.enabled": true,
               "comments.premoderation": "new-commenters",
               "comments.closeAfterDays": 30,
@@ -4790,7 +4844,7 @@
                 "email": true
               },
               "comments.sort": "newest",
-              "comments.theme.colorScheme": "auto",
+              "theme.colorScheme": "auto",
               "revision": 1
             }
           }
@@ -4801,11 +4855,15 @@
             "siteId": {
               "$ref": "site.id"
             },
+            "humanCheck": "always",
             "comments": {
               "signIn": {
                 "sso": true,
                 "email": false
               }
+            },
+            "theme": {
+              "primary": "#0b6e4f"
             },
             "revision": 1
           },
@@ -4813,12 +4871,15 @@
             "httpStatus": 200,
             "result": {
               "name": "Daily Bugle",
+              "humanCheck": "always",
               "comments.signIn": {
                 "sso": true,
                 "email": false
               },
               "comments.premoderation": "new-commenters",
               "comments.closeAfterDays": 30,
+              "theme.primary": "#0b6e4f",
+              "theme.colorScheme": "auto",
               "revision": 2
             }
           }
@@ -4851,6 +4912,7 @@
             "httpStatus": 200,
             "result": {
               "name": "Daily Bugle",
+              "humanCheck": "always",
               "revision": 2
             }
           }
@@ -6076,15 +6138,29 @@
       ]
     },
     {
-      "name": "upload presets, settings and metadata fields are ensured by key with revisions",
+      "name": "uploaders, settings and metadata fields are ensured by key with revisions",
       "mock": {},
       "steps": [
         {
-          "operation": "uploadPresets.ensure",
+          "operation": "sites.create",
           "args": {
-            "uploadPresets": [
+            "name": "Site",
+            "origins": []
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "uploaders.ensure",
+          "args": {
+            "uploaders": [
               {
                 "key": "avatars",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "revision": 0,
                 "name": "Avatars"
               }
@@ -6094,26 +6170,30 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "uploadPresets.length": 1,
-              "uploadPresets.0.id": {
-                "$id": "preset"
+              "uploaders.length": 1,
+              "uploaders.0.id": {
+                "$id": "upl"
               },
-              "uploadPresets.0.key": "avatars",
-              "uploadPresets.0.revision": 1,
-              "uploadPresets.0.access": "token",
-              "uploadPresets.0.enabled": true,
-              "uploadPresets.0.visibility": "private",
-              "uploadPresets.0.revealDecision": false,
-              "uploadPresets.0.allowedContentTypes": null
+              "uploaders.0.key": "avatars",
+              "uploaders.0.revision": 1,
+              "uploaders.0.access": "token",
+              "uploaders.0.enabled": true,
+              "uploaders.0.visibility": "private",
+              "uploaders.0.revealDecision": false,
+              "uploaders.0.allowOverwrite": false,
+              "uploaders.0.allowedContentTypes": null
             }
           }
         },
         {
-          "operation": "uploadPresets.ensure",
+          "operation": "uploaders.ensure",
           "args": {
-            "uploadPresets": [
+            "uploaders": [
               {
                 "key": "avatars",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "name": "Avatars"
               }
             ]
@@ -6121,19 +6201,22 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "uploadPresets.0.id": {
-                "$ref": "created.uploadPresets.0.id"
+              "uploaders.0.id": {
+                "$ref": "created.uploaders.0.id"
               },
-              "uploadPresets.0.revision": 1
+              "uploaders.0.revision": 1
             }
           }
         },
         {
-          "operation": "uploadPresets.ensure",
+          "operation": "uploaders.ensure",
           "args": {
-            "uploadPresets": [
+            "uploaders": [
               {
                 "key": "avatars",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "revision": 0,
                 "name": "Avatars"
               }
@@ -6141,22 +6224,28 @@
           },
           "expect": {
             "error": {
-              "code": "upload-preset/revision-conflict",
+              "code": "uploader/revision-conflict",
               "status": 409,
               "kind": "conflict"
             }
           }
         },
         {
-          "operation": "uploadPresets.ensure",
+          "operation": "uploaders.ensure",
           "args": {
-            "uploadPresets": [
+            "uploaders": [
               {
                 "key": "banners",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "name": "Banners"
               },
               {
                 "key": "open",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "name": "Open",
                 "access": "anyone"
               }
@@ -6164,18 +6253,21 @@
           },
           "expect": {
             "error": {
-              "code": "upload-preset/daily-limit-required",
+              "code": "uploader/daily-limit-required",
               "status": 400,
               "kind": "bad-request"
             }
           }
         },
         {
-          "operation": "uploadPresets.ensure",
+          "operation": "uploaders.ensure",
           "args": {
-            "uploadPresets": [
+            "uploaders": [
               {
                 "key": "avatars",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "revision": 1,
                 "name": "Profile pictures",
                 "enabled": false
@@ -6185,16 +6277,16 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "uploadPresets.0.id": {
-                "$ref": "created.uploadPresets.0.id"
+              "uploaders.0.id": {
+                "$ref": "created.uploaders.0.id"
               },
-              "uploadPresets.0.revision": 2,
-              "uploadPresets.0.name": "Profile pictures"
+              "uploaders.0.revision": 2,
+              "uploaders.0.name": "Profile pictures"
             }
           }
         },
         {
-          "operation": "uploadPresets.list",
+          "operation": "uploaders.list",
           "expect": {
             "httpStatus": 200,
             "result": {
@@ -6205,10 +6297,10 @@
           }
         },
         {
-          "operation": "uploadPresets.delete",
+          "operation": "uploaders.delete",
           "args": {
-            "uploadPresetId": {
-              "$ref": "created.uploadPresets.0.id"
+            "uploaderId": {
+              "$ref": "created.uploaders.0.id"
             }
           },
           "expect": {
@@ -6216,15 +6308,15 @@
           }
         },
         {
-          "operation": "uploadPresets.delete",
+          "operation": "uploaders.delete",
           "args": {
-            "uploadPresetId": {
-              "$ref": "created.uploadPresets.0.id"
+            "uploaderId": {
+              "$ref": "created.uploaders.0.id"
             }
           },
           "expect": {
             "error": {
-              "code": "upload-preset/not-found",
+              "code": "uploader/not-found",
               "status": 404,
               "kind": "not-found"
             }
@@ -6992,6 +7084,17 @@
               },
               "kind": "conflict"
             }
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "filed.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
           }
         },
         {
@@ -8755,6 +8858,124 @@
       ]
     },
     {
+      "name": "similar assets need a known asset and a valid query, and the mock finds none",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "a.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          },
+          "save": "a",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.findSimilar",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "mode": "similar",
+              "items.length": 0,
+              "status": "unavailable"
+            }
+          }
+        },
+        {
+          "operation": "assets.findSimilar",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "mode": "duplicates"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "mode": "duplicates",
+              "items.length": 0,
+              "status": "unavailable"
+            }
+          }
+        },
+        {
+          "operation": "assets.findSimilar",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "mode": "nearby"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "mode: Invalid option: expected one of \"similar\"|\"duplicates\"",
+              "details": {
+                "issues": [
+                  {
+                    "path": "mode",
+                    "message": "Invalid option: expected one of \"similar\"|\"duplicates\"",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.findSimilar",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "pageSize": 21
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "pageSize: Too big: expected number to be <=20",
+              "details": {
+                "issues": [
+                  {
+                    "path": "pageSize",
+                    "message": "Too big: expected number to be <=20",
+                    "code": "validation/too-big"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.findSimilar",
+          "args": {
+            "assetId": "asset_00000000000000000000"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "an image's timeline is empty, a made-up timeline cursor is refused and an unknown asset is not found",
       "mock": {},
       "steps": [
@@ -9052,7 +9273,7 @@
       ]
     },
     {
-      "name": "deleting content twice keeps the first removal, and a deleted asset is gone",
+      "name": "deleting content twice keeps the first removal, and an asset deleted from the trash is gone",
       "mock": {},
       "steps": [
         {
@@ -9134,6 +9355,17 @@
             }
           },
           "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "kept.id"
+            }
+          },
+          "expect": {
             "error": {
               "code": "asset/not-found",
               "status": 404,
@@ -9176,7 +9408,7 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "items.length": 3,
+              "items.length": 4,
               "items.0.type": "asset.content-removed",
               "items.0.facts": {
                 "$contains": {
@@ -9193,12 +9425,31 @@
                 }
               },
               "items.1.type": "asset.content-removed",
-              "items.2.type": "asset.deleted",
+              "items.2.type": "asset.trashed",
               "items.2.severity": "low",
               "items.2.resource.id": {
                 "$ref": "kept.id"
               },
               "items.2.facts": {
+                "$contains": {
+                  "key": "asset-name",
+                  "value": "kept.png",
+                  "url": {
+                    "$concat": [
+                      "https://calmlens.com/go/asset/",
+                      {
+                        "$ref": "kept.id"
+                      }
+                    ]
+                  }
+                }
+              },
+              "items.3.type": "asset.deleted",
+              "items.3.severity": "low",
+              "items.3.resource.id": {
+                "$ref": "kept.id"
+              },
+              "items.3.facts": {
                 "$contains": {
                   "key": "asset-name",
                   "value": "kept.png"
@@ -9210,7 +9461,7 @@
       ]
     },
     {
-      "name": "batch removes content and deletes assets, and an unknown or malformed ID refuses the whole batch",
+      "name": "batch removes content, trashes and deletes assets, and an unknown or malformed ID refuses the whole batch",
       "mock": {},
       "steps": [
         {
@@ -9422,6 +9673,70 @@
             }
           },
           "expect": {
+            "httpStatus": 200,
+            "result": {
+              "content.status": "removed"
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "c.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {
+            "trashed": true
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2
+            }
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "a.id"
+              },
+              {
+                "$ref": "b.id"
+              }
+            ],
+            "operation": "delete"
+          },
+          "save": "purge",
+          "expect": {
+            "httpStatus": 202,
+            "result": {
+              "batchId": {
+                "$id": "batch"
+              },
+              "status": "queued",
+              "assetCount": 2
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            }
+          },
+          "expect": {
             "error": {
               "code": "asset/not-found",
               "status": 404,
@@ -9446,14 +9761,13 @@
         },
         {
           "operation": "assets.list",
-          "args": {},
+          "args": {
+            "trashed": true
+          },
           "expect": {
             "httpStatus": 200,
             "result": {
-              "items.length": 1,
-              "items.0.id": {
-                "$ref": "c.id"
-              }
+              "items.length": 0
             }
           }
         },
@@ -9467,7 +9781,7 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "items.length": 3,
+              "items.length": 5,
               "items.0.type": "asset.content-removed",
               "items.0.resource.id": {
                 "$ref": "a.id"
@@ -9486,22 +9800,30 @@
                   }
                 }
               },
-              "items.1.type": "asset.deleted",
+              "items.1.type": "asset.trashed",
               "items.1.severity": "low",
               "items.1.resource.id": {
                 "$ref": "a.id"
               },
-              "items.1.facts": {
+              "items.2.type": "asset.trashed",
+              "items.2.resource.id": {
+                "$ref": "b.id"
+              },
+              "items.3.type": "asset.deleted",
+              "items.3.resource.id": {
+                "$ref": "a.id"
+              },
+              "items.3.facts": {
                 "$contains": {
                   "key": "asset-name",
                   "value": "a.png"
                 }
               },
-              "items.2.type": "asset.deleted",
-              "items.2.resource.id": {
+              "items.4.type": "asset.deleted",
+              "items.4.resource.id": {
                 "$ref": "b.id"
               },
-              "items.2.facts": {
+              "items.4.facts": {
                 "$contains": {
                   "key": "asset-name",
                   "value": "b.png"
@@ -9544,7 +9866,1032 @@
                   }
                 }
               },
-              "items.2.actor.type": "api-key"
+              "items.2.actor.type": "api-key",
+              "items.3.facts": {
+                "$contains": {
+                  "key": "batch-id",
+                  "value": {
+                    "$ref": "purge.batchId"
+                  }
+                }
+              },
+              "items.4.facts": {
+                "$contains": {
+                  "key": "batch-id",
+                  "value": {
+                    "$ref": "purge.batchId"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "deleting moves an asset into the trash, which restoring empties, unless the project keeps no trash",
+      "mock": {
+        "apiKeyGrants": [
+          {
+            "actions": [
+              "assets:download"
+            ],
+            "folderId": null,
+            "includeSubfolders": true
+          }
+        ]
+      },
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "kept.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "kept",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "binned.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "binned",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {},
+          "save": "feed",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "binned.id"
+              },
+              "content.status": "stored"
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "kept.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {
+            "trashed": true
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "binned.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            },
+            "resource": "original"
+          },
+          "expect": {
+            "cdn": {
+              "status": 404,
+              "code": "asset/not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.restore",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "binned.id"
+              },
+              "trashedAt": null
+            }
+          }
+        },
+        {
+          "operation": "assets.restore",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-trashed",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.restore",
+          "args": {
+            "assetId": "asset_00000000000000000000"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {
+            "trashed": true
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 0
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            },
+            "resource": "original"
+          },
+          "expect": {
+            "cdn": {
+              "status": 200
+            }
+          }
+        },
+        {
+          "operation": "projectSettings.update",
+          "args": {
+            "settings": {
+              "trashRetentionDays": 0
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "settings.trashRetentionDays": 0
+            }
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "kept.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "kept.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "feed.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 3,
+              "items.0.type": "asset.trashed",
+              "items.0.severity": "low",
+              "items.0.resource.id": {
+                "$ref": "binned.id"
+              },
+              "items.0.actor.type": "api-key",
+              "items.0.facts": {
+                "$contains": {
+                  "key": "asset-name",
+                  "value": "binned.png",
+                  "url": {
+                    "$concat": [
+                      "https://calmlens.com/go/asset/",
+                      {
+                        "$ref": "binned.id"
+                      }
+                    ]
+                  }
+                }
+              },
+              "items.1.type": "asset.restored",
+              "items.1.resource.id": {
+                "$ref": "binned.id"
+              },
+              "items.1.facts": {
+                "$contains": {
+                  "key": "asset-type",
+                  "value": "image"
+                }
+              },
+              "items.2.type": "asset.deleted",
+              "items.2.resource.id": {
+                "$ref": "kept.id"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an approved overwrite takes over the external ID, a refused one waits, and versions list newest first",
+      "mock": {
+        "moderate": {
+          "byName": {
+            "refused.png": "blocked"
+          }
+        }
+      },
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "v1.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            },
+            "externalId": "post-1"
+          },
+          "save": "v1",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "v2.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            },
+            "overwrite": true
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "details": {
+                "field": "overwrite"
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "v2.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            },
+            "externalId": "post-1"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/duplicate-external-id",
+              "status": 409,
+              "details": {
+                "assetId": {
+                  "$ref": "v1.id"
+                }
+              },
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "v2.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            },
+            "externalId": "post-1",
+            "overwrite": true
+          },
+          "save": "v2",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "externalId": "post-1",
+              "versionExternalId": "post-1",
+              "previousAssetId": {
+                "$ref": "v1.id"
+              },
+              "replacedByAssetId": null
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "v1.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "externalId": null,
+              "versionExternalId": "post-1",
+              "previousAssetId": null,
+              "replacedByAssetId": {
+                "$ref": "v2.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieveByExternalId",
+          "args": {
+            "externalId": "post-1"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "v2.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "v2.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "refused.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            },
+            "externalId": "post-1",
+            "overwrite": true
+          },
+          "save": "refused",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "externalId": null,
+              "versionExternalId": "post-1",
+              "previousAssetId": null,
+              "classification.moderation.decision": "blocked"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieveByExternalId",
+          "args": {
+            "externalId": "post-1"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "v2.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.listVersions",
+          "args": {
+            "assetId": {
+              "$ref": "v1.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.id": {
+                "$ref": "v2.id"
+              },
+              "items.1.id": {
+                "$ref": "v1.id"
+              },
+              "hasMore": false,
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "operation": "assets.listVersions",
+          "args": {
+            "assetId": {
+              "$ref": "refused.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "refused.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "mock.decide",
+          "args": {
+            "assetId": {
+              "$ref": "refused.id"
+            },
+            "outcome": "allowed"
+          }
+        },
+        {
+          "operation": "assets.retrieveByExternalId",
+          "args": {
+            "externalId": "post-1"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "refused.id"
+              },
+              "previousAssetId": {
+                "$ref": "v2.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.listVersions",
+          "args": {
+            "assetId": {
+              "$ref": "v2.id"
+            },
+            "pageSize": 2
+          },
+          "save": "newest",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.id": {
+                "$ref": "refused.id"
+              },
+              "items.1.id": {
+                "$ref": "v2.id"
+              },
+              "hasMore": true,
+              "nextCursor": {
+                "$ref": "v1.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.listVersions",
+          "args": {
+            "assetId": {
+              "$ref": "v2.id"
+            },
+            "pageSize": 2,
+            "cursor": {
+              "$ref": "newest.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "v1.id"
+              },
+              "hasMore": false
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "assetId": {
+              "$ref": "v1.id"
+            },
+            "since": 0,
+            "types": [
+              "asset.replaced"
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.type": "asset.replaced",
+              "items.0.severity": "low",
+              "items.0.actor.type": "automated",
+              "items.0.resource.externalId": "post-1",
+              "items.0.facts": {
+                "$contains": {
+                  "key": "replaced-by-asset-id",
+                  "value": {
+                    "$ref": "v2.id"
+                  },
+                  "url": {
+                    "$concat": [
+                      "https://calmlens.com/go/asset/",
+                      {
+                        "$ref": "v2.id"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "batch edits tag, move and edit the metadata of assets, and restore trashed ones",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "folders.create",
+          "args": {
+            "name": "Archive"
+          },
+          "save": "folder",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "one.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "tags": [
+              "keep",
+              "old"
+            ],
+            "metadata": [
+              {
+                "id": "author",
+                "value": "Ann"
+              },
+              {
+                "id": "draft",
+                "value": true
+              }
+            ]
+          },
+          "save": "one",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "two.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          },
+          "save": "two",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {},
+          "save": "feed",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "one.id"
+              }
+            ],
+            "operation": "add-tags"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "one.id"
+              }
+            ],
+            "operation": "delete",
+            "tags": [
+              "x"
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "one.id"
+              }
+            ],
+            "operation": "move",
+            "folderId": "fldr_00000000000000000000"
+          },
+          "expect": {
+            "error": {
+              "code": "folder/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "one.id"
+              },
+              {
+                "$ref": "two.id"
+              }
+            ],
+            "operation": "add-tags",
+            "tags": [
+              "new"
+            ]
+          },
+          "expect": {
+            "httpStatus": 202,
+            "result": {
+              "batchId": {
+                "$id": "batch"
+              },
+              "status": "queued",
+              "assetCount": 2
+            }
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "one.id"
+              },
+              {
+                "$ref": "two.id"
+              }
+            ],
+            "operation": "remove-tags",
+            "tags": [
+              "old"
+            ]
+          },
+          "expect": {
+            "httpStatus": 202
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "one.id"
+              },
+              {
+                "$ref": "two.id"
+              }
+            ],
+            "operation": "move",
+            "folderId": {
+              "$ref": "folder.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 202
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "one.id"
+              }
+            ],
+            "operation": "update-metadata",
+            "metadata": [
+              {
+                "id": "draft",
+                "value": null
+              },
+              {
+                "id": "author",
+                "value": "Bo"
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 202
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "one.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "tags": [
+                "keep",
+                "new"
+              ],
+              "folderId": {
+                "$ref": "folder.id"
+              },
+              "metadata": [
+                {
+                  "id": "author",
+                  "value": "Bo"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "two.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "tags": [
+                "new"
+              ],
+              "folderId": {
+                "$ref": "folder.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "one.id"
+              },
+              {
+                "$ref": "two.id"
+              }
+            ],
+            "operation": "move",
+            "folderId": null
+          },
+          "expect": {
+            "httpStatus": 202
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "two.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "folderId": null
+            }
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "one.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "one.id"
+              },
+              {
+                "$ref": "two.id"
+              }
+            ],
+            "operation": "restore"
+          },
+          "save": "restore",
+          "expect": {
+            "httpStatus": 202,
+            "result": {
+              "batchId": {
+                "$id": "batch"
+              },
+              "status": "queued",
+              "assetCount": 2
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "feed.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.type": "asset.trashed",
+              "items.0.resource.id": {
+                "$ref": "one.id"
+              },
+              "items.1.type": "asset.restored",
+              "items.1.resource.id": {
+                "$ref": "one.id"
+              },
+              "items.1.facts": {
+                "$contains": {
+                  "key": "batch-id",
+                  "value": {
+                    "$ref": "restore.batchId"
+                  }
+                }
+              }
             }
           }
         }
@@ -16042,9 +17389,20 @@
       ]
     },
     {
-      "name": "an API-key upload through an upload preset takes its visibility, folder and retention, and keeps to its limits",
+      "name": "an API-key upload through an uploader takes its visibility, folder and retention, and keeps to its limits",
       "mock": {},
       "steps": [
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Site",
+            "origins": []
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
         {
           "operation": "folders.create",
           "args": {
@@ -16066,11 +17424,14 @@
           }
         },
         {
-          "operation": "uploadPresets.ensure",
+          "operation": "uploaders.ensure",
           "args": {
-            "uploadPresets": [
+            "uploaders": [
               {
                 "key": "public-kept",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "name": "Public and kept",
                 "visibility": "public",
                 "folderId": {
@@ -16086,11 +17447,17 @@
               },
               {
                 "key": "tiny",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "name": "Tiny",
                 "maxSizeInBytes": 4
               },
               {
                 "key": "paused",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "name": "Paused",
                 "enabled": false
               }
@@ -16109,8 +17476,8 @@
               "base64": "aGVsbG8=",
               "type": "image/png"
             },
-            "uploadPresetId": {
-              "$ref": "presets.uploadPresets.0.id"
+            "uploaderId": {
+              "$ref": "presets.uploaders.0.id"
             }
           },
           "save": "uploaded",
@@ -16121,8 +17488,8 @@
               "folderId": {
                 "$ref": "folder.id"
               },
-              "uploadPresetId": {
-                "$ref": "presets.uploadPresets.0.id"
+              "uploaderId": {
+                "$ref": "presets.uploaders.0.id"
               },
               "content.status": "stored"
             }
@@ -16155,8 +17522,8 @@
               "base64": "aGVsbG8=",
               "type": "image/png"
             },
-            "uploadPresetId": {
-              "$ref": "presets.uploadPresets.0.id"
+            "uploaderId": {
+              "$ref": "presets.uploaders.0.id"
             },
             "processingOptions": {
               "retainContent": false
@@ -16178,8 +17545,8 @@
               "base64": "aGVsbG8=",
               "type": "image/png"
             },
-            "uploadPresetId": {
-              "$ref": "presets.uploadPresets.0.id"
+            "uploaderId": {
+              "$ref": "presets.uploaders.0.id"
             },
             "visibility": "public",
             "folderId": {
@@ -16201,14 +17568,14 @@
               "base64": "aGVsbG8=",
               "type": "image/png"
             },
-            "uploadPresetId": {
-              "$ref": "presets.uploadPresets.0.id"
+            "uploaderId": {
+              "$ref": "presets.uploaders.0.id"
             },
             "visibility": "private"
           },
           "expect": {
             "error": {
-              "code": "upload-preset/field-not-allowed",
+              "code": "uploader/field-not-allowed",
               "status": 400,
               "details": {
                 "field": "visibility"
@@ -16225,8 +17592,8 @@
               "base64": "aGVsbG8=",
               "type": "image/png"
             },
-            "uploadPresetId": {
-              "$ref": "presets.uploadPresets.0.id"
+            "uploaderId": {
+              "$ref": "presets.uploaders.0.id"
             },
             "folderId": {
               "$ref": "other.id"
@@ -16234,7 +17601,7 @@
           },
           "expect": {
             "error": {
-              "code": "upload-preset/field-not-allowed",
+              "code": "uploader/field-not-allowed",
               "status": 400,
               "details": {
                 "field": "folderId"
@@ -16247,8 +17614,8 @@
           "operation": "text.classify",
           "args": {
             "text": "hello",
-            "uploadPresetId": {
-              "$ref": "presets.uploadPresets.0.id"
+            "uploaderId": {
+              "$ref": "presets.uploaders.0.id"
             }
           },
           "expect": {
@@ -16256,7 +17623,7 @@
               "code": "upload/unsupported-type",
               "status": 415,
               "details": {
-                "source": "preset",
+                "source": "uploader",
                 "contentType": "text/plain",
                 "allowedContentTypes": [
                   "image/*"
@@ -16274,8 +17641,8 @@
               "base64": "aGVsbG8=",
               "type": "image/png"
             },
-            "uploadPresetId": {
-              "$ref": "presets.uploadPresets.1.id"
+            "uploaderId": {
+              "$ref": "presets.uploaders.1.id"
             }
           },
           "expect": {
@@ -16284,7 +17651,7 @@
               "status": 413,
               "details": {
                 "limitBytes": 4,
-                "source": "preset"
+                "source": "uploader"
               },
               "kind": "payload-too-large"
             }
@@ -16298,13 +17665,13 @@
               "base64": "aGVsbG8=",
               "type": "image/png"
             },
-            "uploadPresetId": {
-              "$ref": "presets.uploadPresets.2.id"
+            "uploaderId": {
+              "$ref": "presets.uploaders.2.id"
             }
           },
           "expect": {
             "error": {
-              "code": "upload-preset/disabled",
+              "code": "uploader/disabled",
               "status": 403,
               "kind": "permission-denied"
             }
@@ -16318,13 +17685,159 @@
               "base64": "aGVsbG8=",
               "type": "image/png"
             },
-            "uploadPresetId": "preset_missing"
+            "uploaderId": "preset_missing"
           },
           "expect": {
             "error": {
-              "code": "upload-preset/not-found",
+              "code": "uploader/not-found",
               "status": 404,
               "kind": "not-found"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an upload through an uploader overwrites an external ID only when the uploader allows it",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Site",
+            "origins": []
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "uploaders.ensure",
+          "args": {
+            "uploaders": [
+              {
+                "key": "fixed",
+                "siteId": {
+                  "$ref": "site.id"
+                },
+                "name": "Fixed"
+              },
+              {
+                "key": "replacing",
+                "siteId": {
+                  "$ref": "site.id"
+                },
+                "name": "Replacing",
+                "allowOverwrite": true
+              }
+            ]
+          },
+          "save": "uploaders",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "uploaders.0.allowOverwrite": false,
+              "uploaders.1.allowOverwrite": true
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "v1.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "externalId": "post-1"
+          },
+          "save": "v1",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "v2.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "externalId": "post-1",
+            "overwrite": true,
+            "uploaderId": {
+              "$ref": "uploaders.uploaders.0.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "uploader/field-not-allowed",
+              "status": 400,
+              "details": {
+                "field": "overwrite"
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieveByExternalId",
+          "args": {
+            "externalId": "post-1"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "v1.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "v2.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "externalId": "post-1",
+            "overwrite": true,
+            "uploaderId": {
+              "$ref": "uploaders.uploaders.1.id"
+            }
+          },
+          "save": "v2",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "externalId": "post-1",
+              "previousAssetId": {
+                "$ref": "v1.id"
+              },
+              "uploaderId": {
+                "$ref": "uploaders.uploaders.1.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "v1.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "externalId": null,
+              "replacedByAssetId": {
+                "$ref": "v2.id"
+              }
             }
           }
         }
@@ -16928,6 +18441,13 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
+            "operation": "assets.findSimilar"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
             "operation": "assets.listTimeline"
           }
         },
@@ -16950,6 +18470,20 @@
           "args": {
             "failure": "transport-error",
             "operation": "assets.delete"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "assets.restore"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "assets.listVersions"
           }
         },
         {
@@ -17068,6 +18602,20 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
+            "operation": "authors.listSignals"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "sites.listAuthors"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
             "operation": "sites.list"
           }
         },
@@ -17167,6 +18715,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "commenters.delete"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "commenters.deleteAvatar"
           }
         },
         {
@@ -17341,21 +18896,35 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "uploadPresets.list"
+            "operation": "uploaders.list"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "uploadPresets.ensure"
+            "operation": "sites.listUploaders"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "uploadPresets.delete"
+            "operation": "uploaders.ensure"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "uploaders.delete"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "sites.listAssets"
           }
         },
         {
@@ -17582,11 +19151,25 @@
       "mock": {},
       "steps": [
         {
-          "operation": "uploadPresets.ensure",
+          "operation": "sites.create",
           "args": {
-            "uploadPresets": [
+            "name": "Site",
+            "origins": []
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "uploaders.ensure",
+          "args": {
+            "uploaders": [
               {
                 "key": "avatars",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "name": "Avatars",
                 "processingOptions": {
                   "retainContent": true,
@@ -17606,16 +19189,19 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "uploadPresets.0.revision": 1
+              "uploaders.0.revision": 1
             }
           }
         },
         {
-          "operation": "uploadPresets.ensure",
+          "operation": "uploaders.ensure",
           "args": {
-            "uploadPresets": [
+            "uploaders": [
               {
                 "key": "avatars",
+                "siteId": {
+                  "$ref": "site.id"
+                },
                 "name": "Avatars",
                 "processingOptions": {
                   "features": {
@@ -17635,7 +19221,7 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "uploadPresets.0.revision": 1
+              "uploaders.0.revision": 1
             }
           }
         }
@@ -20860,6 +22446,17 @@
       "name": "an image with the bytes of a hash-listed image takes its list's action, with source hash-list",
       "mock": {},
       "steps": [
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Site",
+            "origins": []
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
         {
           "operation": "assets.classify",
           "args": {

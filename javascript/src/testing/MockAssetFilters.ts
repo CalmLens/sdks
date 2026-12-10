@@ -25,7 +25,12 @@ export const MOCK_ASSET_FILTER_FIELDS: Readonly<
     nullable: true,
     operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
   },
-  uploadPresetId: {
+  siteId: {
+    kind: "text",
+    nullable: true,
+    operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
+  },
+  uploaderId: {
     kind: "text",
     nullable: true,
     operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],

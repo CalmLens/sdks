@@ -1,4 +1,4 @@
-import { n as idField } from "./Ids-C0jz1Sd1.js";
+import { n as idField } from "./Ids-RyCMfowI.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
 import * as zod from "zod";
 // packages/shared/src/Permissions.ts
@@ -26,8 +26,8 @@ const PERMISSION_ACTIONS = [
 	"metadata:write",
 	"lenses:read",
 	"lenses:write",
-	"upload-presets:read",
-	"upload-presets:write",
+	"uploaders:read",
+	"uploaders:write",
 	"hash-lists:read",
 	"hash-lists:write",
 	"authors:read",
@@ -50,7 +50,7 @@ const PROJECT_ACTIONS = [...[
 	"connectors",
 	"metadata",
 	"lenses",
-	"upload-presets",
+	"uploaders",
 	"hash-lists",
 	"authors",
 	"sites",

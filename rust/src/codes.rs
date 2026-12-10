@@ -52,6 +52,10 @@ error_codes! {
     TransformInvalid = "transform/invalid", 400;
     /// `transform-options/invalid` (HTTP 400): The transform's options are invalid for its type.
     TransformOptionsInvalid = "transform-options/invalid", 400;
+    /// `transform/signature-required` (HTTP 403): The URL's transform options go beyond what the project lets unsigned URLs ask for. Sign the URL on your server with one of the project's API keys, or use a lens.
+    TransformSignatureRequired = "transform/signature-required", 403;
+    /// `transform/signature-invalid` (HTTP 403): The URL's transform signature wasn't made for this URL by an active API key of the project. Use the URL as signed, changing only its viewer claims.
+    TransformSignatureInvalid = "transform/signature-invalid", 403;
     /// `remote-url/too-many-redirects` (HTTP 400): The remote URL redirected too many times.
     RemoteUrlTooManyRedirects = "remote-url/too-many-redirects", 400;
     /// `cursor/invalid` (HTTP 400): The cursor is invalid or belongs to a different query.
@@ -66,7 +70,7 @@ error_codes! {
     ApiKeyNotAccepted = "api-key/not-accepted", 403;
     /// `auth/permission-denied` (HTTP 403): This API key lacks a permission the request needs (details.permission names it, such as assets:download for an asset's folder, and details.role the least role that includes it), or the resource belongs to another project.
     AuthPermissionDenied = "auth/permission-denied", 403;
-    /// `upload/too-large` (HTTP 413): The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan's (`plan`) or the upload preset's (`preset`).
+    /// `upload/too-large` (HTTP 413): The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan's (`plan`) or the uploader's (`uploader`).
     UploadTooLarge = "upload/too-large", 413;
     /// `document/too-many-items` (HTTP 422): The document holds more embedded images or audio and video files than can be moderated: details.limit is `images` or `media` and details.maximum the most allowed. Split it into smaller documents.
     DocumentTooManyItems = "document/too-many-items", 422;
@@ -82,7 +86,7 @@ error_codes! {
     PaymentBillingRequired = "payment/billing-required", 409;
     /// `usage/uploads-paused` (HTTP 402): This upload would pass its organisation's usage limits, so it was refused. See details.reason; an owner can review them in Billing.
     UsageUploadsPaused = "usage/uploads-paused", 402;
-    /// `upload/unsupported-type` (HTTP 415): The file type is not accepted. details.source is `calmlens` when CalmLens cannot store and process it (use a concrete MIME type such as image/png, application/pdf or text/plain) or `preset` when the upload preset doesn't allow it (details.contentType and details.allowedContentTypes say what was sent and what it accepts).
+    /// `upload/unsupported-type` (HTTP 415): The file type is not accepted. details.source is `calmlens` when CalmLens cannot store and process it (use a concrete MIME type such as image/png, application/pdf or text/plain) or `preset` when the uploader doesn't allow it (details.contentType and details.allowedContentTypes say what was sent and what it accepts).
     UploadUnsupportedType = "upload/unsupported-type", 415;
     /// `upload-payload/invalid` (HTTP 400): Upload payload is invalid.
     UploadPayloadInvalid = "upload-payload/invalid", 400;
@@ -140,6 +144,8 @@ error_codes! {
     SupportTicketNotFound = "support-ticket/not-found", 404;
     /// `asset/duplicate-external-id` (HTTP 409): An asset with this externalId already exists in the project.
     AssetDuplicateExternalId = "asset/duplicate-external-id", 409;
+    /// `asset/not-trashed` (HTTP 409): The asset isn't in the trash, so there is nothing to restore.
+    AssetNotTrashed = "asset/not-trashed", 409;
     /// `folder/not-found` (HTTP 404): Folder not found
     FolderNotFound = "folder/not-found", 404;
     /// `folder/duplicate-name` (HTTP 409): A folder with this name already exists in this location.
@@ -208,6 +214,10 @@ error_codes! {
     CommenterRestricted = "commenter/restricted", 403;
     /// `commenter/not-found` (HTTP 404): Commenter not found.
     CommenterNotFound = "commenter/not-found", 404;
+    /// `commenter-avatar/uploads-disabled` (HTTP 403): This site doesn't let commenters upload a picture.
+    CommenterAvatarUploadsDisabled = "commenter-avatar/uploads-disabled", 403;
+    /// `commenter-avatar/changed` (HTTP 409): Your picture changed in the meantime. Reload and try again.
+    CommenterAvatarChanged = "commenter-avatar/changed", 409;
     /// `hash-list/not-found` (HTTP 404): Hash list not found. Check the list ID in the portal.
     HashListNotFound = "hash-list/not-found", 404;
     /// `hash-list-entry/not-found` (HTTP 404): Hash list entry not found.
@@ -226,7 +236,7 @@ error_codes! {
     PolicyRevisionConflict = "policy/revision-conflict", 409;
     /// `policy/projects-changed` (HTTP 409): The projects using this policy changed. Retrieve it again and review the affected projects before saving.
     PolicyProjectsChanged = "policy/projects-changed", 409;
-    /// `policy/in-use` (HTTP 409): Projects or upload presets still use this policy. Choose another policy for each of them before deleting it.
+    /// `policy/in-use` (HTTP 409): Projects or uploaders still use this policy. Choose another policy for each of them before deleting it.
     PolicyInUse = "policy/in-use", 409;
     /// `policy/used-by-another-project` (HTTP 409): Another project uses this policy, so it can only be changed from the portal or that project.
     PolicyUsedByAnotherProject = "policy/used-by-another-project", 409;
@@ -238,32 +248,34 @@ error_codes! {
     PolicyPresetUpdateUnavailable = "policy/preset-update-unavailable", 409;
     /// `policy/automatic-updates-unavailable` (HTTP 409): Automatic updates can only be switched on for a saved copy of one of the organisation's own preset policies, and off for one that has them.
     PolicyAutomaticUpdatesUnavailable = "policy/automatic-updates-unavailable", 409;
-    /// `upload-preset/not-found` (HTTP 404): Upload preset not found. Check the preset ID in the portal.
-    UploadPresetNotFound = "upload-preset/not-found", 404;
-    /// `upload-preset/disabled` (HTTP 403): This upload preset is paused. Turn it on in the portal to accept uploads.
-    UploadPresetDisabled = "upload-preset/disabled", 403;
-    /// `upload-preset/token-required` (HTTP 401): This upload preset only accepts uploads with an upload token. Sign one on your server with uploadTokens.sign and pass it to the client.
-    UploadPresetTokenRequired = "upload-preset/token-required", 401;
+    /// `uploader/not-found` (HTTP 404): Uploader not found. Check the uploader ID in the portal.
+    UploaderNotFound = "uploader/not-found", 404;
+    /// `uploader/disabled` (HTTP 403): This uploader is paused. Turn it on in the portal to accept uploads.
+    UploaderDisabled = "uploader/disabled", 403;
+    /// `uploader/token-required` (HTTP 401): This uploader only accepts uploads with an upload token. Sign one on your server with uploadTokens.sign and pass it to the client.
+    UploaderTokenRequired = "uploader/token-required", 401;
     /// `remote-url/not-allowed` (HTTP 403): This project doesn't accept URLs from this domain. Change the allowed or blocked domains under Project settings.
     RemoteUrlNotAllowed = "remote-url/not-allowed", 403;
     /// `upload/rate-limit-reached` (HTTP 429): This organisation has started too many uploads in the last 10 seconds. Wait for the Retry-After period, or lower the pace of uploads.
     UploadRateLimitReached = "upload/rate-limit-reached", 429;
-    /// `upload-preset/daily-limit-reached` (HTTP 429): You have reached this upload preset's daily upload limit. Try again after midnight UTC.
-    UploadPresetDailyLimitReached = "upload-preset/daily-limit-reached", 429;
-    /// `upload-preset/origin-not-allowed` (HTTP 403): This site isn't allowed to upload through this upload preset.
-    UploadPresetOriginNotAllowed = "upload-preset/origin-not-allowed", 403;
-    /// `upload-preset/field-not-allowed` (HTTP 400): This field is set by the upload preset or the upload token and can't be changed by the upload.
-    UploadPresetFieldNotAllowed = "upload-preset/field-not-allowed", 400;
-    /// `upload-preset/revision-conflict` (HTTP 409): The upload preset changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.
-    UploadPresetRevisionConflict = "upload-preset/revision-conflict", 409;
-    /// `upload-preset/key-taken` (HTTP 409): Another upload preset in this project has this key. Choose a different key.
-    UploadPresetKeyTaken = "upload-preset/key-taken", 409;
-    /// `upload-preset/daily-limit-required` (HTTP 400): A preset that anyone can upload to needs a daily upload limit.
-    UploadPresetDailyLimitRequired = "upload-preset/daily-limit-required", 400;
-    /// `upload-preset/invalid-folder` (HTTP 400): The folder isn't in this project. Choose a folder from this project and try again.
-    UploadPresetInvalidFolder = "upload-preset/invalid-folder", 400;
-    /// `upload-preset/invalid-policy` (HTTP 400): The policy isn't one of this organisation's. Choose one of its policies and try again.
-    UploadPresetInvalidPolicy = "upload-preset/invalid-policy", 400;
+    /// `uploader/daily-limit-reached` (HTTP 429): You have reached this uploader's daily upload limit. Try again after midnight UTC.
+    UploaderDailyLimitReached = "uploader/daily-limit-reached", 429;
+    /// `uploader/origin-not-allowed` (HTTP 403): This site isn't allowed to upload through this uploader.
+    UploaderOriginNotAllowed = "uploader/origin-not-allowed", 403;
+    /// `uploader/field-not-allowed` (HTTP 400): This field is set by the uploader or the upload token and can't be changed by the upload.
+    UploaderFieldNotAllowed = "uploader/field-not-allowed", 400;
+    /// `uploader/revision-conflict` (HTTP 409): The uploader changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.
+    UploaderRevisionConflict = "uploader/revision-conflict", 409;
+    /// `uploader/key-taken` (HTTP 409): Another uploader in this project has this key. Choose a different key.
+    UploaderKeyTaken = "uploader/key-taken", 409;
+    /// `uploader/daily-limit-required` (HTTP 400): An uploader that anyone can upload to needs a daily upload limit.
+    UploaderDailyLimitRequired = "uploader/daily-limit-required", 400;
+    /// `uploader/invalid-folder` (HTTP 400): The folder isn't in this project. Choose a folder from this project and try again.
+    UploaderInvalidFolder = "uploader/invalid-folder", 400;
+    /// `uploader/invalid-site` (HTTP 400): The site isn't in this project. Choose one of the project's sites and try again.
+    UploaderInvalidSite = "uploader/invalid-site", 400;
+    /// `uploader/invalid-policy` (HTTP 400): The policy isn't one of this organisation's. Choose one of its policies and try again.
+    UploaderInvalidPolicy = "uploader/invalid-policy", 400;
     /// `project-settings/revision-conflict` (HTTP 409): The project's settings or metadata fields changed since you read them. Retrieve them again and retry with the current revision.
     ProjectSettingsRevisionConflict = "project-settings/revision-conflict", 409;
     /// `search/estimate-changed` (HTTP 409): Turning on AI media search needs a searchIndexingBudgetUnits of at least the current indexing estimate, which details.indexingUnits gives.

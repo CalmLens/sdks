@@ -1,4 +1,4 @@
-import { c as createMetaType } from "./Ids-C0jz1Sd1.js";
+import { t as createMetaType } from "./esm-EXxDXn3p.js";
 // packages/shared/src/DocMetaTypes.ts
 const docPropertyInfo = createMetaType({ id: "docPropertyInfo" });
 export { docPropertyInfo as t };

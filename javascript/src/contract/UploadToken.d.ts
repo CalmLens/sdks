@@ -1,10 +1,10 @@
 export declare const UPLOAD_TOKEN_DEFAULT_TTL_SECONDS = 600;
 export declare const UPLOAD_TOKEN_MAX_TTL_SECONDS = 3600;
-/** What a token grants: one upload through one preset, until it expires. */
+/** What a token grants: one upload through one uploader, until it expires. */
 interface UploadTokenClaims {
   /** Format version. */
   v: 1;
-  /** Upload preset ID. */
+  /** Uploader ID. */
   u: string;
   /** Prefix of the API key that signed the token, to find its hash. */
   k: string;
@@ -14,6 +14,11 @@ interface UploadTokenClaims {
   n: string;
   /** External ID the uploaded asset gets, when the server chose one. */
   x?: string;
+  /**
+   * Author ID the uploaded asset gets. Only CalmLens signs it, in the tokens it gives commenters
+   * for their picture (`k` is then `COMMENTER_UPLOAD_TOKEN_SIGNER`).
+   */
+  a?: string;
 }
 /**
  * The part of an API key a token names so the backend can find the key's hash. The same rule as

@@ -12,6 +12,7 @@ public final class TransformSchema {
           "format": {
             "type": "string",
             "enum": [
+              "auto",
               "jpg",
               "png",
               "webp",
@@ -70,6 +71,7 @@ public final class TransformSchema {
               {
                 "type": "string",
                 "enum": [
+                  "auto",
                   "low",
                   "medium",
                   "high"

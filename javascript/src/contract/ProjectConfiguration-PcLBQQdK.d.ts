@@ -1,10 +1,11 @@
 import "./Classification-D_gFVKXB.js";
 import "./SharedConstants-nmG_MDER.js";
-import "./UploadPreset-CB9hTjdr.js";
+import "./Uploader-ps83K14j.js";
 import * as zod from "zod";
-declare const PUBLIC_UPLOAD_PRESET_SCHEMA: zod.ZodObject<{
+declare const PUBLIC_UPLOADER_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
   projectId: zod.ZodString;
+  siteId: zod.ZodString;
   createdByUserId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   key: zod.ZodString;
   revision: zod.ZodNumber;
@@ -45,21 +46,25 @@ declare const PUBLIC_UPLOAD_PRESET_SCHEMA: zod.ZodObject<{
       streaming: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
       }, zod.core.$strict>>>;
+      autoTagging: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
+        enabled: zod.ZodBoolean;
+      }, zod.core.$strict>>>;
     }, zod.core.$strict>>>;
   }, zod.core.$strict>>>;
   revealDecision: zod.ZodBoolean;
+  allowOverwrite: zod.ZodBoolean;
   dailyUploadLimit: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
-  allowedOrigins: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString>>>;
   createdAt: zod.ZodNumber;
   updatedAt: zod.ZodOptional<zod.ZodNumber>;
 }, zod.core.$strip>;
 /**
- * One preset in an ensure-upload-presets request: its whole definition, addressed by key. Fields
- * left out take their defaults, so a preset matches what was sent.
+ * One uploader in an ensure-uploaders request: its whole definition, addressed by key. Fields
+ * left out take their defaults, so an uploader matches what was sent.
  */
-declare const ENSURE_UPLOAD_PRESET_SCHEMA: zod.ZodObject<{
+declare const ENSURE_UPLOADER_SCHEMA: zod.ZodObject<{
   key: zod.ZodString;
   revision: zod.ZodOptional<zod.ZodNumber>;
+  siteId: zod.ZodString;
   name: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
   access: zod.ZodDefault<zod.ZodEnum<{
     anyone: "anyone";
@@ -97,13 +102,16 @@ declare const ENSURE_UPLOAD_PRESET_SCHEMA: zod.ZodObject<{
       streaming: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
       }, zod.core.$strict>>>;
+      autoTagging: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
+        enabled: zod.ZodBoolean;
+      }, zod.core.$strict>>>;
     }, zod.core.$strict>>>;
   }, zod.core.$strict>>>;
   revealDecision: zod.ZodDefault<zod.ZodBoolean>;
+  allowOverwrite: zod.ZodDefault<zod.ZodBoolean>;
   dailyUploadLimit: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
-  allowedOrigins: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString>>>;
 }, zod.core.$strict>;
-type EnsureUploadPresetInput = zod.input<typeof ENSURE_UPLOAD_PRESET_SCHEMA>;
+type EnsureUploaderInput = zod.input<typeof ENSURE_UPLOADER_SCHEMA>;
 /**
  * The settings the project settings endpoints read and replace. Its policy and metadata fields have
  * their own endpoints, so they aren't listed here.
@@ -111,8 +119,10 @@ type EnsureUploadPresetInput = zod.input<typeof ENSURE_UPLOAD_PRESET_SCHEMA>;
 declare const PUBLIC_PROJECT_SETTINGS_SCHEMA: zod.ZodObject<{
   retainContent: zod.ZodDefault<zod.ZodBoolean>;
   blockUnmoderatedAssets: zod.ZodDefault<zod.ZodBoolean>;
+  trashRetentionDays: zod.ZodDefault<zod.ZodNumber>;
   storeSensitiveMetadata: zod.ZodDefault<zod.ZodBoolean>;
   streamingEnabled: zod.ZodDefault<zod.ZodBoolean>;
+  autoTaggingEnabled: zod.ZodDefault<zod.ZodBoolean>;
   aiMediaSearchEnabled: zod.ZodDefault<zod.ZodBoolean>;
   remoteUrlRule: zod.ZodDefault<zod.ZodNullable<zod.ZodObject<{
     mode: zod.ZodEnum<{
@@ -135,8 +145,10 @@ declare const PROJECT_SETTINGS_RESOURCE_SCHEMA: zod.ZodObject<{
   settings: zod.ZodObject<{
     retainContent: zod.ZodDefault<zod.ZodBoolean>;
     blockUnmoderatedAssets: zod.ZodDefault<zod.ZodBoolean>;
+    trashRetentionDays: zod.ZodDefault<zod.ZodNumber>;
     storeSensitiveMetadata: zod.ZodDefault<zod.ZodBoolean>;
     streamingEnabled: zod.ZodDefault<zod.ZodBoolean>;
+    autoTaggingEnabled: zod.ZodDefault<zod.ZodBoolean>;
     aiMediaSearchEnabled: zod.ZodDefault<zod.ZodBoolean>;
     remoteUrlRule: zod.ZodDefault<zod.ZodNullable<zod.ZodObject<{
       mode: zod.ZodEnum<{
@@ -159,8 +171,10 @@ declare const PUT_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
   settings: zod.ZodObject<{
     retainContent: zod.ZodDefault<zod.ZodBoolean>;
     blockUnmoderatedAssets: zod.ZodDefault<zod.ZodBoolean>;
+    trashRetentionDays: zod.ZodDefault<zod.ZodNumber>;
     storeSensitiveMetadata: zod.ZodDefault<zod.ZodBoolean>;
     streamingEnabled: zod.ZodDefault<zod.ZodBoolean>;
+    autoTaggingEnabled: zod.ZodDefault<zod.ZodBoolean>;
     aiMediaSearchEnabled: zod.ZodDefault<zod.ZodBoolean>;
     remoteUrlRule: zod.ZodDefault<zod.ZodNullable<zod.ZodObject<{
       mode: zod.ZodEnum<{
@@ -185,8 +199,10 @@ declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
   settings: zod.ZodType<{
     retainContent?: boolean | null | undefined;
     blockUnmoderatedAssets?: boolean | null | undefined;
+    trashRetentionDays?: number | null | undefined;
     storeSensitiveMetadata?: boolean | null | undefined;
     streamingEnabled?: boolean | null | undefined;
+    autoTaggingEnabled?: boolean | null | undefined;
     aiMediaSearchEnabled?: boolean | null | undefined;
     remoteUrlRule?: {
       mode?: "allow" | "deny" | null | undefined;
@@ -201,8 +217,10 @@ declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
   }, unknown, zod.core.$ZodTypeInternals<{
     retainContent?: boolean | null | undefined;
     blockUnmoderatedAssets?: boolean | null | undefined;
+    trashRetentionDays?: number | null | undefined;
     storeSensitiveMetadata?: boolean | null | undefined;
     streamingEnabled?: boolean | null | undefined;
+    autoTaggingEnabled?: boolean | null | undefined;
     aiMediaSearchEnabled?: boolean | null | undefined;
     remoteUrlRule?: {
       mode?: "allow" | "deny" | null | undefined;
@@ -270,4 +288,4 @@ declare const ENSURE_METADATA_FIELDS_BODY_SCHEMA: zod.ZodObject<{
   }, zod.core.$strip>>;
 }, zod.core.$strict>;
 type EnsureMetadataFieldsBody = zod.input<typeof ENSURE_METADATA_FIELDS_BODY_SCHEMA>;
-export { PatchProjectSettingsBody as a, PutProjectSettingsBody as c, PUBLIC_UPLOAD_PRESET_SCHEMA as i, EnsureUploadPresetInput as n, ProjectSettingsResource as o, MetadataFieldsResource as r, PublicProjectSettings as s, EnsureMetadataFieldsBody as t };
+export { PatchProjectSettingsBody as a, PutProjectSettingsBody as c, PUBLIC_UPLOADER_SCHEMA as i, EnsureUploaderInput as n, ProjectSettingsResource as o, MetadataFieldsResource as r, PublicProjectSettings as s, EnsureMetadataFieldsBody as t };

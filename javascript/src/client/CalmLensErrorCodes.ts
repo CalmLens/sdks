@@ -28,6 +28,8 @@ export const API_ERROR_CODES = {
   SEARCH_UNAVAILABLE: "search/unavailable",
   TRANSFORM_INVALID: "transform/invalid",
   TRANSFORM_OPTIONS_INVALID: "transform-options/invalid",
+  TRANSFORM_SIGNATURE_REQUIRED: "transform/signature-required",
+  TRANSFORM_SIGNATURE_INVALID: "transform/signature-invalid",
   REMOTE_URL_TOO_MANY_REDIRECTS: "remote-url/too-many-redirects",
   CURSOR_INVALID: "cursor/invalid",
   API_KEY_MISSING: "api-key/missing",
@@ -72,6 +74,7 @@ export const API_ERROR_CODES = {
   ASSET_NOT_REVIEWABLE: "asset/not-reviewable",
   SUPPORT_TICKET_NOT_FOUND: "support-ticket/not-found",
   ASSET_DUPLICATE_EXTERNAL_ID: "asset/duplicate-external-id",
+  ASSET_NOT_TRASHED: "asset/not-trashed",
   FOLDER_NOT_FOUND: "folder/not-found",
   FOLDER_DUPLICATE_NAME: "folder/duplicate-name",
   FOLDER_NOT_EMPTY: "folder/not-empty",
@@ -83,6 +86,7 @@ export const API_ERROR_CODES = {
   AUTHOR_CHANGED: "author/changed",
   AUTHOR_STATUS_UNTIL_INVALID: "author/status-until-invalid",
   SITE_NOT_FOUND: "site/not-found",
+  HUMAN_CHECK_REQUIRED: "human-check/required",
   SITE_CHANGED: "site/changed",
   CUSTOM_DOMAIN_NOT_FOUND: "custom-domain/not-found",
   CUSTOM_DOMAIN_HOSTNAME_TAKEN: "custom-domain/hostname-taken",
@@ -105,6 +109,8 @@ export const API_ERROR_CODES = {
   COMMENTER_EMAIL_CODE_INVALID: "commenter/email-code-invalid",
   COMMENTER_RESTRICTED: "commenter/restricted",
   COMMENTER_NOT_FOUND: "commenter/not-found",
+  COMMENTER_AVATAR_UPLOADS_DISABLED: "commenter-avatar/uploads-disabled",
+  COMMENTER_AVATAR_CHANGED: "commenter-avatar/changed",
   HASH_LIST_NOT_FOUND: "hash-list/not-found",
   HASH_LIST_ENTRY_NOT_FOUND: "hash-list-entry/not-found",
   HASH_LIST_LIMIT_REACHED: "hash-list/limit-reached",
@@ -120,19 +126,20 @@ export const API_ERROR_CODES = {
   POLICY_PRESET_VERSION_CONFLICT: "policy/preset-version-conflict",
   POLICY_PRESET_UPDATE_UNAVAILABLE: "policy/preset-update-unavailable",
   POLICY_AUTOMATIC_UPDATES_UNAVAILABLE: "policy/automatic-updates-unavailable",
-  UPLOAD_PRESET_NOT_FOUND: "upload-preset/not-found",
-  UPLOAD_PRESET_DISABLED: "upload-preset/disabled",
-  UPLOAD_PRESET_TOKEN_REQUIRED: "upload-preset/token-required",
+  UPLOADER_NOT_FOUND: "uploader/not-found",
+  UPLOADER_DISABLED: "uploader/disabled",
+  UPLOADER_TOKEN_REQUIRED: "uploader/token-required",
   REMOTE_URL_NOT_ALLOWED: "remote-url/not-allowed",
   UPLOAD_RATE_LIMIT_REACHED: "upload/rate-limit-reached",
-  UPLOAD_PRESET_DAILY_LIMIT_REACHED: "upload-preset/daily-limit-reached",
-  UPLOAD_PRESET_ORIGIN_NOT_ALLOWED: "upload-preset/origin-not-allowed",
-  UPLOAD_PRESET_FIELD_NOT_ALLOWED: "upload-preset/field-not-allowed",
-  UPLOAD_PRESET_REVISION_CONFLICT: "upload-preset/revision-conflict",
-  UPLOAD_PRESET_KEY_TAKEN: "upload-preset/key-taken",
-  UPLOAD_PRESET_DAILY_LIMIT_REQUIRED: "upload-preset/daily-limit-required",
-  UPLOAD_PRESET_INVALID_FOLDER: "upload-preset/invalid-folder",
-  UPLOAD_PRESET_INVALID_POLICY: "upload-preset/invalid-policy",
+  UPLOADER_DAILY_LIMIT_REACHED: "uploader/daily-limit-reached",
+  UPLOADER_ORIGIN_NOT_ALLOWED: "uploader/origin-not-allowed",
+  UPLOADER_FIELD_NOT_ALLOWED: "uploader/field-not-allowed",
+  UPLOADER_REVISION_CONFLICT: "uploader/revision-conflict",
+  UPLOADER_KEY_TAKEN: "uploader/key-taken",
+  UPLOADER_DAILY_LIMIT_REQUIRED: "uploader/daily-limit-required",
+  UPLOADER_INVALID_FOLDER: "uploader/invalid-folder",
+  UPLOADER_INVALID_SITE: "uploader/invalid-site",
+  UPLOADER_INVALID_POLICY: "uploader/invalid-policy",
   PROJECT_SETTINGS_REVISION_CONFLICT: "project-settings/revision-conflict",
   SEARCH_ESTIMATE_CHANGED: "search/estimate-changed",
   METADATA_FIELD_NOT_FOUND: "metadata-field/not-found",
@@ -265,6 +272,14 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 400,
     message: "The transform's options are invalid for its type.",
   },
+  "transform/signature-required": {
+    status: 403,
+    message: "The URL's transform options go beyond what the project lets unsigned URLs ask for. Sign the URL on your server with one of the project's API keys, or use a lens.",
+  },
+  "transform/signature-invalid": {
+    status: 403,
+    message: "The URL's transform signature wasn't made for this URL by an active API key of the project. Use the URL as signed, changing only its viewer claims.",
+  },
   "remote-url/too-many-redirects": {
     status: 400,
     message: "The remote URL redirected too many times.",
@@ -295,7 +310,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "upload/too-large": {
     status: 413,
-    message: "The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan's (`plan`) or the upload preset's (`preset`).",
+    message: "The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan's (`plan`) or the uploader's (`uploader`).",
   },
   "document/too-many-items": {
     status: 422,
@@ -327,7 +342,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "upload/unsupported-type": {
     status: 415,
-    message: "The file type is not accepted. details.source is `calmlens` when CalmLens cannot store and process it (use a concrete MIME type such as image/png, application/pdf or text/plain) or `preset` when the upload preset doesn't allow it (details.contentType and details.allowedContentTypes say what was sent and what it accepts).",
+    message: "The file type is not accepted. details.source is `calmlens` when CalmLens cannot store and process it (use a concrete MIME type such as image/png, application/pdf or text/plain) or `preset` when the uploader doesn't allow it (details.contentType and details.allowedContentTypes say what was sent and what it accepts).",
   },
   "upload-payload/invalid": {
     status: 400,
@@ -441,6 +456,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 409,
     message: "An asset with this externalId already exists in the project.",
   },
+  "asset/not-trashed": {
+    status: 409,
+    message: "The asset isn't in the trash, so there is nothing to restore.",
+  },
   "folder/not-found": {
     status: 404,
     message: "Folder not found",
@@ -484,6 +503,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "site/not-found": {
     status: 404,
     message: "Site not found. Check the site ID in the portal.",
+  },
+  "human-check/required": {
+    status: 403,
+    message: "This site checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.",
   },
   "site/changed": {
     status: 409,
@@ -573,6 +596,14 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 404,
     message: "Commenter not found.",
   },
+  "commenter-avatar/uploads-disabled": {
+    status: 403,
+    message: "This site doesn't let commenters upload a picture.",
+  },
+  "commenter-avatar/changed": {
+    status: 409,
+    message: "Your picture changed in the meantime. Reload and try again.",
+  },
   "hash-list/not-found": {
     status: 404,
     message: "Hash list not found. Check the list ID in the portal.",
@@ -611,7 +642,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "policy/in-use": {
     status: 409,
-    message: "Projects or upload presets still use this policy. Choose another policy for each of them before deleting it.",
+    message: "Projects or uploaders still use this policy. Choose another policy for each of them before deleting it.",
   },
   "policy/used-by-another-project": {
     status: 409,
@@ -633,17 +664,17 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 409,
     message: "Automatic updates can only be switched on for a saved copy of one of the organisation's own preset policies, and off for one that has them.",
   },
-  "upload-preset/not-found": {
+  "uploader/not-found": {
     status: 404,
-    message: "Upload preset not found. Check the preset ID in the portal.",
+    message: "Uploader not found. Check the uploader ID in the portal.",
   },
-  "upload-preset/disabled": {
+  "uploader/disabled": {
     status: 403,
-    message: "This upload preset is paused. Turn it on in the portal to accept uploads.",
+    message: "This uploader is paused. Turn it on in the portal to accept uploads.",
   },
-  "upload-preset/token-required": {
+  "uploader/token-required": {
     status: 401,
-    message: "This upload preset only accepts uploads with an upload token. Sign one on your server with uploadTokens.sign and pass it to the client.",
+    message: "This uploader only accepts uploads with an upload token. Sign one on your server with uploadTokens.sign and pass it to the client.",
   },
   "remote-url/not-allowed": {
     status: 403,
@@ -653,35 +684,39 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 429,
     message: "This organisation has started too many uploads in the last 10 seconds. Wait for the Retry-After period, or lower the pace of uploads.",
   },
-  "upload-preset/daily-limit-reached": {
+  "uploader/daily-limit-reached": {
     status: 429,
-    message: "You have reached this upload preset's daily upload limit. Try again after midnight UTC.",
+    message: "You have reached this uploader's daily upload limit. Try again after midnight UTC.",
   },
-  "upload-preset/origin-not-allowed": {
+  "uploader/origin-not-allowed": {
     status: 403,
-    message: "This site isn't allowed to upload through this upload preset.",
+    message: "This site isn't allowed to upload through this uploader.",
   },
-  "upload-preset/field-not-allowed": {
+  "uploader/field-not-allowed": {
     status: 400,
-    message: "This field is set by the upload preset or the upload token and can't be changed by the upload.",
+    message: "This field is set by the uploader or the upload token and can't be changed by the upload.",
   },
-  "upload-preset/revision-conflict": {
+  "uploader/revision-conflict": {
     status: 409,
-    message: "The upload preset changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.",
+    message: "The uploader changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.",
   },
-  "upload-preset/key-taken": {
+  "uploader/key-taken": {
     status: 409,
-    message: "Another upload preset in this project has this key. Choose a different key.",
+    message: "Another uploader in this project has this key. Choose a different key.",
   },
-  "upload-preset/daily-limit-required": {
+  "uploader/daily-limit-required": {
     status: 400,
-    message: "A preset that anyone can upload to needs a daily upload limit.",
+    message: "An uploader that anyone can upload to needs a daily upload limit.",
   },
-  "upload-preset/invalid-folder": {
+  "uploader/invalid-folder": {
     status: 400,
     message: "The folder isn't in this project. Choose a folder from this project and try again.",
   },
-  "upload-preset/invalid-policy": {
+  "uploader/invalid-site": {
+    status: 400,
+    message: "The site isn't in this project. Choose one of the project's sites and try again.",
+  },
+  "uploader/invalid-policy": {
     status: 400,
     message: "The policy isn't one of this organisation's. Choose one of its policies and try again.",
   },

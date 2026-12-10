@@ -1,4 +1,19 @@
 import * as zod from "zod";
+declare const AUTHOR_SIGNAL_SCHEMA: zod.ZodObject<{
+  kind: zod.ZodEnum<{
+    repetition: "repetition";
+    velocity: "velocity";
+  }>;
+  assetId: zod.ZodString;
+  reason: zod.ZodString;
+  outcome: zod.ZodEnum<{
+    none: "none";
+    strike: "strike";
+    watch: "watch";
+  }>;
+  createdAt: zod.ZodNumber;
+}, zod.core.$strip>;
+type AuthorSignal = zod.infer<typeof AUTHOR_SIGNAL_SCHEMA>;
 declare const AUTHOR_SCHEMA: zod.ZodObject<{
   authorId: zod.ZodString;
   status: zod.ZodEnum<{
@@ -24,6 +39,12 @@ declare const AUTHOR_SCHEMA: zod.ZodObject<{
   firstSeenAt: zod.ZodNumber;
   lastSeenAt: zod.ZodNumber;
   revision: zod.ZodNumber;
+  site: zod.ZodOptional<zod.ZodObject<{
+    siteId: zod.ZodString;
+    strikes: zod.ZodNumber;
+    firstSeenAt: zod.ZodNumber;
+    lastSeenAt: zod.ZodNumber;
+  }, zod.core.$strip>>;
 }, zod.core.$strip>;
 type Author = zod.infer<typeof AUTHOR_SCHEMA>;
 declare const AUTHOR_UPDATE_BODY_SCHEMA: zod.ZodObject<{
@@ -38,4 +59,4 @@ declare const AUTHOR_UPDATE_BODY_SCHEMA: zod.ZodObject<{
   revision: zod.ZodOptional<zod.ZodNumber>;
 }, zod.core.$strict>;
 type AuthorUpdateBody = zod.infer<typeof AUTHOR_UPDATE_BODY_SCHEMA>;
-export { AuthorUpdateBody as n, Author as t };
+export { AuthorSignal as n, AuthorUpdateBody as r, Author as t };

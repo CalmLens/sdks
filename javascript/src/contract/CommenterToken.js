@@ -1,5 +1,5 @@
 import { n as sha256Hex, t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
-import { a as uploadTokenKeyPrefix } from "./UploadToken-BWiv-wM-.js";
+import { a as uploadTokenKeyPrefix } from "./UploadToken-D6io77gl.js";
 // packages/shared/src/CommenterToken.ts
 const COMMENTER_TOKEN_PREFIX = "clct_";
 const COMMENTER_TOKEN_DEFAULT_TTL_SECONDS = 600;

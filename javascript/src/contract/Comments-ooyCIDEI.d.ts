@@ -1,4 +1,4 @@
-import "./Asset-BD0EOTjE.js";
+import "./Asset-D01fE4Od.js";
 import * as zod from "zod";
 /**
  * CalmLens Comments: hosted comment threads for a site's pages. Every comment (and each edit) is an
@@ -39,19 +39,8 @@ declare const COMMENT_SETTINGS_SCHEMA: zod.ZodObject<{
   }>;
   reactions: zod.ZodBoolean;
   replyEmails: zod.ZodBoolean;
+  avatarUploads: zod.ZodBoolean;
   closeAfterDays: zod.ZodNullable<zod.ZodNumber>;
-  theme: zod.ZodObject<{
-    colorScheme: zod.ZodEnum<{
-      auto: "auto";
-      dark: "dark";
-      light: "light";
-    }>;
-    primary: zod.ZodNullable<zod.ZodString>;
-    background: zod.ZodNullable<zod.ZodString>;
-    surface: zod.ZodNullable<zod.ZodString>;
-    radius: zod.ZodNullable<zod.ZodNumber>;
-    fontFamily: zod.ZodNullable<zod.ZodString>;
-  }, zod.core.$strict>;
 }, zod.core.$strict>;
 type CommentSettings = zod.infer<typeof COMMENT_SETTINGS_SCHEMA>;
 declare const DEFAULT_COMMENT_SETTINGS: CommentSettings;
@@ -97,12 +86,26 @@ declare const COMMENT_THREAD_SCHEMA: zod.ZodObject<{
   revision: zod.ZodNumber;
 }, zod.core.$strip>;
 type CommentThread = zod.infer<typeof COMMENT_THREAD_SCHEMA>;
+/** The largest picture a commenter may upload, in bytes. */
+declare const COMMENTER_AVATAR_MAX_BYTES: number;
 declare const COMMENTER_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
   siteId: zod.ZodString;
   externalId: zod.ZodNullable<zod.ZodString>;
   name: zod.ZodString;
-  avatarUrl: zod.ZodNullable<zod.ZodString>;
+  avatar: zod.ZodNullable<zod.ZodObject<{
+    assetId: zod.ZodString;
+    source: zod.ZodEnum<{
+      sso: "sso";
+      upload: "upload";
+    }>;
+    status: zod.ZodEnum<{
+      allowed: "allowed";
+      blocked: "blocked";
+      pending: "pending";
+    }>;
+    url: zod.ZodNullable<zod.ZodString>;
+  }, zod.core.$strip>>;
   email: zod.ZodNullable<zod.ZodString>;
   replyEmails: zod.ZodBoolean;
   publishedComments: zod.ZodNumber;
@@ -183,6 +186,7 @@ declare const WIDGET_THREAD_SCHEMA: zod.ZodObject<{
       email: zod.ZodBoolean;
     }, zod.core.$strict>;
     reactions: zod.ZodBoolean;
+    avatarUploaderId: zod.ZodNullable<zod.ZodString>;
     sort: zod.ZodEnum<{
       newest: "newest";
       oldest: "oldest";
@@ -221,7 +225,19 @@ declare const COMMENTER_SESSION_SCHEMA: zod.ZodObject<{
     siteId: zod.ZodString;
     externalId: zod.ZodNullable<zod.ZodString>;
     name: zod.ZodString;
-    avatarUrl: zod.ZodNullable<zod.ZodString>;
+    avatar: zod.ZodNullable<zod.ZodObject<{
+      assetId: zod.ZodString;
+      source: zod.ZodEnum<{
+        sso: "sso";
+        upload: "upload";
+      }>;
+      status: zod.ZodEnum<{
+        allowed: "allowed";
+        blocked: "blocked";
+        pending: "pending";
+      }>;
+      url: zod.ZodNullable<zod.ZodString>;
+    }, zod.core.$strip>>;
     email: zod.ZodNullable<zod.ZodString>;
     replyEmails: zod.ZodBoolean;
     publishedComments: zod.ZodNumber;
@@ -268,7 +284,6 @@ declare const COMMENT_IMPORT_LINE_SCHEMA: zod.ZodObject<{
     id: zod.ZodString;
     name: zod.ZodString;
     email: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    avatarUrl: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   }, zod.core.$strict>;
   body: zod.ZodString;
   createdAt: zod.ZodNumber;
@@ -292,7 +307,6 @@ declare const COMMENT_IMPORT_BODY_SCHEMA: zod.ZodObject<{
       id: zod.ZodString;
       name: zod.ZodString;
       email: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-      avatarUrl: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     }, zod.core.$strict>;
     body: zod.ZodString;
     createdAt: zod.ZodNumber;
@@ -320,7 +334,19 @@ declare const COMMENTER_EXPORT_SCHEMA: zod.ZodObject<{
     siteId: zod.ZodString;
     externalId: zod.ZodNullable<zod.ZodString>;
     name: zod.ZodString;
-    avatarUrl: zod.ZodNullable<zod.ZodString>;
+    avatar: zod.ZodNullable<zod.ZodObject<{
+      assetId: zod.ZodString;
+      source: zod.ZodEnum<{
+        sso: "sso";
+        upload: "upload";
+      }>;
+      status: zod.ZodEnum<{
+        allowed: "allowed";
+        blocked: "blocked";
+        pending: "pending";
+      }>;
+      url: zod.ZodNullable<zod.ZodString>;
+    }, zod.core.$strip>>;
     email: zod.ZodNullable<zod.ZodString>;
     replyEmails: zod.ZodBoolean;
     publishedComments: zod.ZodNumber;
@@ -349,4 +375,4 @@ declare const COMMENTER_EXPORT_SCHEMA: zod.ZodObject<{
   }, zod.core.$strip>>;
 }, zod.core.$strip>;
 type CommenterExport = zod.infer<typeof COMMENTER_EXPORT_SCHEMA>;
-export { PatchCommentThreadBody as C, PatchCommentBody as S, WidgetCommentPage as T, CommentThreadStatus as _, COMMENT_REPORT_REASON_MAX_LENGTH as a, CommenterSession as b, COMMENT_THREAD_KEY_MAX_LENGTH as c, CommentImportLine as d, CommentImportResult as f, CommentThread as g, CommentStatus as h, COMMENT_MAX_DEPTH as i, Comment as l, CommentSort as m, COMMENT_BODY_MAX_LENGTH as n, COMMENT_SORTS as o, CommentSettings as p, COMMENT_IMPORT_MAX_LINES as r, COMMENT_STATUSES as s, COMMENTER_NAME_MAX_LENGTH as t, CommentImportBody as u, Commenter as v, WidgetComment as w, DEFAULT_COMMENT_SETTINGS as x, CommenterExport as y };
+export { PatchCommentBody as C, WidgetCommentPage as E, DEFAULT_COMMENT_SETTINGS as S, WidgetComment as T, CommentThread as _, COMMENT_MAX_DEPTH as a, CommenterExport as b, COMMENT_STATUSES as c, CommentImportBody as d, CommentImportLine as f, CommentStatus as g, CommentSort as h, COMMENT_IMPORT_MAX_LINES as i, COMMENT_THREAD_KEY_MAX_LENGTH as l, CommentSettings as m, COMMENTER_NAME_MAX_LENGTH as n, COMMENT_REPORT_REASON_MAX_LENGTH as o, CommentImportResult as p, COMMENT_BODY_MAX_LENGTH as r, COMMENT_SORTS as s, COMMENTER_AVATAR_MAX_BYTES as t, Comment as u, CommentThreadStatus as v, PatchCommentThreadBody as w, CommenterSession as x, Commenter as y };

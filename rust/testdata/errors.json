@@ -858,6 +858,72 @@
     }
   },
   {
+    "code": "transform/signature-required",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-transform-signature-required"
+      },
+      "body": {
+        "code": "transform/signature-required",
+        "message": "The URL's transform options go beyond what the project lets unsigned URLs ask for. Sign the URL on your server with one of the project's API keys, or use a lens.",
+        "requestId": "req-transform-signature-required",
+        "details": {
+          "reason": "transform_signature_required"
+        }
+      }
+    },
+    "expected": {
+      "code": "transform/signature-required",
+      "status": 403,
+      "requestId": "req-transform-signature-required",
+      "retryAfter": null,
+      "details": {
+        "reason": "transform_signature_required"
+      }
+    }
+  },
+  {
+    "code": "transform/signature-invalid",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-transform-signature-invalid"
+      },
+      "body": {
+        "code": "transform/signature-invalid",
+        "message": "The URL's transform signature wasn't made for this URL by an active API key of the project. Use the URL as signed, changing only its viewer claims.",
+        "requestId": "req-transform-signature-invalid",
+        "details": {
+          "reason": "transform_signature_invalid"
+        }
+      }
+    },
+    "expected": {
+      "code": "transform/signature-invalid",
+      "status": 403,
+      "requestId": "req-transform-signature-invalid",
+      "retryAfter": null,
+      "details": {
+        "reason": "transform_signature_invalid"
+      }
+    }
+  },
+  {
     "code": "remote-url/too-many-redirects",
     "status": 400,
     "kind": "bad-request",
@@ -1104,7 +1170,7 @@
       },
       "body": {
         "code": "upload/too-large",
-        "message": "The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan's (`plan`) or the upload preset's (`preset`).",
+        "message": "The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan's (`plan`) or the uploader's (`uploader`).",
         "requestId": "req-upload-too-large",
         "details": {
           "reason": "upload_too_large"
@@ -1368,7 +1434,7 @@
       },
       "body": {
         "code": "upload/unsupported-type",
-        "message": "The file type is not accepted. details.source is `calmlens` when CalmLens cannot store and process it (use a concrete MIME type such as image/png, application/pdf or text/plain) or `preset` when the upload preset doesn't allow it (details.contentType and details.allowedContentTypes say what was sent and what it accepts).",
+        "message": "The file type is not accepted. details.source is `calmlens` when CalmLens cannot store and process it (use a concrete MIME type such as image/png, application/pdf or text/plain) or `preset` when the uploader doesn't allow it (details.contentType and details.allowedContentTypes say what was sent and what it accepts).",
         "requestId": "req-upload-unsupported-type",
         "details": {
           "reason": "upload_unsupported_type"
@@ -2311,6 +2377,39 @@
     }
   },
   {
+    "code": "asset/not-trashed",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-asset-not-trashed"
+      },
+      "body": {
+        "code": "asset/not-trashed",
+        "message": "The asset isn't in the trash, so there is nothing to restore.",
+        "requestId": "req-asset-not-trashed",
+        "details": {
+          "reason": "asset_not_trashed"
+        }
+      }
+    },
+    "expected": {
+      "code": "asset/not-trashed",
+      "status": 409,
+      "requestId": "req-asset-not-trashed",
+      "retryAfter": null,
+      "details": {
+        "reason": "asset_not_trashed"
+      }
+    }
+  },
+  {
     "code": "folder/not-found",
     "status": 404,
     "kind": "not-found",
@@ -2670,6 +2769,39 @@
       "retryAfter": null,
       "details": {
         "reason": "site_not_found"
+      }
+    }
+  },
+  {
+    "code": "human-check/required",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-human-check-required"
+      },
+      "body": {
+        "code": "human-check/required",
+        "message": "This site checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.",
+        "requestId": "req-human-check-required",
+        "details": {
+          "reason": "human_check_required"
+        }
+      }
+    },
+    "expected": {
+      "code": "human-check/required",
+      "status": 403,
+      "requestId": "req-human-check-required",
+      "retryAfter": null,
+      "details": {
+        "reason": "human_check_required"
       }
     }
   },
@@ -3401,6 +3533,72 @@
     }
   },
   {
+    "code": "commenter-avatar/uploads-disabled",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-commenter-avatar-uploads-disabled"
+      },
+      "body": {
+        "code": "commenter-avatar/uploads-disabled",
+        "message": "This site doesn't let commenters upload a picture.",
+        "requestId": "req-commenter-avatar-uploads-disabled",
+        "details": {
+          "reason": "commenter_avatar_uploads_disabled"
+        }
+      }
+    },
+    "expected": {
+      "code": "commenter-avatar/uploads-disabled",
+      "status": 403,
+      "requestId": "req-commenter-avatar-uploads-disabled",
+      "retryAfter": null,
+      "details": {
+        "reason": "commenter_avatar_uploads_disabled"
+      }
+    }
+  },
+  {
+    "code": "commenter-avatar/changed",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-commenter-avatar-changed"
+      },
+      "body": {
+        "code": "commenter-avatar/changed",
+        "message": "Your picture changed in the meantime. Reload and try again.",
+        "requestId": "req-commenter-avatar-changed",
+        "details": {
+          "reason": "commenter_avatar_changed"
+        }
+      }
+    },
+    "expected": {
+      "code": "commenter-avatar/changed",
+      "status": 409,
+      "requestId": "req-commenter-avatar-changed",
+      "retryAfter": null,
+      "details": {
+        "reason": "commenter_avatar_changed"
+      }
+    }
+  },
+  {
     "code": "hash-list/not-found",
     "status": 404,
     "kind": "not-found",
@@ -3713,7 +3911,7 @@
       },
       "body": {
         "code": "policy/in-use",
-        "message": "Projects or upload presets still use this policy. Choose another policy for each of them before deleting it.",
+        "message": "Projects or uploaders still use this policy. Choose another policy for each of them before deleting it.",
         "requestId": "req-policy-in-use",
         "details": {
           "reason": "policy_in_use"
@@ -3896,7 +4094,7 @@
     }
   },
   {
-    "code": "upload-preset/not-found",
+    "code": "uploader/not-found",
     "status": 404,
     "kind": "not-found",
     "operation": "assets.retrieve",
@@ -3907,29 +4105,29 @@
       "status": 404,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-upload-preset-not-found"
+        "x-request-id": "req-uploader-not-found"
       },
       "body": {
-        "code": "upload-preset/not-found",
-        "message": "Upload preset not found. Check the preset ID in the portal.",
-        "requestId": "req-upload-preset-not-found",
+        "code": "uploader/not-found",
+        "message": "Uploader not found. Check the uploader ID in the portal.",
+        "requestId": "req-uploader-not-found",
         "details": {
-          "reason": "upload_preset_not_found"
+          "reason": "uploader_not_found"
         }
       }
     },
     "expected": {
-      "code": "upload-preset/not-found",
+      "code": "uploader/not-found",
       "status": 404,
-      "requestId": "req-upload-preset-not-found",
+      "requestId": "req-uploader-not-found",
       "retryAfter": null,
       "details": {
-        "reason": "upload_preset_not_found"
+        "reason": "uploader_not_found"
       }
     }
   },
   {
-    "code": "upload-preset/disabled",
+    "code": "uploader/disabled",
     "status": 403,
     "kind": "permission-denied",
     "operation": "assets.retrieve",
@@ -3940,29 +4138,29 @@
       "status": 403,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-upload-preset-disabled"
+        "x-request-id": "req-uploader-disabled"
       },
       "body": {
-        "code": "upload-preset/disabled",
-        "message": "This upload preset is paused. Turn it on in the portal to accept uploads.",
-        "requestId": "req-upload-preset-disabled",
+        "code": "uploader/disabled",
+        "message": "This uploader is paused. Turn it on in the portal to accept uploads.",
+        "requestId": "req-uploader-disabled",
         "details": {
-          "reason": "upload_preset_disabled"
+          "reason": "uploader_disabled"
         }
       }
     },
     "expected": {
-      "code": "upload-preset/disabled",
+      "code": "uploader/disabled",
       "status": 403,
-      "requestId": "req-upload-preset-disabled",
+      "requestId": "req-uploader-disabled",
       "retryAfter": null,
       "details": {
-        "reason": "upload_preset_disabled"
+        "reason": "uploader_disabled"
       }
     }
   },
   {
-    "code": "upload-preset/token-required",
+    "code": "uploader/token-required",
     "status": 401,
     "kind": "authentication",
     "operation": "assets.retrieve",
@@ -3973,24 +4171,24 @@
       "status": 401,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-upload-preset-token-required"
+        "x-request-id": "req-uploader-token-required"
       },
       "body": {
-        "code": "upload-preset/token-required",
-        "message": "This upload preset only accepts uploads with an upload token. Sign one on your server with uploadTokens.sign and pass it to the client.",
-        "requestId": "req-upload-preset-token-required",
+        "code": "uploader/token-required",
+        "message": "This uploader only accepts uploads with an upload token. Sign one on your server with uploadTokens.sign and pass it to the client.",
+        "requestId": "req-uploader-token-required",
         "details": {
-          "reason": "upload_preset_token_required"
+          "reason": "uploader_token_required"
         }
       }
     },
     "expected": {
-      "code": "upload-preset/token-required",
+      "code": "uploader/token-required",
       "status": 401,
-      "requestId": "req-upload-preset-token-required",
+      "requestId": "req-uploader-token-required",
       "retryAfter": null,
       "details": {
-        "reason": "upload_preset_token_required"
+        "reason": "uploader_token_required"
       }
     }
   },
@@ -4062,7 +4260,7 @@
     }
   },
   {
-    "code": "upload-preset/daily-limit-reached",
+    "code": "uploader/daily-limit-reached",
     "status": 429,
     "kind": "rate-limit",
     "operation": "assets.retrieve",
@@ -4073,30 +4271,30 @@
       "status": 429,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-upload-preset-daily-limit-reached",
+        "x-request-id": "req-uploader-daily-limit-reached",
         "retry-after": "60"
       },
       "body": {
-        "code": "upload-preset/daily-limit-reached",
-        "message": "You have reached this upload preset's daily upload limit. Try again after midnight UTC.",
-        "requestId": "req-upload-preset-daily-limit-reached",
+        "code": "uploader/daily-limit-reached",
+        "message": "You have reached this uploader's daily upload limit. Try again after midnight UTC.",
+        "requestId": "req-uploader-daily-limit-reached",
         "details": {
-          "reason": "upload_preset_daily_limit_reached"
+          "reason": "uploader_daily_limit_reached"
         }
       }
     },
     "expected": {
-      "code": "upload-preset/daily-limit-reached",
+      "code": "uploader/daily-limit-reached",
       "status": 429,
-      "requestId": "req-upload-preset-daily-limit-reached",
+      "requestId": "req-uploader-daily-limit-reached",
       "retryAfter": 60,
       "details": {
-        "reason": "upload_preset_daily_limit_reached"
+        "reason": "uploader_daily_limit_reached"
       }
     }
   },
   {
-    "code": "upload-preset/origin-not-allowed",
+    "code": "uploader/origin-not-allowed",
     "status": 403,
     "kind": "permission-denied",
     "operation": "assets.retrieve",
@@ -4107,29 +4305,29 @@
       "status": 403,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-upload-preset-origin-not-allowed"
+        "x-request-id": "req-uploader-origin-not-allowed"
       },
       "body": {
-        "code": "upload-preset/origin-not-allowed",
-        "message": "This site isn't allowed to upload through this upload preset.",
-        "requestId": "req-upload-preset-origin-not-allowed",
+        "code": "uploader/origin-not-allowed",
+        "message": "This site isn't allowed to upload through this uploader.",
+        "requestId": "req-uploader-origin-not-allowed",
         "details": {
-          "reason": "upload_preset_origin_not_allowed"
+          "reason": "uploader_origin_not_allowed"
         }
       }
     },
     "expected": {
-      "code": "upload-preset/origin-not-allowed",
+      "code": "uploader/origin-not-allowed",
       "status": 403,
-      "requestId": "req-upload-preset-origin-not-allowed",
+      "requestId": "req-uploader-origin-not-allowed",
       "retryAfter": null,
       "details": {
-        "reason": "upload_preset_origin_not_allowed"
+        "reason": "uploader_origin_not_allowed"
       }
     }
   },
   {
-    "code": "upload-preset/field-not-allowed",
+    "code": "uploader/field-not-allowed",
     "status": 400,
     "kind": "bad-request",
     "operation": "assets.retrieve",
@@ -4140,29 +4338,29 @@
       "status": 400,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-upload-preset-field-not-allowed"
+        "x-request-id": "req-uploader-field-not-allowed"
       },
       "body": {
-        "code": "upload-preset/field-not-allowed",
-        "message": "This field is set by the upload preset or the upload token and can't be changed by the upload.",
-        "requestId": "req-upload-preset-field-not-allowed",
+        "code": "uploader/field-not-allowed",
+        "message": "This field is set by the uploader or the upload token and can't be changed by the upload.",
+        "requestId": "req-uploader-field-not-allowed",
         "details": {
-          "reason": "upload_preset_field_not_allowed"
+          "reason": "uploader_field_not_allowed"
         }
       }
     },
     "expected": {
-      "code": "upload-preset/field-not-allowed",
+      "code": "uploader/field-not-allowed",
       "status": 400,
-      "requestId": "req-upload-preset-field-not-allowed",
+      "requestId": "req-uploader-field-not-allowed",
       "retryAfter": null,
       "details": {
-        "reason": "upload_preset_field_not_allowed"
+        "reason": "uploader_field_not_allowed"
       }
     }
   },
   {
-    "code": "upload-preset/revision-conflict",
+    "code": "uploader/revision-conflict",
     "status": 409,
     "kind": "conflict",
     "operation": "assets.retrieve",
@@ -4173,29 +4371,29 @@
       "status": 409,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-upload-preset-revision-conflict"
+        "x-request-id": "req-uploader-revision-conflict"
       },
       "body": {
-        "code": "upload-preset/revision-conflict",
-        "message": "The upload preset changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.",
-        "requestId": "req-upload-preset-revision-conflict",
+        "code": "uploader/revision-conflict",
+        "message": "The uploader changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.",
+        "requestId": "req-uploader-revision-conflict",
         "details": {
-          "reason": "upload_preset_revision_conflict"
+          "reason": "uploader_revision_conflict"
         }
       }
     },
     "expected": {
-      "code": "upload-preset/revision-conflict",
+      "code": "uploader/revision-conflict",
       "status": 409,
-      "requestId": "req-upload-preset-revision-conflict",
+      "requestId": "req-uploader-revision-conflict",
       "retryAfter": null,
       "details": {
-        "reason": "upload_preset_revision_conflict"
+        "reason": "uploader_revision_conflict"
       }
     }
   },
   {
-    "code": "upload-preset/key-taken",
+    "code": "uploader/key-taken",
     "status": 409,
     "kind": "conflict",
     "operation": "assets.retrieve",
@@ -4206,29 +4404,29 @@
       "status": 409,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-upload-preset-key-taken"
+        "x-request-id": "req-uploader-key-taken"
       },
       "body": {
-        "code": "upload-preset/key-taken",
-        "message": "Another upload preset in this project has this key. Choose a different key.",
-        "requestId": "req-upload-preset-key-taken",
+        "code": "uploader/key-taken",
+        "message": "Another uploader in this project has this key. Choose a different key.",
+        "requestId": "req-uploader-key-taken",
         "details": {
-          "reason": "upload_preset_key_taken"
+          "reason": "uploader_key_taken"
         }
       }
     },
     "expected": {
-      "code": "upload-preset/key-taken",
+      "code": "uploader/key-taken",
       "status": 409,
-      "requestId": "req-upload-preset-key-taken",
+      "requestId": "req-uploader-key-taken",
       "retryAfter": null,
       "details": {
-        "reason": "upload_preset_key_taken"
+        "reason": "uploader_key_taken"
       }
     }
   },
   {
-    "code": "upload-preset/daily-limit-required",
+    "code": "uploader/daily-limit-required",
     "status": 400,
     "kind": "bad-request",
     "operation": "assets.retrieve",
@@ -4239,29 +4437,29 @@
       "status": 400,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-upload-preset-daily-limit-required"
+        "x-request-id": "req-uploader-daily-limit-required"
       },
       "body": {
-        "code": "upload-preset/daily-limit-required",
-        "message": "A preset that anyone can upload to needs a daily upload limit.",
-        "requestId": "req-upload-preset-daily-limit-required",
+        "code": "uploader/daily-limit-required",
+        "message": "An uploader that anyone can upload to needs a daily upload limit.",
+        "requestId": "req-uploader-daily-limit-required",
         "details": {
-          "reason": "upload_preset_daily_limit_required"
+          "reason": "uploader_daily_limit_required"
         }
       }
     },
     "expected": {
-      "code": "upload-preset/daily-limit-required",
+      "code": "uploader/daily-limit-required",
       "status": 400,
-      "requestId": "req-upload-preset-daily-limit-required",
+      "requestId": "req-uploader-daily-limit-required",
       "retryAfter": null,
       "details": {
-        "reason": "upload_preset_daily_limit_required"
+        "reason": "uploader_daily_limit_required"
       }
     }
   },
   {
-    "code": "upload-preset/invalid-folder",
+    "code": "uploader/invalid-folder",
     "status": 400,
     "kind": "bad-request",
     "operation": "assets.retrieve",
@@ -4272,29 +4470,29 @@
       "status": 400,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-upload-preset-invalid-folder"
+        "x-request-id": "req-uploader-invalid-folder"
       },
       "body": {
-        "code": "upload-preset/invalid-folder",
+        "code": "uploader/invalid-folder",
         "message": "The folder isn't in this project. Choose a folder from this project and try again.",
-        "requestId": "req-upload-preset-invalid-folder",
+        "requestId": "req-uploader-invalid-folder",
         "details": {
-          "reason": "upload_preset_invalid_folder"
+          "reason": "uploader_invalid_folder"
         }
       }
     },
     "expected": {
-      "code": "upload-preset/invalid-folder",
+      "code": "uploader/invalid-folder",
       "status": 400,
-      "requestId": "req-upload-preset-invalid-folder",
+      "requestId": "req-uploader-invalid-folder",
       "retryAfter": null,
       "details": {
-        "reason": "upload_preset_invalid_folder"
+        "reason": "uploader_invalid_folder"
       }
     }
   },
   {
-    "code": "upload-preset/invalid-policy",
+    "code": "uploader/invalid-site",
     "status": 400,
     "kind": "bad-request",
     "operation": "assets.retrieve",
@@ -4305,24 +4503,57 @@
       "status": 400,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-upload-preset-invalid-policy"
+        "x-request-id": "req-uploader-invalid-site"
       },
       "body": {
-        "code": "upload-preset/invalid-policy",
-        "message": "The policy isn't one of this organisation's. Choose one of its policies and try again.",
-        "requestId": "req-upload-preset-invalid-policy",
+        "code": "uploader/invalid-site",
+        "message": "The site isn't in this project. Choose one of the project's sites and try again.",
+        "requestId": "req-uploader-invalid-site",
         "details": {
-          "reason": "upload_preset_invalid_policy"
+          "reason": "uploader_invalid_site"
         }
       }
     },
     "expected": {
-      "code": "upload-preset/invalid-policy",
+      "code": "uploader/invalid-site",
       "status": 400,
-      "requestId": "req-upload-preset-invalid-policy",
+      "requestId": "req-uploader-invalid-site",
       "retryAfter": null,
       "details": {
-        "reason": "upload_preset_invalid_policy"
+        "reason": "uploader_invalid_site"
+      }
+    }
+  },
+  {
+    "code": "uploader/invalid-policy",
+    "status": 400,
+    "kind": "bad-request",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-uploader-invalid-policy"
+      },
+      "body": {
+        "code": "uploader/invalid-policy",
+        "message": "The policy isn't one of this organisation's. Choose one of its policies and try again.",
+        "requestId": "req-uploader-invalid-policy",
+        "details": {
+          "reason": "uploader_invalid_policy"
+        }
+      }
+    },
+    "expected": {
+      "code": "uploader/invalid-policy",
+      "status": 400,
+      "requestId": "req-uploader-invalid-policy",
+      "retryAfter": null,
+      "details": {
+        "reason": "uploader_invalid_policy"
       }
     }
   },

@@ -10,6 +10,7 @@ const transformOptionsSchemaJSON = `{
     "format": {
       "type": "string",
       "enum": [
+        "auto",
         "jpg",
         "png",
         "webp",
@@ -68,6 +69,7 @@ const transformOptionsSchemaJSON = `{
         {
           "type": "string",
           "enum": [
+            "auto",
             "low",
             "medium",
             "high"

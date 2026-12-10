@@ -188,6 +188,9 @@ declare const PROCESSING_OPTIONS_SCHEMA: zod.ZodOptional<zod.ZodNullable<zod.Zod
     streaming: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
       enabled: zod.ZodBoolean;
     }, zod.core.$strict>>>;
+    autoTagging: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
+      enabled: zod.ZodBoolean;
+    }, zod.core.$strict>>>;
   }, zod.core.$strict>>>;
 }, zod.core.$strict>>>;
 type ProcessingOptions = zod.infer<typeof PROCESSING_OPTIONS_SCHEMA>;
@@ -11734,6 +11737,9 @@ declare const ASSET_CONTENT_SCHEMA: zod.ZodObject<{
       codecs: zod.ZodString;
     }, zod.core.$strip>>;
   }, zod.core.$strip>>;
+  captions: zod.ZodNullable<zod.ZodObject<{
+    language: zod.ZodNullable<zod.ZodString>;
+  }, zod.core.$strip>>;
   preview: zod.ZodNullable<zod.ZodObject<{
     width: zod.ZodNullable<zod.ZodNumber>;
     height: zod.ZodNullable<zod.ZodNumber>;
@@ -11747,7 +11753,12 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
   projectId: zod.ZodString;
   parentId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   folderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-  uploadPresetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  siteId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  uploaderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  trashedAt: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+  versionExternalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
+  previousAssetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  replacedByAssetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   createdAt: zod.ZodNumber;
   updatedAt: zod.ZodOptional<zod.ZodNumber>;
   name: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
@@ -11777,6 +11788,8 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
     value: zod.ZodJSONSchema;
   }, zod.core.$strip>>;
   tags: zod.ZodArray<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
+  autoTags: zod.ZodArray<zod.ZodString>;
+  altText: zod.ZodNullable<zod.ZodString>;
   visibility: zod.ZodEnum<{
     private: "private";
     public: "public";
@@ -17691,6 +17704,9 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
         codecs: zod.ZodString;
       }, zod.core.$strip>>;
     }, zod.core.$strip>>;
+    captions: zod.ZodNullable<zod.ZodObject<{
+      language: zod.ZodNullable<zod.ZodString>;
+    }, zod.core.$strip>>;
     preview: zod.ZodNullable<zod.ZodObject<{
       width: zod.ZodNullable<zod.ZodNumber>;
       height: zod.ZodNullable<zod.ZodNumber>;
@@ -17698,6 +17714,15 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
       averageColor: zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
     }, zod.core.$strip>>;
   }, zod.core.$strip>;
+  author: zod.ZodOptional<zod.ZodObject<{
+    status: zod.ZodEnum<{
+      active: "active";
+      banned: "banned";
+      suspended: "suspended";
+      watched: "watched";
+    }>;
+    statusUntil: zod.ZodNullable<zod.ZodNumber>;
+  }, zod.core.$strip>>;
   sequence: zod.ZodNumber;
 }, zod.core.$strip>;
 type Asset = zod.infer<typeof ASSET_SCHEMA>;

@@ -15,6 +15,7 @@ module CalmLens
           "format": {
             "type": "string",
             "enum": [
+              "auto",
               "jpg",
               "png",
               "webp",
@@ -73,6 +74,7 @@ module CalmLens
               {
                 "type": "string",
                 "enum": [
+                  "auto",
                   "low",
                   "medium",
                   "high"

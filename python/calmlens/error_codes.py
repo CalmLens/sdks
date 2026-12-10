@@ -26,6 +26,8 @@ SESSION_TOKEN_INVALID = "session-token/invalid"
 SEARCH_UNAVAILABLE = "search/unavailable"
 TRANSFORM_INVALID = "transform/invalid"
 TRANSFORM_OPTIONS_INVALID = "transform-options/invalid"
+TRANSFORM_SIGNATURE_REQUIRED = "transform/signature-required"
+TRANSFORM_SIGNATURE_INVALID = "transform/signature-invalid"
 REMOTE_URL_TOO_MANY_REDIRECTS = "remote-url/too-many-redirects"
 CURSOR_INVALID = "cursor/invalid"
 API_KEY_MISSING = "api-key/missing"
@@ -70,6 +72,7 @@ ASSET_CONTENT_PURGED = "asset/content-purged"
 ASSET_NOT_REVIEWABLE = "asset/not-reviewable"
 SUPPORT_TICKET_NOT_FOUND = "support-ticket/not-found"
 ASSET_DUPLICATE_EXTERNAL_ID = "asset/duplicate-external-id"
+ASSET_NOT_TRASHED = "asset/not-trashed"
 FOLDER_NOT_FOUND = "folder/not-found"
 FOLDER_DUPLICATE_NAME = "folder/duplicate-name"
 FOLDER_NOT_EMPTY = "folder/not-empty"
@@ -81,6 +84,7 @@ AUTHOR_NOT_FOUND = "author/not-found"
 AUTHOR_CHANGED = "author/changed"
 AUTHOR_STATUS_UNTIL_INVALID = "author/status-until-invalid"
 SITE_NOT_FOUND = "site/not-found"
+HUMAN_CHECK_REQUIRED = "human-check/required"
 SITE_CHANGED = "site/changed"
 CUSTOM_DOMAIN_NOT_FOUND = "custom-domain/not-found"
 CUSTOM_DOMAIN_HOSTNAME_TAKEN = "custom-domain/hostname-taken"
@@ -103,6 +107,8 @@ COMMENTER_SIGN_IN_DISABLED = "commenter/sign-in-disabled"
 COMMENTER_EMAIL_CODE_INVALID = "commenter/email-code-invalid"
 COMMENTER_RESTRICTED = "commenter/restricted"
 COMMENTER_NOT_FOUND = "commenter/not-found"
+COMMENTER_AVATAR_UPLOADS_DISABLED = "commenter-avatar/uploads-disabled"
+COMMENTER_AVATAR_CHANGED = "commenter-avatar/changed"
 HASH_LIST_NOT_FOUND = "hash-list/not-found"
 HASH_LIST_ENTRY_NOT_FOUND = "hash-list-entry/not-found"
 HASH_LIST_LIMIT_REACHED = "hash-list/limit-reached"
@@ -118,19 +124,20 @@ POLICY_NO_PRESET = "policy/no-preset"
 POLICY_PRESET_VERSION_CONFLICT = "policy/preset-version-conflict"
 POLICY_PRESET_UPDATE_UNAVAILABLE = "policy/preset-update-unavailable"
 POLICY_AUTOMATIC_UPDATES_UNAVAILABLE = "policy/automatic-updates-unavailable"
-UPLOAD_PRESET_NOT_FOUND = "upload-preset/not-found"
-UPLOAD_PRESET_DISABLED = "upload-preset/disabled"
-UPLOAD_PRESET_TOKEN_REQUIRED = "upload-preset/token-required"
+UPLOADER_NOT_FOUND = "uploader/not-found"
+UPLOADER_DISABLED = "uploader/disabled"
+UPLOADER_TOKEN_REQUIRED = "uploader/token-required"
 REMOTE_URL_NOT_ALLOWED = "remote-url/not-allowed"
 UPLOAD_RATE_LIMIT_REACHED = "upload/rate-limit-reached"
-UPLOAD_PRESET_DAILY_LIMIT_REACHED = "upload-preset/daily-limit-reached"
-UPLOAD_PRESET_ORIGIN_NOT_ALLOWED = "upload-preset/origin-not-allowed"
-UPLOAD_PRESET_FIELD_NOT_ALLOWED = "upload-preset/field-not-allowed"
-UPLOAD_PRESET_REVISION_CONFLICT = "upload-preset/revision-conflict"
-UPLOAD_PRESET_KEY_TAKEN = "upload-preset/key-taken"
-UPLOAD_PRESET_DAILY_LIMIT_REQUIRED = "upload-preset/daily-limit-required"
-UPLOAD_PRESET_INVALID_FOLDER = "upload-preset/invalid-folder"
-UPLOAD_PRESET_INVALID_POLICY = "upload-preset/invalid-policy"
+UPLOADER_DAILY_LIMIT_REACHED = "uploader/daily-limit-reached"
+UPLOADER_ORIGIN_NOT_ALLOWED = "uploader/origin-not-allowed"
+UPLOADER_FIELD_NOT_ALLOWED = "uploader/field-not-allowed"
+UPLOADER_REVISION_CONFLICT = "uploader/revision-conflict"
+UPLOADER_KEY_TAKEN = "uploader/key-taken"
+UPLOADER_DAILY_LIMIT_REQUIRED = "uploader/daily-limit-required"
+UPLOADER_INVALID_FOLDER = "uploader/invalid-folder"
+UPLOADER_INVALID_SITE = "uploader/invalid-site"
+UPLOADER_INVALID_POLICY = "uploader/invalid-policy"
 PROJECT_SETTINGS_REVISION_CONFLICT = "project-settings/revision-conflict"
 SEARCH_ESTIMATE_CHANGED = "search/estimate-changed"
 METADATA_FIELD_NOT_FOUND = "metadata-field/not-found"
@@ -189,6 +196,8 @@ STATUS_BY_CODE: dict[str, int] = {
     "search/unavailable": 503,
     "transform/invalid": 400,
     "transform-options/invalid": 400,
+    "transform/signature-required": 403,
+    "transform/signature-invalid": 403,
     "remote-url/too-many-redirects": 400,
     "cursor/invalid": 400,
     "api-key/missing": 401,
@@ -233,6 +242,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "asset/not-reviewable": 409,
     "support-ticket/not-found": 404,
     "asset/duplicate-external-id": 409,
+    "asset/not-trashed": 409,
     "folder/not-found": 404,
     "folder/duplicate-name": 409,
     "folder/not-empty": 409,
@@ -244,6 +254,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "author/changed": 409,
     "author/status-until-invalid": 422,
     "site/not-found": 404,
+    "human-check/required": 403,
     "site/changed": 409,
     "custom-domain/not-found": 404,
     "custom-domain/hostname-taken": 409,
@@ -266,6 +277,8 @@ STATUS_BY_CODE: dict[str, int] = {
     "commenter/email-code-invalid": 400,
     "commenter/restricted": 403,
     "commenter/not-found": 404,
+    "commenter-avatar/uploads-disabled": 403,
+    "commenter-avatar/changed": 409,
     "hash-list/not-found": 404,
     "hash-list-entry/not-found": 404,
     "hash-list/limit-reached": 409,
@@ -281,19 +294,20 @@ STATUS_BY_CODE: dict[str, int] = {
     "policy/preset-version-conflict": 409,
     "policy/preset-update-unavailable": 409,
     "policy/automatic-updates-unavailable": 409,
-    "upload-preset/not-found": 404,
-    "upload-preset/disabled": 403,
-    "upload-preset/token-required": 401,
+    "uploader/not-found": 404,
+    "uploader/disabled": 403,
+    "uploader/token-required": 401,
     "remote-url/not-allowed": 403,
     "upload/rate-limit-reached": 429,
-    "upload-preset/daily-limit-reached": 429,
-    "upload-preset/origin-not-allowed": 403,
-    "upload-preset/field-not-allowed": 400,
-    "upload-preset/revision-conflict": 409,
-    "upload-preset/key-taken": 409,
-    "upload-preset/daily-limit-required": 400,
-    "upload-preset/invalid-folder": 400,
-    "upload-preset/invalid-policy": 400,
+    "uploader/daily-limit-reached": 429,
+    "uploader/origin-not-allowed": 403,
+    "uploader/field-not-allowed": 400,
+    "uploader/revision-conflict": 409,
+    "uploader/key-taken": 409,
+    "uploader/daily-limit-required": 400,
+    "uploader/invalid-folder": 400,
+    "uploader/invalid-site": 400,
+    "uploader/invalid-policy": 400,
     "project-settings/revision-conflict": 409,
     "search/estimate-changed": 409,
     "metadata-field/not-found": 404,

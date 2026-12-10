@@ -1,5 +1,5 @@
 import "./AssetModerationDecision-FHfrXwfG.js";
-import { i as EventFacts, s as EventType } from "./EventCatalog-NwER_VxV.js";
+import { i as EventFacts, s as EventType } from "./EventCatalog-DnRFBTG1.js";
 import * as zod from "zod";
 declare const ACTOR_SCHEMA: zod.ZodObject<{
   type: zod.ZodEnum<{
@@ -56,11 +56,16 @@ declare const EVENT_SCHEMA: zod.ZodObject<{
     "asset.progress-updated": "asset.progress-updated";
     "asset.purged": "asset.purged";
     "asset.region-restricted": "asset.region-restricted";
+    "asset.replaced": "asset.replaced";
     "asset.reported": "asset.reported";
+    "asset.restored": "asset.restored";
     "asset.retried": "asset.retried";
     "asset.review-completed": "asset.review-completed";
     "asset.review-requested": "asset.review-requested";
+    "asset.tagged": "asset.tagged";
+    "asset.trashed": "asset.trashed";
     "asset.uploaded": "asset.uploaded";
+    "author.signal-detected": "author.signal-detected";
     "author.status-changed": "author.status-changed";
     "connector.disabled": "connector.disabled";
     "project.invitation-sent": "project.invitation-sent";
@@ -69,7 +74,7 @@ declare const EVENT_SCHEMA: zod.ZodObject<{
     "project.member-removed": "project.member-removed";
     "project.member-role-changed": "project.member-role-changed";
     "project.transferred": "project.transferred";
-    "upload-preset.daily-limit-reached": "upload-preset.daily-limit-reached";
+    "uploader.daily-limit-reached": "uploader.daily-limit-reached";
     "usage.free-uploads-exhausted": "usage.free-uploads-exhausted";
     "usage.uploads-paused": "usage.uploads-paused";
   }>;
@@ -126,11 +131,16 @@ declare const PUBLIC_EVENT_SCHEMA: zod.ZodObject<{
     "asset.progress-updated": "asset.progress-updated";
     "asset.purged": "asset.purged";
     "asset.region-restricted": "asset.region-restricted";
+    "asset.replaced": "asset.replaced";
     "asset.reported": "asset.reported";
+    "asset.restored": "asset.restored";
     "asset.retried": "asset.retried";
     "asset.review-completed": "asset.review-completed";
     "asset.review-requested": "asset.review-requested";
+    "asset.tagged": "asset.tagged";
+    "asset.trashed": "asset.trashed";
     "asset.uploaded": "asset.uploaded";
+    "author.signal-detected": "author.signal-detected";
     "author.status-changed": "author.status-changed";
     "connector.disabled": "connector.disabled";
     "project.invitation-sent": "project.invitation-sent";
@@ -139,7 +149,7 @@ declare const PUBLIC_EVENT_SCHEMA: zod.ZodObject<{
     "project.member-removed": "project.member-removed";
     "project.member-role-changed": "project.member-role-changed";
     "project.transferred": "project.transferred";
-    "upload-preset.daily-limit-reached": "upload-preset.daily-limit-reached";
+    "uploader.daily-limit-reached": "uploader.daily-limit-reached";
     "usage.free-uploads-exhausted": "usage.free-uploads-exhausted";
     "usage.uploads-paused": "usage.uploads-paused";
   }>;
