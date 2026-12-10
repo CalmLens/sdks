@@ -190,6 +190,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final FolderService folders = new FolderService();
   private final AuthorService authors = new AuthorService();
   private final SiteService sites = new SiteService();
+  private final CustomDomainService domains = new CustomDomainService();
   private final CommentThreadService commentThreads = new CommentThreadService();
   private final CommentService comments = new CommentService();
   private final CommenterService commenters = new CommenterService();
@@ -214,6 +215,8 @@ public final class CalmLensServerClient implements AutoCloseable {
   public AuthorService authors() { return authors; }
   /** @return the project's sites: the websites and apps it serves, with their CalmLens Comments settings */
   public SiteService sites() { return sites; }
+  /** @return the project's custom domains: hostnames of your own that serve its assets */
+  public CustomDomainService domains() { return domains; }
   /** @return a site's comment threads */
   public CommentThreadService commentThreads() { return commentThreads; }
   /** @return a site's comments, in any status, for moderators */
@@ -3187,6 +3190,106 @@ public final class CalmLensServerClient implements AutoCloseable {
     public CommentImportResult importComments(String siteId, CommentImportParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "sites.importComments");
       return c.decode(c.json("POST", "/sites/" + id(siteId) + "/comment-imports", null, encode(required(params))), CommentImportResult.class);
+    }
+  }
+
+  /**
+   * Custom domains: hostnames of your own that serve the project's assets. Add a domain's {@link
+   * CustomDomain#getDnsRecord() DNS record} at your DNS provider; it becomes {@link CustomDomainStatus#ACTIVE active} once it
+   * points at CalmLens and its certificate is issued. Reached through {@link CalmLensServerClient#domains()}.
+   */
+  public final class CustomDomainService {
+    private CustomDomainService() {}
+
+    /** @return the first page of the project's custom domains, newest first */
+    public CustomDomainPage list() { return list(null, null); }
+
+    /** @param params cursor, page size and site, or null @return one page of the project's custom domains, newest first */
+    public CustomDomainPage list(@Nullable CustomDomainListParams params) { return list(params, null); }
+
+    /**
+     * @param params cursor, page size and site, or null
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return one page of the project's custom domains, newest first, or only a site's with {@code siteId}
+     */
+    public CustomDomainPage list(@Nullable CustomDomainListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "domains.list");
+      return c.decode(c.json("GET", project("domains"), encode(params), null), CustomDomainPage.class);
+    }
+
+    /** @param params page size and site, or null @return a lazy iterable over every custom domain of the project */
+    public AutoPager<CustomDomain> iterate(@Nullable CustomDomainListParams params) { return iterate(params, null); }
+
+    /**
+     * @param params page size and site, or null
+     * @param requestOptions deadlines, retries, headers and an idempotency key for each page's request
+     * @return a lazy iterable over every custom domain of the project
+     */
+    public AutoPager<CustomDomain> iterate(@Nullable CustomDomainListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "domains.iterate");
+      JsonObject o = encode(params);
+      String path = project("domains");
+      return pages(o, cursor -> c.page(path, o, cursor, CustomDomainPage.class));
+    }
+
+    /** @param domainId the custom domain @return the domain, with its current status */
+    public CustomDomain retrieve(String domainId) { return retrieve(domainId, null); }
+
+    /**
+     * @param domainId the custom domain
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the domain, with its current status
+     */
+    public CustomDomain retrieve(String domainId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "domains.retrieve");
+      return c.decode(c.json("GET", "/domains/" + id(domainId), null, null), CustomDomain.class);
+    }
+
+    /** @param params the hostname, and optionally its site and whether it serves Cloudinary-style paths @return the new domain, waiting for its DNS record */
+    public CustomDomain create(CustomDomainCreateParams params) { return create(params, null); }
+
+    /**
+     * Adds a domain of your own to serve the project's assets from. Add the returned {@link
+     * CustomDomain#getDnsRecord() DNS record} at your DNS provider; the domain becomes {@link CustomDomainStatus#ACTIVE
+     * active} once it points at CalmLens and its certificate is issued.
+     *
+     * @param params the hostname, and optionally its site and whether it serves Cloudinary-style paths
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the new domain, waiting for its DNS record
+     */
+    public CustomDomain create(CustomDomainCreateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "domains.create");
+      return c.decode(c.json("POST", project("domains"), null, encode(required(params))), CustomDomain.class);
+    }
+
+    /** @param domainId the custom domain @param params the site and Cloudinary-style paths setting to change @return the domain */
+    public CustomDomain update(String domainId, CustomDomainUpdateParams params) { return update(domainId, params, null); }
+
+    /**
+     * Changes a custom domain's site, or whether it serves Cloudinary-style paths.
+     *
+     * @param domainId the custom domain
+     * @param params the site and Cloudinary-style paths setting to change
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the domain
+     */
+    public CustomDomain update(String domainId, CustomDomainUpdateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "domains.update");
+      return c.decode(c.json("PATCH", "/domains/" + id(domainId), null, encode(required(params))), CustomDomain.class);
+    }
+
+    /** Stops serving assets from a custom domain and removes its certificate. The assets stay. @param domainId the custom domain */
+    public void delete(String domainId) { delete(domainId, null); }
+
+    /**
+     * Stops serving assets from a custom domain and removes its certificate. Links on the domain stop working; the assets stay.
+     *
+     * @param domainId the custom domain
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     */
+    public void delete(String domainId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "domains.delete");
+      success(c.json("DELETE", "/domains/" + id(domainId), null, null));
     }
   }
 

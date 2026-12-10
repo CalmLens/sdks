@@ -303,6 +303,7 @@ final class MockApi {
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "authors.list", "authors.retrieve", "authors.update", "authors.delete",
       "sites.list", "sites.iterate", "sites.retrieve", "sites.create", "sites.update", "sites.delete", "sites.importComments",
+      "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
       "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
       "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
       "commenters.list", "commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete",
@@ -385,6 +386,8 @@ final class MockApi {
         case "GET authors" -> Set.of("authors.list");
         case "GET sites" -> Set.of("sites.list", "sites.iterate");
         case "POST sites" -> Set.of("sites.create");
+        case "GET domains" -> Set.of("domains.list", "domains.iterate");
+        case "POST domains" -> Set.of("domains.create");
         case "GET hash-lists" -> Set.of("hashLists.list", "hashLists.iterate");
         case "POST hash-lists" -> Set.of("hashLists.create");
         case "GET policy" -> Set.of("policies.retrieveAssigned");
@@ -439,6 +442,9 @@ final class MockApi {
       case "sites GET " -> Set.of("sites.retrieve");
       case "sites PATCH " -> Set.of("sites.update");
       case "sites DELETE " -> Set.of("sites.delete");
+      case "domains GET " -> Set.of("domains.retrieve");
+      case "domains PATCH " -> Set.of("domains.update");
+      case "domains DELETE " -> Set.of("domains.delete");
       case "sites POST comment-imports" -> Set.of("sites.importComments");
       case "sites GET comment-threads" -> Set.of("commentThreads.list", "commentThreads.iterate");
       case "sites GET comments" -> Set.of("comments.list", "comments.iterate");
@@ -730,6 +736,8 @@ final class MockApi {
         case "GET authors": return listAuthors(q);
         case "GET sites": return listSites(q);
         case "POST sites": return createSite(body, now);
+        case "GET domains": return listDomains(q);
+        case "POST domains": return createDomain(body, now);
         case "GET hash-lists": return page(projectHashLists(), q, Json.write(new JsonPrimitive(projectId + "/hash-lists")), null);
         case "POST hash-lists": return createHashList(body, now);
         case "GET policy": return toPolicy(policy(ensurePolicies()));
@@ -781,6 +789,7 @@ final class MockApi {
       if (parts.get(0).equals("folders")) return folderRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("hash-lists")) return hashListRoute(method, parts.get(1), suffix, q, body, now);
       if (parts.get(0).equals("sites")) return siteRoute(method, parts.get(1), suffix, q, body, now);
+      if (parts.get(0).equals("domains") && parts.size() == 2) return domainRoute(method, parts.get(1), body, now);
       if (List.of("comment-threads", "comments", "commenters").contains(parts.get(0))) return commentRoute(parts.get(0), method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("policies")) return policyRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("lenses") && parts.size() == 2) return lensRoute(method, parts.get(1), body);
@@ -3159,6 +3168,129 @@ final class MockApi {
           EventFact.of("reason", str(author, "statusReason"), null), EventFact.of("strikes", author.get("strikes").getAsInt(), null)));
     }
     return toAuthor(author, false);
+  }
+
+  // ------------------------------------------------------------------ Custom domains
+  // Domains live in memory, as CustomDomains.ts keeps them. The mock has no edge provider: a new
+  // domain waits for its DNS record (pending-dns) and is never checked, so it stays there.
+
+  /** The most custom domains a project has (CUSTOM_DOMAINS_MAX_PER_PROJECT). */
+  private static final int CUSTOM_DOMAINS_MAX_PER_PROJECT = 10;
+  /** The longest custom domain hostname. */
+  private static final int DOMAIN_HOSTNAME_MAX_LENGTH = 253;
+  /** A custom domain's hostname: a subdomain, ending in an alphabetic top-level domain (CustomDomain.ts). */
+  private static final Pattern DOMAIN_HOSTNAME = Pattern.compile("(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.){2,}[a-z]{2,63}");
+  /** What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget). */
+  private static final String DOMAIN_CNAME_TARGET = "domains.cdn.calmlens.com";
+  private static final Pattern SITE_ID = Pattern.compile("site_[0-9A-Za-z]{20}");
+  private static final List<String> DOMAIN_CREATE_KEYS = List.of("hostname", "siteId", "cloudinaryPaths");
+  private static final List<String> DOMAIN_UPDATE_KEYS = List.of("siteId", "cloudinaryPaths");
+
+  /** A custom domain's hostname, trimmed and lowercased: a subdomain of up to 253 characters that isn't one of CalmLens's own. */
+  private static String checkDomainHostname(JsonElement hostname) throws Failure {
+    if (!isString(hostname)) throw Failure.validation("validation/invalid-type", "hostname", hostname);
+    String normalized = hostname.getAsString().strip().toLowerCase(Locale.ROOT);
+    if (normalized.length() > DOMAIN_HOSTNAME_MAX_LENGTH) throw Failure.validation("validation/too-big", "hostname", new JsonPrimitive(normalized));
+    if (!DOMAIN_HOSTNAME.matcher(normalized).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "hostname", new JsonPrimitive(normalized));
+    if (normalized.equals("calmlens.com") || normalized.endsWith(".calmlens.com"))
+      throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "hostname", new JsonPrimitive(normalized));
+    return normalized;
+  }
+
+  /** A body's {@code siteId}: a site ID, or null for the project as a whole. */
+  private static JsonElement checkDomainSiteId(JsonElement siteId) throws Failure {
+    if (siteId == null || siteId.isJsonNull()) return siteId;
+    if (!isString(siteId)) throw Failure.validation("validation/invalid-type", "siteId", siteId);
+    if (!SITE_ID.matcher(siteId.getAsString()).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "siteId", siteId);
+    return siteId;
+  }
+
+  private static JsonElement checkDomainCloudinaryPaths(JsonElement cloudinaryPaths) throws Failure {
+    if (cloudinaryPaths != null && !(cloudinaryPaths.isJsonPrimitive() && cloudinaryPaths.getAsJsonPrimitive().isBoolean()))
+      throw Failure.validation("validation/invalid-type", "cloudinaryPaths", cloudinaryPaths);
+    return cloudinaryPaths;
+  }
+
+  private JsonObject domain(String domainId) throws Failure {
+    JsonObject domain = storage.domains.get(domainId);
+    if (domain == null || !projectId.equals(str(domain, "projectId"))) throw new Failure(ErrorCodes.CUSTOM_DOMAIN_NOT_FOUND, "Custom domain not found");
+    return domain;
+  }
+
+  private List<JsonObject> projectDomains() {
+    return storage.domains.values().stream().filter(d -> projectId.equals(str(d, "projectId"))).collect(Collectors.toList());
+  }
+
+  /** GET /projects/:projectId/domains: newest first, or only a site's with {@code siteId}. */
+  private JsonObject listDomains(JsonObject q) throws Failure {
+    checkCursorQuery(q, List.of("siteId"));
+    String siteId = str(q, "siteId");
+    if (siteId != null && !SITE_ID.matcher(siteId).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "siteId", q.get("siteId"));
+    List<JsonObject> domains = projectDomains().stream().filter(d -> siteId == null || siteId.equals(str(d, "siteId"))).collect(Collectors.toList());
+    return newestFirst(domains, q, "domains:" + projectId + ":" + Objects.requireNonNullElse(siteId, ""), JsonObject::deepCopy);
+  }
+
+  /**
+   * POST /projects/:projectId/domains: the site must be the project's, the 11th domain is {@code
+   * custom-domain/limit-reached} and a hostname already added is {@code custom-domain/hostname-taken}.
+   */
+  private JsonObject createDomain(JsonObject body, long now) throws Failure {
+    rejectUnknownKeys(body, "", DOMAIN_CREATE_KEYS);
+    String hostname = checkDomainHostname(body.get("hostname"));
+    JsonElement siteId = checkDomainSiteId(body.get("siteId"));
+    JsonElement cloudinaryPaths = checkDomainCloudinaryPaths(body.get("cloudinaryPaths"));
+    if (siteId != null && !siteId.isJsonNull()) site(siteId.getAsString());
+    List<JsonObject> domains = projectDomains();
+    if (domains.size() >= CUSTOM_DOMAINS_MAX_PER_PROJECT)
+      throw Failure.of(ErrorCodes.CUSTOM_DOMAIN_LIMIT_REACHED, Map.of("limit", CUSTOM_DOMAINS_MAX_PER_PROJECT));
+    if (domains.stream().anyMatch(d -> hostname.equals(str(d, "hostname"))))
+      throw Failure.of(ErrorCodes.CUSTOM_DOMAIN_HOSTNAME_TAKEN, Map.of("hostname", hostname));
+    JsonObject domain = new JsonObject();
+    domain.addProperty("id", createId("dom"));
+    domain.addProperty("projectId", projectId);
+    domain.add("siteId", siteId == null ? JsonNull.INSTANCE : siteId.deepCopy());
+    domain.addProperty("hostname", hostname);
+    domain.addProperty("status", "pending-dns");
+    JsonObject dnsRecord = new JsonObject();
+    dnsRecord.addProperty("type", "CNAME");
+    dnsRecord.addProperty("name", hostname);
+    dnsRecord.addProperty("value", DOMAIN_CNAME_TARGET);
+    domain.add("dnsRecord", dnsRecord);
+    domain.add("problems", new JsonArray());
+    domain.addProperty("cloudinaryPaths", cloudinaryPaths != null && cloudinaryPaths.getAsBoolean());
+    domain.add("checkedAt", JsonNull.INSTANCE);
+    domain.addProperty("createdAt", now);
+    domain.addProperty("updatedAt", now);
+    storage.domains.put(str(domain, "id"), domain);
+    created = true;
+    return domain;
+  }
+
+  /** PATCH /domains/:domainId: changes only what the body holds; {@code siteId: null} clears it. */
+  private JsonObject updateDomain(String domainId, JsonObject body, long now) throws Failure {
+    rejectUnknownKeys(body, "", DOMAIN_UPDATE_KEYS);
+    JsonElement siteId = checkDomainSiteId(body.get("siteId"));
+    JsonElement cloudinaryPaths = checkDomainCloudinaryPaths(body.get("cloudinaryPaths"));
+    JsonObject domain = domain(domainId);
+    if (siteId != null && !siteId.isJsonNull()) site(siteId.getAsString());
+    if (siteId != null) domain.add("siteId", siteId.deepCopy());
+    if (cloudinaryPaths != null) domain.add("cloudinaryPaths", cloudinaryPaths.deepCopy());
+    domain.addProperty("updatedAt", now);
+    return domain;
+  }
+
+  private JsonElement domainRoute(String method, String id, JsonObject body, long now) throws Failure, IOException {
+    switch (method) {
+      case "GET": return domain(id);
+      case "PATCH": return updateDomain(id, body, now);
+      case "DELETE": {
+        // The domain stops serving; its assets stay.
+        domain(id);
+        storage.domains.remove(id);
+        return null;
+      }
+      default: throw unsupported(method, "/domains/" + id);
+    }
   }
 
   // ------------------------------------------------------------------ Sites and comments

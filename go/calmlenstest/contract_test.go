@@ -980,6 +980,18 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Sites.Update(ctx, decode[calmlens.UpdateSiteOptions](t, args))
 	case "sites.delete":
 		err = m.Sites.Delete(ctx, decode[calmlens.SiteIDOptions](t, args))
+	case "domains.list":
+		result, err = m.Domains.List(ctx, decode[calmlens.ListDomainsOptions](t, args))
+	case "domains.iterate":
+		result, err = collect(ctx, m.Domains.ListAll(decode[calmlens.ListDomainsOptions](t, args)))
+	case "domains.create":
+		result, err = m.Domains.Create(ctx, decode[calmlens.CreateDomainOptions](t, args))
+	case "domains.retrieve":
+		result, err = m.Domains.Retrieve(ctx, decode[calmlens.DomainIDOptions](t, args))
+	case "domains.update":
+		result, err = m.Domains.Update(ctx, decode[calmlens.UpdateDomainOptions](t, args))
+	case "domains.delete":
+		err = m.Domains.Delete(ctx, decode[calmlens.DomainIDOptions](t, args))
 	case "sites.importComments":
 		result, err = m.Sites.ImportComments(ctx, decode[calmlens.ImportCommentsOptions](t, args))
 	case "commentThreads.list":

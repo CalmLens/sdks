@@ -198,6 +198,10 @@ impl ServerClient {
     pub fn sites(&self) -> SitesClient<'_> {
         SitesClient(self)
     }
+    /// Custom domain operations. See [`crate::DomainsClient`].
+    pub fn domains(&self) -> DomainsClient<'_> {
+        DomainsClient(self)
+    }
     /// Comment thread operations. See [`crate::CommentThreadsClient`].
     pub fn comment_threads(&self) -> CommentThreadsClient<'_> {
         CommentThreadsClient(self)
@@ -416,6 +420,29 @@ impl SitesClient<'_> {
     /// read.
     pub fn iterate(&self, options: ListSites) -> Iter<Result<Site>> {
         self.0.iter(self.0.client.sites().iterate(options))
+    }
+}
+
+/// Custom domain operations. See [`crate::DomainsClient`].
+#[derive(Debug, Clone, Copy)]
+pub struct DomainsClient<'a>(&'a ServerClient);
+blocking_methods!(DomainsClient => domains {
+    /// See [`crate::DomainsClient::list`].
+    fn list(options: ListCustomDomains) -> Result<CustomDomainPage>;
+    /// See [`crate::DomainsClient::create`].
+    fn create(options: CreateCustomDomain) -> Result<CustomDomain>;
+    /// See [`crate::DomainsClient::retrieve`].
+    fn retrieve(options: CustomDomainId) -> Result<CustomDomain>;
+    /// See [`crate::DomainsClient::update`].
+    fn update(options: UpdateCustomDomain) -> Result<CustomDomain>;
+    /// See [`crate::DomainsClient::delete`].
+    fn delete(options: CustomDomainId) -> Result<()>;
+});
+impl DomainsClient<'_> {
+    /// Every custom domain of the project from `options.cursor` on, fetching pages as the
+    /// iterator is read.
+    pub fn iterate(&self, options: ListCustomDomains) -> Iter<Result<CustomDomain>> {
+        self.0.iter(self.0.client.domains().iterate(options))
     }
 }
 

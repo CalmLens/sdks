@@ -82,6 +82,10 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly AUTHOR_STATUS_UNTIL_INVALID: RequestErrorCode;
   readonly SITE_NOT_FOUND: RequestErrorCode;
   readonly SITE_CHANGED: RequestErrorCode;
+  readonly CUSTOM_DOMAIN_NOT_FOUND: RequestErrorCode;
+  readonly CUSTOM_DOMAIN_HOSTNAME_TAKEN: RequestErrorCode;
+  readonly CUSTOM_DOMAIN_LIMIT_REACHED: RequestErrorCode;
+  readonly CUSTOM_DOMAIN_UNAVAILABLE: RequestErrorCode;
   readonly SITE_LIMIT_REACHED: RequestErrorCode;
   readonly SITE_ORIGIN_NOT_ALLOWED: RequestErrorCode;
   readonly COMMENTS_DISABLED: RequestErrorCode;

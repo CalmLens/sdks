@@ -4926,6 +4926,466 @@
       ]
     },
     {
+      "name": "custom domains are added once, by site, and wait for their DNS record",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Bugle",
+            "origins": []
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "  Images.DailyBugle.example ",
+            "cloudinaryPaths": true
+          },
+          "save": "domain",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "id": {
+                "$id": "dom"
+              },
+              "projectId": "project-1",
+              "siteId": null,
+              "hostname": "images.dailybugle.example",
+              "status": "pending-dns",
+              "dnsRecord": {
+                "type": "CNAME",
+                "name": "images.dailybugle.example",
+                "value": "domains.cdn.calmlens.com"
+              },
+              "problems": [],
+              "cloudinaryPaths": true,
+              "checkedAt": null
+            }
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "images.dailybugle.example"
+          },
+          "expect": {
+            "error": {
+              "code": "custom-domain/hostname-taken",
+              "status": 409,
+              "details": {
+                "hostname": "images.dailybugle.example"
+              },
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "media.dailybugle.example",
+            "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+          },
+          "expect": {
+            "error": {
+              "code": "site/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "media.dailybugle.example",
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "save": "media",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "siteId": {
+                "$ref": "site.id"
+              },
+              "cloudinaryPaths": false
+            }
+          }
+        },
+        {
+          "operation": "domains.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.id": {
+                "$ref": "media.id"
+              },
+              "items.1.id": {
+                "$ref": "domain.id"
+              },
+              "hasMore": false,
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "operation": "domains.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "media.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "domains.update",
+          "args": {
+            "domainId": {
+              "$ref": "domain.id"
+            },
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "siteId": {
+                "$ref": "site.id"
+              },
+              "cloudinaryPaths": true,
+              "hostname": "images.dailybugle.example"
+            }
+          }
+        },
+        {
+          "operation": "domains.update",
+          "args": {
+            "domainId": {
+              "$ref": "media.id"
+            },
+            "siteId": null,
+            "cloudinaryPaths": true
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "siteId": null,
+              "cloudinaryPaths": true
+            }
+          }
+        },
+        {
+          "operation": "domains.retrieve",
+          "args": {
+            "domainId": {
+              "$ref": "media.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "siteId": null,
+              "cloudinaryPaths": true,
+              "status": "pending-dns"
+            }
+          }
+        },
+        {
+          "operation": "domains.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "domain.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "domains.delete",
+          "args": {
+            "domainId": {
+              "$ref": "domain.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "domains.retrieve",
+          "args": {
+            "domainId": {
+              "$ref": "domain.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "custom-domain/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "domains.update",
+          "args": {
+            "domainId": {
+              "$ref": "domain.id"
+            },
+            "cloudinaryPaths": false
+          },
+          "expect": {
+            "error": {
+              "code": "custom-domain/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "domains.delete",
+          "args": {
+            "domainId": {
+              "$ref": "domain.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "custom-domain/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "images.dailybugle.example"
+          },
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "id": {
+                "$id": "dom"
+              },
+              "siteId": null,
+              "cloudinaryPaths": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a project's 11th custom domain is refused",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "img0.dailybugle.example"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "img1.dailybugle.example"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "img2.dailybugle.example"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "img3.dailybugle.example"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "img4.dailybugle.example"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "img5.dailybugle.example"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "img6.dailybugle.example"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "img7.dailybugle.example"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "img8.dailybugle.example"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "img9.dailybugle.example"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "img10.dailybugle.example"
+          },
+          "expect": {
+            "error": {
+              "code": "custom-domain/limit-reached",
+              "status": 409,
+              "details": {
+                "limit": 10
+              },
+              "kind": "conflict"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "custom domain requests are checked like the API's schema",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "dailybugle.example"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "hostname: Use a subdomain such as images.example.com, without a scheme, path or port",
+              "details": {
+                "issues": [
+                  {
+                    "path": "hostname",
+                    "message": "Use a subdomain such as images.example.com, without a scheme, path or port",
+                    "code": "validation/invalid-format"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "domains.create",
+          "args": {
+            "hostname": "https://images.dailybugle.example/"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "hostname: Use a subdomain such as images.example.com, without a scheme, path or port",
+              "details": {
+                "issues": [
+                  {
+                    "path": "hostname",
+                    "message": "Use a subdomain such as images.example.com, without a scheme, path or port",
+                    "code": "validation/invalid-format"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "domains.list",
+          "args": {
+            "siteId": "not-a-site"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "siteId: Must be a valid ID: \"site_\" followed by 20 letters or digits",
+              "details": {
+                "issues": [
+                  {
+                    "path": "siteId",
+                    "message": "Must be a valid ID: \"site_\" followed by 20 letters or digits",
+                    "code": "validation/invalid-format"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "imported comments make threads and commenters that can be moderated and erased",
       "mock": {},
       "steps": [
@@ -16714,6 +17174,41 @@
           "args": {
             "failure": "transport-error",
             "operation": "sites.importComments"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "domains.list"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "domains.create"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "domains.retrieve"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "domains.update"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "domains.delete"
           }
         },
         {

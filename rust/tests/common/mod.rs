@@ -52,6 +52,7 @@ pub fn iterator(
         }
         "folders.iterate" => stream(input(options).map(|o| values(client.folders().iterate(o)))),
         "sites.iterate" => stream(input(options).map(|o| values(client.sites().iterate(o)))),
+        "domains.iterate" => stream(input(options).map(|o| values(client.domains().iterate(o)))),
         "commentThreads.iterate" => {
             stream(input(options).map(|o| values(client.comment_threads().iterate(o))))
         }
@@ -84,7 +85,7 @@ pub async fn invoke(
     options: Value,
 ) -> calmlens::Result<Value> {
     match operation.split_once('.').map(|(resource, _)| resource) {
-        Some("sites" | "commentThreads" | "comments" | "commenters") => {
+        Some("sites" | "domains" | "commentThreads" | "comments" | "commenters") => {
             Box::pin(invoke_comments(client, operation, options)).await
         }
         _ => Box::pin(invoke_operation(client, operation, options)).await,
@@ -104,6 +105,11 @@ async fn invoke_comments(
         "sites.update" => output(client.sites().update(input(options)?).await),
         "sites.delete" => output(client.sites().delete(input(options)?).await),
         "sites.importComments" => output(client.sites().import_comments(input(options)?).await),
+        "domains.list" => output(client.domains().list(input(options)?).await),
+        "domains.create" => output(client.domains().create(input(options)?).await),
+        "domains.retrieve" => output(client.domains().retrieve(input(options)?).await),
+        "domains.update" => output(client.domains().update(input(options)?).await),
+        "domains.delete" => output(client.domains().delete(input(options)?).await),
         "commentThreads.list" => output(client.comment_threads().list(input(options)?).await),
         "commentThreads.retrieve" => {
             output(client.comment_threads().retrieve(input(options)?).await)

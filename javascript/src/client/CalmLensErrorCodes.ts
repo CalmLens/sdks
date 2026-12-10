@@ -84,6 +84,10 @@ export const API_ERROR_CODES = {
   AUTHOR_STATUS_UNTIL_INVALID: "author/status-until-invalid",
   SITE_NOT_FOUND: "site/not-found",
   SITE_CHANGED: "site/changed",
+  CUSTOM_DOMAIN_NOT_FOUND: "custom-domain/not-found",
+  CUSTOM_DOMAIN_HOSTNAME_TAKEN: "custom-domain/hostname-taken",
+  CUSTOM_DOMAIN_LIMIT_REACHED: "custom-domain/limit-reached",
+  CUSTOM_DOMAIN_UNAVAILABLE: "custom-domain/unavailable",
   SITE_LIMIT_REACHED: "site/limit-reached",
   SITE_ORIGIN_NOT_ALLOWED: "site/origin-not-allowed",
   COMMENTS_DISABLED: "comments/disabled",
@@ -484,6 +488,22 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "site/changed": {
     status: 409,
     message: "The site changed after you read it. Read it again and retry with its new `revision`.",
+  },
+  "custom-domain/not-found": {
+    status: 404,
+    message: "Custom domain not found. Check the domain ID in the portal.",
+  },
+  "custom-domain/hostname-taken": {
+    status: 409,
+    message: "This hostname is already added to a CalmLens project. Delete it there first, or use another hostname.",
+  },
+  "custom-domain/limit-reached": {
+    status: 409,
+    message: "This project has the most custom domains it can have. Delete one you no longer use.",
+  },
+  "custom-domain/unavailable": {
+    status: 503,
+    message: "Custom domains can't be set up right now. Try again later.",
   },
   "site/limit-reached": {
     status: 409,

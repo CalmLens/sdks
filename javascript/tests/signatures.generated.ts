@@ -251,6 +251,30 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"example","parentId":"example","thread":{"key":"example","url":"https://example.com","title":"example"},"author":{"id":"example","name":"example","email":"person@example.com","avatarUrl":"https://example.com"},"body":"example","createdAt":1,"status":"removed"}],"classify":true});
   void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"example","parentId":"example","thread":{"key":"example","url":"https://example.com","title":"example"},"author":{"id":"example","name":"example","email":"person@example.com","avatarUrl":"https://example.com"},"body":"example","createdAt":1,"status":"deleted"}],"classify":true});
   void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"c-1","thread":{"key":"article-1842","url":"https://dailybugle.example/1842","title":"News"},"author":{"id":"u-7","name":"Priya","email":"priya@example.com"},"body":"Great piece.","createdAt":1765000000000},{"id":"c-2","parentId":"c-1","thread":{"key":"article-1842"},"author":{"id":"u-8","name":"Sam","avatarUrl":null},"body":"Agreed.","createdAt":1765000100000,"status":"removed"}],"classify":true});
+  void client.domains.list({});
+  void client.domains.list({"cursor":"example"});
+  void client.domains.list({"pageSize":1});
+  void client.domains.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  void client.domains.create({"hostname":"images.dailybugle.example"});
+  // @ts-expect-error domains.create requires hostname
+  void client.domains.create({});
+  void client.domains.create({"hostname":"images.example.com"});
+  void client.domains.create({"hostname":"images.dailybugle.example","siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  void client.domains.create({"hostname":"images.dailybugle.example","cloudinaryPaths":true});
+  void client.domains.retrieve({"domainId":"dom_8Vt4Xm2Rk9Lq7Wb3Np5C"});
+  // @ts-expect-error domains.retrieve requires domainId
+  void client.domains.retrieve({});
+  void client.domains.retrieve({"domainId":"dom_8Vt4Xm2Rk9Lq7Wb3Np5C"});
+  void client.domains.update({"domainId":"dom_8Vt4Xm2Rk9Lq7Wb3Np5C"});
+  // @ts-expect-error domains.update requires domainId
+  void client.domains.update({});
+  void client.domains.update({"domainId":"dom_8Vt4Xm2Rk9Lq7Wb3Np5C","siteId":null,"cloudinaryPaths":false});
+  void client.domains.update({"domainId":"dom_8Vt4Xm2Rk9Lq7Wb3Np5C","siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","cloudinaryPaths":false});
+  void client.domains.update({"domainId":"dom_8Vt4Xm2Rk9Lq7Wb3Np5C","siteId":null,"cloudinaryPaths":true});
+  void client.domains.delete({"domainId":"dom_8Vt4Xm2Rk9Lq7Wb3Np5C"});
+  // @ts-expect-error domains.delete requires domainId
+  void client.domains.delete({});
+  void client.domains.delete({"domainId":"dom_8Vt4Xm2Rk9Lq7Wb3Np5C"});
   void client.commentThreads.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
   // @ts-expect-error commentThreads.list requires siteId
   void client.commentThreads.list({});

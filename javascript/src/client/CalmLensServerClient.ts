@@ -60,11 +60,15 @@ import type {
   CommentThread,
   CommentThreadIdOptions,
   CommentThreadPage,
+  CreateCustomDomainOptions,
   CreateFolderOptions,
   CreateHashListOptions,
   CreateLensOptions,
   CreatePolicyOptions,
   CreateSiteOptions,
+  CustomDomain,
+  CustomDomainIdOptions,
+  CustomDomainPage,
   DecideAssetOptions,
   DeleteAssetOptions,
   DeleteMetadataFieldOptions,
@@ -94,6 +98,7 @@ import type {
   ListCommentersOptions,
   ListCommentsOptions,
   ListCommentThreadsOptions,
+  ListCustomDomainsOptions,
   ListEventsOptions,
   ListFoldersOptions,
   ListHashListEntriesOptions,
@@ -132,6 +137,7 @@ import type {
   UpdateAuthorOptions,
   UpdateCommentOptions,
   UpdateCommentThreadOptions,
+  UpdateCustomDomainOptions,
   UpdateFolderOptions,
   UpdateHashListOptions,
   UpdateLensOptions,
@@ -1147,6 +1153,65 @@ export default class CalmLensServerClient {
           `${sitePath(siteId)}/comment-imports`,
           { body },
         );
+      },
+    };
+  }
+
+  /**
+   * Custom domains are hostnames of your own, such as `images.example.com`, that serve the
+   * project's assets in place of the CalmLens CDN's. Add the returned `dnsRecord` at your DNS
+   * provider; the domain becomes `active` once it points at CalmLens and its certificate is issued.
+   */
+  get domains() {
+    const domainPath = (domainId: unknown) => `/domains/${requireId(domainId, "Custom domain ID")}`;
+    return {
+      /** Lists the project's custom domains, newest first, or only a site's with `siteId`. */
+      list: (
+        options: ListCustomDomainsOptions = {},
+        requestOptions?: RequestOptions,
+      ): ListPromise<CustomDomainPage> =>
+        this.#paginate("domains.list", options, requestOptions, (query) =>
+          this.#send("domains.list", requestOptions, "GET", `${this.#projectPath}/domains`, {
+            query,
+          }),
+        ),
+
+      /** Adds a domain of your own to serve the project's assets from. */
+      create: async (
+        options: CreateCustomDomainOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<CustomDomain>> =>
+        this.#send("domains.create", requestOptions, "POST", `${this.#projectPath}/domains`, {
+          body: checked("domains.create", options),
+        }),
+
+      /** Gets a custom domain with its current status. */
+      retrieve: async (
+        options: CustomDomainIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<CustomDomain>> => {
+        const { domainId } = checked("domains.retrieve", options);
+        return this.#send("domains.retrieve", requestOptions, "GET", domainPath(domainId));
+      },
+
+      /** Changes a domain's site, or whether it serves Cloudinary-style paths. */
+      update: async (
+        options: UpdateCustomDomainOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<CustomDomain>> => {
+        const { domainId, ...body } = checked("domains.update", options);
+        return this.#send("domains.update", requestOptions, "PATCH", domainPath(domainId), {
+          body,
+        });
+      },
+
+      /** Stops serving assets from a domain and removes its certificate. The assets stay. */
+      delete: async (
+        options: CustomDomainIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<void> => {
+        const { domainId } = checked("domains.delete", options);
+        await this.#send("domains.delete", requestOptions, "DELETE", domainPath(domainId));
       },
     };
   }

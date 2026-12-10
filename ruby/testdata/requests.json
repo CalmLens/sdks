@@ -3818,6 +3818,234 @@
     }
   },
   {
+    "operation": "domains.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "dom-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "hostname": "images.dailybugle.example",
+          "status": "pending-dns",
+          "dnsRecord": {
+            "type": "CNAME",
+            "name": "images.dailybugle.example",
+            "value": "domains.cdn.calmlens.com"
+          },
+          "problems": [
+            "The hostname's CNAME record doesn't point at CalmLens yet."
+          ],
+          "cloudinaryPaths": true,
+          "checkedAt": 1760000400000,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "domains.list",
+    "options": {
+      "cursor": "opaque+/cursor=",
+      "pageSize": 20,
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/domains",
+      "query": {
+        "cursor": "opaque+/cursor=",
+        "pageSize": "20",
+        "siteId": "site-1"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "dom-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "hostname": "images.dailybugle.example",
+          "status": "pending-dns",
+          "dnsRecord": {
+            "type": "CNAME",
+            "name": "images.dailybugle.example",
+            "value": "domains.cdn.calmlens.com"
+          },
+          "problems": [
+            "The hostname's CNAME record doesn't point at CalmLens yet."
+          ],
+          "cloudinaryPaths": true,
+          "checkedAt": 1760000400000,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "domains.create",
+    "options": {
+      "hostname": "images.dailybugle.example"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": {
+        "hostname": "images.dailybugle.example"
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "domains.create",
+    "options": {
+      "hostname": "images.dailybugle.example",
+      "siteId": "site-1",
+      "cloudinaryPaths": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": {
+        "hostname": "images.dailybugle.example",
+        "siteId": "site-1",
+        "cloudinaryPaths": true
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "domains.retrieve",
+    "options": {
+      "domainId": "dom/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/domains/dom%2F1%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "domains.update",
+    "options": {
+      "domainId": "dom-1",
+      "siteId": null,
+      "cloudinaryPaths": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/domains/dom-1",
+      "query": {},
+      "body": {
+        "siteId": null,
+        "cloudinaryPaths": false
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": null,
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": false,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "domains.delete",
+    "options": {
+      "domainId": "dom-1"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/domains/dom-1",
+      "query": {},
+      "body": null
+    },
+    "response": {}
+  },
+  {
     "operation": "commentThreads.list",
     "options": {
       "siteId": "site-1"
@@ -93441,6 +93669,562 @@
     "fullModel": true
   },
   {
+    "operation": "domains.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "hostname": "images.example.com",
+          "status": "pending-dns",
+          "dnsRecord": {
+            "type": "CNAME",
+            "name": "example",
+            "value": "example"
+          },
+          "problems": [
+            "example"
+          ],
+          "cloudinaryPaths": true,
+          "checkedAt": 1,
+          "createdAt": 1767225600000,
+          "updatedAt": 1767225900000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "hostname": "images.example.com",
+          "status": "pending-certificate",
+          "dnsRecord": {
+            "type": "CNAME",
+            "name": "example",
+            "value": "example"
+          },
+          "problems": [
+            "example"
+          ],
+          "cloudinaryPaths": true,
+          "checkedAt": 1,
+          "createdAt": 1767225600000,
+          "updatedAt": 1767225900000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "hostname": "images.example.com",
+          "status": "active",
+          "dnsRecord": {
+            "type": "CNAME",
+            "name": "example",
+            "value": "example"
+          },
+          "problems": [
+            "example"
+          ],
+          "cloudinaryPaths": true,
+          "checkedAt": 1,
+          "createdAt": 1767225600000,
+          "updatedAt": 1767225900000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "hostname": "images.example.com",
+          "status": "failed",
+          "dnsRecord": {
+            "type": "CNAME",
+            "name": "example",
+            "value": "example"
+          },
+          "problems": [
+            "example"
+          ],
+          "cloudinaryPaths": true,
+          "checkedAt": 1,
+          "createdAt": 1767225600000,
+          "updatedAt": 1767225900000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.create",
+    "options": {
+      "hostname": "images.dailybugle.example"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": {
+        "hostname": "images.dailybugle.example"
+      }
+    },
+    "response": {
+      "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "hostname": "images.example.com",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
+      "problems": [
+        "example"
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.create",
+    "options": {
+      "hostname": "images.dailybugle.example"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": {
+        "hostname": "images.dailybugle.example"
+      }
+    },
+    "response": {
+      "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "hostname": "images.example.com",
+      "status": "pending-certificate",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
+      "problems": [
+        "example"
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.create",
+    "options": {
+      "hostname": "images.dailybugle.example"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": {
+        "hostname": "images.dailybugle.example"
+      }
+    },
+    "response": {
+      "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "hostname": "images.example.com",
+      "status": "active",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
+      "problems": [
+        "example"
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.create",
+    "options": {
+      "hostname": "images.dailybugle.example"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": {
+        "hostname": "images.dailybugle.example"
+      }
+    },
+    "response": {
+      "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "hostname": "images.example.com",
+      "status": "failed",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
+      "problems": [
+        "example"
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.retrieve",
+    "options": {
+      "domainId": "dom/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/domains/dom%2F1%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "hostname": "images.example.com",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
+      "problems": [
+        "example"
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.retrieve",
+    "options": {
+      "domainId": "dom/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/domains/dom%2F1%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "hostname": "images.example.com",
+      "status": "pending-certificate",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
+      "problems": [
+        "example"
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.retrieve",
+    "options": {
+      "domainId": "dom/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/domains/dom%2F1%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "hostname": "images.example.com",
+      "status": "active",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
+      "problems": [
+        "example"
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.retrieve",
+    "options": {
+      "domainId": "dom/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/domains/dom%2F1%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "hostname": "images.example.com",
+      "status": "failed",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
+      "problems": [
+        "example"
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.update",
+    "options": {
+      "domainId": "dom-1",
+      "siteId": null,
+      "cloudinaryPaths": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/domains/dom-1",
+      "query": {},
+      "body": {
+        "siteId": null,
+        "cloudinaryPaths": false
+      }
+    },
+    "response": {
+      "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "hostname": "images.example.com",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
+      "problems": [
+        "example"
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.update",
+    "options": {
+      "domainId": "dom-1",
+      "siteId": null,
+      "cloudinaryPaths": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/domains/dom-1",
+      "query": {},
+      "body": {
+        "siteId": null,
+        "cloudinaryPaths": false
+      }
+    },
+    "response": {
+      "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "hostname": "images.example.com",
+      "status": "pending-certificate",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
+      "problems": [
+        "example"
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.update",
+    "options": {
+      "domainId": "dom-1",
+      "siteId": null,
+      "cloudinaryPaths": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/domains/dom-1",
+      "query": {},
+      "body": {
+        "siteId": null,
+        "cloudinaryPaths": false
+      }
+    },
+    "response": {
+      "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "hostname": "images.example.com",
+      "status": "active",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
+      "problems": [
+        "example"
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "domains.update",
+    "options": {
+      "domainId": "dom-1",
+      "siteId": null,
+      "cloudinaryPaths": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/domains/dom-1",
+      "query": {},
+      "body": {
+        "siteId": null,
+        "cloudinaryPaths": false
+      }
+    },
+    "response": {
+      "id": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "hostname": "images.example.com",
+      "status": "failed",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
+      "problems": [
+        "example"
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1,
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
     "operation": "commentThreads.list",
     "options": {
       "siteId": "site-1"
@@ -123007,6 +123791,593 @@
     "inputContract": {
       "field": "classify",
       "location": "body"
+    }
+  },
+  {
+    "operation": "domains.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "dom-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "hostname": "images.dailybugle.example",
+          "status": "pending-dns",
+          "dnsRecord": {
+            "type": "CNAME",
+            "name": "images.dailybugle.example",
+            "value": "domains.cdn.calmlens.com"
+          },
+          "problems": [
+            "The hostname's CNAME record doesn't point at CalmLens yet."
+          ],
+          "cloudinaryPaths": true,
+          "checkedAt": 1760000400000,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": []
+    }
+  },
+  {
+    "operation": "domains.list",
+    "options": {
+      "cursor": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/domains",
+      "query": {
+        "cursor": "example"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "dom-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "hostname": "images.dailybugle.example",
+          "status": "pending-dns",
+          "dnsRecord": {
+            "type": "CNAME",
+            "name": "images.dailybugle.example",
+            "value": "domains.cdn.calmlens.com"
+          },
+          "problems": [
+            "The hostname's CNAME record doesn't point at CalmLens yet."
+          ],
+          "cloudinaryPaths": true,
+          "checkedAt": 1760000400000,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "cursor",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "domains.list",
+    "options": {
+      "pageSize": 1
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/domains",
+      "query": {
+        "pageSize": "1"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "dom-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "hostname": "images.dailybugle.example",
+          "status": "pending-dns",
+          "dnsRecord": {
+            "type": "CNAME",
+            "name": "images.dailybugle.example",
+            "value": "domains.cdn.calmlens.com"
+          },
+          "problems": [
+            "The hostname's CNAME record doesn't point at CalmLens yet."
+          ],
+          "cloudinaryPaths": true,
+          "checkedAt": 1760000400000,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "pageSize",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "domains.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/domains",
+      "query": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "dom-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "hostname": "images.dailybugle.example",
+          "status": "pending-dns",
+          "dnsRecord": {
+            "type": "CNAME",
+            "name": "images.dailybugle.example",
+            "value": "domains.cdn.calmlens.com"
+          },
+          "problems": [
+            "The hostname's CNAME record doesn't point at CalmLens yet."
+          ],
+          "cloudinaryPaths": true,
+          "checkedAt": 1760000400000,
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "siteId",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "domains.create",
+    "options": {
+      "hostname": "images.dailybugle.example"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": {
+        "hostname": "images.dailybugle.example"
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "hostname"
+      ]
+    }
+  },
+  {
+    "operation": "domains.create",
+    "options": {
+      "hostname": "images.example.com"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": {
+        "hostname": "images.example.com"
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "hostname",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "domains.create",
+    "options": {
+      "hostname": "images.dailybugle.example",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": {
+        "hostname": "images.dailybugle.example",
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "siteId",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "domains.create",
+    "options": {
+      "hostname": "images.dailybugle.example",
+      "cloudinaryPaths": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": {
+        "hostname": "images.dailybugle.example",
+        "cloudinaryPaths": true
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "cloudinaryPaths",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "domains.retrieve",
+    "options": {
+      "domainId": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/domains/dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "domainId"
+      ]
+    }
+  },
+  {
+    "operation": "domains.retrieve",
+    "options": {
+      "domainId": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/domains/dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": true,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "domainId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "domains.update",
+    "options": {
+      "domainId": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/domains/dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "query": {},
+      "body": {}
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": null,
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": false,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "domainId"
+      ]
+    }
+  },
+  {
+    "operation": "domains.update",
+    "options": {
+      "domainId": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "siteId": null,
+      "cloudinaryPaths": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/domains/dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "query": {},
+      "body": {
+        "siteId": null,
+        "cloudinaryPaths": false
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": null,
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": false,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "domainId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "domains.update",
+    "options": {
+      "domainId": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "cloudinaryPaths": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/domains/dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "query": {},
+      "body": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "cloudinaryPaths": false
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": null,
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": false,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "siteId",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "domains.update",
+    "options": {
+      "domainId": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "siteId": null,
+      "cloudinaryPaths": true
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/domains/dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "query": {},
+      "body": {
+        "siteId": null,
+        "cloudinaryPaths": true
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "siteId": null,
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.cdn.calmlens.com"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": false,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "cloudinaryPaths",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "domains.delete",
+    "options": {
+      "domainId": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/domains/dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "domainId"
+      ]
+    }
+  },
+  {
+    "operation": "domains.delete",
+    "options": {
+      "domainId": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/domains/dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "field": "domainId",
+      "location": "params"
     }
   },
   {

@@ -174,6 +174,14 @@ public final class ErrorCodes {
   public static final String SITE_NOT_FOUND = "site/not-found";
   /** {@code site/changed} (HTTP 409). */
   public static final String SITE_CHANGED = "site/changed";
+  /** {@code custom-domain/not-found} (HTTP 404). */
+  public static final String CUSTOM_DOMAIN_NOT_FOUND = "custom-domain/not-found";
+  /** {@code custom-domain/hostname-taken} (HTTP 409). */
+  public static final String CUSTOM_DOMAIN_HOSTNAME_TAKEN = "custom-domain/hostname-taken";
+  /** {@code custom-domain/limit-reached} (HTTP 409). */
+  public static final String CUSTOM_DOMAIN_LIMIT_REACHED = "custom-domain/limit-reached";
+  /** {@code custom-domain/unavailable} (HTTP 503). */
+  public static final String CUSTOM_DOMAIN_UNAVAILABLE = "custom-domain/unavailable";
   /** {@code site/limit-reached} (HTTP 409). */
   public static final String SITE_LIMIT_REACHED = "site/limit-reached";
   /** {@code site/origin-not-allowed} (HTTP 403). */
@@ -405,6 +413,10 @@ public final class ErrorCodes {
       Map.entry(AUTHOR_STATUS_UNTIL_INVALID, 422),
       Map.entry(SITE_NOT_FOUND, 404),
       Map.entry(SITE_CHANGED, 409),
+      Map.entry(CUSTOM_DOMAIN_NOT_FOUND, 404),
+      Map.entry(CUSTOM_DOMAIN_HOSTNAME_TAKEN, 409),
+      Map.entry(CUSTOM_DOMAIN_LIMIT_REACHED, 409),
+      Map.entry(CUSTOM_DOMAIN_UNAVAILABLE, 503),
       Map.entry(SITE_LIMIT_REACHED, 409),
       Map.entry(SITE_ORIGIN_NOT_ALLOWED, 403),
       Map.entry(COMMENTS_DISABLED, 403),

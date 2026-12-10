@@ -942,7 +942,7 @@ def _present(capability: dict[str, Any]) -> bool:
 
 
 #: The client's resource classes, whose public methods the stale-method check lists.
-_RESOURCE_CLASSES = {"Assets", "Folders", "HashLists", "Authors", "UploadTokens", "CommenterTokens", "Sites",
+_RESOURCE_CLASSES = {"Assets", "Folders", "HashLists", "Authors", "UploadTokens", "CommenterTokens", "Sites", "Domains",
                      "CommentThreads", "Comments", "Commenters", "Policies", "Lenses", "UploadPresets",
                      "ProjectSettings", "MetadataFields", "Text", "Events", "CDN"}
 

@@ -28,6 +28,7 @@ use std::{
 mod cdn;
 mod comments;
 mod configuration;
+mod domains;
 mod policies;
 
 use cdn::{
@@ -163,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 97] = [
+pub(super) const OPERATIONS: [&str; 103] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -204,6 +205,12 @@ pub(super) const OPERATIONS: [&str; 97] = [
     "sites.update",
     "sites.delete",
     "sites.importComments",
+    "domains.list",
+    "domains.iterate",
+    "domains.create",
+    "domains.retrieve",
+    "domains.update",
+    "domains.delete",
     "commentThreads.list",
     "commentThreads.iterate",
     "commentThreads.retrieve",
@@ -1091,6 +1098,8 @@ pub(super) struct Backend {
     policies: policies::Policies,
     /// Sites, comment threads, comments and commenters.
     comments: comments::Comments,
+    /// Custom domains.
+    domains: domains::Domains,
     configuration: configuration::Configuration,
     /// The `resource.sequence` of each asset's latest event, which the API keeps on the asset.
     asset_sequences: HashMap<String, u64>,
@@ -1531,6 +1540,7 @@ impl Backend {
             replays: HashMap::new(),
             policies: policies::Policies::default(),
             comments: comments::Comments::default(),
+            domains: domains::Domains::default(),
             configuration: configuration::Configuration::default(),
             asset_sequences: HashMap::new(),
             processing_options: HashMap::new(),
@@ -2400,7 +2410,7 @@ impl Backend {
         let status = match operation {
             Some(
                 "folders.create" | "hashLists.create" | "policies.create" | "lenses.create"
-                | "sites.create",
+                | "sites.create" | "domains.create",
             ) => 201,
             Some("hashLists.addEntry") if self.storage.hash_list_entries.len() > entries => 201,
             // A new review; the one already waiting is 200.
@@ -2464,6 +2474,8 @@ impl Backend {
                     ("GET", "authors") => self.list_authors(q),
                     ("GET", "sites") => self.list_sites(q),
                     ("POST", "sites") => self.create_site(body, now),
+                    ("GET", "domains") => self.list_domains(q),
+                    ("POST", "domains") => self.create_domain(body, now),
                     (_, _) if matches!(route, [authors, _] if authors == "authors") => {
                         self.author_route(method, &route[1], body, now)
                     }
@@ -2528,6 +2540,7 @@ impl Backend {
             [scope, id, suffix @ ..] if scope == "sites" => {
                 self.site_route(method, id, &suffix.join("/"), body, q, now)
             }
+            [scope, id] if scope == "domains" => self.domain_route(method, id, body, now),
             [scope, id] if scope == "comment-threads" => self.thread_route(method, id, body),
             [scope, id] if scope == "comments" => self.comment_route(method, id, body, now),
             [scope, id, suffix @ ..] if scope == "commenters" => {
@@ -5100,6 +5113,11 @@ impl Backend {
             ("PATCH", ["sites", _]) => "sites.update",
             ("DELETE", ["sites", _]) => "sites.delete",
             ("POST", ["sites", _, "comment-imports"]) => "sites.importComments",
+            ("GET", ["projects", _, "domains"]) => "domains.list",
+            ("POST", ["projects", _, "domains"]) => "domains.create",
+            ("GET", ["domains", _]) => "domains.retrieve",
+            ("PATCH", ["domains", _]) => "domains.update",
+            ("DELETE", ["domains", _]) => "domains.delete",
             ("GET", ["sites", _, "comment-threads"]) => "commentThreads.list",
             ("GET", ["sites", _, "comments"]) => "comments.list",
             ("GET", ["sites", _, "commenters"]) => "commenters.list",
@@ -5164,6 +5182,7 @@ fn covers(target: &str, operation: &str) -> bool {
                 | ("assets.iterateTimeline", "assets.listTimeline")
                 | ("folders.iterate", "folders.list")
                 | ("sites.iterate", "sites.list")
+                | ("domains.iterate", "domains.list")
                 | ("commentThreads.iterate", "commentThreads.list")
                 | ("comments.iterate", "comments.list")
                 | ("commenters.iterate", "commenters.list")

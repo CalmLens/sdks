@@ -87,6 +87,10 @@ module CalmLens
     AUTHOR_STATUS_UNTIL_INVALID = 'author/status-until-invalid'
     SITE_NOT_FOUND = 'site/not-found'
     SITE_CHANGED = 'site/changed'
+    CUSTOM_DOMAIN_NOT_FOUND = 'custom-domain/not-found'
+    CUSTOM_DOMAIN_HOSTNAME_TAKEN = 'custom-domain/hostname-taken'
+    CUSTOM_DOMAIN_LIMIT_REACHED = 'custom-domain/limit-reached'
+    CUSTOM_DOMAIN_UNAVAILABLE = 'custom-domain/unavailable'
     SITE_LIMIT_REACHED = 'site/limit-reached'
     SITE_ORIGIN_NOT_ALLOWED = 'site/origin-not-allowed'
     COMMENTS_DISABLED = 'comments/disabled'
@@ -234,6 +238,10 @@ module CalmLens
       'author/status-until-invalid' => 422,
       'site/not-found' => 404,
       'site/changed' => 409,
+      'custom-domain/not-found' => 404,
+      'custom-domain/hostname-taken' => 409,
+      'custom-domain/limit-reached' => 409,
+      'custom-domain/unavailable' => 503,
       'site/limit-reached' => 409,
       'site/origin-not-allowed' => 403,
       'comments/disabled' => 403,

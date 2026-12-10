@@ -88,6 +88,7 @@ Treat a status you don't recognise as not allowed. `Assets.Create` queues proces
 - [Poll the project event feed](https://calmlens.com/docs/sdk/go/reference#events-feed) and decode each event's typed facts.
 - [Verify webhook deliveries](https://calmlens.com/docs/sdk/go/reference#webhooks) with `net/http`, chi or gin.
 - [Deliver content from the CDN](https://calmlens.com/docs/sdk/go/reference#cdn) with signed URLs, lenses, image transforms and [viewer claims](https://calmlens.com/docs/sdk/go/reference#viewer-claims).
+- Serve assets from hostnames of your own with `Domains` (`List`, `ListAll`, `Create`, `Retrieve`, `Update`, `Delete`): add the returned `DNSRecord` at your DNS provider, and a domain becomes `active` once it points at CalmLens and its certificate is issued.
 - Rely on [safe automatic retries and idempotency keys](https://calmlens.com/docs/sdk/go/reference#retries-and-idempotency), [configurable timeouts](https://calmlens.com/docs/sdk/go/reference#client-options) and [per-call deadlines](https://calmlens.com/docs/sdk/go/reference#per-call-options) and [structured errors](https://calmlens.com/docs/sdk/go/reference#errors).
 - Forward webhooks during local development with the [CalmLens CLI](https://calmlens.com/docs/guides/local-development).
 

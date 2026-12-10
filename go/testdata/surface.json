@@ -696,6 +696,76 @@
       }
     },
     {
+      "id": "domains.list",
+      "kind": "method",
+      "description": "Get a page of the project's custom domains, newest first",
+      "names": {
+        "javascript": "domains.list",
+        "python": "domains.list",
+        "go": "Domains.List",
+        "rust": "domains().list",
+        "java": "domains().list",
+        "ruby": "domains.list",
+        "php": "domains->list"
+      }
+    },
+    {
+      "id": "domains.create",
+      "kind": "method",
+      "description": "Add a domain of your own to serve the project's assets from. Add the returned `dnsRecord` at your DNS provider; the domain becomes `active` once it points here and its certificate is issued.",
+      "names": {
+        "javascript": "domains.create",
+        "python": "domains.create",
+        "go": "Domains.Create",
+        "rust": "domains().create",
+        "java": "domains().create",
+        "ruby": "domains.create",
+        "php": "domains->create"
+      }
+    },
+    {
+      "id": "domains.retrieve",
+      "kind": "method",
+      "description": "Get a custom domain by ID, with its current status",
+      "names": {
+        "javascript": "domains.retrieve",
+        "python": "domains.retrieve",
+        "go": "Domains.Retrieve",
+        "rust": "domains().retrieve",
+        "java": "domains().retrieve",
+        "ruby": "domains.retrieve",
+        "php": "domains->retrieve"
+      }
+    },
+    {
+      "id": "domains.update",
+      "kind": "method",
+      "description": "Change a custom domain's site, or whether it serves Cloudinary-style paths",
+      "names": {
+        "javascript": "domains.update",
+        "python": "domains.update",
+        "go": "Domains.Update",
+        "rust": "domains().update",
+        "java": "domains().update",
+        "ruby": "domains.update",
+        "php": "domains->update"
+      }
+    },
+    {
+      "id": "domains.delete",
+      "kind": "method",
+      "description": "Stop serving assets from a custom domain and remove its certificate. Links on the domain stop working; the assets stay.",
+      "names": {
+        "javascript": "domains.delete",
+        "python": "domains.delete",
+        "go": "Domains.Delete",
+        "rust": "domains().delete",
+        "java": "domains().delete",
+        "ruby": "domains.delete",
+        "php": "domains->delete"
+      }
+    },
+    {
       "id": "hashLists.list",
       "kind": "method",
       "description": "Get a page of a project's hash lists, newest first",
@@ -1323,6 +1393,20 @@
         "java": "sites().iterate",
         "ruby": "sites.list",
         "php": "sites->each"
+      }
+    },
+    {
+      "id": "domains.iterate",
+      "kind": "method",
+      "description": "Iterates every custom domain of the project across pages.",
+      "names": {
+        "javascript": "domains.list",
+        "python": "domains.iter",
+        "go": "Domains.ListAll",
+        "rust": "domains().iterate",
+        "java": "domains().iterate",
+        "ruby": "domains.list",
+        "php": "domains->each"
       }
     },
     {
@@ -2985,6 +3069,34 @@
       "retryable": false,
       "local": false,
       "kind": "conflict"
+    },
+    {
+      "code": "custom-domain/not-found",
+      "status": 404,
+      "retryable": false,
+      "local": false,
+      "kind": "not-found"
+    },
+    {
+      "code": "custom-domain/hostname-taken",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "custom-domain/limit-reached",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "custom-domain/unavailable",
+      "status": 503,
+      "retryable": true,
+      "local": false,
+      "kind": "server"
     },
     {
       "code": "site/limit-reached",

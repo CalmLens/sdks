@@ -76,6 +76,9 @@ Treat a status you don't recognise, and a failed request, as not allowed.
   `client.project_settings` (`get`, `patch`, `update`) and `client.metadata_fields` (`list`, `ensure`, `delete`). `ensure`
   creates or replaces [upload presets](https://calmlens.com/docs/guides/upload-presets) by key and metadata fields
   by ID; send the `revision` you read to refuse a change made since.
+- Serve assets from hostnames of your own: `client.domains` (`list`, `iter`, `create`, `retrieve`, `update`,
+  `delete`). Add a new domain's `dns_record` at your DNS provider; it becomes `active` once it points at
+  CalmLens and its certificate is issued.
 - [Deliver content through the CDN](https://calmlens.com/docs/sdk/python/reference#cdn) with
   [lenses and transforms](https://calmlens.com/docs/sdk/python/reference#lenses), signed URLs and
   [viewer claims](https://calmlens.com/docs/sdk/python/reference#viewer-claims).

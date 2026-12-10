@@ -168,7 +168,8 @@ final class MockServerClient
         'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
         'authors.retrieve', 'authors.update', 'authors.delete', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
-        'sites.update', 'sites.delete', 'sites.importComments', 'commentThreads.list', 'commentThreads.each', 'commentThreads.retrieve',
+        'sites.update', 'sites.delete', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
+        'domains.update', 'domains.delete', 'commentThreads.list', 'commentThreads.each', 'commentThreads.retrieve',
         'commentThreads.update', 'comments.list', 'comments.each', 'comments.retrieve', 'comments.update', 'commenters.list',
         'commenters.each', 'commenters.retrieve', 'commenters.export', 'commenters.delete', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
@@ -212,6 +213,8 @@ final class MockServerClient
     public array $authors = [];
     /** @var array<string, array> Sites by ID, oldest first, as the API returns them. */
     public array $sites = [];
+    /** @var array<string, array> Custom domains by ID, oldest first, as the API returns them. */
+    public array $domains = [];
     /** @var array<string, array> Comment threads by ID, oldest first: the API's fields but `commentCount`, counted when read. */
     public array $commentThreads = [];
     /**
@@ -952,6 +955,8 @@ final class MockServerClient
                 'GET authors' => ['authors.list'],
                 'GET sites' => ['sites.list', 'sites.each'],
                 'POST sites' => ['sites.create'],
+                'GET domains' => ['domains.list', 'domains.each'],
+                'POST domains' => ['domains.create'],
                 'GET hash-lists' => ['hashLists.list', 'hashLists.each'],
                 'POST hash-lists' => ['hashLists.create'],
                 'GET policy' => ['policies.retrieveAssigned'],
@@ -990,6 +995,10 @@ final class MockServerClient
         if ($resource === 'hash-lists' && isset($parts[1])) {
             $name = ['GET ' => 'retrieve', 'PATCH ' => 'update', 'DELETE ' => 'delete', 'GET entries' => 'listEntries', 'POST entries' => 'addEntry'][$method . ' ' . $suffix] ?? null;
             return $name === null ? [] : ($name === 'listEntries' ? ['hashLists.listEntries', 'hashLists.eachEntry'] : ["hashLists.$name"]);
+        }
+        if ($resource === 'domains' && isset($parts[1]) && !isset($parts[2])) {
+            $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
+            return $name === null ? [] : ["domains.$name"];
         }
         if ($resource === 'hash-list-entries' && isset($parts[1])) {
             return $method === 'DELETE' && $suffix === '' ? ['hashLists.removeEntry'] : [];
@@ -1356,6 +1365,8 @@ final class MockServerClient
                     return $this->page($this->sites, $query, "sites:{$this->projectId}");
                 })(),
                 $route === 'POST sites' => $this->createSite($json),
+                $route === 'GET domains' => $this->listDomains($query),
+                $route === 'POST domains' => $this->createDomain($json),
                 $route === 'GET hash-lists' => $this->page($this->hashLists, $query, $this->projectId . '/hash-lists'),
                 $route === 'POST hash-lists' => $this->createHashList($json),
                 $route === 'GET policy' => $this->toPolicy($this->policy($this->ensurePolicies())),
@@ -1391,6 +1402,9 @@ final class MockServerClient
         }
         if (($parts[0] ?? null) === 'sites' && isset($parts[1]) && count($parts) <= 3) {
             return $this->siteRoute($method, $parts[1], $parts[2] ?? '', $query, $json);
+        }
+        if (($parts[0] ?? null) === 'domains' && isset($parts[1]) && !isset($parts[2])) {
+            return $this->domainRoute($method, $parts[1], $json);
         }
         if (($parts[0] ?? null) === 'comment-threads' && isset($parts[1]) && !isset($parts[2])) {
             return $this->commentThreadRoute($method, $parts[1], $json);
@@ -3849,6 +3863,147 @@ final class MockServerClient
             'comments' => self::resolveCommentSettings($comments, $site['comments']), 'updatedAt' => ($this->now)(),
             'revision' => $site['revision'] + 1] + $site;
         return $this->sites[$siteId] = $site;
+    }
+
+    // Custom domains, like the API's (CustomDomains.ts). The mock has no edge provider: a new
+    // domain waits for its DNS record (`pending-dns`) and is never checked, so it stays there.
+
+    /** The most custom domains a project has, like the API's. */
+    private const DOMAINS_MAX_PER_PROJECT = 10;
+    /** A custom domain's hostname: a subdomain, ending in an alphabetic top-level domain (CustomDomain.ts). */
+    private const DOMAIN_HOSTNAME_PATTERN = '/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$/D';
+    private const DOMAIN_HOSTNAME_MAX_LENGTH = 253;
+    /** What every domain's CNAME record points to, like the API's. */
+    private const DOMAIN_CNAME_TARGET = 'domains.cdn.calmlens.com';
+    private const SITE_ID_PATTERN = '/^site_[0-9A-Za-z]{20}$/D';
+
+    private function domain(string $domainId): array
+    {
+        return $this->domains[$domainId] ?? self::fail(ErrorCodes::CUSTOM_DOMAIN_NOT_FOUND, null, 'Custom domain not found.');
+    }
+
+    /** A custom domain's hostname, trimmed and lowercased: a subdomain that isn't CalmLens's own. */
+    private static function checkDomainHostname(mixed $hostname): string
+    {
+        if (!is_string($hostname)) {
+            self::refuse('validation/invalid-type', 'hostname', $hostname);
+        }
+        $normalized = strtolower(trim($hostname));
+        if (strlen($normalized) > self::DOMAIN_HOSTNAME_MAX_LENGTH) {
+            self::invalid('validation/too-big', 'hostname', $normalized);
+        }
+        if (!preg_match(self::DOMAIN_HOSTNAME_PATTERN, $normalized)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'hostname', $normalized);
+        }
+        if ($normalized === 'calmlens.com' || str_ends_with($normalized, '.calmlens.com')) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'hostname', $normalized);
+        }
+        return $normalized;
+    }
+
+    /** A body's `siteId`: a site ID, or null for the project as a whole; absent() when left out. */
+    private static function checkDomainSiteId(array $json): mixed
+    {
+        $siteId = self::member($json, 'siteId');
+        if ($siteId === self::absent() || $siteId === null) {
+            return $siteId;
+        }
+        if (!is_string($siteId)) {
+            self::invalid('validation/invalid-type', 'siteId', $siteId);
+        }
+        if (!preg_match(self::SITE_ID_PATTERN, $siteId)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'siteId', $siteId);
+        }
+        return $siteId;
+    }
+
+    private static function checkDomainCloudinaryPaths(array $json): ?bool
+    {
+        if (array_key_exists('cloudinaryPaths', $json) && !is_bool($json['cloudinaryPaths'])) {
+            self::invalid('validation/invalid-type', 'cloudinaryPaths', $json['cloudinaryPaths']);
+        }
+        return $json['cloudinaryPaths'] ?? null;
+    }
+
+    /** `GET /projects/:projectId/domains`: newest first, or only a site's with `siteId`. */
+    private function listDomains(array $query): array
+    {
+        self::checkCursorQuery($query, ['siteId']);
+        $siteId = $query['siteId'] ?? null;
+        if ($siteId !== null && (!is_string($siteId) || !preg_match(self::SITE_ID_PATTERN, $siteId))) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'siteId', $siteId);
+        }
+        $domains = array_filter($this->domains, fn (array $domain) => $siteId === null || $domain['siteId'] === $siteId);
+        return $this->page($domains, $query, "domains:{$this->projectId}:" . ($siteId ?? ''));
+    }
+
+    /**
+     * `POST /projects/:projectId/domains`: the site must be the project's, the 11th domain is
+     * `custom-domain/limit-reached` and a hostname already added is `custom-domain/hostname-taken`.
+     */
+    private function createDomain(array $json): array
+    {
+        self::rejectUnknownKeys($json, '', ['hostname', 'siteId', 'cloudinaryPaths']);
+        $hostname = self::checkDomainHostname(self::member($json, 'hostname'));
+        $siteId = self::checkDomainSiteId($json);
+        $cloudinaryPaths = self::checkDomainCloudinaryPaths($json);
+        $siteId = is_string($siteId) ? $siteId : null;
+        if ($siteId !== null) {
+            $this->site($siteId);
+        }
+        if (count($this->domains) >= self::DOMAINS_MAX_PER_PROJECT) {
+            self::fail(ErrorCodes::CUSTOM_DOMAIN_LIMIT_REACHED, null, 'The project has the most custom domains it can have.',
+                ['limit' => self::DOMAINS_MAX_PER_PROJECT]);
+        }
+        foreach ($this->domains as $domain) {
+            if ($domain['hostname'] === $hostname) {
+                self::fail(ErrorCodes::CUSTOM_DOMAIN_HOSTNAME_TAKEN, null, 'The hostname is already added.', ['hostname' => $hostname]);
+            }
+        }
+        $now = ($this->now)();
+        $domain = ['id' => ($this->createId)('dom'), 'projectId' => $this->projectId, 'siteId' => $siteId, 'hostname' => $hostname,
+            'status' => 'pending-dns', 'dnsRecord' => ['type' => 'CNAME', 'name' => $hostname, 'value' => self::DOMAIN_CNAME_TARGET],
+            'problems' => [], 'cloudinaryPaths' => $cloudinaryPaths ?? false, 'checkedAt' => null, 'createdAt' => $now, 'updatedAt' => $now];
+        // Like the API, a new domain is 201 Created.
+        $this->status = 201;
+        return $this->domains[$domain['id']] = $domain;
+    }
+
+    /** GET, PATCH and DELETE /domains/:domainId, like the API. */
+    private function domainRoute(string $method, string $domainId, array $json): ?array
+    {
+        switch ($method) {
+            case 'GET':
+                return $this->domain($domainId);
+            case 'PATCH':
+                return $this->updateDomain($domainId, $json);
+            case 'DELETE':
+                // The domain stops serving; its assets stay.
+                $this->domain($domainId);
+                unset($this->domains[$domainId]);
+                return null;
+        }
+        throw new \LogicException("MockServerClient does not emulate $method for a custom domain; enqueue a response for it");
+    }
+
+    /** `PATCH /domains/:domainId`: changes only what the body holds; `siteId: null` clears it. */
+    private function updateDomain(string $domainId, array $json): array
+    {
+        self::rejectUnknownKeys($json, '', ['siteId', 'cloudinaryPaths']);
+        $siteId = self::checkDomainSiteId($json);
+        $cloudinaryPaths = self::checkDomainCloudinaryPaths($json);
+        $domain = $this->domain($domainId);
+        if (is_string($siteId)) {
+            $this->site($siteId);
+        }
+        if ($siteId !== self::absent()) {
+            $domain['siteId'] = $siteId;
+        }
+        if ($cloudinaryPaths !== null) {
+            $domain['cloudinaryPaths'] = $cloudinaryPaths;
+        }
+        $domain['updatedAt'] = ($this->now)();
+        return $this->domains[$domainId] = $domain;
     }
 
     /**

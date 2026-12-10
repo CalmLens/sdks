@@ -56,7 +56,7 @@ __all__ = [
     "WebhookEventPayload", "TextRegion", "DetectedQrCode", "DetectedLink", "EvaluatedLinkDetectionResult", "LinkDetectionResult",
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "AuthorStatus", "Author", "AuthorPage",
-    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentColorScheme", "CommentTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CommentSignInParams", "CommentThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "Commenter", "CommenterPage", "CommenterExportComment", "CommenterExportLike", "CommenterExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentColorScheme", "CommentTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "CommentThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "Commenter", "CommenterPage", "CommenterExportComment", "CommenterExportLike", "CommenterExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -1666,6 +1666,51 @@ class Site(CalmLensObject):
 class SitePage(ListObject[Site]):
     """One page of the project's sites, newest first."""
     items: List[Site]
+    has_more: bool
+    next_cursor: Optional[str]
+
+
+#: ``pending-dns`` until the DNS record points the hostname at CalmLens, ``pending-certificate``
+#: while its certificate is issued, ``active`` once it serves assets, and ``failed`` when
+#: verification or the certificate can't complete (see ``problems``).
+CustomDomainStatus = Literal["pending-dns", "pending-certificate", "active", "failed"]
+
+
+class CustomDomainDnsRecord(CalmLensObject):
+    """The DNS record to add at the domain's DNS provider."""
+    #: The record type.
+    type: Literal["CNAME"]
+    #: The record's name: the domain's hostname.
+    name: str
+    #: What the record points to.
+    value: str
+
+
+class CustomDomain(CalmLensObject):
+    """A hostname of your own, such as ``images.example.com``, that serves the project's assets.
+    Add its ``dns_record`` at your DNS provider; it becomes ``active`` once the record points at
+    CalmLens and its certificate is issued."""
+    id: str
+    project_id: str
+    #: The site the domain belongs to; ``None`` for the project as a whole.
+    site_id: Optional[str]
+    hostname: str
+    status: Union[CustomDomainStatus, str]
+    dns_record: CustomDomainDnsRecord
+    #: What is holding up verification or the certificate; empty when nothing is.
+    problems: List[str]
+    #: Whether the domain also serves Cloudinary-style delivery paths
+    #: (``/image/upload/w_400/folder/name.jpg``), finding each asset by its external ID.
+    cloudinary_paths: bool
+    #: When the domain's status was last checked; ``None`` before the first check.
+    checked_at: Optional[int]
+    created_at: int
+    updated_at: Optional[int]
+
+
+class CustomDomainPage(ListObject[CustomDomain]):
+    """One page of the project's custom domains, newest first."""
+    items: List[CustomDomain]
     has_more: bool
     next_cursor: Optional[str]
 

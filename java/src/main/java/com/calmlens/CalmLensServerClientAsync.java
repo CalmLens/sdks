@@ -29,6 +29,7 @@ public final class CalmLensServerClientAsync {
   private final FolderServiceAsync folders = new FolderServiceAsync();
   private final AuthorServiceAsync authors = new AuthorServiceAsync();
   private final SiteServiceAsync sites = new SiteServiceAsync();
+  private final CustomDomainServiceAsync domains = new CustomDomainServiceAsync();
   private final CommentThreadServiceAsync commentThreads = new CommentThreadServiceAsync();
   private final CommentServiceAsync comments = new CommentServiceAsync();
   private final CommenterServiceAsync commenters = new CommenterServiceAsync();
@@ -63,6 +64,9 @@ public final class CalmLensServerClientAsync {
 
   /** @return {@link CalmLensServerClient#sites()}, asynchronous */
   public SiteServiceAsync sites() { return sites; }
+
+  /** @return {@link CalmLensServerClient#domains()}, asynchronous */
+  public CustomDomainServiceAsync domains() { return domains; }
 
   /** @return {@link CalmLensServerClient#commentThreads()}, asynchronous */
   public CommentThreadServiceAsync commentThreads() { return commentThreads; }
@@ -743,6 +747,88 @@ public final class CalmLensServerClientAsync {
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<CommentImportResult> importComments(String siteId, CommentImportParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sites().importComments(siteId, params, requestOptions)); }
+  }
+
+  /** {@link CalmLensServerClient.CustomDomainService}, asynchronous. */
+  public final class CustomDomainServiceAsync {
+    private CustomDomainServiceAsync() {}
+
+    /**
+     * {@link CalmLensServerClient.CustomDomainService#list()}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CustomDomainPage> list() { return run(() -> sync.domains().list()); }
+
+    /**
+     * {@link CalmLensServerClient.CustomDomainService#list(CustomDomainListParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CustomDomainPage> list(@Nullable CustomDomainListParams params) { return run(() -> sync.domains().list(params)); }
+
+    /**
+     * {@link CalmLensServerClient.CustomDomainService#list(CustomDomainListParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CustomDomainPage> list(@Nullable CustomDomainListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.domains().list(params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.CustomDomainService#retrieve(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CustomDomain> retrieve(String domainId) { return run(() -> sync.domains().retrieve(domainId)); }
+
+    /**
+     * {@link CalmLensServerClient.CustomDomainService#retrieve(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CustomDomain> retrieve(String domainId, @Nullable RequestOptions requestOptions) { return run(() -> sync.domains().retrieve(domainId, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.CustomDomainService#create(CustomDomainCreateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CustomDomain> create(CustomDomainCreateParams params) { return run(() -> sync.domains().create(params)); }
+
+    /**
+     * {@link CalmLensServerClient.CustomDomainService#create(CustomDomainCreateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CustomDomain> create(CustomDomainCreateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.domains().create(params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.CustomDomainService#update(String, CustomDomainUpdateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CustomDomain> update(String domainId, CustomDomainUpdateParams params) { return run(() -> sync.domains().update(domainId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.CustomDomainService#update(String, CustomDomainUpdateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CustomDomain> update(String domainId, CustomDomainUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.domains().update(domainId, params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.CustomDomainService#delete(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Void> delete(String domainId) { return run(() -> { sync.domains().delete(domainId); return null; }); }
+
+    /**
+     * {@link CalmLensServerClient.CustomDomainService#delete(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Void> delete(String domainId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.domains().delete(domainId, requestOptions); return null; }); }
   }
 
   /** {@link CalmLensServerClient.CommentThreadService}, asynchronous. */

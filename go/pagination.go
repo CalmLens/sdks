@@ -332,6 +332,18 @@ func (s *SitesService) ListAll(options ListSitesOptions) *Iterator[Site] {
 	})
 }
 
+// ListAll iterates over every custom domain of the project, starting at options.Cursor.
+func (s *DomainsService) ListAll(options ListDomainsOptions) *Iterator[CustomDomain] {
+	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]CustomDomain, string, bool, error) {
+		options.Cursor = cursor
+		page, err := s.List(ctx, options)
+		if err != nil {
+			return nil, "", false, err
+		}
+		return page.Items, cursorOf(page.NextCursor), page.HasMore, nil
+	})
+}
+
 // ListAll iterates over every comment thread of options.SiteID, starting at options.Cursor.
 func (s *CommentThreadsService) ListAll(options ListCommentThreadsOptions) *Iterator[CommentThread] {
 	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]CommentThread, string, bool, error) {

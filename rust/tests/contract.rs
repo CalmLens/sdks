@@ -14,9 +14,9 @@ use calmlens::testing::{
 };
 use calmlens::{
     AssetsClient, AuthorsClient, CdnClient, CommentThreadsClient, CommenterTokensClient,
-    CommentersClient, CommentsClient, ErrorCode, EventsClient, FoldersClient, HashListsClient,
-    LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient, ServerClient,
-    SitesClient, TextClient, UploadPresetsClient, UploadTokensClient,
+    CommentersClient, CommentsClient, DomainsClient, ErrorCode, EventsClient, FoldersClient,
+    HashListsClient, LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient,
+    ServerClient, SitesClient, TextClient, UploadPresetsClient, UploadTokensClient,
 };
 use common::{compare_typed, fixture, input, invoke, iterator, typed, whole_numbers};
 use futures_util::FutureExt;
@@ -1965,6 +1965,12 @@ fn references() -> BTreeSet<&'static str> {
         "sites().update" => ServerClient::sites, SitesClient::update;
         "sites().delete" => ServerClient::sites, SitesClient::delete;
         "sites().import_comments" => ServerClient::sites, SitesClient::import_comments;
+        "domains().list" => ServerClient::domains, DomainsClient::list;
+        "domains().iterate" => ServerClient::domains, DomainsClient::iterate;
+        "domains().create" => ServerClient::domains, DomainsClient::create;
+        "domains().retrieve" => ServerClient::domains, DomainsClient::retrieve;
+        "domains().update" => ServerClient::domains, DomainsClient::update;
+        "domains().delete" => ServerClient::domains, DomainsClient::delete;
         "comment_threads().list" => ServerClient::comment_threads, CommentThreadsClient::list;
         "comment_threads().iterate" => ServerClient::comment_threads, CommentThreadsClient::iterate;
         "comment_threads().retrieve" => ServerClient::comment_threads, CommentThreadsClient::retrieve;

@@ -695,6 +695,26 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The site changed after you read it. Read it again and retry with its new `revision`.",
 		status: 409
 	}),
+	CUSTOM_DOMAIN_NOT_FOUND: new ErrorCode({
+		id: "custom-domain/not-found",
+		defaultMessage: "Custom domain not found. Check the domain ID in the portal.",
+		status: 404
+	}),
+	CUSTOM_DOMAIN_HOSTNAME_TAKEN: new ErrorCode({
+		id: "custom-domain/hostname-taken",
+		defaultMessage: "This hostname is already added to a CalmLens project. Delete it there first, or use another hostname.",
+		status: 409
+	}),
+	CUSTOM_DOMAIN_LIMIT_REACHED: new ErrorCode({
+		id: "custom-domain/limit-reached",
+		defaultMessage: "This project has the most custom domains it can have. Delete one you no longer use.",
+		status: 409
+	}),
+	CUSTOM_DOMAIN_UNAVAILABLE: new ErrorCode({
+		id: "custom-domain/unavailable",
+		defaultMessage: "Custom domains can't be set up right now. Try again later.",
+		status: 503
+	}),
 	SITE_LIMIT_REACHED: new ErrorCode({
 		id: "site/limit-reached",
 		defaultMessage: "This project has the most sites it can have. Delete one you no longer use.",

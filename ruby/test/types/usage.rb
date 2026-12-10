@@ -124,6 +124,12 @@ commenter = client.commenters.retrieve('cmtr_1')
 client.commenters.export(commenter.id).comments.map(&:thread_key)
 client.commenters.list(site.id).map(&:published_comments)
 client.commenters.delete(commenter.id)
+domain = client.domains.create(hostname: 'images.dailybugle.example', site_id: site.id, cloudinary_paths: true)
+domain.dns_record.value
+client.domains.update(domain.id, site_id: nil, cloudinary_paths: false).status
+client.domains.retrieve(domain.id).problems
+client.domains.list(site_id: site.id, page_size: 10).auto_paging_each.map(&:hostname)
+client.domains.delete(domain.id)
 client.sites.delete(site.id)
 
 hash_list = client.hash_lists.create(name: 'Removed images', action: 'block', description: nil)

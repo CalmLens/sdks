@@ -891,6 +891,17 @@ _SITE_ORIGINS_MAX = 20
 _SITE_ORIGIN = re.compile(r"https?://[a-z0-9.-]+(:[0-9]{1,5})?")
 _SITE_CREATE_KEYS = ("name", "origins", "comments")
 _SITE_UPDATE_KEYS = ("name", "origins", "comments", "revision")
+_SITE_ID = re.compile(r"site_[0-9A-Za-z]{20}")
+#: The most custom domains a project can have (CustomDomain.ts, CUSTOM_DOMAINS_MAX_PER_PROJECT).
+_CUSTOM_DOMAINS_MAX_PER_PROJECT = 10
+_DOMAIN_CREATE_KEYS = ("hostname", "siteId", "cloudinaryPaths")
+_DOMAIN_UPDATE_KEYS = ("siteId", "cloudinaryPaths")
+#: A custom domain's hostname once trimmed and lowercased: a subdomain, ending in an alphabetic
+#: top-level domain (CustomDomain.ts), of up to 253 characters.
+_DOMAIN_HOSTNAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}")
+_DOMAIN_HOSTNAME_MAX_LENGTH = 253
+#: What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget).
+_DOMAIN_CNAME_TARGET = "domains.cdn.calmlens.com"
 _COMMENT_PREMODERATIONS = ("off", "new-commenters", "all")
 _COMMENT_SORTS = ("newest", "oldest", "top")
 _COMMENT_STATUSES = ("published", "limited", "pending", "removed", "deleted")
@@ -940,7 +951,9 @@ _OPERATIONS = frozenset({
     "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
     "hashLists.removeEntry", "sites.list", "sites.iterate", "sites.create", "sites.retrieve", "sites.update",
-    "sites.delete", "sites.importComments", "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve",
+    "sites.delete", "sites.importComments",
+    "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
+    "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve",
     "commentThreads.update", "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
     "commenters.list", "commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete",
     "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
@@ -1626,6 +1639,21 @@ def _check_integer(value: Any, path: str, minimum: int, maximum: int) -> int:
     return int(value)
 
 
+def _check_domain_hostname(hostname: Any) -> str:
+    """A custom domain's hostname, trimmed and lowercased: a subdomain of up to 253 characters
+    that isn't one of CalmLens's own."""
+    if not isinstance(hostname, str):
+        raise _invalid_field("validation/invalid-type", "hostname", hostname)
+    normalized = hostname.strip().lower()
+    if _js_length(normalized) > _DOMAIN_HOSTNAME_MAX_LENGTH:
+        raise _invalid_field("validation/too-big", "hostname", normalized)
+    if not _DOMAIN_HOSTNAME.fullmatch(normalized):
+        raise _invalid_field("validation/invalid-format", "hostname", normalized)
+    if normalized == "calmlens.com" or normalized.endswith(".calmlens.com"):
+        raise _invalid_field("validation/invalid-value", "hostname", normalized)
+    return normalized
+
+
 def _check_site_origins(origins: Any) -> list[str]:
     """A site's origins: up to 20, each trimmed and lowercased, a scheme and host with no path."""
     if not isinstance(origins, list):
@@ -1846,6 +1874,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # Sites, comment threads, comments and commenters by ID, as the API keeps them: a stored
         # comment adds ``importId`` and ``updatedAt``, a commenter its ``subject``.
         self._sites: dict[str, dict[str, Any]] = {}
+        # Custom domains by ID. The mock has no edge provider: a new domain waits for its DNS
+        # record (``pending-dns``) and is never checked, so it stays there.
+        self._domains: dict[str, dict[str, Any]] = {}
         self._comment_threads: dict[str, dict[str, Any]] = {}
         self._comments: dict[str, dict[str, Any]] = {}
         self._commenters: dict[str, dict[str, Any]] = {}
@@ -2468,6 +2499,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return ["authors.list"]
             if route == "sites":
                 return ["sites.list", "sites.iterate"] if method == "GET" else ["sites.create"]
+            if route == "domains":
+                return ["domains.list", "domains.iterate"] if method == "GET" else ["domains.create"]
             if len(parts) == 4 and parts[2] == "authors":
                 return ["authors." + {"GET": "retrieve", "PATCH": "update", "DELETE": "delete"}.get(method, "")]
             if route == "policy":
@@ -2511,6 +2544,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return [] if suffix else ["lenses." + by_method.get(method, "")]
         if resource == "upload-presets":
             return [] if suffix else ["uploadPresets.delete"]
+        if resource == "domains":
+            return [] if suffix else ["domains." + by_method.get(method, "")]
         if resource == "folders":
             return ["folders.move"] if suffix == "move" else ["folders." + by_method.get(method, "")]
         if resource == "hash-lists":
@@ -2668,7 +2703,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._failure_response(failure_response.for_operation(operation))
             # Like the API: a new folder or hash list is 201 Created, a queued batch 202 Accepted,
             # and deletes answer 200 with an empty object.
-            status = {"folders.create": 201, "hashLists.create": 201, "sites.create": 201, "policies.create": 201, "lenses.create": 201,
+            status = {"folders.create": 201, "hashLists.create": 201, "sites.create": 201, "domains.create": 201, "policies.create": 201, "lenses.create": 201,
                       "assets.batch": 202}.get(operation, 200)
             if isinstance(result, _Answer):
                 status, result = result.status, result.body
@@ -2724,6 +2759,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._dispatch_hash_list(method, identifier, suffix, query, body)
         if resource in ("sites", "comment-threads", "comments", "commenters"):
             return self._dispatch_comments(method, parts, query, body)
+        if resource == "domains":
+            if suffix or method not in ("GET", "PATCH", "DELETE"):
+                raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+            if method == "GET":
+                return self._domain(identifier)
+            return self._update_domain(identifier, body) if method == "PATCH" else self._delete_domain(identifier)
         if resource == "lenses" and not suffix:
             return self._dispatch_lens(method, identifier, body)
         if resource == "upload-presets":
@@ -2799,6 +2840,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return None
         if resource == "sites" and len(parts) == 1:
             return self._list_sites(query) if method == "GET" else self._create_site(body)
+        if resource == "domains":
+            if len(parts) > 1 or method not in ("GET", "POST"):
+                raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+            return self._list_domains(query) if method == "GET" else self._create_domain(body)
         if resource == "hash-lists":
             if method == "GET":
                 lists = [h for h in self.database_storage.hash_lists.values()
@@ -3733,6 +3778,86 @@ class MockCalmLensServerClient(CalmLensServerClient):
         for records in (self._comment_threads, self._comments, self._commenters):
             for record_id in [key for key, record in records.items() if record["siteId"] == site_id]:
                 del records[record_id]
+
+    # Custom domains live in memory, as CustomDomains.ts keeps them, and are never checked: each
+    # stays ``pending-dns``. Deleting a site leaves its domains.
+
+    def _domain(self, domain_id: str) -> dict[str, Any]:
+        domain = self._domains.get(domain_id)
+        if domain is None:
+            raise _Failure(error_codes.CUSTOM_DOMAIN_NOT_FOUND)
+        return domain
+
+    @staticmethod
+    def _check_domain_site_id(site_id: Any) -> Any:
+        """A body's ``siteId``: a site ID, or ``None`` for the project as a whole."""
+        if site_id is _ABSENT or site_id is None:
+            return site_id
+        if not isinstance(site_id, str):
+            raise _invalid_field("validation/invalid-type", "siteId", site_id)
+        if not _SITE_ID.fullmatch(site_id):
+            raise _invalid_field("validation/invalid-format", "siteId", site_id)
+        return site_id
+
+    @staticmethod
+    def _check_domain_cloudinary_paths(cloudinary_paths: Any) -> Any:
+        if cloudinary_paths is not _ABSENT and not isinstance(cloudinary_paths, bool):
+            raise _invalid_field("validation/invalid-type", "cloudinaryPaths", cloudinary_paths)
+        return cloudinary_paths
+
+    def _list_domains(self, query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /projects/:projectId/domains``: newest first, or only a site's with ``siteId``."""
+        self._cursor_page_query(query, ("siteId",))
+        site_id = query.get("siteId")
+        if site_id is not None and not (isinstance(site_id, str) and _SITE_ID.fullmatch(site_id)):
+            raise _invalid_field("validation/invalid-format", "siteId", site_id)
+        domains = [d for d in self._domains.values() if site_id is None or d["siteId"] == site_id]
+        page_query = {k: v for k, v in query.items() if k != "siteId"}
+        return self._page(domains, page_query, f"domains:{self.project_id}:{site_id or ''}")
+
+    def _create_domain(self, body: dict[str, Any]) -> dict[str, Any]:
+        """``POST /projects/:projectId/domains``: the site must be the project's, the 11th domain
+        is ``custom-domain/limit-reached`` and a hostname already added is
+        ``custom-domain/hostname-taken``."""
+        _reject_unknown_keys(body, "", _DOMAIN_CREATE_KEYS)
+        hostname = _check_domain_hostname(body.get("hostname", _ABSENT))
+        site_id = self._check_domain_site_id(body.get("siteId", _ABSENT))
+        cloudinary_paths = self._check_domain_cloudinary_paths(body.get("cloudinaryPaths", _ABSENT))
+        if isinstance(site_id, str):
+            self._site(site_id)
+        if len(self._domains) >= _CUSTOM_DOMAINS_MAX_PER_PROJECT:
+            raise _Failure(error_codes.CUSTOM_DOMAIN_LIMIT_REACHED, details={"limit": _CUSTOM_DOMAINS_MAX_PER_PROJECT})
+        if any(domain["hostname"] == hostname for domain in self._domains.values()):
+            raise _Failure(error_codes.CUSTOM_DOMAIN_HOSTNAME_TAKEN, details={"hostname": hostname})
+        now = self.now()
+        domain: dict[str, Any] = {
+            "id": self.create_id("dom"), "projectId": self.project_id, "siteId": site_id if isinstance(site_id, str) else None,
+            "hostname": hostname, "status": "pending-dns",
+            "dnsRecord": {"type": "CNAME", "name": hostname, "value": _DOMAIN_CNAME_TARGET}, "problems": [],
+            "cloudinaryPaths": False if cloudinary_paths is _ABSENT else cloudinary_paths, "checkedAt": None,
+            "createdAt": now, "updatedAt": now}
+        self._domains[domain["id"]] = domain
+        return domain
+
+    def _update_domain(self, domain_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """``PATCH /domains/:domainId``: changes only what the body holds; ``siteId: null`` clears it."""
+        _reject_unknown_keys(body, "", _DOMAIN_UPDATE_KEYS)
+        site_id = self._check_domain_site_id(body.get("siteId", _ABSENT))
+        cloudinary_paths = self._check_domain_cloudinary_paths(body.get("cloudinaryPaths", _ABSENT))
+        domain = self._domain(domain_id)
+        if isinstance(site_id, str):
+            self._site(site_id)
+        if site_id is not _ABSENT:
+            domain["siteId"] = site_id
+        if cloudinary_paths is not _ABSENT:
+            domain["cloudinaryPaths"] = cloudinary_paths
+        domain["updatedAt"] = self.now()
+        return domain
+
+    def _delete_domain(self, domain_id: str) -> None:
+        """``DELETE /domains/:domainId``: the domain stops serving; its assets stay."""
+        self._domain(domain_id)
+        del self._domains[domain_id]
 
     def _import_comments(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``POST /sites/:siteId/comment-imports``, line by line in order, like CommentServerApi.ts:

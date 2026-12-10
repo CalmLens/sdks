@@ -39,6 +39,7 @@ final class ServerClient
     public readonly Folders $folders;
     public readonly Authors $authors;
     public readonly Sites $sites;
+    public readonly Domains $domains;
     public readonly CommentThreads $commentThreads;
     public readonly Comments $comments;
     public readonly Commenters $commenters;
@@ -126,6 +127,7 @@ final class ServerClient
         $this->folders = new Folders($this->session);
         $this->authors = new Authors($this->session);
         $this->sites = new Sites($this->session);
+        $this->domains = new Domains($this->session);
         $this->commentThreads = new CommentThreads($this->session);
         $this->comments = new Comments($this->session);
         $this->commenters = new Commenters($this->session);

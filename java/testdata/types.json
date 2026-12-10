@@ -11448,6 +11448,225 @@
       }
     },
     {
+      "id": "domains.list",
+      "method": "GET",
+      "names": {
+        "javascript": "domains.list",
+        "python": "domains.list",
+        "go": "Domains.List",
+        "rust": "domains().list",
+        "java": "domains().list",
+        "ruby": "domains.list",
+        "php": "domains->list"
+      },
+      "options": {
+        "properties": {
+          "cursor": {
+            "location": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "pageSize": {
+            "location": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "siteId": {
+            "location": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [],
+        "clientOptions": []
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/shared.66"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "domains.create",
+      "method": "POST",
+      "names": {
+        "javascript": "domains.create",
+        "python": "domains.create",
+        "go": "Domains.Create",
+        "rust": "domains().create",
+        "java": "domains().create",
+        "ruby": "domains.create",
+        "php": "domains->create"
+      },
+      "options": {
+        "properties": {
+          "hostname": {
+            "location": "body",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "siteId": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "cloudinaryPaths": {
+            "location": "body",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        },
+        "required": [
+          "hostname"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "$ref": "#/definitions/shared.66"
+      }
+    },
+    {
+      "id": "domains.retrieve",
+      "method": "GET",
+      "names": {
+        "javascript": "domains.retrieve",
+        "python": "domains.retrieve",
+        "go": "Domains.Retrieve",
+        "rust": "domains().retrieve",
+        "java": "domains().retrieve",
+        "ruby": "domains.retrieve",
+        "php": "domains->retrieve"
+      },
+      "options": {
+        "properties": {
+          "domainId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "domainId"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "$ref": "#/definitions/shared.66"
+      }
+    },
+    {
+      "id": "domains.update",
+      "method": "PATCH",
+      "names": {
+        "javascript": "domains.update",
+        "python": "domains.update",
+        "go": "Domains.Update",
+        "rust": "domains().update",
+        "java": "domains().update",
+        "ruby": "domains.update",
+        "php": "domains->update"
+      },
+      "options": {
+        "properties": {
+          "domainId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "siteId": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "cloudinaryPaths": {
+            "location": "body",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        },
+        "required": [
+          "domainId"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "$ref": "#/definitions/shared.66"
+      }
+    },
+    {
+      "id": "domains.delete",
+      "method": "DELETE",
+      "names": {
+        "javascript": "domains.delete",
+        "python": "domains.delete",
+        "go": "Domains.Delete",
+        "rust": "domains().delete",
+        "java": "domains().delete",
+        "ruby": "domains.delete",
+        "php": "domains->delete"
+      },
+      "options": {
+        "properties": {
+          "domainId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "domainId"
+        ],
+        "clientOptions": []
+      },
+      "result": null
+    },
+    {
       "id": "hashLists.list",
       "method": "GET",
       "names": {
@@ -11489,7 +11708,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.66"
+              "$ref": "#/definitions/shared.67"
             }
           },
           "nextCursor": {
@@ -11537,7 +11756,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.66"
+        "$ref": "#/definitions/shared.67"
       }
     },
     {
@@ -11587,7 +11806,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.66"
+        "$ref": "#/definitions/shared.67"
       }
     },
     {
@@ -11642,7 +11861,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.66"
+        "$ref": "#/definitions/shared.67"
       }
     },
     {
@@ -11723,7 +11942,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.67"
+              "$ref": "#/definitions/shared.68"
             }
           },
           "nextCursor": {
@@ -11805,7 +12024,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.67"
+        "$ref": "#/definitions/shared.68"
       }
     },
     {
@@ -11878,7 +12097,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.68"
+              "$ref": "#/definitions/shared.69"
             }
           },
           "nextCursor": {
@@ -11926,7 +12145,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.68"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -11958,7 +12177,7 @@
           "settings": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.69"
+              "$ref": "#/definitions/shared.70"
             }
           },
           "presetId": {
@@ -11978,7 +12197,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.68"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -12032,7 +12251,7 @@
                         "sexual": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.73"
+                              "$ref": "#/definitions/shared.74"
                             },
                             {
                               "type": "null"
@@ -12042,7 +12261,7 @@
                         "violence": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.73"
+                              "$ref": "#/definitions/shared.74"
                             },
                             {
                               "type": "null"
@@ -12052,7 +12271,7 @@
                         "self-harm": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.73"
+                              "$ref": "#/definitions/shared.74"
                             },
                             {
                               "type": "null"
@@ -12062,7 +12281,7 @@
                         "harassment": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.73"
+                              "$ref": "#/definitions/shared.74"
                             },
                             {
                               "type": "null"
@@ -12072,7 +12291,7 @@
                         "hate": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.73"
+                              "$ref": "#/definitions/shared.74"
                             },
                             {
                               "type": "null"
@@ -12082,7 +12301,7 @@
                         "criminal-activity": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.73"
+                              "$ref": "#/definitions/shared.74"
                             },
                             {
                               "type": "null"
@@ -12092,7 +12311,7 @@
                         "personal-information": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.73"
+                              "$ref": "#/definitions/shared.74"
                             },
                             {
                               "type": "null"
@@ -12102,7 +12321,7 @@
                         "profanity": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.73"
+                              "$ref": "#/definitions/shared.74"
                             },
                             {
                               "type": "null"
@@ -12112,7 +12331,7 @@
                         "spam": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.73"
+                              "$ref": "#/definitions/shared.74"
                             },
                             {
                               "type": "null"
@@ -12139,7 +12358,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.68"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -12183,7 +12402,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.68"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -12227,7 +12446,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.68"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -12278,7 +12497,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.68"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -12327,7 +12546,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.68"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -12357,7 +12576,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.68"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -12402,7 +12621,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.74"
+              "$ref": "#/definitions/shared.75"
             }
           },
           "nextCursor": {
@@ -12516,7 +12735,7 @@
                   "processingOptions": {
                     "anyOf": [
                       {
-                        "$ref": "#/definitions/shared.75"
+                        "$ref": "#/definitions/shared.76"
                       },
                       {
                         "type": "null"
@@ -12570,7 +12789,7 @@
           "uploadPresets": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.74"
+              "$ref": "#/definitions/shared.75"
             }
           }
         },
@@ -12626,7 +12845,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.77"
+        "$ref": "#/definitions/shared.78"
       }
     },
     {
@@ -12733,7 +12952,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.77"
+        "$ref": "#/definitions/shared.78"
       }
     },
     {
@@ -12896,7 +13115,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.77"
+        "$ref": "#/definitions/shared.78"
       }
     },
     {
@@ -12917,7 +13136,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.80"
+        "$ref": "#/definitions/shared.81"
       }
     },
     {
@@ -12999,7 +13218,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.80"
+        "$ref": "#/definitions/shared.81"
       }
     },
     {
@@ -17351,6 +17570,98 @@
         "projectId": {
           "type": "string"
         },
+        "siteId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending-dns",
+            "pending-certificate",
+            "active",
+            "failed"
+          ]
+        },
+        "dnsRecord": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "CNAME"
+            },
+            "name": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "name",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cloudinaryPaths": {
+          "type": "boolean"
+        },
+        "checkedAt": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "siteId",
+        "hostname",
+        "status",
+        "dnsRecord",
+        "problems",
+        "cloudinaryPaths",
+        "checkedAt",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "shared.67": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
         "name": {
           "type": "string"
         },
@@ -17383,7 +17694,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.67": {
+    "shared.68": {
       "type": "object",
       "properties": {
         "id": {
@@ -17438,7 +17749,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.71": {
+    "shared.72": {
       "type": "object",
       "properties": {
         "allowances": {
@@ -17471,35 +17782,35 @@
       ],
       "additionalProperties": false
     },
-    "shared.70": {
+    "shared.71": {
       "type": "object",
       "properties": {
         "sexual": {
-          "$ref": "#/definitions/shared.71"
+          "$ref": "#/definitions/shared.72"
         },
         "violence": {
-          "$ref": "#/definitions/shared.71"
+          "$ref": "#/definitions/shared.72"
         },
         "self-harm": {
-          "$ref": "#/definitions/shared.71"
+          "$ref": "#/definitions/shared.72"
         },
         "harassment": {
-          "$ref": "#/definitions/shared.71"
+          "$ref": "#/definitions/shared.72"
         },
         "hate": {
-          "$ref": "#/definitions/shared.71"
+          "$ref": "#/definitions/shared.72"
         },
         "criminal-activity": {
-          "$ref": "#/definitions/shared.71"
+          "$ref": "#/definitions/shared.72"
         },
         "personal-information": {
-          "$ref": "#/definitions/shared.71"
+          "$ref": "#/definitions/shared.72"
         },
         "profanity": {
-          "$ref": "#/definitions/shared.71"
+          "$ref": "#/definitions/shared.72"
         },
         "spam": {
-          "$ref": "#/definitions/shared.71"
+          "$ref": "#/definitions/shared.72"
         }
       },
       "required": [
@@ -17515,11 +17826,11 @@
       ],
       "additionalProperties": false
     },
-    "shared.69": {
+    "shared.70": {
       "type": "object",
       "properties": {
         "categorySettings": {
-          "$ref": "#/definitions/shared.70"
+          "$ref": "#/definitions/shared.71"
         }
       },
       "required": [
@@ -17527,7 +17838,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.72": {
+    "shared.73": {
       "type": "object",
       "properties": {
         "id": {
@@ -17562,7 +17873,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.68": {
+    "shared.69": {
       "type": "object",
       "properties": {
         "id": {
@@ -17575,7 +17886,7 @@
           "type": "string"
         },
         "settings": {
-          "$ref": "#/definitions/shared.69"
+          "$ref": "#/definitions/shared.70"
         },
         "revision": {
           "type": "integer"
@@ -17583,7 +17894,7 @@
         "preset": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.72"
+              "$ref": "#/definitions/shared.73"
             },
             {
               "type": "null"
@@ -17615,7 +17926,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.73": {
+    "shared.74": {
       "type": "object",
       "properties": {
         "allowances": {
@@ -17664,7 +17975,7 @@
       },
       "additionalProperties": false
     },
-    "shared.76": {
+    "shared.77": {
       "type": "object",
       "properties": {
         "ocr": {
@@ -17768,7 +18079,7 @@
       },
       "additionalProperties": false
     },
-    "shared.75": {
+    "shared.76": {
       "type": "object",
       "properties": {
         "retainContent": {
@@ -17786,7 +18097,7 @@
         "features": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.76"
+              "$ref": "#/definitions/shared.77"
             },
             {
               "type": "null"
@@ -17796,7 +18107,7 @@
       },
       "additionalProperties": false
     },
-    "shared.74": {
+    "shared.75": {
       "type": "object",
       "properties": {
         "id": {
@@ -17887,7 +18198,7 @@
         "processingOptions": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.75"
+              "$ref": "#/definitions/shared.76"
             },
             {
               "type": "null"
@@ -17941,7 +18252,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.79": {
+    "shared.80": {
       "type": "object",
       "properties": {
         "allowedSamplePercent": {
@@ -17965,7 +18276,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.78": {
+    "shared.79": {
       "type": "object",
       "properties": {
         "retainContent": {
@@ -18014,7 +18325,7 @@
           ]
         },
         "humanReview": {
-          "$ref": "#/definitions/shared.79"
+          "$ref": "#/definitions/shared.80"
         }
       },
       "required": [
@@ -18028,7 +18339,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.77": {
+    "shared.78": {
       "type": "object",
       "properties": {
         "projectId": {
@@ -18038,7 +18349,7 @@
           "type": "integer"
         },
         "settings": {
-          "$ref": "#/definitions/shared.78"
+          "$ref": "#/definitions/shared.79"
         }
       },
       "required": [
@@ -18048,7 +18359,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.81": {
+    "shared.82": {
       "type": "object",
       "properties": {
         "id": {
@@ -18095,7 +18406,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.80": {
+    "shared.81": {
       "type": "object",
       "properties": {
         "projectId": {
@@ -18107,7 +18418,7 @@
         "fields": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.81"
+            "$ref": "#/definitions/shared.82"
           }
         }
       },

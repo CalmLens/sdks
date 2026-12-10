@@ -25,6 +25,8 @@ module CalmLens
   class Commenter < Model; end
   class CommenterExport < Model; end
   class CommenterPage < Page; end
+  class CustomDomain < Model; end
+  class CustomDomainPage < Page; end
   class Event < Model; end
   class EventPage < Page; end
   class Folder < Model; end
@@ -67,6 +69,7 @@ module CalmLens
   class CommentSettings::Theme < Model; end
   class CommenterExport::Comment < Model; end
   class CommenterExport::Like < Model; end
+  class CustomDomain::DnsRecord < Model; end
   class Event::Actor < Model; end
   class Event::Fact < Model; end
   class Event::Resource < Model; end
@@ -329,6 +332,26 @@ module CalmLens
 
   CommenterPage.declare(
     items: ["items", [:array, [:model, "CalmLens::Commenter"]]],
+    next_cursor: ["nextCursor", nil],
+    has_more: ["hasMore", nil]
+  )
+
+  CustomDomain.declare(
+    id: ["id", nil],
+    project_id: ["projectId", nil],
+    site_id: ["siteId", nil],
+    hostname: ["hostname", nil],
+    status: ["status", nil],
+    dns_record: ["dnsRecord", [:model, "CalmLens::CustomDomain::DnsRecord"]],
+    problems: ["problems", [:array, nil]],
+    cloudinary_paths: ["cloudinaryPaths", nil],
+    checked_at: ["checkedAt", nil],
+    created_at: ["createdAt", nil],
+    updated_at: ["updatedAt", nil]
+  )
+
+  CustomDomainPage.declare(
+    items: ["items", [:array, [:model, "CalmLens::CustomDomain"]]],
     next_cursor: ["nextCursor", nil],
     has_more: ["hasMore", nil]
   )
@@ -663,6 +686,12 @@ module CalmLens
   CommenterExport::Like.declare(
     comment_id: ["commentId", nil],
     created_at: ["createdAt", nil]
+  )
+
+  CustomDomain::DnsRecord.declare(
+    type: ["type", nil],
+    name: ["name", nil],
+    value: ["value", nil]
   )
 
   Event::Actor.declare(

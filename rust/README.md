@@ -94,6 +94,7 @@ Options types are `#[non_exhaustive]`: build them with `new`, which takes the re
 - Manage assets, folders and batches, and record reviewer decisions: [Methods](https://calmlens.com/docs/sdk/rust#methods), [Reviewer decisions](https://calmlens.com/docs/sdk/rust/reference#reviewer-decisions), [Batch operations](https://calmlens.com/docs/sdk/rust/reference#batch-operations)
 - Build asset URLs with lenses and transforms, sign private assets' URLs, read their display info and stream content: [CDN URLs](https://calmlens.com/docs/sdk/rust/reference#cdn-urls), [Delivering assets](https://calmlens.com/docs/guides/delivering-assets)
 - Track the authors your uploads name with `author_id`: `authors()` (`list`, `retrieve`, `update`, `delete`) gives each one's strikes and lets you watch, suspend, ban or reinstate them
+- Serve the project's assets from hostnames of your own with `domains()` (`list`, `iterate`, `create`, `retrieve`, `update`, `delete`): add each domain's `dns_record` at your DNS provider, and it becomes `active` once it points at CalmLens and its certificate is issued
 - Block known images with hash lists: [Hash lists](https://calmlens.com/docs/sdk/rust/reference#hash-lists)
 - Page through assets and poll the events feed: [Pagination](https://calmlens.com/docs/sdk/rust#pagination), [Events](https://calmlens.com/docs/api/events)
 - Verify webhooks with axum or actix-web: [Webhooks](https://calmlens.com/docs/sdk/rust#webhooks), [Webhook helpers](https://calmlens.com/docs/sdk/rust/reference#webhook-helpers)

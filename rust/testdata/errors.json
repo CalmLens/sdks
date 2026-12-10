@@ -2707,6 +2707,138 @@
     }
   },
   {
+    "code": "custom-domain/not-found",
+    "status": 404,
+    "kind": "not-found",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-custom-domain-not-found"
+      },
+      "body": {
+        "code": "custom-domain/not-found",
+        "message": "Custom domain not found. Check the domain ID in the portal.",
+        "requestId": "req-custom-domain-not-found",
+        "details": {
+          "reason": "custom_domain_not_found"
+        }
+      }
+    },
+    "expected": {
+      "code": "custom-domain/not-found",
+      "status": 404,
+      "requestId": "req-custom-domain-not-found",
+      "retryAfter": null,
+      "details": {
+        "reason": "custom_domain_not_found"
+      }
+    }
+  },
+  {
+    "code": "custom-domain/hostname-taken",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-custom-domain-hostname-taken"
+      },
+      "body": {
+        "code": "custom-domain/hostname-taken",
+        "message": "This hostname is already added to a CalmLens project. Delete it there first, or use another hostname.",
+        "requestId": "req-custom-domain-hostname-taken",
+        "details": {
+          "reason": "custom_domain_hostname_taken"
+        }
+      }
+    },
+    "expected": {
+      "code": "custom-domain/hostname-taken",
+      "status": 409,
+      "requestId": "req-custom-domain-hostname-taken",
+      "retryAfter": null,
+      "details": {
+        "reason": "custom_domain_hostname_taken"
+      }
+    }
+  },
+  {
+    "code": "custom-domain/limit-reached",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-custom-domain-limit-reached"
+      },
+      "body": {
+        "code": "custom-domain/limit-reached",
+        "message": "This project has the most custom domains it can have. Delete one you no longer use.",
+        "requestId": "req-custom-domain-limit-reached",
+        "details": {
+          "reason": "custom_domain_limit_reached"
+        }
+      }
+    },
+    "expected": {
+      "code": "custom-domain/limit-reached",
+      "status": 409,
+      "requestId": "req-custom-domain-limit-reached",
+      "retryAfter": null,
+      "details": {
+        "reason": "custom_domain_limit_reached"
+      }
+    }
+  },
+  {
+    "code": "custom-domain/unavailable",
+    "status": 503,
+    "kind": "server",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 503,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-custom-domain-unavailable"
+      },
+      "body": {
+        "code": "custom-domain/unavailable",
+        "message": "Custom domains can't be set up right now. Try again later.",
+        "requestId": "req-custom-domain-unavailable",
+        "details": {
+          "reason": "custom_domain_unavailable"
+        }
+      }
+    },
+    "expected": {
+      "code": "custom-domain/unavailable",
+      "status": 503,
+      "requestId": "req-custom-domain-unavailable",
+      "retryAfter": null,
+      "details": {
+        "reason": "custom_domain_unavailable"
+      }
+    }
+  },
+  {
     "code": "site/limit-reached",
     "status": 409,
     "kind": "conflict",

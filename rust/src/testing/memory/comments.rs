@@ -121,7 +121,7 @@ fn is_integer(value: Option<&Value>) -> bool {
 }
 
 /// Whether `value` is a well-formed ID with `prefix`: `<prefix>_` and 20 base62 characters.
-fn is_id(value: &str, prefix: &str) -> bool {
+pub(super) fn is_id(value: &str, prefix: &str) -> bool {
     value
         .strip_prefix(prefix)
         .and_then(|rest| rest.strip_prefix('_'))
@@ -133,7 +133,11 @@ fn regex(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
 }
 
 /// A strict schema's check: the first key it doesn't take is `validation/unknown-field`.
-fn reject_unknown_keys(body: &Map<String, Value>, path: &str, keys: &[&str]) -> Outcome<()> {
+pub(super) fn reject_unknown_keys(
+    body: &Map<String, Value>,
+    path: &str,
+    keys: &[&str],
+) -> Outcome<()> {
     match body.keys().find(|key| !keys.contains(&key.as_str())) {
         Some(unknown) => Err(unknown_field(path, unknown)),
         None => Ok(()),
@@ -492,7 +496,7 @@ fn check_import_lines(value: Option<&Value>) -> Outcome<Vec<ImportLine>> {
 }
 
 impl Backend {
-    fn site_index(&self, site_id: &str) -> Outcome<usize> {
+    pub(super) fn site_index(&self, site_id: &str) -> Outcome<usize> {
         let project = self.options.project_id.as_str();
         self.comments
             .sites
@@ -523,7 +527,10 @@ impl Backend {
     }
 
     /// A page size from a list query that takes only `cursor`, `pageSize` and `filters`.
-    fn cursor_page_size(q: &HashMap<String, String>, filters: &[&str]) -> Outcome<usize> {
+    pub(super) fn cursor_page_size(
+        q: &HashMap<String, String>,
+        filters: &[&str],
+    ) -> Outcome<usize> {
         if let Some(unknown) = q
             .keys()
             .filter(|key| {
@@ -540,7 +547,7 @@ impl Backend {
 
     /// A page of `items`, newest first (`createdAt`, then `id`), with each item as `view` shows
     /// it.
-    fn newest_first_page(
+    pub(super) fn newest_first_page(
         &self,
         items: Vec<&Value>,
         q: &HashMap<String, String>,

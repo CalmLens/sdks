@@ -187,6 +187,7 @@ type MockServerClient struct {
 	basePath        string
 	cdnPath         string
 	lenses          map[string]calmlens.JSON
+	domains         map[string]calmlens.JSON
 	policies        policyStore
 	config          configurationStore
 	uploads         map[string]*upload
@@ -1261,7 +1262,7 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	if images.Content == nil {
 		images.Content = map[string]*StoredContent{}
 	}
-	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, perceptualHashes: map[string]declaredHash{}, pendingReviews: map[string]calmlens.JSON{}, earlyReports: map[string]calmlens.JSON{}, moderatedAt: map[string]int64{}, entryOrder: map[string]int{}, sequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
+	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, domains: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, perceptualHashes: map[string]declaredHash{}, pendingReviews: map[string]calmlens.JSON{}, earlyReports: map[string]calmlens.JSON{}, moderatedAt: map[string]int64{}, entryOrder: map[string]int{}, sequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
 	client, err := calmlens.NewServerClient(calmlens.Options{IgnoreEnvironment: true, AppInfo: options.AppInfo, Logger: options.Logger, OnAttempt: options.OnAttempt, APIKey: options.APIKey, ProjectID: options.ProjectID, BaseURL: options.BaseURL, CDNBaseURL: options.CDNBaseURL, Timeout: options.Timeout, UploadTimeout: options.UploadTimeout, MaxRetries: options.MaxRetries, MaxResponseBytes: options.MaxResponseBytes, PartSizeBytes: options.PartSizeBytes, HTTPClient: &http.Client{Transport: transport{mock}}})
 	if err != nil {
 		return nil, err
@@ -1599,6 +1600,10 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"sites.list", "sites.iterate"}
 		case route == "sites":
 			return []string{"sites.create"}
+		case route == "domains" && method == "GET":
+			return []string{"domains.list", "domains.iterate"}
+		case route == "domains":
+			return []string{"domains.create"}
 		case route == "upload-presets" && method == "GET":
 			return []string{"uploadPresets.list", "uploadPresets.iterate"}
 		case route == "upload-presets":
@@ -1663,6 +1668,12 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 	}
 	suffix := strings.Join(parts[2:], "/")
 	switch {
+	case parts[0] == "domains" && len(parts) == 2 && method == "GET":
+		return []string{"domains.retrieve"}
+	case parts[0] == "domains" && len(parts) == 2 && method == "PATCH":
+		return []string{"domains.update"}
+	case parts[0] == "domains" && len(parts) == 2:
+		return []string{"domains.delete"}
 	case parts[0] == "lenses" && method == "GET":
 		return []string{"lenses.retrieve"}
 	case parts[0] == "lenses" && method == "PATCH":
@@ -1769,6 +1780,7 @@ var mockOperations = []string{
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
 	"authors.retrieve", "authors.update", "authors.delete", "sites.list", "sites.iterate",
 	"sites.create", "sites.retrieve", "sites.update", "sites.delete", "sites.importComments",
+	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
 	"commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
 	"comments.list", "comments.iterate", "comments.retrieve", "comments.update", "commenters.list",
 	"commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete", "hashLists.list",
@@ -1806,11 +1818,11 @@ func (m *MockServerClient) jsonResponse(req *http.Request, header http.Header, r
 }
 
 // successStatus is the status the API answers a successful request with: 201 Created for a new
-// folder, hash list, policy, lens or site, 202 Accepted for a queued batch, otherwise 200 OK. Adding a hash list
+// folder, hash list, policy, lens, site or custom domain, 202 Accepted for a queued batch, otherwise 200 OK. Adding a hash list
 // entry sets its own status.
 func successStatus(operations []string) int {
 	switch {
-	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "sites.create"):
+	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "sites.create"), contains(operations, "domains.create"):
 		return http.StatusCreated
 	case contains(operations, "assets.batch"):
 		return http.StatusAccepted
@@ -2063,6 +2075,10 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.listSites(q)
 		case route == "sites" && method == "POST":
 			return m.createSite(body, now)
+		case route == "domains" && method == "GET":
+			return m.listDomains(q)
+		case route == "domains" && method == "POST":
+			return m.createDomain(body, now)
 		case route == "assets" && method == "GET":
 			return m.page(func(calmlens.JSON) bool { return true }, q, "assets:"+q.Get("filter"))
 		case route == "assets/search" && method == "GET":
@@ -2099,6 +2115,8 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		return m.uploadPresetRoute(method, id, suffix)
 	case "sites":
 		return m.siteRoute(method, id, suffix, body, q, now)
+	case "domains":
+		return m.domainRoute(method, id, suffix, body, now)
 	case "comment-threads":
 		return m.commentThreadRoute(method, id, suffix, body)
 	case "comments":

@@ -7882,6 +7882,304 @@ impl UpdateSite {
 }
 
 string_enum! {
+    /// Where a custom domain is in its setup.
+    CustomDomainStatus {
+        /// Waiting for its DNS record to point the hostname at CalmLens.
+        PendingDns = "pending-dns",
+        /// Its certificate is being issued.
+        PendingCertificate = "pending-certificate",
+        /// Serving the project's assets.
+        Active = "active",
+        /// Verification or the certificate couldn't complete; `problems` says why.
+        Failed = "failed",
+    }
+}
+
+string_enum! {
+    /// The type of the DNS record a custom domain needs.
+    DnsRecordType {
+        /// A CNAME record.
+        Cname = "CNAME",
+    }
+}
+
+/// The DNS record to add at a custom domain's DNS provider.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CustomDomainDnsRecord {
+    /// The record type (`type` on the wire).
+    #[serde(rename = "type")]
+    pub record_type: DnsRecordType,
+    /// The record's name: the domain's hostname.
+    pub name: String,
+    /// What the record points to.
+    pub value: String,
+}
+
+/// A domain of your own, such as `images.example.com`, that serves the project's assets in place
+/// of the CalmLens CDN's.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CustomDomain {
+    /// The custom domain ID.
+    pub id: String,
+    /// The project whose assets the domain serves.
+    pub project_id: String,
+    /// The site the domain belongs to, or `None` for the project as a whole.
+    #[serde(default)]
+    pub site_id: Option<String>,
+    /// The hostname, a subdomain such as `images.example.com`.
+    pub hostname: String,
+    /// `PendingDns` until the DNS record points the hostname at CalmLens, `PendingCertificate`
+    /// while its certificate is issued, `Active` once it serves assets, and `Failed` when
+    /// verification or the certificate can't complete (see `problems`).
+    pub status: CustomDomainStatus,
+    /// The DNS record to add at the domain's DNS provider.
+    pub dns_record: CustomDomainDnsRecord,
+    /// What is holding up verification or the certificate; empty when nothing is.
+    #[serde(default)]
+    pub problems: Vec<String>,
+    /// Whether the domain also serves Cloudinary-style delivery paths
+    /// (`/image/upload/w_400/folder/name.jpg`), finding each asset by its external ID.
+    pub cloudinary_paths: bool,
+    /// When the domain's status was last checked, in milliseconds since the Unix epoch, or
+    /// `None`.
+    #[serde(default)]
+    pub checked_at: Option<u64>,
+    /// Milliseconds since the Unix epoch.
+    pub created_at: u64,
+    /// Milliseconds since the Unix epoch.
+    #[serde(default)]
+    pub updated_at: Option<u64>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<CustomDomain, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+impl CustomDomain {
+    /// A domain with `id` and `hostname`, waiting for its DNS record, e.g. for a mock response.
+    pub fn new(id: impl Into<String>, hostname: impl Into<String>) -> Self {
+        let hostname = hostname.into();
+        Self {
+            id: id.into(),
+            status: CustomDomainStatus::PendingDns,
+            dns_record: CustomDomainDnsRecord {
+                record_type: DnsRecordType::Cname,
+                name: hostname.clone(),
+                value: String::new(),
+            },
+            hostname,
+            ..Self::default()
+        }
+    }
+}
+
+/// A page of a project's custom domains, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CustomDomainPage {
+    /// The domains on this page.
+    #[serde(default)]
+    pub items: Vec<CustomDomain>,
+    /// The cursor for the next page, or None.
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+    /// Whether another page follows.
+    pub has_more: bool,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<CustomDomainPage, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+
+responded_models!(CustomDomain, CustomDomainPage);
+
+/// Options for one page of a project's custom domains, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ListCustomDomains {
+    /// The previous page's `next_cursor`; omit for the first page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    /// Domains per page, 1 to 100 (the API's default is 50).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+    /// Only the domains of this site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_id: Option<String>,
+}
+impl ListCustomDomains {
+    /// Options with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// The previous page's `next_cursor`; omit for the first page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.cursor = Some(value.into());
+        self
+    }
+    /// Domains per page, 1 to 100 (the API's default is 50).
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
+        self
+    }
+    /// Only the domains of this site.
+    pub fn site_id(mut self, value: impl Into<String>) -> Self {
+        self.site_id = Some(value.into());
+        self
+    }
+}
+
+/// Options for adding a custom domain.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CreateCustomDomain {
+    /// The hostname, a subdomain such as `images.example.com`. Apex domains (`example.com`)
+    /// aren't supported, because they can't have a CNAME record.
+    pub hostname: String,
+    /// The site in the project the domain belongs to. Left out or `null`, it belongs to the
+    /// project as a whole.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub site_id: Patch<String>,
+    /// Also serve Cloudinary-style delivery paths, finding each asset by its external ID (the
+    /// API's default is `false`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloudinary_paths: Option<bool>,
+}
+impl CreateCustomDomain {
+    /// Options with `hostname`; set the rest with the methods below.
+    pub fn new(hostname: impl Into<String>) -> Self {
+        Self {
+            hostname: hostname.into(),
+            site_id: Patch::Missing,
+            cloudinary_paths: None,
+        }
+    }
+    /// The site in the project the domain belongs to.
+    pub fn site_id(mut self, value: impl Into<String>) -> Self {
+        self.site_id = Patch::Value(value.into());
+        self
+    }
+    /// Also serve Cloudinary-style delivery paths, finding each asset by its external ID.
+    pub fn cloudinary_paths(mut self, value: bool) -> Self {
+        self.cloudinary_paths = Some(value);
+        self
+    }
+}
+
+/// Identifies a custom domain.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CustomDomainId {
+    /// The custom domain ID.
+    pub domain_id: String,
+}
+impl CustomDomainId {
+    /// Identifies custom domain `domain_id`.
+    pub fn new(domain_id: impl Into<String>) -> Self {
+        Self {
+            domain_id: domain_id.into(),
+        }
+    }
+}
+impl From<&str> for CustomDomainId {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for CustomDomainId {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<&String> for CustomDomainId {
+    fn from(value: &String) -> Self {
+        Self::new(value)
+    }
+}
+
+/// Changes to a custom domain: its site, or whether it serves Cloudinary-style paths. Fields
+/// left out stay.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UpdateCustomDomain {
+    /// The custom domain ID.
+    #[serde(skip_serializing)]
+    pub domain_id: String,
+    /// The site the domain belongs to; `null` makes it the project's as a whole.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub site_id: Patch<String>,
+    /// Whether the domain also serves Cloudinary-style delivery paths.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloudinary_paths: Option<bool>,
+}
+impl UpdateCustomDomain {
+    /// Options with `domain_id`; set the changes with the methods below.
+    pub fn new(domain_id: impl Into<String>) -> Self {
+        Self {
+            domain_id: domain_id.into(),
+            site_id: Patch::Missing,
+            cloudinary_paths: None,
+        }
+    }
+    /// The site the domain belongs to.
+    pub fn site_id(mut self, value: impl Into<String>) -> Self {
+        self.site_id = Patch::Value(value.into());
+        self
+    }
+    /// Clears `site_id`, so the domain belongs to the project as a whole: sends `null`, where
+    /// leaving it out keeps the current value.
+    pub fn clear_site_id(mut self) -> Self {
+        self.site_id = Patch::Null;
+        self
+    }
+    /// Whether the domain also serves Cloudinary-style delivery paths.
+    pub fn cloudinary_paths(mut self, value: bool) -> Self {
+        self.cloudinary_paths = Some(value);
+        self
+    }
+}
+
+string_enum! {
     /// The status an imported comment keeps.
     CommentImportStatus {
         /// Shown.

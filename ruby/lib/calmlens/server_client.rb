@@ -41,6 +41,8 @@ module CalmLens
     attr_reader :authors
     # @return [Sites]
     attr_reader :sites
+    # @return [Domains]
+    attr_reader :domains
     # @return [CommentThreads]
     attr_reader :comment_threads
     # @return [Comments]
@@ -269,6 +271,7 @@ module CalmLens
       @folders = Folders.new(@session)
       @authors = Authors.new(@session)
       @sites = Sites.new(@session)
+      @domains = Domains.new(@session)
       @comment_threads = CommentThreads.new(@session)
       @comments = Comments.new(@session)
       @commenters = Commenters.new(@session)

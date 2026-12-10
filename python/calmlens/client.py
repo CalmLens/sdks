@@ -53,6 +53,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Ass
                     Comment, Commenter, CommenterExport, CommenterPage, CommenterTokenUser, CommentImportLineParams,
                     CommentImportResult, CommentPage, CommentPremoderation, CommentSettingsParams, CommentStatus,
                     CommentThread, CommentThreadPage, CommentThreadStatus, SignedCommenterToken, Site, SitePage,
+                    CustomDomain, CustomDomainPage,
                     PolicySettings, LensPage, AssetTimelineSegment, EnsureUploadPresetsResponse,
                     MetadataFieldDefinition, MetadataFieldsResource, ProjectSettingsResource,
                     PublicProjectSettingsInput, UploadPreset, UploadPresetDefinition, UploadPresetPage,
@@ -1483,6 +1484,7 @@ class CalmLensServerClient:
         self.assets, self.folders, self.hash_lists = Assets(self), Folders(self), HashLists(self)
         self.upload_tokens, self.authors = UploadTokens(self), Authors(self)
         self.commenter_tokens, self.sites = CommenterTokens(self), Sites(self)
+        self.domains = Domains(self)
         self.comment_threads, self.comments, self.commenters = CommentThreads(self), Comments(self), Commenters(self)
         self.policies, self.lenses = Policies(self), Lenses(self)
         self.upload_presets, self.project_settings = UploadPresets(self), ProjectSettings(self)
@@ -2725,6 +2727,61 @@ class Sites:
         merged = _merge("sites.importComments", site_id=site_id, comments=comments, classify=classify)
         return _load(CommentImportResult, self._c._request(
             "POST", self._path(merged.get("siteId")) + "/comment-imports", body=_without(merged, "siteId")))
+
+
+@_resource("domains")
+class Domains:
+    """``client.domains``: hostnames of your own, such as ``images.example.com``, that serve the
+    project's assets. Add a domain's ``dns_record`` at your DNS provider; it becomes ``active``
+    once the record points at CalmLens and its certificate is issued."""
+
+    def __init__(self, client: CalmLensServerClient):
+        self._c = client
+
+    @staticmethod
+    def _path(domain_id: object) -> str:
+        return "/domains/" + _id(domain_id, "domainId")
+
+    def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, site_id: str = _UNSET,
+             options: RequestOptions | None = None) -> CustomDomainPage:
+        """One page of the project's custom domains, newest first, or only a site's with
+        ``site_id``; pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
+        query = _merge("domains.list", cursor=cursor, page_size=page_size, site_id=site_id)
+        return _page(CustomDomainPage,
+                     lambda cursor: self._c._request("GET", self._c._project("domains"), query=_at_cursor(query, cursor)),
+                     query.get("cursor"))
+
+    def iter(self, *, page_size: int = _UNSET, site_id: str = _UNSET,
+             options: RequestOptions | None = None) -> Iterator[CustomDomain]:
+        """Yield every custom domain of the project (or of a site, ``site_id``), requesting pages lazily."""
+        return _lazy(lambda: self.list(page_size=page_size, site_id=site_id).auto_paging_iter())
+
+    def create(self, *, hostname: str, site_id: str | None = _UNSET, cloudinary_paths: bool = _UNSET,
+               options: RequestOptions | None = None) -> CustomDomain:
+        """Add a domain of your own, a subdomain such as ``images.example.com``, to serve the
+        project's assets from. ``site_id`` names the site it belongs to (``None``, the default, is
+        the project as a whole); ``cloudinary_paths`` also serves Cloudinary-style delivery paths,
+        finding each asset by its external ID. The new domain waits for its ``dns_record``."""
+        merged = _merge("domains.create", hostname=hostname, site_id=site_id, cloudinary_paths=cloudinary_paths)
+        return _load(CustomDomain, self._c._request("POST", self._c._project("domains"), body=merged))
+
+    def retrieve(self, *, domain_id: str, options: RequestOptions | None = None) -> CustomDomain:
+        """Fetch a custom domain with its current status."""
+        merged = _merge("domains.retrieve", domain_id=domain_id)
+        return _load(CustomDomain, self._c._request("GET", self._path(merged.get("domainId"))))
+
+    def update(self, *, domain_id: str, site_id: str | None = _UNSET, cloudinary_paths: bool = _UNSET,
+               options: RequestOptions | None = None) -> CustomDomain:
+        """Change a domain's site (``None`` for the project as a whole) or whether it serves
+        Cloudinary-style paths; options left out stay."""
+        merged = _merge("domains.update", domain_id=domain_id, site_id=site_id, cloudinary_paths=cloudinary_paths)
+        return _load(CustomDomain, self._c._request("PATCH", self._path(merged.get("domainId")),
+                                                    body=_without(merged, "domainId")))
+
+    def delete(self, *, domain_id: str, options: RequestOptions | None = None) -> None:
+        """Stop serving assets from a domain and remove its certificate. The assets stay."""
+        merged = _merge("domains.delete", domain_id=domain_id)
+        self._c._request("DELETE", self._path(merged.get("domainId")))
 
 
 @_resource("commentThreads")

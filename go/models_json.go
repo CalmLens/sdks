@@ -252,6 +252,21 @@ func (m *CommenterPage) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *CustomDomain) UnmarshalJSON(data []byte) error {
+	type plain CustomDomain
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CustomDomainDNSRecord) UnmarshalJSON(data []byte) error {
+	type plain CustomDomainDNSRecord
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CustomDomainPage) UnmarshalJSON(data []byte) error {
+	type plain CustomDomainPage
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *DecisionPolicy) UnmarshalJSON(data []byte) error {
 	type plain DecisionPolicy
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -658,6 +673,12 @@ func (m CommenterExportComment) String() string { return showModel(m) }
 func (m CommenterExportLike) String() string { return showModel(m) }
 
 func (m CommenterPage) String() string { return showModel(m) }
+
+func (m CustomDomain) String() string { return showModel(m) }
+
+func (m CustomDomainDNSRecord) String() string { return showModel(m) }
+
+func (m CustomDomainPage) String() string { return showModel(m) }
 
 func (m DecisionPolicy) String() string { return showModel(m) }
 

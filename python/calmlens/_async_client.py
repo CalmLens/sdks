@@ -360,6 +360,37 @@ class AsyncSites:
         return await _run(lambda: self._sync.import_comments(site_id=site_id, comments=comments, classify=classify, options=options))
 
 
+class AsyncDomains:
+    """``client.domains`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.Domains`, awaitable."""
+
+    def __init__(self, sync: _client.Domains):
+        self._sync = sync
+
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, site_id: str = _UNSET, options: RequestOptions | None = None) -> CustomDomainPage:
+        """Like :meth:`calmlens.client.Domains.list`, awaitable."""
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, site_id=site_id, options=options))
+
+    def iter(self, *, page_size: int = _UNSET, site_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[CustomDomain]:
+        """Like :meth:`calmlens.client.Domains.iter`, for ``async for``."""
+        return _aiter(lambda: self._sync.iter(page_size=page_size, site_id=site_id, options=options))
+
+    async def create(self, *, hostname: str, site_id: str | None = _UNSET, cloudinary_paths: bool = _UNSET, options: RequestOptions | None = None) -> CustomDomain:
+        """Like :meth:`calmlens.client.Domains.create`, awaitable."""
+        return await _run(lambda: self._sync.create(hostname=hostname, site_id=site_id, cloudinary_paths=cloudinary_paths, options=options))
+
+    async def retrieve(self, *, domain_id: str, options: RequestOptions | None = None) -> CustomDomain:
+        """Like :meth:`calmlens.client.Domains.retrieve`, awaitable."""
+        return await _run(lambda: self._sync.retrieve(domain_id=domain_id, options=options))
+
+    async def update(self, *, domain_id: str, site_id: str | None = _UNSET, cloudinary_paths: bool = _UNSET, options: RequestOptions | None = None) -> CustomDomain:
+        """Like :meth:`calmlens.client.Domains.update`, awaitable."""
+        return await _run(lambda: self._sync.update(domain_id=domain_id, site_id=site_id, cloudinary_paths=cloudinary_paths, options=options))
+
+    async def delete(self, *, domain_id: str, options: RequestOptions | None = None) -> None:
+        """Like :meth:`calmlens.client.Domains.delete`, awaitable."""
+        return await _run(lambda: self._sync.delete(domain_id=domain_id, options=options))
+
+
 class AsyncCommentThreads:
     """``client.comment_threads`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.CommentThreads`, awaitable."""
 
@@ -682,6 +713,7 @@ class AsyncCalmLensServerClient:
         self.hash_lists, self.upload_tokens = AsyncHashLists(sync.hash_lists), AsyncUploadTokens(sync.upload_tokens)
         self.authors = AsyncAuthors(sync.authors)
         self.commenter_tokens, self.sites = AsyncCommenterTokens(sync.commenter_tokens), AsyncSites(sync.sites)
+        self.domains = AsyncDomains(sync.domains)
         self.comment_threads = AsyncCommentThreads(sync.comment_threads)
         self.comments, self.commenters = AsyncComments(sync.comments), AsyncCommenters(sync.commenters)
         self.policies, self.lenses = AsyncPolicies(sync.policies), AsyncLenses(sync.lenses)

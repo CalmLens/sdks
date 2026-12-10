@@ -164,6 +164,14 @@ error_codes! {
     SiteNotFound = "site/not-found", 404;
     /// `site/changed` (HTTP 409): The site changed after you read it. Read it again and retry with its new `revision`.
     SiteChanged = "site/changed", 409;
+    /// `custom-domain/not-found` (HTTP 404): Custom domain not found. Check the domain ID in the portal.
+    CustomDomainNotFound = "custom-domain/not-found", 404;
+    /// `custom-domain/hostname-taken` (HTTP 409): This hostname is already added to a CalmLens project. Delete it there first, or use another hostname.
+    CustomDomainHostnameTaken = "custom-domain/hostname-taken", 409;
+    /// `custom-domain/limit-reached` (HTTP 409): This project has the most custom domains it can have. Delete one you no longer use.
+    CustomDomainLimitReached = "custom-domain/limit-reached", 409;
+    /// `custom-domain/unavailable` (HTTP 503): Custom domains can't be set up right now. Try again later.
+    CustomDomainUnavailable = "custom-domain/unavailable", 503;
     /// `site/limit-reached` (HTTP 409): This project has the most sites it can have. Delete one you no longer use.
     SiteLimitReached = "site/limit-reached", 409;
     /// `site/origin-not-allowed` (HTTP 403): This page's origin isn't one of the site's origins. Add it to the site in the portal.

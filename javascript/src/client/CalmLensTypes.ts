@@ -34,6 +34,13 @@ import type {
   PatchCommentBody,
   PatchCommentThreadBody,
 } from "../contract/Comments.js";
+import type {
+  CustomDomain,
+  CustomDomainCreateBody,
+  CustomDomainStatus,
+  CustomDomainUpdateBody,
+  GetCustomDomainsResponse,
+} from "../contract/CustomDomain.js";
 import type { TypedEvent as SharedTypedEvent } from "../contract/Event.js";
 import type {
   EventFact as SharedEventFact,
@@ -859,6 +866,15 @@ export interface SiteIdOptions {
 }
 /** Send the site's `revision` you last read to refuse the update if it changed since. */
 export type UpdateSiteOptions = SiteUpdateBody & SiteIdOptions;
+export type { CustomDomain, CustomDomainStatus };
+/** `domains.list` options: a page of the project's custom domains, newest first. */
+export type ListCustomDomainsOptions = CursorListOptions & { siteId?: string };
+export type CustomDomainPage = GetCustomDomainsResponse;
+export type CreateCustomDomainOptions = CustomDomainCreateBody;
+export interface CustomDomainIdOptions {
+  domainId: string;
+}
+export type UpdateCustomDomainOptions = CustomDomainUpdateBody & CustomDomainIdOptions;
 /** A comment to import; its `status` defaults to `published`. */
 export type CommentImportLine = Omit<CommentImportBody["comments"][number], "status"> & {
   status?: CommentImportBody["comments"][number]["status"];

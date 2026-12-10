@@ -19,6 +19,8 @@ import type {
   CommentStatus,
   CommentThread,
   CommentThreadPage,
+  CustomDomain,
+  CustomDomainPage,
   HashList,
   HashListEntry,
   HashListEntryPage,
@@ -58,6 +60,7 @@ import {
   type CommentSettings,
   DEFAULT_COMMENT_SETTINGS,
 } from "../contract/Comments.js";
+import { CUSTOM_DOMAINS_MAX_PER_PROJECT, isCalmLensHostname } from "../contract/CustomDomain.js";
 import type { TypedEvent } from "../contract/Event.js";
 import type { Folder } from "../contract/Folder.js";
 import { type IdPrefix, isId } from "../contract/Ids.js";
@@ -163,6 +166,11 @@ const MOCK_OPERATIONS = [
   "sites.update",
   "sites.delete",
   "sites.importComments",
+  "domains.list",
+  "domains.create",
+  "domains.retrieve",
+  "domains.update",
+  "domains.delete",
   "commentThreads.list",
   "commentThreads.retrieve",
   "commentThreads.update",
@@ -1053,6 +1061,13 @@ type MockImportLine = {
 
 const SITE_CREATE_KEYS: readonly string[] = ["name", "origins", "comments"];
 const SITE_UPDATE_KEYS: readonly string[] = ["name", "origins", "comments", "revision"];
+const DOMAIN_CREATE_KEYS: readonly string[] = ["hostname", "siteId", "cloudinaryPaths"];
+const DOMAIN_UPDATE_KEYS: readonly string[] = ["siteId", "cloudinaryPaths"];
+/** A custom domain's hostname: a subdomain, ending in an alphabetic top-level domain (CustomDomain.ts). */
+const DOMAIN_HOSTNAME_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$/;
+const DOMAIN_HOSTNAME_MAX_LENGTH = 253;
+/** What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget). */
+const DOMAIN_CNAME_TARGET = "domains.cdn.calmlens.com";
 const COMMENT_PREMODERATIONS = ["off", "new-commenters", "all"] as const;
 const COMMENT_SETTING_BOOLEANS = ["enabled", "reactions", "replyEmails"] as const;
 const COMMENT_THEME_COLORS = ["primary", "background", "surface"] as const;
@@ -1135,6 +1150,23 @@ const checkSiteOrigins = (origins: unknown): string[] => {
   if (checked.length > SITE_ORIGINS_MAX)
     throw invalidField("validation/too-big", "origins", origins);
   return checked;
+};
+
+/**
+ * A custom domain's hostname, trimmed and lowercased: a subdomain of up to 253 characters that
+ * isn't one of CalmLens's own.
+ */
+const checkDomainHostname = (hostname: unknown): string => {
+  if (typeof hostname !== "string")
+    throw invalidField("validation/invalid-type", "hostname", hostname);
+  const normalized = hostname.trim().toLowerCase();
+  if (normalized.length > DOMAIN_HOSTNAME_MAX_LENGTH)
+    throw invalidField("validation/too-big", "hostname", normalized);
+  if (!DOMAIN_HOSTNAME_PATTERN.test(normalized))
+    throw invalidField("validation/invalid-format", "hostname", normalized);
+  if (isCalmLensHostname(normalized))
+    throw invalidField("validation/invalid-value", "hostname", normalized);
+  return normalized;
 };
 
 /** An http or https URL of up to 2,048 characters, or `null`. */
@@ -1297,6 +1329,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         return ["authors.list"];
       case "sites":
         return method === "GET" ? ["sites.list"] : ["sites.create"];
+      case "domains":
+        return method === "GET" ? ["domains.list"] : ["domains.create"];
       case "hash-lists":
         return method === "GET" ? ["hashLists.list"] : ["hashLists.create"];
       case "policy":
@@ -1350,6 +1384,13 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       : method === "PATCH"
         ? ["policies.update"]
         : ["policies.delete"];
+  }
+  if (root === "domains" && segments.length === 2) {
+    return method === "GET"
+      ? ["domains.retrieve"]
+      : method === "PATCH"
+        ? ["domains.update"]
+        : ["domains.delete"];
   }
   if (root === "lenses" && segments[1] !== undefined) {
     return method === "GET"
@@ -1473,6 +1514,7 @@ const SUCCESS_STATUS: Partial<Record<MockCalmLensOperation, number>> = {
   "folders.create": 201,
   "hashLists.create": 201,
   "sites.create": 201,
+  "domains.create": 201,
   "policies.create": 201,
   "assets.batch": 202,
 };
@@ -2380,6 +2422,10 @@ export class MockCalmLensApi {
           return [200, this.listSites(request.query)];
         case "POST sites":
           return [201, this.createSite(this.json(request))];
+        case "GET domains":
+          return [200, this.listDomains(request.query)];
+        case "POST domains":
+          return [201, this.createDomain(this.json(request))];
         case "GET hash-lists":
           return [200, this.listHashLists(request.query)];
         case "POST hash-lists":
@@ -2463,6 +2509,16 @@ export class MockCalmLensApi {
           case "PUT automatic-updates":
             return [200, this.setPolicyAutomaticUpdates(id, this.json(request))];
         }
+      }
+    }
+    if (root === "domains" && id !== undefined && action === undefined) {
+      switch (method) {
+        case "GET":
+          return [200, this.findDomain(id)];
+        case "PATCH":
+          return [200, this.updateDomain(id, this.json(request))];
+        case "DELETE":
+          return [200, this.deleteDomain(id)];
       }
     }
     if (root === "lenses" && id !== undefined && action === undefined) {
@@ -3038,6 +3094,105 @@ export class MockCalmLensApi {
     for (const records of [this.commentThreads, this.comments, this.commenters] as const) {
       for (const [id, record] of records) if (record.siteId === siteId) records.delete(id);
     }
+    return {};
+  }
+
+  // ---- Custom domains ------------------------------------------------------------------------
+  // Domains live in memory, as CustomDomains.ts keeps them. The mock has no edge provider: a new
+  // domain waits for its DNS record (`pending-dns`) and is never checked, so it stays there.
+
+  private readonly domains = new Map<string, CustomDomain>();
+
+  private findDomain(domainId: string): CustomDomain {
+    const domain = this.domains.get(domainId);
+    if (!domain) throw fail(API_ERROR_CODES.CUSTOM_DOMAIN_NOT_FOUND);
+    return domain;
+  }
+
+  /** A body's `siteId`: a site ID, or `null` for the project as a whole. */
+  private checkDomainSiteId(siteId: unknown): string | null | undefined {
+    if (siteId === undefined || siteId === null) return siteId;
+    if (typeof siteId !== "string") throw invalidField("validation/invalid-type", "siteId", siteId);
+    if (!isId(siteId, "site")) throw invalidField("validation/invalid-format", "siteId", siteId);
+    return siteId;
+  }
+
+  private checkDomainCloudinaryPaths(cloudinaryPaths: unknown): boolean | undefined {
+    if (cloudinaryPaths !== undefined && typeof cloudinaryPaths !== "boolean")
+      throw invalidField("validation/invalid-type", "cloudinaryPaths", cloudinaryPaths);
+    return cloudinaryPaths;
+  }
+
+  /** `GET /projects/:projectId/domains`: newest first, or only a site's with `siteId`. */
+  private listDomains(query: URLSearchParams): CustomDomainPage {
+    const page = this.cursorPageQuery(query, ["siteId"]);
+    const siteId = query.get("siteId");
+    if (siteId !== null && !isId(siteId, "site"))
+      throw invalidField("validation/invalid-format", "siteId", siteId);
+    const domains = [...this.domains.values()].filter(
+      (domain) => siteId === null || domain.siteId === siteId,
+    );
+    return createPage(domains, page, {
+      scope: `domains:${this.projectId}:${siteId ?? ""}`,
+      fail: this.pageFailure,
+    });
+  }
+
+  /**
+   * `POST /projects/:projectId/domains`: the site must be the project's, the 11th domain is
+   * `custom-domain/limit-reached` and a hostname already added is `custom-domain/hostname-taken`.
+   */
+  private createDomain(body: Record<string, unknown>): CustomDomain {
+    rejectUnknownKeys(body, "", DOMAIN_CREATE_KEYS);
+    const hostname = checkDomainHostname(body.hostname);
+    const siteId = this.checkDomainSiteId(body.siteId);
+    const cloudinaryPaths = this.checkDomainCloudinaryPaths(body.cloudinaryPaths);
+    if (siteId) this.findSite(siteId);
+    if (this.domains.size >= CUSTOM_DOMAINS_MAX_PER_PROJECT)
+      throw fail(API_ERROR_CODES.CUSTOM_DOMAIN_LIMIT_REACHED, {
+        details: { limit: CUSTOM_DOMAINS_MAX_PER_PROJECT },
+      });
+    if ([...this.domains.values()].some((domain) => domain.hostname === hostname))
+      throw fail(API_ERROR_CODES.CUSTOM_DOMAIN_HOSTNAME_TAKEN, { details: { hostname } });
+    const now = this.now();
+    const domain: CustomDomain = {
+      id: this.createId("dom"),
+      projectId: this.projectId,
+      siteId: siteId ?? null,
+      hostname,
+      status: "pending-dns",
+      dnsRecord: { type: "CNAME", name: hostname, value: DOMAIN_CNAME_TARGET },
+      problems: [],
+      cloudinaryPaths: cloudinaryPaths ?? false,
+      checkedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.domains.set(domain.id, domain);
+    return domain;
+  }
+
+  /** `PATCH /domains/:domainId`: changes only what the body holds; `siteId: null` clears it. */
+  private updateDomain(domainId: string, body: Record<string, unknown>): CustomDomain {
+    rejectUnknownKeys(body, "", DOMAIN_UPDATE_KEYS);
+    const siteId = this.checkDomainSiteId(body.siteId);
+    const cloudinaryPaths = this.checkDomainCloudinaryPaths(body.cloudinaryPaths);
+    const domain = this.findDomain(domainId);
+    if (siteId) this.findSite(siteId);
+    const updated: CustomDomain = {
+      ...domain,
+      ...(siteId !== undefined && { siteId }),
+      ...(cloudinaryPaths !== undefined && { cloudinaryPaths }),
+      updatedAt: this.now(),
+    };
+    this.domains.set(domainId, updated);
+    return updated;
+  }
+
+  /** `DELETE /domains/:domainId`: the domain stops serving; its assets stay. */
+  private deleteDomain(domainId: string): Record<string, never> {
+    this.findDomain(domainId);
+    this.domains.delete(domainId);
     return {};
   }
 

@@ -43,13 +43,14 @@ module CalmLens
     # @!attribute hash_lists [Hash{String => Hash}] hash lists by ID.
     # @!attribute hash_list_entries [Hash{String => Hash}] hash list entries by ID.
     # @!attribute sites [Hash{String => Hash}] sites by ID.
+    # @!attribute domains [Hash{String => Hash}] custom domains by ID.
     # @!attribute comment_threads [Hash{String => Hash}] comment threads by ID, without their counts.
     # @!attribute comments [Hash{String => Hash}] comments by ID, with their `commenterId` and the
     #   source `importId` of an imported one.
     # @!attribute commenters [Hash{String => Hash}] commenters by ID, with their `subject`,
     #   `sso:<user ID>` (an import's source author ID).
     State = Struct.new(:assets, :folders, :content, :events, :lenses, :uploads, :idempotency, :authors, :hash_lists,
-                       :hash_list_entries, :sites, :comment_threads, :comments, :commenters, keyword_init: true)
+                       :hash_list_entries, :sites, :domains, :comment_threads, :comments, :commenters, keyword_init: true)
 
     # A stateful stand-in for the CalmLens API and CDN. It stores assets and folders, applies
     # filters and sorting, serves stored bytes, and answers errors with the API's codes, statuses,
@@ -88,6 +89,17 @@ module CalmLens
       SITE_ORIGINS_MAX = 20
       # An origin a site's pages load from (SITE_ORIGIN_SCHEMA): scheme, host and optional port.
       SITE_ORIGIN_PATTERN = %r{\Ahttps?://[a-z0-9.-]+(:\d{1,5})?\z}
+      SITE_ID_PATTERN = /\Asite_[0-9A-Za-z]{20}\z/
+      # The most custom domains a project has (CUSTOM_DOMAINS_MAX_PER_PROJECT), the fields a domain's
+      # create and update bodies take, and its hostname: a subdomain ending in an alphabetic top-level
+      # domain, of up to 253 characters (CustomDomain.ts).
+      CUSTOM_DOMAINS_MAX_PER_PROJECT = 10
+      DOMAIN_CREATE_KEYS = %w[hostname siteId cloudinaryPaths].freeze
+      DOMAIN_UPDATE_KEYS = %w[siteId cloudinaryPaths].freeze
+      DOMAIN_HOSTNAME_PATTERN = /\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}\z/
+      DOMAIN_HOSTNAME_MAX_LENGTH = 253
+      # What every domain's CNAME record points to (customDomainCnameTarget).
+      DOMAIN_CNAME_TARGET = 'domains.cdn.calmlens.com'
       # The longest site origin, page URL, thread title, thread key, import source ID, commenter
       # name and comment body the API takes (Site.ts, Comments.ts).
       SITE_ORIGIN_MAX_LENGTH = 253
@@ -238,8 +250,8 @@ module CalmLens
         @moderate = moderate
         @grants = grants
         @state = State.new(assets: {}, folders: {}, content: {}, events: [], lenses: {}, uploads: {}, idempotency: {},
-                           authors: {}, hash_lists: {}, hash_list_entries: {}, sites: {}, comment_threads: {}, comments: {},
-                           commenters: {})
+                           authors: {}, hash_lists: {}, hash_list_entries: {}, sites: {}, domains: {}, comment_threads: {},
+                           comments: {}, commenters: {})
         # Stored policies (the API's shape without `projectIds` and `preset.latestVersion`, plus their
         # reset `baseline`) and the one the project moderates with.
         @policies = {}
@@ -897,6 +909,7 @@ module CalmLens
                when 'hash-lists' then hash_list(method, parts, query, json)
                when 'hash-list-entries' then remove_hash_list_entry(method, parts)
                when 'sites' then site(method, parts, query, json)
+               when 'domains' then domain(method, parts, json)
                when 'comment-threads' then comment_thread(method, parts, json)
                when 'comments' then comment(method, parts, json)
                when 'commenters' then commenter(method, parts)
@@ -920,7 +933,7 @@ module CalmLens
         in ['POST', ['lenses']] then create_lens(json)
         in ['GET', ['folders']] then folder_page(query)
         in ['POST', ['folders']] then create_folder(json)
-        in [_, ['authors', *] | ['sites']] then project_people(method, parts, query, json)
+        in [_, ['authors', *] | ['sites'] | ['domains']] then project_people(method, parts, query, json)
         in ['GET', ['hash-lists']] then page(project_hash_lists, query, JSON.generate([@project_id]))
         in ['POST', ['hash-lists']] then create_hash_list(json)
         in ['GET', ['policy']] then show_policy(find_policy(ensure_policies))
@@ -935,13 +948,15 @@ module CalmLens
         end
       end
 
-      # A project's authors and sites.
+      # A project's authors, sites and custom domains.
       def project_people(method, parts, query, json)
         case [method, parts[2..]]
         in ['GET', ['authors']] then list_authors(query)
         in [_, ['authors', String => author_id]] then author(method, author_id, json)
         in ['GET', ['sites']] then list_sites(query)
         in ['POST', ['sites']] then create_site(json)
+        in ['GET', ['domains']] then list_domains(query)
+        in ['POST', ['domains']] then create_domain(json)
         else route_not_found!(method, parts)
         end
       end
@@ -2686,6 +2701,104 @@ module CalmLens
         [@state.comment_threads, @state.comments, @state.commenters].each do |records|
           records.delete_if { |_, record| record['siteId'] == site_id }
         end
+        {}
+      end
+
+      # Custom domains, like CustomDomains.ts. They live in memory; the mock has no edge provider, so
+      # a new domain waits for its DNS record (`pending-dns`) and stays there.
+
+      def find_domain(domain_id) = @state.domains[domain_id] || fail!(ErrorCodes::CUSTOM_DOMAIN_NOT_FOUND)
+
+      # A domain's hostname, trimmed and lowercased: a subdomain other than CalmLens's own.
+      def check_domain_hostname(hostname)
+        invalid!('validation/invalid-type', 'hostname', hostname) unless hostname.is_a?(String)
+        normalized = hostname.strip.downcase
+        invalid!('validation/too-big', 'hostname', normalized) if normalized.length > DOMAIN_HOSTNAME_MAX_LENGTH
+        invalid!('validation/invalid-format', 'hostname', normalized) unless normalized.match?(DOMAIN_HOSTNAME_PATTERN)
+        if normalized == 'calmlens.com' || normalized.end_with?('.calmlens.com')
+          invalid!('validation/invalid-value', 'hostname', normalized)
+        end
+        normalized
+      end
+
+      # A body's `siteId`: a site ID, or nil for the project as a whole.
+      def check_domain_site_id(site_id)
+        return site_id if site_id.nil?
+
+        invalid!('validation/invalid-type', 'siteId', site_id) unless site_id.is_a?(String)
+        invalid!('validation/invalid-format', 'siteId', site_id) unless site_id.match?(SITE_ID_PATTERN)
+        site_id
+      end
+
+      def check_domain_cloudinary_paths(json)
+        value = json['cloudinaryPaths']
+        invalid!('validation/invalid-type', 'cloudinaryPaths', value) if json.key?('cloudinaryPaths') && !boolean?(value)
+        value
+      end
+
+      # `GET /projects/:projectId/domains`: newest first, or only a site's with `siteId`.
+      def list_domains(query)
+        check_list_query(query, %w[siteId])
+        site_id = query['siteId']
+        invalid!('validation/invalid-format', 'siteId', site_id) if site_id && !site_id.match?(SITE_ID_PATTERN)
+        domains = @state.domains.values.select do |domain|
+          domain['projectId'] == @project_id && (site_id.nil? || domain['siteId'] == site_id)
+        end
+        page(domains, query, "domains:#{@project_id}:#{site_id}")
+      end
+
+      # `POST /projects/:projectId/domains`: the site must be the project's, the 11th domain is
+      # `custom-domain/limit-reached` and a hostname already added is `custom-domain/hostname-taken`.
+      def create_domain(json)
+        invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
+        reject_unknown_keys(json, '', DOMAIN_CREATE_KEYS)
+        hostname = check_domain_hostname(MockValidation.at(json, 'hostname'))
+        site_id = check_domain_site_id(json['siteId'])
+        cloudinary_paths = check_domain_cloudinary_paths(json)
+        find_site(site_id) if site_id
+        if @state.domains.values.count { |domain| domain['projectId'] == @project_id } >= CUSTOM_DOMAINS_MAX_PER_PROJECT
+          fail!(ErrorCodes::CUSTOM_DOMAIN_LIMIT_REACHED, details: { 'limit' => CUSTOM_DOMAINS_MAX_PER_PROJECT })
+        end
+        if @state.domains.values.any? { |domain| domain['hostname'] == hostname }
+          fail!(ErrorCodes::CUSTOM_DOMAIN_HOSTNAME_TAKEN, details: { 'hostname' => hostname })
+        end
+        now = @now.call
+        domain = { 'id' => @create_id.call('dom'), 'projectId' => @project_id, 'siteId' => site_id, 'hostname' => hostname,
+                   'status' => 'pending-dns', 'dnsRecord' => { 'type' => 'CNAME', 'name' => hostname, 'value' => DOMAIN_CNAME_TARGET },
+                   'problems' => [], 'cloudinaryPaths' => cloudinary_paths || false, 'checkedAt' => nil, 'createdAt' => now,
+                   'updatedAt' => now }
+        @state.domains[domain['id']] = domain
+        respond(201, deep_copy(domain))
+      end
+
+      def domain(method, parts, json)
+        domain_id = parts[1]
+        case [method, parts[2..]]
+        in ['GET', []] then find_domain(domain_id)
+        in ['PATCH', []] then update_domain(domain_id, json)
+        in ['DELETE', []] then delete_domain(domain_id)
+        else route_not_found!(method, parts)
+        end
+      end
+
+      # `PATCH /domains/:domainId`: changes only what the body holds; `siteId: null` clears it.
+      def update_domain(domain_id, json)
+        invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
+        reject_unknown_keys(json, '', DOMAIN_UPDATE_KEYS)
+        site_id = check_domain_site_id(json['siteId'])
+        cloudinary_paths = check_domain_cloudinary_paths(json)
+        domain = find_domain(domain_id)
+        find_site(site_id) if site_id
+        domain['siteId'] = site_id if json.key?('siteId')
+        domain['cloudinaryPaths'] = cloudinary_paths if json.key?('cloudinaryPaths')
+        domain['updatedAt'] = @now.call
+        domain
+      end
+
+      # `DELETE /domains/:domainId`: the domain stops serving; its assets stay.
+      def delete_domain(domain_id)
+        find_domain(domain_id)
+        @state.domains.delete(domain_id)
         {}
       end
 

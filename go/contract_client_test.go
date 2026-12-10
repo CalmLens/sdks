@@ -476,6 +476,18 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Sites.Update(ctx, into[UpdateSiteOptions](t, args)))
 	case "sites.delete":
 		return fixtureCall{}, c.Sites.Delete(ctx, into[SiteIDOptions](t, args))
+	case "domains.list":
+		return one(c.Domains.List(ctx, into[ListDomainsOptions](t, args)))
+	case "domains.iterate":
+		return collect(ctx, c.Domains.ListAll(into[ListDomainsOptions](t, args)))
+	case "domains.create":
+		return one(c.Domains.Create(ctx, into[CreateDomainOptions](t, args)))
+	case "domains.retrieve":
+		return one(c.Domains.Retrieve(ctx, into[DomainIDOptions](t, args)))
+	case "domains.update":
+		return one(c.Domains.Update(ctx, into[UpdateDomainOptions](t, args)))
+	case "domains.delete":
+		return fixtureCall{}, c.Domains.Delete(ctx, into[DomainIDOptions](t, args))
 	case "sites.importComments":
 		return one(c.Sites.ImportComments(ctx, into[ImportCommentsOptions](t, args)))
 	case "commentThreads.list":

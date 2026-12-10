@@ -94,6 +94,10 @@ final class ErrorCodes
     public const AUTHOR_STATUS_UNTIL_INVALID = 'author/status-until-invalid';
     public const SITE_NOT_FOUND = 'site/not-found';
     public const SITE_CHANGED = 'site/changed';
+    public const CUSTOM_DOMAIN_NOT_FOUND = 'custom-domain/not-found';
+    public const CUSTOM_DOMAIN_HOSTNAME_TAKEN = 'custom-domain/hostname-taken';
+    public const CUSTOM_DOMAIN_LIMIT_REACHED = 'custom-domain/limit-reached';
+    public const CUSTOM_DOMAIN_UNAVAILABLE = 'custom-domain/unavailable';
     public const SITE_LIMIT_REACHED = 'site/limit-reached';
     public const SITE_ORIGIN_NOT_ALLOWED = 'site/origin-not-allowed';
     public const COMMENTS_DISABLED = 'comments/disabled';
@@ -241,6 +245,10 @@ final class ErrorCodes
         'author/status-until-invalid' => 422,
         'site/not-found' => 404,
         'site/changed' => 409,
+        'custom-domain/not-found' => 404,
+        'custom-domain/hostname-taken' => 409,
+        'custom-domain/limit-reached' => 409,
+        'custom-domain/unavailable' => 503,
         'site/limit-reached' => 409,
         'site/origin-not-allowed' => 403,
         'comments/disabled' => 403,

@@ -718,6 +718,10 @@ impl ServerClient {
     pub fn sites(&self) -> SitesClient<'_> {
         SitesClient(self)
     }
+    /// Custom domain operations: hostnames of your own that serve the project's assets.
+    pub fn domains(&self) -> DomainsClient<'_> {
+        DomainsClient(self)
+    }
     /// A site's comment threads: one per page that shows comments.
     pub fn comment_threads(&self) -> CommentThreadsClient<'_> {
         CommentThreadsClient(self)
@@ -2478,6 +2482,104 @@ impl SitesClient<'_> {
             .prepare_for("sites.importComments", Method::POST, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
+    }
+}
+
+/// Custom domain operations. Get it from [`ServerClient::domains`].
+///
+/// A custom domain is a hostname of your own, such as `images.example.com`, that serves the
+/// project's assets in place of the CalmLens CDN's. Add the returned `dns_record` at your DNS
+/// provider; the domain becomes `active` once it points at CalmLens and its certificate is issued.
+#[derive(Debug, Clone, Copy)]
+pub struct DomainsClient<'a>(&'a ServerClient);
+impl DomainsClient<'_> {
+    fn path(domain_id: &str) -> Result<String> {
+        Ok(format!("/domains/{}", id(domain_id)?))
+    }
+    /// One page of the project's custom domains, newest first; `site_id` keeps a site's. Pass
+    /// the page's `next_cursor` as `cursor` for the next page.
+    pub async fn list(&self, options: ListCustomDomains) -> Result<CustomDomainPage> {
+        let mut query = Query::default();
+        query.opt("cursor", options.cursor.as_ref());
+        query.opt("pageSize", options.page_size);
+        query.opt("siteId", options.site_id.as_ref());
+        let request = self.0.prepare_for(
+            "domains.list",
+            Method::GET,
+            &self.0.project_path("domains")?,
+            &query.0,
+        )?;
+        self.0.call(request).await
+    }
+    /// Every custom domain of the project from `options.cursor` on, ending and failing like
+    /// [`AssetsClient::iterate`].
+    pub fn iterate(&self, options: ListCustomDomains) -> BoxStream<'static, Result<CustomDomain>> {
+        let client = self.0.clone();
+        paginate(
+            options,
+            |options| options.cursor.clone(),
+            move |options| {
+                let client = client.clone();
+                async move {
+                    let page = client.domains().list(options.clone()).await?;
+                    let next =
+                        next_cursor(&page.items, page.has_more, &page.next_cursor).map(|cursor| {
+                            ListCustomDomains {
+                                cursor: Some(cursor),
+                                ..options
+                            }
+                        });
+                    Ok((page.items, next))
+                }
+            },
+        )
+    }
+    /// Adds a domain of your own to serve the project's assets from. Add the returned
+    /// `dns_record` at your DNS provider. A project has at most 10 custom domains
+    /// (`custom-domain/limit-reached`), and a hostname can be added once
+    /// (`custom-domain/hostname-taken`).
+    pub async fn create(&self, options: CreateCustomDomain) -> Result<CustomDomain> {
+        let request = self
+            .0
+            .prepare_for(
+                "domains.create",
+                Method::POST,
+                &self.0.project_path("domains")?,
+                &[],
+            )?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+    /// Retrieves a custom domain, with its current status.
+    pub async fn retrieve(&self, options: CustomDomainId) -> Result<CustomDomain> {
+        let path = Self::path(&options.domain_id)?;
+        self.0
+            .call(
+                self.0
+                    .prepare_for("domains.retrieve", Method::GET, &path, &[])?,
+            )
+            .await
+    }
+    /// Changes a custom domain's site, or whether it serves Cloudinary-style paths; fields left
+    /// out stay.
+    pub async fn update(&self, options: UpdateCustomDomain) -> Result<CustomDomain> {
+        let path = Self::path(&options.domain_id)?;
+        let request = self
+            .0
+            .prepare_for("domains.update", Method::PATCH, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+    /// Stops serving assets from a custom domain and removes its certificate. Links on the
+    /// domain stop working; the assets stay.
+    pub async fn delete(&self, options: CustomDomainId) -> Result<()> {
+        let path = Self::path(&options.domain_id)?;
+        self.0
+            .call_empty(
+                self.0
+                    .prepare_for("domains.delete", Method::DELETE, &path, &[])?,
+            )
+            .await
     }
 }
 

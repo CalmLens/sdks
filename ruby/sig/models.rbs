@@ -205,6 +205,24 @@ module CalmLens
     def next_cursor: () -> String?
     def has_more: () -> bool
   end
+  class CustomDomain < Model
+    def id: () -> String
+    def project_id: () -> String
+    def site_id: () -> String?
+    def hostname: () -> String
+    def status: () -> ("pending-dns" | "pending-certificate" | "active" | "failed")
+    def dns_record: () -> CustomDomain::DnsRecord
+    def problems: () -> Array[String]
+    def cloudinary_paths: () -> bool
+    def checked_at: () -> Integer?
+    def created_at: () -> Integer
+    def updated_at: () -> Integer?
+  end
+  class CustomDomainPage < Page[CustomDomain]
+    def items: () -> Array[CustomDomain]
+    def next_cursor: () -> String?
+    def has_more: () -> bool
+  end
   class Event < Model
     def id: () -> String
     def project_id: () -> String
@@ -493,6 +511,11 @@ module CalmLens
   class CommenterExport::Like < Model
     def comment_id: () -> String
     def created_at: () -> Integer
+  end
+  class CustomDomain::DnsRecord < Model
+    def type: () -> "CNAME"
+    def name: () -> String
+    def value: () -> String
   end
   class Event::Actor < Model
     def type: () -> actor_type

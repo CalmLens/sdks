@@ -204,6 +204,7 @@ module CalmLens
     attr_reader folders: Folders
     attr_reader authors: Authors
     attr_reader sites: Sites
+    attr_reader domains: Domains
     attr_reader comment_threads: CommentThreads
     attr_reader comments: Comments
     attr_reader commenters: Commenters
@@ -310,6 +311,14 @@ module CalmLens
     def update: (String site_id, ?name: String, ?origins: Array[String], ?comments: comment_settings_input, ?revision: Integer, ?request_options: request_options) -> Site
     def delete: (String site_id, ?request_options: request_options) -> nil
     def import_comments: (String site_id, comments: Array[comment_import_line], ?classify: bool, ?request_options: request_options) -> CommentImportResult
+  end
+
+  class Domains < Resource
+    def list: (?cursor: String, ?page_size: Integer, ?site_id: String, ?request_options: request_options) -> CustomDomainPage
+    def create: (hostname: String, ?site_id: String?, ?cloudinary_paths: bool, ?request_options: request_options) -> CustomDomain
+    def retrieve: (String domain_id, ?request_options: request_options) -> CustomDomain
+    def update: (String domain_id, ?site_id: String?, ?cloudinary_paths: bool, ?request_options: request_options) -> CustomDomain
+    def delete: (String domain_id, ?request_options: request_options) -> nil
   end
 
   class CommentThreads < Resource
@@ -535,6 +544,7 @@ module CalmLens
       attr_accessor hash_lists: Hash[String, Hash[String, untyped]]
       attr_accessor hash_list_entries: Hash[String, Hash[String, untyped]]
       attr_accessor sites: Hash[String, Hash[String, untyped]]
+      attr_accessor domains: Hash[String, Hash[String, untyped]]
       attr_accessor comment_threads: Hash[String, Hash[String, untyped]]
       attr_accessor comments: Hash[String, Hash[String, untyped]]
       attr_accessor commenters: Hash[String, Hash[String, untyped]]

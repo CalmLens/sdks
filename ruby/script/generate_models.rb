@@ -30,6 +30,7 @@ module CalmLens
       'events.list' => 'EventPage',
       'authors.list' => 'AuthorPage', 'authors.retrieve' => 'Author',
       'sites.list' => 'SitePage', 'sites.retrieve' => 'Site', 'sites.importComments' => 'CommentImportResult',
+      'domains.list' => 'CustomDomainPage', 'domains.retrieve' => 'CustomDomain',
       'commentThreads.list' => 'CommentThreadPage', 'commentThreads.retrieve' => 'CommentThread',
       'comments.list' => 'CommentPage', 'comments.retrieve' => 'Comment',
       'commenters.list' => 'CommenterPage', 'commenters.retrieve' => 'Commenter', 'commenters.export' => 'CommenterExport',

@@ -90,6 +90,7 @@ module CalmLens
                    folders: %i[list retrieve create update delete move],
                    authors: %i[list retrieve update delete],
                    sites: %i[list create retrieve update delete import_comments],
+                   domains: %i[list create retrieve update delete],
                    comment_threads: %i[list retrieve update],
                    comments: %i[list retrieve update],
                    commenters: %i[list retrieve export delete],

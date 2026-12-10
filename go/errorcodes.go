@@ -169,6 +169,14 @@ const (
 	CodeSiteNotFound ErrorCode = "site/not-found"
 	// CodeSiteChanged is returned with HTTP 409.
 	CodeSiteChanged ErrorCode = "site/changed"
+	// CodeCustomDomainNotFound is returned with HTTP 404.
+	CodeCustomDomainNotFound ErrorCode = "custom-domain/not-found"
+	// CodeCustomDomainHostnameTaken is returned with HTTP 409.
+	CodeCustomDomainHostnameTaken ErrorCode = "custom-domain/hostname-taken"
+	// CodeCustomDomainLimitReached is returned with HTTP 409.
+	CodeCustomDomainLimitReached ErrorCode = "custom-domain/limit-reached"
+	// CodeCustomDomainUnavailable is returned with HTTP 503.
+	CodeCustomDomainUnavailable ErrorCode = "custom-domain/unavailable"
 	// CodeSiteLimitReached is returned with HTTP 409.
 	CodeSiteLimitReached ErrorCode = "site/limit-reached"
 	// CodeSiteOriginNotAllowed is returned with HTTP 403.
@@ -378,6 +386,10 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeAuthorStatusUntilInvalid:          422,
 	CodeSiteNotFound:                      404,
 	CodeSiteChanged:                       409,
+	CodeCustomDomainNotFound:              404,
+	CodeCustomDomainHostnameTaken:         409,
+	CodeCustomDomainLimitReached:          409,
+	CodeCustomDomainUnavailable:           503,
 	CodeSiteLimitReached:                  409,
 	CodeSiteOriginNotAllowed:              403,
 	CodeCommentsDisabled:                  403,
