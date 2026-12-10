@@ -412,6 +412,29 @@ describe("<calmlens-comments>", () => {
       expect(posted.mock.calls[0]?.[0].detail).toMatchObject({ id: "cmt_new" });
     });
 
+    it("sends the page URL and title in the form the API accepts", async () => {
+      const api = serve({
+        "GET /comments": () => page([]),
+        "POST /comments": () => comment("cmt_new", { own: true }),
+      });
+      const element = mountElement(api, { url: "/a/1842", "page-title": `  ${"t".repeat(310)}` });
+      await post(element, "First");
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_new"]));
+      expect(api.find("POST /comments")[0]?.body).toEqual({
+        thread: { key: THREAD, url: "http://localhost/a/1842", title: "t".repeat(300) },
+        body: "First",
+      });
+
+      element.setAttribute("url", "javascript:alert(1)");
+      element.setAttribute("page-title", "   ");
+      await post(element, "Second");
+      await waitFor(() => expect(api.find("POST /comments")).toHaveLength(2));
+      expect(api.find("POST /comments")[1]?.body).toEqual({
+        thread: { key: THREAD },
+        body: "Second",
+      });
+    });
+
     it("shows its author a pending or limited comment with a note", async () => {
       let status: WidgetComment["status"] = "pending";
       const api = serve({

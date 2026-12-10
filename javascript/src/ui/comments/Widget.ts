@@ -126,6 +126,29 @@ const LIVE_MAX_DELAY_MS = 30_000;
 const isVisible = (comment: WidgetComment) =>
   comment.status === "published" || comment.status === "limited";
 
+const THREAD_URL_MAX_LENGTH = 2048;
+const THREAD_TITLE_MAX_LENGTH = 300;
+
+/**
+ * The thread's key, page URL and title, as the API accepts them: a relative URL is resolved
+ * against the page, one that isn't http(s) or is too long is left out, and a long title is
+ * shortened, so page details never stop a comment from posting.
+ */
+const threadDetails = (options: Pick<CommentsWidgetOptions, "thread" | "url" | "title">) => {
+  const thread: { key: string; url?: string; title?: string } = { key: options.thread };
+  if (options.url) {
+    try {
+      const url = new URL(options.url, globalThis.document?.baseURI).href;
+      if (/^https?:\/\//.test(url) && url.length <= THREAD_URL_MAX_LENGTH) thread.url = url;
+    } catch {
+      // Not a URL: the thread is still created without one.
+    }
+  }
+  const title = options.title?.trim().slice(0, THREAD_TITLE_MAX_LENGTH).trim();
+  if (title) thread.title = title;
+  return thread;
+};
+
 class CommentsWidgetView implements CommentsWidget {
   readonly #root: HTMLElement;
   #options!: CommentsWidgetOptions;
@@ -564,11 +587,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#render();
     try {
       const comment = await this.#api.postComment({
-        thread: {
-          key: this.#options.thread,
-          ...(this.#options.url ? { url: this.#options.url } : {}),
-          ...(this.#options.title ? { title: this.#options.title } : {}),
-        },
+        thread: threadDetails(this.#options),
         ...(parent ? { parentId: parent.id } : {}),
         body,
       });
