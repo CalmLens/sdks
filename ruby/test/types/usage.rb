@@ -185,8 +185,8 @@ client.policies.set_automatic_updates(policy.id, enabled: false, revision: polic
                                                  preset_version: policy.preset&.latest_version || 1)
 client.policies.assign(policy_id: kids.id)
 client.policies.delete(custom.id)
-upload_presets = client.upload_presets.ensure(
-  upload_presets: [{ key: 'avatars', name: 'Avatars', revision: 0, allowed_content_types: ['image/*'], folder_id: nil }]
+uploaders = client.uploaders.ensure(
+  uploaders: [{ key: 'avatars', site_id: 'site_1', name: 'Avatars', revision: 0, allowed_content_types: ['image/*'], folder_id: nil }]
 )
 avatars = uploaders.uploaders.first
 client.uploaders.list(page_size: 10, sort: '-createdAt', site_id: 'site_1').map(&:key)
