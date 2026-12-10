@@ -180,7 +180,7 @@ EventSeverity = Union[Literal["low", "high"], str]
 #: Slack and email deliveries and the public events feed leave out facts that hold personal or
 #: account data (names, email addresses, the organisation's ID).
 EventFactKey = Union[Literal[
-    "asset-name", "asset-type", "file-format", "parent-asset", "flagged-categories", "moderation-status",
+    "site-id", "asset-name", "asset-type", "file-format", "parent-asset", "flagged-categories", "moderation-status",
     "automated-status", "region", "rule", "status", "note", "previous-status", "failure-reason",
     "completed-sections", "total-sections", "batch-id", "review-reason", "uncertain-categories", "child-asset",
     "child-status", "review-id", "decision", "applied-to-asset", "reviewer-name", "reviewer-categories",
