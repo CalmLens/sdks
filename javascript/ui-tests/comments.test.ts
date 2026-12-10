@@ -378,6 +378,16 @@ describe("<calmlens-comments>", () => {
     );
   });
 
+  it("runs the human check on CalmLens's CDN, whichever host served the page or the script", async () => {
+    const api = serve({ "GET /comments": () => page([]) });
+    const element = mountElement(api);
+    fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
+    await within(element).findByRole("textbox", { name: "msg:email" });
+    const frame = within(element).getByTitle("msg:human-check") as HTMLIFrameElement;
+    const src = new URL(frame.src);
+    expect(`${src.origin}${src.pathname}`).toBe("https://cdn.calmlens.com/v1/embed/human-check");
+  });
+
   it("sends no token when the CDN's human check isn't required, as in local development", async () => {
     const api = serve({
       "GET /comments": () => page([]),
