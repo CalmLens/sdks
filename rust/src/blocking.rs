@@ -664,6 +664,10 @@ impl CdnClient<'_> {
     pub fn get_asset_url(&self, options: &CdnRequest) -> Result<String> {
         self.0.client.cdn().get_asset_url(options)
     }
+    /// See [`crate::CdnClient::sign_transform_url`].
+    pub fn sign_transform_url(&self, options: &CdnRequest) -> Result<String> {
+        self.0.client.cdn().sign_transform_url(options)
+    }
     /// See [`crate::CdnClient::sign_asset_url`].
     pub fn sign_asset_url(&self, options: SignAssetUrlOptions) -> Result<SignedAssetUrl> {
         self.0.client.cdn().sign_asset_url(options)

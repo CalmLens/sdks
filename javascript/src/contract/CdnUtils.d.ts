@@ -8,6 +8,7 @@ declare const ASSET_RESOURCE_PATHS: {
   readonly preview: "preview";
   readonly placeholder: "placeholder";
   readonly hls: "hls/index.m3u8";
+  readonly clip: "clip";
   readonly embed: "embed";
   readonly info: "info";
 };

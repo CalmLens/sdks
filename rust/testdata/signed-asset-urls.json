@@ -301,5 +301,121 @@
       },
       "error": "sdk/invalid-argument"
     }
+  ],
+  "transformSignatureParam": "s",
+  "transformMacContext": "calmlens-transform:v1",
+  "transformSigning": [
+    {
+      "name": "a width and format on the rendered file",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "transform": {
+          "width": 640,
+          "format": "webp"
+        }
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/asset_e5Gm2Rk8XqT3wLp9VbN4/rendered/format=webp,width=640?s=m4sHFZbsO-6u8FeH6irim0JzaOTd",
+        "signature": "m4sHFZbsO-6u8FeH6irim0JzaOTd",
+        "target": {
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "assetSegment": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "resource": "rendered",
+          "selector": "format=webp,width=640"
+        },
+        "keyId": "m4sHFZbsO-6u",
+        "mac": "8FeH6irim0JzaOTd"
+      }
+    },
+    {
+      "name": "an external ID, a lens with a transform string, and viewer claims kept beside it",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "options": {
+        "externalId": "post.1/ünï ✓",
+        "resource": "preview",
+        "lens": "card",
+        "transform": "width=320,quality=auto",
+        "viewerClaims": {
+          "region": "GB"
+        }
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/ext:post.1%2F%C3%BCn%C3%AF%20%E2%9C%93/preview/@card,width=320,quality=auto?viewerClaims=%7B%22region%22%3A%22GB%22%7D&s=m4sHFZbsO-6uejae7-wnqorp28Xs",
+        "signature": "m4sHFZbsO-6uejae7-wnqorp28Xs",
+        "target": {
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "assetSegment": "ext:post.1%2F%C3%BCn%C3%AF%20%E2%9C%93",
+          "resource": "preview",
+          "selector": "@card,width=320,quality=auto"
+        },
+        "keyId": "m4sHFZbsO-6u",
+        "mac": "ejae7-wnqorp28Xs"
+      }
+    },
+    {
+      "name": "another project's video still at a chosen time",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "projectId": "proj_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+        "resource": "preview",
+        "transform": "time=3.5,width=320"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_7Nc4Wq2Lm8Xt5Rk9Bv3P/asset_e5Gm2Rk8XqT3wLp9VbN4/preview/time=3.5,width=320?s=m4sHFZbsO-6uaz7JFShJ_66iymaO",
+        "signature": "m4sHFZbsO-6uaz7JFShJ_66iymaO",
+        "target": {
+          "projectId": "proj_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "assetSegment": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "resource": "preview",
+          "selector": "time=3.5,width=320"
+        },
+        "keyId": "m4sHFZbsO-6u",
+        "mac": "az7JFShJ_66iymaO"
+      }
+    },
+    {
+      "name": "a clip with its sound",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "resource": "clip",
+        "transform": "audio,duration=2,time=5"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/asset_e5Gm2Rk8XqT3wLp9VbN4/clip/audio,duration=2,time=5?s=m4sHFZbsO-6u4J_fETjl65FWz_Fs",
+        "signature": "m4sHFZbsO-6u4J_fETjl65FWz_Fs",
+        "target": {
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "assetSegment": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "resource": "clip",
+          "selector": "audio,duration=2,time=5"
+        },
+        "keyId": "m4sHFZbsO-6u",
+        "mac": "4J_fETjl65FWz_Fs"
+      }
+    },
+    {
+      "name": "a URL without a selector, returned unsigned",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "resource": "original"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/asset_e5Gm2Rk8XqT3wLp9VbN4/original"
+      }
+    }
   ]
 }

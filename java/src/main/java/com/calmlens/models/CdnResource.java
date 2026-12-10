@@ -19,6 +19,11 @@ public enum CdnResource implements ApiEnum {
   PLACEHOLDER("placeholder"),
   /** The adaptive stream of audio or video, its HLS master playlist at {@code hls/index.m3u8}. */
   HLS("hls"),
+  /**
+   * A short MP4 excerpt of a video: transform {@code time} and {@code duration} in seconds (from 0,
+   * for 5 seconds, up to 30), silent unless it has {@code audio}.
+   */
+  CLIP("clip"),
   /** An HTML page that shows the asset, for an iframe. */
   EMBED("embed"),
   /** The asset's display info. */

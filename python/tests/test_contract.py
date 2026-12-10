@@ -1186,6 +1186,19 @@ class SignedAssetUrlTests(unittest.TestCase):
                     case["apiKey"], project, asset, case["options"].get("resource") == "original",
                     expected["expiresAt"]), expected["token"])
 
+    def test_signs_transforms_exactly(self) -> None:
+        self.assertEqual(client_module.TRANSFORM_SIGNATURE_PARAM, self.fixture["transformSignatureParam"])
+        for case in self.fixture["transformSigning"]:
+            with self.subTest(case["name"]):
+                expected = case["expected"]
+                url = self._client(case).cdn.sign_transform_url(**_python_options(case["options"]))
+                self.assertEqual(url, expected["url"])
+                if "signature" in expected:
+                    target = expected["target"]
+                    self.assertEqual(client_module._sign_transform(
+                        case["apiKey"], target["projectId"], target["assetSegment"], target["resource"],
+                        target["selector"]), expected["signature"])
+
     def test_rejections(self) -> None:
         for case in self.fixture["rejections"]:
             with self.subTest(case["name"]), self.assertRaises(CalmLensError) as raised:

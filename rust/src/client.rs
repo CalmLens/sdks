@@ -3387,8 +3387,13 @@ pub(crate) fn sign_asset_url(
         },
         api_key,
     );
+    let url = location.append(&format!("{cdn_base_url}/assets/{project}/{token}"))?;
     Ok(SignedAssetUrl {
-        url: location.append(&format!("{cdn_base_url}/assets/{project}/{token}"))?,
+        url: if location.transform.is_some() {
+            crate::asset_grant::sign_transformed_url(&url, &project, project_id, api_key)
+        } else {
+            url
+        },
         expires_at,
     })
 }
@@ -3611,12 +3616,13 @@ fn asset_url_of(url: &str) -> String {
     }
 }
 
-const CDN_RESOURCE_PATHS: [(&str, &str); 7] = [
+const CDN_RESOURCE_PATHS: [(&str, &str); 8] = [
     ("original", "original"),
     ("rendered", "rendered"),
     ("preview", "preview"),
     ("placeholder", "placeholder"),
     ("hls", "hls/index.m3u8"),
+    ("clip", "clip"),
     ("embed", "embed"),
     ("info", "info"),
 ];
@@ -3746,6 +3752,23 @@ impl CdnClient<'_> {
         location.append(&format!(
             "{}/assets/{project}/{asset}",
             self.0.inner.config.cdn_base_url
+        ))
+    }
+    /// Builds an asset's CDN URL as [`get_asset_url`](Self::get_asset_url) does and signs its
+    /// transform with the client's API key, without sending a request, so the CDN serves options
+    /// beyond the project's unsigned transforms (by default, standard widths only). The signature
+    /// covers that exact transform and holds while the key is active: sign on your server, never
+    /// in a browser.
+    pub fn sign_transform_url(&self, options: &CdnRequest) -> Result<String> {
+        let url = self.get_asset_url(options)?;
+        let project_id = options
+            .project_id
+            .as_deref()
+            .unwrap_or(&self.0.inner.config.project_id);
+        let project = id(project_id)?;
+        let api_key = String::from_utf8_lossy(self.0.inner.config.api_key.as_bytes()).into_owned();
+        Ok(crate::asset_grant::sign_transformed_url(
+            &url, &project, project_id, &api_key,
         ))
     }
     /// Signs a private asset's URL on your server with the client's API key, as

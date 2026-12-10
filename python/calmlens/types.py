@@ -129,12 +129,13 @@ LensType = Literal["image", "video", "audio", "document", "website"]
 #: public asset's whatever its decision, a private asset's with a signed URL or download permission,
 #: and ``asset/not-available`` until the preview is made, shortly after upload), ``hls`` (the HLS
 #: master playlist of audio or video at ``hls/index.m3u8``, once ``content.hls.status`` is ``ready``; its
-#: playlists and segments are the other files beneath ``hls/``), ``embed`` (an HTML page that shows
+#: playlists and segments are the other files beneath ``hls/``), ``clip`` (a short MP4 excerpt
+#: of a video: ``time`` and ``duration`` in seconds, silent unless ``audio``), ``embed`` (an HTML page that shows
 #: the asset, for an iframe) or ``info`` (the asset's display info, see :class:`AssetInfo`). Lenses
 #: and transforms apply to ``preview``, and to ``rendered`` when it is an image; the CDN refuses them
 #: on rendered PDFs, video and audio with ``transform/invalid``, and the SDK refuses them on every
 #: other resource.
-CdnResource = Literal["original", "rendered", "preview", "placeholder", "hls", "embed", "info"]
+CdnResource = Literal["original", "rendered", "preview", "placeholder", "hls", "clip", "embed", "info"]
 #: How ``assets.search`` matches.
 SearchMode = Literal["keyword", "semantic", "hybrid"]
 #: Fields a search result matched on. New fields may be added.

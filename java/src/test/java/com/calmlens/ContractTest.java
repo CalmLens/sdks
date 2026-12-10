@@ -458,6 +458,15 @@ class ContractTest {
     });
   }
 
+  @TestFactory Stream<DynamicTest> transformsSignExactly() throws Exception {
+    return cases(array("signed-asset-urls.json", "transformSigning"), c -> c.get("name").getAsString(), c -> {
+      CalmLensServerClient client = CalmLensServerClient.builder().apiKey(c.get("apiKey").getAsString())
+          .projectId(c.get("clientProjectId").getAsString()).cdnBaseUrl(c.get("cdnBaseUrl").getAsString()).build();
+      assertEquals(c.getAsJsonObject("expected").get("url").getAsString(),
+          client.cdn().signTransformUrl(Fixtures.decode(c.getAsJsonObject("options"), CdnRequestParams.class)));
+    });
+  }
+
   @TestFactory Stream<DynamicTest> assetUrlSigningRefusesInvalidOptions() throws Exception {
     return cases(array("signed-asset-urls.json", "rejections"), c -> c.get("name").getAsString(), c -> {
       JsonObject options = c.getAsJsonObject("options");

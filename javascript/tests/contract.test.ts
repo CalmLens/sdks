@@ -988,9 +988,15 @@ describe("commenter token signing", () => {
 // Signed asset URLs: testdata/signed-asset-urls.json, written by
 // packages/sdk-contract/signedAssetUrls.ts (format in packages/sdk-contract/README.md).
 
-const { apiKeyAssetGrantMac, decodeApiKeyAssetGrantPayload } = await import(
+const { apiKeyAssetGrantMac, decodeApiKeyAssetGrantPayload, signTransform } = await import(
   "../src/contract/AssetUrlSigning.js"
 );
+
+/** A URL without its transform signature, and the signature (the last `s` query parameter). */
+const splitTransformSignature = (url: string) => {
+  const match = /[?&]s=([\w-]+)$/.exec(url);
+  return match ? { url: url.slice(0, match.index), signature: match[1] } : { url };
+};
 
 type SignOptions = Parameters<typeof testing.signAssetUrl>[2] & { projectId?: string };
 const signedAssetUrls: {
@@ -1009,6 +1015,14 @@ const signedAssetUrls: {
       signingSecret: string;
       payload: string;
     };
+  }[];
+  transformSigning: {
+    name: string;
+    apiKey: string;
+    cdnBaseUrl: string;
+    clientProjectId: string;
+    options: SignOptions;
+    expected: { url: string };
   }[];
   rejections: { name: string; options: SignOptions; error: string }[];
 } = testdata("signed-asset-urls.json");
@@ -1048,8 +1062,11 @@ describe("asset URL signing", () => {
         fetch: () => Promise.reject(new Error("signing sent a request")),
       });
       const before = Date.now();
-      const { url, expiresAt } = await client.cdn.signAssetUrl(options);
-      const [head, tail] = expected.url.split(expected.token);
+      const signed = await client.cdn.signAssetUrl(options);
+      const { expiresAt } = signed;
+      // The transform's signature covers the grant, which the live clock changes: checked below.
+      const { url, signature } = splitTransformSignature(signed.url);
+      const [head, tail] = splitTransformSignature(expected.url).url.split(expected.token);
       expect(url.startsWith(head!)).toBe(true);
       expect(url.endsWith(tail!)).toBe(true);
       const token = url.slice(head!.length, url.length - tail!.length);
@@ -1065,6 +1082,37 @@ describe("asset URL signing", () => {
       expect(expiresAt - Date.now()).toBeLessThanOrEqual(lifetime + 1000);
       const projectId = options.projectId ?? clientProjectId;
       expect(mac).toEqual(await apiKeyAssetGrantMac(expected.signingSecret, projectId, payload));
+      const [resource = "", ...selector] = url
+        .split("?")[0]!
+        .slice(head!.length + token.length + 1)
+        .split("/");
+      expect(signature).toBe(
+        options.transform === undefined
+          ? undefined
+          : await signTransform(
+              { projectId, assetSegment: token, resource, selector: selector.join("/") },
+              apiKey,
+            ),
+      );
+    });
+  }
+
+  for (const {
+    name,
+    apiKey,
+    cdnBaseUrl,
+    clientProjectId,
+    options,
+    expected,
+  } of signedAssetUrls.transformSigning) {
+    test(`signs a transform exactly: ${name}`, async () => {
+      const client = new server.CalmLensServerClient({
+        apiKey,
+        projectId: clientProjectId,
+        cdnBaseUrl,
+        fetch: () => Promise.reject(new Error("signing sent a request")),
+      });
+      expect(await client.cdn.signTransformUrl(options)).toBe(expected.url);
     });
   }
 

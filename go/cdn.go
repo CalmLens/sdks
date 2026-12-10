@@ -61,6 +61,7 @@ var cdnResourcePaths = map[CDNResource]string{
 	ResourcePreview:     "preview",
 	ResourcePlaceholder: "placeholder",
 	ResourceHLS:         "hls/index.m3u8",
+	ResourceClip:        "clip",
 	ResourceEmbed:       "embed",
 	ResourceInfo:        "info",
 }
@@ -352,7 +353,52 @@ func signAssetURL(apiKey, cdnBaseURL, clientProjectID string, options SignAssetU
 	if err != nil {
 		return nil, err
 	}
+	if options.Transform != "" || options.TransformOptions != nil {
+		signed = signTransformedURL(signed, project, projectID, apiKey)
+	}
 	return &SignedAssetURL{URL: signed, ExpiresAt: expiresAt}, nil
+}
+
+// SignTransformURL builds an asset's CDN URL as GetAssetURL does and signs its transform with the
+// client's API key, without sending a request, so the CDN serves options beyond the project's
+// unsigned transforms (by default, standard widths only). The signature covers that exact
+// transform and holds while the key is active: sign on your server, never in a browser.
+func (s *CDNService) SignTransformURL(options CDNAssetURLOptions) (string, error) {
+	u, err := s.GetAssetURL(options)
+	if err != nil {
+		return "", err
+	}
+	projectID := options.ProjectID
+	if projectID == "" {
+		projectID = s.c.options.ProjectID
+	}
+	project, err := segment(projectID)
+	if err != nil {
+		return "", err
+	}
+	return signTransformedURL(u, project, projectID, s.c.options.APIKey), nil
+}
+
+// signTransformedURL appends the signature of u's transform (the asset segment, resource and
+// selector after /assets/{project}/, as written) to its query; a URL without a selector is
+// returned as it is.
+func signTransformedURL(u, project, projectID, apiKey string) string {
+	path, query, _ := strings.Cut(u, "?")
+	prefix := "/assets/" + project + "/"
+	at := strings.Index(path, prefix)
+	if at < 0 {
+		return u
+	}
+	parts := strings.Split(path[at+len(prefix):], "/")
+	if len(parts) < 3 {
+		return u
+	}
+	signature := assetgrant.SignTransform(apiKey, projectID, parts[0], parts[1], strings.Join(parts[2:], "/"))
+	param := assetgrant.TransformSignatureParam + "=" + signature
+	if query == "" {
+		return path + "?" + param
+	}
+	return path + "?" + query + "&" + param
 }
 
 // GetAssetInfo fetches the display info of an asset URL, public or signed ({url}/info): its

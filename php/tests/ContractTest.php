@@ -883,6 +883,22 @@ final class ContractTest extends TestCase
             [UploadTokens::PREFIX, UploadTokens::SIGNING_CONTEXT, UploadTokens::DEFAULT_EXPIRES_IN, UploadTokens::MAX_EXPIRES_IN]);
     }
 
+    // signed-asset-urls.json: cdn.signTransformUrl signs a transform locally, as the CDN verifies it.
+
+    public static function transformSigning(): iterable
+    {
+        foreach (self::fixtures('signed-asset-urls')['transformSigning'] as $entry) {
+            yield $entry['name'] => [$entry];
+        }
+    }
+
+    #[DataProvider('transformSigning')]
+    public function testSharedTransformSigningContract(array $entry): void
+    {
+        $client = new ServerClient($entry['apiKey'], $entry['clientProjectId'], cdnBaseUrl: $entry['cdnBaseUrl']);
+        self::assertSame($entry['expected']['url'], $client->cdn->signTransformUrl($entry['options']));
+    }
+
     // commenter-tokens.json
 
     public static function commenterTokens(): iterable

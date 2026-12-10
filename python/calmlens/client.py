@@ -1958,6 +1958,37 @@ def _sign_asset_grant(api_key: str, project_id: str, asset: Mapping[str, str], o
     return "sig_" + _base64url(payload.encode("utf-8") + mac)
 
 
+_TRANSFORM_MAC_CONTEXT = "calmlens-transform:v1"
+#: The query parameter that carries a transform's signature.
+TRANSFORM_SIGNATURE_PARAM = "s"
+
+
+def _sign_transform(api_key: str, project_id: str, asset_segment: str, resource: str, selector: str) -> str:
+    """A transform's signature with ``api_key``: the key's grant ID, then the first 12 bytes of an
+    HMAC-SHA256 under its signing secret over the project, asset segment, resource and selector,
+    each as the URL's path writes it, base64url-encoded: 28 characters. It never expires."""
+    secret = hashlib.sha256(api_key.encode("utf-8")).hexdigest()
+    key_id = _base64url(hashlib.sha256((_ASSET_GRANT_KEY_ID_CONTEXT + secret).encode("utf-8")).digest()[:9])
+    message = "\n".join([_TRANSFORM_MAC_CONTEXT, project_id, asset_segment, resource, selector])
+    return key_id + _base64url(hmac.new(secret.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).digest()[:12])
+
+
+def _sign_transformed_url(url: str, project_id: str, api_key: str) -> str:
+    """``url`` with its transform signed (the ``s`` query parameter), so the CDN serves options
+    beyond the project's unsigned transforms; a URL without a selector is returned as it is."""
+    path, _, query = url.partition("?")
+    prefix = f"/assets/{_id(project_id, 'projectId')}/"
+    at = path.find(prefix)
+    if at < 0:
+        return url
+    parts = path[at + len(prefix):].split("/")
+    if len(parts) < 3:
+        return url
+    signature = _sign_transform(api_key, str(project_id), parts[0], parts[1], "/".join(parts[2:]))
+    params = [part for part in query.split("&") if part and not part.startswith(TRANSFORM_SIGNATURE_PARAM + "=")]
+    return f"{path}?{'&'.join([*params, f'{TRANSFORM_SIGNATURE_PARAM}={signature}'])}"
+
+
 #: The longest ``assets.retrieve`` asks the API to hold its answer for a decision, in seconds.
 MAX_DECISION_WAIT = 30
 #: A held request (``assets.retrieve`` with ``wait_for``) waits for its response at least its
@@ -1979,7 +2010,7 @@ MAX_SIGNED_URL_EXPIRES_IN = 86400
 #: playlist; its media playlists and segments are the other files beneath ``hls/``.
 _CDN_RESOURCE_PATHS: dict[CdnResource, str] = {
     "original": "original", "rendered": "rendered", "preview": "preview", "placeholder": "placeholder",
-    "hls": "hls/index.m3u8", "embed": "embed", "info": "info"}
+    "hls": "hls/index.m3u8", "clip": "clip", "embed": "embed", "info": "info"}
 def _asset_url_of(url: str) -> str:
     """The asset URL of ``url``, without its query: an asset URL (``…/assets/{projectId}/{asset}``)
     as it is, and a resource URL beneath one, such as a URL signed for ``original``, cut back to
@@ -3310,7 +3341,8 @@ class CDN:
         The URL is signed for ``resource`` (``rendered`` unless one is given) and ends in it. Only a
         URL signed for ``original`` serves the exact uploaded file; any other serves every other resource beneath
         its grant. The lens, transform and viewer claims are appended as :meth:`get_asset_url`
-        appends them and are not part of the signature."""
+        appends them and are not part of the grant; a transform is signed apart, as
+        :meth:`sign_transform_url` signs it."""
         merged = _merge("cdn.signAssetUrl", project_id=project_id, asset_id=asset_id,
                         external_id=external_id, expires_in=expires_in, resource=resource,
                         lens=lens, transform=transform, viewer_claims=viewer_claims)
@@ -3331,7 +3363,24 @@ class CDN:
         path = _cdn_resource_path(resource)
         url = f"{self._c.cdn_base_url}/assets/{project}/{token}/{path}"
         location = _append_asset_location("", merged)[len(f"/{path}"):]
-        return _load(SignedAssetUrl, {"url": url + location, "expiresAt": expires_at})
+        url += location
+        if _has_transform(merged.get("transform")):
+            url = _sign_transformed_url(url, project_id, self._c.api_key)
+        return _load(SignedAssetUrl, {"url": url, "expiresAt": expires_at})
+
+    def sign_transform_url(self, *, project_id: str = _UNSET,
+                           asset_id: str = _UNSET, external_id: str = _UNSET, resource: CdnResource = _UNSET,
+                           lens: str = _UNSET, transform: CdnTransform = _UNSET,
+                           viewer_claims: ViewerClaims = _UNSET, options: RequestOptions | None = None) -> str:
+        """An asset's CDN URL, built as :meth:`get_asset_url` builds it, with its transform signed by
+        the client's API key, so the CDN serves options beyond the project's unsigned transforms (by
+        default, standard widths only). Makes no request. The signature covers that exact transform
+        and holds while the key is active: sign on your server, never in a browser."""
+        merged = _merge("cdn.signTransformUrl", project_id=project_id, asset_id=asset_id,
+                        external_id=external_id, resource=resource, lens=lens, transform=transform,
+                        viewer_claims=viewer_claims)
+        return _sign_transformed_url(self._asset_url(merged), merged.get("projectId", self._c.project_id),
+                                     self._c.api_key)
 
     def get_asset_info(self, url: str, *,
                        viewer_claims: ViewerClaims = _UNSET, options: RequestOptions | None = None) -> AssetInfo:

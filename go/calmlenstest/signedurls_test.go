@@ -62,8 +62,12 @@ func signOptions(raw json.RawMessage) (calmlens.SignAssetURLOptions, error) {
 func TestSignedAssetURLsContract(t *testing.T) {
 	fixture := fixtures.Read[struct {
 		DefaultExpiresInSeconds, MaxExpiresInSeconds int
-		Signing, Rejections                          []signedURLCase
+		Signing, TransformSigning, Rejections        []signedURLCase
+		TransformSignatureParam                      string
 	}](t, "signed-asset-urls.json")
+	if fixture.TransformSignatureParam != assetgrant.TransformSignatureParam {
+		t.Errorf("transform signature parameter %q, fixture %q", assetgrant.TransformSignatureParam, fixture.TransformSignatureParam)
+	}
 	if fixture.DefaultExpiresInSeconds != calmlens.DefaultSignedURLExpiresIn || fixture.MaxExpiresInSeconds != calmlens.MaxSignedURLExpiresIn {
 		t.Errorf("lifetimes %d and %d, fixture %d and %d", calmlens.DefaultSignedURLExpiresIn, calmlens.MaxSignedURLExpiresIn, fixture.DefaultExpiresInSeconds, fixture.MaxExpiresInSeconds)
 	}
@@ -79,6 +83,29 @@ func TestSignedAssetURLsContract(t *testing.T) {
 			}
 			if signed.URL != c.Expected.URL || signed.ExpiresAt != c.Expected.ExpiresAt {
 				t.Errorf("signed %s at %d, want %s at %d", signed.URL, signed.ExpiresAt, c.Expected.URL, c.Expected.ExpiresAt)
+			}
+		})
+	}
+	for _, c := range fixture.TransformSigning {
+		t.Run("transform "+c.Name, func(t *testing.T) {
+			signOptions, err := signOptions(c.Options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			client, err := calmlens.NewServerClient(calmlens.Options{APIKey: c.APIKey, ProjectID: c.ClientProjectID, CDNBaseURL: c.CDNBaseURL})
+			if err != nil {
+				t.Fatal(err)
+			}
+			url, err := client.CDN.SignTransformURL(calmlens.CDNAssetURLOptions{
+				ProjectID: signOptions.ProjectID, AssetID: signOptions.AssetID, ExternalID: signOptions.ExternalID,
+				Resource: signOptions.Resource, Lens: signOptions.Lens, Transform: signOptions.Transform,
+				TransformOptions: signOptions.TransformOptions, ViewerClaims: signOptions.ViewerClaims,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if url != c.Expected.URL {
+				t.Errorf("signed %s, want %s", url, c.Expected.URL)
 			}
 		})
 	}

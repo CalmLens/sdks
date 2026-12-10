@@ -712,6 +712,10 @@ string_enum! {
         /// `hls/index.m3u8`, with its playlists and segments beneath `hls/`), once `content.hls`
         /// is set.
         Hls = "hls",
+        /// A short MP4 excerpt of a video: transform `time` and `duration` in seconds (from 0, for
+        /// 5 seconds, up to 30), silent unless it has `audio`. Options beyond the project's
+        /// unsigned transforms need [`CdnClient::sign_transform_url`](crate::CdnClient::sign_transform_url).
+        Clip = "clip",
         /// Preview. An HTML page that shows the asset, for an iframe: a player for audio and
         /// video, or the viewer for its type.
         Embed = "embed",

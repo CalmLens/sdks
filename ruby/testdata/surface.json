@@ -1382,6 +1382,20 @@
       }
     },
     {
+      "id": "cdn.signTransformUrl",
+      "kind": "method",
+      "description": "Builds an asset's public CDN URL and signs its transform locally with the API key (signed-asset-urls.json).",
+      "names": {
+        "javascript": "cdn.signTransformUrl",
+        "python": "cdn.sign_transform_url",
+        "go": "CDN.SignTransformURL",
+        "rust": "cdn().sign_transform_url",
+        "java": "cdn().signTransformUrl",
+        "ruby": "cdn.sign_transform_url",
+        "php": "cdn->signTransformUrl"
+      }
+    },
+    {
       "id": "cdn.getAssetUrl",
       "kind": "method",
       "description": "Builds an asset's public CDN URL, or a resource URL beneath it, without a request.",
@@ -1812,6 +1826,22 @@
         "java": "CdnResource.HLS",
         "ruby": "hls",
         "php": "hls"
+      }
+    },
+    {
+      "id": "cdn.resource.clip",
+      "kind": "cdn-resource",
+      "description": "The CDN's clip resource.",
+      "value": "clip",
+      "path": "clip",
+      "names": {
+        "javascript": "clip",
+        "python": "clip",
+        "go": "ResourceClip",
+        "rust": "CdnResource::Clip",
+        "java": "CdnResource.CLIP",
+        "ruby": "clip",
+        "php": "clip"
       }
     },
     {

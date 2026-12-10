@@ -54,10 +54,10 @@ final class Cdn extends Resource
      * files beneath `hls/`.
      */
     private const RESOURCE_PATHS = ['original' => 'original', 'rendered' => 'rendered', 'preview' => 'preview',
-        'placeholder' => 'placeholder', 'hls' => 'hls/index.m3u8', 'embed' => 'embed', 'info' => 'info'];
+        'placeholder' => 'placeholder', 'hls' => 'hls/index.m3u8', 'clip' => 'clip', 'embed' => 'embed', 'info' => 'info'];
 
     /** Every resource beneath an asset URL. */
-    public const RESOURCES = ['original', 'rendered', 'preview', 'placeholder', 'hls', 'embed', 'info'];
+    public const RESOURCES = ['original', 'rendered', 'preview', 'placeholder', 'hls', 'clip', 'embed', 'info'];
 
     /**
      * The asset URL of a path: an asset URL (`…/assets/{projectId}/{asset}`) as it is, and a
@@ -115,6 +115,22 @@ final class Cdn extends Resource
     }
 
     /**
+     * Builds an asset's CDN URL as `getAssetUrl` does and signs its transform with the API key,
+     * locally, sending nothing, so the CDN serves options beyond the project's unsigned transforms
+     * (by default, standard widths only). The signature covers that exact transform and holds while
+     * the key is active: sign on your server, never in a browser.
+     *
+     * @param array{projectId?: string, assetId?: string, externalId?: string, resource?: string, lens?: string,
+     *   transform?: string|array<string, mixed>, viewerClaims?: ViewerClaims} $params
+     */
+    public function signTransformUrl(array $params): string
+    {
+        $url = $this->getAssetUrl($params);
+        $projectId = $params['projectId'] ?? $this->session->projectId;
+        return AssetGrantSigner::signTransformedUrl($url, Values::segment($projectId), $projectId, $this->apiKey);
+    }
+
+    /**
      * Signs a private asset's URL on your server, so browsers and apps can load it without an API
      * key until it expires. It is signed locally with the API key, sending nothing: the CDN serves it
      * while the key exists, belongs to the URL's project and has the Share assets permission
@@ -127,8 +143,9 @@ final class Cdn extends Resource
      * client's project. `expiresIn` is the lifetime in whole seconds, from 1 to 86400
      * (`DEFAULT_SIGNED_URL_EXPIRES_IN`, 15 minutes, when omitted); `expiresAt` is when it ends, in
      * Unix milliseconds rounded up to the second. `lens`, `transform` and `viewerClaims` aren't part
-     * of the grant: they are appended exactly as `getAssetUrl` appends them, and can be changed later
-     * without signing again.
+     * of the grant: they are appended exactly as `getAssetUrl` appends them. A transform is signed
+     * apart, as `signTransformUrl` signs it; the lens and viewer claims can be changed later without
+     * signing again.
      *
      * @param array{
      *     assetId?: string, externalId?: string, expiresIn?: int, projectId?: string,
@@ -153,7 +170,11 @@ final class Cdn extends Resource
         // The grant carries its expiry rounded up to the second; the result reports that second.
         $expiry = intdiv(($this->session->wallClock)() + $expiresIn * 1000 + 999, 1000);
         $token = AssetGrantSigner::sign($this->apiKey, $project, $asset, ($api['resource'] ?? 'rendered') === 'original', $expiry);
-        return SignedAssetUrl::constructFrom(['url' => $this->session->cdnBaseUrl . '/assets/' . $project . '/' . $token . $location, 'expiresAt' => $expiry * 1000]);
+        $url = $this->session->cdnBaseUrl . '/assets/' . $project . '/' . $token . $location;
+        if (isset($api['transform'])) {
+            $url = AssetGrantSigner::signTransformedUrl($url, $project, $api['projectId'] ?? $this->session->projectId, $this->apiKey);
+        }
+        return SignedAssetUrl::constructFrom(['url' => $url, 'expiresAt' => $expiry * 1000]);
     }
 
     /**

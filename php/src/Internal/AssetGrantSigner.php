@@ -26,6 +26,42 @@ final class AssetGrantSigner
         return self::PREFIX . self::base64Url($payload . $mac);
     }
 
+    /** The query parameter that carries a transform's signature. */
+    public const TRANSFORM_SIGNATURE_PARAM = 's';
+    public const TRANSFORM_MAC_CONTEXT = 'calmlens-transform:v1';
+
+    /**
+     * A transform's signature: the key's ID, then the first 12 bytes of an HMAC-SHA256 under its
+     * signing secret over the project, asset segment, resource and selector, each as the URL's path
+     * writes it, base64url-encoded: 28 characters. It never expires.
+     */
+    public static function signTransform(#[\SensitiveParameter] string $apiKey, string $projectId, string $assetSegment, string $resource, string $selector): string
+    {
+        $secret = hash('sha256', $apiKey);
+        $message = implode("\n", [self::TRANSFORM_MAC_CONTEXT, $projectId, $assetSegment, $resource, $selector]);
+        return self::keyId($secret) . self::base64Url(substr(hash_hmac('sha256', $message, $secret, true), 0, 12));
+    }
+
+    /**
+     * `$url` with its transform signed (the `s` query parameter): the asset segment, resource and
+     * selector after `/assets/{$project}/`, as written. A URL without a selector is returned as it is.
+     */
+    public static function signTransformedUrl(string $url, string $project, string $projectId, #[\SensitiveParameter] string $apiKey): string
+    {
+        [$path, $query] = explode('?', $url, 2) + [1 => ''];
+        $prefix = '/assets/' . $project . '/';
+        $at = strpos($path, $prefix);
+        if ($at === false) {
+            return $url;
+        }
+        $parts = explode('/', substr($path, $at + strlen($prefix)));
+        if (count($parts) < 3) {
+            return $url;
+        }
+        $param = self::TRANSFORM_SIGNATURE_PARAM . '=' . self::signTransform($apiKey, $projectId, $parts[0], $parts[1], implode('/', array_slice($parts, 2)));
+        return $path . '?' . ($query === '' ? '' : $query . '&') . $param;
+    }
+
     /** The key ID a grant names its signing key by: the base64url of 9 bytes of a hash of the key's hash. */
     private static function keyId(#[\SensitiveParameter] string $secret): string
     {

@@ -113,3 +113,20 @@ func Verify(token, projectID, apiKey string) (claims Claims, ok bool) {
 	}
 	return claims, true
 }
+
+// TransformSignatureParam is the query parameter that carries a transform's signature.
+const TransformSignatureParam = "s"
+
+const (
+	transformMacContext = "calmlens-transform:v1"
+	transformMacBytes   = 12
+)
+
+// SignTransform signs a transform with apiKey: the key's ID, then the first 12 bytes of an
+// HMAC-SHA256 under its signing secret over the project, asset segment, resource and selector,
+// each as the URL's path writes it, base64url-encoded: 28 characters. It never expires.
+func SignTransform(apiKey, projectID, assetSegment, resource, selector string) string {
+	h := hmac.New(sha256.New, []byte(secret(apiKey)))
+	h.Write([]byte(strings.Join([]string{transformMacContext, projectID, assetSegment, resource, selector}, "\n")))
+	return KeyID(apiKey) + base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:transformMacBytes])
+}

@@ -98,7 +98,7 @@ public final class CalmLensServerClient implements AutoCloseable {
    * the {@code embed} page, which shows the asset in an iframe, and the {@code info} display JSON
    * ({@link CdnService#getAssetInfo(String)}).
    */
-  public static final List<String> CDN_RESOURCES = List.of("original", "rendered", "preview", "placeholder", "hls", "embed", "info");
+  public static final List<String> CDN_RESOURCES = List.of("original", "rendered", "preview", "placeholder", "hls", "clip", "embed", "info");
   /** Where each resource is served beneath an asset URL. */
   private static final Map<String, String> CDN_RESOURCE_PATHS = Map.of(
       "original", "original",
@@ -106,6 +106,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       "preview", "preview",
       "placeholder", "placeholder",
       "hls", "hls/index.m3u8",
+      "clip", "clip",
       "embed", "embed",
       "info", "info");
   /**
@@ -2125,6 +2126,46 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
   }
 
+  /** The query parameter that carries a transform's signature. */
+  static final String TRANSFORM_SIGNATURE_PARAM = "s";
+
+  /**
+   * A transform's signature with {@code apiKey}: the key's ID, then the first 12 bytes of an
+   * HMAC-SHA256 under its signing secret over the project, asset segment, resource and selector,
+   * each as the URL's path writes it, base64url-encoded: 28 characters. It never expires.
+   */
+  static String signTransform(String apiKey, String projectId, String assetSegment, String resource, String selector) {
+    try {
+      String secret = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(apiKey.getBytes(StandardCharsets.UTF_8)));
+      byte[] keyHash = MessageDigest.getInstance("SHA-256").digest(("calmlens-asset-grant-key-id:v1:" + secret).getBytes(StandardCharsets.UTF_8));
+      Base64.Encoder base64 = Base64.getUrlEncoder().withoutPadding();
+      Mac mac = Mac.getInstance("HmacSHA256");
+      mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+      byte[] signature = mac.doFinal(String.join("\n", "calmlens-transform:v1", projectId, assetSegment, resource, selector).getBytes(StandardCharsets.UTF_8));
+      return base64.encodeToString(java.util.Arrays.copyOf(keyHash, 9)) + base64.encodeToString(java.util.Arrays.copyOf(signature, 12));
+    } catch (java.security.GeneralSecurityException unavailable) {
+      throw new IllegalStateException("SHA-256 or HmacSHA256 is unavailable", unavailable);
+    }
+  }
+
+  /**
+   * {@code url} with its transform signed (the {@code s} query parameter): the asset segment,
+   * resource and selector after {@code /assets/{project}/}, as written. A URL without a selector is
+   * returned as it is.
+   */
+  static String signTransformedUrl(String url, String projectId, String apiKey) {
+    int query = url.indexOf('?');
+    String path = query < 0 ? url : url.substring(0, query);
+    String prefix = "/assets/" + id(projectId) + "/";
+    int at = path.indexOf(prefix);
+    if (at < 0) return url;
+    String[] parts = path.substring(at + prefix.length()).split("/", -1);
+    if (parts.length < 3) return url;
+    String selector = String.join("/", java.util.Arrays.copyOfRange(parts, 2, parts.length));
+    String param = TRANSFORM_SIGNATURE_PARAM + "=" + signTransform(apiKey, projectId, parts[0], parts[1], selector);
+    return query < 0 || query == url.length() - 1 ? path + "?" + param : url + "&" + param;
+  }
+
   /**
    * Signs an upload token at {@code now} (epoch milliseconds) with {@code nonce}. The claims are
    * written as JavaScript's {@code JSON.stringify} writes them, which the API verifies byte for byte.
@@ -4117,13 +4158,29 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
+     * Builds an asset's CDN URL as {@link #getAssetUrl} does and signs its transform with this
+     * client's API key, without sending a request, so the CDN serves options beyond the project's
+     * unsigned transforms (by default, standard widths only). The signature covers that exact
+     * transform and holds while the key is active: sign on your server, never in a browser.
+     *
+     * @param params the asset, resource, selector and viewer claims
+     * @return the URL, its transform signed
+     * @throws com.calmlens.exception.InvalidArgumentException for invalid params
+     */
+    public String signTransformUrl(CdnRequestParams params) {
+      JsonObject o = encode(required(params));
+      return signTransformedUrl(assetUrl(o, params.getTransform().orElse(null)), str(o, "projectId", projectId), apiKey);
+    }
+
+    /**
      * Signs a private asset's URL on your server with this client's API key, so browsers and apps
      * can load it without an API key until it expires. Makes no request: the CDN checks the
      * signature against the key, and serves the asset only while the key is active, belongs to the
      * URL's project and has the Share assets permission ({@code assets:share}) on the asset's
      * folder, so revoking the key stops every URL it signed. It is signed for {@code resource}
      * ({@code rendered} unless one is set) and ends in it, with the lens, transform and viewer
-     * claims appended as {@link #getAssetUrl} appends them; only a URL signed for {@code original}
+     * claims appended as {@link #getAssetUrl} appends them (a transform is signed apart, as
+     * {@link #signTransformUrl} signs it); only a URL signed for {@code original}
      * serves the exact upload, and any other serves every other resource beneath its grant. The
      * lifetime defaults to {@link #DEFAULT_SIGNED_URL_EXPIRES_IN_SECONDS} and is at most 24 hours.
      *
@@ -4152,7 +4209,8 @@ public final class CalmLensServerClient implements AutoCloseable {
       long expirySeconds = Math.floorDiv(nowMillis + expiresIn * 1000 + 999, 1000);
       String token = signAssetGrant(apiKey, project, asset, resourceOf(o).equals("original"), expirySeconds);
       JsonObject signed = new JsonObject();
-      signed.addProperty("url", cdnBaseUrl + "/assets/" + project + "/" + token + location);
+      String url = cdnBaseUrl + "/assets/" + project + "/" + token + location;
+      signed.addProperty("url", transform == null ? url : signTransformedUrl(url, str(o, "projectId", projectId), apiKey));
       signed.addProperty("expiresAt", expirySeconds * 1000);
       return Json.GSON.fromJson(signed, SignedAssetUrl.class);
     }

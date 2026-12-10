@@ -1,5 +1,9 @@
 import type { AssetInfo } from "../contract/AssetInfo.js";
-import { signAssetGrant } from "../contract/AssetUrlSigning.js";
+import {
+  signAssetGrant,
+  signTransform,
+  TRANSFORM_SIGNATURE_PARAM,
+} from "../contract/AssetUrlSigning.js";
 import type { ASSET_RESOURCE_PATHS as SHARED_ASSET_RESOURCE_PATHS } from "../contract/CdnUtils.js";
 import { CalmLensError, invalidArgument, SDK_ERROR_CODES } from "./CalmLensError";
 import { toHttpError } from "./CalmLensTransport";
@@ -23,6 +27,7 @@ export const ASSET_RESOURCE_PATHS = {
   preview: "preview",
   placeholder: "placeholder",
   hls: "hls/index.m3u8",
+  clip: "clip",
   embed: "embed",
   info: "info",
 } as const satisfies typeof SHARED_ASSET_RESOURCE_PATHS;
@@ -110,11 +115,37 @@ export const buildAssetUrl = (
 };
 
 /**
+ * Signs the transform of a CDN URL built by this SDK with `apiKey`, locally: appends the `s`
+ * signature that lets the CDN serve options beyond the project's unsigned transforms. It covers
+ * the asset, resource and selector as written, so it holds for no other transform, and lasts while
+ * the key is active. A URL without a selector is returned as it is.
+ */
+export const signTransformedUrl = async (
+  url: string,
+  projectId: unknown,
+  apiKey: string,
+): Promise<string> => {
+  const [path = "", query] = url.split("?", 2);
+  const prefix = `/assets/${encodePathSegment(projectId, "Project ID")}/`;
+  const at = path.indexOf(prefix);
+  if (at < 0) return url;
+  const [assetSegment = "", resource = "", ...selector] = path.slice(at + prefix.length).split("/");
+  if (!selector.length) return url;
+  const signature = await signTransform(
+    { projectId: String(projectId), assetSegment, resource, selector: selector.join("/") },
+    apiKey,
+  );
+  const params = new URLSearchParams(query);
+  params.set(TRANSFORM_SIGNATURE_PARAM, signature);
+  return `${path}?${params}`;
+};
+
+/**
  * Signs an asset URL with `apiKey`, locally, as `cdn.signAssetUrl` does: a grant to one asset of
  * `projectId`, by ID or external ID, until it expires, for the original only when signed for
  * `original`. The CDN checks it against the key, which must still be active and allowed to share
- * the asset. The lens, transform and viewer claims are appended after the resource and aren't
- * signed. `calmlens/testing` exports it as `signAssetUrl`, whose fixed `now` (milliseconds since
+ * the asset. The lens, transform and viewer claims are appended after the resource and aren't part
+ * of the grant; a transform is signed apart, as `signTransformedUrl` signs it. `calmlens/testing` exports it as `signAssetUrl`, whose fixed `now` (milliseconds since
  * the epoch) gives the same URL every time, for comparing with known URLs in tests.
  */
 export const signAssetUrlWithApiKey = async (
@@ -143,8 +174,9 @@ export const signAssetUrlWithApiKey = async (
     },
     apiKey,
   );
+  const url = `${cdnBaseUrl.replace(/\/+$/, "")}/assets/${project}/${token}${resourcePath}`;
   return {
-    url: `${cdnBaseUrl.replace(/\/+$/, "")}/assets/${project}/${token}${resourcePath}`,
+    url: location.transform === undefined ? url : await signTransformedUrl(url, projectId, apiKey),
     expiresAt,
   };
 };

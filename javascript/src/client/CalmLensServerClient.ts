@@ -1,7 +1,12 @@
 import type { AssetInfo } from "../contract/AssetInfo.js";
 import type { Folder } from "../contract/Folder.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
-import { buildAssetUrl, getAssetInfo, signAssetUrlWithApiKey } from "./CalmLensCdn";
+import {
+  buildAssetUrl,
+  getAssetInfo,
+  signAssetUrlWithApiKey,
+  signTransformedUrl,
+} from "./CalmLensCdn";
 import { signCommenterTokenWithApiKey } from "./CalmLensCommenterTokens";
 import {
   CalmLensConnection,
@@ -474,6 +479,22 @@ export default class CalmLensServerClient {
           this.#settings.cdnBaseUrl,
           projectId ?? this.#settings.projectId,
           options as CdnAssetUrlOptions,
+        );
+      },
+
+      /**
+       * Builds an asset's CDN URL as `getAssetUrl` does and signs its transform with your API key,
+       * locally, so the CDN serves options beyond the project's unsigned transforms (by default,
+       * standard widths only). The signature covers that exact transform and holds while the key is
+       * active. Sign on your server: the API key never reaches the browser.
+       */
+      signTransformUrl: async (urlOptions: CdnAssetUrlOptions): Promise<string> => {
+        const { projectId, ...options } = checked("cdn.signTransformUrl", urlOptions);
+        const project = projectId ?? this.#settings.projectId;
+        return signTransformedUrl(
+          buildAssetUrl(this.#settings.cdnBaseUrl, project, options as CdnAssetUrlOptions),
+          project,
+          this.#apiKey,
         );
       },
 

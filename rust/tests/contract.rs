@@ -832,6 +832,22 @@ fn asset_url_signing_contracts() {
             c["name"]
         );
     }
+    for c in file["transformSigning"].as_array().unwrap() {
+        let options: CdnRequest = serde_json::from_value(c["options"].clone()).unwrap();
+        let client = calmlens::ServerClient::builder(
+            c["apiKey"].as_str().unwrap(),
+            c["clientProjectId"].as_str().unwrap(),
+        )
+        .cdn_base_url(c["cdnBaseUrl"].as_str().unwrap())
+        .build()
+        .unwrap();
+        assert_eq!(
+            client.cdn().sign_transform_url(&options).unwrap(),
+            c["expected"]["url"].as_str().unwrap(),
+            "{}",
+            c["name"]
+        );
+    }
     let first = &cases[0];
     for c in file["rejections"].as_array().unwrap() {
         let Ok(options) = serde_json::from_value::<SignAssetUrlOptions>(c["options"].clone())
@@ -2033,6 +2049,7 @@ fn references() -> BTreeSet<&'static str> {
         "upload_tokens().sign" => ServerClient::upload_tokens, UploadTokensClient::sign;
         "cdn().get_asset_url" => ServerClient::cdn, CdnClient::get_asset_url;
         "cdn().sign_asset_url" => ServerClient::cdn, CdnClient::sign_asset_url;
+        "cdn().sign_transform_url" => ServerClient::cdn, CdnClient::sign_transform_url;
         "cdn().get_asset_info" => ServerClient::cdn, CdnClient::get_asset_info;
         "cdn().serve" => ServerClient::cdn, CdnClient::serve;
         "verify_webhook_signature" => |body: &[u8]| calmlens::verify_webhook_signature(body, "", "", "", 0, 0);
@@ -2131,6 +2148,7 @@ fn values() -> BTreeMap<&'static str, String> {
             CdnResource::Preview.as_str().to_owned(),
         ),
         ("CdnResource::Hls", CdnResource::Hls.as_str().to_owned()),
+        ("CdnResource::Clip", CdnResource::Clip.as_str().to_owned()),
         ("CdnResource::Embed", CdnResource::Embed.as_str().to_owned()),
         (
             "CdnResource::Placeholder",

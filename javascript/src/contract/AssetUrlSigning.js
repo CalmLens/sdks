@@ -63,4 +63,20 @@ const signAssetGrant = async (claims, apiKey) => {
 	signed.set(mac, payloadBytes.length);
 	return `${ASSET_GRANT_TOKEN_PREFIX}${base64UrlEncodeBytes(signed)}`;
 };
-export { ASSET_GRANT_MAC_BYTES, ASSET_GRANT_TOKEN_PREFIX, SIGNED_ASSET_URL_MAX_TTL_SECONDS, apiKeyAssetGrantMac, apiKeySigningSecret, assetGrantKeyId, decodeApiKeyAssetGrantPayload, signAssetGrant };
+/** The query parameter a transform signature travels in: `?s=<signature>`. */
+const TRANSFORM_SIGNATURE_PARAM = "s";
+const TRANSFORM_MAC_CONTEXT = "calmlens-transform:v1";
+/** The signature's MAC: HMAC-SHA256 under the key's signing secret over the target's parts. */
+const transformSignatureMac = async (keyHash, target) => base64UrlEncodeBytes(hexToBytes(await hmacSha256Hex(keyHash, [
+	TRANSFORM_MAC_CONTEXT,
+	target.projectId,
+	target.assetSegment,
+	target.resource,
+	target.selector
+].join("\n"))).subarray(0, 12));
+/** Signs a transform with `apiKey`: the key's grant ID, then the MAC, 28 characters in all. */
+const signTransform = async (target, apiKey) => {
+	const keyHash = await apiKeySigningSecret(apiKey);
+	return `${await assetGrantKeyId(keyHash)}${await transformSignatureMac(keyHash, target)}`;
+};
+export { ASSET_GRANT_MAC_BYTES, ASSET_GRANT_TOKEN_PREFIX, SIGNED_ASSET_URL_MAX_TTL_SECONDS, TRANSFORM_SIGNATURE_PARAM, apiKeyAssetGrantMac, apiKeySigningSecret, assetGrantKeyId, decodeApiKeyAssetGrantPayload, signAssetGrant, signTransform };

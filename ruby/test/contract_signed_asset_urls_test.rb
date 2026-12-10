@@ -32,6 +32,14 @@ class ContractSignedAssetUrlsTest < Minitest::Test
     end
   end
 
+  FIXTURE['transformSigning'].each_with_index do |item, index|
+    define_method("test_transform_signing_#{index + 1}_#{item['name'].downcase.gsub(/[^a-z0-9]+/, '_')}") do
+      options = item['options'].to_h { |key, value| [key.gsub(/([A-Z])/) { "_#{Regexp.last_match(1).downcase}" }.to_sym, value] }
+      client = CalmLens::ServerClient.new(api_key: item['apiKey'], project_id: item['clientProjectId'], cdn_base_url: item['cdnBaseUrl'])
+      assert_equal item['expected']['url'], client.cdn.sign_transform_url(**options)
+    end
+  end
+
   FIXTURE['rejections'].each_with_index do |item, index|
     define_method("test_rejection_#{index + 1}_#{item['name'].downcase.gsub(/[^a-z0-9]+/, '_')}") do
       error = assert_raises(CalmLens::Error) { sign(item) }

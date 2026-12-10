@@ -43,4 +43,19 @@ export declare const apiKeyAssetGrantMac: (keyHash: string, projectId: string, p
  * resource a path beneath it.
  */
 export declare const signAssetGrant: (claims: ApiKeyAssetGrantClaims, apiKey: string) => Promise<string>;
+/** The query parameter a transform signature travels in: `?s=<signature>`. */
+export declare const TRANSFORM_SIGNATURE_PARAM = "s";
+/**
+ * What a transform signature covers, each exactly as it appears in the URL's path: the project,
+ * the asset segment (`asset_…`, `ext:…` or a `sig_…` grant), the resource (`rendered`, `preview`
+ * or `clip`) and the selector after it, such as `@card,width=640`.
+ */
+interface TransformSignatureTarget {
+  projectId: string;
+  assetSegment: string;
+  resource: string;
+  selector: string;
+}
+/** Signs a transform with `apiKey`: the key's grant ID, then the MAC, 28 characters in all. */
+export declare const signTransform: (target: TransformSignatureTarget, apiKey: string) => Promise<string>;
 export {};

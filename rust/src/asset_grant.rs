@@ -201,3 +201,70 @@ mod tests {
         assert_eq!(verify(&token, PROJECT, "clsk_test_other"), None);
     }
 }
+
+/// The query parameter that carries a transform's signature.
+pub(crate) const TRANSFORM_SIGNATURE_PARAM: &str = "s";
+const TRANSFORM_MAC_CONTEXT: &str = "calmlens-transform:v1";
+/// Bytes of the HMAC-SHA256 a transform signature keeps: 96 bits.
+const TRANSFORM_MAC_BYTES: usize = 12;
+
+/// Signs a transform with `api_key`: the key's ID, then the first 12 bytes of an HMAC-SHA256
+/// under its signing secret over the project, asset segment, resource and selector, each as the
+/// URL's path writes it, base64url-encoded: 28 characters. It never expires.
+pub(crate) fn sign_transform(
+    api_key: &str,
+    project_id: &str,
+    asset_segment: &str,
+    resource: &str,
+    selector: &str,
+) -> String {
+    let secret = signing_secret(api_key);
+    let mut mac =
+        Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC accepts any key length");
+    mac.update(
+        [
+            TRANSFORM_MAC_CONTEXT,
+            project_id,
+            asset_segment,
+            resource,
+            selector,
+        ]
+        .join("\n")
+        .as_bytes(),
+    );
+    let digest = mac.finalize().into_bytes();
+    format!(
+        "{}{}",
+        key_id(&secret),
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&digest[..TRANSFORM_MAC_BYTES])
+    )
+}
+
+/// `url` with its transform signed (the [`TRANSFORM_SIGNATURE_PARAM`] query parameter): the asset
+/// segment, resource and selector after `/assets/{project}/`, as written. A URL without a
+/// selector is returned as it is.
+pub(crate) fn sign_transformed_url(
+    url: &str,
+    project: &str,
+    project_id: &str,
+    api_key: &str,
+) -> String {
+    let (path, query) = url.split_once('?').unwrap_or((url, ""));
+    let prefix = format!("/assets/{project}/");
+    let Some(at) = path.find(&prefix) else {
+        return url.to_owned();
+    };
+    let parts: Vec<&str> = path[at + prefix.len()..].split('/').collect();
+    if parts.len() < 3 {
+        return url.to_owned();
+    }
+    let signature = sign_transform(
+        api_key,
+        project_id,
+        parts[0],
+        parts[1],
+        &parts[2..].join("/"),
+    );
+    let separator = if query.is_empty() { "" } else { "&" };
+    format!("{path}?{query}{separator}{TRANSFORM_SIGNATURE_PARAM}={signature}")
+}

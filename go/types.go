@@ -1394,6 +1394,10 @@ const (
 	// hls/index.m3u8, once Content.HLS.Status is ready; beneath a signed asset URL, its grant covers every
 	// playlist and segment beneath hls/. It takes no Lens, Transform or TransformOptions.
 	ResourceHLS CDNResource = "hls"
+	// ResourceClip is a short MP4 excerpt of a video: Transform "time" and "duration" in seconds
+	// (from 0, for 5 seconds, up to 30), silent unless it has "audio". Options beyond the project's
+	// unsigned transforms need CDN.SignTransformURL.
+	ResourceClip CDNResource = "clip"
 	// ResourceEmbed (preview) is an HTML page that shows the asset, for an iframe: a player for
 	// audio and video, or the viewer for its type. It takes no Lens, Transform or
 	// TransformOptions.

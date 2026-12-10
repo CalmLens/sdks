@@ -1506,6 +1506,13 @@ public final class CalmLensServerClientAsync {
      */
     public CompletableFuture<SignedAssetUrl> signAssetUrl(CdnSignAssetUrlParams params) { return run(() -> sync.cdn().signAssetUrl(params)); }
 
+    /**
+     * {@link CalmLensServerClient.CdnService#signTransformUrl(CdnRequestParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<String> signTransformUrl(CdnRequestParams params) { return run(() -> sync.cdn().signTransformUrl(params)); }
+
 
     /**
      * {@link CalmLensServerClient.CdnService#getAssetInfo(String)}, run on the async executor.

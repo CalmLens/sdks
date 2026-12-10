@@ -20,6 +20,7 @@ module CalmLens
     LOCAL_OPTION_KEYS = {
       'assets.waitForDecision' => %w[assetId timeout].freeze,
       'cdn.getAssetUrl' => %w[assetId externalId lens projectId resource transform viewerClaims].freeze,
+      'cdn.signTransformUrl' => %w[assetId externalId lens projectId resource transform viewerClaims].freeze,
       'commenterTokens.sign' => %w[expiresInSeconds siteId user].freeze,
       'cdn.serve' => %w[assetId externalId init lens projectId resource transform viewerClaims].freeze,
       'uploadTokens.sign' => %w[expiresIn externalId uploadPresetId].freeze

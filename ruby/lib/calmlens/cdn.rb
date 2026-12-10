@@ -19,7 +19,7 @@ module CalmLens
     # playlist; its media playlists and segments are the other files beneath `hls/`.
     RESOURCE_PATHS = {
       'original' => 'original', 'rendered' => 'rendered', 'preview' => 'preview',
-      'hls' => 'hls/index.m3u8', 'embed' => 'embed', 'placeholder' => 'placeholder', 'info' => 'info'
+      'hls' => 'hls/index.m3u8', 'clip' => 'clip', 'embed' => 'embed', 'placeholder' => 'placeholder', 'info' => 'info'
     }.freeze
     private_constant :RESOURCE_PATHS
 
@@ -57,6 +57,35 @@ module CalmLens
 
       # A grant's expiry as it carries it: rounded up to the second, in milliseconds.
       def expiry(expires_at) = -(-expires_at / 1000) * 1000
+
+      TRANSFORM_MAC_CONTEXT = 'calmlens-transform:v1'
+      # The query parameter that carries a transform's signature.
+      TRANSFORM_SIGNATURE_PARAM = 's'
+
+      # A transform's signature: the key's ID, then the first 12 bytes of an HMAC-SHA256 under its
+      # signing secret over the project, asset segment, resource and selector, each as the URL's
+      # path writes it, base64url-encoded: 28 characters. It never expires.
+      def sign_transform(api_key, project_id, asset_segment, resource, selector)
+        secret = Digest::SHA256.hexdigest(api_key)
+        key_id = base64url(Digest::SHA256.digest(KEY_ID_CONTEXT + secret)[0, 9])
+        message = [TRANSFORM_MAC_CONTEXT, project_id, asset_segment, resource, selector].join("\n")
+        key_id + base64url(OpenSSL::HMAC.digest('SHA256', secret, message)[0, 12])
+      end
+
+      # `url` with its transform signed (the `s` query parameter): the asset segment, resource and
+      # selector after `/assets/{project}/`, as written. A URL without a selector is returned as it is.
+      def sign_transformed_url(url, project, project_id, api_key)
+        path, query = url.split('?', 2)
+        prefix = "/assets/#{project}/"
+        at = path.index(prefix)
+        return url unless at
+
+        parts = path[(at + prefix.length)..].split('/', -1)
+        return url if parts.length < 3
+
+        param = "#{TRANSFORM_SIGNATURE_PARAM}=#{sign_transform(api_key, project_id, parts[0], parts[1], parts[2..].join('/'))}"
+        "#{path}?#{[query, param].reject { |part| part.nil? || part.empty? }.join('&')}"
+      end
 
       def base64url(bytes) = [bytes].pack('m0').tr('+/', '-_').delete('=')
     end
@@ -99,13 +128,26 @@ module CalmLens
       call(options, __method__) { |api, _request| asset_url(api) }
     end
 
+    # Builds an asset's CDN URL as {#get_asset_url} does and signs its transform with the client's API
+    # key, without a request, so the CDN serves options beyond the project's unsigned transforms (by
+    # default, standard widths only). The signature covers that exact transform and holds while the
+    # key is active: sign on your server, never in a browser.
+    # @option options (see #get_asset_url)
+    # @return [String]
+    def sign_transform_url(**options)
+      call(options, __method__) do |api, _request|
+        project_id = api.fetch('projectId', @session.project_id)
+        AssetGrant.sign_transformed_url(asset_url(api), Internal.segment(project_id), project_id, @api_key)
+      end
+    end
+
     # Signs a private asset's URL with the client's API key, so browsers and apps can load it without
     # an API key until it expires. It makes no request. The CDN serves it while the key is active and
     # may share the asset (`assets:share` on its folder); revoking the key stops every URL it signed.
     # It is signed for `resource` (`rendered` unless one is given) and ends in it;
     # only a URL signed for `original` serves the exact upload, and any other serves every other resource beneath
     # its grant. Lenses, transforms and viewer claims are appended as {#get_asset_url} appends them and
-    # aren't part of the signature.
+    # aren't part of the grant; a transform is signed apart, as {#sign_transform_url} signs it.
     # @option options [String] :asset_id give it or `external_id`, not both
     # @option options [String] :external_id
     # @option options [String] :project_id the client's by default
@@ -125,7 +167,9 @@ module CalmLens
         # The grant signs the project ID itself; the URL carries it encoded.
         token = AssetGrant.sign(@api_key, project_id, api.slice('assetId', 'externalId'), resource == 'original', expires_at)
         url = "#{@session.cdn_base_url}/assets/#{Internal.segment(project_id)}/#{token}"
-        build(SignedAssetUrl, { 'url' => append_location(url, api), 'expiresAt' => expires_at })
+        url = append_location(url, api)
+        url = AssetGrant.sign_transformed_url(url, Internal.segment(project_id), project_id, @api_key) if api['transform']
+        build(SignedAssetUrl, { 'url' => url, 'expiresAt' => expires_at })
       end
     end
 
