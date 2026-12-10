@@ -276,8 +276,6 @@ module CalmLens
     primary: String?,
     background: String?,
     surface: String?,
-    text: String?,
-    border: String?,
     radius: Integer?,
     font_family: String?
   }

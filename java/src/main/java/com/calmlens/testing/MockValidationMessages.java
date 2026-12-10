@@ -1173,8 +1173,6 @@ final class MockValidationMessages {
       index.put("sites.create comments.theme validation/unknown-field", 98);
       index.put("sites.create comments.theme.background validation/invalid-format", 103);
       index.put("sites.create comments.theme.background validation/invalid-type", 18);
-      index.put("sites.create comments.theme.border validation/invalid-format", 103);
-      index.put("sites.create comments.theme.border validation/invalid-type", 18);
       index.put("sites.create comments.theme.colorScheme validation/invalid-value", 25);
       index.put("sites.create comments.theme.fontFamily validation/invalid-format", 99);
       index.put("sites.create comments.theme.fontFamily validation/invalid-type", 18);
@@ -1186,8 +1184,6 @@ final class MockValidationMessages {
       index.put("sites.create comments.theme.radius validation/too-small", 95);
       index.put("sites.create comments.theme.surface validation/invalid-format", 103);
       index.put("sites.create comments.theme.surface validation/invalid-type", 18);
-      index.put("sites.create comments.theme.text validation/invalid-format", 103);
-      index.put("sites.create comments.theme.text validation/invalid-type", 18);
       index.put("sites.create name validation/invalid-type", 18);
       index.put("sites.create name validation/invalid-value", 52);
       index.put("sites.create name validation/invalid-value too-long", 92);
@@ -1267,8 +1263,6 @@ final class MockValidationMessages {
       index.put("sites.update comments.theme validation/unknown-field", 98);
       index.put("sites.update comments.theme.background validation/invalid-format", 103);
       index.put("sites.update comments.theme.background validation/invalid-type", 18);
-      index.put("sites.update comments.theme.border validation/invalid-format", 103);
-      index.put("sites.update comments.theme.border validation/invalid-type", 18);
       index.put("sites.update comments.theme.colorScheme validation/invalid-value", 25);
       index.put("sites.update comments.theme.fontFamily validation/invalid-format", 99);
       index.put("sites.update comments.theme.fontFamily validation/invalid-type", 18);
@@ -1280,8 +1274,6 @@ final class MockValidationMessages {
       index.put("sites.update comments.theme.radius validation/too-small", 95);
       index.put("sites.update comments.theme.surface validation/invalid-format", 103);
       index.put("sites.update comments.theme.surface validation/invalid-type", 18);
-      index.put("sites.update comments.theme.text validation/invalid-format", 103);
-      index.put("sites.update comments.theme.text validation/invalid-type", 18);
       index.put("sites.update name validation/invalid-type", 18);
       index.put("sites.update name validation/invalid-value", 52);
       index.put("sites.update name validation/invalid-value too-long", 92);

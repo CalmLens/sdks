@@ -18,8 +18,6 @@ const theme = (overrides: Partial<CommentThemeInput> = {}): CommentThemeInput =>
   primary: null,
   background: null,
   surface: null,
-  text: null,
-  border: null,
   radius: null,
   fontFamily: null,
   ...overrides,
@@ -30,24 +28,15 @@ const ratio = (first: string, second: string) => contrastRatio(first, second) ??
 /** Themes a publisher might save, including colours that read badly together. */
 const THEMES: [string, CommentThemeInput][] = [
   ["the defaults", theme()],
-  ["a readable custom theme", theme({ primary: "#0b5fff", text: "#222222", border: "#999999" })],
-  ["text the same as the background", theme({ background: "#336699", text: "#336699" })],
-  [
-    "light grey text on white",
-    theme({ colorScheme: "light", background: "#ffffff", text: "#cccccc" }),
-  ],
-  [
-    "dark text on a dark page",
-    theme({ colorScheme: "dark", background: "#101010", text: "#303030" }),
-  ],
+  ["a readable custom theme", theme({ primary: "#0b5fff", background: "#fafafa" })],
+  ["a saturated background", theme({ background: "#336699" })],
+  ["a dark background in the light scheme", theme({ colorScheme: "light", background: "#0b1d3a" })],
+  ["a pale background in the dark scheme", theme({ colorScheme: "dark", background: "#f0f0f0" })],
   ["a pale yellow primary", theme({ primary: "#ffee58" })],
   ["a dark navy primary in dark", theme({ colorScheme: "dark", primary: "#0a1a40" })],
-  ["a mid-grey background", theme({ background: "#777777", text: "#888888", primary: "#7a7a7a" })],
-  [
-    "a surface close to the text",
-    theme({ background: "#ffffff", surface: "#d0d0d0", text: "#aaaaaa" }),
-  ],
-  ["a faint border", theme({ background: "#ffffff", border: "#f4f4f4" })],
+  ["a mid-grey background", theme({ background: "#777777", primary: "#7a7a7a" })],
+  ["a dark surface on white", theme({ background: "#ffffff", surface: "#3a3a3a" })],
+  ["a surface close to the background", theme({ background: "#ffffff", surface: "#f4f4f4" })],
 ];
 
 const schemesOf = (input: CommentThemeInput): CommentColorScheme[] => commentThemeSchemes(input);
@@ -123,14 +112,12 @@ describe("resolveCommentThemeColors", () => {
       colorScheme: "light",
       background: "#fafafa",
       surface: "#ffffff",
-      text: "#222222",
       primary: "#0b5fff",
     });
     const colors = resolveCommentThemeColors(input, "light");
     expect(colors).toMatchObject({
       background: "#fafafa",
       surface: "#ffffff",
-      text: "#222222",
       primary: "#0b5fff",
       link: "#0b5fff",
     });
@@ -140,6 +127,18 @@ describe("resolveCommentThemeColors", () => {
     const colors = resolveCommentThemeColors(theme({ primary: "#ffee58" }), "light");
     expect(colors.primary).toBe("#ffee58");
     expect(colors.link).not.toBe("#ffee58");
+  });
+
+  it("gives body text a high contrast wherever the background allows it", () => {
+    for (const [background, scheme] of [
+      ["#ffffff", "light"],
+      ["#0b1d3a", "light"],
+      ["#f0f0f0", "dark"],
+      ["#2b2b2b", "light"],
+    ] as const) {
+      const colors = resolveCommentThemeColors(theme({ background }), scheme);
+      expect(ratio(colors.text, background)).toBeGreaterThanOrEqual(7);
+    }
   });
 
   it("draws light text on the dark scheme's own background", () => {
@@ -158,15 +157,14 @@ describe("commentThemeSchemes", () => {
 describe("commentThemeProperties", () => {
   it("sets readable colours, the radius and the font on the widget's properties", () => {
     const input = theme({
-      background: "#ffffff",
-      text: "#cccccc",
+      background: "#0b1d3a",
       primary: "#ffee58",
       radius: 4,
       fontFamily: "Georgia, serif",
     });
     const properties = commentThemeProperties(input, "light");
     const background = properties["--calmlens-site-background"]!;
-    expect(background).toBe("#ffffff");
+    expect(background).toBe("#0b1d3a");
     expect(ratio(properties["--calmlens-site-text"]!, background)).toBeGreaterThanOrEqual(
       WCAG_TEXT_CONTRAST,
     );

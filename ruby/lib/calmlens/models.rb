@@ -645,8 +645,6 @@ module CalmLens
     primary: ["primary", nil],
     background: ["background", nil],
     surface: ["surface", nil],
-    text: ["text", nil],
-    border: ["border", nil],
     radius: ["radius", nil],
     font_family: ["fontFamily", nil]
   )

@@ -1,4 +1,4 @@
-import { p as CommentSettings } from "./Comments-2SpSSWiJ.js";
+import { p as CommentSettings } from "./Comments-DcOaMf89.js";
 import * as zod from "zod";
 /**
  * Sites: the websites and apps a project serves directly to their visitors, each with the origins
@@ -42,8 +42,6 @@ declare const SITE_SCHEMA: zod.ZodObject<{
       primary: zod.ZodNullable<zod.ZodString>;
       background: zod.ZodNullable<zod.ZodString>;
       surface: zod.ZodNullable<zod.ZodString>;
-      text: zod.ZodNullable<zod.ZodString>;
-      border: zod.ZodNullable<zod.ZodString>;
       radius: zod.ZodNullable<zod.ZodNumber>;
       fontFamily: zod.ZodNullable<zod.ZodString>;
     }, zod.core.$strict>;
@@ -85,8 +83,6 @@ declare const SITE_CREATE_BODY_SCHEMA: zod.ZodObject<{
       primary: zod.ZodNullable<zod.ZodString>;
       background: zod.ZodNullable<zod.ZodString>;
       surface: zod.ZodNullable<zod.ZodString>;
-      text: zod.ZodNullable<zod.ZodString>;
-      border: zod.ZodNullable<zod.ZodString>;
       radius: zod.ZodNullable<zod.ZodNumber>;
       fontFamily: zod.ZodNullable<zod.ZodString>;
     }, zod.core.$strict>>;
@@ -125,8 +121,6 @@ declare const SITE_UPDATE_BODY_SCHEMA: zod.ZodObject<{
       primary: zod.ZodNullable<zod.ZodString>;
       background: zod.ZodNullable<zod.ZodString>;
       surface: zod.ZodNullable<zod.ZodString>;
-      text: zod.ZodNullable<zod.ZodString>;
-      border: zod.ZodNullable<zod.ZodString>;
       radius: zod.ZodNullable<zod.ZodNumber>;
       fontFamily: zod.ZodNullable<zod.ZodString>;
     }, zod.core.$strict>>;

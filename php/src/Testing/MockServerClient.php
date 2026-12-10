@@ -3445,12 +3445,12 @@ final class MockServerClient
     private const COMMENT_PREMODERATIONS = ['off', 'new-commenters', 'all'];
     private const COMMENT_SORTS = ['newest', 'oldest', 'top'];
     private const COMMENT_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails'];
-    private const COMMENT_THEME_COLORS = ['primary', 'background', 'surface', 'text', 'border'];
+    private const COMMENT_THEME_COLORS = ['primary', 'background', 'surface'];
     /** A new site's comments settings, like the API's. */
     private const DEFAULT_COMMENT_SETTINGS = ['enabled' => true, 'signIn' => ['sso' => true, 'email' => true], 'premoderation' => 'off',
         'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'closeAfterDays' => null,
-        'theme' => ['colorScheme' => 'auto', 'primary' => null, 'background' => null, 'surface' => null, 'text' => null,
-            'border' => null, 'radius' => null, 'fontFamily' => null]];
+        'theme' => ['colorScheme' => 'auto', 'primary' => null, 'background' => null, 'surface' => null,
+            'radius' => null, 'fontFamily' => null]];
 
     /** Stands for a field the request left out, so a refusal reports no value for it. */
     private static function absent(): \stdClass

@@ -7,14 +7,13 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * How the comments widget looks. Each value left null keeps the widget's default.
+ * How the comments widget looks. Each value left null keeps the widget's default; the widget works
+ * out text and border colours from these so they always read clearly.
  *
  * @property-read self::COLOR_SCHEME_* $colorScheme
  * @property-read null|string $primary
  * @property-read null|string $background
  * @property-read null|string $surface
- * @property-read null|string $text
- * @property-read null|string $border
  * @property-read null|int $radius
  * @property-read null|string $fontFamily
  */

@@ -85,6 +85,14 @@ const FIRST_PARTY_COOKIES = {
 		type: "essential",
 		providerName: "CalmLens"
 	},
+	SIGNUP_PRODUCT: {
+		name: "CL_signupProduct",
+		description: "Remembers which CalmLens product you chose to sign up for, so the portal opens it once your account is ready (HttpOnly)",
+		expirationDescription: "1 day",
+		expirationMs: DAY_MS,
+		type: "essential",
+		providerName: "CalmLens"
+	},
 	PRE_RENDERED_WIDTH: {
 		name: "CL_preRenderedWidth",
 		description: "Your browser's viewport width, so pages are rendered with the right layout for your screen",

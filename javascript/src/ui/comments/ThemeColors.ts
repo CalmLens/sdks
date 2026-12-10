@@ -1,9 +1,10 @@
 // The comments widget's colours, worked out from a site's saved theme so every pair it draws is
-// readable: text, muted text and links reach WCAG AA's 4.5:1 on the background and on comment
-// surfaces, borders and focus rings 3:1, and text on the primary colour is black or white,
-// whichever has more contrast. A publisher's colour that falls short is moved towards black or
-// white until it reaches the ratio. No dependencies and no DOM, so the portal's theme preview
-// draws with exactly these values (`@calmlens/sdk/comment-theme`).
+// readable. A theme sets only the primary, background and surface colours; text, muted text and
+// borders always come from them. Text, muted text and links reach WCAG AA's 4.5:1 on the
+// background and on comment surfaces, borders and focus rings 3:1, and text on the primary colour
+// is black or white, whichever has more contrast. A colour that falls short is moved towards
+// black or white until it reaches the ratio. No dependencies and no DOM, so the portal's theme
+// preview draws with exactly these values (`@calmlens/sdk/comment-theme`).
 
 /** The theme fields the colours come from; `null` keeps the scheme's default. */
 export interface CommentThemeInput {
@@ -11,8 +12,6 @@ export interface CommentThemeInput {
   primary: string | null;
   background: string | null;
   surface: string | null;
-  text: string | null;
-  border: string | null;
   radius: number | null;
   fontFamily: string | null;
 }
@@ -24,6 +23,8 @@ export type CommentColorScheme = "light" | "dark";
 export const WCAG_TEXT_CONTRAST = 4.5;
 /** WCAG AA's minimum contrast for borders, focus rings and other parts of controls. */
 export const WCAG_NON_TEXT_CONTRAST = 3;
+/** The contrast body text aims for where it can (WCAG AAA). */
+const BODY_TEXT_CONTRAST = 7;
 
 type Rgb = readonly [number, number, number];
 
@@ -135,6 +136,18 @@ export interface CommentThemeColors {
 export const commentThemeSchemes = (theme: Pick<CommentThemeInput, "colorScheme">) =>
   (theme.colorScheme === "auto" ? ["light", "dark"] : [theme.colorScheme]) as CommentColorScheme[];
 
+/**
+ * Body text for `background`: the scheme's own text colour where it reads well there, otherwise
+ * black or white, softened a little towards the background where that still reads well.
+ */
+const bodyTextOn = (background: string, schemeText: string) => {
+  if ((contrastRatio(schemeText, background) ?? 0) >= BODY_TEXT_CONTRAST) return schemeText;
+  const plain = textOnColor(background);
+  const soft = mixColors(plain, background, 0.9);
+  if ((contrastRatio(soft, background) ?? 0) >= BODY_TEXT_CONTRAST) return soft;
+  return ensureContrast(plain, [background], WCAG_TEXT_CONTRAST);
+};
+
 /** The colours the widget draws `theme` with in `scheme`. */
 export const resolveCommentThemeColors = (
   theme: CommentThemeInput,
@@ -144,11 +157,7 @@ export const resolveCommentThemeColors = (
   const pick = (value: string | null, fallback: string) =>
     value && parseHex(value) ? formatHex(parseHex(value)!) : fallback;
   const background = pick(theme.background, defaults.background);
-  const firstText = ensureContrast(
-    pick(theme.text, defaults.text),
-    [background],
-    WCAG_TEXT_CONTRAST,
-  );
+  const firstText = bodyTextOn(background, defaults.text);
   let surface = pick(theme.surface, mixColors(firstText, background, 0.04));
   let text = ensureContrast(firstText, [background, surface], WCAG_TEXT_CONTRAST);
   if (lowestContrast(text, [background, surface]) < WCAG_TEXT_CONTRAST) {
@@ -164,11 +173,7 @@ export const resolveCommentThemeColors = (
     surface,
     text,
     muted: ensureContrast(mixColors(text, background, 0.72), grounds, WCAG_TEXT_CONTRAST),
-    border: ensureContrast(
-      pick(theme.border, mixColors(text, background, 0.18)),
-      grounds,
-      WCAG_NON_TEXT_CONTRAST,
-    ),
+    border: ensureContrast(mixColors(text, background, 0.18), grounds, WCAG_NON_TEXT_CONTRAST),
     primary,
     primaryText: textOnColor(primary),
     link: ensureContrast(primary, grounds, WCAG_TEXT_CONTRAST),

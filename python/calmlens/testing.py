@@ -894,13 +894,13 @@ _COMMENT_PREMODERATIONS = ("off", "new-commenters", "all")
 _COMMENT_SORTS = ("newest", "oldest", "top")
 _COMMENT_STATUSES = ("published", "limited", "pending", "removed", "deleted")
 _COMMENT_SETTING_BOOLEANS = ("enabled", "reactions", "replyEmails")
-_COMMENT_THEME_COLORS = ("primary", "background", "surface", "text", "border")
+_COMMENT_THEME_COLORS = ("primary", "background", "surface")
 #: A new site's comments settings (Comments.ts, DEFAULT_COMMENT_SETTINGS).
 _DEFAULT_COMMENT_SETTINGS: dict[str, Any] = {
     "enabled": True, "signIn": {"sso": True, "email": True}, "premoderation": "off", "newCommenterComments": 3,
     "sort": "newest", "reactions": True, "replyEmails": True, "closeAfterDays": None,
-    "theme": {"colorScheme": "auto", "primary": None, "background": None, "surface": None, "text": None,
-              "border": None, "radius": None, "fontFamily": None}}
+    "theme": {"colorScheme": "auto", "primary": None, "background": None, "surface": None,
+              "radius": None, "fontFamily": None}}
 #: The longest site origin, page URL, thread title and key, source ID, commenter name and comment
 #: the API takes (Site.ts, Comments.ts), and the most lines an import takes.
 _SITE_ORIGIN_MAX_LENGTH = 253

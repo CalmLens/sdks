@@ -1055,7 +1055,7 @@ const SITE_CREATE_KEYS: readonly string[] = ["name", "origins", "comments"];
 const SITE_UPDATE_KEYS: readonly string[] = ["name", "origins", "comments", "revision"];
 const COMMENT_PREMODERATIONS = ["off", "new-commenters", "all"] as const;
 const COMMENT_SETTING_BOOLEANS = ["enabled", "reactions", "replyEmails"] as const;
-const COMMENT_THEME_COLORS = ["primary", "background", "surface", "text", "border"] as const;
+const COMMENT_THEME_COLORS = ["primary", "background", "surface"] as const;
 /** The longest site origin, page URL and thread title the API takes (Site.ts, Comments.ts). */
 const SITE_ORIGIN_MAX_LENGTH = 253;
 const HTTP_URL_MAX_LENGTH = 2048;

@@ -1025,8 +1025,6 @@ type T_shared_61 = {
   primary: string | null;
   background: string | null;
   surface: string | null;
-  text: string | null;
-  border: string | null;
   radius: number | null;
   fontFamily: string | null;
 };

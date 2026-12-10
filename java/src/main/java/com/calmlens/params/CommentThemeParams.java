@@ -11,8 +11,6 @@ public final class CommentThemeParams extends ApiParams {
   private final @Nullable Patch<String> primary;
   private final @Nullable Patch<String> background;
   private final @Nullable Patch<String> surface;
-  private final @Nullable Patch<String> text;
-  private final @Nullable Patch<String> border;
   private final @Nullable Patch<Integer> radius;
   private final @Nullable Patch<String> fontFamily;
 
@@ -22,8 +20,6 @@ public final class CommentThemeParams extends ApiParams {
     this.primary = builder.primary;
     this.background = builder.background;
     this.surface = builder.surface;
-    this.text = builder.text;
-    this.border = builder.border;
     this.radius = builder.radius;
     this.fontFamily = builder.fontFamily;
   }
@@ -43,12 +39,6 @@ public final class CommentThemeParams extends ApiParams {
   /** @return the colour behind each comment and the comment box: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getSurface() { return java.util.Optional.ofNullable(surface == null ? null : surface.get()); }
 
-  /** @return the text colour: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
-  public java.util.Optional<String> getText() { return java.util.Optional.ofNullable(text == null ? null : text.get()); }
-
-  /** @return the colour of lines and outlines: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
-  public java.util.Optional<String> getBorder() { return java.util.Optional.ofNullable(border == null ? null : border.get()); }
-
   /** @return the corner radius in pixels, 0 to 24: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Integer> getRadius() { return java.util.Optional.ofNullable(radius == null ? null : radius.get()); }
 
@@ -63,8 +53,6 @@ public final class CommentThemeParams extends ApiParams {
     return (name.equals("primary") && primary != null && primary.isClear())
         || (name.equals("background") && background != null && background.isClear())
         || (name.equals("surface") && surface != null && surface.isClear())
-        || (name.equals("text") && text != null && text.isClear())
-        || (name.equals("border") && border != null && border.isClear())
         || (name.equals("radius") && radius != null && radius.isClear())
         || (name.equals("fontFamily") && fontFamily != null && fontFamily.isClear());
   }
@@ -75,8 +63,6 @@ public final class CommentThemeParams extends ApiParams {
     private @Nullable Patch<String> primary = Patch.clear();
     private @Nullable Patch<String> background = Patch.clear();
     private @Nullable Patch<String> surface = Patch.clear();
-    private @Nullable Patch<String> text = Patch.clear();
-    private @Nullable Patch<String> border = Patch.clear();
     private @Nullable Patch<Integer> radius = Patch.clear();
     private @Nullable Patch<String> fontFamily = Patch.clear();
 
@@ -126,32 +112,6 @@ public final class CommentThemeParams extends ApiParams {
      * @return this builder
      */
     public Builder clearSurface() { this.surface = Patch.clear(); return this; }
-
-    /**
-     * @param value the text colour; null sends null, as {@link #clearText()} does
-     * @return this builder
-     */
-    public Builder setText(@Nullable String value) { this.text = value == null ? Patch.clear() : Patch.value(value); return this; }
-
-    /**
-     * Sends null for text: the default colour.
-     *
-     * @return this builder
-     */
-    public Builder clearText() { this.text = Patch.clear(); return this; }
-
-    /**
-     * @param value the colour of lines and outlines; null sends null, as {@link #clearBorder()} does
-     * @return this builder
-     */
-    public Builder setBorder(@Nullable String value) { this.border = value == null ? Patch.clear() : Patch.value(value); return this; }
-
-    /**
-     * Sends null for border: the default colour.
-     *
-     * @return this builder
-     */
-    public Builder clearBorder() { this.border = Patch.clear(); return this; }
 
     /**
      * @param value the corner radius in pixels, 0 to 24; null sends null, as {@link #clearRadius()} does

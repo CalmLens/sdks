@@ -2,7 +2,7 @@ import "./Ids-C0jz1Sd1.js";
 import "./DocMetaTypes-B-h4mZpp.js";
 import "./LazySchema-BKMpWIaF.js";
 import "./Messages-CAx0COI8.js";
-import { l as DEFAULT_COMMENT_SETTINGS } from "./Comments-Da0HH2dv.js";
+import { l as DEFAULT_COMMENT_SETTINGS } from "./Comments-ql8KAG6x.js";
 import "./ZodUtils-CEnJyeyy.js";
 import "zod";
 // packages/shared/src/Site.ts

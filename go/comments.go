@@ -56,12 +56,11 @@ type CommentSignIn struct {
 type CommentTheme struct {
 	responseJSON
 	ColorScheme CommentColorScheme `json:"colorScheme"`
-	// Primary, Background, Surface, Text and Border are hex colors such as "#2563eb".
+	// Primary, Background and Surface are hex colors such as "#2563eb". The widget works out
+	// text and border colors from them.
 	Primary    *string `json:"primary"`
 	Background *string `json:"background"`
 	Surface    *string `json:"surface"`
-	Text       *string `json:"text"`
-	Border     *string `json:"border"`
 	// Radius is the corner radius in pixels, 0 to 24.
 	Radius *int `json:"radius"`
 	// FontFamily is a CSS font list, such as "Georgia, serif".

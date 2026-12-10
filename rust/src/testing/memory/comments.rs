@@ -45,17 +45,15 @@ const COMMENT_SETTING_KEYS: [&str; 9] = [
     "closeAfterDays",
     "theme",
 ];
-const COMMENT_THEME_KEYS: [&str; 8] = [
+const COMMENT_THEME_KEYS: [&str; 6] = [
     "colorScheme",
     "primary",
     "background",
     "surface",
-    "text",
-    "border",
     "radius",
     "fontFamily",
 ];
-const COMMENT_THEME_COLORS: [&str; 5] = ["primary", "background", "surface", "text", "border"];
+const COMMENT_THEME_COLORS: [&str; 3] = ["primary", "background", "surface"];
 const COMMENT_SETTING_BOOLEANS: [&str; 3] = ["enabled", "reactions", "replyEmails"];
 const COMMENT_PREMODERATIONS: [&str; 3] = ["off", "new-commenters", "all"];
 const COMMENT_SORTS: [&str; 3] = ["newest", "oldest", "top"];
@@ -86,7 +84,7 @@ fn default_comment_settings() -> Value {
         "closeAfterDays": null,
         "theme": {
             "colorScheme": "auto", "primary": null, "background": null, "surface": null,
-            "text": null, "border": null, "radius": null, "fontFamily": null,
+            "radius": null, "fontFamily": null,
         },
     })
 }

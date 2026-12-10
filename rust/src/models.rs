@@ -7261,12 +7261,6 @@ pub struct CommentTheme {
     /// The color of comment cards and inputs.
     #[serde(default)]
     pub surface: Option<String>,
-    /// The text color.
-    #[serde(default)]
-    pub text: Option<String>,
-    /// The border color.
-    #[serde(default)]
-    pub border: Option<String>,
     /// The corner radius in pixels, 0 to 24.
     #[serde(default)]
     pub radius: Option<u32>,
@@ -7295,16 +7289,6 @@ impl CommentTheme {
     /// The color of comment cards and inputs, `#rrggbb`.
     pub fn surface(mut self, value: impl Into<String>) -> Self {
         self.surface = Some(value.into());
-        self
-    }
-    /// The text color, `#rrggbb`.
-    pub fn text(mut self, value: impl Into<String>) -> Self {
-        self.text = Some(value.into());
-        self
-    }
-    /// The border color, `#rrggbb`.
-    pub fn border(mut self, value: impl Into<String>) -> Self {
-        self.border = Some(value.into());
         self
     }
     /// The corner radius in pixels, 0 to 24.

@@ -94,8 +94,6 @@ const thread = (
       primary: null,
       background: null,
       surface: null,
-      text: null,
-      border: null,
       radius: null,
       fontFamily: null,
     },
@@ -704,8 +702,6 @@ describe("<calmlens-comments>", () => {
         primary: "#ffee58",
         background: null,
         surface: null,
-        text: "#bbbbbb",
-        border: null,
         radius: null,
         fontFamily: null,
       };

@@ -103,13 +103,13 @@ module CalmLens
       COMMENT_PREMODERATIONS = %w[off new-commenters all].freeze
       COMMENT_SORTS = %w[newest oldest top].freeze
       COMMENT_SETTING_BOOLEANS = %w[enabled reactions replyEmails].freeze
-      COMMENT_THEME_COLORS = %w[primary background surface text border].freeze
+      COMMENT_THEME_COLORS = %w[primary background surface].freeze
       # A new site's comments settings (DEFAULT_COMMENT_SETTINGS).
       DEFAULT_COMMENT_SETTINGS = {
         'enabled' => true, 'signIn' => { 'sso' => true, 'email' => true }.freeze, 'premoderation' => 'off',
         'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'closeAfterDays' => nil,
-        'theme' => { 'colorScheme' => 'auto', 'primary' => nil, 'background' => nil, 'surface' => nil, 'text' => nil,
-                     'border' => nil, 'radius' => nil, 'fontFamily' => nil }.freeze
+        'theme' => { 'colorScheme' => 'auto', 'primary' => nil, 'background' => nil, 'surface' => nil, 'radius' => nil,
+                     'fontFamily' => nil }.freeze
       }.freeze
       # The actions a policy category takes.
       POLICY_ACTIONS = %w[allow limit age-restrict block purge].freeze

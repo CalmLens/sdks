@@ -117,8 +117,8 @@ namespace CalmLens;
  *     closeAfterDays?: ?int, theme?: CommentThemeParams,
  * }
  * @phpstan-type CommentThemeParams array{
- *     colorScheme: 'auto'|'light'|'dark', primary: ?string, background: ?string, surface: ?string, text: ?string,
- *     border: ?string, radius: ?int, fontFamily: ?string,
+ *     colorScheme: 'auto'|'light'|'dark', primary: ?string, background: ?string, surface: ?string, radius: ?int,
+ *     fontFamily: ?string,
  * }
  * @phpstan-type CommentImportLineParams array{
  *     id: string, parentId?: ?string, thread: array{key: string, url?: ?string, title?: ?string},

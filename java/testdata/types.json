@@ -16846,26 +16846,6 @@
             }
           ]
         },
-        "text": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "border": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "radius": {
           "anyOf": [
             {
@@ -16892,8 +16872,6 @@
         "primary",
         "background",
         "surface",
-        "text",
-        "border",
         "radius",
         "fontFamily"
       ],

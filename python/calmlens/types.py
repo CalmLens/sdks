@@ -1580,13 +1580,12 @@ class AuthorPage(ListObject[Author]):
 
 
 class CommentTheme(CalmLensObject):
-    """How the comments widget looks. Each value left ``None`` keeps the widget's default."""
+    """How the comments widget looks. Each value left ``None`` keeps the widget's default; the
+    widget works out text and border colours from these so they always read clearly."""
     color_scheme: Union[CommentColorScheme, str]
     primary: Optional[str]
     background: Optional[str]
     surface: Optional[str]
-    text: Optional[str]
-    border: Optional[str]
     #: Corner radius, in pixels.
     radius: Optional[int]
     #: A CSS font list, such as ``Georgia, serif``; ``None`` uses the page's font.
@@ -1648,8 +1647,6 @@ class CommentThemeParams(TypedDict):
     primary: Optional[str]
     background: Optional[str]
     surface: Optional[str]
-    text: Optional[str]
-    border: Optional[str]
     radius: Optional[int]
     font_family: Optional[str]
 

@@ -477,8 +477,6 @@ module CalmLens
     def primary: () -> String?
     def background: () -> String?
     def surface: () -> String?
-    def text: () -> String?
-    def border: () -> String?
     def radius: () -> Integer?
     def font_family: () -> String?
   end

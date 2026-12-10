@@ -49,9 +49,9 @@ var (
 	commentPremoderations = []string{"off", "new-commenters", "all"}
 	commentSorts          = []string{"newest", "oldest", "top"}
 	commentStatuses       = []string{"published", "limited", "pending", "removed", "deleted"}
-	commentThemeColors    = []string{"primary", "background", "surface", "text", "border"}
+	commentThemeColors    = []string{"primary", "background", "surface"}
 	commentSettingKeys    = []string{"enabled", "signIn", "premoderation", "newCommenterComments", "sort", "reactions", "replyEmails", "closeAfterDays", "theme"}
-	commentThemeKeys      = []string{"colorScheme", "primary", "background", "surface", "text", "border", "radius", "fontFamily"}
+	commentThemeKeys      = []string{"colorScheme", "primary", "background", "surface", "radius", "fontFamily"}
 	// newestFirstOrdering is every comments list's order: createdAt, then ID, newest first.
 	newestFirstOrdering = []sortRule{{Field: "createdAt", Direction: sortDescending}, {Field: "id", Direction: sortDescending}}
 )
@@ -61,7 +61,7 @@ func defaultCommentSettings() calmlens.JSON {
 	return calmlens.JSON{
 		"enabled": true, "signIn": calmlens.JSON{"sso": true, "email": true}, "premoderation": "off",
 		"newCommenterComments": 3, "sort": "newest", "reactions": true, "replyEmails": true, "closeAfterDays": nil,
-		"theme": calmlens.JSON{"colorScheme": "auto", "primary": nil, "background": nil, "surface": nil, "text": nil, "border": nil, "radius": nil, "fontFamily": nil},
+		"theme": calmlens.JSON{"colorScheme": "auto", "primary": nil, "background": nil, "surface": nil, "radius": nil, "fontFamily": nil},
 	}
 }
 

@@ -3421,8 +3421,6 @@
               "primary": "#5b4cf5",
               "background": null,
               "surface": null,
-              "text": null,
-              "border": null,
               "radius": 8,
               "fontFamily": null
             }
@@ -3477,8 +3475,6 @@
               "primary": "#5b4cf5",
               "background": null,
               "surface": null,
-              "text": null,
-              "border": null,
               "radius": 8,
               "fontFamily": null
             }
@@ -3535,8 +3531,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -3605,8 +3599,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -3651,8 +3643,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -3716,8 +3706,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -92764,8 +92752,6 @@
               "primary": "#2563eb",
               "background": "#2563eb",
               "surface": "#2563eb",
-              "text": "#2563eb",
-              "border": "#2563eb",
               "radius": 1,
               "fontFamily": "example"
             }
@@ -92815,8 +92801,6 @@
               "primary": "#2563eb",
               "background": "#2563eb",
               "surface": "#2563eb",
-              "text": "#2563eb",
-              "border": "#2563eb",
               "radius": 1,
               "fontFamily": "example"
             }
@@ -92866,8 +92850,6 @@
               "primary": "#2563eb",
               "background": "#2563eb",
               "surface": "#2563eb",
-              "text": "#2563eb",
-              "border": "#2563eb",
               "radius": 1,
               "fontFamily": "example"
             }
@@ -92925,8 +92907,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -92980,8 +92960,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -93035,8 +93013,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -93082,8 +93058,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -93129,8 +93103,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -93176,8 +93148,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -93242,8 +93212,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -93308,8 +93276,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -93374,8 +93340,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -121221,8 +121185,6 @@
               "primary": "#5b4cf5",
               "background": null,
               "surface": null,
-              "text": null,
-              "border": null,
               "radius": 8,
               "fontFamily": null
             }
@@ -121279,8 +121241,6 @@
               "primary": "#5b4cf5",
               "background": null,
               "surface": null,
-              "text": null,
-              "border": null,
               "radius": 8,
               "fontFamily": null
             }
@@ -121337,8 +121297,6 @@
               "primary": "#5b4cf5",
               "background": null,
               "surface": null,
-              "text": null,
-              "border": null,
               "radius": 8,
               "fontFamily": null
             }
@@ -121399,8 +121357,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -121460,8 +121416,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -121518,8 +121472,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -121557,8 +121509,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -121590,8 +121540,6 @@
             "primary": "#2563eb",
             "background": "#2563eb",
             "surface": "#2563eb",
-            "text": "#2563eb",
-            "border": "#2563eb",
             "radius": 1,
             "fontFamily": "example"
           }
@@ -121622,8 +121570,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -121661,8 +121607,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -121694,8 +121638,6 @@
             "primary": "#2563eb",
             "background": "#2563eb",
             "surface": "#2563eb",
-            "text": "#2563eb",
-            "border": "#2563eb",
             "radius": 1,
             "fontFamily": "example"
           }
@@ -121726,8 +121668,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -121765,8 +121705,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -121798,8 +121736,6 @@
             "primary": "#2563eb",
             "background": "#2563eb",
             "surface": "#2563eb",
-            "text": "#2563eb",
-            "border": "#2563eb",
             "radius": 1,
             "fontFamily": "example"
           }
@@ -121830,8 +121766,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -121880,8 +121814,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -121932,8 +121864,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -121982,8 +121912,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -122053,8 +121981,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -122122,8 +122048,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -122197,8 +122121,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -122234,8 +122156,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -122265,8 +122185,6 @@
             "primary": "#2563eb",
             "background": "#2563eb",
             "surface": "#2563eb",
-            "text": "#2563eb",
-            "border": "#2563eb",
             "radius": 1,
             "fontFamily": "example"
           }
@@ -122298,8 +122216,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -122335,8 +122251,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -122366,8 +122280,6 @@
             "primary": "#2563eb",
             "background": "#2563eb",
             "surface": "#2563eb",
-            "text": "#2563eb",
-            "border": "#2563eb",
             "radius": 1,
             "fontFamily": "example"
           }
@@ -122399,8 +122311,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -122436,8 +122346,6 @@
           "primary": "#2563eb",
           "background": "#2563eb",
           "surface": "#2563eb",
-          "text": "#2563eb",
-          "border": "#2563eb",
           "radius": 1,
           "fontFamily": "example"
         }
@@ -122467,8 +122375,6 @@
             "primary": "#2563eb",
             "background": "#2563eb",
             "surface": "#2563eb",
-            "text": "#2563eb",
-            "border": "#2563eb",
             "radius": 1,
             "fontFamily": "example"
           }
@@ -122500,8 +122406,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }
@@ -122569,8 +122473,6 @@
           "primary": "#5b4cf5",
           "background": null,
           "surface": null,
-          "text": null,
-          "border": null,
           "radius": 8,
           "fontFamily": null
         }

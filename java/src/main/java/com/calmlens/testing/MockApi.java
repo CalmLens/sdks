@@ -3186,11 +3186,11 @@ final class MockApi {
   private static final List<String> COMMENT_SORTS = List.of("newest", "oldest", "top");
   private static final List<String> COMMENT_STATUSES = List.of("published", "limited", "pending", "removed", "deleted");
   private static final List<String> COMMENT_SETTING_BOOLEANS = List.of("enabled", "reactions", "replyEmails");
-  private static final List<String> COMMENT_THEME_COLORS = List.of("primary", "background", "surface", "text", "border");
+  private static final List<String> COMMENT_THEME_COLORS = List.of("primary", "background", "surface");
   private static final List<String> COMMENT_SETTINGS_KEYS = List.of("enabled", "signIn", "premoderation", "newCommenterComments",
       "sort", "reactions", "replyEmails", "closeAfterDays", "theme");
-  private static final List<String> COMMENT_THEME_KEYS = List.of("colorScheme", "primary", "background", "surface", "text", "border",
-      "radius", "fontFamily");
+  private static final List<String> COMMENT_THEME_KEYS = List.of("colorScheme", "primary", "background", "surface", "radius",
+      "fontFamily");
 
   /** DEFAULT_COMMENT_SETTINGS (Comments.ts). */
   private static JsonObject defaultCommentSettings() {
@@ -3208,7 +3208,7 @@ final class MockApi {
     settings.add("closeAfterDays", JsonNull.INSTANCE);
     JsonObject theme = new JsonObject();
     theme.addProperty("colorScheme", "auto");
-    for (String key : List.of("primary", "background", "surface", "text", "border", "radius", "fontFamily")) theme.add(key, JsonNull.INSTANCE);
+    for (String key : List.of("primary", "background", "surface", "radius", "fontFamily")) theme.add(key, JsonNull.INSTANCE);
     settings.add("theme", theme);
     return settings;
   }

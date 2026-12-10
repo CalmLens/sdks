@@ -4,15 +4,14 @@ import com.calmlens.internal.Required;
 import java.util.Optional;
 
 /**
- * How the comments widget looks. Each value left empty keeps the widget's default.
+ * How the comments widget looks. Each value left empty keeps the widget's default; the widget works
+ * out text and border colours from these so they always read clearly.
  */
 public final class CommentTheme extends CalmLensObject {
   @Required private CommentColorScheme colorScheme;
   private String primary;
   private String background;
   private String surface;
-  private String text;
-  private String border;
   private Integer radius;
   private String fontFamily;
 
@@ -29,12 +28,6 @@ public final class CommentTheme extends CalmLensObject {
 
   /** @return the colour behind each comment and the comment box; empty for the default */
   public Optional<String> getSurface() { return Optional.ofNullable(surface); }
-
-  /** @return the text colour; empty for the default */
-  public Optional<String> getText() { return Optional.ofNullable(text); }
-
-  /** @return the colour of lines and outlines; empty for the default */
-  public Optional<String> getBorder() { return Optional.ofNullable(border); }
 
   /** @return the corner radius, in pixels; empty for the default */
   public Optional<Integer> getRadius() { return Optional.ofNullable(radius); }

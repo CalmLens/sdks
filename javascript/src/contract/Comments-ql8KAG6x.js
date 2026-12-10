@@ -39,8 +39,6 @@ const DEFAULT_COMMENT_SETTINGS = {
 		primary: null,
 		background: null,
 		surface: null,
-		text: null,
-		border: null,
 		radius: null,
 		fontFamily: null
 	}
