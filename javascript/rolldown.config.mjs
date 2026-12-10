@@ -22,6 +22,7 @@ const input = {
   app: "src/app.ts",
   ui: "src/ui.ts",
   "file-icons": "src/file-icons.ts",
+  "comment-theme": "src/comment-theme.ts",
   react: "src/react.tsx",
   "react-native": "src/react-native.tsx",
   vue: "src/vue.ts",

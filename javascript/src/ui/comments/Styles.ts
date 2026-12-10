@@ -1,10 +1,11 @@
 import { CALMLENS_THEME } from "../Theme";
+import { COMMENT_SCHEME_COLORS } from "./ThemeColors";
 
 /**
  * The comments widget's styles, part of the components' stylesheet (`calmlens/styles.css`). The
- * site's saved theme arrives as `--calmlens-site-*` properties on the widget; each `--calmlens-*`
- * default below reads it, at zero specificity, so a page's own `--calmlens-*` values on
- * `calmlens-comments` (or `.calmlens-comments`) still win.
+ * site's saved theme arrives as `--calmlens-site-*` properties on the widget, worked out for
+ * contrast (`ThemeColors.ts`); each `--calmlens-*` default below reads it, at zero specificity,
+ * so a page's own `--calmlens-*` values on `calmlens-comments` (or `.calmlens-comments`) still win.
  */
 export const COMMENTS_STYLES = `
 :where(.calmlens-comments) {
@@ -16,9 +17,10 @@ export const COMMENTS_STYLES = `
   --calmlens-comments-font: var(--calmlens-site-font, inherit);
   --calmlens-border: var(--calmlens-site-border, color-mix(in srgb, currentColor 18%, transparent));
   --calmlens-surface: var(--calmlens-site-surface, color-mix(in srgb, currentColor 4%, transparent));
-  --calmlens-muted: color-mix(in srgb, currentColor 72%, transparent);
-  --calmlens-danger: ${CALMLENS_THEME.danger};
-  --calmlens-focus-ring: var(--calmlens-accent);
+  --calmlens-muted: var(--calmlens-site-muted, color-mix(in srgb, currentColor 72%, transparent));
+  --calmlens-link: var(--calmlens-site-link, var(--calmlens-accent));
+  --calmlens-danger: var(--calmlens-site-danger, ${CALMLENS_THEME.danger});
+  --calmlens-focus-ring: var(--calmlens-site-focus, var(--calmlens-accent));
   --calmlens-focus-width: 2px;
   --calmlens-focus-offset: 2px;
   display: block; box-sizing: border-box;
@@ -28,13 +30,13 @@ export const COMMENTS_STYLES = `
 /* A fixed scheme gives the widget its own colours when the site's theme leaves them unset. */
 :where(.calmlens-comments[data-color-scheme="light"]) {
   color-scheme: light;
-  --calmlens-comments-background: var(--calmlens-site-background, #fff);
-  --calmlens-comments-text: var(--calmlens-site-text, ${CALMLENS_THEME.text});
+  --calmlens-comments-background: var(--calmlens-site-background, ${COMMENT_SCHEME_COLORS.light.background});
+  --calmlens-comments-text: var(--calmlens-site-text, ${COMMENT_SCHEME_COLORS.light.text});
 }
 :where(.calmlens-comments[data-color-scheme="dark"]) {
   color-scheme: dark;
-  --calmlens-comments-background: var(--calmlens-site-background, #16171a);
-  --calmlens-comments-text: var(--calmlens-site-text, #ececef);
+  --calmlens-comments-background: var(--calmlens-site-background, ${COMMENT_SCHEME_COLORS.dark.background});
+  --calmlens-comments-text: var(--calmlens-site-text, ${COMMENT_SCHEME_COLORS.dark.text});
 }
 .calmlens-comments *, .calmlens-comments *::before, .calmlens-comments *::after { box-sizing: border-box; }
 .calmlens-comments [hidden] { display: none; }
@@ -109,7 +111,7 @@ export const COMMENTS_STYLES = `
   min-block-size: 32px; border-radius: 8px; border: 1px solid transparent; background: none; color: inherit; cursor: pointer;
 }
 .calmlens-comments__action:hover:not(:disabled) { background: color-mix(in srgb, var(--calmlens-accent) 8%, transparent); }
-.calmlens-comments__action[aria-pressed="true"] { color: var(--calmlens-accent); }
+.calmlens-comments__action[aria-pressed="true"] { color: var(--calmlens-link); }
 .calmlens-comments__action[data-tone="danger"] { color: var(--calmlens-danger); }
 .calmlens-comments__action:disabled { cursor: not-allowed; border-style: dashed; border-color: var(--calmlens-border); color: var(--calmlens-muted); }
 .calmlens-comments__action:focus-visible, .calmlens-comments__account-menu summary:focus-visible,

@@ -134,6 +134,17 @@
       },
       "default": "./esm/file-icons.js"
     },
+    "./comment-theme": {
+      "import": {
+        "types": "./esm/comment-theme.d.ts",
+        "default": "./esm/comment-theme.js"
+      },
+      "require": {
+        "types": "./cjs/comment-theme.d.ts",
+        "default": "./cjs/comment-theme.js"
+      },
+      "default": "./esm/comment-theme.js"
+    },
     "./react": {
       "import": {
         "types": "./esm/react.d.ts",

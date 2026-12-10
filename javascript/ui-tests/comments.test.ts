@@ -11,6 +11,7 @@ import * as svelte from "../src/svelte/index.js";
 import {
   type CommenterSession,
   type CommentsWidgetOptions,
+  contrastRatio,
   fillCommentCounts,
   type WidgetComment,
   type WidgetCommentPage,
@@ -662,6 +663,63 @@ describe("<calmlens-comments>", () => {
     element.remove();
     cleanup = undefined;
     expect(socket.closed).toBe(true);
+  });
+
+  it("draws the site's theme in readable colours, following the reader's light or dark setting", async () => {
+    // The reader's setting, changed below as a browser would.
+    let dark = false;
+    const listeners = new Set<() => void>();
+    const original = globalThis.matchMedia;
+    globalThis.matchMedia = ((query: string) => ({
+      get matches() {
+        return query === "(prefers-color-scheme: dark)" && dark;
+      },
+      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+    })) as unknown as typeof matchMedia;
+    try {
+      const theme = {
+        colorScheme: "auto" as const,
+        primary: "#ffee58",
+        background: null,
+        surface: null,
+        text: "#bbbbbb",
+        border: null,
+        radius: null,
+        fontFamily: null,
+      };
+      const api = serve({ "GET /comments": () => page([comment("cmt_1")], null, [{}, { theme }]) });
+      const element = mountElement(api);
+      await waitFor(() => expect(element.dataset.colorScheme).toBe("light"));
+      const property = (name: string) => element.style.getPropertyValue(`--calmlens-site-${name}`);
+      const readable = () => {
+        for (const name of ["text", "muted", "link"]) {
+          expect(contrastRatio(property(name), property("background"))!).toBeGreaterThanOrEqual(
+            4.5,
+          );
+          expect(contrastRatio(property(name), property("surface"))!).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(contrastRatio(property("border"), property("background"))!).toBeGreaterThanOrEqual(
+          3,
+        );
+        expect(
+          contrastRatio(property("primary-text"), property("primary"))!,
+        ).toBeGreaterThanOrEqual(4.5);
+      };
+      readable();
+      const lightBackground = property("background");
+
+      dark = true;
+      for (const listener of listeners) listener();
+      expect(element.dataset.colorScheme).toBe("dark");
+      expect(property("background")).not.toBe(lightBackground);
+      readable();
+
+      element.remove();
+      expect(listeners.size).toBe(0);
+    } finally {
+      globalThis.matchMedia = original;
+    }
   });
 
   it("doesn't connect live with no-live", async () => {

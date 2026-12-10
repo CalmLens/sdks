@@ -29,7 +29,8 @@ export {
 export { readCommenterSession, writeCommenterSession } from "./Session";
 export { COMMENTS_STYLES } from "./Styles";
 export type { CommentTheme } from "./Theme";
-export { applyCommentTheme, commentThemeProperties } from "./Theme";
+export { applyCommentTheme, commentColorScheme } from "./Theme";
+export * from "./ThemeColors";
 export type {
   CommenterTokenSource,
   CommentsThread,
