@@ -20,17 +20,34 @@ final class CommentCounts
     private $cacheSet;
     /** @var callable(list<string>): array<array-key, int> */
     private $fetch;
+    /** @var callable(string): void */
+    private $cacheDelete;
 
     /**
      * @param callable(list<string> $threadKeys): array<array-key, int> $fetch counts by thread key; throws when it fails.
      * @param callable(string $key): mixed $cacheGet the stored value, or false when there is none.
      * @param callable(string $key, mixed $value, int $ttlSeconds): void $cacheSet
+     * @param callable(string $key): void $cacheDelete
      */
-    public function __construct(callable $fetch, callable $cacheGet, callable $cacheSet)
+    public function __construct(callable $fetch, callable $cacheGet, callable $cacheSet, callable $cacheDelete)
     {
         $this->fetch = $fetch;
         $this->cacheGet = $cacheGet;
         $this->cacheSet = $cacheSet;
+        $this->cacheDelete = $cacheDelete;
+    }
+
+    /**
+     * Drops the cached counts of posts whose comments changed, such as by an import, so the next
+     * page asks CalmLens again.
+     *
+     * @param list<int|string> $postIds
+     */
+    public function forget(array $postIds): void
+    {
+        foreach (array_unique(array_map('strval', $postIds)) as $postId) {
+            ($this->cacheDelete)(self::CACHE_PREFIX . $postId);
+        }
     }
 
     /** A post's comment count, or `$fallback` (its WordPress count) when CalmLens can't be asked. */

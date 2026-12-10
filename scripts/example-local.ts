@@ -311,6 +311,32 @@ export const examples: Record<string, Example> = {
       env: { ...calmlensEnv(credentials), CALMLENS_TEST_INPUT_KEY: credentials.testInputKey },
     }),
   },
+  "wordpress-comments": {
+    name: "WordPress comments",
+    mock: false,
+    // Finding or creating its site, signing commenter tokens and importing WordPress comments.
+    grants: ["sites:read", "sites:write", "comments:read", "comments:write"],
+    run: (credentials, args) => {
+      const cwd = `${examplesDirectory}wordpress-comments`;
+      return {
+        cwd,
+        // WordPress on http://localhost:6414; `docker compose` stops its containers on exit.
+        command: ["docker", "compose", "up", ...args],
+        env: {
+          ...calmlensEnv(credentials),
+          // WordPress, inside Docker, reaches the local API through the relay on 127.0.0.1:6119.
+          CALMLENS_SERVER_API_URL: "http://host.docker.internal:6119/v1",
+          CALMLENS_SITE_ID: "",
+        },
+        companions: [["bun", "api-relay.ts", "6119", api]],
+        prepare: async () => {
+          if ((await run(["bun", "build-widget.ts"], { cwd })) !== 0) {
+            throw new Error("Building the comments element failed for wordpress-comments.");
+          }
+        },
+      };
+    },
+  },
   "mobile-uploads-expo": {
     name: "Mobile uploads",
     mock: false,

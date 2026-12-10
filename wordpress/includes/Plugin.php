@@ -44,6 +44,7 @@ final class Plugin
     {
         if (is_singular() && self::isActiveFor(get_post())) {
             wp_enqueue_script_module('calmlens-comments', Settings::scriptUrl(), [], null);
+            wp_enqueue_style('calmlens-comments', Settings::styleUrl(), [], null);
         }
     }
 
@@ -138,6 +139,9 @@ final class Plugin
             static function (string $key, $value, int $ttl): void {
                 set_transient($key, $value, $ttl);
             },
+            static function (string $key): void {
+                delete_transient($key);
+            },
         );
     }
 
@@ -190,7 +194,12 @@ final class Plugin
         return new Importer(
             [WordPressComments::class, 'all'],
             [WordPressComments::class, 'importLines'],
-            static fn (array $lines, bool $classify) => Settings::api()->importComments(Settings::siteId(), $lines, $classify),
+            static function (array $lines, bool $classify): array {
+                $result = Settings::api()->importComments(Settings::siteId(), $lines, $classify);
+                // The posts' cached counts are from before their comments arrived.
+                self::counts()->forget(array_map(static fn (array $line) => (string) $line['thread']['key'], $lines));
+                return $result;
+            },
             static fn () => get_option(Settings::IMPORT_STATE, null),
             static function (?array $state): void {
                 if ($state === null) {

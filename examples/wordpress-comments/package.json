@@ -1,0 +1,15 @@
+{
+  "name": "calmlens-wordpress-comments-example",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A local WordPress site with the CalmLens Comments plugin: WordPress users comment through sign-in, comment counts on the post list and existing comments imported.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "widget": "bun build-widget.ts",
+    "start": "bun build-widget.ts && docker compose up",
+    "import": "docker compose run --rm --no-deps cli wp calmlens-comments import",
+    "stop": "docker compose down",
+    "reset": "docker compose down --volumes"
+  }
+}

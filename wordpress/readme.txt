@@ -54,7 +54,7 @@ The page carries a sign-in token for that user, so the plugin defines `DONOTCACH
 
 = Can I load the comments script from somewhere else? =
 
-Define `CALMLENS_COMMENTS_SCRIPT_URL` in `wp-config.php`. `CALMLENS_COMMENTS_API_URL` changes the API's address in the same way.
+Define `CALMLENS_COMMENTS_SCRIPT_URL` in `wp-config.php`, and `CALMLENS_COMMENTS_STYLE_URL` for its stylesheet. `CALMLENS_COMMENTS_API_URL` changes the API's address in the same way.
 
 = What does the import send? =
 

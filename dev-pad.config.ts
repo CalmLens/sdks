@@ -76,6 +76,10 @@ export default defineConfig({
       autostart: false,
     },
     example("chirp-php", "Chirp (PHP)", [6407], "http://127.0.0.1:6407"),
+    example("wordpress-comments", "WordPress comments", [6414], "http://localhost:6414", [], {
+      // It has no offline demo, so it always uses the local instance.
+      mock: false,
+    }),
     expo({
       ...example(
         "mobile-uploads-expo",

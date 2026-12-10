@@ -20,6 +20,7 @@
 /ruby export-ignore
 /rust export-ignore
 /scripts export-ignore
+/wordpress export-ignore
 /php/.gitignore export-ignore
 /php/composer.json export-ignore
 /php/package.json export-ignore

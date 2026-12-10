@@ -34,6 +34,9 @@ final class CommentCountsTest extends TestCase
             function (string $key, $value, int $ttl): void {
                 $this->cache[$key] = ['value' => $value, 'ttl' => $ttl];
             },
+            function (string $key): void {
+                unset($this->cache[$key]);
+            },
         );
     }
 
@@ -81,5 +84,16 @@ final class CommentCountsTest extends TestCase
         unset($this->cache[CommentCounts::CACHE_PREFIX . '7']);
         $this->failing = false;
         self::assertSame(70, $counts->get(7, 4));
+    }
+
+    public function testForgettingAPostAsksForItsCountAgain(): void
+    {
+        $counts = $this->counts();
+        $counts->prime([7, 8]);
+        $counts->forget(['7']);
+
+        self::assertSame(70, $counts->get(7, 0));
+        self::assertSame(80, $counts->get(8, 0));
+        self::assertSame([['7', '8'], ['7']], $this->requests);
     }
 }

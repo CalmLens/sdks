@@ -22,6 +22,8 @@ define('CALMLENS_COMMENTS_FILE', __FILE__);
 define('CALMLENS_COMMENTS_DIR', plugin_dir_path(__FILE__));
 /** The `<calmlens-comments>` element's script; define CALMLENS_COMMENTS_SCRIPT_URL in wp-config.php to load another. */
 define('CALMLENS_COMMENTS_DEFAULT_SCRIPT_URL', 'https://cdn.calmlens.com/v1/embed/comments.js');
+/** The element's stylesheet, which it needs on the page; define CALMLENS_COMMENTS_STYLE_URL to load another. */
+define('CALMLENS_COMMENTS_DEFAULT_STYLE_URL', 'https://cdn.calmlens.com/v1/embed/comments.css');
 
 foreach (['Api', 'CommenterToken', 'CommentCounts', 'ImportLine', 'Importer', 'Settings', 'Plugin', 'WordPressComments', 'Admin'] as $calmlens_class) {
     require_once CALMLENS_COMMENTS_DIR . 'includes/' . $calmlens_class . '.php';

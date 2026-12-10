@@ -1,0 +1,84 @@
+# A local WordPress site with the CalmLens Comments plugin. `docker compose up` starts MariaDB and
+# WordPress, then the cli service installs WordPress, activates the plugin from ../../wordpress
+# (mounted, not copied), sets it up from .env and seeds synthetic posts, users and comments.
+name: calmlens-wordpress-comments
+
+x-wordpress-environment: &wordpress-environment
+  WORDPRESS_DB_HOST: db
+  WORDPRESS_DB_NAME: wordpress
+  WORDPRESS_DB_USER: wordpress
+  WORDPRESS_DB_PASSWORD: wordpress
+  # The plugin reads these constants; the cli service shares this wp-config.php.
+  WORDPRESS_CONFIG_EXTRA: |
+    if (getenv('CALMLENS_API_URL')) {
+        define('CALMLENS_COMMENTS_API_URL', getenv('CALMLENS_API_URL'));
+    }
+    if (getenv('CALMLENS_SERVER_API_URL')) {
+        define('CALMLENS_EXAMPLE_SERVER_API_URL', getenv('CALMLENS_SERVER_API_URL'));
+    }
+  CALMLENS_API_URL: ${CALMLENS_API_URL:-}
+  CALMLENS_SERVER_API_URL: ${CALMLENS_SERVER_API_URL:-}
+
+x-wordpress-volumes: &wordpress-volumes
+  - wordpress:/var/www/html
+  - ../../wordpress:/var/www/html/wp-content/plugins/calmlens-comments:ro
+  - ./mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+  - ./widget:/var/www/html/wp-content/calmlens-widget:ro
+
+services:
+  db:
+    image: mariadb:11.8
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  wordpress:
+    image: wordpress:php8.4-apache
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WORDPRESS_PORT:-6414}:80"
+    environment: *wordpress-environment
+    volumes: *wordpress-volumes
+    # Lets WordPress reach a CalmLens API on this computer (Linux needs the mapping).
+    extra_hosts:
+      - host.docker.internal:host-gateway
+
+  cli:
+    image: wordpress:cli-php8.4
+    depends_on:
+      wordpress:
+        condition: service_started
+    # The WordPress image's files belong to www-data, which is 33 there but not in this image.
+    user: "33:33"
+    environment:
+      <<: *wordpress-environment
+      HOME: /tmp
+      WORDPRESS_URL: http://localhost:${WORDPRESS_PORT:-6414}
+      WORDPRESS_ADMIN_PASSWORD: ${WORDPRESS_ADMIN_PASSWORD:-calmlens-example}
+      CALMLENS_API_KEY: ${CALMLENS_API_KEY:-}
+      CALMLENS_PROJECT_ID: ${CALMLENS_PROJECT_ID:-}
+      CALMLENS_SITE_ID: ${CALMLENS_SITE_ID:-}
+    volumes:
+      - wordpress:/var/www/html
+      - ../../wordpress:/var/www/html/wp-content/plugins/calmlens-comments:ro
+      - ./mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+      - ./widget:/var/www/html/wp-content/calmlens-widget:ro
+      - ./setup:/setup:ro
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    command: ["sh", "/setup/setup.sh"]
+
+volumes:
+  db:
+  wordpress:

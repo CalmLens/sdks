@@ -42,6 +42,15 @@ final class Settings
         return defined('CALMLENS_COMMENTS_SCRIPT_URL') ? (string) constant('CALMLENS_COMMENTS_SCRIPT_URL') : CALMLENS_COMMENTS_DEFAULT_SCRIPT_URL;
     }
 
+    /**
+     * The comments element's stylesheet, which it needs on the page because it renders without a
+     * shadow root: `CALMLENS_COMMENTS_STYLE_URL` when defined, such as in wp-config.php.
+     */
+    public static function styleUrl(): string
+    {
+        return defined('CALMLENS_COMMENTS_STYLE_URL') ? (string) constant('CALMLENS_COMMENTS_STYLE_URL') : CALMLENS_COMMENTS_DEFAULT_STYLE_URL;
+    }
+
     public static function api(): Api
     {
         return new Api(self::apiUrl(), self::apiKey(), Api::wordPressTransport());
