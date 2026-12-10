@@ -1751,6 +1751,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"assets.removeContent"}
 	case suffix == "children":
 		return []string{"assets.listChildren", "assets.iterateChildren"}
+	case suffix == "similar":
+		return []string{"assets.findSimilar"}
 	case suffix == "part":
 		return []string{"assets.uploadPart"}
 	case suffix == "decision":
@@ -1772,7 +1774,7 @@ func Operations() []string { return slices.Clone(mockOperations) }
 // mockOperations are the operation names operationsOf gives, for RequestFailure.Operation.
 var mockOperations = []string{
 	"assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.retrieveByExternalId", "assets.waitForDecision",
-	"assets.update", "assets.listChildren", "assets.iterateChildren", "assets.listTimeline",
+	"assets.update", "assets.listChildren", "assets.iterateChildren", "assets.findSimilar", "assets.listTimeline",
 	"assets.iterateTimeline", "assets.create", "assets.classify", "assets.uploadPart", "assets.move",
 	"assets.retry", "assets.decide", "assets.requestReview", "assets.removeContent", "assets.delete",
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
@@ -1988,6 +1990,8 @@ const (
 	maxEventsPageSize = 100
 	maxPageSize       = 100
 	maxSearchPageSize = 20
+	// maxSimilarAssets is the most assets one GET /assets/{id}/similar returns.
+	maxSimilarAssets  = 20
 	maxSearchQuery    = 200
 	maxFolderPageSize = 100
 	minMultipartPart  = 5 * 1024 * 1024
@@ -2608,7 +2612,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		"createdAt": now, "updatedAt": now, "name": options["name"],
 		"externalId": orNull("externalId"), "externalUrl": externalURL,
 		"type": kind, "metadata": orEmpty("metadata"), "authorId": orNull("authorId"), "context": used, "tags": orEmpty("tags"),
-		"visibility": visibility,
+		"autoTags": []any{}, "altText": nil, "visibility": visibility,
 	}
 	m.processingOptions[id] = asJSON(processingOptions)
 	content := calmlens.JSON{
@@ -3504,11 +3508,17 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 		for key, value := range body {
 			a[key] = value
 		}
+		// Like the API, null clears the automatic tags to an empty list.
+		if value, ok := body["autoTags"]; ok && value == nil {
+			a["autoTags"] = []any{}
+		}
 		a["updatedAt"] = now
 	case method == "DELETE" && suffix == "content":
 		m.requestContentRemoval(a, now, "")
 	case method == "GET" && suffix == "children":
 		return m.page(func(child calmlens.JSON) bool { return child["parentId"] == id }, q, "children:"+id)
+	case method == "GET" && suffix == "similar":
+		return findSimilar(q)
 	case method == "POST" && suffix == "retry":
 		classification := section(a, "classification")
 		if text(classification["status"]) != string(calmlens.ClassificationStatusFailed) || section(classification, "moderation")["decision"] != nil {
@@ -3539,6 +3549,23 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 		return nil, errUnknownRoute
 	}
 	return a, nil
+}
+
+// findSimilar answers GET /assets/{id}/similar for an asset that exists. The mock keeps no search
+// index or perceptual hashes, so after checking the query it finds nothing and says so with status
+// "unavailable", as the API does where similarity search isn't available.
+func findSimilar(q url.Values) (any, error) {
+	mode := calmlens.SimilarAssetsModeSimilar
+	if q.Has("mode") {
+		mode = calmlens.SimilarAssetsMode(q.Get("mode"))
+		if mode != calmlens.SimilarAssetsModeSimilar && mode != calmlens.SimilarAssetsModeDuplicates {
+			return nil, validation("validation/invalid-value", "mode", q.Get("mode"))
+		}
+	}
+	if _, err := intRange(q, "pageSize", 10, 1, maxSimilarAssets); err != nil {
+		return nil, err
+	}
+	return calmlens.JSON{"mode": mode, "items": []any{}, "status": calmlens.SimilarAssetsStatusUnavailable}, nil
 }
 
 // uploadPart continues a multipart upload in the API's order: the upload must be open, parts

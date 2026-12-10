@@ -117,6 +117,7 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "assets().search" => op(|o| async move { c.assets().search(o).await }),
         "assets().retrieve" => op(|o| async move { c.assets().retrieve(o).await }),
         "assets().list_children" => op(|o| async move { c.assets().list_children(o).await }),
+        "assets().find_similar" => op(|o| async move { c.assets().find_similar(o).await }),
         "assets().list_timeline" => op(|o| async move { c.assets().list_timeline(o).await }),
         "assets().update" => op(|o| async move { c.assets().update(o).await }),
         "assets().remove_content" => op(|o| async move { c.assets().remove_content(o).await }),

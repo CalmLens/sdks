@@ -122,6 +122,11 @@ func (m *AssetUpload) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *AutoTaggingFeatureOptions) UnmarshalJSON(data []byte) error {
+	type plain AutoTaggingFeatureOptions
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *Author) UnmarshalJSON(data []byte) error {
 	type plain Author
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -537,6 +542,16 @@ func (m *SafetyHold) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *SimilarAsset) UnmarshalJSON(data []byte) error {
+	type plain SimilarAsset
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *SimilarAssets) UnmarshalJSON(data []byte) error {
+	type plain SimilarAssets
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *Site) UnmarshalJSON(data []byte) error {
 	type plain Site
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -621,6 +636,8 @@ func (m AssetSearchResponse) String() string { return showModel(m) }
 func (m AssetTimelinePage) String() string { return showModel(m) }
 
 func (m AssetUpload) String() string { return showModel(m) }
+
+func (m AutoTaggingFeatureOptions) String() string { return showModel(m) }
 
 func (m Author) String() string { return showModel(m) }
 
@@ -787,6 +804,10 @@ func (m RegionalDecision) String() string { return showModel(m) }
 func (m RemoteURLRule) String() string { return showModel(m) }
 
 func (m SafetyHold) String() string { return showModel(m) }
+
+func (m SimilarAsset) String() string { return showModel(m) }
+
+func (m SimilarAssets) String() string { return showModel(m) }
 
 func (m Site) String() string { return showModel(m) }
 

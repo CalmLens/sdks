@@ -1833,6 +1833,22 @@ impl AssetsClient<'_> {
     pub async fn list_children(&self, options: ListChildren) -> Result<AssetPage> {
         self.0.children_page(&options).await
     }
+    /// The project's assets most like the given one, closest first: by what the content shows,
+    /// says or reads ([`SimilarAssetsMode::Similar`], the default), or images that are the same
+    /// picture ([`SimilarAssetsMode::Duplicates`]). `status` says whether the comparison could run.
+    pub async fn find_similar(&self, options: FindSimilar) -> Result<SimilarAssets> {
+        let path = format!("/assets/{}/similar", id(&options.asset_id)?);
+        let mut query = Query::default();
+        query.opt("mode", options.mode.as_ref());
+        query.opt("siteId", options.site_id.as_ref());
+        query.opt("pageSize", options.page_size);
+        self.0
+            .call(
+                self.0
+                    .prepare_for("assets.findSimilar", Method::GET, &path, &query.0)?,
+            )
+            .await
+    }
     /// One page of an audio or video asset's findings timeline, in time order, in the client's
     /// project. `classification.moderation.timeline.segment_count` says how many segments there
     /// are; pass each page's `next_cursor` back unchanged, as cursors are opaque.

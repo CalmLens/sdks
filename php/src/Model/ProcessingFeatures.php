@@ -12,6 +12,7 @@ use CalmLens\CalmLensObject;
  * @property-read null|FaceDetectionSetting $faceDetection
  * @property-read null|FeatureSetting $linkDetection
  * @property-read null|FeatureSetting $streaming
+ * @property-read null|FeatureSetting $autoTagging
  */
 final class ProcessingFeatures extends CalmLensObject
 {
@@ -21,5 +22,6 @@ final class ProcessingFeatures extends CalmLensObject
         'faceDetection' => FaceDetectionSetting::class,
         'linkDetection' => FeatureSetting::class,
         'streaming' => FeatureSetting::class,
+        'autoTagging' => FeatureSetting::class,
     ];
 }

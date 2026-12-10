@@ -942,7 +942,7 @@ MockFailure = Union[str, BaseException]
 _OPERATIONS = frozenset({
     "assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.retrieveByExternalId",
     "assets.waitForDecision", "assets.update",
-    "assets.listChildren", "assets.iterateChildren", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
+    "assets.listChildren", "assets.iterateChildren", "assets.findSimilar", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
     "assets.classify", "assets.uploadPart",
     "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
     "assets.removeContent", "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
@@ -2574,7 +2574,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return ["assets.retrieve", "assets.waitForDecision", "events.retrieveAsset"] if method == "GET" \
                 else ["assets." + by_method.get(method, "")]
         return {"content": ["assets.removeContent"], "children": ["assets.listChildren", "assets.iterateChildren"],
-                "part": ["assets.uploadPart"], "move": ["assets.move"],
+                "similar": ["assets.findSimilar"], "part": ["assets.uploadPart"], "move": ["assets.move"],
                 "retry": ["assets.retry"],
                 "decision": ["assets.decide"], "review-requests": ["assets.requestReview"]}.get(suffix, [])
 
@@ -3018,6 +3018,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
             "context": context_items,
             "tags": options.get("tags") or [],
+            # Like the API, automatic tags and alt text are empty until automatic tagging runs.
+            "autoTags": [], "altText": None,
             "visibility": options.get("visibility") or "private",
             "content": {"status": "stored" if keep else "temporary", "removalReason": None, "updatedAt": now,
                         "safetyHold": None, "format": mime or None, "extension": None, "sizeInBytes": size,
@@ -3523,6 +3525,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if suffix == "children":
                 return self._page([a for a in self._project_assets() if a.get("parentId") == identifier], query,
                                   identifier)
+            if suffix == "similar":
+                return self._find_similar(query)
             return self._wait_for_decision(asset, query)
         if suffix == "retry":
             if asset["classification"]["status"] != "failed" or \
@@ -3555,13 +3559,24 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 raise _duplicate_external_id(holder)
             asset.update(body)
             # Like the API, null tags and metadata are empty lists, and a null visibility is private.
-            for key in ("tags", "metadata"):
+            for key in ("tags", "metadata", "autoTags"):
                 if key in body and body[key] is None:
                     asset[key] = []
             if "visibility" in body and body["visibility"] is None:
                 asset["visibility"] = "private"
         asset["updatedAt"] = now
         return asset
+
+    @staticmethod
+    def _find_similar(query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /assets/:assetId/similar``: the mock keeps no search index or perceptual hashes, so it
+        finds no similar assets and says so with ``status: "unavailable"``, as the API does where
+        similarity search isn't available."""
+        mode = query.get("mode", "similar")
+        if mode not in ("similar", "duplicates"):
+            raise _invalid_field("validation/invalid-value", "mode", mode)
+        _bounded_int(query.get("pageSize", 10), "pageSize", 20, coerce=True)
+        return {"mode": mode, "items": [], "status": "unavailable"}
 
     def _batch(self, body: dict[str, Any], now: int) -> dict[str, Any]:
         """``POST /projects/:id/assets/batch``: the schema needs 1 to 500 asset IDs and a known operation, and
@@ -4458,7 +4473,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         stored = self._project_settings_values
         return {"projectId": self.project_id, "revision": self._settings_revision, "settings": {
             "retainContent": True, "blockUnmoderatedAssets": True, "storeSensitiveMetadata": False,
-            "streamingEnabled": False, "aiMediaSearchEnabled": False, "remoteUrlRule": None,
+            "streamingEnabled": False, "autoTaggingEnabled": False, "aiMediaSearchEnabled": False, "remoteUrlRule": None,
             **stored,
             "humanReview": {"allowedSamplePercent": 0, "restrictedSamplePercent": 0, "uncertaintyMarginPercent": 0,
                             "reviewMissingEvidence": False, **(stored.get("humanReview") or {})}}}

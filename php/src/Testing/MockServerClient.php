@@ -163,7 +163,7 @@ final class MockServerClient
     /** The client methods `failNextRequest` and `failRequests` can target. */
     public const OPERATIONS = ['assets.list', 'assets.each', 'assets.search', 'assets.retrieve', 'assets.retrieveByExternalId',
         'assets.waitForDecision', 'assets.update',
-        'assets.listChildren', 'assets.eachChild', 'assets.listTimeline', 'assets.eachTimelineSegment', 'assets.create', 'assets.classify',
+        'assets.listChildren', 'assets.eachChild', 'assets.findSimilar', 'assets.listTimeline', 'assets.eachTimelineSegment', 'assets.create', 'assets.classify',
         'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
         'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
@@ -1015,7 +1015,7 @@ final class MockServerClient
             return $name[$method . ' ' . $suffix] ?? [];
         }
         $names = ['GET ' => 'retrieve', 'PATCH ' => 'update', 'DELETE ' => 'delete', 'POST move' => 'move',
-            'GET children' => 'listChildren', 'DELETE content' => 'removeContent', 'POST retry' => 'retry',
+            'GET children' => 'listChildren', 'GET similar' => 'findSimilar', 'DELETE content' => 'removeContent', 'POST retry' => 'retry',
             'POST decision' => 'decide', 'POST review-requests' => 'requestReview', 'POST part' => 'uploadPart'];
         $name = $names[$method . ' ' . $suffix] ?? null;
         if ($name === null || !in_array($resource, ['assets', 'folders'], true)) {
@@ -1444,6 +1444,14 @@ final class MockServerClient
                 return $asset;
             case 'GET children':
                 return $this->page(array_filter($this->assets, fn ($child) => $child['parentId'] === $id), $query, $id);
+            case 'GET similar':
+                // Like the API's schema; offline there is no index to compare with, so nothing is found.
+                $mode = $query['mode'] ?? 'similar';
+                if ($mode !== 'similar' && $mode !== 'duplicates') {
+                    self::invalid('validation/invalid-value', 'mode', $mode);
+                }
+                self::size($query, 'pageSize', 10, 20, true);
+                return ['mode' => $mode, 'items' => [], 'status' => 'unavailable'];
             case 'PATCH ':
                 $fields = array_diff_key($json, array_flip(['id', 'projectId', 'upload', 'classification', 'content']));
                 // Like the API: an externalId stays unique in the project; null clears a field.
@@ -1907,6 +1915,7 @@ final class MockServerClient
             'externalUrl' => $url ?? ($multipart ? null : ($options['externalUrl'] ?? null)),
             'type' => $type, 'metadata' => $options['metadata'] ?? [],
             'authorId' => $options['authorId'] ?? null, 'context' => $context, 'tags' => $options['tags'] ?? [],
+            'autoTags' => [], 'altText' => null,
             'visibility' => $options['visibility'] ?? 'private',
             'content' => ['status' => $keep ? 'stored' : 'temporary', 'removalReason' => null, 'updatedAt' => $now,
                 'safetyHold' => null, 'format' => $mime === '' ? null : $mime, 'extension' => null, 'sizeInBytes' => $size,
@@ -4735,7 +4744,7 @@ final class MockServerClient
 
     /** The API's defaults for the project settings. */
     private const DEFAULT_PROJECT_SETTINGS = ['retainContent' => true, 'blockUnmoderatedAssets' => true, 'storeSensitiveMetadata' => false,
-        'streamingEnabled' => false, 'aiMediaSearchEnabled' => false, 'remoteUrlRule' => null];
+        'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false, 'remoteUrlRule' => null];
     private const DEFAULT_HUMAN_REVIEW = ['allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
         'reviewMissingEvidence' => false];
 

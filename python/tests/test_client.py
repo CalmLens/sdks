@@ -763,6 +763,33 @@ class ResultObjectTests(ClientTestCase):
         self.assertIsNone(asset.classification.last_response)
 
 
+class FindSimilarTests(ClientTestCase):
+    def test_sends_the_asset_path_and_query_and_reads_the_typed_result(self):
+        from calmlens.types import SimilarAsset, SimilarAssets
+        match = {**ASSET, "id": "a2", "autoTags": ["beach"], "altText": "A beach"}
+        self.result = {"mode": "duplicates", "status": "ready",
+                       "items": [{"asset": match, "score": None, "distance": 3}]}
+        result = self.client.assets.find_similar(asset_id="a 1", mode="duplicates", site_id="site_1", page_size=5)
+        url = urlsplit(self.calls[-1].url)
+        self.assertEqual((self.calls[-1].method, url.path), ("GET", "/v1/assets/a%201/similar"))
+        self.assertEqual(self.query(), {"mode": ["duplicates"], "siteId": ["site_1"], "pageSize": ["5"]})
+        self.assertIsInstance(result, SimilarAssets)
+        self.assertEqual((result.mode, result.status), ("duplicates", "ready"))
+        self.assertIsInstance(result.items[0], SimilarAsset)
+        self.assertEqual((result.items[0].asset.id, result.items[0].score, result.items[0].distance), ("a2", None, 3))
+        self.assertEqual((result.items[0].asset.auto_tags, result.items[0].asset.alt_text), (["beach"], "A beach"))
+
+        async def check_async():
+            client = calmlens.AsyncCalmLensServerClient.from_client(self.client)
+            return await client.assets.find_similar(asset_id="a1")
+        self.assertEqual(asyncio.run(check_async()).status, "ready")
+        self.assertEqual((urlsplit(self.calls[-1].url).path, self.query()), ("/v1/assets/a1/similar", {}))
+
+    def test_update_sends_auto_tags_and_clears_alt_text_with_none(self):
+        self.client.assets.update(asset_id="a1", auto_tags=["beach"], alt_text=None)
+        self.assertEqual(self.json_body(), {"autoTags": ["beach"], "altText": None})
+
+
 class ListObjectTests(ClientTestCase):
     def test_a_page_iterates_its_items_and_auto_pages_the_rest(self):
         page = {"items": [{**ASSET, "id": "a1"}], "hasMore": True, "nextCursor": "c2"}

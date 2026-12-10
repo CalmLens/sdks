@@ -364,6 +364,33 @@ func (s *AssetsService) ListChildren(ctx context.Context, options ListAssetChild
 	return &result, nil
 }
 
+// FindSimilar returns the project's assets most like the given one, closest first: by what the
+// content shows or says (SimilarAssetsModeSimilar, the default), or images that are the same
+// picture (SimilarAssetsModeDuplicates). Status says whether the comparison could run.
+func (s *AssetsService) FindSimilar(ctx context.Context, options FindSimilarAssetsOptions) (*SimilarAssets, error) {
+	ctx, paramsErr := withCall(ctx, "assets.findSimilar", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	path, err := resourcePath("assets", options.AssetID, "/similar")
+	if err != nil {
+		return nil, err
+	}
+	params, err := query(struct {
+		Mode     SimilarAssetsMode `json:"mode,omitempty"`
+		SiteID   string            `json:"siteId,omitempty"`
+		PageSize int               `json:"pageSize,omitempty"`
+	}{options.Mode, options.SiteID, options.PageSize})
+	if err != nil {
+		return nil, err
+	}
+	var result SimilarAssets
+	if err = s.c.request(ctx, "GET", path, params, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // ListTimeline returns one page of an audio or video asset's findings timeline, in time order,
 // from the client's project. Classification.Moderation.Timeline.SegmentCount says how many
 // segments there are. Pass each page's NextCursor back unchanged; cursors are opaque. Use

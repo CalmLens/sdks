@@ -616,6 +616,32 @@ class MockTests(unittest.TestCase):
         self.assertEqual((raised.exception.code, raised.exception.details),
                          (error_codes.ASSET_DUPLICATE_EXTERNAL_ID, {"assetId": holder.id}))
 
+    def test_find_similar_finds_nothing_and_refuses_what_the_api_refuses(self):
+        c = self.client
+        asset = c.assets.classify(name="a", content={"plainText": "a", "type": "text/plain"})
+        self.assertEqual((asset.auto_tags, asset.alt_text), ([], None))
+        result = c.assets.find_similar(asset_id=asset.id, mode="duplicates")
+        self.assertEqual((result.mode, result.items, result.status), ("duplicates", [], "unavailable"))
+        for options, path, code in (({"mode": "nearby"}, "mode", "validation/invalid-value"),
+                                    ({"page_size": 0}, "pageSize", "validation/too-small"),
+                                    ({"page_size": 21}, "pageSize", "validation/too-big")):
+            with self.subTest(**options), self.assertRaises(CalmLensAPIError) as raised:
+                c.assets.find_similar(asset_id=asset.id, **options)
+            self.assertEqual((raised.exception.code,
+                              [(issue["path"], issue["code"]) for issue in raised.exception.details["issues"]]),
+                             (error_codes.VALIDATION_INVALID_REQUEST, [(path, code)]))
+        with self.assertRaises(CalmLensAPIError) as raised:
+            c.assets.find_similar(asset_id="asset_missing")
+        self.assertEqual(raised.exception.code, error_codes.ASSET_NOT_FOUND)
+
+    def test_update_sets_and_clears_automatic_tags_and_alt_text(self):
+        c = self.client
+        asset = c.assets.classify(name="a", content={"plainText": "a", "type": "text/plain"})
+        updated = c.assets.update(asset_id=asset.id, auto_tags=["beach"], alt_text="A beach")
+        self.assertEqual((updated.auto_tags, updated.alt_text), (["beach"], "A beach"))
+        cleared = c.assets.update(asset_id=asset.id, auto_tags=None, alt_text=None)
+        self.assertEqual((cleared.auto_tags, cleared.alt_text), ([], None))
+
     def test_filtered_event_pages_follow_their_filters_and_refuse_malformed_ones(self):
         c = self.client
         cursor = c.events.list(types=["asset.uploaded"])["nextCursor"]

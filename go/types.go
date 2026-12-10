@@ -197,6 +197,12 @@ type Asset struct {
 	// find. It is nil when none were given or none counted, and once the content is removed.
 	Context *UsedModerationContext `json:"context"`
 	Tags    []string               `json:"tags"`
+	// AutoTags are the tags automatic tagging gave the asset, kept apart from Tags. Empty until it
+	// runs, when it is off, and while the asset's content is withheld.
+	AutoTags []string `json:"autoTags"`
+	// AltText is a short description of the asset for people who can't see or hear it, written by
+	// automatic tagging or set by you. Nil when there is none and while the content is withheld.
+	AltText *string `json:"altText"`
 	// Visibility is VisibilityPrivate or VisibilityPublic.
 	Visibility Visibility `json:"visibility"`
 	// Processing is where the asset is in the pipeline.
@@ -743,6 +749,17 @@ type ProcessingFeatures struct {
 	// RetainContent and is billed per started minute of media. Left nil, the
 	// project's streaming setting decides; Enabled false turns it off for this upload.
 	Streaming *StreamingFeatureOptions `json:"streaming,omitempty"`
+	// AutoTagging (preview) describes the asset with AutoTags and an AltText caption once it is
+	// allowed, limited or age-restricted. It needs RetainContent and never changes the moderation
+	// decision. Left nil, the project's automatic tagging setting decides; Enabled false turns it
+	// off for this upload.
+	AutoTagging *AutoTaggingFeatureOptions `json:"autoTagging,omitempty"`
+}
+
+// AutoTaggingFeatureOptions configures automatic tagging (preview).
+type AutoTaggingFeatureOptions struct {
+	responseJSON
+	Enabled bool `json:"enabled"`
 }
 
 // StreamingFeatureOptions configures streaming (preview).
@@ -1213,6 +1230,69 @@ type ListAssetChildrenOptions struct {
 	Params   `json:"-"`
 }
 
+// SimilarAssetsMode is how Assets.FindSimilar compares assets.
+type SimilarAssetsMode string
+
+// Similar asset modes.
+const (
+	// SimilarAssetsModeSimilar finds images, video, audio and text uploads that look, sound or
+	// read alike, from the natural-language search index.
+	SimilarAssetsModeSimilar SimilarAssetsMode = "similar"
+	// SimilarAssetsModeDuplicates finds images that are the same picture, resized, recompressed or
+	// lightly edited, by their perceptual hash.
+	SimilarAssetsModeDuplicates SimilarAssetsMode = "duplicates"
+)
+
+// SimilarAssetsStatus says whether Assets.FindSimilar could compare the asset.
+type SimilarAssetsStatus string
+
+// Similar asset statuses; other values may be added.
+const (
+	// SimilarAssetsStatusReady means the comparison ran.
+	SimilarAssetsStatusReady SimilarAssetsStatus = "ready"
+	// SimilarAssetsStatusIndexing means the asset isn't in the search index yet.
+	SimilarAssetsStatusIndexing SimilarAssetsStatus = "indexing"
+	// SimilarAssetsStatusNotSupported means the asset can't be compared in this mode.
+	SimilarAssetsStatusNotSupported SimilarAssetsStatus = "not-supported"
+	// SimilarAssetsStatusUnavailable means the search index is not available.
+	SimilarAssetsStatusUnavailable SimilarAssetsStatus = "unavailable"
+)
+
+// FindSimilarAssetsOptions selects the asset Assets.FindSimilar compares and how.
+type FindSimilarAssetsOptions struct {
+	AssetID string `json:"assetId"`
+	// Mode is SimilarAssetsModeSimilar (the default when empty) or SimilarAssetsModeDuplicates.
+	Mode SimilarAssetsMode `json:"mode,omitempty"`
+	// SiteID limits the results to assets that came from this site.
+	SiteID string `json:"siteId,omitempty"`
+	// PageSize is how many of the closest assets to return, 1 to 20; 0 means 10.
+	PageSize int `json:"pageSize,omitempty"`
+	Params   `json:"-"`
+}
+
+// SimilarAssets are the project's assets most like the given one, closest first.
+type SimilarAssets struct {
+	responseJSON
+	// Mode is how the assets were compared.
+	Mode SimilarAssetsMode `json:"mode"`
+	// Items are at most PageSize assets; the given asset itself is never listed.
+	Items  []SimilarAsset      `json:"items"`
+	Status SimilarAssetsStatus `json:"status"`
+	APIResource
+}
+
+// SimilarAsset is an asset like the given one.
+type SimilarAsset struct {
+	responseJSON
+	Asset Asset `json:"asset"`
+	// Score is how alike the two are in SimilarAssetsModeSimilar, higher meaning closer; nil in
+	// SimilarAssetsModeDuplicates.
+	Score *float64 `json:"score"`
+	// Distance is how many of the 256 bits of the two perceptual hashes differ in
+	// SimilarAssetsModeDuplicates, from 0 for the same picture; nil in SimilarAssetsModeSimilar.
+	Distance *int `json:"distance"`
+}
+
 // ListAssetTimelineOptions selects a page of an audio or video asset's findings timeline.
 type ListAssetTimelineOptions struct {
 	AssetID  string
@@ -1299,6 +1379,10 @@ type UpdateAssetOptions struct {
 	ExternalURL Patch[string]         `json:"externalUrl"`
 	Metadata    Patch[[]MetadataItem] `json:"metadata"`
 	Tags        Patch[[]string]       `json:"tags"`
+	// AutoTags replaces the tags automatic tagging gave the asset; Null clears them.
+	AutoTags Patch[[]string] `json:"autoTags"`
+	// AltText replaces the asset's alt text; Null clears it.
+	AltText Patch[string] `json:"altText"`
 	// Visibility is VisibilityPrivate or VisibilityPublic.
 	Visibility Patch[Visibility] `json:"visibility"`
 	Params     `json:"-"`
@@ -1314,6 +1398,8 @@ func (o UpdateAssetOptions) MarshalJSON() ([]byte, error) {
 	o.ExternalURL.put(body, "externalUrl")
 	o.Metadata.put(body, "metadata")
 	o.Tags.put(body, "tags")
+	o.AutoTags.put(body, "autoTags")
+	o.AltText.put(body, "altText")
 	o.Visibility.put(body, "visibility")
 	return json.Marshal(body)
 }
@@ -1992,6 +2078,8 @@ const (
 	MatchedFieldID               MatchedField = "id"
 	MatchedFieldExternalID       MatchedField = "externalId"
 	MatchedFieldTags             MatchedField = "tags"
+	MatchedFieldAutoTags         MatchedField = "autoTags"
+	MatchedFieldAltText          MatchedField = "altText"
 	MatchedFieldType             MatchedField = "type"
 	MatchedFieldContentFormat    MatchedField = "content.format"
 	MatchedFieldContentExtension MatchedField = "content.extension"

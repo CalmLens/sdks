@@ -13,6 +13,8 @@ public final class AssetUpdateParams extends ApiParams {
   private final @Nullable Patch<String> externalUrl;
   private final @Nullable Patch<List<MetadataItemParams>> metadata;
   private final @Nullable Patch<List<String>> tags;
+  private final @Nullable Patch<List<String>> autoTags;
+  private final @Nullable Patch<String> altText;
   private final @Nullable Patch<Visibility> visibility;
 
   private AssetUpdateParams(Builder builder) {
@@ -22,6 +24,8 @@ public final class AssetUpdateParams extends ApiParams {
     this.externalUrl = builder.externalUrl;
     this.metadata = builder.metadata;
     this.tags = builder.tags;
+    this.autoTags = builder.autoTags;
+    this.altText = builder.altText;
     this.visibility = builder.visibility;
   }
 
@@ -43,6 +47,12 @@ public final class AssetUpdateParams extends ApiParams {
   /** @return the tags, replacing the current ones: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<List<String>> getTags() { return java.util.Optional.ofNullable(tags == null ? null : tags.get()); }
 
+  /** @return the automatic tags, replacing the current ones: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<List<String>> getAutoTags() { return java.util.Optional.ofNullable(autoTags == null ? null : autoTags.get()); }
+
+  /** @return the alt text: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<String> getAltText() { return java.util.Optional.ofNullable(altText == null ? null : altText.get()); }
+
   /** @return the CDN visibility: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Visibility> getVisibility() { return java.util.Optional.ofNullable(visibility == null ? null : visibility.get()); }
 
@@ -50,7 +60,7 @@ public final class AssetUpdateParams extends ApiParams {
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return (name.equals("externalId") && externalId != null && externalId.isClear()) || (name.equals("externalUrl") && externalUrl != null && externalUrl.isClear()) || (name.equals("metadata") && metadata != null && metadata.isClear()) || (name.equals("tags") && tags != null && tags.isClear()) || (name.equals("visibility") && visibility != null && visibility.isClear()); }
+  public boolean isCleared(String name) { return (name.equals("externalId") && externalId != null && externalId.isClear()) || (name.equals("externalUrl") && externalUrl != null && externalUrl.isClear()) || (name.equals("metadata") && metadata != null && metadata.isClear()) || (name.equals("tags") && tags != null && tags.isClear()) || (name.equals("autoTags") && autoTags != null && autoTags.isClear()) || (name.equals("altText") && altText != null && altText.isClear()) || (name.equals("visibility") && visibility != null && visibility.isClear()); }
 
   /** Builds {@link AssetUpdateParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -59,6 +69,8 @@ public final class AssetUpdateParams extends ApiParams {
     private @Nullable Patch<String> externalUrl;
     private @Nullable Patch<List<MetadataItemParams>> metadata;
     private @Nullable Patch<List<String>> tags;
+    private @Nullable Patch<List<String>> autoTags;
+    private @Nullable Patch<String> altText;
     private @Nullable Patch<Visibility> visibility;
 
     private Builder() {}
@@ -120,6 +132,32 @@ public final class AssetUpdateParams extends ApiParams {
      * @return this builder
      */
     public Builder clearTags() { this.tags = Patch.clear(); return this; }
+
+    /**
+     * @param value the automatic tags, replacing the current ones; null unsets it
+     * @return this builder
+     */
+    public Builder setAutoTags(@Nullable List<String> value) { this.autoTags = value == null ? null : Patch.value(java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value))); return this; }
+
+    /**
+     * Sends null for autoTags, clearing it.
+     *
+     * @return this builder
+     */
+    public Builder clearAutoTags() { this.autoTags = Patch.clear(); return this; }
+
+    /**
+     * @param value a short description of the asset for people who can't see or hear it; null unsets it
+     * @return this builder
+     */
+    public Builder setAltText(@Nullable String value) { this.altText = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for altText, clearing it.
+     *
+     * @return this builder
+     */
+    public Builder clearAltText() { this.altText = Patch.clear(); return this; }
 
     /**
      * @param value the CDN visibility; null unsets it

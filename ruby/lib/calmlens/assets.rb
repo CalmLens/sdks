@@ -78,6 +78,20 @@ module CalmLens
       end
     end
 
+    # Finds the project's assets most like this one, closest first: by what they show, say or read
+    # (`similar`), or images that are the same picture (`duplicates`). The asset itself is never listed.
+    # @param asset_id [String]
+    # @option options [String] :mode `similar` (the default) or `duplicates`
+    # @option options [String] :site_id only assets that came from this site
+    # @option options [Integer] :page_size how many results, 1 to 20 (default 10)
+    # @return [SimilarAssets] enumerable over its `items` (each with `asset`, `score` and `distance`), with
+    #   `mode` and `status`: `ready`, or why the list may be empty (`indexing`, `not-supported`, `unavailable`)
+    def find_similar(asset_id, **options)
+      call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
+        build(SimilarAssets, request('GET', "#{asset_path(api)}/similar", query: without(api, 'assetId'), request_options: request))
+      end
+    end
+
     # Lists one page of an audio or video asset's findings timeline, in time order.
     # `classification.moderation.timeline.segmentCount` says how many segments there are. Pass each
     # page's `next_cursor` back unchanged; cursors are opaque.
@@ -146,7 +160,8 @@ module CalmLens
       end
     end
 
-    # Updates an asset's name, tags, visibility, metadata and similar fields.
+    # Updates an asset's name, tags, visibility, metadata and similar fields. `auto_tags` and
+    # `alt_text` edit what automatic tagging wrote; `nil` clears them.
     # @param asset_id [String]
     # @return [Asset] the updated asset
     def update(asset_id, **options)

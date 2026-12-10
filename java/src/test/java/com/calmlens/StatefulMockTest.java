@@ -834,4 +834,45 @@ class StatefulMockTest {
         JsonParser.parseString("{\"name\":\"raw\",\"content\":{\"plainText\":\"hello\"}}"), null);
     assertEquals("text/plain", raw.getBody().getAsJsonObject().getAsJsonObject("content").get("format").getAsString());
   }
+
+  @Test void findSimilarChecksItsOptionsAndFindsNothingOffline() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Asset asset = mock.client().assets().create(kept("photo.png").build());
+
+    SimilarAssets similar = mock.client().assets().findSimilar(asset.getId());
+    assertEquals(SimilarAssetsMode.SIMILAR, similar.getMode());
+    assertEquals(SimilarAssetsStatus.UNAVAILABLE, similar.getStatus());
+    assertEquals(List.of(), similar.getItems());
+    assertEquals(SimilarAssetsMode.DUPLICATES, mock.client().assets().findSimilar(asset.getId(),
+        AssetFindSimilarParams.builder().setMode(SimilarAssetsMode.DUPLICATES).build()).getMode());
+
+    ApiException badMode = assertThrows(ApiException.class, () -> mock.client().assets().findSimilar(asset.getId(),
+        AssetFindSimilarParams.builder().putExtraParam("mode", "nearest").build()));
+    assertIssue(JsonParser.parseString(badMode.getBody().orElseThrow()).getAsJsonObject(), "mode", "validation/invalid-value");
+    ApiException tooSmall = assertThrows(ApiException.class, () -> mock.client().assets().findSimilar(asset.getId(),
+        AssetFindSimilarParams.builder().setPageSize(0).build()));
+    assertIssue(JsonParser.parseString(tooSmall.getBody().orElseThrow()).getAsJsonObject(), "pageSize", "validation/too-small");
+    ApiException tooBig = assertThrows(ApiException.class, () -> mock.client().assets().findSimilar(asset.getId(),
+        AssetFindSimilarParams.builder().setPageSize(21).build()));
+    assertIssue(JsonParser.parseString(tooBig.getBody().orElseThrow()).getAsJsonObject(), "pageSize", "validation/too-big");
+    assertEquals(ErrorCodes.ASSET_NOT_FOUND, assertThrows(ApiException.class,
+        () -> mock.client().assets().findSimilar("asset_unknown")).getCode());
+  }
+
+  @Test void anAssetsAutomaticTagsAndAltTextCanBeSetAndCleared() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Asset asset = mock.client().assets().create(kept("photo.png").build());
+    assertEquals(List.of(), asset.getAutoTags());
+    assertEquals(Optional.empty(), asset.getAltText());
+
+    Asset tagged = mock.client().assets().update(asset.getId(),
+        AssetUpdateParams.builder().setAutoTags(List.of("beach")).setAltText("A beach").build());
+    assertEquals(List.of("beach"), tagged.getAutoTags());
+    assertEquals(Optional.of("A beach"), tagged.getAltText());
+    assertEquals(List.of(), tagged.getTags());
+
+    Asset cleared = mock.client().assets().update(asset.getId(), AssetUpdateParams.builder().clearAltText().build());
+    assertEquals(Optional.empty(), cleared.getAltText());
+    assertEquals(List.of("beach"), mock.client().assets().retrieve(asset.getId()).getAutoTags());
+  }
 }

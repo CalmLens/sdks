@@ -70,7 +70,10 @@ module CalmLens
     # Preview. Prepares an adaptive stream (HLS) of audio or video, served at the `hls` resource and
     # played by the `embed` resource; needs `retain_content`. Left out, the project's
     # streaming setting decides.
-    ?streaming: { enabled: bool }?
+    ?streaming: { enabled: bool }?,
+    # Preview. Tags the asset and writes a short description of it (`auto_tags` and `alt_text`) once
+    # it is decided. Left out, the project's automatic tagging setting decides.
+    ?auto_tagging: { enabled: bool }?
   }
   type processing_options_input = {
     ?retain_content: bool?,
@@ -116,8 +119,9 @@ module CalmLens
   type sort = String
 
   type asset_search_mode = "keyword" | "semantic" | "hybrid"
-  type asset_search_match_field = "name" | "id" | "externalId" | "tags" | "type" | "content.format" | "content.extension" |
-                                  "content.extractedText" | "classification.moderation.decision" | "visual" | "transcript"
+  type asset_search_match_field = "name" | "id" | "externalId" | "tags" | "autoTags" | "altText" | "type" | "content.format" |
+                                  "content.extension" | "content.extractedText" | "classification.moderation.decision" |
+                                  "visual" | "transcript"
 
   type asset_batch_operation = "delete" | "remove-content"
   # Whether the viewer an asset URL's claims describe can see the content now.
@@ -469,6 +473,7 @@ module CalmLens
     ?block_unmoderated_assets: bool,
     ?store_sensitive_metadata: bool,
     ?streaming_enabled: bool,
+    ?auto_tagging_enabled: bool,
     ?ai_media_search_enabled: bool,
     ?remote_url_rule: { mode: "allow" | "deny", domains: Array[String] }?,
     ?human_review: {
@@ -485,6 +490,7 @@ module CalmLens
     ?block_unmoderated_assets: bool?,
     ?store_sensitive_metadata: bool?,
     ?streaming_enabled: bool?,
+    ?auto_tagging_enabled: bool?,
     ?ai_media_search_enabled: bool?,
     ?remote_url_rule: { ?mode: ("allow" | "deny")?, ?domains: Array[String]? }?,
     ?human_review: {

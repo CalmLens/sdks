@@ -18,6 +18,7 @@ const (
 	EventAssetFailed                   EventType = "asset.failed"
 	EventAssetProgressUpdated          EventType = "asset.progress-updated"
 	EventAssetMediaReady               EventType = "asset.media-ready"
+	EventAssetTagged                   EventType = "asset.tagged"
 	EventAssetDeleted                  EventType = "asset.deleted"
 	EventAssetContentRemoved           EventType = "asset.content-removed"
 	EventAssetRetried                  EventType = "asset.retried"

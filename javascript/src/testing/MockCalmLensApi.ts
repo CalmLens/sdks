@@ -137,6 +137,7 @@ const MOCK_OPERATIONS = [
   "assets.waitForDecision",
   "assets.update",
   "assets.listChildren",
+  "assets.findSimilar",
   "assets.listTimeline",
   "assets.create",
   "assets.classify",
@@ -1467,6 +1468,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       return ["assets.removeContent"];
     case "children":
       return ["assets.listChildren"];
+    case "similar":
+      return ["assets.findSimilar"];
     case "part":
       return ["assets.uploadPart"];
     case "move":
@@ -2549,6 +2552,8 @@ export class MockCalmLensApi {
           return [200, await this.deleteAsset(id)];
         case "GET children":
           return [200, await this.listChildren(id, request.query)];
+        case "GET similar":
+          return [200, await this.findSimilar(id, request.query)];
         case "POST part":
           return [200, await this.uploadPart(id, request)];
         case "POST move":
@@ -4031,6 +4036,22 @@ export class MockCalmLensApi {
     return undefined;
   }
 
+  /**
+   * `GET /assets/:assetId/similar` (publicGetSimilarAssets.ts). The mock keeps no search index or
+   * perceptual hashes, so it finds no similar assets and says so with `status: "unavailable"`, as
+   * the API does where similarity search isn't available.
+   */
+  private async findSimilar(assetId: string, query: URLSearchParams) {
+    await this.findOwnAsset(assetId);
+    const mode = query.get("mode") ?? "similar";
+    if (mode !== "similar" && mode !== "duplicates")
+      throw invalidField("validation/invalid-value", "mode", mode);
+    const pageSize = this.coercedInteger(query, "pageSize", 10);
+    if (pageSize < 1) throw invalidField("validation/too-small", "pageSize", pageSize);
+    if (pageSize > 20) throw invalidField("validation/too-big", "pageSize", pageSize);
+    return { mode, items: [], status: "unavailable" as const };
+  }
+
   private async moveAsset(assetId: string, body: Record<string, unknown>): Promise<Asset> {
     const asset = await this.findOwnAsset(assetId);
     const folderId = (body.folderId as string | null | undefined) ?? null;
@@ -4412,6 +4433,9 @@ export class MockCalmLensApi {
       // Like the API, only the posts CalmLens uses are kept, and only while the content is held.
       context,
       tags: fields.tags ?? [],
+      // The mock runs no automatic tagging; `assets.update` can still set both.
+      autoTags: [],
+      altText: null,
       visibility: fields.visibility ?? "private",
       // Set as the asset leaves the mock (toPublished).
       sequence: 0,

@@ -381,6 +381,7 @@ impl Backend {
             "blockUnmoderatedAssets": true,
             "storeSensitiveMetadata": false,
             "streamingEnabled": false,
+            "autoTaggingEnabled": false,
             "aiMediaSearchEnabled": false,
             "remoteUrlRule": null,
             "humanReview": {

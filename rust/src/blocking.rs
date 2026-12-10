@@ -314,6 +314,8 @@ blocking_methods!(AssetsClient => assets {
     fn list(options: ListAssets) -> Result<AssetPage>;
     /// See [`crate::AssetsClient::list_children`].
     fn list_children(options: ListChildren) -> Result<AssetPage>;
+    /// See [`crate::AssetsClient::find_similar`].
+    fn find_similar(options: FindSimilar) -> Result<SimilarAssets>;
     /// See [`crate::AssetsClient::list_timeline`].
     fn list_timeline(options: ListTimeline) -> Result<AssetTimelinePage>;
     /// See [`crate::AssetsClient::retrieve`].

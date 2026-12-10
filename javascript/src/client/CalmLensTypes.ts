@@ -108,6 +108,12 @@ import type {
   PostHashListBody,
   PostHashListEntryBody,
 } from "../contract/PublicApiSchemas.js";
+import type {
+  GetSimilarAssetsQuery,
+  GetSimilarAssetsResponse,
+  SimilarAsset,
+  SimilarAssetsMode,
+} from "../contract/SimilarAssets.js";
 import type { Site, SiteCreateBody, SiteUpdateBody } from "../contract/Site.js";
 import type { UploadPreset } from "../contract/UploadPreset.js";
 import type { ServerTiming } from "./CalmLensServerTiming";
@@ -1035,6 +1041,16 @@ export interface MoveAssetOptions {
 export type ListAssetChildrenOptions = Partial<GetAssetChildrenQuery> & {
   assetId: string;
 };
+
+/**
+ * `assets.findSimilar` options: the asset, `mode` (`similar` by content, or `duplicates` for
+ * near-identical images), an optional `siteId` to search within, and `pageSize` (up to 20).
+ */
+export type FindSimilarAssetsOptions = Partial<GetSimilarAssetsQuery> & {
+  assetId: string;
+};
+
+export type { GetSimilarAssetsResponse as SimilarAssets, SimilarAsset, SimilarAssetsMode };
 
 /** `assets.listTimeline` options. */
 export type ListAssetTimelineOptions = Partial<GetAssetTimelineQuery> & {

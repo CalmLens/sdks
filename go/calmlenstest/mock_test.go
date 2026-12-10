@@ -1150,6 +1150,76 @@ func TestMockStoresUploadTagsAndKeepsProcessingOptionsOutOfTheAsset(t *testing.T
 	}
 }
 
+func TestMockAutoTagsAndAltTextStartEmptyAndCanBeEditedAndCleared(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	a, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "photo.png", Content: &calmlens.Content{Type: "image/png", Bytes: []byte{1, 2, 3}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.AutoTags == nil || len(a.AutoTags) != 0 || a.AltText != nil {
+		t.Fatal(a.AutoTags, a.AltText)
+	}
+	updated, err := c.Assets.Update(ctx, calmlens.UpdateAssetOptions{AssetID: a.ID, AutoTags: calmlens.Set([]string{"beach"}), AltText: calmlens.Set("A beach")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(updated.AutoTags, []string{"beach"}) || updated.AltText == nil || *updated.AltText != "A beach" {
+		t.Fatal(updated.AutoTags, updated.AltText)
+	}
+	cleared, err := c.Assets.Update(ctx, calmlens.UpdateAssetOptions{AssetID: a.ID, AutoTags: calmlens.Null[[]string](), AltText: calmlens.Null[string]()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cleared.AutoTags == nil || len(cleared.AutoTags) != 0 || cleared.AltText != nil {
+		t.Fatal(cleared.AutoTags, cleared.AltText)
+	}
+}
+
+func TestMockFindSimilarChecksTheQueryAndHasNoIndex(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	a, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "photo.png", Content: &calmlens.Content{Type: "image/png", Bytes: []byte{1, 2, 3}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := c.Assets.FindSimilar(ctx, calmlens.FindSimilarAssetsOptions{AssetID: a.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found.Mode != calmlens.SimilarAssetsModeSimilar || found.Status != calmlens.SimilarAssetsStatusUnavailable || found.Items == nil || len(found.Items) != 0 {
+		t.Fatal(found)
+	}
+	duplicates, err := c.Assets.FindSimilar(ctx, calmlens.FindSimilarAssetsOptions{AssetID: a.ID, Mode: calmlens.SimilarAssetsModeDuplicates, PageSize: 20})
+	if err != nil || duplicates.Mode != calmlens.SimilarAssetsModeDuplicates {
+		t.Fatal(err, duplicates)
+	}
+	if _, err = c.Assets.FindSimilar(ctx, calmlens.FindSimilarAssetsOptions{AssetID: "missing"}); calmlens.CodeOf(err) != calmlens.CodeAssetNotFound {
+		t.Fatal(err)
+	}
+	for _, refused := range []struct {
+		options    calmlens.FindSimilarAssetsOptions
+		code, path string
+	}{
+		{calmlens.FindSimilarAssetsOptions{Mode: "closest"}, "validation/invalid-value", "mode"},
+		{calmlens.FindSimilarAssetsOptions{PageSize: -1}, "validation/too-small", "pageSize"},
+		{calmlens.FindSimilarAssetsOptions{PageSize: 21}, "validation/too-big", "pageSize"},
+	} {
+		refused.options.AssetID = a.ID
+		_, err := c.Assets.FindSimilar(ctx, refused.options)
+		var apiErr *calmlens.Error
+		if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeValidationInvalidRequest || !reflect.DeepEqual(withoutIssueMessages(apiErr.Details), issue(refused.code, refused.path)) {
+			t.Fatal(refused.options, err)
+		}
+	}
+}
+
 // Like the API, a repeated upload form is told apart by its options, not its random boundary.
 func TestMockReplaysAnUploadFormByItsOptionsNotItsBoundary(t *testing.T) {
 	c, err := NewServerClient(Options{})

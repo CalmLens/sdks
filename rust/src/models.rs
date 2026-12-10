@@ -567,6 +567,8 @@ string_enum! {
         AssetProgressUpdated = "asset.progress-updated",
         /// `asset.media-ready`.
         AssetMediaReady = "asset.media-ready",
+        /// `asset.tagged`.
+        AssetTagged = "asset.tagged",
         /// `asset.deleted`.
         AssetDeleted = "asset.deleted",
         /// `asset.content-removed`.
@@ -665,6 +667,32 @@ string_enum! {
 }
 
 string_enum! {
+    /// How [`crate::AssetsClient::find_similar`] compares assets.
+    SimilarAssetsMode {
+        /// Images, video, audio and text uploads that look, sound or read alike, from the
+        /// natural-language search index (the default).
+        Similar = "similar",
+        /// Images that are the same picture, resized, recompressed or lightly edited, by their
+        /// perceptual hash.
+        Duplicates = "duplicates",
+    }
+}
+
+string_enum! {
+    /// Whether [`crate::AssetsClient::find_similar`] could compare the asset.
+    SimilarAssetsStatus {
+        /// The comparison ran.
+        Ready = "ready",
+        /// The asset isn't in the search index yet.
+        Indexing = "indexing",
+        /// The asset can't be compared this way.
+        NotSupported = "not-supported",
+        /// The search index is not available.
+        Unavailable = "unavailable",
+    }
+}
+
+string_enum! {
     /// A field a search result matched on.
     SearchMatchField {
         /// The name.
@@ -675,6 +703,10 @@ string_enum! {
         ExternalId = "externalId",
         /// The tags.
         Tags = "tags",
+        /// The tags automatic tagging gave the asset.
+        AutoTags = "autoTags",
+        /// The asset's alt text.
+        AltText = "altText",
         /// The asset type.
         Type = "type",
         /// The content format.
@@ -818,6 +850,12 @@ pub struct ProcessingFeatures {
     /// in a project that streams by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub streaming: Option<FeatureOptions>,
+    /// Preview. Once the asset is allowed, limited or age-restricted, describe it with up to 10
+    /// [`Asset::auto_tags`] and a short [`Asset::alt_text`] caption. Needs `retain_content`, and
+    /// never changes the moderation decision. Left out, the project's automatic tagging setting
+    /// decides; `enabled: false` turns it off for an upload in a project that tags by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_tagging: Option<FeatureOptions>,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<ProcessingFeatures, _>")]
     pub extra: HashMap<String, Value>,
@@ -864,6 +902,14 @@ impl ProcessingFeatures {
     /// in a project that streams by default.
     pub fn streaming(mut self, value: impl Into<FeatureOptions>) -> Self {
         self.streaming = Some(value.into());
+        self
+    }
+    /// Preview. Once the asset is allowed, limited or age-restricted, describe it with up to 10
+    /// [`Asset::auto_tags`] and a short [`Asset::alt_text`] caption. Needs `retain_content`, and
+    /// never changes the moderation decision. Left out, the project's automatic tagging setting
+    /// decides; `enabled: false` turns it off for an upload in a project that tags by default.
+    pub fn auto_tagging(mut self, value: impl Into<FeatureOptions>) -> Self {
+        self.auto_tagging = Some(value.into());
         self
     }
 }
@@ -1855,6 +1901,64 @@ impl ListChildren {
     }
 }
 
+/// Options for finding the assets most like an asset.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct FindSimilar {
+    /// The asset to find others like.
+    pub asset_id: String,
+    /// How to compare; defaults to `Similar`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<SimilarAssetsMode>,
+    /// Only assets that came from this site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_id: Option<String>,
+    /// How many of the closest assets to return, 1 to 20 (the API's default is 10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+}
+impl FindSimilar {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            asset_id: Default::default(),
+            mode: Default::default(),
+            site_id: Default::default(),
+            page_size: Default::default(),
+        }
+    }
+}
+impl FindSimilar {
+    /// Options with `asset_id`; set the rest with the methods below.
+    pub fn new(asset_id: impl Into<String>) -> Self {
+        Self {
+            asset_id: asset_id.into(),
+            ..Self::blank()
+        }
+    }
+    /// How to compare; defaults to `Similar`.
+    pub fn mode(mut self, value: impl Into<SimilarAssetsMode>) -> Self {
+        self.mode = Some(value.into());
+        self
+    }
+    /// Only assets that came from this site.
+    pub fn site_id(mut self, value: impl Into<String>) -> Self {
+        self.site_id = Some(value.into());
+        self
+    }
+    /// How many of the closest assets to return, 1 to 20 (the API's default is 10).
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
+        self
+    }
+}
+
 /// Options for listing an audio or video asset's findings timeline.
 #[cfg_attr(
     feature = "strict-contract",
@@ -1923,6 +2027,12 @@ pub struct UpdateAsset {
     /// The tags.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub tags: Patch<Vec<String>>,
+    /// The tags automatic tagging gave the asset.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub auto_tags: Patch<Vec<String>>,
+    /// The asset's alt text.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub alt_text: Patch<String>,
     /// The metadata items.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub metadata: Patch<Vec<MetadataItem>>,
@@ -1944,6 +2054,8 @@ impl UpdateAsset {
             asset_id: Default::default(),
             name: Default::default(),
             tags: Default::default(),
+            auto_tags: Default::default(),
+            alt_text: Default::default(),
             metadata: Default::default(),
             external_id: Default::default(),
             external_url: Default::default(),
@@ -1958,6 +2070,8 @@ impl UpdateAsset {
             asset_id: asset_id.into(),
             name: Default::default(),
             tags: Default::default(),
+            auto_tags: Default::default(),
+            alt_text: Default::default(),
             metadata: Default::default(),
             external_id: Default::default(),
             external_url: Default::default(),
@@ -1977,6 +2091,26 @@ impl UpdateAsset {
     /// Clears `tags`: sends `null`, where leaving it out keeps the current value.
     pub fn clear_tags(mut self) -> Self {
         self.tags = Patch::Null;
+        self
+    }
+    /// The tags automatic tagging gave the asset.
+    pub fn auto_tags(mut self, value: impl Into<Vec<String>>) -> Self {
+        self.auto_tags = Patch::Value(value.into());
+        self
+    }
+    /// Clears `auto_tags`: sends `null`, where leaving it out keeps the current value.
+    pub fn clear_auto_tags(mut self) -> Self {
+        self.auto_tags = Patch::Null;
+        self
+    }
+    /// The asset's alt text.
+    pub fn alt_text(mut self, value: impl Into<String>) -> Self {
+        self.alt_text = Patch::Value(value.into());
+        self
+    }
+    /// Clears `alt_text`: sends `null`, where leaving it out keeps the current value.
+    pub fn clear_alt_text(mut self) -> Self {
+        self.alt_text = Patch::Null;
         self
     }
     /// The metadata items.
@@ -3286,6 +3420,15 @@ pub struct Asset {
     /// Tags; empty when there are none.
     #[serde(default)]
     pub tags: Vec<String>,
+    /// Tags automatic tagging gave the asset, kept apart from your own `tags`. Empty until it
+    /// runs, when it is off, and while the asset's content is withheld.
+    #[serde(default)]
+    pub auto_tags: Vec<String>,
+    /// A short description of the asset for people who can't see or hear it, written by
+    /// automatic tagging or set by you. `None` when there is none and while the content is
+    /// withheld.
+    #[serde(default)]
+    pub alt_text: Option<String>,
     /// CDN visibility.
     pub visibility: Visibility,
     /// Where the asset is in the pipeline.
@@ -6985,6 +7128,66 @@ impl AssetSearchResponse {
     }
 }
 impl Responded for AssetSearchResponse {
+    fn set_last_response(&mut self, response: LastResponse) {
+        self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
+    }
+}
+
+/// An asset like the given one.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SimilarAsset {
+    /// The asset.
+    pub asset: Asset,
+    /// How alike the two are in `Similar` mode, higher meaning closer; `None` in `Duplicates`
+    /// mode.
+    #[serde(default)]
+    pub score: Option<f64>,
+    /// How many of the 256 bits of the two perceptual hashes differ in `Duplicates` mode, from 0
+    /// for the same picture; `None` in `Similar` mode.
+    #[serde(default)]
+    pub distance: Option<u32>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<SimilarAsset, _>")]
+    pub extra: HashMap<String, Value>,
+}
+
+/// The project's assets most like an asset, closest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SimilarAssets {
+    /// How the assets were compared.
+    pub mode: SimilarAssetsMode,
+    /// At most `page_size` assets; the given asset itself is never listed.
+    #[serde(default)]
+    pub items: Vec<SimilarAsset>,
+    /// Whether the comparison could run.
+    pub status: SimilarAssetsStatus,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<SimilarAssets, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+impl SimilarAssets {
+    /// The HTTP response this result came from (status, request ID and headers), or `None`
+    /// for one decoded or built by hand.
+    pub fn last_response(&self) -> Option<&LastResponse> {
+        self.last_response.0.as_deref()
+    }
+}
+impl Responded for SimilarAssets {
     fn set_last_response(&mut self, response: LastResponse) {
         self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
     }
@@ -11199,6 +11402,9 @@ pub struct ProjectSettings {
     /// Preview. Whether every audio and video upload that keeps its content gets an adaptive
     /// stream (HLS).
     pub streaming_enabled: bool,
+    /// Preview. Whether every upload that keeps its content is tagged and described once it is
+    /// allowed, limited or age-restricted, unless the upload's `processing_options` say otherwise.
+    pub auto_tagging_enabled: bool,
     /// Whether audio speech and video frames and transcripts are indexed for AI search.
     pub ai_media_search_enabled: bool,
     /// The domains accepted when content is submitted by URL; `None` accepts every public domain.
@@ -11276,6 +11482,11 @@ pub struct ProjectSettingsDefinition {
     /// content. Billed per started minute of media. Defaults to `false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub streaming_enabled: Option<bool>,
+    /// Preview. Tag and describe every upload that keeps its content once it is allowed, limited
+    /// or age-restricted, unless the upload's `processing_options` say otherwise. Defaults to
+    /// `false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_tagging_enabled: Option<bool>,
     /// Index audio speech and video frames and transcripts for AI search. Billed per indexed media
     /// unit. Defaults to `false`; images are always searchable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -11319,6 +11530,13 @@ impl ProjectSettingsDefinition {
         self.streaming_enabled = Some(value);
         self
     }
+    /// Preview. Tag and describe every upload that keeps its content once it is allowed, limited
+    /// or age-restricted, unless the upload's `processing_options` say otherwise. Defaults to
+    /// `false`.
+    pub fn auto_tagging_enabled(mut self, value: bool) -> Self {
+        self.auto_tagging_enabled = Some(value);
+        self
+    }
     /// Index audio speech and video frames and transcripts for AI search. Billed per indexed media
     /// unit. Defaults to `false`; images are always searchable.
     pub fn ai_media_search_enabled(mut self, value: bool) -> Self {
@@ -11349,6 +11567,7 @@ impl From<ProjectSettings> for ProjectSettingsDefinition {
             block_unmoderated_assets: Some(settings.block_unmoderated_assets),
             store_sensitive_metadata: Some(settings.store_sensitive_metadata),
             streaming_enabled: Some(settings.streaming_enabled),
+            auto_tagging_enabled: Some(settings.auto_tagging_enabled),
             ai_media_search_enabled: Some(settings.ai_media_search_enabled),
             remote_url_rule: settings.remote_url_rule.map_or(Patch::Null, Patch::Value),
             human_review: Some(settings.human_review.into()),
@@ -11382,6 +11601,10 @@ pub struct ProjectSettingsPatch {
     /// content. Billed per started minute of media.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub streaming_enabled: Patch<bool>,
+    /// Preview. Tag and describe every upload that keeps its content once it is allowed, limited
+    /// or age-restricted.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub auto_tagging_enabled: Patch<bool>,
     /// Index audio speech and video frames and transcripts for AI search. Billed per indexed media
     /// unit.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
@@ -11417,6 +11640,11 @@ impl ProjectSettingsPatch {
     /// Preview. Whether audio and video uploads that keep their content get an adaptive stream.
     pub fn streaming_enabled(mut self, value: bool) -> Self {
         self.streaming_enabled = Patch::Value(value);
+        self
+    }
+    /// Preview. Whether uploads that keep their content are tagged and described.
+    pub fn auto_tagging_enabled(mut self, value: bool) -> Self {
+        self.auto_tagging_enabled = Patch::Value(value);
         self
     }
     /// Whether audio speech and video frames and transcripts are indexed for AI search.

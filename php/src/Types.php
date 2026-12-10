@@ -36,11 +36,12 @@ namespace CalmLens;
  *     ocr?: array{enabled: bool}|null, personDetection?: array{enabled: bool}|null,
  *     faceDetection?: array{enabled: bool, ageEstimation?: bool}|null,
  *     linkDetection?: array{enabled: bool}|null, streaming?: array{enabled: bool}|null,
+ *     autoTagging?: array{enabled: bool}|null,
  * }
  * @phpstan-type LensType 'image'|'video'|'audio'|'document'|'website'
  * @phpstan-type EventType 'asset.uploaded'|'asset.classified'|'asset.region-restricted'|'asset.allowed'|'asset.limited'
  *     |'asset.age-restricted'|'asset.blocked'|'asset.purged'|'asset.failed'|'asset.progress-updated'|'asset.media-ready'
- *     |'asset.deleted'|'asset.content-removed'|'asset.retried'
+ *     |'asset.tagged'|'asset.deleted'|'asset.content-removed'|'asset.retried'
  *     |'asset.review-requested'|'asset.reported'|'asset.review-completed'|'asset.hash-matched'
  *     |'usage.free-uploads-exhausted'|'usage.uploads-paused'|'upload-preset.daily-limit-reached'|'author.status-changed'
  *     |'project.member-joined'|'project.member-removed'|'project.member-left'

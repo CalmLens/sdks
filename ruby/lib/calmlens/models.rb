@@ -48,6 +48,8 @@ module CalmLens
   class ProjectSettingsResource < Model; end
   class QualifierResult < Model; end
   class SignedAssetUrl < Model; end
+  class SimilarAsset < Model; end
+  class SimilarAssets < ItemList; end
   class Site < Model; end
   class SitePage < Page; end
   class UploadPreset < Model; end
@@ -128,6 +130,8 @@ module CalmLens
     parent_pages: ["parentPages", [:array, nil]],
     metadata: ["metadata", [:array, [:model, "CalmLens::MetadataItem"]]],
     tags: ["tags", [:array, nil]],
+    auto_tags: ["autoTags", [:array, nil]],
+    alt_text: ["altText", nil],
     visibility: ["visibility", nil],
     upload: ["upload", [:model, "CalmLens::Asset::Upload"]],
     classification: ["classification", [:model, "CalmLens::Classification"]],
@@ -523,6 +527,18 @@ module CalmLens
     expires_at: ["expiresAt", nil]
   )
 
+  SimilarAsset.declare(
+    asset: ["asset", [:model, "CalmLens::Asset"]],
+    score: ["score", nil],
+    distance: ["distance", nil]
+  )
+
+  SimilarAssets.declare(
+    mode: ["mode", nil],
+    items: ["items", [:array, [:model, "CalmLens::SimilarAsset"]]],
+    status: ["status", nil]
+  )
+
   Site.declare(
     id: ["id", nil],
     project_id: ["projectId", nil],
@@ -792,6 +808,7 @@ module CalmLens
     block_unmoderated_assets: ["blockUnmoderatedAssets", nil],
     store_sensitive_metadata: ["storeSensitiveMetadata", nil],
     streaming_enabled: ["streamingEnabled", nil],
+    auto_tagging_enabled: ["autoTaggingEnabled", nil],
     ai_media_search_enabled: ["aiMediaSearchEnabled", nil],
     remote_url_rule: ["remoteUrlRule", [:model, "CalmLens::ProjectSettingsResource::Settings::RemoteUrlRule"]],
     human_review: ["humanReview", [:model, "CalmLens::ProjectSettingsResource::Settings::HumanReview"]]
@@ -928,7 +945,8 @@ module CalmLens
     person_detection: ["personDetection", [:model, "CalmLens::UploadPreset::ProcessingOptions::Feature"]],
     face_detection: ["faceDetection", [:model, "CalmLens::UploadPreset::ProcessingOptions::Features::FaceDetection"]],
     link_detection: ["linkDetection", [:model, "CalmLens::UploadPreset::ProcessingOptions::Feature"]],
-    streaming: ["streaming", [:model, "CalmLens::UploadPreset::ProcessingOptions::Feature"]]
+    streaming: ["streaming", [:model, "CalmLens::UploadPreset::ProcessingOptions::Feature"]],
+    auto_tagging: ["autoTagging", [:model, "CalmLens::UploadPreset::ProcessingOptions::Feature"]]
   )
 
   Asset::Content::FileMetadata::Location.declare(

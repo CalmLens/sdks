@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 103] = [
+pub(super) const OPERATIONS: [&str; 104] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -179,6 +179,7 @@ pub(super) const OPERATIONS: [&str; 103] = [
     "assets.delete",
     "assets.listChildren",
     "assets.iterateChildren",
+    "assets.findSimilar",
     "assets.listTimeline",
     "assets.iterateTimeline",
     "assets.removeContent",
@@ -548,10 +549,10 @@ fn is_asset_id(value: &str) -> bool {
         body.len() == 20 && body.bytes().all(|byte| byte.is_ascii_alphanumeric())
     })
 }
-/// The asset fields the API always sets: `metadata` and `tags` are lists, empty when there are
-/// none, and `visibility` is `private` unless the asset is public.
+/// The asset fields the API always sets: `metadata`, `tags` and `autoTags` are lists, empty when
+/// there are none, and `visibility` is `private` unless the asset is public.
 fn always_set(asset: &mut Value) {
-    for key in ["metadata", "tags"] {
+    for key in ["metadata", "tags", "autoTags"] {
         if asset[key].is_null() {
             asset[key] = json!([]);
         }
@@ -828,6 +829,24 @@ fn timeline_page(asset: &Value, q: &HashMap<String, String>) -> Outcome<Value> {
     }
     Ok(json!({ "items": [], "nextCursor": null, "hasMore": false }))
 }
+
+/// `GET /assets/{id}/similar` for an asset that exists. The mock keeps no search index or
+/// perceptual hashes, so after checking the query it finds nothing and says so with status
+/// `unavailable`, as the API does where similarity search isn't available.
+fn find_similar(q: &HashMap<String, String>) -> Outcome<Value> {
+    let mode = q.get("mode").map_or("similar", String::as_str);
+    if !matches!(mode, "similar" | "duplicates") {
+        return Err(query_validation(
+            IssueCode::InvalidValue,
+            "mode",
+            q.get("mode"),
+        ));
+    }
+    bounded_coerced(q.get("pageSize"), 10, 1, MAX_SIMILAR_ASSETS, "pageSize")?;
+    Ok(json!({ "mode": mode, "items": [], "status": "unavailable" }))
+}
+/// The most assets one `GET /assets/{id}/similar` returns.
+const MAX_SIMILAR_ASSETS: usize = 20;
 
 fn bounded(
     value: Option<&String>,
@@ -4161,7 +4180,7 @@ impl Backend {
             "folderId": null, "uploadPresetId": null, "createdAt": now, "updatedAt": now,
             "name": null, "externalId": null, "externalUrl": null,
             "type": kind, "metadata": [], "authorId": null, "context": null, "tags": [],
-            "visibility": "private",
+            "autoTags": [], "altText": null, "visibility": "private",
             // Set as the asset leaves the mock (`publish`).
             "sequence": 0,
             "content": {
@@ -4332,6 +4351,7 @@ impl Backend {
             ("GET", "children") => {
                 return self.page(q, id, |child| child["parentId"] == id);
             }
+            ("GET", "similar") => return find_similar(q),
             ("POST", "retry") => {
                 if asset["classification"]["status"] != "failed"
                     || asset["classification"]["moderation"]["decision"] != Value::Null
@@ -5093,6 +5113,7 @@ impl Backend {
             ("PATCH", ["assets", _]) => "assets.update",
             ("DELETE", ["assets", _]) => "assets.delete",
             ("GET", ["assets", _, "children"]) => "assets.listChildren",
+            ("GET", ["assets", _, "similar"]) => "assets.findSimilar",
             ("DELETE", ["assets", _, "content"]) => "assets.removeContent",
             ("POST", ["assets", _, "retry"]) => "assets.retry",
             ("POST", ["assets", _, "decision"]) => "assets.decide",

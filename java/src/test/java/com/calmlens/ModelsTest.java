@@ -22,7 +22,7 @@ class ModelsTest {
   /** The fields every asset has, around {@code classification} and {@code content}. */
   private static String asset(String extra) {
     return "{\"id\":\"asset-1\",\"name\":\"photo.png\",\"projectId\":\"project-1\",\"type\":\"image\",\"metadata\":[],\"parentPages\":[],"
-        + "\"createdAt\":1700000000000,\"tags\":[\"a\"],\"visibility\":\"private\",\"upload\":{\"status\":\"completed\"},"
+        + "\"createdAt\":1700000000000,\"tags\":[\"a\"],\"autoTags\":[],\"altText\":null,\"visibility\":\"private\",\"upload\":{\"status\":\"completed\"},"
         + "\"classification\":{\"status\":\"completed\",\"testInput\":false,\"moderation\":{\"decision\":\"allowed\",\"history\":[],\"flaggedCategories\":[],\"regions\":[]}},"
         + "\"content\":{\"status\":\"stored\"},\"sequence\":0" + extra + "}";
   }

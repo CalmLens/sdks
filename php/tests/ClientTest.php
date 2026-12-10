@@ -109,6 +109,29 @@ final class ClientTest extends TestCase
         self::assertSame('cursor=next%2B%2F%3D', $mock->requests()[3]->request->getUri()->getQuery());
     }
 
+    public function testFindSimilarAsksForTheAssetsNeighboursAndReadsThem(): void
+    {
+        $mock = new MockTransport();
+        $mock->enqueueJson(['mode' => 'duplicates', 'status' => 'ready', 'items' => [
+            ['asset' => self::ASSET + ['autoTags' => ['beach'], 'altText' => 'A beach'], 'score' => null, 'distance' => 3],
+        ]]);
+        $similar = $mock->client()->assets->findSimilar(['assetId' => 'asset-1', 'mode' => 'duplicates', 'siteId' => 'site-1', 'pageSize' => 5]);
+        self::assertSame('GET', $mock->requests()[0]->request->getMethod());
+        self::assertSame('/assets/asset-1/similar', $mock->requests()[0]->path);
+        parse_str($mock->requests()[0]->request->getUri()->getQuery(), $query);
+        self::assertEquals(['mode' => 'duplicates', 'siteId' => 'site-1', 'pageSize' => '5'], $query);
+        self::assertInstanceOf(\CalmLens\Model\SimilarAssets::class, $similar);
+        self::assertSame(\CalmLens\Model\SimilarAssets::MODE_DUPLICATES, $similar->mode);
+        self::assertSame(\CalmLens\Model\SimilarAssets::STATUS_READY, $similar->status);
+        self::assertCount(1, $similar->items);
+        self::assertInstanceOf(\CalmLens\Model\Asset::class, $similar->items[0]->asset);
+        self::assertSame('a', $similar->items[0]->asset->id);
+        self::assertSame(['beach'], $similar->items[0]->asset->autoTags);
+        self::assertSame('A beach', $similar->items[0]->asset->altText);
+        self::assertNull($similar->items[0]->score);
+        self::assertSame(3, $similar->items[0]->distance);
+    }
+
     public static function invalidUploads(): iterable
     {
         yield [['name' => 'x', 'content' => ['type' => 'text/plain', 'data' => 'a', 'base64' => 'YQ==']], ErrorCodes::UPLOAD_PAYLOAD_INVALID];

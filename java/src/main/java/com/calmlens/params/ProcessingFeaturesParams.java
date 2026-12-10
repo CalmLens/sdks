@@ -12,6 +12,7 @@ public final class ProcessingFeaturesParams extends ApiParams {
   private final @Nullable Patch<FeatureOptionsParams> linkDetection;
   private final @Nullable Patch<FeatureOptionsParams> streaming;
   private final @Nullable Patch<FeatureOptionsParams> aiGeneratedDetection;
+  private final @Nullable Patch<FeatureOptionsParams> autoTagging;
 
   private ProcessingFeaturesParams(Builder builder) {
     super(builder);
@@ -21,6 +22,7 @@ public final class ProcessingFeaturesParams extends ApiParams {
     this.linkDetection = builder.linkDetection;
     this.streaming = builder.streaming;
     this.aiGeneratedDetection = builder.aiGeneratedDetection;
+    this.autoTagging = builder.autoTagging;
   }
 
   /** @return a builder with nothing set */
@@ -44,11 +46,14 @@ public final class ProcessingFeaturesParams extends ApiParams {
   /** @return (preview) generated-content detection: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<FeatureOptionsParams> getAiGeneratedDetection() { return java.util.Optional.ofNullable(aiGeneratedDetection == null ? null : aiGeneratedDetection.get()); }
 
+  /** @return (preview) automatic tags and alt text: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<FeatureOptionsParams> getAutoTagging() { return java.util.Optional.ofNullable(autoTagging == null ? null : autoTagging.get()); }
+
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return (name.equals("ocr") && ocr != null && ocr.isClear()) || (name.equals("personDetection") && personDetection != null && personDetection.isClear()) || (name.equals("faceDetection") && faceDetection != null && faceDetection.isClear()) || (name.equals("linkDetection") && linkDetection != null && linkDetection.isClear()) || (name.equals("streaming") && streaming != null && streaming.isClear()) || (name.equals("aiGeneratedDetection") && aiGeneratedDetection != null && aiGeneratedDetection.isClear()); }
+  public boolean isCleared(String name) { return (name.equals("ocr") && ocr != null && ocr.isClear()) || (name.equals("personDetection") && personDetection != null && personDetection.isClear()) || (name.equals("faceDetection") && faceDetection != null && faceDetection.isClear()) || (name.equals("linkDetection") && linkDetection != null && linkDetection.isClear()) || (name.equals("streaming") && streaming != null && streaming.isClear()) || (name.equals("aiGeneratedDetection") && aiGeneratedDetection != null && aiGeneratedDetection.isClear()) || (name.equals("autoTagging") && autoTagging != null && autoTagging.isClear()); }
 
   /** Builds {@link ProcessingFeaturesParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -58,6 +63,7 @@ public final class ProcessingFeaturesParams extends ApiParams {
     private @Nullable Patch<FeatureOptionsParams> linkDetection;
     private @Nullable Patch<FeatureOptionsParams> streaming;
     private @Nullable Patch<FeatureOptionsParams> aiGeneratedDetection;
+    private @Nullable Patch<FeatureOptionsParams> autoTagging;
 
     private Builder() {}
 
@@ -138,6 +144,19 @@ public final class ProcessingFeaturesParams extends ApiParams {
      * @return this builder
      */
     public Builder clearAiGeneratedDetection() { this.aiGeneratedDetection = Patch.clear(); return this; }
+
+    /**
+     * @param value (preview) automatic tags and alt text; off unless enabled here or by the project's setting; null unsets it
+     * @return this builder
+     */
+    public Builder setAutoTagging(@Nullable FeatureOptionsParams value) { this.autoTagging = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for autoTagging, clearing it.
+     *
+     * @return this builder
+     */
+    public Builder clearAutoTagging() { this.autoTagging = Patch.clear(); return this; }
 
     /**
      * @return the params

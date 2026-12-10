@@ -2744,6 +2744,26 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("POST", "/assets/" + id(assetId) + "/move", null, encode(required(params))), Asset.class);
     }
 
+    /** @param assetId the asset to find others like @return up to 10 assets like it, by what the content shows or says */
+    public SimilarAssets findSimilar(String assetId) { return findSimilar(assetId, null, null); }
+
+    /** @param assetId the asset to find others like @param params the mode, site and how many, or null @return the closest assets, closest first */
+    public SimilarAssets findSimilar(String assetId, @Nullable AssetFindSimilarParams params) { return findSimilar(assetId, params, null); }
+
+    /**
+     * Finds assets like the given one: by what the content shows or says ({@code similar}), or
+     * images that are the same picture, resized, recompressed or lightly edited ({@code duplicates}).
+     *
+     * @param assetId the asset to find others like
+     * @param params the mode, site and how many, or null
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the closest assets, closest first, and whether the asset could be compared
+     */
+    public SimilarAssets findSimilar(String assetId, @Nullable AssetFindSimilarParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "assets.findSimilar");
+      return c.decode(c.json("GET", "/assets/" + id(assetId) + "/similar", encode(params), null), SimilarAssets.class);
+    }
+
     /** @param assetId the parent asset @return the first page of its child assets */
     public AssetPage listChildren(String assetId) { return listChildren(assetId, null, null); }
 

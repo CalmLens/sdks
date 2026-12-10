@@ -11,6 +11,7 @@ use CalmLens\CalmLensObject;
  * @property-read bool $blockUnmoderatedAssets
  * @property-read bool $storeSensitiveMetadata
  * @property-read bool $streamingEnabled
+ * @property-read bool $autoTaggingEnabled
  * @property-read bool $aiMediaSearchEnabled
  * @property-read null|RemoteUrlRule $remoteUrlRule
  * @property-read HumanReviewSettings $humanReview

@@ -17,6 +17,8 @@ final class AssetSearchMatch extends CalmLensObject
     public const MATCHED_FIELDS_ID = 'id';
     public const MATCHED_FIELDS_EXTERNAL_ID = 'externalId';
     public const MATCHED_FIELDS_TAGS = 'tags';
+    public const MATCHED_FIELDS_AUTO_TAGS = 'autoTags';
+    public const MATCHED_FIELDS_ALT_TEXT = 'altText';
     public const MATCHED_FIELDS_TYPE = 'type';
     public const MATCHED_FIELDS_CONTENT_FORMAT = 'content.format';
     public const MATCHED_FIELDS_CONTENT_EXTENSION = 'content.extension';

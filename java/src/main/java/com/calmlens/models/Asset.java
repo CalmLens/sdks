@@ -27,6 +27,8 @@ public final class Asset extends CalmLensObject {
   private String authorId;
   private ModerationContext context;
   @Required private List<String> tags;
+  @Required private List<String> autoTags;
+  private String altText;
   @Required private Visibility visibility;
   @Required private AssetUpload upload;
   @Required private AssetClassification classification;
@@ -82,6 +84,12 @@ public final class Asset extends CalmLensObject {
 
   /** @return tags */
   public List<String> getTags() { return required(tags, "tags"); }
+
+  /** @return tags automatic tagging gave the asset, kept apart from your own {@link #getTags()}; empty until it runs */
+  public List<String> getAutoTags() { return required(autoTags, "autoTags"); }
+
+  /** @return a short description of the asset for people who can't see or hear it, written by automatic tagging or set by you; empty when there is none */
+  public Optional<String> getAltText() { return Optional.ofNullable(altText); }
 
   /** @return CDN visibility */
   public Visibility getVisibility() { return required(visibility, "visibility"); }

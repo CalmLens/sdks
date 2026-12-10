@@ -9,6 +9,8 @@ public enum SearchField implements ApiEnum {
   ID("id"),
   EXTERNALID("externalId"),
   TAGS("tags"),
+  AUTOTAGS("autoTags"),
+  ALTTEXT("altText"),
   TYPE("type"),
   CONTENT_FORMAT("content.format"),
   CONTENT_EXTENSION("content.extension"),

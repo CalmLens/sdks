@@ -16,4 +16,29 @@ class MockSearchTest < Minitest::Test
     assert_equal 'red bicycle', results.to_h['query']
     assert_empty mock.assets.search(query: 'unicycle').to_a
   end
+
+  def test_find_similar_finds_nothing_and_refuses_what_the_api_refuses
+    mock = CalmLens::MockServerClient.new
+    asset = mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' })
+    assert_equal [[], nil], [asset.auto_tags, asset.alt_text]
+    result = mock.assets.find_similar(asset.id, mode: 'duplicates')
+    assert_equal ['duplicates', [], 'unavailable'], [result.mode, result.items, result.status]
+    { { mode: 'nearby' } => %w[mode validation/invalid-value], { page_size: 0 } => %w[pageSize validation/too-small],
+      { page_size: 21 } => %w[pageSize validation/too-big] }.each do |options, issue|
+      error = assert_raises(CalmLens::BadRequestError, issue.join(' ')) { mock.assets.find_similar(asset.id, **options) }
+      assert_equal 'validation/invalid-request', error.code
+      assert_equal([issue], error.details['issues'].map { |found| [found['path'], found['code']] })
+    end
+    error = assert_raises(CalmLens::NotFoundError) { mock.assets.find_similar('asset_missing') }
+    assert_equal CalmLens::ErrorCodes::ASSET_NOT_FOUND, error.code
+  end
+
+  def test_update_sets_and_clears_automatic_tags_and_alt_text
+    mock = CalmLens::MockServerClient.new
+    asset = mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' })
+    updated = mock.assets.update(asset.id, auto_tags: ['beach'], alt_text: 'A beach')
+    assert_equal [['beach'], 'A beach'], [updated.auto_tags, updated.alt_text]
+    cleared = mock.assets.update(asset.id, auto_tags: nil, alt_text: nil)
+    assert_equal [[], nil], [cleared.auto_tags, cleared.alt_text]
+  end
 end

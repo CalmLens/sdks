@@ -14,7 +14,12 @@ import com.calmlens.models.ImageTransformOptions;
 import com.calmlens.models.Lens;
 import com.calmlens.models.LensType;
 import com.calmlens.models.Quality;
+import com.calmlens.models.SimilarAsset;
+import com.calmlens.models.SimilarAssets;
+import com.calmlens.models.SimilarAssetsMode;
+import com.calmlens.models.SimilarAssetsStatus;
 import com.calmlens.params.AssetCreateParams;
+import com.calmlens.params.AssetFindSimilarParams;
 import com.calmlens.params.AssetUploadPartParams;
 import com.calmlens.params.CdnRequestParams;
 import com.calmlens.params.Content;
@@ -66,6 +71,8 @@ class ClientTest {
     asset.put("parentPages", List.of());
     asset.put("createdAt", 1700000000000L);
     asset.put("tags", List.of());
+    asset.put("autoTags", List.of());
+    asset.put("altText", null);
     asset.put("visibility", "private");
     asset.put("upload", Map.of("status", "completed"));
     Map<String, Object> moderation = new LinkedHashMap<>();
@@ -481,6 +488,32 @@ class ClientTest {
     // A decision sent as null is a pending asset, not an invalid one.
     Asset pending = client(request -> Fixtures.json(200, assetJson("asset-1", "processing", "pending"))).assets().retrieve("asset-1");
     assertTrue(pending.getClassification().getModeration().getDecision().isEmpty());
+  }
+
+  @Test void findSimilarAsksForTheAssetsNeighboursAndReadsThem() {
+    List<java.net.URI> sent = new java.util.concurrent.CopyOnWriteArrayList<>();
+    Map<String, Object> match = asset("asset-2", "completed", "allowed");
+    match.put("autoTags", List.of("beach", "sunset"));
+    match.put("altText", "A beach at sunset");
+    Map<String, Object> item = new LinkedHashMap<>();
+    item.put("asset", match);
+    item.put("score", null);
+    item.put("distance", 3);
+    String body = Fixtures.WITH_NULLS.toJson(Map.of("mode", "duplicates", "items", List.of(item), "status", "ready"));
+    SimilarAssets similar = client(request -> { sent.add(request.uri()); return Fixtures.json(200, body); }).assets().findSimilar("asset 1",
+        AssetFindSimilarParams.builder().setMode(SimilarAssetsMode.DUPLICATES).setSiteId("site-1").setPageSize(5).build());
+    assertEquals(1, sent.size());
+    assertEquals("/v1/assets/asset%201/similar", sent.get(0).getRawPath());
+    assertEquals(java.util.Set.of("mode=duplicates", "siteId=site-1", "pageSize=5"), java.util.Set.of(sent.get(0).getRawQuery().split("&")));
+    assertEquals(SimilarAssetsMode.DUPLICATES, similar.getMode());
+    assertEquals(SimilarAssetsStatus.READY, similar.getStatus());
+    assertEquals(1, similar.getItems().size());
+    SimilarAsset first = similar.getItems().get(0);
+    assertEquals("asset-2", first.getAsset().getId());
+    assertEquals(List.of("beach", "sunset"), first.getAsset().getAutoTags());
+    assertEquals(java.util.Optional.of("A beach at sunset"), first.getAsset().getAltText());
+    assertEquals(java.util.Optional.empty(), first.getScore());
+    assertEquals(java.util.Optional.of(3), first.getDistance());
   }
 
   @SuppressWarnings("unchecked")

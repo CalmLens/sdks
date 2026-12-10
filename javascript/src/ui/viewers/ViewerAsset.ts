@@ -33,6 +33,8 @@ export interface ViewerAsset {
   externalUrl?: string | null;
   /** Whether this viewer may see the content, as `/info` reports it. */
   availability?: AssetAvailability;
+  /** Describes the content, for an image's `alt`; only given while the content is available. */
+  altText?: string | null;
   content?: {
     /** MIME type of the uploaded file, which tells spreadsheets from other documents. */
     format?: string | null;
@@ -91,6 +93,15 @@ export const getAssetViewerKind = (asset: ViewerAsset): AssetViewerKind => {
   if (asset.type === "plaintext-document") return "text";
   return "none";
 };
+
+/**
+ * The accessible text for an asset: `alt` when the caller gives one (`""` marks it decorative),
+ * otherwise the asset's own alt text, which `/info` gives only while the content is available.
+ */
+export const assetAlt = (
+  alt: string | null | undefined,
+  info: Pick<ViewerAsset, "altText"> | null | undefined,
+): string => alt ?? info?.altText ?? "";
 
 /** The options every asset viewer takes. */
 export interface ViewerOptions {

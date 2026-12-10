@@ -2031,6 +2031,7 @@ fn references() -> BTreeSet<&'static str> {
         "assets().search" => ServerClient::assets, AssetsClient::search;
         "assets().retrieve" => ServerClient::assets, AssetsClient::retrieve;
         "assets().list_children" => ServerClient::assets, AssetsClient::list_children;
+        "assets().find_similar" => ServerClient::assets, AssetsClient::find_similar;
         "assets().list_timeline" => ServerClient::assets, AssetsClient::list_timeline;
         "assets().remove_content" => ServerClient::assets, AssetsClient::remove_content;
         "assets().delete" => ServerClient::assets, AssetsClient::delete;

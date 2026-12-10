@@ -10,6 +10,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
   private final @Nullable Patch<Boolean> blockUnmoderatedAssets;
   private final @Nullable Patch<Boolean> storeSensitiveMetadata;
   private final @Nullable Patch<Boolean> streamingEnabled;
+  private final @Nullable Patch<Boolean> autoTaggingEnabled;
   private final @Nullable Patch<Boolean> aiMediaSearchEnabled;
   private final @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
   private final @Nullable Patch<HumanReviewSettingsPatchParams> humanReview;
@@ -20,6 +21,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     this.blockUnmoderatedAssets = builder.blockUnmoderatedAssets;
     this.storeSensitiveMetadata = builder.storeSensitiveMetadata;
     this.streamingEnabled = builder.streamingEnabled;
+    this.autoTaggingEnabled = builder.autoTaggingEnabled;
     this.aiMediaSearchEnabled = builder.aiMediaSearchEnabled;
     this.remoteUrlRule = builder.remoteUrlRule;
     this.humanReview = builder.humanReview;
@@ -40,6 +42,9 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
   /** @return whether adaptive streams are made: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Boolean> getStreamingEnabled() { return java.util.Optional.ofNullable(streamingEnabled == null ? null : streamingEnabled.get()); }
 
+  /** @return (preview) whether uploads get automatic tags and alt text: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<Boolean> getAutoTaggingEnabled() { return java.util.Optional.ofNullable(autoTaggingEnabled == null ? null : autoTaggingEnabled.get()); }
+
   /** @return whether media are indexed for semantic search: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Boolean> getAiMediaSearchEnabled() { return java.util.Optional.ofNullable(aiMediaSearchEnabled == null ? null : aiMediaSearchEnabled.get()); }
 
@@ -53,7 +58,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear(); }
+  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear(); }
 
   /** Builds {@link ProjectSettingsValuesPatchParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -61,6 +66,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     private @Nullable Patch<Boolean> blockUnmoderatedAssets;
     private @Nullable Patch<Boolean> storeSensitiveMetadata;
     private @Nullable Patch<Boolean> streamingEnabled;
+    private @Nullable Patch<Boolean> autoTaggingEnabled;
     private @Nullable Patch<Boolean> aiMediaSearchEnabled;
     private @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
     private @Nullable Patch<HumanReviewSettingsPatchParams> humanReview;
@@ -118,6 +124,19 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
      * @return this builder
      */
     public Builder clearStreamingEnabled() { this.streamingEnabled = Patch.clear(); return this; }
+
+    /**
+     * @param value (preview) whether uploads get automatic tags and alt text; null unsets it
+     * @return this builder
+     */
+    public Builder setAutoTaggingEnabled(@Nullable Boolean value) { this.autoTaggingEnabled = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for autoTaggingEnabled, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearAutoTaggingEnabled() { this.autoTaggingEnabled = Patch.clear(); return this; }
 
     /**
      * @param value whether media are indexed for semantic search; null unsets it

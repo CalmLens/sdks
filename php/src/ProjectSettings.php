@@ -39,7 +39,7 @@ final class ProjectSettings extends Resource
      *     revision?: int,
      *     settings: array{
      *         retainContent?: bool, blockUnmoderatedAssets?: bool,
-     *         storeSensitiveMetadata?: bool, streamingEnabled?: bool,
+     *         storeSensitiveMetadata?: bool, streamingEnabled?: bool, autoTaggingEnabled?: bool,
      *         aiMediaSearchEnabled?: bool,
      *         remoteUrlRule?: array{mode: 'allow'|'deny', domains: list<string>}|null,
      *         humanReview?: array{
@@ -72,7 +72,7 @@ final class ProjectSettings extends Resource
      *     revision?: int,
      *     settings: array{
      *         retainContent?: ?bool, blockUnmoderatedAssets?: ?bool,
-     *         storeSensitiveMetadata?: ?bool, streamingEnabled?: ?bool,
+     *         storeSensitiveMetadata?: ?bool, streamingEnabled?: ?bool, autoTaggingEnabled?: ?bool,
      *         aiMediaSearchEnabled?: ?bool,
      *         remoteUrlRule?: array{mode?: 'allow'|'deny'|null, domains?: list<string>|null}|null,
      *         humanReview?: array{

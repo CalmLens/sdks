@@ -536,6 +536,99 @@ async fn update_patches_and_search_matches_keywords() {
 }
 
 #[tokio::test]
+async fn find_similar_checks_the_query_and_finds_nothing_without_an_index() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let asset = mock
+        .assets()
+        .create(kept("photo.png", b"png"))
+        .await
+        .unwrap();
+    assert!(asset.auto_tags.is_empty());
+    assert_eq!(asset.alt_text, None);
+
+    let found = mock
+        .assets()
+        .find_similar(FindSimilar::new(asset.id.clone()))
+        .await
+        .unwrap();
+    assert_eq!(found.mode, SimilarAssetsMode::Similar);
+    assert_eq!(found.status, SimilarAssetsStatus::Unavailable);
+    assert!(found.items.is_empty());
+    let duplicates = mock
+        .assets()
+        .find_similar(
+            FindSimilar::new(asset.id.clone())
+                .mode(SimilarAssetsMode::Duplicates)
+                .page_size(20),
+        )
+        .await
+        .unwrap();
+    assert_eq!(duplicates.mode, SimilarAssetsMode::Duplicates);
+
+    let missing = mock
+        .assets()
+        .find_similar(FindSimilar::new("asset_00000000000000000099"))
+        .await
+        .unwrap_err();
+    assert_eq!(missing.code(), &ErrorCode::AssetNotFound);
+    for (options, path, code) in [
+        (
+            FindSimilar::new(asset.id.clone()).mode("closest"),
+            "mode",
+            ErrorCode::ValidationInvalidValue,
+        ),
+        (
+            FindSimilar::new(asset.id.clone()).page_size(0),
+            "pageSize",
+            ErrorCode::ValidationTooSmall,
+        ),
+        (
+            FindSimilar::new(asset.id.clone()).page_size(21),
+            "pageSize",
+            ErrorCode::ValidationTooBig,
+        ),
+    ] {
+        let error = mock.assets().find_similar(options).await.unwrap_err();
+        assert_eq!(error.code(), &ErrorCode::ValidationInvalidRequest);
+        assert_eq!(
+            (
+                &error.details()["issues"][0]["path"],
+                &error.details()["issues"][0]["code"]
+            ),
+            (&json!(path), &json!(code.as_str()))
+        );
+    }
+}
+
+#[tokio::test]
+async fn auto_tags_and_alt_text_can_be_edited_and_cleared() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let asset = mock.assets().create(named("photo")).await.unwrap();
+    let updated = mock
+        .assets()
+        .update(
+            UpdateAsset::new(asset.id.clone())
+                .auto_tags(vec!["beach".to_string()])
+                .alt_text("A beach"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(updated.auto_tags, vec!["beach".to_string()]);
+    assert_eq!(updated.alt_text.as_deref(), Some("A beach"));
+    let cleared = mock
+        .assets()
+        .update(
+            UpdateAsset::new(asset.id.clone())
+                .clear_auto_tags()
+                .clear_alt_text(),
+        )
+        .await
+        .unwrap();
+    assert!(cleared.auto_tags.is_empty());
+    assert_eq!(cleared.alt_text, None);
+}
+
+#[tokio::test]
 async fn queued_responses_come_before_the_in_memory_state() {
     let mock = MockServerClient::in_memory(options()).unwrap();
     let first = mock.assets().create(named("x")).await.unwrap();

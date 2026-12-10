@@ -11,6 +11,7 @@ public final class ProjectSettings extends CalmLensObject {
   @Required private Boolean blockUnmoderatedAssets;
   @Required private Boolean storeSensitiveMetadata;
   @Required private Boolean streamingEnabled;
+  @Required private Boolean autoTaggingEnabled;
   @Required private Boolean aiMediaSearchEnabled;
   private RemoteUrlRule remoteUrlRule;
   @Required private HumanReviewSettings humanReview;
@@ -28,6 +29,9 @@ public final class ProjectSettings extends CalmLensObject {
 
   /** @return whether audio and video uploads that keep their content get an adaptive stream */
   public boolean getStreamingEnabled() { return required(streamingEnabled, "streamingEnabled"); }
+
+  /** @return (preview) whether uploads that keep their content get automatic tags and alt text */
+  public boolean getAutoTaggingEnabled() { return required(autoTaggingEnabled, "autoTaggingEnabled"); }
 
   /** @return whether audio and video are indexed for AI search */
   public boolean getAiMediaSearchEnabled() { return required(aiMediaSearchEnabled, "aiMediaSearchEnabled"); }

@@ -40,6 +40,7 @@ __all__ = [
     "AssetModeration", "AssetAutomatedModeration", "AssetReviewDecision", "AssetPendingReview", "AssetReviewRequest", "HumanReviewReason", "DecisionPolicy", "DecisionPolicyPreset", "ModerationRaw", "AssetModerationDecision",
     "AssetModerationStatus", "AssetPage", "AssetTimelinePage", "AssetTimelineSegment", "AssetClassification", "ClassificationProgress",
     "AssetUpload", "AssetClassificationStatus", "AssetSearchMatch", "AssetSearchMatchField", "AssetSearchResponse", "AssetType",
+    "SimilarAsset", "SimilarAssets", "SimilarAssetsMode", "SimilarAssetsStatus", "AutoTaggingFeatureOptions", "AutoTaggingFeatureParams",
     "BinaryData", "BoundingBox", "CategoryResult", "CdnResource", "CdnTransform", "Checksums",
     "ClassificationCategories", "ClassificationCategory", "ModerationCategory", "Content", "DetectedFace", "DetectedPerson", "EvaluatedCategoryResult",
     "EvaluatedFaceDetectionResult", "EvaluatedPersonDetectionResult", "EvaluatedQualifierResult", "Event", "EventFact", "EventResource", "EventResourceKind", "EventFactKey", "EventFactValue",
@@ -139,9 +140,16 @@ CdnResource = Literal["original", "rendered", "preview", "placeholder", "hls", "
 #: How ``assets.search`` matches.
 SearchMode = Literal["keyword", "semantic", "hybrid"]
 #: Fields a search result matched on. New fields may be added.
-AssetSearchMatchField = Union[Literal["name", "id", "externalId", "tags", "type", "content.format", "content.extension",
+AssetSearchMatchField = Union[Literal["name", "id", "externalId", "tags", "autoTags", "altText", "type", "content.format", "content.extension",
                                       "classification.moderation.decision", "content.extractedText", "visual",
                                       "transcript"], str]
+#: How ``assets.find_similar`` compares assets: ``similar`` by what they show, say or read, or
+#: ``duplicates`` for images that are the same picture (by perceptual hash).
+SimilarAssetsMode = Literal["similar", "duplicates"]
+#: Whether ``assets.find_similar`` ran: ``ready``, ``indexing`` (the asset isn't in the search index
+#: yet), ``not-supported`` (it can't be compared this way) or ``unavailable`` (no search index). New
+#: values may be added.
+SimilarAssetsStatus = Union[Literal["ready", "indexing", "not-supported", "unavailable"], str]
 #: The built-in policy presets this SDK version knows (request values).
 KnownPolicyPresetId = Literal["general-community", "children-platform", "education-support", "wholesome-community"]
 #: A built-in policy preset. New presets may be added.
@@ -154,7 +162,7 @@ SemanticStatus = Union[Literal["disabled", "ready", "indexing", "unavailable"], 
 #: The event types this SDK version knows (request values, such as ``events.list`` ``types``).
 KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-restricted", "asset.allowed",
                          "asset.limited", "asset.age-restricted", "asset.blocked", "asset.purged", "asset.failed",
-                         "asset.progress-updated", "asset.media-ready", "asset.deleted", "asset.content-removed", "asset.retried",
+                         "asset.progress-updated", "asset.media-ready", "asset.tagged", "asset.deleted", "asset.content-removed", "asset.retried",
                          "asset.review-requested", "asset.reported", "asset.review-completed", "asset.hash-matched",
                          "usage.free-uploads-exhausted", "usage.uploads-paused", "upload-preset.daily-limit-reached",
                          "author.status-changed", "project.member-joined", "project.member-removed", "project.member-left",
@@ -362,6 +370,20 @@ class StreamingFeatureParams(TypedDict):
     enabled: bool
 
 
+class AutoTaggingFeatureOptions(CalmLensObject):
+    """Preview. Tag the asset and write a short description of it (``autoTags`` and ``altText``)
+    once it is decided."""
+    #: Whether to tag and describe the asset. Left out, the project's automatic tagging setting decides.
+    enabled: bool
+
+
+class AutoTaggingFeatureParams(TypedDict):
+    """Preview. Tag the asset and write a short description of it (``autoTags`` and ``altText``)
+    once it is decided."""
+    #: Whether to tag and describe the asset. Left out, the project's automatic tagging setting decides.
+    enabled: bool
+
+
 class ProcessingFeatures(CalmLensObject):
     """Optional analyses to run on an asset, keyed by feature. ``linkDetection`` runs unless
     its ``enabled`` is false; every other feature is off unless its ``enabled`` is true.
@@ -372,6 +394,7 @@ class ProcessingFeatures(CalmLensObject):
     link_detection: Optional[LinkDetectionFeatureOptions]
     ai_generated_detection: Optional[AiGeneratedDetectionFeatureOptions]
     streaming: Optional[StreamingFeatureOptions]
+    auto_tagging: Optional[AutoTaggingFeatureOptions]
 
 
 class ProcessingFeaturesParams(TypedDict, total=False):
@@ -384,6 +407,7 @@ class ProcessingFeaturesParams(TypedDict, total=False):
     link_detection: Optional[LinkDetectionFeatureParams]
     ai_generated_detection: Optional[AiGeneratedDetectionFeatureParams]
     streaming: Optional[StreamingFeatureParams]
+    auto_tagging: Optional[AutoTaggingFeatureParams]
 
 
 class ProcessingOptions(CalmLensObject):
@@ -1089,6 +1113,12 @@ class Asset(CalmLensObject):
     metadata: list[MetadataItem]
     #: The asset's tags; empty when it has none.
     tags: list[str]
+    #: Tags automatic tagging gave the asset, kept apart from your own ``tags``. Empty until it runs,
+    #: when it is off, and while the asset's content is withheld.
+    auto_tags: list[str]
+    #: A short description of the asset for people who can't see or hear it, written by automatic
+    #: tagging or set by you. ``None`` when there is none and while the content is withheld.
+    alt_text: Optional[str]
     visibility: Union[Visibility, str]
     parent_id: Optional[str]
     folder_id: Optional[str]
@@ -1125,6 +1155,25 @@ class AssetSearchResponse(CalmLensObject):
     query: str
     items: list[AssetSearchMatch]
     semantic_status: SemanticStatus
+
+
+class SimilarAsset(CalmLensObject):
+    """An asset like the given one."""
+    asset: Asset
+    #: How alike the two are in ``similar`` mode, higher meaning closer; ``None`` in ``duplicates`` mode.
+    score: Optional[float]
+    #: How many of the 256 bits of the two perceptual hashes differ in ``duplicates`` mode; ``None``
+    #: in ``similar`` mode.
+    distance: Optional[int]
+
+
+class SimilarAssets(CalmLensObject):
+    """The project's assets most like an asset, closest first (``assets.find_similar``)."""
+    mode: Union[SimilarAssetsMode, str]
+    #: At most ``page_size`` assets; the given asset itself is never listed.
+    items: list[SimilarAsset]
+    #: Why the list may be empty: ``indexing``, ``not-supported`` or ``unavailable``.
+    status: SimilarAssetsStatus
 
 
 class SignedAssetUrl(CalmLensObject):
@@ -2095,6 +2144,9 @@ class PublicProjectSettings(CalmLensObject):
     #: Preview. Prepare an adaptive stream (HLS) of every audio and video upload that keeps its
     #: content. Billed per started minute of media.
     streaming_enabled: bool
+    #: Preview. Give every upload that keeps its content automatic tags and alt text once it is
+    #: allowed. An upload's ``processingOptions.features.autoTagging`` overrides it.
+    auto_tagging_enabled: bool
     #: Index audio speech and video frames and transcripts for AI search. Billed per indexed media
     #: unit.
     ai_media_search_enabled: bool
@@ -2111,6 +2163,7 @@ class PublicProjectSettingsInput(TypedDict, total=False):
     block_unmoderated_assets: bool
     store_sensitive_metadata: bool
     streaming_enabled: bool
+    auto_tagging_enabled: bool
     ai_media_search_enabled: bool
     remote_url_rule: Optional[RemoteUrlRuleParams]
     human_review: HumanReviewSettingsInput
@@ -2132,6 +2185,7 @@ class PublicProjectSettingsPatch(TypedDict, total=False):
     block_unmoderated_assets: Optional[bool]
     store_sensitive_metadata: Optional[bool]
     streaming_enabled: Optional[bool]
+    auto_tagging_enabled: Optional[bool]
     ai_media_search_enabled: Optional[bool]
     remote_url_rule: Optional[RemoteUrlRulePatch]
     human_review: Optional[HumanReviewSettingsPatch]

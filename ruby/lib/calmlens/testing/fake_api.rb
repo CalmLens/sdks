@@ -1251,7 +1251,7 @@ module CalmLens
       def show_project_settings
         settings = { 'retainContent' => true, 'blockUnmoderatedAssets' => true,
                      'storeSensitiveMetadata' => false,
-                     'streamingEnabled' => false, 'aiMediaSearchEnabled' => false,
+                     'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false,
                      'remoteUrlRule' => nil }.merge(@project_settings)
         settings['humanReview'] = { 'allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
                                     'reviewMissingEvidence' => false }.merge(@project_settings['humanReview'] || {})
@@ -1414,6 +1414,8 @@ module CalmLens
                   'type' => type || kind(mime, url), 'metadata' => options['metadata'] || [], 'authorId' => options['authorId'],
                   # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
                   'context' => context, 'tags' => options['tags'] || [],
+                  # Like the API, automatic tags and alt text are empty until automatic tagging runs.
+                  'autoTags' => [], 'altText' => nil,
                   'visibility' => options.fetch('visibility', 'private'),
                   # Set as the asset's events are added (add_event).
                   'sequence' => 0,
@@ -2028,6 +2030,7 @@ module CalmLens
           nil
         in ['DELETE', 'content'] then remove_content(item)
         in ['GET', 'children'] then page(project_assets.select { |child| child['parentId'] == id }, query, id)
+        in ['GET', 'similar'] then find_similar(query)
         in ['POST', 'retry'] then retry_asset(item)
         in ['POST', 'decision'] then decide_request(item, json)
         in ['POST', 'review-requests'] then request_review(item, json)
@@ -2055,12 +2058,25 @@ module CalmLens
         item
       end
 
+      # `GET /assets/:assetId/similar`: the mock keeps no search index or perceptual hashes, so it finds
+      # no similar assets and says so with `status: "unavailable"`, as the API does where similarity
+      # search isn't available.
+      def find_similar(query)
+        mode = query.fetch('mode', 'similar')
+        invalid!('validation/invalid-value', 'mode', mode) unless %w[similar duplicates].include?(mode)
+        # The page size is coerced, as JavaScript's Number reads it.
+        check_range(MockJsNumber.read(sent_query('pageSize', nil)), 'pageSize', 20) if query.key?('pageSize')
+        { 'mode' => mode, 'items' => [], 'status' => 'unavailable' }
+      end
+
       # Like the API: an externalId stays unique in the project; null clears a field.
       def update(item, json)
         if json['externalId']
           holder = project_assets.find { |other| other['id'] != item['id'] && other['externalId'] == json['externalId'] }
           duplicate_external_id!(holder) if holder
         end
+        # Like the API, null automatic tags are an empty list.
+        json = json.merge('autoTags' => []) if json.key?('autoTags') && json['autoTags'].nil?
         touch(item.merge!(json.except('id', 'projectId', 'upload', 'classification', 'content', 'sequence')))
       end
 

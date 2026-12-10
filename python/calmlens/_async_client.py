@@ -137,13 +137,17 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.wait_for_decision`, awaitable."""
         return await _run(lambda: self._sync.wait_for_decision(asset_id=asset_id, timeout=timeout, options=options))
 
-    async def update(self, *, asset_id: str, name: str = _UNSET, tags: List[str] | None = _UNSET, metadata: List[MetadataItemParams] | None = _UNSET, external_id: str | None = _UNSET, external_url: str | None = _UNSET, visibility: Visibility | None = _UNSET, options: RequestOptions | None = None) -> Asset:
+    async def update(self, *, asset_id: str, name: str = _UNSET, tags: List[str] | None = _UNSET, metadata: List[MetadataItemParams] | None = _UNSET, external_id: str | None = _UNSET, external_url: str | None = _UNSET, visibility: Visibility | None = _UNSET, auto_tags: List[str] | None = _UNSET, alt_text: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.update`, awaitable."""
-        return await _run(lambda: self._sync.update(asset_id=asset_id, name=name, tags=tags, metadata=metadata, external_id=external_id, external_url=external_url, visibility=visibility, options=options))
+        return await _run(lambda: self._sync.update(asset_id=asset_id, name=name, tags=tags, metadata=metadata, external_id=external_id, external_url=external_url, visibility=visibility, auto_tags=auto_tags, alt_text=alt_text, options=options))
 
     async def list_children(self, *, asset_id: str, cursor: str = _UNSET, page_size: int = _UNSET, sort: str = _UNSET, options: RequestOptions | None = None) -> AssetPage:
         """Like :meth:`calmlens.client.Assets.list_children`, awaitable."""
         return await _run(lambda: self._sync.list_children(asset_id=asset_id, cursor=cursor, page_size=page_size, sort=sort, options=options))
+
+    async def find_similar(self, *, asset_id: str, mode: SimilarAssetsMode = _UNSET, site_id: str = _UNSET, page_size: int = _UNSET, options: RequestOptions | None = None) -> SimilarAssets:
+        """Like :meth:`calmlens.client.Assets.find_similar`, awaitable."""
+        return await _run(lambda: self._sync.find_similar(asset_id=asset_id, mode=mode, site_id=site_id, page_size=page_size, options=options))
 
     def iter_children(self, *, asset_id: str, page_size: int = _UNSET, sort: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Asset]:
         """Like :meth:`calmlens.client.Assets.iter_children`, for ``async for``."""

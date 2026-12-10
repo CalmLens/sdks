@@ -625,6 +625,7 @@ fn settings_read_convert_to_a_definition_holding_every_setting() {
         "blockUnmoderatedAssets": false,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
+        "autoTaggingEnabled": true,
         "aiMediaSearchEnabled": true,
         "remoteUrlRule": null,
         "humanReview": {

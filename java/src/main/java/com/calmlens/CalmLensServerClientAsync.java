@@ -414,6 +414,27 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<Asset> move(String assetId, AssetMoveParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().move(assetId, params, requestOptions)); }
 
     /**
+     * {@link CalmLensServerClient.AssetService#findSimilar(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<SimilarAssets> findSimilar(String assetId) { return run(() -> sync.assets().findSimilar(assetId)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#findSimilar(String, AssetFindSimilarParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<SimilarAssets> findSimilar(String assetId, @Nullable AssetFindSimilarParams params) { return run(() -> sync.assets().findSimilar(assetId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#findSimilar(String, AssetFindSimilarParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<SimilarAssets> findSimilar(String assetId, @Nullable AssetFindSimilarParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().findSimilar(assetId, params, requestOptions)); }
+
+    /**
      * {@link CalmLensServerClient.AssetService#listChildren(String)}, run on the async executor.
      *
      * @return the result, or the exception the call throws

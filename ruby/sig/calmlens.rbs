@@ -265,11 +265,12 @@ module CalmLens
     def search: (query: String, ?mode: asset_search_mode, ?page_size: Integer, ?request_options: request_options) -> AssetSearchResult
     def list: (?cursor: String, ?page_size: Integer, ?sort: sort, ?filter: String?, ?request_options: request_options) -> AssetPage
     def list_children: (String asset_id, ?cursor: String, ?page_size: Integer, ?sort: sort, ?request_options: request_options) -> AssetPage
+    def find_similar: (String asset_id, ?mode: "similar" | "duplicates", ?site_id: String, ?page_size: Integer, ?request_options: request_options) -> SimilarAssets
     def list_timeline: (String asset_id, ?cursor: String, ?page_size: Integer, ?request_options: request_options) -> AssetTimelinePage
     def retrieve: (String asset_id, ?wait_for: "decision", ?wait_timeout: Integer, ?request_options: request_options) -> Asset
     def retrieve_by_external_id: (String external_id, ?request_options: request_options) -> Asset
     def wait_for_decision: (String asset_id, ?timeout: number, ?request_options: request_options) -> Asset
-    def update: (String asset_id, ?name: String, ?external_id: String?, ?external_url: String?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?visibility: asset_visibility?, ?request_options: request_options) -> Asset
+    def update: (String asset_id, ?name: String, ?external_id: String?, ?external_url: String?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?visibility: asset_visibility?, ?auto_tags: Array[String]?, ?alt_text: String?, ?request_options: request_options) -> Asset
     def retry: (String asset_id, ?request_options: request_options) -> Asset
     def decide: (String asset_id, decision: "allowed" | "limited" | "age-restricted" | "blocked" | "purged", note: String, ?categories: Array[classification_category], ?confirm_purge: true, ?request_options: request_options) -> Asset
     def request_review: (String asset_id, ?note: String, ?reporter_id: String, ?request_options: request_options) -> AssetReviewRequest

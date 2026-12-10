@@ -13,7 +13,7 @@ NULLABLE_OPTION_KEYS: Dict[str, FrozenSet[str]] = {
     "assets.each": frozenset({"filter"}),
     "assets.list": frozenset({"filter"}),
     "assets.move": frozenset({"folderId"}),
-    "assets.update": frozenset({"externalId", "externalUrl", "metadata", "tags", "visibility"}),
+    "assets.update": frozenset({"altText", "autoTags", "externalId", "externalUrl", "metadata", "tags", "visibility"}),
     "authors.update": frozenset({"reason", "statusUntil"}),
     "commentThreads.update": frozenset({"premoderation", "title", "url"}),
     "domains.create": frozenset({"siteId"}),

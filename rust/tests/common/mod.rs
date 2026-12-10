@@ -156,6 +156,7 @@ async fn invoke_operation(
         "assets.move" => output(client.assets().move_asset(input(options)?).await),
         "assets.batch" => output(client.assets().batch(input(options)?).await),
         "assets.listChildren" => output(client.assets().list_children(input(options)?).await),
+        "assets.findSimilar" => output(client.assets().find_similar(input(options)?).await),
         "assets.listTimeline" => output(client.assets().list_timeline(input(options)?).await),
         "assets.uploadPart" => output(client.assets().upload_part(input(options)?).await),
         "cdn.signAssetUrl" => output(client.cdn().sign_asset_url(input(options)?)),

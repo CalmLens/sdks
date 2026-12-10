@@ -278,6 +278,10 @@ type ProjectSettings struct {
 	// StreamingEnabled (preview) prepares an adaptive stream of audio and video uploads that keep
 	// their content.
 	StreamingEnabled bool `json:"streamingEnabled"`
+	// AutoTaggingEnabled (preview) tags and describes every upload that keeps its content once
+	// it is allowed, limited or age-restricted, unless the upload's ProcessingFeatures.AutoTagging
+	// says otherwise.
+	AutoTaggingEnabled bool `json:"autoTaggingEnabled"`
 	// AIMediaSearchEnabled indexes audio speech and video frames and transcripts for AI search.
 	AIMediaSearchEnabled bool `json:"aiMediaSearchEnabled"`
 	// RemoteURLRule restricts the domains accepted by URL; nil accepts every public domain.
@@ -306,6 +310,8 @@ type ProjectSettingsInput struct {
 	StoreSensitiveMetadata *bool `json:"storeSensitiveMetadata"`
 	// StreamingEnabled defaults to false.
 	StreamingEnabled *bool `json:"streamingEnabled"`
+	// AutoTaggingEnabled defaults to false.
+	AutoTaggingEnabled *bool `json:"autoTaggingEnabled"`
 	// AIMediaSearchEnabled defaults to false. Turning it on needs
 	// UpdateProjectSettingsOptions.SearchIndexingBudgetUnits.
 	AIMediaSearchEnabled *bool `json:"aiMediaSearchEnabled"`
@@ -329,6 +335,9 @@ func (s ProjectSettingsInput) MarshalJSON() ([]byte, error) {
 	}
 	if s.StreamingEnabled != nil {
 		body["streamingEnabled"] = *s.StreamingEnabled
+	}
+	if s.AutoTaggingEnabled != nil {
+		body["autoTaggingEnabled"] = *s.AutoTaggingEnabled
 	}
 	if s.AIMediaSearchEnabled != nil {
 		body["aiMediaSearchEnabled"] = *s.AIMediaSearchEnabled
@@ -370,6 +379,7 @@ type ProjectSettingsPatch struct {
 	BlockUnmoderatedAssets Patch[bool]
 	StoreSensitiveMetadata Patch[bool]
 	StreamingEnabled       Patch[bool]
+	AutoTaggingEnabled     Patch[bool]
 	// AIMediaSearchEnabled needs PatchProjectSettingsOptions.SearchIndexingBudgetUnits to turn on.
 	AIMediaSearchEnabled Patch[bool]
 	// RemoteURLRule changes the fields it sets; Null accepts every public domain.
@@ -384,6 +394,7 @@ func (p ProjectSettingsPatch) MarshalJSON() ([]byte, error) {
 	p.BlockUnmoderatedAssets.put(body, "blockUnmoderatedAssets")
 	p.StoreSensitiveMetadata.put(body, "storeSensitiveMetadata")
 	p.StreamingEnabled.put(body, "streamingEnabled")
+	p.AutoTaggingEnabled.put(body, "autoTaggingEnabled")
 	p.AIMediaSearchEnabled.put(body, "aiMediaSearchEnabled")
 	p.RemoteURLRule.put(body, "remoteUrlRule")
 	p.HumanReview.put(body, "humanReview")

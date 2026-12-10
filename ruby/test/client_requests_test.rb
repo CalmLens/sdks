@@ -57,6 +57,26 @@ class ClientRequestsTest < Minitest::Test
     assert_equal [{ 'since' => '1700000000000', 'types' => 'asset.blocked' }, { 'cursor' => 'c2', 'types' => 'asset.blocked' }], queries
   end
 
+  def test_find_similar_sends_the_asset_path_and_query_and_reads_the_typed_result
+    match = JSON.parse(OK).merge('id' => 'a2', 'autoTags' => ['beach'], 'altText' => 'A beach')
+    result = { 'mode' => 'duplicates', 'status' => 'ready', 'items' => [{ 'asset' => match, 'score' => nil, 'distance' => 3 }] }
+    client, sent = scripted([200, JSON.generate(result)])
+    similar = client.assets.find_similar('a 1', mode: 'duplicates', site_id: 'site_1', page_size: 5)
+    assert_equal ['GET', '/v1/assets/a%201/similar', { 'mode' => 'duplicates', 'siteId' => 'site_1', 'pageSize' => '5' }],
+                 [sent[0].method, URI(sent[0].url).path, URI.decode_www_form(URI(sent[0].url).query.to_s).to_h]
+    assert_instance_of CalmLens::SimilarAssets, similar
+    assert_equal %w[duplicates ready], [similar.mode, similar.status]
+    item = similar.items.first
+    assert_instance_of CalmLens::SimilarAsset, item
+    assert_equal ['a2', nil, 3, ['beach'], 'A beach'], [item.asset.id, item.score, item.distance, item.asset.auto_tags, item.asset.alt_text]
+  end
+
+  def test_update_sends_auto_tags_and_clears_alt_text_with_nil
+    client, sent = scripted([200, OK])
+    client.assets.update('a1', auto_tags: ['beach'], alt_text: nil)
+    assert_equal({ 'autoTags' => ['beach'], 'altText' => nil }, JSON.parse(drain(sent[0])))
+  end
+
   def test_policy_settings_and_project_settings_are_merge_patches
     client, sent = scripted([200, JSON.generate('id' => 'pol_1')], [200, JSON.generate('settings' => {}, 'revision' => 2)])
     client.policies.update('pol_1', revision: 3, settings: { category_settings: { spam: { action: 'hide' } } })

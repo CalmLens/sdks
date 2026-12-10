@@ -13,6 +13,7 @@ use CalmLens\Model\Asset;
 use CalmLens\Model\AssetBatch;
 use CalmLens\Model\AssetReviewRequest;
 use CalmLens\Model\AssetSearchResults;
+use CalmLens\Model\SimilarAssets;
 use CalmLens\Model\TimelineSegment;
 use GuzzleHttp\Psr7\LimitStream;
 use GuzzleHttp\Psr7\Utils;
@@ -31,6 +32,7 @@ use Psr\Http\Message\StreamInterface;
  *             faceDetection?: array{enabled: bool|string, ageEstimation?: bool|string}|null,
  *             linkDetection?: array{enabled: bool|string}|null,
  *             streaming?: array{enabled: bool|string}|null,
+ *             autoTagging?: array{enabled: bool|string}|null,
  *         }|null,
  *     }|null,
  *     content?: UploadContent, part?: UploadPart, url?: string, sizeInBytes?: int, totalSizeInBytes?: int,
@@ -107,6 +109,23 @@ final class Assets extends Resource
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         return $this->collection(Collection::class, Asset::class, $this->session->request('GET', $this->session->project('assets'), query: $api, options: $request), fn (array $next) => $this->list($next, $requestOptions), $params);
+    }
+
+    /**
+     * Up to `pageSize` assets (1 to 20, 10 by default) like the given one, closest first: with
+     * `mode` `similar` (the default) by what the content shows or says, with `duplicates` images that
+     * are the same picture, resized, recompressed or lightly edited. `siteId` keeps assets that came
+     * from that site. `status` says whether the asset could be compared.
+     *
+     * @param array{assetId: string, mode?: 'similar'|'duplicates', siteId?: string, pageSize?: int} $params
+     * @param RequestOptions $requestOptions
+     * @return SimilarAssets
+     */
+    public function findSimilar(array $params, array $requestOptions = []): SimilarAssets
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->path($api, 'assets', 'assetId');
+        return $this->model(SimilarAssets::class, $this->session->request('GET', $path . '/similar', query: $api, options: $request));
     }
 
     /**
@@ -215,7 +234,7 @@ final class Assets extends Resource
      * @param array{
      *     assetId: string, name?: string, externalId?: ?string, externalUrl?: ?string,
      *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
-     *     visibility?: 'public'|'private'|null,
+     *     autoTags?: list<string>|null, altText?: ?string, visibility?: 'public'|'private'|null,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Asset

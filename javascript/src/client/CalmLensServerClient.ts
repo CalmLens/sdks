@@ -78,6 +78,7 @@ import type {
   EnsureUploadPresetsOptions,
   EnsureUploadPresetsResponse,
   EventsPage,
+  FindSimilarAssetsOptions,
   FolderIdOptions,
   FolderPage,
   GetAssetInfoOptions,
@@ -129,6 +130,7 @@ import type {
   SignedCommenterToken,
   SignedUploadToken,
   SignUploadTokenOptions,
+  SimilarAssets,
   Site,
   SiteIdOptions,
   SitePage,
@@ -717,6 +719,28 @@ export default class CalmLensServerClient {
               { query },
             ),
         ),
+
+      /**
+       * Finds the project's assets most like this one: by what they show or say (`similar`, from
+       * the search index), or near-identical images (`duplicates`, by perceptual hash). `status`
+       * says why a list is empty: `indexing`, `not-supported` or `unavailable`.
+       */
+      findSimilar: async (
+        options: FindSimilarAssetsOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<SimilarAssets>> => {
+        const { assetId, ...query } = checked(
+          "assets.findSimilar",
+          options ?? ({} as FindSimilarAssetsOptions),
+        );
+        return this.#send(
+          "assets.findSimilar",
+          requestOptions,
+          "GET",
+          `/assets/${requireId(assetId, "Asset ID")}/similar`,
+          { query },
+        );
+      },
 
       /**
        * Lists an audio or video asset's findings timeline, in time order. Await it for one page,

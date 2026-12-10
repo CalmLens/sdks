@@ -117,6 +117,27 @@ for (const binding of BINDINGS) {
       expect(infoRequests()).toEqual([]);
     });
 
+    it("describes an image with the asset's own alt text when given no alt", async () => {
+      infoFor = () => Response.json({ ...IMAGE, altText: "A tabby asleep in the sun" });
+      mounted = binding.mountAsset({ src: SRC, messages });
+
+      const image = await view().findByRole("img", { name: "A tabby asleep in the sun" });
+      expect(image.getAttribute("src")).toBe(`${SRC}/rendered`);
+    });
+
+    it("keeps an empty alt decorative over the asset's own alt text", async () => {
+      mounted = binding.mountAsset({
+        src: SRC,
+        info: { ...IMAGE, altText: "A tabby asleep in the sun" },
+        alt: "",
+        messages,
+      });
+      await settled();
+
+      expect(mounted.container.querySelector(`img[src="${SRC}/rendered"]`)).not.toBeNull();
+      expect(view().queryByRole("img", { name: "A tabby asleep in the sun" })).toBeNull();
+    });
+
     it("sends the viewer claims with the info and every resource", async () => {
       const claims = encodeURIComponent(JSON.stringify({ region: "GB", ageConfirmed: true }));
       mounted = binding.mountAsset({

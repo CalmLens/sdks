@@ -296,7 +296,7 @@ final class MockApi {
   /** Every client method that sends a request, by its JavaScript method path, for {@code failNextRequest}. */
   static final Set<String> OPERATIONS = Set.of(
       "assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.waitForDecision", "assets.update",
-      "assets.listChildren", "assets.iterateChildren", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
+      "assets.listChildren", "assets.iterateChildren", "assets.findSimilar", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
       "assets.classify", "assets.uploadPart", "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
       "assets.retrieveByExternalId", "assets.removeContent",
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages", "events.retrieveAsset",
@@ -419,6 +419,7 @@ final class MockApi {
       case "assets PATCH " -> Set.of("assets.update");
       case "assets DELETE " -> Set.of("assets.delete");
       case "assets GET children" -> Set.of("assets.listChildren", "assets.iterateChildren");
+      case "assets GET similar" -> Set.of("assets.findSimilar");
       case "assets DELETE content" -> Set.of("assets.removeContent");
       case "assets POST retry" -> Set.of("assets.retry");
       case "assets POST decision" -> Set.of("assets.decide");
@@ -1136,6 +1137,8 @@ final class MockApi {
     asset.addProperty("type", kind);
     asset.add("metadata", o.has("metadata") && !o.get("metadata").isJsonNull() ? o.get("metadata").deepCopy() : new JsonArray());
     asset.add("tags", o.has("tags") && !o.get("tags").isJsonNull() ? o.get("tags").deepCopy() : new JsonArray());
+    asset.add("autoTags", new JsonArray());
+    asset.add("altText", JsonNull.INSTANCE);
     processingOptions.put(id, processing.getAsJsonObject().deepCopy());
     asset.addProperty("visibility", Objects.requireNonNullElse(str(o, "visibility"), "private"));
     JsonObject content = new JsonObject();
@@ -2442,6 +2445,7 @@ final class MockApi {
     switch (method + " " + suffix) {
       case "GET ": return asset;
       case "GET children": return page(projectAssets().stream().filter(child -> id.equals(str(child, "parentId"))).collect(Collectors.toList()), q, Json.write(new JsonPrimitive(id)), null);
+      case "GET similar": return findSimilar(q);
       case "DELETE ":
         storage.assets.remove(id);
         storage.content.remove(id);
@@ -2488,6 +2492,21 @@ final class MockApi {
         return asset;
       default: throw unsupported(method, "/assets/" + id + "/" + suffix);
     }
+  }
+
+  /**
+   * Like the API offline: the mode and page size are checked as its schema does, and with no search
+   * index there is nothing to compare, so no assets are found.
+   */
+  private static JsonObject findSimilar(JsonObject q) throws Failure {
+    String mode = Objects.requireNonNullElse(str(q, "mode"), "similar");
+    if (!mode.equals("similar") && !mode.equals("duplicates")) throw Failure.validation("validation/invalid-value", "mode", q.get("mode"));
+    coercedWhole(q.get("pageSize"), "pageSize", 1, 20);
+    JsonObject result = new JsonObject();
+    result.addProperty("mode", mode);
+    result.add("items", new JsonArray());
+    result.addProperty("status", "unavailable");
+    return result;
   }
 
   // ------------------------------------------------------------------ Lists and search
@@ -4193,6 +4212,7 @@ final class MockApi {
     settings.addProperty("blockUnmoderatedAssets", true);
     settings.addProperty("storeSensitiveMetadata", false);
     settings.addProperty("streamingEnabled", false);
+    settings.addProperty("autoTaggingEnabled", false);
     settings.addProperty("aiMediaSearchEnabled", false);
     settings.add("remoteUrlRule", JsonNull.INSTANCE);
     projectSettingsValues.deepCopy().entrySet().forEach(entry -> settings.add(entry.getKey(), entry.getValue()));

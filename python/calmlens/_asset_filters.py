@@ -21,6 +21,8 @@ ASSET_FILTER_FIELDS: Dict[str, Tuple[str, bool, Tuple[str, ...]]] = {
     "externalUrl": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "authorId": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "tags": ("list", False, ("=in=", "=out=")),
+    "autoTags": ("list", False, ("=in=", "=out=")),
+    "altText": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "visibility": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "upload.status": ("text", False, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "upload.updatedAt": ("number", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),

@@ -10,6 +10,7 @@ public final class ProjectSettingsParams extends ApiParams {
   private final @Nullable Boolean blockUnmoderatedAssets;
   private final @Nullable Boolean storeSensitiveMetadata;
   private final @Nullable Boolean streamingEnabled;
+  private final @Nullable Boolean autoTaggingEnabled;
   private final @Nullable Boolean aiMediaSearchEnabled;
   private final @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
   private final @Nullable HumanReviewSettingsParams humanReview;
@@ -20,6 +21,7 @@ public final class ProjectSettingsParams extends ApiParams {
     this.blockUnmoderatedAssets = builder.blockUnmoderatedAssets;
     this.storeSensitiveMetadata = builder.storeSensitiveMetadata;
     this.streamingEnabled = builder.streamingEnabled;
+    this.autoTaggingEnabled = builder.autoTaggingEnabled;
     this.aiMediaSearchEnabled = builder.aiMediaSearchEnabled;
     this.remoteUrlRule = builder.remoteUrlRule;
     this.humanReview = builder.humanReview;
@@ -39,6 +41,9 @@ public final class ProjectSettingsParams extends ApiParams {
 
   /** @return whether adaptive streams are made; empty when unset */
   public java.util.Optional<Boolean> getStreamingEnabled() { return java.util.Optional.ofNullable(streamingEnabled); }
+
+  /** @return (preview) whether uploads get automatic tags and alt text; empty when unset */
+  public java.util.Optional<Boolean> getAutoTaggingEnabled() { return java.util.Optional.ofNullable(autoTaggingEnabled); }
 
   /** @return whether media are indexed for semantic search; empty when unset */
   public java.util.Optional<Boolean> getAiMediaSearchEnabled() { return java.util.Optional.ofNullable(aiMediaSearchEnabled); }
@@ -61,6 +66,7 @@ public final class ProjectSettingsParams extends ApiParams {
     private @Nullable Boolean blockUnmoderatedAssets;
     private @Nullable Boolean storeSensitiveMetadata;
     private @Nullable Boolean streamingEnabled;
+    private @Nullable Boolean autoTaggingEnabled;
     private @Nullable Boolean aiMediaSearchEnabled;
     private @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
     private @Nullable HumanReviewSettingsParams humanReview;
@@ -90,6 +96,12 @@ public final class ProjectSettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder setStreamingEnabled(@Nullable Boolean value) { this.streamingEnabled = value; return this; }
+
+    /**
+     * @param value (preview) whether uploads get automatic tags and alt text; null unsets it
+     * @return this builder
+     */
+    public Builder setAutoTaggingEnabled(@Nullable Boolean value) { this.autoTaggingEnabled = value; return this; }
 
     /**
      * @param value whether media are indexed for semantic search; null unsets it

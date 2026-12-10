@@ -66,6 +66,12 @@ export const MOCK_ASSET_FILTER_FIELDS: Readonly<
     operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
   },
   tags: { kind: "list", nullable: false, operators: ["=in=", "=out="] },
+  autoTags: { kind: "list", nullable: false, operators: ["=in=", "=out="] },
+  altText: {
+    kind: "text",
+    nullable: true,
+    operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
+  },
   visibility: {
     kind: "text",
     nullable: true,

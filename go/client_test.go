@@ -778,6 +778,35 @@ func TestRetrieveSendsTheDecisionWait(t *testing.T) {
 	}
 }
 
+func TestFindSimilarSendsItsQueryAndDecodesTheMatches(t *testing.T) {
+	c, h := setup(t)
+	h.result = JSON{"mode": "duplicates", "status": "ready", "items": []JSON{
+		{"asset": JSON{"id": "b", "autoTags": []string{"beach"}, "altText": "A beach"}, "score": nil, "distance": 3},
+	}}
+	got, err := c.Assets.FindSimilar(context.Background(), FindSimilarAssetsOptions{AssetID: "a/b", Mode: SimilarAssetsModeDuplicates, SiteID: "s", PageSize: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if call := h.last(); call.Method != "GET" || !strings.HasSuffix(call.URL.EscapedPath(), "/assets/a%2Fb/similar") || strings.Contains(call.URL.Path, "projects") {
+		t.Fatal(call.Method, call.URL)
+	}
+	if q := h.last().URL.Query(); q.Get("mode") != "duplicates" || q.Get("siteId") != "s" || q.Get("pageSize") != "5" || len(q) != 3 {
+		t.Fatal(q)
+	}
+	if got.Mode != SimilarAssetsModeDuplicates || got.Status != SimilarAssetsStatusReady || len(got.Items) != 1 {
+		t.Fatal(got)
+	}
+	item := got.Items[0]
+	if item.Asset.ID != "b" || item.Score != nil || item.Distance == nil || *item.Distance != 3 ||
+		!reflect.DeepEqual(item.Asset.AutoTags, []string{"beach"}) || item.Asset.AltText == nil || *item.Asset.AltText != "A beach" {
+		t.Fatal(item)
+	}
+	// Left unset, the options send no query: the API applies its defaults.
+	if _, err = c.Assets.FindSimilar(context.Background(), FindSimilarAssetsOptions{AssetID: "a"}); err != nil || len(h.last().URL.Query()) != 0 {
+		t.Fatal(err, h.last().URL)
+	}
+}
+
 func TestWaitForDecisionWaitsWhileQueuedOrProcessingEvenOnceDecided(t *testing.T) {
 	c, h := setup(t)
 	fakeClock(c, h)

@@ -27,6 +27,8 @@ var filterFields = map[string]filterField{
 	"externalUrl":                        {"text", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 	"authorId":                           {"text", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 	"tags":                               {"list", false, []string{"=in=", "=out="}},
+	"autoTags":                           {"list", false, []string{"=in=", "=out="}},
+	"altText":                            {"text", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 	"visibility":                         {"text", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 	"upload.status":                      {"text", false, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 	"upload.updatedAt":                   {"number", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},

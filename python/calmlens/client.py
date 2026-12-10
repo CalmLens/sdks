@@ -59,7 +59,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Ass
                     PublicProjectSettingsInput, UploadPreset, UploadPresetDefinition, UploadPresetPage,
                     ViewerClaims, Visibility, MetadataItemParams, ModerationContextParams, PolicySettingsParams, PolicySettingsPatch,
                     PublicProjectSettingsPatch, ClassificationCategory, ModerationCategory,
-                    ProcessingParams)
+                    ProcessingParams, SimilarAssets, SimilarAssetsMode)
 from .webhooks import parse_webhook_event, verify_webhook_signature
 
 __all__ = ["CalmLensServerClient", "CDNResponse", "Transport", "TransportRequest", "TransportResponse",
@@ -2213,11 +2213,13 @@ class Assets:
 
     def update(self, *, asset_id: str, name: str = _UNSET, tags: List[str] | None = _UNSET,
                metadata: List[MetadataItemParams] | None = _UNSET, external_id: str | None = _UNSET,
-               external_url: str | None = _UNSET, visibility: Visibility | None = _UNSET, options: RequestOptions | None = None) -> Asset:
+               external_url: str | None = _UNSET, visibility: Visibility | None = _UNSET,
+               auto_tags: List[str] | None = _UNSET, alt_text: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Change asset fields. Omitted fields are unchanged; ``None`` clears a nullable field
         (``name=None`` is left out, as the API takes no ``null`` name)."""
         merged = _merge("assets.update", asset_id=asset_id, name=name, tags=tags,
-                        metadata=metadata, external_id=external_id, external_url=external_url, visibility=visibility)
+                        metadata=metadata, external_id=external_id, external_url=external_url, visibility=visibility,
+                        auto_tags=auto_tags, alt_text=alt_text)
         return _load(Asset, self._c._request("PATCH", "/assets/" + _id(merged.get("assetId"), "assetId"),
                                             body={k: v for k, v in merged.items() if k != "assetId"}))
 
@@ -2229,6 +2231,17 @@ class Assets:
         query = {k: v for k, v in merged.items() if k != "assetId"}
         return _page(AssetPage, lambda cursor: self._c._request("GET", "/assets/" + _id(merged.get("assetId"), "assetId") + "/children", query=_at_cursor(query, cursor)),
                      query.get("cursor"))
+
+    def find_similar(self, *, asset_id: str, mode: SimilarAssetsMode = _UNSET, site_id: str = _UNSET,
+                     page_size: int = _UNSET, options: RequestOptions | None = None) -> SimilarAssets:
+        """The project's assets most like this one, closest first: by what they show, say or read
+        (``mode="similar"``, the default), or images that are the same picture (``"duplicates"``).
+        ``site_id`` keeps those from one site; ``page_size`` is 1 to 20 (default 10). ``status``
+        says why the list may be empty: ``indexing``, ``not-supported`` or ``unavailable``."""
+        merged = _merge("assets.findSimilar", asset_id=asset_id, mode=mode, site_id=site_id, page_size=page_size)
+        query = {k: v for k, v in merged.items() if k != "assetId"}
+        return _load(SimilarAssets, self._c._request(
+            "GET", "/assets/" + _id(merged.get("assetId"), "assetId") + "/similar", query=query))
 
     def iter_children(self, *, asset_id: str,
                       page_size: int = _UNSET, sort: str = _UNSET, options: RequestOptions | None = None) -> Iterator[Asset]:

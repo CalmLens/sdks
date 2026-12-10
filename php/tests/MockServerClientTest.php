@@ -274,6 +274,35 @@ final class MockServerClientTest extends TestCase
         self::assertSame([$cat->id, 'child'], array_map(fn (Asset $asset) => $asset->id, $client->assets->list()->items));
     }
 
+    public function testFindSimilarChecksItsOptionsAndFindsNothingOffline(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $cat = $client->text->classify(['name' => 'Black cat', 'text' => 'meow']);
+        self::assertSame([[], null], [$cat->autoTags, $cat->altText]);
+        $similar = $client->assets->findSimilar(['assetId' => $cat->id]);
+        self::assertSame(['similar', [], 'unavailable'], [$similar->mode, $similar->items, $similar->status]);
+        self::assertSame('duplicates', $client->assets->findSimilar(['assetId' => $cat->id, 'mode' => 'duplicates'])->mode);
+        $refusals = [[['mode' => 'nearest'], 'mode', ErrorCodes::VALIDATION_INVALID_VALUE], [['pageSize' => 0], 'pageSize', ErrorCodes::VALIDATION_TOO_SMALL],
+            [['pageSize' => 21], 'pageSize', ErrorCodes::VALIDATION_TOO_BIG]];
+        foreach ($refusals as [$options, $path, $issue]) {
+            $error = self::error(fn () => $client->assets->findSimilar(['assetId' => $cat->id] + $options));
+            self::assertSame([ErrorCodes::VALIDATION_INVALID_REQUEST, [['path' => $path, 'code' => $issue]]],
+                [$error->errorCode, array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $error->details['issues'])]);
+        }
+        self::assertSame(ErrorCodes::ASSET_NOT_FOUND, self::error(fn () => $client->assets->findSimilar(['assetId' => 'asset_unknown']))->errorCode);
+    }
+
+    public function testAutomaticTagsAndAltTextCanBeSetAndClearedApartFromTags(): void
+    {
+        $client = (new MockServerClient())->client();
+        $cat = $client->text->classify(['name' => 'Black cat', 'text' => 'meow']);
+        $tagged = $client->assets->update(['assetId' => $cat->id, 'autoTags' => ['cat'], 'altText' => 'A black cat']);
+        self::assertSame([['cat'], 'A black cat', []], [$tagged->autoTags, $tagged->altText, $tagged->tags]);
+        self::assertNull($client->assets->update(['assetId' => $cat->id, 'altText' => null])->altText);
+        self::assertSame(['cat'], $client->assets->retrieve(['assetId' => $cat->id])->autoTags);
+    }
+
     public function testTimelineChecksPageSizeThenRefusesASafetyHeldAsset(): void
     {
         $mock = new MockServerClient();

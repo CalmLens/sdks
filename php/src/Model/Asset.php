@@ -25,6 +25,8 @@ use CalmLens\CalmLensObject;
  * @property-read list<int> $parentPages
  * @property-read list<AssetMetadata> $metadata
  * @property-read list<string> $tags
+ * @property-read list<string> $autoTags tags automatic tagging gave the asset, kept apart from your own `tags`
+ * @property-read null|string $altText a short description of the asset for people who can't see or hear it
  * @property-read self::VISIBILITY_* $visibility
  * @property-read AssetUpload $upload
  * @property-read AssetClassification $classification

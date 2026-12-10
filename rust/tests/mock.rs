@@ -617,6 +617,110 @@ async fn patch_clear_is_distinct_from_omission() {
     );
 }
 
+#[tokio::test]
+async fn find_similar_sends_its_query_to_the_asset_path_and_decodes_the_matches() {
+    let mock = MockServerClient::new().unwrap();
+    let mut match_ = Asset::new(
+        "asset-2",
+        AssetClassificationStatus::Completed,
+        Some(AssetModerationDecision::Allowed),
+    );
+    match_.auto_tags = vec!["beach".into()];
+    match_.alt_text = Some("A beach".into());
+    mock.enqueue(
+        200,
+        json!({
+            "mode": "duplicates",
+            "status": "ready",
+            "items": [{ "asset": match_, "score": null, "distance": 3 }],
+        }),
+    );
+    let found = mock
+        .assets()
+        .find_similar(
+            FindSimilar::new("a/b")
+                .mode(SimilarAssetsMode::Duplicates)
+                .site_id("site-1")
+                .page_size(5),
+        )
+        .await
+        .unwrap();
+    let request = mock.last_request().unwrap();
+    assert_eq!(
+        (request.method.as_str(), request.path.as_str()),
+        ("GET", "/assets/a/b/similar")
+    );
+    assert!(
+        request.url.contains("/assets/a%2Fb/similar?"),
+        "{}",
+        request.url
+    );
+    assert_eq!(
+        request.query,
+        vec![
+            ("mode".to_owned(), "duplicates".to_owned()),
+            ("siteId".to_owned(), "site-1".to_owned()),
+            ("pageSize".to_owned(), "5".to_owned()),
+        ]
+    );
+    assert_eq!(found.mode, SimilarAssetsMode::Duplicates);
+    assert_eq!(found.status, SimilarAssetsStatus::Ready);
+    assert_eq!(found.items.len(), 1);
+    assert_eq!(found.items[0].asset.id, "asset-2");
+    assert_eq!(found.items[0].asset.auto_tags, vec!["beach".to_string()]);
+    assert_eq!(found.items[0].asset.alt_text.as_deref(), Some("A beach"));
+    assert_eq!(
+        (found.items[0].score, found.items[0].distance),
+        (None, Some(3))
+    );
+
+    // Left unset, the options send no query: the API applies its defaults.
+    mock.enqueue(
+        200,
+        json!({ "mode": "similar", "status": "indexing", "items": [] }),
+    );
+    mock.assets()
+        .find_similar(FindSimilar::new("asset-1"))
+        .await
+        .unwrap();
+    assert!(mock.last_request().unwrap().query.is_empty());
+}
+
+#[tokio::test]
+async fn auto_tags_and_alt_text_are_set_and_cleared_like_other_fields() {
+    let mock = MockServerClient::new().unwrap();
+    for _ in 0..2 {
+        mock.enqueue(
+            200,
+            Asset::new(
+                "asset",
+                AssetClassificationStatus::Completed,
+                Some(AssetModerationDecision::Allowed),
+            ),
+        );
+    }
+    mock.assets()
+        .update(
+            UpdateAsset::new("asset")
+                .auto_tags(vec!["beach".to_string()])
+                .alt_text("A beach"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        mock.last_request().unwrap().json(),
+        Some(json!({"autoTags": ["beach"], "altText": "A beach"}))
+    );
+    mock.assets()
+        .update(UpdateAsset::new("asset").clear_auto_tags().clear_alt_text())
+        .await
+        .unwrap();
+    assert_eq!(
+        mock.last_request().unwrap().json(),
+        Some(json!({"autoTags": null, "altText": null}))
+    );
+}
+
 #[test]
 fn json_content_options_decode_to_native_payloads() {
     let options: SubmitAsset =
