@@ -115,10 +115,10 @@ final class Sites extends Resource
     /**
      * One page of the assets that came from the site `siteId`: uploaded through its uploaders,
      * attached to its comments or named with the site on a server upload. Takes `assets->list`'s
-     * `cursor`, `pageSize`, `sort`, `filter` and `uploaderId`.
+     * `cursor`, `pageSize`, `sort`, `filter`, `trashed` and `uploaderId`.
      *
      * @param array{
-     *     siteId: string, cursor?: string, pageSize?: int, sort?: string, filter?: ?string,
+     *     siteId: string, cursor?: string, pageSize?: int, sort?: string, filter?: ?string, trashed?: bool,
      *     uploaderId?: string,
      * } $params
      * @param RequestOptions $requestOptions

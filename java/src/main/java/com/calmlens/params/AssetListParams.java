@@ -10,6 +10,7 @@ public final class AssetListParams extends ApiParams {
   private final @Nullable Integer pageSize;
   private final @Nullable String sort;
   private final @Nullable String filter;
+  private final @Nullable Boolean trashed;
   private final @Nullable String siteId;
   private final @Nullable String uploaderId;
 
@@ -19,6 +20,7 @@ public final class AssetListParams extends ApiParams {
     this.pageSize = builder.pageSize;
     this.sort = builder.sort;
     this.filter = builder.filter;
+    this.trashed = builder.trashed;
     this.siteId = builder.siteId;
     this.uploaderId = builder.uploaderId;
   }
@@ -38,6 +40,9 @@ public final class AssetListParams extends ApiParams {
   /** @return an RSQL filter such as {@code classification.status==completed}, or {@code folderId==fldr_...} ({@code folderId==null} for the project root); empty when unset */
   public java.util.Optional<String> getFilter() { return java.util.Optional.ofNullable(filter); }
 
+  /** @return true to list only the assets in the trash, false or unset for the others; empty when unset */
+  public java.util.Optional<Boolean> getTrashed() { return java.util.Optional.ofNullable(trashed); }
+
   /** @return only assets that came from this site; empty when unset */
   public java.util.Optional<String> getSiteId() { return java.util.Optional.ofNullable(siteId); }
 
@@ -50,6 +55,7 @@ public final class AssetListParams extends ApiParams {
     private @Nullable Integer pageSize;
     private @Nullable String sort;
     private @Nullable String filter;
+    private @Nullable Boolean trashed;
     private @Nullable String siteId;
     private @Nullable String uploaderId;
 
@@ -78,6 +84,15 @@ public final class AssetListParams extends ApiParams {
      * @return this builder
      */
     public Builder setFilter(@Nullable String value) { this.filter = value; return this; }
+
+    /**
+     * Lists the project's trash instead of its other assets. Assets replaced by a newer version
+     * ({@code overwrite}) are never listed; read them with {@code assets().listVersions}.
+     *
+     * @param value true to list only the assets in the trash; null unsets it
+     * @return this builder
+     */
+    public Builder setTrashed(@Nullable Boolean value) { this.trashed = value; return this; }
 
     /**
      * @param value only assets that came from this site; null unsets it

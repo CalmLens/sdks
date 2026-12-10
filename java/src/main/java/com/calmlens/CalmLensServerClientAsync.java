@@ -456,6 +456,41 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<AssetPage> listChildren(String assetId, @Nullable AssetListChildrenParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().listChildren(assetId, params, requestOptions)); }
 
     /**
+     * {@link CalmLensServerClient.AssetService#restore(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Asset> restore(String assetId) { return run(() -> sync.assets().restore(assetId)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#restore(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Asset> restore(String assetId, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().restore(assetId, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#listVersions(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AssetPage> listVersions(String assetId) { return run(() -> sync.assets().listVersions(assetId)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#listVersions(String, AssetListVersionsParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AssetPage> listVersions(String assetId, @Nullable AssetListVersionsParams params) { return run(() -> sync.assets().listVersions(assetId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#listVersions(String, AssetListVersionsParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AssetPage> listVersions(String assetId, @Nullable AssetListVersionsParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().listVersions(assetId, params, requestOptions)); }
+
+    /**
      * {@link CalmLensServerClient.AssetService#listTimeline(String, AssetListTimelineParams)}, run on the async executor.
      *
      * @return the result, or the exception the call throws

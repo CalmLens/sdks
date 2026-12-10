@@ -390,6 +390,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Assets.List(ctx, into[ListAssetsOptions](t, args)))
 	case "assets.listChildren":
 		return one(c.Assets.ListChildren(ctx, into[ListAssetChildrenOptions](t, args)))
+	case "assets.listVersions":
+		return one(c.Assets.ListVersions(ctx, into[ListAssetVersionsOptions](t, args)))
 	case "assets.findSimilar":
 		return one(c.Assets.FindSimilar(ctx, into[FindSimilarAssetsOptions](t, args)))
 	case "assets.listTimeline":
@@ -433,6 +435,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Assets.RemoveContent(ctx, into[AssetIDOptions](t, args)))
 	case "assets.delete":
 		return fixtureCall{}, c.Assets.Delete(ctx, into[AssetIDOptions](t, args))
+	case "assets.restore":
+		return one(c.Assets.Restore(ctx, into[AssetIDOptions](t, args)))
 	case "assets.batch":
 		return one(c.Assets.Batch(ctx, into[BatchAssetsOptions](t, args)))
 	case "assets.waitForDecision":
@@ -598,12 +602,15 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.EnsureLens(ctx, into[EnsureLensOptions](t, args)))
 	case "ensureLenses":
 		return one(c.EnsureLenses(ctx, into[EnsureLensesOptions](t, args)))
-	case "assets.iterate", "assets.iterateChildren":
+	case "assets.iterate", "assets.iterateChildren", "assets.iterateVersions":
 		var it *AssetIterator
-		if operation == "assets.iterate" {
+		switch operation {
+		case "assets.iterate":
 			it = c.Assets.ListAll(into[ListAssetsOptions](t, args))
-		} else {
+		case "assets.iterateChildren":
 			it = c.Assets.ListChildrenAll(into[ListAssetChildrenOptions](t, args))
+		default:
+			it = c.Assets.ListVersionsAll(into[ListAssetVersionsOptions](t, args))
 		}
 		return collect(ctx, &it.Iterator)
 	case "assets.iterateTimeline":

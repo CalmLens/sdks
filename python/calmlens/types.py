@@ -165,7 +165,8 @@ SemanticStatus = Union[Literal["disabled", "ready", "indexing", "unavailable"], 
 #: The event types this SDK version knows (request values, such as ``events.list`` ``types``).
 KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-restricted", "asset.allowed",
                          "asset.limited", "asset.age-restricted", "asset.blocked", "asset.purged", "asset.failed",
-                         "asset.progress-updated", "asset.media-ready", "asset.tagged", "asset.deleted", "asset.content-removed", "asset.retried",
+                         "asset.progress-updated", "asset.media-ready", "asset.tagged", "asset.trashed", "asset.restored", "asset.deleted", "asset.replaced",
+                         "asset.content-removed", "asset.retried",
                          "asset.review-requested", "asset.reported", "asset.review-completed", "asset.hash-matched",
                          "usage.free-uploads-exhausted", "usage.uploads-paused", "uploader.daily-limit-reached",
                          "author.status-changed", "author.signal-detected", "project.member-joined", "project.member-removed", "project.member-left",
@@ -190,7 +191,7 @@ EventFactKey = Union[Literal[
     "previous-organisation-name", "organisation-name", "method", "api-keys-revoked", "connectors-paused",
     "key-id", "key-name", "created-by-name", "revoked-by-name", "deleted-by-name", "connector-id",
     "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until",
-    "strikes", "test",
+    "strikes", "replaced-by-asset-id", "test",
 ], str]
 #: A registered fact value: text, an integer count, a time in epoch milliseconds (such as
 #: ``resumes-at``), a boolean, a list of values (such as ``flagged-categories``) or ``None``.
@@ -1167,6 +1168,16 @@ class Asset(CalmLensObject):
     updated_at: Optional[int]
     external_id: Optional[str]
     external_url: Optional[str]
+    #: When the asset went into the project's trash (epoch milliseconds), or ``None`` when it isn't
+    #: in the trash.
+    trashed_at: Optional[int]
+    #: The external ID this asset is a version of, kept by earlier versions and by an
+    #: ``overwrite`` upload waiting to take it over; ``None`` when it was never uploaded as a version.
+    version_external_id: Optional[str]
+    #: The version this asset replaced, or ``None``.
+    previous_asset_id: Optional[str]
+    #: The newer version that replaced this asset, or ``None`` while it is current.
+    replaced_by_asset_id: Optional[str]
     #: Your label for who wrote the content, or ``None`` when none was given.
     author_id: Optional[str]
     #: The earlier posts CalmLens used, or ``None`` when none were given or the content is removed.
@@ -2081,15 +2092,19 @@ class SignedUploadToken(CalmLensObject):
     expires_at: int
 
 
-#: What ``assets.batch`` does to every asset: ``delete`` deletes it with its child assets and stored
-#: content; ``remove-content`` removes its stored content and keeps the record.
-AssetBatchOperation = Literal["delete", "remove-content"]
+#: What ``assets.batch`` does to every asset: ``delete`` moves it with its child assets into the
+#: trash (or deletes it for good, as ``assets.delete`` does); ``restore`` brings it back from the
+#: trash; ``remove-content`` removes its stored content and keeps the record; ``add-tags`` and
+#: ``remove-tags`` change its ``tags`` (with ``tags``); ``move`` puts it in ``folder_id``; and
+#: ``update-metadata`` sets or removes its ``metadata`` items (with ``metadata``).
+AssetBatchOperation = Literal["delete", "restore", "remove-content", "add-tags", "remove-tags", "move",
+                              "update-metadata"]
 
 
 class BatchAssetsResponse(CalmLensObject):
     """``assets.batch`` returns once the operation is queued: ``{"batchId", "status": "queued",
-    "assetCount"}``. The ``asset.deleted`` and ``asset.content-removed`` events it causes carry a
-    ``batch-id`` fact naming ``batchId``."""
+    "assetCount"}``. The ``asset.trashed``, ``asset.deleted``, ``asset.restored`` and
+    ``asset.content-removed`` events it causes carry a ``batch-id`` fact naming ``batchId``."""
     batch_id: str
     #: ``queued``; new statuses may be added.
     status: Union[Literal["queued"], str]
@@ -2136,6 +2151,9 @@ class Uploader(CalmLensObject):
     visibility: Union[Visibility, str]
     #: Whether browser uploads see the moderation decision for their own upload.
     reveal_decision: bool
+    #: Whether uploads through the uploader may set ``overwrite``, uploading a new version of the
+    #: asset that holds their ``external_id``.
+    allow_overwrite: bool
     created_at: int
     updated_at: Optional[int]
     created_by_user_id: Optional[str]
@@ -2184,6 +2202,8 @@ class UploaderDefinition(_UploaderDefinitionRequired, total=False):
     processing_options: Optional[ProcessingParams]
     #: Defaults to False.
     reveal_decision: bool
+    #: Whether uploads through the uploader may set ``overwrite``. Defaults to False.
+    allow_overwrite: bool
     #: Required when ``access`` is ``anyone``.
     daily_upload_limit: Optional[int]
 
@@ -2255,6 +2275,9 @@ class PublicProjectSettings(CalmLensObject):
     #: ``None`` accepts every public domain.
     remote_url_rule: Optional[RemoteUrlRule]
     human_review: HumanReviewSettings
+    #: Days a deleted asset stays in the trash before it is deleted for good (0 to 365, default
+    #: 30); 0 deletes assets at once.
+    trash_retention_days: int
 
 
 class PublicProjectSettingsInput(TypedDict, total=False):
@@ -2269,6 +2292,7 @@ class PublicProjectSettingsInput(TypedDict, total=False):
     ai_media_search_enabled: bool
     remote_url_rule: Optional[RemoteUrlRuleParams]
     human_review: HumanReviewSettingsInput
+    trash_retention_days: int
 
 
 class HumanReviewSettingsPatch(TypedDict, total=False):
@@ -2291,6 +2315,7 @@ class PublicProjectSettingsPatch(TypedDict, total=False):
     ai_media_search_enabled: Optional[bool]
     remote_url_rule: Optional[RemoteUrlRulePatch]
     human_review: Optional[HumanReviewSettingsPatch]
+    trash_retention_days: Optional[int]
 
 
 class ProjectSettingsResource(CalmLensObject):

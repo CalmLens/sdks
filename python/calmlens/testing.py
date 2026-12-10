@@ -366,10 +366,10 @@ _CONTEXT_USED_ITEMS = 10
 _CONTEXT_USED_CHARACTERS = 8_000
 _CONTEXT_MAX_ITEM_CHARACTERS = 2_000
 _INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision", "since", "waitTimeout"}
-_BOOL_QUERY = {"wait", "isFinal"}
+_BOOL_QUERY = {"wait", "isFinal", "trashed"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
-                       "context", "externalId", "externalUrl", "folderId", "uploaderId", "siteId")
+                       "context", "externalId", "overwrite", "externalUrl", "folderId", "uploaderId", "siteId")
 _MIB = 1024 * 1024
 
 
@@ -947,7 +947,8 @@ _OPERATIONS = frozenset({
     "assets.listChildren", "assets.iterateChildren", "assets.findSimilar", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
     "assets.classify", "assets.uploadPart",
     "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
-    "assets.removeContent", "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
+    "assets.removeContent", "assets.delete", "assets.restore", "assets.listVersions", "assets.iterateVersions",
+    "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
     "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
     "folders.delete", "folders.move", "authors.list", "authors.retrieve", "authors.update", "authors.listSignals",
     "authors.delete",
@@ -1389,6 +1390,70 @@ def _check_metadata(metadata: Any) -> None:
             raise _invalid_field("validation/invalid-type", f"metadata.{index}.id", item.get("id", _ABSENT))
         if "value" not in item:
             raise _invalid_field("validation/invalid-value", f"metadata.{index}.value")
+
+
+#: The operations ``assets.batch`` takes (ASSET_BATCH_OPERATIONS).
+_BATCH_OPERATIONS = ("delete", "restore", "remove-content", "add-tags", "remove-tags", "move", "update-metadata")
+#: The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA).
+_BATCH_ARGUMENTS = {"add-tags": "tags", "remove-tags": "tags", "move": "folderId", "update-metadata": "metadata"}
+_FOLDER_ID_PATTERN = re.compile(r"fldr_[0-9A-Za-z]{20}")
+
+
+def _check_batch_arguments(body: Mapping[str, Any]) -> None:
+    """Check a batch's ``tags``, ``folderId`` and ``metadata`` as the API's schema does, when sent."""
+    if "tags" in body:
+        tags = body["tags"]
+        if not isinstance(tags, list):
+            raise _invalid_field("validation/invalid-type", "tags", tags)
+        for index, tag in enumerate(tags):
+            if not isinstance(tag, str):
+                raise _invalid_field("validation/invalid-type", f"tags.{index}", tag)
+            if len(tag.strip()) >= 200:
+                raise _invalid_field("validation/invalid-value", f"tags.{index}", tag)
+        if not tags:
+            raise _invalid_field("validation/too-small", "tags", tags)
+        if len(tags) > 50:
+            raise _invalid_field("validation/too-big", "tags", tags)
+    folder_id = body.get("folderId")
+    if folder_id is not None:
+        if not isinstance(folder_id, str):
+            raise _invalid_field("validation/invalid-type", "folderId", folder_id)
+        if not _FOLDER_ID_PATTERN.fullmatch(folder_id):
+            raise _invalid_field("validation/invalid-format", "folderId", folder_id)
+    if "metadata" in body:
+        metadata = body["metadata"]
+        if metadata is None:
+            raise _invalid_field("validation/invalid-type", "metadata", metadata)
+        _check_metadata(metadata)
+        if not metadata:
+            raise _invalid_field("validation/too-small", "metadata", metadata)
+        if len(metadata) > 100:
+            raise _invalid_field("validation/too-big", "metadata", metadata)
+
+
+def _batch_edited_values(asset: Mapping[str, Any], operation: str, body: Mapping[str, Any]) -> dict[str, Any] | None:
+    """What a batch edit changes on an asset, as the API applies it (editedValues), or ``None``
+    when it changes nothing: tags added or removed keep the asset's others, and metadata items are
+    set by ID, a ``None`` value removing one."""
+    tags = list(asset.get("tags") or [])
+    if operation == "add-tags":
+        added = list(dict.fromkeys([*tags, *(tag.strip() for tag in body["tags"])]))
+        return None if len(added) == len(tags) else {"tags": added}
+    if operation == "remove-tags":
+        removing = {tag.strip() for tag in body["tags"]}
+        kept = [tag for tag in tags if tag not in removing]
+        return None if len(kept) == len(tags) else {"tags": kept}
+    if operation == "move":
+        return None if asset.get("folderId") == body["folderId"] else {"folderId": body["folderId"]}
+    if operation == "update-metadata":
+        items = {item["id"]: item for item in asset.get("metadata") or []}
+        for item in body["metadata"]:
+            if item["value"] is None:
+                items.pop(item["id"], None)
+            else:
+                items[item["id"]] = item
+        return {"metadata": list(items.values())}
+    return None
 
 
 #: The characters ``encodeURIComponent`` leaves as they are, besides letters and digits.
@@ -2207,6 +2272,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     "decision": decision, "previousDecision": status, "applied": False, "note": None,
                     "categories": [], "reviewId": waiting["id"], "appealId": None})
             self._review_completed(asset, waiting, decision, applied, [], None, by_reviewer=True)
+            self._settle_version(asset)
             return Asset(self._published(asset))
 
     def _published(self, asset: Mapping[str, Any]) -> dict[str, Any]:
@@ -2276,6 +2342,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                {"key": "note", "value": note}]))
         if by_api_key and waiting is not None:
             self._review_completed(record, waiting, decision, True, categories, note)
+        self._settle_version(record)
 
     def _review_completed(self, record: dict[str, Any], review: dict[str, Any], decision: str, applied: bool,
                           categories: list[str], note: str | None, by_reviewer: bool = False) -> None:
@@ -2335,6 +2402,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "decision": decision, "previousDecision": decision, "applied": False, "note": note,
                 "categories": recorded, "reviewId": waiting["id"], "appealId": None})
             self._review_completed(asset, waiting, decision, False, recorded, note)
+            self._settle_version(asset)
             return asset
         if status == "purged" and decision != "blocked":
             raise _Failure(error_codes.ASSET_CONTENT_PURGED)
@@ -2443,15 +2511,20 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return _Answer(201, review)
 
     def _lifecycle_event(self, type: str, asset: Mapping[str, Any], *, batch_id: str | None = None,
-                         actor: Mapping[str, Any] = _MOCK_API_KEY_ACTOR) -> None:
-        """An ``asset.deleted``, ``asset.content-removed`` or ``asset.retried`` event, like the API,
-        with the ``batch-id`` fact when a batch caused it."""
+                         actor: Mapping[str, Any] = _MOCK_API_KEY_ACTOR,
+                         replaced_by_asset_id: str | None = None) -> None:
+        """An ``asset.trashed``, ``asset.restored``, ``asset.deleted``, ``asset.replaced``,
+        ``asset.content-removed`` or ``asset.retried`` event, like the API, with the ``batch-id``
+        fact when a batch caused it and ``replaced-by-asset-id`` naming a newer version."""
         name: dict[str, Any] = {"key": "asset-name", "value": asset["name"]}
         if type != "asset.deleted":  # A deleted asset has no portal page to link to.
             name["url"] = f"https://calmlens.com/go/asset/{asset['id']}"
         facts: list[dict[str, Any]] = [name, {"key": "asset-type", "value": asset["type"]}]
         if batch_id is not None:
             facts.append({"key": "batch-id", "value": batch_id})
+        if replaced_by_asset_id is not None:
+            facts.append({"key": "replaced-by-asset-id", "value": replaced_by_asset_id,
+                          "url": f"https://calmlens.com/go/asset/{replaced_by_asset_id}"})
         self.enqueue_event(type, asset_id=asset["id"], actor=actor, facts=(facts))
 
     # Transport -------------------------------------------------------------------------
@@ -2580,7 +2653,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if not suffix:
             return ["assets.retrieve", "assets.waitForDecision", "events.retrieveAsset"] if method == "GET" \
                 else ["assets." + by_method.get(method, "")]
-        return {"content": ["assets.removeContent"], "children": ["assets.listChildren", "assets.iterateChildren"],
+        return {"content": ["assets.removeContent"], "restore": ["assets.restore"],
+                "versions": ["assets.listVersions", "assets.iterateVersions"],
+                "children": ["assets.listChildren", "assets.iterateChildren"],
                 "similar": ["assets.findSimilar"], "part": ["assets.uploadPart"], "move": ["assets.move"],
                 "retry": ["assets.retry"],
                 "decision": ["assets.decide"], "review-requests": ["assets.requestReview"]}.get(suffix, [])
@@ -2878,10 +2953,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if query.get("siteId"):
             self._site(query["siteId"])
         uploader_id = query.get("uploaderId")
+        # Like the API (listedAssetCondition): the trash is left out unless ``trashed=true`` lists
+        # only it, and previous versions, replaced by a newer upload with their external ID, never are.
+        trashed = query.get("trashed", False)
+        if not isinstance(trashed, bool):
+            raise _invalid_field("validation/invalid-type", "trashed", trashed)
         assets = [a for a in self._project_assets()
-                  if (not site_id or a.get("siteId") == site_id) and (not uploader_id or a.get("uploaderId") == uploader_id)]
-        page_query = {k: v for k, v in query.items() if k not in ("siteId", "uploaderId")}
-        return self._page(assets, page_query, [self.project_id, query.get("filter"), site_id, uploader_id])
+                  if bool(a.get("trashedAt")) == trashed and not a.get("replacedByAssetId")
+                  and (not site_id or a.get("siteId") == site_id) and (not uploader_id or a.get("uploaderId") == uploader_id)]
+        page_query = {k: v for k, v in query.items() if k not in ("siteId", "uploaderId", "trashed")}
+        return self._page(assets, page_query, [self.project_id, query.get("filter"), site_id, uploader_id, trashed])
 
     def _list_uploaders(self, query: dict[str, Any], site_id: str | None = None) -> dict[str, Any]:
         """``GET /projects/:projectId/uploaders`` (or a site's, ``site_id``): oldest first, kept to
@@ -3035,11 +3116,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._check_payload_size(_query_number(declared), len(content), multipart, final)
         if options.get("folderId"):
             self._folder(options["folderId"])
-        external_id = options.get("externalId")
-        holder = next((a for a in self._project_assets() if a.get("externalId") == external_id), None) \
-            if external_id else None
-        if holder is not None:
-            raise _duplicate_external_id(holder)
+        external_id, version_external_id = self._resolve_overwrite_external_id(options)
         # ``wait=false`` queues the upload; ``wait=true`` waits for its decision.
         queue = query.get("wait") is False
         processing_options = options.get("processingOptions")
@@ -3057,6 +3134,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "folderId": options.get("folderId"), "siteId": options.get("siteId"), "uploaderId": options.get("uploaderId"),
             "createdAt": now, "updatedAt": now, "name": options.get("name"),
             "externalId": external_id, "externalUrl": options.get("url", options.get("externalUrl")), "type": kind,
+            "trashedAt": None, "versionExternalId": version_external_id, "previousAssetId": None,
+            "replacedByAssetId": None,
             "metadata": options.get("metadata") or [], "authorId": options.get("authorId"),
             # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
             "context": context_items,
@@ -3105,6 +3184,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._decided(asset, decision)
         self._record_uploaded(asset)
         self._record_processing_events(asset, decision)
+        self._settle_version(asset)
         return asset
 
     def _apply_uploader(self, options: dict[str, Any], size: int | None) -> dict[str, Any]:
@@ -3130,6 +3210,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "folderId"})
         if options.get("visibility") and options["visibility"] != uploader["visibility"]:
             raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "visibility"})
+        # Like the API, replacing an asset by external ID is the uploader's to allow.
+        if options.get("overwrite") and not uploader["allowOverwrite"]:
+            raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "overwrite"})
         allowed = uploader["allowedContentTypes"]
         mime = options.get("contentType")
         if allowed and mime is not None and not _is_file_accepted(options.get("name"), mime, allowed):
@@ -3375,6 +3458,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return
         self._decided(asset, settled)
         self._record_processing_events(asset, settled)
+        self._settle_version(asset)
 
     def _record_uploaded(self, asset: Mapping[str, Any]) -> None:
         """``asset.uploaded``, as the API records it when an upload completes."""
@@ -3549,6 +3633,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 self._decided(asset, decision)
             self._record_uploaded(asset)
             self._record_processing_events(asset, decision)
+            self._settle_version(asset)
 
     def _dispatch_asset(self, method: str, identifier: str, suffix: str, query: dict[str, Any],
                         body: dict[str, Any], raw: bytes | None) -> Any:
@@ -3565,15 +3650,15 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if method == "DELETE":
             if suffix == "content":
                 return self._remove_content(asset, now)
-            self.image_storage.content.pop(identifier, None)
-            del assets[identifier]
-            self._pending_reviews.pop(identifier, None)
-            self._early_reviews.pop(identifier, None)
-            self._uploads.pop(identifier, None)
-            self._processing_options.pop(identifier, None)
-            self._lifecycle_event("asset.deleted", asset)
+            self._delete_or_trash(asset)
             return None
+        if method == "POST" and suffix == "restore":
+            if not asset.get("trashedAt"):
+                raise _Failure(error_codes.ASSET_NOT_TRASHED)
+            return self._restore_trashed(asset)
         if method == "GET":
+            if suffix == "versions":
+                return self._list_versions(asset, query)
             if suffix == "children":
                 return self._page([a for a in self._project_assets() if a.get("parentId") == identifier], query,
                                   identifier)
@@ -3631,12 +3716,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return {"mode": mode, "items": [], "status": "unavailable"}
 
     def _batch(self, body: dict[str, Any], now: int) -> dict[str, Any]:
-        """``POST /projects/:id/assets/batch``: the schema needs 1 to 500 asset IDs and a known operation, and
-        every asset must exist before anything changes. The mock then applies the operation at once, in
-        request order, instead of in the background: ``delete`` deletes each asset with its stored child
-        assets and records ``asset.deleted`` with the asset as it was; ``remove-content`` removes the
-        content like ``remove_content``. Each event carries the batch's ``batch-id`` fact. Mock assets
-        carry no safety holds, so none is skipped."""
+        """``POST /projects/:id/assets/batch``: the schema needs 1 to 500 asset IDs, a known operation
+        and the one argument it takes (``tags``, ``folderId`` or ``metadata``), and every asset must
+        exist before anything changes (a child asset named to ``delete`` or ``restore`` is
+        ``asset/child-not-deletable``, a ``move`` to an unknown folder ``folder/not-found``). The mock
+        then applies the operation at once, in request order, instead of in the background:
+        ``delete`` trashes or deletes each asset as ``assets.delete`` does; ``restore`` restores each
+        trashed asset; ``remove-content`` removes the content like ``remove_content``; ``add-tags``,
+        ``remove-tags``, ``move`` and ``update-metadata`` edit each asset and record no event. Each
+        event carries the batch's ``batch-id`` fact. Mock assets carry no safety holds, so none is
+        skipped."""
         asset_ids = body.get("assetIds", _ABSENT)
         if not isinstance(asset_ids, list):
             raise _invalid_field("validation/invalid-type", "assetIds", asset_ids)
@@ -3650,31 +3739,169 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if not _ASSET_ID_PATTERN.fullmatch(asset_id):
                 raise _invalid_field("validation/invalid-format", f"assetIds.{index}", asset_id)
         operation = body.get("operation", _ABSENT)
-        if operation not in ("delete", "remove-content"):
+        if operation not in _BATCH_OPERATIONS:
             raise _invalid_field("validation/invalid-value", "operation", operation)
-        assets = [self._asset(asset_id) for asset_id in dict.fromkeys(asset_ids)]
+        _check_batch_arguments(body)
+        # Like the API's schema, each operation takes the one argument it needs and no other.
+        needed = _BATCH_ARGUMENTS.get(operation)
+        if needed is not None and needed not in body:
+            raise _invalid_field("validation/invalid-value", needed)
+        for field in ("tags", "folderId", "metadata"):
+            if field != needed and field in body:
+                raise _invalid_field("validation/invalid-value", field, body[field])
+        if operation == "move" and isinstance(body["folderId"], str):
+            self._folder(body["folderId"])
+        assets = []
+        for asset_id in dict.fromkeys(asset_ids):
+            asset = self._asset(asset_id)
+            # A child is part of its parent's one decision: deleted and restored only with it.
+            if operation in ("delete", "restore") and asset.get("parentId"):
+                raise _Failure(error_codes.ASSET_CHILD_NOT_DELETABLE)
+            assets.append(asset)
         batch_id = self.create_id("batch")
         for asset in assets:
-            if operation == "remove-content":
+            if operation == "delete":
+                self._delete_or_trash(asset, batch_id)
+            elif operation == "restore":
+                if asset.get("trashedAt"):
+                    self._restore_trashed(asset, batch_id)
+            elif operation == "remove-content":
                 self._remove_content(asset, now, batch_id)
-                continue
-            deleting = {asset["id"]}
-            added = True
-            while added:
-                added = False
-                for other in self._project_assets():
-                    if other.get("parentId") in deleting and other["id"] not in deleting:
-                        deleting.add(other["id"])
-                        added = True
-            for asset_id in deleting:
+            else:
+                edited = _batch_edited_values(asset, operation, body)
+                if edited is not None:
+                    asset.update(edited, updatedAt=now)
+        return {"batchId": batch_id, "status": "queued", "assetCount": len(assets)}
+
+    def _delete_or_trash(self, asset: dict[str, Any], batch_id: str | None = None) -> None:
+        """Like the API (deleteOrTrashAsset): into the project's trash, with its child assets,
+        recording ``asset.trashed``; or for good, recording ``asset.deleted``, when the project keeps
+        no trash (``trashRetentionDays`` 0) or the asset is already in it."""
+        if asset.get("trashedAt") or self._project_settings_view()["settings"]["trashRetentionDays"] == 0:
+            for asset_id in [asset["id"], *self._descendant_ids(asset)]:
                 self.image_storage.content.pop(asset_id, None)
                 self.database_storage.assets.pop(asset_id, None)
                 self._pending_reviews.pop(asset_id, None)
                 self._early_reviews.pop(asset_id, None)
                 self._uploads.pop(asset_id, None)
                 self._processing_options.pop(asset_id, None)
+            self._unlink_deleted_version(asset)
             self._lifecycle_event("asset.deleted", asset, batch_id=batch_id)
-        return {"batchId": batch_id, "status": "queued", "assetCount": len(assets)}
+            return
+        self._set_trashed_at(asset, self.now())
+        self._lifecycle_event("asset.trashed", asset, batch_id=batch_id)
+
+    def _restore_trashed(self, asset: dict[str, Any], batch_id: str | None = None) -> dict[str, Any]:
+        """Bring a trashed asset back with its child assets, recording ``asset.restored``."""
+        self._set_trashed_at(asset, None)
+        self._lifecycle_event("asset.restored", asset, batch_id=batch_id)
+        return asset
+
+    def _set_trashed_at(self, asset: dict[str, Any], trashed_at: int | None) -> None:
+        """Set ``trashedAt`` on the asset and its child assets, as the API's trash does."""
+        now = self.now()
+        for asset_id in [*self._descendant_ids(asset), asset["id"]]:
+            stored = self.database_storage.assets.get(asset_id)
+            if stored is not None:
+                stored.update(trashedAt=trashed_at, updatedAt=now)
+
+    def _descendant_ids(self, asset: Mapping[str, Any]) -> list[str]:
+        """The IDs of the asset's descendants: its child assets, theirs, and so on."""
+        found = {asset["id"]}
+        added = True
+        while added:
+            added = False
+            for other in self._project_assets():
+                if other.get("parentId") in found and other["id"] not in found:
+                    found.add(other["id"])
+                    added = True
+        found.discard(asset["id"])
+        return list(found)
+
+    def _resolve_overwrite_external_id(self, options: Mapping[str, Any]) -> tuple[str | None, str | None]:
+        """The ``externalId`` and ``versionExternalId`` an upload is stored with, as the API resolves
+        them (resolveOverwriteExternalId): without ``overwrite``, an external ID another asset holds
+        is refused with ``asset/duplicate-external-id``; with it, that external ID is only claimed,
+        for :meth:`_settle_version` to take over once the upload is approved."""
+        external_id, overwrite = options.get("externalId"), options.get("overwrite")
+        if overwrite is not None and not isinstance(overwrite, bool):
+            raise _invalid_field("validation/invalid-type", "overwrite", overwrite)
+        if overwrite and not external_id:
+            raise _Failure(error_codes.VALIDATION_INVALID_REQUEST,
+                           "overwrite needs the externalId of the asset to replace", details={"field": "overwrite"})
+        if not external_id:
+            return None, None
+        holder = next((a for a in self._project_assets() if a.get("externalId") == external_id), None)
+        if holder is None:
+            return external_id, None
+        if not overwrite:
+            raise _duplicate_external_id(holder)
+        return None, external_id
+
+    def _settle_version(self, asset: dict[str, Any]) -> None:
+        """Like the API (settleAssetVersion), after every decision: an overwrite upload still
+        claiming its external ID takes it over once it is approved (allowed or limited, and not held
+        for a person to decide). The earlier holder gives it up, keeping ``versionExternalId`` and
+        recording ``replacedByAssetId`` and ``asset.replaced``; the new asset records
+        ``previousAssetId``. A refused upload keeps waiting, so a reviewer who later allows it moves
+        the external ID then."""
+        moderation = asset["classification"]["moderation"]
+        claiming = (asset.get("versionExternalId") and not asset.get("externalId") and not asset.get("previousAssetId")
+                    and not asset.get("replacedByAssetId") and not asset.get("parentId") and not asset.get("trashedAt"))
+        pending = moderation.get("pendingReview") or {}
+        approved = moderation["decision"] in ("allowed", "limited") and pending.get("reason") not in ("held", "uncertain")
+        if not claiming or not approved or asset["content"]["status"] == "removed":
+            return
+        external_id = asset["versionExternalId"]
+        now = self.now()
+        previous = next((other for other in self._project_assets()
+                         if other["id"] != asset["id"] and other.get("externalId") == external_id), None)
+        if previous is not None:
+            # The event names the external ID the earlier version held.
+            self._lifecycle_event("asset.replaced", previous, actor=_AUTOMATED_ACTOR,
+                                  replaced_by_asset_id=asset["id"])
+            previous.update(externalId=None, versionExternalId=external_id, replacedByAssetId=asset["id"],
+                            updatedAt=now)
+        asset.update(externalId=external_id, previousAssetId=previous["id"] if previous else None, updatedAt=now)
+
+    def _unlink_deleted_version(self, asset: Mapping[str, Any]) -> None:
+        """Keep a version chain whole when a version is deleted for good, as the API does
+        (unlinkDeletedVersion): its newer version now replaces its older one."""
+        now = self.now()
+        older = self.database_storage.assets.get(asset.get("previousAssetId") or "")
+        newer = self.database_storage.assets.get(asset.get("replacedByAssetId") or "")
+        if older is not None:
+            older.update(replacedByAssetId=asset.get("replacedByAssetId"), updatedAt=now)
+        if newer is not None:
+            newer.update(previousAssetId=asset.get("previousAssetId"), updatedAt=now)
+
+    def _list_versions(self, asset: dict[str, Any], query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /assets/:assetId/versions``, as the API lists them (listAssetVersions): newest
+        first, from the version holding the external ID back through each one it replaced.
+        ``cursor`` is the ID of the next, older version, as ``nextCursor`` gave it."""
+        page_size = _bounded_int(query.get("pageSize", _DEFAULT_PAGE_SIZE), "pageSize", _MAX_PAGE_SIZE, coerce=True)
+
+        def in_project(asset_id: Any) -> dict[str, Any] | None:
+            found = self.database_storage.assets.get(asset_id) if asset_id else None
+            return found if found is not None and found["projectId"] == self.project_id else None
+
+        if query.get("cursor"):
+            following = in_project(query["cursor"])
+        else:
+            following, seen = asset, {asset["id"]}
+            newer = in_project(asset.get("replacedByAssetId"))
+            while newer is not None and newer["id"] not in seen:
+                seen.add(newer["id"])
+                following = newer
+                newer = in_project(newer.get("replacedByAssetId"))
+        items: list[dict[str, Any]] = []
+        listed: set[str] = set()
+        while following is not None and len(items) < page_size and following["id"] not in listed:
+            listed.add(following["id"])
+            items.append(following)
+            following = in_project(following.get("previousAssetId"))
+        next_cursor = following["id"] if following is not None and following["id"] not in listed else None
+        return {"items": items, "nextCursor": next_cursor, "hasMore": next_cursor is not None}
 
     def _remove_content(self, asset: dict[str, Any], now: int, batch_id: str | None = None) -> dict[str, Any]:
         # Like the API: the record and report stay; stored content, extracted text and the
@@ -4562,6 +4789,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "policyId": definition.get("policyId"), "visibility": definition.get("visibility", "private"),
                 "processingOptions": definition.get("processingOptions"),
                 "revealDecision": definition.get("revealDecision", False),
+                "allowOverwrite": definition.get("allowOverwrite", False),
                 "dailyUploadLimit": definition.get("dailyUploadLimit"),
             }
             if values["access"] == "anyone" and not values["dailyUploadLimit"]:
@@ -4593,7 +4821,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return {"projectId": self.project_id, "revision": self._settings_revision, "settings": {
             "retainContent": True, "blockUnmoderatedAssets": True, "storeSensitiveMetadata": False,
             "streamingEnabled": False, "autoTaggingEnabled": False, "aiMediaSearchEnabled": False, "remoteUrlRule": None,
-            **stored,
+            "trashRetentionDays": 30, **stored,
             "humanReview": {"allowedSamplePercent": 0, "restrictedSamplePercent": 0, "uncertaintyMarginPercent": 0,
                             "reviewMissingEvidence": False, **(stored.get("humanReview") or {})}}}
 
@@ -4936,7 +5164,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             else:
                 identifier = unquote(segment)
                 asset = find(lambda a: a["id"] == identifier)
-            if asset is None:
+            # Like the CDN, a trashed asset isn't delivered, as if it were deleted, until it is restored.
+            if asset is None or asset.get("trashedAt"):
                 return self._failure_response(_Failure(error_codes.ASSET_NOT_FOUND, "Asset not found", 404))
             # Like the CDN, a grant works only while its key may share the asset's folder. The mock's
             # default key has no grants and may share every asset, as a server integration's key can.

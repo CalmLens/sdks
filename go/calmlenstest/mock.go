@@ -612,6 +612,7 @@ func (m *MockServerClient) Decide(assetID, decision string) (*calmlens.Asset, er
 	} else {
 		m.settleReview(a)
 		m.recordDecided(a, mockReviewerActor, decision, status, false, nil, []any{}, review)
+		m.settleVersion(a)
 	}
 	m.recordReviewCompleted(a, mockReviewerActor, review, decision, applied, nil, []any{})
 	return m.toAsset(a)
@@ -697,6 +698,7 @@ func (m *MockServerClient) recordReview(a calmlens.JSON, decision string, note a
 	if review != nil && note != nil {
 		m.recordReviewCompleted(a, actor, review, decision, true, note, categories)
 	}
+	m.settleVersion(a)
 }
 
 // recordDecided adds a reviewer's decided entry to the asset's history: the review it settled,
@@ -883,6 +885,7 @@ func (m *MockServerClient) decideAsset(id string, body calmlens.JSON) (any, erro
 		}
 		m.recordDecided(a, mockAPIKeyActor(), decision, status, false, note, categories, review)
 		m.recordReviewCompleted(a, mockAPIKeyActor(), review, decision, false, note, categories)
+		m.settleVersion(a)
 		return a, nil
 	case decision != OutcomeBlocked && decision != OutcomePurged && contentPurged(a):
 		return nil, fail(calmlens.CodeAssetContentPurged)
@@ -1121,10 +1124,14 @@ func (m *MockServerClient) addEvent(eventType, severity string, a calmlens.JSON,
 	})
 }
 
-// recordLifecycleEvent adds an asset.deleted, asset.content-removed or asset.retried event caused
-// by actor, like the API, with the batch-id fact when batchID is set. A deleted asset has no
-// portal page to link its name to.
+// recordLifecycleEvent adds an asset.deleted, asset.trashed, asset.restored,
+// asset.content-removed or asset.retried event caused by actor, like the API, with the batch-id
+// fact when batchID is set. A deleted asset has no portal page to link its name to.
 func (m *MockServerClient) recordLifecycleEvent(eventType string, a calmlens.JSON, actor calmlens.Actor, batchID string) {
+	m.addEvent(eventType, string(calmlens.SeverityLow), a, actor, lifecycleFacts(eventType, a, batchID))
+}
+
+func lifecycleFacts(eventType string, a calmlens.JSON, batchID string) []any {
 	name := calmlens.JSON{"key": string(calmlens.FactAssetName), "value": a["name"]}
 	if eventType != string(calmlens.EventAssetDeleted) {
 		name["url"] = "https://calmlens.com/go/asset/" + text(a["id"])
@@ -1133,7 +1140,7 @@ func (m *MockServerClient) recordLifecycleEvent(eventType string, a calmlens.JSO
 	if batchID != "" {
 		facts = append(facts, calmlens.JSON{"key": string(calmlens.FactBatchID), "value": batchID})
 	}
-	m.addEvent(eventType, string(calmlens.SeverityLow), a, actor, facts)
+	return facts
 }
 
 // isAsset is whether a JSON object in a response is an asset: it has an ID and the asset's
@@ -1761,6 +1768,10 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"assets.removeContent"}
 	case suffix == "children":
 		return []string{"assets.listChildren", "assets.iterateChildren"}
+	case suffix == "versions":
+		return []string{"assets.listVersions", "assets.iterateVersions"}
+	case suffix == "restore":
+		return []string{"assets.restore"}
 	case suffix == "similar":
 		return []string{"assets.findSimilar"}
 	case suffix == "part":
@@ -1784,7 +1795,8 @@ func Operations() []string { return slices.Clone(mockOperations) }
 // mockOperations are the operation names operationsOf gives, for RequestFailure.Operation.
 var mockOperations = []string{
 	"assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.retrieveByExternalId", "assets.waitForDecision",
-	"assets.update", "assets.listChildren", "assets.iterateChildren", "assets.findSimilar", "assets.listTimeline",
+	"assets.update", "assets.listChildren", "assets.iterateChildren", "assets.listVersions",
+	"assets.iterateVersions", "assets.restore", "assets.findSimilar", "assets.listTimeline",
 	"assets.iterateTimeline", "assets.create", "assets.classify", "assets.uploadPart", "assets.move",
 	"assets.retry", "assets.decide", "assets.requestReview", "assets.removeContent", "assets.delete",
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
@@ -2575,12 +2587,9 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 			return nil, err
 		}
 	}
-	if external := text(options["externalId"]); external != "" {
-		for _, other := range m.DatabaseStorage.Assets {
-			if other["projectId"] == m.options.ProjectID && other["externalId"] == external {
-				return nil, duplicateExternalID(other)
-			}
-		}
+	externalID, versionExternalID, err := m.resolveOverwriteExternalID(options)
+	if err != nil {
+		return nil, err
 	}
 	orNull := func(key string) any {
 		if value, ok := options[key]; ok {
@@ -2624,7 +2633,8 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		"id": id, "projectId": m.options.ProjectID, "parentId": nil, "parentPages": []any{},
 		"folderId": orNull("folderId"), "siteId": orNull("siteId"), "uploaderId": orNull("uploaderId"),
 		"createdAt": now, "updatedAt": now, "name": options["name"],
-		"externalId": orNull("externalId"), "externalUrl": externalURL,
+		"externalId": externalID, "externalUrl": externalURL, "versionExternalId": versionExternalID,
+		"trashedAt": nil, "previousAssetId": nil, "replacedByAssetId": nil,
 		"type": kind, "metadata": orEmpty("metadata"), "authorId": orNull("authorId"), "context": used, "tags": orEmpty("tags"),
 		"autoTags": []any{}, "altText": nil, "visibility": visibility,
 	}
@@ -2682,6 +2692,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	m.DatabaseStorage.Assets[id] = a
 	m.recordUploaded(a)
 	m.recordProcessingEvents(a, decision)
+	m.settleVersion(a)
 	return a, nil
 }
 
@@ -3066,6 +3077,7 @@ func (m *MockServerClient) matchHashLists(a calmlens.JSON, image []byte) {
 func (m *MockServerClient) settle(a calmlens.JSON, decision *Decision) {
 	m.decide(a, decision)
 	m.recordProcessingEvents(a, decision)
+	m.settleVersion(a)
 }
 
 // moderateStored asks Options.Moderate how to decide a queued, processing asset and settles it.
@@ -3408,12 +3420,80 @@ func newID(prefix string) string {
 	return prefix + "_" + string(body)
 }
 
-// batchAssets checks the batch like the API (1 to 500 asset IDs, a known operation, and every asset
-// in the project, refusing the whole batch otherwise), then applies it at once, in request order,
-// instead of in the background: delete deletes each asset with its stored child assets and
-// records asset.deleted with the asset as it was; remove-content removes the content like
-// DELETE /assets/:id/content. Each event carries the batch's batch-id fact, and the response its
-// batch_ ID. Mock assets carry no safety holds, so none is skipped.
+// batchArguments is the argument each batch operation needs, like the API's schema
+// (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA); the others need none.
+var batchArguments = map[calmlens.AssetBatchOperation]string{
+	calmlens.AssetBatchOperationAddTags:        "tags",
+	calmlens.AssetBatchOperationRemoveTags:     "tags",
+	calmlens.AssetBatchOperationMove:           "folderId",
+	calmlens.AssetBatchOperationUpdateMetadata: "metadata",
+}
+
+// folderIDPattern is the folder ID form the API's schema accepts.
+var folderIDPattern = regexp.MustCompile(`^fldr_[0-9A-Za-z]{20}$`)
+
+// maxBatchTag is the most characters a batch's tag may have once trimmed, plus one.
+const maxBatchTag = 200
+
+// checkBatchArguments checks a batch's tags, folderId and metadata as the API's schema does,
+// when they are sent.
+func checkBatchArguments(body calmlens.JSON) error {
+	if raw, sent := body["tags"]; sent {
+		tags, isList := raw.([]any)
+		if !isList {
+			return validation("validation/invalid-type", "tags", raw)
+		}
+		for index, tag := range tags {
+			value, isText := tag.(string)
+			if !isText {
+				return validation("validation/invalid-type", fmt.Sprintf("tags.%d", index), tag)
+			}
+			if len(utf16.Encode([]rune(strings.TrimSpace(value)))) >= maxBatchTag {
+				return validation("validation/invalid-value", fmt.Sprintf("tags.%d", index), value)
+			}
+		}
+		if len(tags) == 0 {
+			return validation("validation/too-small", "tags", raw)
+		}
+		if len(tags) > 50 {
+			return validation("validation/too-big", "tags", raw)
+		}
+	}
+	if raw, sent := body["folderId"]; sent && raw != nil {
+		value, isText := raw.(string)
+		if !isText {
+			return validation("validation/invalid-type", "folderId", raw)
+		}
+		if !folderIDPattern.MatchString(value) {
+			return validation("validation/invalid-format", "folderId", raw)
+		}
+	}
+	if raw, sent := body["metadata"]; sent {
+		if raw == nil {
+			return validation("validation/invalid-type", "metadata", raw)
+		}
+		if err := checkMetadata(raw); err != nil {
+			return err
+		}
+		items := raw.([]any)
+		if len(items) == 0 {
+			return validation("validation/too-small", "metadata", raw)
+		}
+		if len(items) > 100 {
+			return validation("validation/too-big", "metadata", raw)
+		}
+	}
+	return nil
+}
+
+// batchAssets checks the batch like the API (1 to 500 asset IDs, a known operation with the one
+// argument it needs, a move's folder in the project, and every asset in the project, a child
+// asset named to delete or restore refused with asset/child-not-deletable; each refuses the whole
+// batch), then applies it at once, in request order, instead of in the background: delete trashes
+// or deletes each asset as DELETE /assets/:id does; restore restores each trashed asset;
+// remove-content removes the content like DELETE /assets/:id/content; add-tags, remove-tags, move
+// and update-metadata edit each asset and record no event. Each event carries the batch's batch-id
+// fact, and the response its batch_ ID. Mock assets carry no safety holds, so none is skipped.
 func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, error) {
 	ids, ok := body["assetIds"].([]any)
 	if !ok {
@@ -3435,8 +3515,30 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 		}
 	}
 	operation := calmlens.AssetBatchOperation(text(body["operation"]))
-	if operation != calmlens.AssetBatchOperationDelete && operation != calmlens.AssetBatchOperationRemoveContent {
+	switch operation {
+	case calmlens.AssetBatchOperationDelete, calmlens.AssetBatchOperationRestore, calmlens.AssetBatchOperationRemoveContent,
+		calmlens.AssetBatchOperationAddTags, calmlens.AssetBatchOperationRemoveTags, calmlens.AssetBatchOperationMove,
+		calmlens.AssetBatchOperationUpdateMetadata:
+	default:
 		return nil, validation("validation/invalid-value", "operation", field(body, "operation"))
+	}
+	if err := checkBatchArguments(body); err != nil {
+		return nil, err
+	}
+	// Like the API's schema, each operation takes the one argument it needs and no other.
+	needed := batchArguments[operation]
+	if _, sent := body[needed]; needed != "" && !sent {
+		return nil, validation("validation/invalid-value", needed, absent)
+	}
+	for _, name := range []string{"tags", "folderId", "metadata"} {
+		if value, sent := body[name]; sent && name != needed {
+			return nil, validation("validation/invalid-value", name, value)
+		}
+	}
+	if folder, isText := body["folderId"].(string); isText && operation == calmlens.AssetBatchOperationMove {
+		if _, err := m.folder(folder); err != nil {
+			return nil, err
+		}
 	}
 	var assets []calmlens.JSON
 	seen := map[string]bool{}
@@ -3449,23 +3551,224 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 		if err != nil {
 			return nil, err
 		}
+		// A child is part of its parent's one decision: deleted and restored only with it.
+		if (operation == calmlens.AssetBatchOperationDelete || operation == calmlens.AssetBatchOperationRestore) && a["parentId"] != nil {
+			return nil, fail(calmlens.CodeAssetChildNotDeletable)
+		}
 		assets = append(assets, a)
 	}
 	batchID := m.options.CreateID("batch")
 	for _, a := range assets {
-		if operation == calmlens.AssetBatchOperationDelete {
-			m.recordLifecycleEvent(string(calmlens.EventAssetDeleted), a, mockAPIKeyActor(), batchID)
-			m.deleteAssetTree(text(a["id"]))
-		} else {
+		switch operation {
+		case calmlens.AssetBatchOperationDelete:
+			m.deleteOrTrash(a, now, batchID)
+		case calmlens.AssetBatchOperationRestore:
+			if a["trashedAt"] != nil {
+				m.restoreTrashed(a, now, batchID)
+			}
+		case calmlens.AssetBatchOperationRemoveContent:
 			m.requestContentRemoval(a, now, batchID)
+		default:
+			if batchEdit(a, operation, body) {
+				a["updatedAt"] = now
+			}
 		}
 	}
 	return calmlens.JSON{"batchId": batchID, "status": string(calmlens.BatchStatusQueued), "assetCount": len(assets)}, nil
 }
 
-// listAssets lists the project's assets like the API, siteId and uploaderId keeping those uploaded
-// on that site or through that uploader.
+// batchEdit applies a batch edit to an asset as the API does (editedValues) and reports whether it
+// changed anything: tags added (after the asset's own, each once) or removed keep the asset's
+// others, and metadata items are set by ID, a null value removing one.
+func batchEdit(a calmlens.JSON, operation calmlens.AssetBatchOperation, body calmlens.JSON) bool {
+	tags, _ := a["tags"].([]any)
+	switch operation {
+	case calmlens.AssetBatchOperationAddTags:
+		added := slices.Clone(tags)
+		for _, tag := range body["tags"].([]any) {
+			if trimmed := strings.TrimSpace(text(tag)); !slices.Contains(added, any(trimmed)) {
+				added = append(added, trimmed)
+			}
+		}
+		if len(added) == len(tags) {
+			return false
+		}
+		a["tags"] = added
+	case calmlens.AssetBatchOperationRemoveTags:
+		removing := map[string]bool{}
+		for _, tag := range body["tags"].([]any) {
+			removing[strings.TrimSpace(text(tag))] = true
+		}
+		kept := []any{}
+		for _, tag := range tags {
+			if !removing[text(tag)] {
+				kept = append(kept, tag)
+			}
+		}
+		if len(kept) == len(tags) {
+			return false
+		}
+		a["tags"] = kept
+	case calmlens.AssetBatchOperationMove:
+		if a["folderId"] == body["folderId"] {
+			return false
+		}
+		a["folderId"] = body["folderId"]
+	case calmlens.AssetBatchOperationUpdateMetadata:
+		items, _ := a["metadata"].([]any)
+		updated := slices.Clone(items)
+		for _, entry := range body["metadata"].([]any) {
+			item := entry.(map[string]any)
+			at := slices.IndexFunc(updated, func(existing any) bool { return asJSON(existing)["id"] == item["id"] })
+			switch {
+			case item["value"] == nil && at >= 0:
+				updated = slices.Delete(updated, at, at+1)
+			case item["value"] == nil:
+			case at >= 0:
+				updated[at] = item
+			default:
+				updated = append(updated, item)
+			}
+		}
+		if sameJSON(updated, items) {
+			return false
+		}
+		a["metadata"] = updated
+	}
+	return true
+}
+
+// deleteOrTrash deletes an asset like the API (deleteOrTrashAsset): into the project's trash,
+// with its child assets, recording asset.trashed; or for good, with its child assets and stored
+// content, recording asset.deleted with the asset as it was, when the project keeps no trash
+// (trashRetentionDays 0) or the asset is already in it.
+func (m *MockServerClient) deleteOrTrash(a calmlens.JSON, now int64, batchID string) {
+	if a["trashedAt"] != nil || number(asJSON(m.projectSettings()["settings"])["trashRetentionDays"]) == 0 {
+		m.recordLifecycleEvent(string(calmlens.EventAssetDeleted), a, mockAPIKeyActor(), batchID)
+		m.deleteAssetTree(text(a["id"]))
+		m.unlinkDeletedVersion(a, now)
+		return
+	}
+	m.setTrashedAt(a, now, now)
+	m.recordLifecycleEvent(string(calmlens.EventAssetTrashed), a, mockAPIKeyActor(), batchID)
+}
+
+// restoreTrashed brings a trashed asset back with its child assets, recording asset.restored.
+func (m *MockServerClient) restoreTrashed(a calmlens.JSON, now int64, batchID string) {
+	m.setTrashedAt(a, nil, now)
+	m.recordLifecycleEvent(string(calmlens.EventAssetRestored), a, mockAPIKeyActor(), batchID)
+}
+
+// setTrashedAt sets trashedAt on the asset and its descendants, as the API's trash does.
+func (m *MockServerClient) setTrashedAt(a calmlens.JSON, trashedAt any, now int64) {
+	tree := map[any]bool{a["id"]: true}
+	for added := true; added; {
+		added = false
+		for otherID, other := range m.DatabaseStorage.Assets {
+			if parent := other["parentId"]; parent != nil && tree[parent] && !tree[otherID] {
+				tree[otherID] = true
+				added = true
+			}
+		}
+	}
+	for id := range tree {
+		if stored := m.DatabaseStorage.Assets[text(id)]; stored != nil {
+			stored["trashedAt"], stored["updatedAt"] = trashedAt, now
+		}
+	}
+	a["trashedAt"], a["updatedAt"] = trashedAt, now
+}
+
+// unlinkDeletedVersion keeps a version chain whole when a version is deleted for good, as the API
+// does: its newer version now replaces its older one.
+func (m *MockServerClient) unlinkDeletedVersion(a calmlens.JSON, now int64) {
+	if older := m.DatabaseStorage.Assets[text(a["previousAssetId"])]; older != nil {
+		older["replacedByAssetId"], older["updatedAt"] = a["replacedByAssetId"], now
+	}
+	if newer := m.DatabaseStorage.Assets[text(a["replacedByAssetId"])]; newer != nil {
+		newer["previousAssetId"], newer["updatedAt"] = a["previousAssetId"], now
+	}
+}
+
+// resolveOverwriteExternalID is the externalId and versionExternalId an upload is stored with, as
+// the API resolves them: without overwrite, an external ID another asset holds is refused with
+// asset/duplicate-external-id; with it, that external ID is only claimed, for settleVersion to
+// take over once the upload is approved.
+func (m *MockServerClient) resolveOverwriteExternalID(options calmlens.JSON) (externalID, versionExternalID any, err error) {
+	overwrite, sent := options["overwrite"]
+	if _, isBool := overwrite.(bool); sent && overwrite != nil && !isBool {
+		return nil, nil, validation("validation/invalid-value", "overwrite", overwrite)
+	}
+	external := text(options["externalId"])
+	if overwrite == true && external == "" {
+		return nil, nil, &apiError{
+			code: calmlens.CodeValidationInvalidRequest, status: http.StatusBadRequest,
+			message: "overwrite needs the externalId of the asset to replace", details: calmlens.JSON{"field": "overwrite"},
+		}
+	}
+	if external == "" {
+		return options["externalId"], nil, nil
+	}
+	for _, other := range m.DatabaseStorage.Assets {
+		if other["projectId"] == m.options.ProjectID && other["externalId"] == external {
+			if overwrite != true {
+				return nil, nil, duplicateExternalID(other)
+			}
+			return nil, external, nil
+		}
+	}
+	return external, nil, nil
+}
+
+// settleVersion runs after every decision, like the API (settleAssetVersion): an overwrite upload
+// still claiming its external ID takes it over once it is approved (allowed or limited, and not
+// held for a person to decide). The earlier holder gives it up, keeping versionExternalId and
+// recording replacedByAssetId and asset.replaced; the new asset records previousAssetId. A refused
+// upload keeps waiting, so a reviewer who later allows it moves the external ID then.
+func (m *MockServerClient) settleVersion(a calmlens.JSON) {
+	external := text(a["versionExternalId"])
+	claiming := external != "" && a["externalId"] == nil && a["previousAssetId"] == nil &&
+		a["replacedByAssetId"] == nil && a["parentId"] == nil && a["trashedAt"] == nil
+	moderation := section(section(a, "classification"), "moderation")
+	decision := text(moderation["decision"])
+	held := text(asJSON(moderation["pendingReview"])["reason"])
+	approved := (decision == OutcomeAllowed || decision == OutcomeLimited) && held != "held" && held != "uncertain"
+	if !claiming || !approved || text(section(a, "content")["status"]) == string(calmlens.ContentStatusRemoved) {
+		return
+	}
+	now := m.options.Now()
+	var previous calmlens.JSON
+	for otherID, other := range m.DatabaseStorage.Assets {
+		if otherID != text(a["id"]) && other["projectId"] == m.options.ProjectID && other["externalId"] == external {
+			previous = other
+		}
+	}
+	if previous != nil {
+		// Recorded first, so the event names the external ID the earlier version held.
+		facts := append(lifecycleFacts(string(calmlens.EventAssetReplaced), previous, ""), calmlens.JSON{
+			"key": string(calmlens.FactReplacedByAssetID), "value": a["id"], "url": "https://calmlens.com/go/asset/" + text(a["id"]),
+		})
+		m.addEvent(string(calmlens.EventAssetReplaced), string(calmlens.SeverityLow), previous, automatedActor, facts)
+		previous["externalId"], previous["versionExternalId"], previous["replacedByAssetId"], previous["updatedAt"] = nil, external, a["id"], now
+		a["previousAssetId"] = previous["id"]
+	}
+	a["externalId"], a["updatedAt"] = external, now
+}
+
+// listAssets lists the project's assets like the API (listedAssetCondition): the trash is left out
+// unless trashed=true lists only it, and previous versions, replaced by a newer upload with their
+// external ID, are never listed.
 func (m *MockServerClient) listAssets(q url.Values) (any, error) {
+	trashed := false
+	if q.Has("trashed") {
+		switch q.Get("trashed") {
+		case "true":
+			trashed = true
+		case "false":
+		default:
+			return nil, validation("validation/invalid-type", "trashed", q.Get("trashed"))
+		}
+	}
 	siteID, uploaderID := q.Get("siteId"), q.Get("uploaderId")
 	if siteID != "" {
 		if _, err := m.findSite(siteID); err != nil {
@@ -3473,8 +3776,9 @@ func (m *MockServerClient) listAssets(q url.Values) (any, error) {
 		}
 	}
 	return m.page(func(a calmlens.JSON) bool {
-		return (siteID == "" || a["siteId"] == siteID) && (uploaderID == "" || a["uploaderId"] == uploaderID)
-	}, q, fmt.Sprintf("assets:%s:%s:%s", q.Get("filter"), siteID, uploaderID))
+		return (a["trashedAt"] != nil) == trashed && a["replacedByAssetId"] == nil &&
+			(siteID == "" || a["siteId"] == siteID) && (uploaderID == "" || a["uploaderId"] == uploaderID)
+	}, q, fmt.Sprintf("assets:%s:%t:%s:%s", q.Get("filter"), trashed, siteID, uploaderID))
 }
 
 // listSiteResources answers the lists scoped to one site (/projects/:projectId/sites/:siteId/…):
@@ -3494,6 +3798,46 @@ func (m *MockServerClient) listSiteResources(siteID, list string, q url.Values) 
 		return m.listUploaders(scoped)
 	}
 	return nil, errUnknownRoute
+}
+
+// listVersions answers GET /assets/:id/versions like the API (listAssetVersions): newest first,
+// from the version holding the external ID back through each one it replaced. cursor is the ID of
+// the next, older version, as nextCursor gave it; an unknown one gives an empty page.
+func (m *MockServerClient) listVersions(a calmlens.JSON, q url.Values) (any, error) {
+	size, err := coercedIntRange(q, "pageSize", defaultPageSize, 1, 100)
+	if err != nil {
+		return nil, err
+	}
+	inProject := func(id any) calmlens.JSON {
+		found := m.DatabaseStorage.Assets[text(id)]
+		if id == nil || found == nil || found["projectId"] != m.options.ProjectID {
+			return nil
+		}
+		return found
+	}
+	var next calmlens.JSON
+	if cursor := q.Get("cursor"); cursor != "" {
+		next = inProject(cursor)
+	} else {
+		next = a
+		seen := map[any]bool{a["id"]: true}
+		for newer := inProject(a["replacedByAssetId"]); newer != nil && !seen[newer["id"]]; newer = inProject(newer["replacedByAssetId"]) {
+			seen[newer["id"]] = true
+			next = newer
+		}
+	}
+	items := []calmlens.JSON{}
+	seen := map[any]bool{}
+	for next != nil && len(items) < size && !seen[next["id"]] {
+		seen[next["id"]] = true
+		items = append(items, next)
+		next = inProject(next["previousAssetId"])
+	}
+	var nextCursor any
+	if next != nil && !seen[next["id"]] {
+		nextCursor = next["id"]
+	}
+	return calmlens.JSON{"items": items, "nextCursor": nextCursor, "hasMore": nextCursor != nil}, nil
 }
 
 // deleteAssetTree deletes an asset, its stored child assets and their content.
@@ -3536,14 +3880,15 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 	switch {
 	case method == "GET" && suffix == "":
 	case method == "DELETE" && suffix == "":
-		m.recordLifecycleEvent(string(calmlens.EventAssetDeleted), a, mockAPIKeyActor(), "")
-		delete(m.ImageStorage.Content, id)
-		delete(m.DatabaseStorage.Assets, id)
-		delete(m.uploads, id)
-		delete(m.pendingReviews, id)
-		delete(m.earlyReports, id)
-		delete(m.moderatedAt, id)
+		m.deleteOrTrash(a, now, "")
 		return calmlens.JSON{}, nil
+	case method == "POST" && suffix == "restore":
+		if a["trashedAt"] == nil {
+			return nil, fail(calmlens.CodeAssetNotTrashed)
+		}
+		m.restoreTrashed(a, now, "")
+	case method == "GET" && suffix == "versions":
+		return m.listVersions(a, q)
 	case method == "PATCH" && suffix == "":
 		// Like the API: an externalId stays unique in the project; null clears a field.
 		if external := text(body["externalId"]); external != "" {
@@ -3687,6 +4032,7 @@ func (m *MockServerClient) uploadPart(a calmlens.JSON, id string, q url.Values, 
 	m.decide(a, decision)
 	m.recordUploaded(a)
 	m.recordProcessingEvents(a, decision)
+	m.settleVersion(a)
 	return nil
 }
 
@@ -4281,7 +4627,8 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 	default:
 		asset = find(func(a calmlens.JSON) bool { return a["id"] == parts[2] })
 	}
-	if asset == nil {
+	// Like the CDN, a trashed asset isn't delivered, as if it were deleted, until it is restored.
+	if asset == nil || asset["trashedAt"] != nil {
 		return errorBody(http.StatusNotFound, calmlens.CodeAssetNotFound, "Asset not found")
 	}
 	// Like the CDN, a grant is honoured only while the key that signed it may share the asset. The

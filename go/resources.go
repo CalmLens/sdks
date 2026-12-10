@@ -286,8 +286,12 @@ func (s *AssetsService) RemoveContent(ctx context.Context, options AssetIDOption
 	return s.assetRequest(ctx, "DELETE", options.AssetID, "/content", nil)
 }
 
-// Delete removes the asset record together with its stored content. An asset extracted from
-// another (one with a ParentID) fails with CodeAssetChildNotDeletable: delete its parent instead.
+// Delete deletes the asset with its child assets. It goes into the project's trash for
+// trashRetentionDays (30 by default), where it is neither delivered nor listed but can be
+// restored with Restore, and is then deleted for good. Deleting an asset already in the trash,
+// or in a project whose trashRetentionDays is 0, deletes it for good at once. An asset extracted
+// from another (one with a ParentID) fails with CodeAssetChildNotDeletable: delete its parent
+// instead.
 func (s *AssetsService) Delete(ctx context.Context, options AssetIDOptions) error {
 	ctx, paramsErr := withCall(ctx, "assets.delete", options.Params)
 	if paramsErr != nil {
@@ -300,14 +304,26 @@ func (s *AssetsService) Delete(ctx context.Context, options AssetIDOptions) erro
 	return s.c.request(ctx, "DELETE", path, nil, nil, nil)
 }
 
-// Batch deletes up to 500 assets (AssetBatchOperationDelete) or removes their stored content
-// (AssetBatchOperationRemoveContent) in one request. Every asset must exist in the project and
-// the key needs assets:delete for its folder, and a deletion can't name an asset extracted from
-// another (CodeAssetChildNotDeletable), or nothing is queued. It returns once the
-// operation is queued, with the batch's BatchID; the work runs in the background and records
-// asset.deleted or asset.content-removed for each asset, with a FactBatchID fact naming BatchID.
-// Assets under a safety hold are skipped. It is retried only with Params.IdempotencyKey, which
-// makes repeating it safe.
+// Restore brings an asset back from the project's trash, with its child assets: it is
+// delivered and listed again. It fails with CodeAssetNotTrashed for an asset that isn't in the
+// trash.
+func (s *AssetsService) Restore(ctx context.Context, options AssetIDOptions) (*Asset, error) {
+	ctx, paramsErr := withCall(ctx, "assets.restore", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	return s.assetRequest(ctx, "POST", options.AssetID, "/restore", nil)
+}
+
+// Batch runs one operation on up to 500 assets in one request: delete (into the trash, or for
+// good), restore, remove content, add or remove Tags, move into FolderID or set Metadata. Every
+// asset must exist in the project and the key needs assets:delete (assets:update to tag, move
+// or edit metadata) for its folder, and a deletion or restore can't name an asset extracted from
+// another (CodeAssetChildNotDeletable), or nothing is queued. It returns once the operation is
+// queued, with the batch's BatchID; the work runs in the background and records asset.trashed,
+// asset.deleted, asset.restored or asset.content-removed for each asset it deletes, restores or
+// empties, with a FactBatchID fact naming BatchID. Assets under a safety hold are skipped. It is
+// retried only with Params.IdempotencyKey, which makes repeating it safe.
 func (s *AssetsService) Batch(ctx context.Context, options BatchAssetsOptions) (*BatchAssetsResponse, error) {
 	ctx, paramsErr := withCall(ctx, "assets.batch", options.Params)
 	if paramsErr != nil {
@@ -315,6 +331,13 @@ func (s *AssetsService) Batch(ctx context.Context, options BatchAssetsOptions) (
 	}
 	var result BatchAssetsResponse
 	body := JSON{"assetIds": options.AssetIDs, "operation": options.Operation}
+	if options.Tags != nil {
+		body["tags"] = options.Tags
+	}
+	options.FolderID.put(body, "folderId")
+	if options.Metadata != nil {
+		body["metadata"] = options.Metadata
+	}
 	if err := s.c.request(ctx, "POST", s.c.project("assets/batch"), nil, body, &result); err != nil {
 		return nil, err
 	}
@@ -354,6 +377,29 @@ func (s *AssetsService) ListChildren(ctx context.Context, options ListAssetChild
 		return nil, err
 	}
 	params, err := query(ListAssetsOptions{Cursor: options.Cursor, PageSize: options.PageSize, Sort: options.Sort})
+	if err != nil {
+		return nil, err
+	}
+	var result AssetPage
+	if err = s.c.request(ctx, "GET", path, params, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// ListVersions returns one page of the versions of an asset uploaded with the same external ID
+// and Overwrite, newest first: the current version, then each earlier one it replaced. AssetID
+// may name any version of the chain. Use ListVersionsAll to iterate over every page.
+func (s *AssetsService) ListVersions(ctx context.Context, options ListAssetVersionsOptions) (*AssetPage, error) {
+	ctx, paramsErr := withCall(ctx, "assets.listVersions", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	path, err := resourcePath("assets", options.AssetID, "/versions")
+	if err != nil {
+		return nil, err
+	}
+	params, err := query(ListAssetsOptions{Cursor: options.Cursor, PageSize: options.PageSize})
 	if err != nil {
 		return nil, err
 	}
@@ -556,7 +602,7 @@ func (s *TextService) Classify(ctx context.Context, options ClassifyTextOptions)
 		}
 	}
 	// Assets.Classify's upload, sent under this call's text.classify operation.
-	return s.c.Assets.submit(ctx, SubmitAssetOptions{Name: options.Name, Content: &Content{Type: "text/plain", PlainText: &options.Text}, Visibility: options.Visibility, ProcessingOptions: options.ProcessingOptions, Metadata: options.Metadata, Tags: options.Tags, AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID, ExternalURL: options.ExternalURL, FolderID: options.FolderID, SiteID: options.SiteID, UploaderID: options.UploaderID, Params: options.Params}, true)
+	return s.c.Assets.submit(ctx, SubmitAssetOptions{Name: options.Name, Content: &Content{Type: "text/plain", PlainText: &options.Text}, Visibility: options.Visibility, ProcessingOptions: options.ProcessingOptions, Metadata: options.Metadata, Tags: options.Tags, AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID, Overwrite: options.Overwrite, ExternalURL: options.ExternalURL, FolderID: options.FolderID, SiteID: options.SiteID, UploaderID: options.UploaderID, Params: options.Params}, true)
 }
 
 // AuthorsService manages the project's authors: its record of each authorId its uploads name,

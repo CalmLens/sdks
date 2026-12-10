@@ -1037,6 +1037,9 @@ describe("MockCalmLensServerClient", () => {
       "requested",
     );
 
+    // The first deletion moves the asset into the trash; deleting it there deletes it for good.
+    await client.assets.delete({ assetId: asset.id });
+    expect((await client.assets.retrieve({ assetId: asset.id })).trashedAt).toBe(1_700_000_000_000);
     await client.assets.delete({ assetId: asset.id });
     await expect(client.assets.retrieve({ assetId: asset.id })).rejects.toMatchObject({
       code: PUBLIC_ERROR_CODES.ASSET_NOT_FOUND.getId(),
@@ -1681,5 +1684,245 @@ describe("mockDecision qualifiers", () => {
         },
       }),
     );
+  });
+});
+
+describe("MockCalmLensServerClient trash, versions and batch edits", () => {
+  const counterClient = (
+    mockOptions: ConstructorParameters<typeof MockCalmLensServerClient>[0]["mockOptions"] = {},
+  ) => {
+    let next = 0;
+    return createClient({
+      createId: (prefix) => `${prefix}_${String(next++).padStart(20, "0")}`,
+      ...mockOptions,
+    });
+  };
+  const upload = (
+    client: MockCalmLensServerClient,
+    options: { name: string; externalId?: string; overwrite?: boolean },
+  ) =>
+    client.assets.classify({
+      ...options,
+      content: { base64: pngBase64, type: "image/png" },
+      processingOptions: { retainContent: true },
+    });
+  const listedIds = async (client: MockCalmLensServerClient, trashed?: boolean) =>
+    (await client.assets.list(trashed === undefined ? {} : { trashed })).items.map(
+      (asset) => asset.id,
+    );
+  const eventsOf = async (client: MockCalmLensServerClient, types: string[]) =>
+    (await client.events.list({ since: 0, pageSize: 100, types: types as never })).items;
+
+  it("moves a deleted asset into the trash, restores it, and deletes it for good from there", async () => {
+    const client = counterClient();
+    const kept = await upload(client, { name: "kept.png" });
+    const asset = await upload(client, { name: "binned.png" });
+
+    await client.assets.delete({ assetId: asset.id });
+    expect((await client.assets.retrieve({ assetId: asset.id })).trashedAt).toBe(1_700_000_000_000);
+    expect(await listedIds(client)).toEqual([kept.id]);
+    expect(await listedIds(client, true)).toEqual([asset.id]);
+    expect((await client.cdn.serve({ assetId: asset.id })).status).toBe(404);
+
+    const restored = await client.assets.restore({ assetId: asset.id });
+    expect(restored.trashedAt).toBeNull();
+    expect((await listedIds(client)).sort()).toEqual([kept.id, asset.id].sort());
+    expect(await listedIds(client, true)).toEqual([]);
+    expect((await client.cdn.serve({ assetId: asset.id })).status).toBe(200);
+    await expect(client.assets.restore({ assetId: asset.id })).rejects.toMatchObject({
+      code: PUBLIC_ERROR_CODES.ASSET_NOT_TRASHED.getId(),
+      status: 409,
+    });
+
+    await client.assets.delete({ assetId: asset.id });
+    await client.assets.delete({ assetId: asset.id });
+    await expect(client.assets.retrieve({ assetId: asset.id })).rejects.toMatchObject({
+      code: PUBLIC_ERROR_CODES.ASSET_NOT_FOUND.getId(),
+    });
+    const events = await eventsOf(client, ["asset.trashed", "asset.restored", "asset.deleted"]);
+    expect(events.map((event) => [event.type, event.resource?.id])).toEqual([
+      ["asset.trashed", asset.id],
+      ["asset.restored", asset.id],
+      ["asset.trashed", asset.id],
+      ["asset.deleted", asset.id],
+    ]);
+    expect(events[0]!.facts).toContainEqual({ key: "asset-type", value: "image" });
+  });
+
+  it("deletes at once in a project that keeps no trash", async () => {
+    const client = counterClient();
+    await client.projectSettings.patch({ settings: { trashRetentionDays: 0 } });
+    const asset = await upload(client, { name: "gone.png" });
+
+    await client.assets.delete({ assetId: asset.id });
+    await expect(client.assets.retrieve({ assetId: asset.id })).rejects.toMatchObject({
+      code: PUBLIC_ERROR_CODES.ASSET_NOT_FOUND.getId(),
+    });
+    expect(
+      (await eventsOf(client, ["asset.trashed", "asset.deleted"])).map((event) => event.type),
+    ).toEqual(["asset.deleted"]);
+  });
+
+  it("moves the external ID to an approved overwrite and lists versions newest first", async () => {
+    const client = counterClient();
+    const first = await upload(client, { name: "v1.png", externalId: "post-1" });
+    const second = await upload(client, { name: "v2.png", externalId: "post-1", overwrite: true });
+    const third = await upload(client, { name: "v3.png", externalId: "post-1", overwrite: true });
+
+    expect(third).toMatchObject({
+      externalId: "post-1",
+      versionExternalId: "post-1",
+      previousAssetId: second.id,
+      replacedByAssetId: null,
+    });
+    expect(await client.assets.retrieve({ assetId: first.id })).toMatchObject({
+      externalId: null,
+      versionExternalId: "post-1",
+      previousAssetId: null,
+      replacedByAssetId: second.id,
+    });
+    expect((await client.assets.retrieveByExternalId({ externalId: "post-1" })).id).toBe(third.id);
+    expect(await listedIds(client)).toEqual([third.id]);
+
+    const versions = await client.assets.listVersions({ assetId: first.id });
+    expect(versions.items.map((asset) => asset.id)).toEqual([third.id, second.id, first.id]);
+    const paged: string[] = [];
+    for await (const version of client.assets.listVersions({ assetId: second.id, pageSize: 1 })) {
+      paged.push(version.id);
+    }
+    expect(paged).toEqual([third.id, second.id, first.id]);
+
+    const replaced = await eventsOf(client, ["asset.replaced"]);
+    expect(replaced.map((event) => event.resource?.id)).toEqual([first.id, second.id]);
+    expect(replaced[0]!.facts).toContainEqual({
+      key: "replaced-by-asset-id",
+      value: second.id,
+      url: `https://calmlens.com/go/asset/${second.id}`,
+    });
+  });
+
+  it("leaves the external ID with the earlier asset until a blocked overwrite is allowed", async () => {
+    const client = counterClient({
+      moderate: ({ asset }) => (asset.name === "blocked.png" ? "blocked" : "allowed"),
+    });
+    const first = await upload(client, { name: "v1.png", externalId: "post-1" });
+    const blocked = await upload(client, {
+      name: "blocked.png",
+      externalId: "post-1",
+      overwrite: true,
+    });
+
+    expect(blocked).toMatchObject({
+      externalId: null,
+      versionExternalId: "post-1",
+      previousAssetId: null,
+    });
+    expect((await client.assets.retrieveByExternalId({ externalId: "post-1" })).id).toBe(first.id);
+    expect(
+      (await client.assets.listVersions({ assetId: first.id })).items.map((asset) => asset.id),
+    ).toEqual([first.id]);
+
+    const allowed = await client.decide(blocked.id, "allowed");
+    expect(allowed).toMatchObject({ externalId: "post-1", previousAssetId: first.id });
+    expect((await client.assets.retrieveByExternalId({ externalId: "post-1" })).id).toBe(
+      blocked.id,
+    );
+  });
+
+  it("refuses an overwrite without an external ID, and a held external ID without overwrite", async () => {
+    const client = counterClient();
+    const first = await upload(client, { name: "v1.png", externalId: "post-1" });
+    await expect(upload(client, { name: "v2.png", overwrite: true })).rejects.toMatchObject({
+      code: PUBLIC_ERROR_CODES.VALIDATION_INVALID_REQUEST.getId(),
+      details: { field: "overwrite" },
+    });
+    await expect(upload(client, { name: "v2.png", externalId: "post-1" })).rejects.toMatchObject({
+      code: PUBLIC_ERROR_CODES.ASSET_DUPLICATE_EXTERNAL_ID.getId(),
+      details: { assetId: first.id },
+    });
+  });
+
+  it("tags, moves, edits metadata, trashes and restores assets in batches", async () => {
+    const client = counterClient();
+    const folder = await client.folders.create({ name: "Archive" });
+    const one = await client.assets.classify({
+      name: "one.txt",
+      content: { plainText: "one" },
+      tags: ["keep", "old"],
+      metadata: [
+        { id: "author", value: "Ann" },
+        { id: "draft", value: true },
+      ],
+    });
+    const two = await client.assets.classify({ name: "two.txt", content: { plainText: "two" } });
+    const assetIds = [one.id, two.id];
+
+    await client.assets.batch({ assetIds, operation: "add-tags", tags: ["new"] });
+    await client.assets.batch({ assetIds, operation: "remove-tags", tags: ["old"] });
+    await client.assets.batch({ assetIds, operation: "move", folderId: folder.id });
+    await client.assets.batch({
+      assetIds: [one.id],
+      operation: "update-metadata",
+      metadata: [
+        { id: "draft", value: null },
+        { id: "author", value: "Bo" },
+      ],
+    });
+    expect(await client.assets.retrieve({ assetId: one.id })).toMatchObject({
+      tags: ["keep", "new"],
+      folderId: folder.id,
+      metadata: [{ id: "author", value: "Bo" }],
+    });
+    expect(await client.assets.retrieve({ assetId: two.id })).toMatchObject({
+      tags: ["new"],
+      folderId: folder.id,
+    });
+
+    const trashed = await client.assets.batch({ assetIds, operation: "delete" });
+    expect(await listedIds(client)).toEqual([]);
+    const restored = await client.assets.batch({ assetIds: [two.id], operation: "restore" });
+    expect(await listedIds(client)).toEqual([two.id]);
+    const events = await eventsOf(client, ["asset.trashed", "asset.restored"]);
+    expect(
+      events.map((event) => [
+        event.type,
+        event.resource?.id,
+        event.facts.find((fact) => fact.key === "batch-id")?.value,
+      ]),
+    ).toEqual([
+      ["asset.trashed", one.id, trashed.batchId],
+      ["asset.trashed", two.id, trashed.batchId],
+      ["asset.restored", two.id, restored.batchId],
+    ]);
+  });
+
+  it("refuses batch edits without their argument, with another's, or into an unknown folder", async () => {
+    const client = counterClient();
+    const asset = await upload(client, { name: "one.png" });
+    const assetIds = [asset.id];
+    const refusal = (options: unknown) =>
+      client.assets
+        .batch(options as never)
+        .catch((error: CalmLensError) => [
+          error.code,
+          (error.details as { issues?: { path: string }[] })?.issues?.[0]?.path,
+        ]);
+
+    expect(await refusal({ assetIds, operation: "add-tags" })).toEqual([
+      PUBLIC_ERROR_CODES.VALIDATION_INVALID_REQUEST.getId(),
+      "tags",
+    ]);
+    expect(await refusal({ assetIds, operation: "move", folderId: null, tags: ["x"] })).toEqual([
+      PUBLIC_ERROR_CODES.VALIDATION_INVALID_REQUEST.getId(),
+      "tags",
+    ]);
+    expect(await refusal({ assetIds, operation: "update-metadata", metadata: [] })).toEqual([
+      PUBLIC_ERROR_CODES.VALIDATION_INVALID_REQUEST.getId(),
+      "metadata",
+    ]);
+    expect(
+      await refusal({ assetIds, operation: "move", folderId: "fldr_00000000000000000099" }),
+    ).toEqual([PUBLIC_ERROR_CODES.FOLDER_NOT_FOUND.getId(), undefined]);
+    expect((await client.assets.retrieve({ assetId: asset.id })).folderId).toBeNull();
   });
 });

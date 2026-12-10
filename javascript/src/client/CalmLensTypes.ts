@@ -98,6 +98,7 @@ import type {
   GetSitesResponse,
   GetUploadersQuery,
   GetUploadersResponse,
+  ListAssetVersionsQuery,
   PatchAssetBody,
   PatchFolderBody,
   PatchHashListBody,
@@ -239,6 +240,8 @@ export interface SignedAssetUrl {
 export type AssetPage = CursorPage<Asset>;
 /** One page of an asset's extracted children. */
 export type AssetChildrenPage = CursorPage<Asset>;
+/** One page of an asset's versions, newest first. */
+export type AssetVersionsPage = CursorPage<Asset>;
 /** One stretch of an audio or video asset's findings: its source, times and scores. */
 export type { AssetTimelineSegment };
 /** One page of an audio or video asset's findings timeline, in time order. */
@@ -828,16 +831,36 @@ export interface RemoveAssetContentOptions {
   assetId: string;
 }
 
+export interface RestoreAssetOptions {
+  assetId: string;
+}
+
 /**
- * What `assets.batch` does to every asset: `delete` deletes it with its child assets and stored
- * content; `remove-content` removes its stored content and keeps the record.
+ * What `assets.batch` does to every asset: `delete` deletes it with its child assets, into the
+ * project's trash unless its `trashRetentionDays` is 0 or the asset is already there; `restore`
+ * brings it back from the trash; `remove-content` removes its stored content and keeps the record;
+ * `add-tags` and `remove-tags` add or remove `tags`; `move` moves it into `folderId`;
+ * `update-metadata` sets each item of `metadata`.
  */
 export type { AssetBatchOperation };
 
+/** A metadata item `update-metadata` sets on each asset; a `null` value removes the item. */
+export type BatchMetadataItem = NonNullable<SharedAsset["metadata"]>[number];
+
+/**
+ * `assets.batch` options: the assets, the operation and the one argument it needs, which the other
+ * operations refuse.
+ */
 export interface BatchAssetsOptions {
   /** IDs of 1 to 500 assets in the project. */
   assetIds: string[];
   operation: AssetBatchOperation;
+  /** `add-tags` and `remove-tags` only: the tags to add or remove, 1 to 50. */
+  tags?: string[];
+  /** `move` only: the folder to move the assets into, or `null` for the project's root. */
+  folderId?: string | null;
+  /** `update-metadata` only: the items to set, 1 to 100, by `id`. A `null` value removes one. */
+  metadata?: BatchMetadataItem[];
 }
 
 /** `assets.batch` resolves once the operation is queued: `{ batchId, status: "queued", assetCount }`. */
@@ -1064,6 +1087,11 @@ export type ListAssetChildrenOptions = Partial<GetAssetChildrenQuery> & {
   assetId: string;
 };
 
+/** `assets.listVersions` options: any version of the asset, and the page to read. */
+export type ListAssetVersionsOptions = Partial<ListAssetVersionsQuery> & {
+  assetId: string;
+};
+
 /**
  * `assets.findSimilar` options: the asset, `mode` (`similar` by content, or `duplicates` for
  * near-identical images), an optional `siteId` to search within, and `pageSize` (up to 20).
@@ -1139,6 +1167,13 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
    */
   context?: ModerationContext | null;
   externalId?: string;
+  /**
+   * Upload a new version of the asset that has this `externalId` instead of being refused with
+   * `asset/duplicate-external-id`. The upload is a new asset; once it is approved it takes over
+   * the external ID and the earlier asset becomes a previous version (`replacedByAssetId`). Needs
+   * `externalId`.
+   */
+  overwrite?: boolean;
   externalUrl?: string;
   folderId?: string | null;
   /**

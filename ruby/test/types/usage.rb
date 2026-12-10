@@ -81,6 +81,12 @@ expires = signed.expires_at
 info = client.cdn.get_asset_info(signed.url, viewer_claims: { region: 'DE' })
 available = info.availability == 'available' && info.content.rendered&.kind
 client.assets.delete(updated.id)
+restored = client.assets.restore(updated.id).trashed_at
+trash = client.assets.list(trashed: true).map(&:trashed_at)
+version = client.assets.classify(name: 'v2.txt', content: { data: 'v2', type: 'text/plain' }, external_id: 'post-1',
+                                 overwrite: true)
+versions = client.assets.list_versions(version.id, page_size: 10).auto_paging_each
+                 .map { |item| [item.version_external_id, item.previous_asset_id, item.replaced_by_asset_id] }
 
 folder = client.folders.create(name: 'Inbox', parent_id: nil)
 client.folders.update(folder.id, name: 'Archive')
@@ -217,6 +223,9 @@ cursor = feed.next_cursor
 feed.each_page.map(&:next_cursor)
 client.events.list(cursor: cursor, types: %w[asset.blocked asset.purged], asset_id: 'asset-1').map { |item| item.actor.type }
 batched = client.assets.batch(asset_ids: ['asset-1'], operation: 'delete').batch_id
+client.assets.batch(asset_ids: ['asset-1'], operation: 'add-tags', tags: %w[a b])
+client.assets.batch(asset_ids: ['asset-1'], operation: 'move', folder_id: nil)
+client.assets.batch(asset_ids: ['asset-1'], operation: 'update-metadata', metadata: [{ id: 'userId', value: nil }])
 client.events.list(cursor: cursor).auto_paging_each do |event|
   case event.type
   when 'asset.blocked', 'asset.purged'
@@ -283,4 +292,4 @@ painted = CalmLens::TestInputs.paint_image('violence', test_input_key).png
  children, matched, expires, available, lens_width, url, renditions, embed, hls, bytes, webhook_status, webhook_test, earlier,
  author, completed, answered, fetched, signed_code, scored, phrase, painted, automated, decided_by, reviewer_note, regional, batched,
  webhook_actor, segments, lens_names, mode, token, flagged, webhook_facts, sampled_percent, custom_call, from_env, queued_review,
- mock_key_id]
+ mock_key_id, restored, trash, versions]

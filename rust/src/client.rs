@@ -1157,6 +1157,7 @@ impl ServerClient {
             author_id: options.author_id.as_ref(),
             context: options.context.as_ref(),
             external_id: options.external_id.as_ref(),
+            overwrite: options.overwrite,
             external_url: options.external_url.as_ref(),
             folder_id: match &options.folder_id {
                 Patch::Value(folder) => Some(folder),
@@ -1193,6 +1194,8 @@ impl ServerClient {
                 #[serde(skip_serializing_if = "Option::is_none")]
                 external_id: Option<&'a String>,
                 #[serde(skip_serializing_if = "Option::is_none")]
+                overwrite: Option<bool>,
+                #[serde(skip_serializing_if = "Option::is_none")]
                 external_url: Option<&'a String>,
                 #[serde(skip_serializing_if = "Patch::is_missing")]
                 folder_id: &'a Patch<String>,
@@ -1219,6 +1222,7 @@ impl ServerClient {
                     author_id: options.author_id.as_ref(),
                     context: options.context.as_ref(),
                     external_id: options.external_id.as_ref(),
+                    overwrite: options.overwrite,
                     external_url: options.external_url.as_ref(),
                     folder_id: &options.folder_id,
                     uploader_id: options.uploader_id.as_ref(),
@@ -1544,6 +1548,7 @@ impl ServerClient {
         query.opt("pageSize", options.page_size);
         query.opt("filter", options.filter.as_ref());
         query.opt("sort", options.sort.as_ref());
+        query.opt("trashed", options.trashed);
         query.opt("siteId", options.site_id.as_ref());
         query.opt("uploaderId", options.uploader_id.as_ref());
         self.call(self.prepare_for(
@@ -1561,6 +1566,7 @@ impl ServerClient {
         query.opt("pageSize", options.page_size);
         query.opt("filter", options.filter.as_ref());
         query.opt("sort", options.sort.as_ref());
+        query.opt("trashed", options.trashed);
         query.opt("uploaderId", options.uploader_id.as_ref());
         self.call(self.prepare_for("sites.listAssets", Method::GET, &path, &query.0)?)
             .await
@@ -1572,6 +1578,14 @@ impl ServerClient {
         query.opt("pageSize", options.page_size);
         query.opt("sort", options.sort.as_ref());
         self.call(self.prepare_for("assets.listChildren", Method::GET, &path, &query.0)?)
+            .await
+    }
+    async fn versions_page(&self, options: &ListVersions) -> Result<AssetPage> {
+        let path = format!("/assets/{}/versions", id(&options.asset_id)?);
+        let mut query = Query::default();
+        query.opt("cursor", options.cursor.as_deref());
+        query.opt("pageSize", options.page_size);
+        self.call(self.prepare_for("assets.listVersions", Method::GET, &path, &query.0)?)
             .await
     }
     async fn timeline_page(&self, options: &ListTimeline) -> Result<AssetTimelinePage> {
@@ -1687,6 +1701,8 @@ struct UploadFields<'a> {
     context: Option<&'a ModerationContext>,
     #[serde(skip_serializing_if = "Option::is_none")]
     external_id: Option<&'a String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    overwrite: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     external_url: Option<&'a String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1925,6 +1941,35 @@ impl AssetsClient<'_> {
             },
         )
     }
+    /// One page of an asset's versions, newest first: the current version, which holds the
+    /// external ID, then each earlier one it replaced, by uploads with the same `external_id`
+    /// and `overwrite`. Name any version of the chain; `next_cursor` is the next, older version.
+    pub async fn list_versions(&self, options: ListVersions) -> Result<AssetPage> {
+        self.0.versions_page(&options).await
+    }
+    /// Every version of an asset from `options.cursor` on, newest first, ending and failing
+    /// like [`iterate`](Self::iterate).
+    pub fn iterate_versions(&self, options: ListVersions) -> BoxStream<'static, Result<Asset>> {
+        let client = self.0.clone();
+        paginate(
+            options,
+            |options| options.cursor.clone(),
+            move |options| {
+                let client = client.clone();
+                async move {
+                    let page = client.versions_page(&options).await?;
+                    let next =
+                        next_cursor(&page.items, page.has_more, &page.next_cursor).map(|cursor| {
+                            ListVersions {
+                                cursor: Some(cursor),
+                                ..options
+                            }
+                        });
+                    Ok((page.items, next))
+                }
+            },
+        )
+    }
     /// Retrieves an asset's current state. With `wait_for` [`AssetWaitFor::Decision`] the API
     /// holds the response until the asset's classification completes or fails, or until
     /// `wait_timeout` seconds (the API takes 1 to [`MAX_RETRIEVE_WAIT_SECONDS`], 30 by default)
@@ -2150,9 +2195,12 @@ impl AssetsClient<'_> {
             )
             .await
     }
-    /// Deletes the asset record and its stored content (`DELETE /assets/:assetId`). An asset
-    /// extracted from another (one with a `parent_id`) fails with `asset/child-not-deletable`:
-    /// delete its parent instead.
+    /// Deletes an asset with its child assets (`DELETE /assets/:assetId`). It goes into the
+    /// project's trash for `trash_retention_days` (30 by default), where it is neither delivered
+    /// nor listed but can be brought back with [`restore`](Self::restore), and is then deleted for
+    /// good. Deleting an asset already in the trash, or in a project whose `trash_retention_days`
+    /// is 0, deletes it for good at once. An asset extracted from another (one with a
+    /// `parent_id`) fails with `asset/child-not-deletable`: delete its parent instead.
     pub async fn delete(&self, options: AssetId) -> Result<()> {
         let path = format!("/assets/{}", id(&options.asset_id)?);
         self.0
@@ -2162,13 +2210,27 @@ impl AssetsClient<'_> {
             )
             .await
     }
-    /// Deletes up to 500 assets ([`AssetBatchOperation::Delete`]) or removes their stored content
-    /// ([`AssetBatchOperation::RemoveContent`]) in one request
-    /// (`POST /projects/:projectId/assets/batch`). Every asset must exist in the project and the
-    /// key needs `assets:delete` for its folder, and a deletion can't name an asset extracted from
-    /// another (`asset/child-not-deletable`), or nothing is queued. Returns the operation's
-    /// `batch_id` once queued; the work runs in the background and records `asset.deleted` or
-    /// `asset.content-removed` for each asset, with a `batch-id` fact naming `batch_id`. Assets
+    /// Restores an asset from the project's trash with its child assets
+    /// (`POST /assets/:assetId/restore`): it is delivered and listed again. Fails with
+    /// `asset/not-trashed` for an asset that isn't in the trash.
+    pub async fn restore(&self, options: AssetId) -> Result<Asset> {
+        let path = format!("/assets/{}/restore", id(&options.asset_id)?);
+        self.0
+            .call(
+                self.0
+                    .prepare_for("assets.restore", Method::POST, &path, &[])?,
+            )
+            .await
+    }
+    /// Runs one [`AssetBatchOperation`] on up to 500 assets in one request
+    /// (`POST /projects/:projectId/assets/batch`): delete (into the trash, or for good), restore,
+    /// remove content, add or remove `tags`, move to `folder_id`, or set `metadata`. Every asset
+    /// must exist in the project and the key needs `assets:delete` (or `assets:update` to tag,
+    /// move or edit metadata) for its folder, and a deletion or restore can't name an asset
+    /// extracted from another (`asset/child-not-deletable`), or nothing is queued. Returns the
+    /// operation's `batch_id` once queued; the work runs in the background and records
+    /// `asset.trashed`, `asset.deleted`, `asset.restored` or `asset.content-removed` for each
+    /// asset it deletes, restores or empties, with a `batch-id` fact naming `batch_id`. Assets
     /// under a safety hold are skipped. Not retried: it carries no `Idempotency-Key`.
     pub async fn batch(&self, options: BatchAssets) -> Result<BatchAssetsResponse> {
         let path = self.0.project_path("assets/batch")?;
@@ -3785,6 +3847,7 @@ impl TextClient<'_> {
             author_id: options.author_id,
             context: options.context,
             external_id: options.external_id,
+            overwrite: options.overwrite,
             external_url: options.external_url,
             folder_id: options.folder_id,
             uploader_id: options.uploader_id,

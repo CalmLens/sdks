@@ -50,6 +50,9 @@ type Uploader struct {
 	ProcessingOptions *ProcessingOptions `json:"processingOptions"`
 	// RevealDecision is whether browser uploads see the moderation decision for their own upload.
 	RevealDecision bool `json:"revealDecision"`
+	// AllowOverwrite is whether uploads through the uploader may set Overwrite, uploading a new
+	// version of the asset that holds their external ID.
+	AllowOverwrite bool `json:"allowOverwrite"`
 	// DailyUploadLimit is the most uploads the uploader accepts from each client (IP address) per
 	// UTC day.
 	DailyUploadLimit *int  `json:"dailyUploadLimit"`
@@ -113,6 +116,9 @@ type UploaderDefinition struct {
 	// RevealDecision is whether browser uploads see the moderation decision for their own upload
 	// (default false).
 	RevealDecision *bool `json:"revealDecision"`
+	// AllowOverwrite is whether uploads through the uploader may set Overwrite, uploading a new
+	// version of the asset that holds their external ID (default false).
+	AllowOverwrite *bool `json:"allowOverwrite"`
 	// DailyUploadLimit is the most uploads the uploader accepts from each client (IP address) per
 	// UTC day.
 	DailyUploadLimit *int `json:"dailyUploadLimit"`
@@ -146,6 +152,9 @@ func (d UploaderDefinition) MarshalJSON() ([]byte, error) {
 	}
 	if d.RevealDecision != nil {
 		body["revealDecision"] = *d.RevealDecision
+	}
+	if d.AllowOverwrite != nil {
+		body["allowOverwrite"] = *d.AllowOverwrite
 	}
 	if d.DailyUploadLimit != nil {
 		body["dailyUploadLimit"] = *d.DailyUploadLimit
@@ -288,6 +297,10 @@ type ProjectSettings struct {
 	// RemoteURLRule restricts the domains accepted by URL; nil accepts every public domain.
 	RemoteURLRule *RemoteURLRule      `json:"remoteUrlRule"`
 	HumanReview   HumanReviewSettings `json:"humanReview"`
+	// TrashRetentionDays is how many days (0 to 365) a deleted asset stays in the project's
+	// trash, where Assets.Restore can bring it back, before it is deleted for good. With 0,
+	// Assets.Delete deletes for good at once.
+	TrashRetentionDays int `json:"trashRetentionDays"`
 }
 
 // ProjectSettingsResource is a project's settings and the revision to send back with a change.
@@ -320,6 +333,8 @@ type ProjectSettingsInput struct {
 	RemoteURLRule Patch[RemoteURLRule] `json:"remoteUrlRule"`
 	// HumanReview defaults to sampling nothing.
 	HumanReview *HumanReviewSettingsInput `json:"humanReview"`
+	// TrashRetentionDays defaults to 30.
+	TrashRetentionDays *int `json:"trashRetentionDays"`
 }
 
 // MarshalJSON encodes the settings with only the fields that are set.
@@ -346,6 +361,9 @@ func (s ProjectSettingsInput) MarshalJSON() ([]byte, error) {
 	s.RemoteURLRule.put(body, "remoteUrlRule")
 	if s.HumanReview != nil {
 		body["humanReview"] = s.HumanReview
+	}
+	if s.TrashRetentionDays != nil {
+		body["trashRetentionDays"] = *s.TrashRetentionDays
 	}
 	return json.Marshal(body)
 }
@@ -386,6 +404,8 @@ type ProjectSettingsPatch struct {
 	// RemoteURLRule changes the fields it sets; Null accepts every public domain.
 	RemoteURLRule Patch[RemoteURLRulePatch]
 	HumanReview   Patch[HumanReviewSettingsPatch]
+	// TrashRetentionDays is 0 to 365; Null returns it to 30.
+	TrashRetentionDays Patch[int]
 }
 
 // MarshalJSON encodes only the fields that are set.
@@ -399,6 +419,7 @@ func (p ProjectSettingsPatch) MarshalJSON() ([]byte, error) {
 	p.AIMediaSearchEnabled.put(body, "aiMediaSearchEnabled")
 	p.RemoteURLRule.put(body, "remoteUrlRule")
 	p.HumanReview.put(body, "humanReview")
+	p.TrashRetentionDays.put(body, "trashRetentionDays")
 	return json.Marshal(body)
 }
 

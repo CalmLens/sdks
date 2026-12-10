@@ -368,6 +368,7 @@ module CalmLens
                                  'categories' => [], 'reviewId' => waiting['id'], 'appealId' => nil })
         end
         review_completed(item, waiting, decision, applied, [], nil, by_reviewer: true) if waiting
+        settle_version(item)
         deep_copy(item)
       end
 
@@ -497,6 +498,7 @@ module CalmLens
         add_event('type' => "asset.#{decision}", 'severity' => %w[allowed limited].include?(decision) ? 'low' : 'high',
                   'title' => "asset.#{decision}", 'assetId' => item['id'], 'actor' => deep_copy(actor), 'facts' => facts)
         review_completed(item, waiting, decision, true, categories, note) if by_api_key && waiting
+        settle_version(item)
       end
 
       # Settles a waiting review like the API, with `asset.review-completed`: by the API key, or by a
@@ -709,14 +711,19 @@ module CalmLens
         reporter
       end
 
-      # The `asset.deleted`, `asset.content-removed` and `asset.retried` events the API records, with
-      # the `batch-id` fact of the batch that caused them, if any.
-      def lifecycle_event(type, item, batch_id: nil, actor: API_KEY_ACTOR)
+      # The `asset.trashed`, `asset.restored`, `asset.deleted`, `asset.replaced`,
+      # `asset.content-removed` and `asset.retried` events the API records, with the `batch-id` fact
+      # of the batch that caused them, if any, and for `asset.replaced` the asset that replaced it.
+      def lifecycle_event(type, item, batch_id: nil, actor: API_KEY_ACTOR, replaced_by: nil)
         name = { 'key' => 'asset-name', 'value' => item['name'] }
         # A deleted asset has no portal page to link to.
         name['url'] = "https://calmlens.com/go/asset/#{item['id']}" unless type == 'asset.deleted'
         facts = [name, { 'key' => 'asset-type', 'value' => item['type'] }]
         facts << { 'key' => 'batch-id', 'value' => batch_id } if batch_id
+        if replaced_by
+          facts << { 'key' => 'replaced-by-asset-id', 'value' => replaced_by,
+                     'url' => "https://calmlens.com/go/asset/#{replaced_by}" }
+        end
         add_event('type' => type, 'severity' => 'low', 'assetId' => item['id'], 'actor' => deep_copy(actor), 'facts' => facts)
       end
 
@@ -1007,15 +1014,49 @@ module CalmLens
       ASSET_ID_PATTERN = /\Aasset_[0-9A-Za-z]{20}\z/
       private_constant :ASSET_ID_PATTERN
 
+      # The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA).
+      BATCH_ARGUMENTS = { 'add-tags' => 'tags', 'remove-tags' => 'tags', 'move' => 'folderId',
+                          'update-metadata' => 'metadata' }.freeze
+      private_constant :BATCH_ARGUMENTS
+      BATCH_OPERATIONS = %w[delete restore remove-content add-tags remove-tags move update-metadata].freeze
+      private_constant :BATCH_OPERATIONS
+
       # POST /projects/:id/assets/batch: like the API, every ID must be an asset ID
-      # (`validation/invalid-format` at `assetIds.<index>`) and every asset must exist
-      # (`asset/not-found`) before anything happens. The operation then runs at once, in request
-      # order, rather than in the background: `delete` deletes each asset with its stored child
-      # assets and records `asset.deleted` with the asset as it was; `remove-content` removes the
-      # content like DELETE /assets/:id/content. Each event carries the batch's `batch-id` fact. Mock
-      # assets carry no safety holds.
+      # (`validation/invalid-format` at `assetIds.<index>`), each operation takes the one argument it
+      # needs and no other, a `move` names a folder of the project (`folder/not-found`), every asset
+      # must exist (`asset/not-found`) and `delete` and `restore` can't name a child asset
+      # (`asset/child-not-deletable`) before anything happens. The operation then runs at once, in
+      # request order, rather than in the background: `delete` trashes or deletes each asset as
+      # DELETE /assets/:id does; `restore` restores each trashed asset; `remove-content` removes the
+      # content like DELETE /assets/:id/content; `add-tags`, `remove-tags`, `move` and
+      # `update-metadata` edit each asset and record no event. Each event carries the batch's
+      # `batch-id` fact. Mock assets carry no safety holds.
       def batch(json)
         ids = MockValidation.at(json, 'assetIds')
+        check_batch_ids(ids)
+        operation = json['operation']
+        invalid!('validation/invalid-value', 'operation', MockValidation.at(json, 'operation')) unless BATCH_OPERATIONS.include?(operation)
+        check_batch_arguments(json)
+        # Like the API's schema, each operation takes the one argument it needs and no other.
+        needed = BATCH_ARGUMENTS[operation]
+        invalid!('validation/invalid-value', needed) if needed && !json.key?(needed)
+        (%w[tags folderId metadata] - [needed]).each do |field|
+          invalid!('validation/invalid-value', field, json[field]) if json.key?(field)
+        end
+        check_folder(json['folderId']) if operation == 'move' && json['folderId']
+        items = ids.uniq.map do |id|
+          item = @state.assets[id]
+          fail!(ErrorCodes::ASSET_NOT_FOUND) unless item && item['projectId'] == @project_id
+          # A child is part of its parent's one decision: deleted and restored only with it.
+          fail!(ErrorCodes::ASSET_CHILD_NOT_DELETABLE) if %w[delete restore].include?(operation) && item['parentId']
+          item
+        end
+        batch_id = @create_id.call('batch')
+        items.each { |item| batch_apply(item, operation, json, batch_id) }
+        respond(202, { 'batchId' => batch_id, 'status' => 'queued', 'assetCount' => items.size })
+      end
+
+      def check_batch_ids(ids)
         invalid!('validation/invalid-type', 'assetIds', ids) unless ids.is_a?(Array)
         invalid!('validation/too-small', 'assetIds', ids) if ids.empty?
         invalid!('validation/too-big', 'assetIds', ids) if ids.size > 500
@@ -1023,36 +1064,117 @@ module CalmLens
           invalid!('validation/invalid-type', "assetIds.#{index}", id) unless id.is_a?(String)
           invalid!('validation/invalid-format', "assetIds.#{index}", id) unless id.match?(ASSET_ID_PATTERN)
         end
-        unless %w[delete remove-content].include?(json['operation'])
-          invalid!('validation/invalid-value', 'operation', MockValidation.at(json, 'operation'))
+      end
+
+      def batch_apply(item, operation, json, batch_id)
+        case operation
+        when 'delete' then delete_or_trash(item, batch_id)
+        when 'restore' then restore_trashed(item, batch_id) if item['trashedAt']
+        when 'remove-content' then remove_content(item, batch_id)
+        else
+          edited = batch_edited_values(item, operation, json)
+          touch(item.merge!(edited)) if edited
         end
-        items = ids.uniq.map do |id|
-          item = @state.assets[id]
-          fail!(ErrorCodes::ASSET_NOT_FOUND) unless item && item['projectId'] == @project_id
-          item
-        end
-        batch_id = @create_id.call('batch')
-        items.each do |item|
-          if json['operation'] == 'delete'
-            delete_tree(item)
-            lifecycle_event('asset.deleted', item, batch_id: batch_id)
-          else
-            remove_content(item, batch_id)
+      end
+
+      # Checks a batch's `tags`, `folderId` and `metadata` as the API's schema does, when sent.
+      def check_batch_arguments(json)
+        if json.key?('tags')
+          tags = json['tags']
+          invalid!('validation/invalid-type', 'tags', tags) unless tags.is_a?(Array)
+          tags.each_with_index do |tag, index|
+            invalid!('validation/invalid-type', "tags.#{index}", tag) unless tag.is_a?(String)
+            invalid!('validation/invalid-value', "tags.#{index}", tag) if tag.strip.length >= 200
           end
+          invalid!('validation/too-small', 'tags', tags) if tags.empty?
+          invalid!('validation/too-big', 'tags', tags) if tags.size > 50
         end
-        respond(202, { 'batchId' => batch_id, 'status' => 'queued', 'assetCount' => items.size })
+        folder_id = json['folderId']
+        unless folder_id.nil?
+          invalid!('validation/invalid-type', 'folderId', folder_id) unless folder_id.is_a?(String)
+          invalid!('validation/invalid-format', 'folderId', folder_id) unless folder_id.match?(/\Afldr_[0-9A-Za-z]{20}\z/)
+        end
+        return unless json.key?('metadata')
+
+        metadata = json['metadata']
+        invalid!('validation/invalid-type', 'metadata', metadata) if metadata.nil?
+        check_metadata(metadata)
+        invalid!('validation/too-small', 'metadata', metadata) if metadata.empty?
+        invalid!('validation/too-big', 'metadata', metadata) if metadata.size > 100
+      end
+
+      # What a batch edit changes on an asset, as the API applies it (editedValues), or nil when it
+      # changes nothing: tags added or removed keep the asset's others, and metadata items are set by
+      # ID, a null value removing one.
+      def batch_edited_values(item, operation, json)
+        tags = item['tags'] || []
+        case operation
+        when 'add-tags'
+          added = (tags + json['tags'].map(&:strip)).uniq
+          added.size == tags.size ? nil : { 'tags' => added }
+        when 'remove-tags'
+          removing = json['tags'].map(&:strip)
+          kept = tags.reject { |tag| removing.include?(tag) }
+          kept.size == tags.size ? nil : { 'tags' => kept }
+        when 'move'
+          item['folderId'] == json['folderId'] ? nil : { 'folderId' => json['folderId'] }
+        when 'update-metadata'
+          items = (item['metadata'] || []).to_h { |entry| [entry['id'], entry] }
+          json['metadata'].each do |entry|
+            entry['value'].nil? ? items.delete(entry['id']) : items[entry['id']] = deep_copy(entry)
+          end
+          items.values == item['metadata'] ? nil : { 'metadata' => items.values }
+        end
+      end
+
+      # Like the API (deleteOrTrashAsset): into the project's trash, with its child assets,
+      # recording `asset.trashed`; or for good, recording `asset.deleted`, when the project keeps no
+      # trash (`trashRetentionDays` 0) or the asset is already in it.
+      def delete_or_trash(item, batch_id = nil)
+        if item['trashedAt'] || show_project_settings['settings']['trashRetentionDays'].zero?
+          delete_tree(item)
+          unlink_deleted_version(item)
+          lifecycle_event('asset.deleted', item, batch_id: batch_id)
+        else
+          set_trashed_at(item, @now.call)
+          lifecycle_event('asset.trashed', item, batch_id: batch_id)
+        end
+        nil
+      end
+
+      # `POST /assets/:assetId/restore`: brings a trashed asset back with its child assets, recording
+      # `asset.restored`; `asset/not-trashed` for one that isn't in the trash.
+      def restore_asset(item)
+        fail!(ErrorCodes::ASSET_NOT_TRASHED) unless item['trashedAt']
+        restore_trashed(item)
+      end
+
+      def restore_trashed(item, batch_id = nil)
+        set_trashed_at(item, nil)
+        lifecycle_event('asset.restored', item, batch_id: batch_id)
+        item
+      end
+
+      # Sets `trashedAt` on the asset and its child assets, as the API's trash does.
+      def set_trashed_at(item, trashed_at)
+        now = @now.call
+        tree_ids(item).each { |id| @state.assets[id].merge!('trashedAt' => trashed_at, 'updatedAt' => now) }
+      end
+
+      # The IDs of an asset and its descendants: its child assets, theirs, and so on.
+      def tree_ids(item)
+        ids = [item['id']]
+        loop do
+          added = project_assets.select { |other| ids.include?(other['parentId']) && !ids.include?(other['id']) }
+          break ids if added.empty?
+
+          ids.concat(added.map { |other| other['id'] })
+        end
       end
 
       # Deletes an asset, its stored child assets and their content.
       def delete_tree(item)
-        deleting = [item['id']]
-        loop do
-          added = project_assets.select { |other| deleting.include?(other['parentId']) && !deleting.include?(other['id']) }
-          break if added.empty?
-
-          deleting.concat(added.map { |other| other['id'] })
-        end
-        deleting.each do |id|
+        tree_ids(item).each do |id|
           @state.assets.delete(id)
           @state.content.delete(id)
           @processing_options.delete(id)
@@ -1060,15 +1182,106 @@ module CalmLens
         end
       end
 
+      # The `externalId` and `versionExternalId` an upload is stored with, as the API resolves them
+      # (resolveOverwriteExternalId): without `overwrite`, an external ID another asset holds is
+      # refused with `asset/duplicate-external-id`; with it, that external ID is only claimed, for
+      # {#settle_version} to take over once the upload is approved.
+      def resolve_overwrite_external_id(options)
+        external_id = options['externalId']
+        overwrite = options['overwrite']
+        invalid!('validation/invalid-type', 'overwrite', overwrite) unless [nil, true, false].include?(overwrite)
+        if overwrite && !external_id
+          fail!(ErrorCodes::VALIDATION_INVALID_REQUEST, 'overwrite needs the externalId of the asset to replace',
+                details: { 'field' => 'overwrite' })
+        end
+        return [nil, nil] unless external_id
+
+        holder = project_assets.find { |item| item['externalId'] == external_id }
+        return [external_id, nil] unless holder
+
+        duplicate_external_id!(holder) unless overwrite
+        [nil, external_id]
+      end
+
+      # Like the API (settleAssetVersion), after every decision: an overwrite upload still claiming
+      # its external ID takes it over once it is approved (allowed or limited, and not held for a
+      # person to decide). The earlier holder gives it up, keeping `versionExternalId` and recording
+      # `replacedByAssetId` and `asset.replaced`; the new asset records `previousAssetId`. A refused
+      # upload keeps waiting, so a reviewer who later allows it moves the external ID then.
+      def settle_version(item)
+        moderation = item['classification']['moderation']
+        claiming = item['versionExternalId'] && !item['externalId'] && !item['previousAssetId'] &&
+                   !item['replacedByAssetId'] && !item['parentId'] && !item['trashedAt']
+        approved = %w[allowed limited].include?(moderation['decision']) &&
+                   !%w[held uncertain].include?(moderation.dig('pendingReview', 'reason'))
+        return item unless claiming && approved && item['content']['status'] != 'removed'
+
+        external_id = item['versionExternalId']
+        now = @now.call
+        previous = project_assets.find { |other| other['id'] != item['id'] && other['externalId'] == external_id }
+        if previous
+          # Recorded first, so the event's resource still names the external ID it gives up.
+          lifecycle_event('asset.replaced', previous, actor: AUTOMATED_ACTOR, replaced_by: item['id'])
+          previous.merge!('externalId' => nil, 'versionExternalId' => external_id, 'replacedByAssetId' => item['id'],
+                          'updatedAt' => now)
+        end
+        item.merge!('externalId' => external_id, 'previousAssetId' => previous&.fetch('id'), 'updatedAt' => now)
+      end
+
+      # Keeps a version chain whole when a version is deleted for good, as the API does
+      # (unlinkDeletedVersion): its newer version now replaces its older one.
+      def unlink_deleted_version(item)
+        now = @now.call
+        older = item['previousAssetId'] && @state.assets[item['previousAssetId']]
+        newer = item['replacedByAssetId'] && @state.assets[item['replacedByAssetId']]
+        older&.merge!('replacedByAssetId' => item['replacedByAssetId'], 'updatedAt' => now)
+        newer&.merge!('previousAssetId' => item['previousAssetId'], 'updatedAt' => now)
+      end
+
+      # `GET /assets/:assetId/versions`, as the API lists them (listAssetVersions): newest first,
+      # from the version holding the external ID back through each one it replaced. `cursor` is the
+      # ID of the next, older version, as `nextCursor` gave it.
+      def list_versions(item, query)
+        size = query.key?('pageSize') ? check_range(MockJsNumber.read(sent_query('pageSize', nil)), 'pageSize', 100) : DEFAULT_PAGE_SIZE
+        in_project = ->(id) { id && own_asset(id) }
+        nxt = nil
+        if query['cursor']
+          nxt = in_project.call(query['cursor'])
+        else
+          nxt = item
+          seen = [item['id']]
+          newer = in_project.call(item['replacedByAssetId'])
+          while newer && !seen.include?(newer['id'])
+            seen << newer['id']
+            nxt = newer
+            newer = in_project.call(newer['replacedByAssetId'])
+          end
+        end
+        items = []
+        seen = []
+        while nxt && items.size < size && !seen.include?(nxt['id'])
+          seen << nxt['id']
+          items << nxt
+          nxt = in_project.call(nxt['previousAssetId'])
+        end
+        cursor = nxt && !seen.include?(nxt['id']) ? nxt['id'] : nil
+        { 'items' => items, 'nextCursor' => cursor, 'hasMore' => !cursor.nil? }
+      end
+
+      # Like the API (listedAssetCondition): the trash is left out unless `trashed=true` lists only
+      # it, and previous versions, replaced by a newer upload with their external ID, are never listed.
       def list(query)
+        raw = query['trashed']
+        invalid!('validation/invalid-type', 'trashed', raw) unless [nil, 'true', 'false'].include?(raw)
+        trashed = raw == 'true'
         # Like the API: the query schema is checked before the filter.
         page_query(query)
         site_id, uploader_id = query.values_at('siteId', 'uploaderId')
         find_site(site_id) if site_id
         listed = project_assets.select do |item|
-          from_site_and_uploader?(item, query)
+          !item['trashedAt'] == !trashed && !item['replacedByAssetId'] && from_site_and_uploader?(item, query)
         end
-        scope = JSON.generate([@project_id, query['filter'], site_id, uploader_id])
+        scope = JSON.generate([@project_id, query['filter'], trashed, site_id, uploader_id])
         page(RSQL.filter(listed, query['filter']), query, scope)
       end
 
@@ -1265,7 +1478,7 @@ module CalmLens
           'maxSizeInBytes' => given.call('maxSizeInBytes'), 'folderId' => given.call('folderId'),
           'policyId' => given.call('policyId'), 'visibility' => given.call('visibility', 'private'),
           'processingOptions' => given.call('processingOptions'), 'revealDecision' => given.call('revealDecision', false),
-          'dailyUploadLimit' => given.call('dailyUploadLimit'), 'allowedOrigins' => list.call('allowedOrigins') }
+          'allowOverwrite' => given.call('allowOverwrite', false), 'dailyUploadLimit' => given.call('dailyUploadLimit') }
       end
 
       # Saves an uploader's values under its key; an unchanged uploader keeps its revision.
@@ -1292,7 +1505,7 @@ module CalmLens
         settings = { 'retainContent' => true, 'blockUnmoderatedAssets' => true,
                      'storeSensitiveMetadata' => false,
                      'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false,
-                     'remoteUrlRule' => nil }.merge(@project_settings)
+                     'remoteUrlRule' => nil, 'trashRetentionDays' => 30 }.merge(@project_settings)
         settings['humanReview'] = { 'allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
                                     'reviewMissingEvidence' => false }.merge(@project_settings['humanReview'] || {})
         { 'projectId' => @project_id, 'revision' => @settings_revision, 'settings' => settings }
@@ -1441,10 +1654,7 @@ module CalmLens
       def create_asset(options, queue, url: nil, data: nil, open: false, type: nil)
         check_upload(options)
         check_folder(options['folderId']) if options['folderId']
-        if options['externalId']
-          holder = project_assets.find { |item| item['externalId'] == options['externalId'] }
-          duplicate_external_id!(holder) if holder
-        end
+        external_id, version_external_id = resolve_overwrite_external_id(options)
         now = @now.call
         mime = options['contentType'].to_s
         processing = (options['processingOptions'] || {}).dup
@@ -1454,8 +1664,9 @@ module CalmLens
         # Fields the API returns as null when they are not set.
         asset = { 'id' => @create_id.call('asset'), 'projectId' => @project_id, 'parentId' => nil, 'parentPages' => [],
                   'folderId' => options['folderId'], 'siteId' => options['siteId'], 'uploaderId' => options['uploaderId'],
-                  'createdAt' => now, 'updatedAt' => now, 'name' => options['name'],
-                  'externalId' => options['externalId'], 'externalUrl' => url || options['externalUrl'],
+                  'trashedAt' => nil, 'versionExternalId' => version_external_id, 'previousAssetId' => nil,
+                  'replacedByAssetId' => nil, 'createdAt' => now, 'updatedAt' => now, 'name' => options['name'],
+                  'externalId' => external_id, 'externalUrl' => url || options['externalUrl'],
                   'type' => type || kind(mime, url), 'metadata' => options['metadata'] || [], 'authorId' => options['authorId'],
                   # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
                   'context' => context, 'tags' => options['tags'] || [],
@@ -1586,9 +1797,13 @@ module CalmLens
         if uploader['folderId'] && fields['folderId'] && fields['folderId'] != uploader['folderId']
           fail!(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, details: { 'field' => 'folderId' })
         end
-        return unless fields['visibility'] && fields['visibility'] != uploader['visibility']
+        if fields['visibility'] && fields['visibility'] != uploader['visibility']
+          fail!(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, details: { 'field' => 'visibility' })
+        end
+        # Like the API, replacing an asset by external ID is the uploader's to allow.
+        return unless fields['overwrite'] && !uploader['allowOverwrite']
 
-        fail!(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, details: { 'field' => 'visibility' })
+        fail!(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, details: { 'field' => 'overwrite' })
       end
 
       def check_uploader_limits(uploader, fields, data)
@@ -1716,7 +1931,7 @@ module CalmLens
                   'facts' => [{ 'key' => 'asset-type', 'value' => asset['type'] }, asset_name_fact(asset),
                               { 'key' => 'file-format', 'value' => format }])
         record_processing_events(asset, decision)
-        asset
+        settle_version(asset)
       end
 
       # Asks `moderate` how to decide `asset`, with its content: `bytes` when the caller has them,
@@ -1924,7 +2139,7 @@ module CalmLens
 
         decided(asset, decision)
         record_processing_events(asset, decision)
-        asset
+        settle_version(asset)
       end
 
       def asset_name_fact(item) = { 'key' => 'asset-name', 'value' => item['name'], 'url' => "https://calmlens.com/go/asset/#{item['id']}" }
@@ -2077,13 +2292,9 @@ module CalmLens
         case [method, parts[2]]
         in ['GET', nil] then wait_for_decision(item, query)
         in ['PATCH', nil] then update(item, json)
-        in ['DELETE', nil]
-          @state.assets.delete(id)
-          @state.content.delete(id)
-          @processing_options.delete(id)
-          forget_reports(id)
-          lifecycle_event('asset.deleted', item)
-          nil
+        in ['DELETE', nil] then delete_or_trash(item)
+        in ['POST', 'restore'] then restore_asset(item)
+        in ['GET', 'versions'] then list_versions(item, query)
         in ['DELETE', 'content'] then remove_content(item)
         in ['GET', 'children'] then page(project_assets.select { |child| child['parentId'] == id }, query, id)
         in ['GET', 'similar'] then find_similar(query)
@@ -3432,7 +3643,7 @@ module CalmLens
 
         grant, item = resolve_asset(raw_segments[2])
         return grant if grant.is_a?(Response)
-        return asset_not_found unless item && RESOURCES.include?(resource)
+        return asset_not_found unless delivered?(item) && RESOURCES.include?(resource)
         # Like the CDN, a grant works only while its key may share the asset's folder. The mock's
         # default key has no grants and may share every asset, as a server integration's key can.
         if grant && !@grants.empty? && !permits?('assets:share', item['folderId'])
@@ -3506,6 +3717,9 @@ module CalmLens
       end
 
       def asset_not_found = error(ErrorCodes::ASSET_NOT_FOUND, 'Asset not found', status: 404)
+
+      # Like the CDN: an asset in the trash is not delivered.
+      def delivered?(item) = item && !item['trashedAt']
 
       # The display info at `/info`, like the CDN's (AssetInfo.ts): the allowlisted fields and whether
       # the viewer the claims describe can see the content, decided as the other resources decide it.

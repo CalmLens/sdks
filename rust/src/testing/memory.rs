@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 109] = [
+pub(super) const OPERATIONS: [&str; 112] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -177,8 +177,11 @@ pub(super) const OPERATIONS: [&str; 109] = [
     "assets.waitForDecision",
     "assets.update",
     "assets.delete",
+    "assets.restore",
     "assets.listChildren",
     "assets.iterateChildren",
+    "assets.listVersions",
+    "assets.iterateVersions",
     "assets.findSimilar",
     "assets.listTimeline",
     "assets.iterateTimeline",
@@ -1184,7 +1187,7 @@ pub(super) fn under<'a>(url: &'a reqwest::Url, base: &str) -> Option<&'a str> {
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 /// The asset fields an upload carries in its body: the API refuses them in the query string.
-const UPLOAD_OPTION_KEYS: [&str; 12] = [
+const UPLOAD_OPTION_KEYS: [&str; 13] = [
     "name",
     "processingOptions",
     "visibility",
@@ -1193,6 +1196,7 @@ const UPLOAD_OPTION_KEYS: [&str; 12] = [
     "authorId",
     "context",
     "externalId",
+    "overwrite",
     "externalUrl",
     "folderId",
     "uploaderId",
@@ -1547,6 +1551,98 @@ fn apply_outcome(
     upload.insert("updatedAt".into(), now.into());
     asset["updatedAt"] = now.into();
 }
+/// A batch's `tags` as the API's schema checks them, trimmed: 1 to 50 texts, each under 200
+/// UTF-16 code units once trimmed. Empty when none are sent.
+fn check_batch_tags(sent: Option<&Value>) -> Outcome<Vec<String>> {
+    let tags = match sent {
+        None => return Ok(Vec::new()),
+        Some(Value::Array(tags)) => tags,
+        sent => return Err(validation(IssueCode::InvalidType, "tags", sent)),
+    };
+    let mut trimmed = Vec::with_capacity(tags.len());
+    for (index, tag) in tags.iter().enumerate() {
+        let path = format!("tags.{index}");
+        let Some(tag) = tag.as_str() else {
+            return Err(validation(IssueCode::InvalidType, &path, Some(tag)));
+        };
+        if tag.trim().encode_utf16().count() >= 200 {
+            return Err(validation(
+                IssueCode::InvalidValue,
+                &path,
+                Some(&tags[index]),
+            ));
+        }
+        trimmed.push(tag.trim().to_owned());
+    }
+    if tags.is_empty() {
+        return Err(validation(IssueCode::TooSmall, "tags", sent));
+    }
+    if tags.len() > 50 {
+        return Err(validation(IssueCode::TooBig, "tags", sent));
+    }
+    Ok(trimmed)
+}
+/// Applies a batch edit to `asset` as the API does (editedValues): tags added or removed keep the
+/// asset's others, a move sets the folder, and metadata items are set by ID, a `null` value
+/// removing one. Returns whether anything changed.
+fn batch_edit(
+    asset: &mut Value,
+    operation: &str,
+    tags: &[String],
+    folder_id: &Option<String>,
+    metadata: Option<&[Value]>,
+) -> bool {
+    let current: Vec<String> = asset["tags"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|tag| tag.as_str().map(str::to_owned))
+        .collect();
+    match operation {
+        "add-tags" => {
+            let mut added = current.clone();
+            for tag in tags {
+                if !added.contains(tag) {
+                    added.push(tag.clone());
+                }
+            }
+            let changed = added.len() != current.len();
+            asset["tags"] = json!(added);
+            changed
+        }
+        "remove-tags" => {
+            let kept: Vec<&String> = current.iter().filter(|tag| !tags.contains(tag)).collect();
+            let changed = kept.len() != current.len();
+            asset["tags"] = json!(kept);
+            changed
+        }
+        "move" => {
+            let folder = folder_id.as_deref().map_or(Value::Null, Value::from);
+            let changed = asset["folderId"] != folder;
+            asset["folderId"] = folder;
+            changed
+        }
+        "update-metadata" => {
+            let mut items: Vec<Value> = asset["metadata"].as_array().cloned().unwrap_or_default();
+            for item in metadata.into_iter().flatten() {
+                let position = items
+                    .iter()
+                    .position(|existing| existing["id"] == item["id"]);
+                match (position, item["value"].is_null()) {
+                    (Some(position), true) => {
+                        items.remove(position);
+                    }
+                    (Some(position), false) => items[position] = item.clone(),
+                    (None, true) => {}
+                    (None, false) => items.push(item.clone()),
+                }
+            }
+            asset["metadata"] = Value::Array(items);
+            true
+        }
+        _ => false,
+    }
+}
 /// An asset's portal link, as event facts carry it.
 fn asset_name_fact(asset: &Value) -> Value {
     json!({
@@ -1659,6 +1755,7 @@ impl Backend {
             stored.clone()
         };
         self.record_review_completed(&stored, &waiting, decision, applied, None);
+        let stored = self.settle_version(stored);
         Some(self.publish(stored))
     }
 
@@ -1747,7 +1844,7 @@ impl Backend {
         }
         facts.push(json!({"key": "note", "value": note}));
         self.push_event(&event_type, severity, &asset, actor, facts.into());
-        asset
+        self.settle_version(asset)
     }
 
     /// `asset.review-completed`, like the API: the app's own decision through the API (`review`)
@@ -1925,7 +2022,7 @@ impl Backend {
             );
             let stored = stored.clone();
             self.record_review_completed(&stored, &review_id, decision, false, Some(&review));
-            return Ok(stored);
+            return Ok(self.settle_version(stored));
         }
         if undecided && purged {
             return Err(fail(
@@ -2216,10 +2313,229 @@ impl Backend {
         }
     }
 
-    /// `POST /projects/:id/assets/batch`: the schema (1 to 500 UUIDs and a known operation) and
-    /// every asset are checked before anything changes, then the operation is applied at once,
-    /// in request order, instead of in the background, and the response names the batch. Each
-    /// event it records carries the batch's `batch-id` fact. Mock assets carry no safety holds.
+    /// Like the API (deleteOrTrashAsset): into the project's trash with its child assets,
+    /// recording `asset.trashed`; or for good, recording `asset.deleted` with the asset as it
+    /// was, when the project keeps no trash (`trashRetentionDays` 0) or it is already there.
+    fn delete_or_trash(&mut self, asset: Value, now: u64, batch_id: Option<&str>) {
+        let keeps_no_trash = self.full_settings()["trashRetentionDays"] == 0;
+        if !asset["trashedAt"].is_null() || keeps_no_trash {
+            self.delete_asset_tree(text(&asset["id"]));
+            self.unlink_deleted_version(&asset, now);
+            self.record_lifecycle_event("asset.deleted", &asset, api_key_actor(), batch_id);
+            return;
+        }
+        let trashed = self.set_trashed_at(&asset, now.into(), now);
+        self.record_lifecycle_event("asset.trashed", &trashed, api_key_actor(), batch_id);
+    }
+
+    /// Brings a trashed asset back with its child assets, recording `asset.restored`.
+    fn restore_trashed(&mut self, asset: &Value, now: u64, batch_id: Option<&str>) -> Value {
+        let restored = self.set_trashed_at(asset, Value::Null, now);
+        self.record_lifecycle_event("asset.restored", &restored, api_key_actor(), batch_id);
+        restored
+    }
+
+    /// Sets `trashedAt` on the asset and its child assets, theirs and so on, as the API's trash
+    /// does. Returns the asset as stored.
+    fn set_trashed_at(&mut self, asset: &Value, trashed_at: Value, now: u64) -> Value {
+        let root = text(&asset["id"]).to_owned();
+        let mut ids = vec![root.clone()];
+        let mut index = 0;
+        while index < ids.len() {
+            let parent = ids[index].clone();
+            for (child, other) in &self.storage.assets {
+                if other["parentId"] == parent.as_str() && !ids.contains(child) {
+                    ids.push(child.clone());
+                }
+            }
+            index += 1;
+        }
+        for id in &ids {
+            if let Some(stored) = self.storage.assets.get_mut(id) {
+                stored["trashedAt"] = trashed_at.clone();
+                stored["updatedAt"] = now.into();
+            }
+        }
+        self.storage.assets[&root].clone()
+    }
+
+    /// The `externalId` and `versionExternalId` an upload is stored with, as the API resolves
+    /// them (resolveOverwriteExternalId): `overwrite` needs `externalId`
+    /// (`validation/invalid-request` naming the field); without `overwrite`, an external ID
+    /// another asset holds is `asset/duplicate-external-id`; with it, that external ID is only
+    /// claimed, for [`settle_version`](Self::settle_version) to take over once the upload is
+    /// approved.
+    fn resolve_overwrite_external_id(
+        &self,
+        options: &Map<String, Value>,
+    ) -> Outcome<(Value, Value)> {
+        let overwrite = match options.get("overwrite") {
+            None | Some(Value::Null) => false,
+            Some(Value::Bool(overwrite)) => *overwrite,
+            sent => return Err(validation(IssueCode::InvalidType, "overwrite", sent)),
+        };
+        let external_id = options
+            .get("externalId")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty());
+        if overwrite && external_id.is_none() {
+            let mut failure = fail(
+                ErrorCode::ValidationInvalidRequest,
+                "overwrite needs the externalId of the asset to replace",
+            );
+            failure.details = json!({ "field": "overwrite" });
+            return Err(failure);
+        }
+        let Some(external_id) = external_id else {
+            return Ok((
+                options.get("externalId").cloned().unwrap_or(Value::Null),
+                Value::Null,
+            ));
+        };
+        if !overwrite {
+            self.check_external_id(external_id, None)?;
+            return Ok((external_id.into(), Value::Null));
+        }
+        let held = self.storage.assets.values().any(|other| {
+            other["projectId"] == self.options.project_id.as_str()
+                && other["externalId"] == external_id
+        });
+        Ok(if held {
+            (Value::Null, external_id.into())
+        } else {
+            (external_id.into(), Value::Null)
+        })
+    }
+
+    /// Like the API (settleAssetVersion), after every decision: an overwrite upload still
+    /// claiming its external ID takes it over once it is approved (allowed or limited, and not
+    /// held for a person to decide). The earlier holder gives it up, keeping
+    /// `versionExternalId` and recording `replacedByAssetId` and `asset.replaced`; the new asset
+    /// records `previousAssetId`. A refused upload keeps waiting, so a reviewer who later allows
+    /// it moves the external ID then. Returns the asset as stored.
+    fn settle_version(&mut self, asset: Value) -> Value {
+        let moderation = &asset["classification"]["moderation"];
+        let claiming = asset["versionExternalId"].is_string()
+            && asset["externalId"].is_null()
+            && asset["previousAssetId"].is_null()
+            && asset["replacedByAssetId"].is_null()
+            && asset["parentId"].is_null()
+            && asset["trashedAt"].is_null();
+        let held = matches!(
+            moderation["pendingReview"]["reason"].as_str(),
+            Some("held" | "uncertain")
+        );
+        let approved =
+            matches!(moderation["decision"].as_str(), Some("allowed" | "limited")) && !held;
+        if !claiming || !approved || asset["content"]["status"] == "removed" {
+            return asset;
+        }
+        let external_id = asset["versionExternalId"].clone();
+        let id = text(&asset["id"]).to_owned();
+        let now = self.now();
+        let previous = self
+            .storage
+            .assets
+            .values()
+            .find(|other| {
+                other["projectId"] == self.options.project_id.as_str()
+                    && other["id"] != id.as_str()
+                    && other["externalId"] == external_id
+            })
+            .cloned();
+        if let Some(previous) = &previous {
+            let stored = self
+                .storage
+                .assets
+                .get_mut(text(&previous["id"]))
+                .expect("stored asset");
+            stored["externalId"] = Value::Null;
+            stored["versionExternalId"] = external_id.clone();
+            stored["replacedByAssetId"] = id.as_str().into();
+            stored["updatedAt"] = now.into();
+        }
+        let stored = self.storage.assets.get_mut(&id).expect("stored asset");
+        stored["externalId"] = external_id;
+        stored["previousAssetId"] = previous
+            .as_ref()
+            .map_or(Value::Null, |previous| previous["id"].clone());
+        stored["updatedAt"] = now.into();
+        let current = stored.clone();
+        if let Some(mut previous) = previous {
+            // Recorded from the holder as it was, so the event's resource keeps its external ID.
+            previous["replacedByAssetId"] = id.as_str().into();
+            self.record_lifecycle_event("asset.replaced", &previous, automated_actor(), None);
+        }
+        current
+    }
+
+    /// Keeps a version chain whole when a version is deleted for good, as the API does
+    /// (unlinkDeletedVersion): its newer version now replaces its older one.
+    fn unlink_deleted_version(&mut self, asset: &Value, now: u64) {
+        if let Some(older) = asset["previousAssetId"].as_str() {
+            if let Some(older) = self.storage.assets.get_mut(older) {
+                older["replacedByAssetId"] = asset["replacedByAssetId"].clone();
+                older["updatedAt"] = now.into();
+            }
+        }
+        if let Some(newer) = asset["replacedByAssetId"].as_str() {
+            if let Some(newer) = self.storage.assets.get_mut(newer) {
+                newer["previousAssetId"] = asset["previousAssetId"].clone();
+                newer["updatedAt"] = now.into();
+            }
+        }
+    }
+
+    /// `GET /assets/:assetId/versions`, as the API lists them (listAssetVersions): newest first,
+    /// from the version holding the external ID back through each one it replaced. `cursor` is
+    /// the ID of the next, older version, as `nextCursor` gave it; an unknown one gives an empty
+    /// page.
+    fn list_versions(&self, asset: &Value, q: &HashMap<String, String>) -> Outcome<Value> {
+        let size = bounded(q.get("pageSize"), 50, 1, 100, "pageSize")?;
+        let in_project = |id: &Value| {
+            id.as_str()
+                .and_then(|id| self.owned(&self.storage.assets, id))
+        };
+        let mut next = match q.get("cursor") {
+            Some(cursor) => in_project(&Value::from(cursor.as_str())),
+            None => {
+                let mut newest = asset;
+                let mut seen = vec![text(&asset["id"]).to_owned()];
+                while let Some(newer) = in_project(&newest["replacedByAssetId"]) {
+                    if seen.iter().any(|id| newer["id"] == id.as_str()) {
+                        break;
+                    }
+                    seen.push(text(&newer["id"]).to_owned());
+                    newest = newer;
+                }
+                Some(newest)
+            }
+        };
+        let mut items: Vec<Value> = Vec::new();
+        let seen =
+            |items: &[Value], asset: &Value| items.iter().any(|item| item["id"] == asset["id"]);
+        while let Some(version) = next {
+            if items.len() >= size || seen(&items, version) {
+                break;
+            }
+            items.push(version.clone());
+            next = in_project(&version["previousAssetId"]);
+        }
+        let next_cursor = next
+            .filter(|version| !seen(&items, version))
+            .map_or(Value::Null, |version| version["id"].clone());
+        Ok(json!({ "items": items, "hasMore": !next_cursor.is_null(), "nextCursor": next_cursor }))
+    }
+
+    /// `POST /projects/:id/assets/batch`: the schema (1 to 500 asset IDs, a known operation and
+    /// the one argument it takes: `tags` for `add-tags` and `remove-tags`, `folderId` for `move`,
+    /// `metadata` for `update-metadata`, and no other), the target folder of a `move` and every
+    /// asset are checked before anything changes (a child asset named to `delete` or `restore` is
+    /// `asset/child-not-deletable`), then the operation is applied at once, in request order,
+    /// instead of in the background, and the response names the batch. `delete` trashes or
+    /// deletes each asset as `assets.delete` does, `restore` restores each trashed one and skips
+    /// the others, and `remove-content` removes the content; each event they record carries the
+    /// batch's `batch-id` fact. The edits record no events. Mock assets carry no safety holds.
     fn batch(&mut self, body: Map<String, Value>, now: u64) -> Outcome<Value> {
         let ids = match body.get("assetIds") {
             Some(Value::Array(ids)) => ids,
@@ -2252,42 +2568,116 @@ impl Backend {
                 unique.push(id.to_owned());
             }
         }
-        let operation = body.get("operation").and_then(Value::as_str);
-        if !matches!(operation, Some("delete" | "remove-content")) {
-            return Err(validation(
-                IssueCode::InvalidValue,
-                "operation",
-                body.get("operation"),
-            ));
+        let operation = match body.get("operation").and_then(Value::as_str) {
+            Some(
+                operation @ ("delete" | "restore" | "remove-content" | "add-tags" | "remove-tags"
+                | "move" | "update-metadata"),
+            ) => operation.to_owned(),
+            _ => {
+                return Err(validation(
+                    IssueCode::InvalidValue,
+                    "operation",
+                    body.get("operation"),
+                ))
+            }
+        };
+        let tags = check_batch_tags(body.get("tags"))?;
+        let folder_id = match body.get("folderId") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(folder)) if comments::is_id(folder, "fldr") => Some(folder.clone()),
+            Some(Value::String(_)) => {
+                return Err(validation(
+                    IssueCode::InvalidFormat,
+                    "folderId",
+                    body.get("folderId"),
+                ))
+            }
+            sent => return Err(validation(IssueCode::InvalidType, "folderId", sent)),
+        };
+        let metadata = match body.get("metadata") {
+            None => None,
+            Some(Value::Array(items)) => {
+                check_metadata(body.get("metadata"))?;
+                if items.is_empty() {
+                    return Err(validation(
+                        IssueCode::TooSmall,
+                        "metadata",
+                        body.get("metadata"),
+                    ));
+                }
+                if items.len() > 100 {
+                    return Err(validation(
+                        IssueCode::TooBig,
+                        "metadata",
+                        body.get("metadata"),
+                    ));
+                }
+                Some(items.clone())
+            }
+            sent => return Err(validation(IssueCode::InvalidType, "metadata", sent)),
+        };
+        // Like the API's schema, each operation takes the one argument it needs and no other.
+        let needed = match operation.as_str() {
+            "add-tags" | "remove-tags" => Some("tags"),
+            "move" => Some("folderId"),
+            "update-metadata" => Some("metadata"),
+            _ => None,
+        };
+        if let Some(needed) = needed.filter(|needed| !body.contains_key(*needed)) {
+            return Err(validation(IssueCode::InvalidValue, needed, None));
+        }
+        for field in ["tags", "folderId", "metadata"] {
+            if Some(field) != needed && body.contains_key(field) {
+                return Err(validation(IssueCode::InvalidValue, field, body.get(field)));
+            }
+        }
+        if let Some(folder) = &folder_id {
+            self.folder(folder)?;
         }
         let mut assets = Vec::with_capacity(unique.len());
         for id in &unique {
             let asset = self
                 .owned(&self.storage.assets, id)
                 .ok_or_else(|| fail(ErrorCode::AssetNotFound, "Asset not found"))?;
+            // A child is part of its parent's one decision: deleted and restored only with it.
+            if matches!(operation.as_str(), "delete" | "restore") && !asset["parentId"].is_null() {
+                return Err(fail(
+                    ErrorCode::AssetChildNotDeletable,
+                    "Child assets are deleted and restored with the asset they were extracted from",
+                ));
+            }
             assets.push(asset.clone());
         }
         let batch_id = self.create_id("batch");
         let asset_count = assets.len();
-        for asset in assets {
-            if operation == Some("delete") {
-                self.delete_asset_tree(text(&asset["id"]));
-                // One event per requested asset, with the asset as it was before the deletion.
-                self.record_lifecycle_event(
-                    "asset.deleted",
-                    &asset,
-                    api_key_actor(),
-                    Some(&batch_id),
-                );
-            } else {
-                self.remove_content(asset, now, Some(&batch_id));
+        for mut asset in assets {
+            match operation.as_str() {
+                "delete" => self.delete_or_trash(asset, now, Some(&batch_id)),
+                "restore" => {
+                    if !asset["trashedAt"].is_null() {
+                        self.restore_trashed(&asset, now, Some(&batch_id));
+                    }
+                }
+                "remove-content" => {
+                    self.remove_content(asset, now, Some(&batch_id));
+                }
+                edit => {
+                    if batch_edit(&mut asset, edit, &tags, &folder_id, metadata.as_deref()) {
+                        asset["updatedAt"] = now.into();
+                        self.storage
+                            .assets
+                            .insert(text(&asset["id"]).to_owned(), asset);
+                    }
+                }
             }
         }
         Ok(json!({ "batchId": batch_id, "status": "queued", "assetCount": asset_count }))
     }
 
-    /// Adds an `asset.deleted`, `asset.content-removed` or `asset.retried` event `actor` caused,
-    /// like the API, with the `batch-id` fact of the batch that caused it, if any.
+    /// Adds an `asset.deleted`, `asset.trashed`, `asset.restored`, `asset.replaced` (with the
+    /// `replaced-by-asset-id` fact naming the asset's `replacedByAssetId`), `asset.content-removed`
+    /// or `asset.retried` event `actor` caused, like the API, with the `batch-id` fact of the
+    /// batch that caused it, if any.
     fn record_lifecycle_event(
         &mut self,
         event_type: &str,
@@ -2303,6 +2693,13 @@ impl Backend {
         let mut facts = vec![name, json!({"key": "asset-type", "value": asset["type"]})];
         if let Some(batch_id) = batch_id {
             facts.push(json!({"key": "batch-id", "value": batch_id}));
+        }
+        if event_type == "asset.replaced" {
+            let newer = &asset["replacedByAssetId"];
+            facts.push(json!({
+                "key": "replaced-by-asset-id", "value": newer,
+                "url": format!("https://calmlens.com/go/asset/{}", text(newer)),
+            }));
         }
         self.push_event(event_type, "low", asset, actor, facts.into());
     }
@@ -3048,7 +3445,7 @@ impl Backend {
         if let Some(review) = reported {
             self.record_review_requested(&asset, &review["id"]);
         }
-        asset
+        self.settle_version(asset)
     }
 
     /// Asks `moderate` (unless `decision` is given) and settles a stored processing asset.
@@ -3084,7 +3481,7 @@ impl Backend {
         if let Some(review) = reported {
             self.record_review_requested(&asset, &review["id"]);
         }
-        Ok(asset)
+        Ok(self.settle_version(asset))
     }
 
     /// Finishes processing a stored asset as the pipeline would: with `decision`, or else what
@@ -3677,15 +4074,31 @@ impl Backend {
                 uploader_id,
             ));
         }
+        // Like the API (listedAssetCondition): the trash is left out unless `trashed=true` lists
+        // only it, and earlier versions, replaced by a newer upload, are never listed.
+        let trashed = match q.get("trashed").map(String::as_str) {
+            None | Some("false") => false,
+            Some("true") => true,
+            Some(_) => {
+                return Err(query_validation(
+                    IssueCode::InvalidType,
+                    "trashed",
+                    q.get("trashed"),
+                ))
+            }
+        };
         let scope = json!([
             self.options.project_id,
             site_id,
             uploader_id,
-            q.get("filter")
+            q.get("filter"),
+            trashed
         ])
         .to_string();
         self.page(q, &scope, |asset| {
-            site_id.is_none_or(|site| asset["siteId"] == site.as_str())
+            asset["trashedAt"].is_null() != trashed
+                && asset["replacedByAssetId"].is_null()
+                && site_id.is_none_or(|site| asset["siteId"] == site.as_str())
                 && uploader_id.is_none_or(|uploader| asset["uploaderId"] == uploader.as_str())
         })
     }
@@ -4258,9 +4671,7 @@ impl Backend {
         if let Some(folder) = options.get("folderId").and_then(Value::as_str) {
             self.folder(folder)?;
         }
-        if let Some(external) = options.get("externalId").and_then(Value::as_str) {
-            self.check_external_id(external, None)?;
-        }
+        let (external_id, version_external_id) = self.resolve_overwrite_external_id(&options)?;
         // `wait=false` queues the work; without `wait`, the upload waits for its decision.
         let queue = q.get("wait").is_some_and(|value| value == "false");
         let open = multipart && !is_final;
@@ -4328,13 +4739,15 @@ impl Backend {
         asset["classification"]["moderation"]["pendingReview"] = Value::Null;
         // The mock transcribes nothing, so it makes no captions.
         asset["content"]["captions"] = Value::Null;
+        for key in ["trashedAt", "previousAssetId", "replacedByAssetId"] {
+            asset[key] = Value::Null;
+        }
         self.processing_options.insert(id.clone(), processing);
         for key in [
             "name",
             "metadata",
             "tags",
             "authorId",
-            "externalId",
             "externalUrl",
             "folderId",
             "visibility",
@@ -4345,6 +4758,8 @@ impl Backend {
                 asset[key] = value.clone();
             }
         }
+        asset["externalId"] = external_id;
+        asset["versionExternalId"] = version_external_id;
         always_set(&mut asset);
         if let Some(author_id) = asset["authorId"].as_str().filter(|id| !id.is_empty()) {
             self.touch_author(author_id, now);
@@ -4454,15 +4869,22 @@ impl Backend {
         match (method, suffix) {
             ("GET", "") => return Ok(asset),
             ("DELETE", "") => {
-                storage.assets.remove(id);
-                storage.content.remove(id);
-                self.uploads.remove(id);
-                self.record_lifecycle_event("asset.deleted", &asset, api_key_actor(), None);
+                self.delete_or_trash(asset, now, None);
                 return Ok(json!({}));
+            }
+            ("POST", "restore") => {
+                if asset["trashedAt"].is_null() {
+                    return Err(fail(
+                        ErrorCode::AssetNotTrashed,
+                        "The asset isn't in the trash",
+                    ));
+                }
+                return Ok(self.restore_trashed(&asset, now, None));
             }
             ("GET", "children") => {
                 return self.page(q, id, |child| child["parentId"] == id);
             }
+            ("GET", "versions") => return self.list_versions(&asset, q),
             ("GET", "similar") => return find_similar(q),
             ("POST", "retry") => {
                 if asset["classification"]["status"] != "failed"
@@ -4838,7 +5260,9 @@ impl Backend {
         } else {
             find("id", &parts[2])
         };
-        let Some(asset) = found else {
+        // Like the CDN, a trashed asset isn't delivered, as if it were deleted, until it is
+        // restored.
+        let Some(asset) = found.filter(|asset| asset["trashedAt"].is_null()) else {
             return not_found();
         };
         // Like the CDN, the key that signed a grant must be able to share the asset. The mock's
@@ -5229,7 +5653,9 @@ impl Backend {
             ("GET", ["assets", _]) => "assets.retrieve",
             ("PATCH", ["assets", _]) => "assets.update",
             ("DELETE", ["assets", _]) => "assets.delete",
+            ("POST", ["assets", _, "restore"]) => "assets.restore",
             ("GET", ["assets", _, "children"]) => "assets.listChildren",
+            ("GET", ["assets", _, "versions"]) => "assets.listVersions",
             ("GET", ["assets", _, "similar"]) => "assets.findSimilar",
             ("DELETE", ["assets", _, "content"]) => "assets.removeContent",
             ("POST", ["assets", _, "retry"]) => "assets.retry",
@@ -5322,6 +5748,7 @@ fn covers(target: &str, operation: &str) -> bool {
                 "assets.retrieve"
             ) | ("assets.iterate", "assets.list")
                 | ("assets.iterateChildren", "assets.listChildren")
+                | ("assets.iterateVersions", "assets.listVersions")
                 | ("assets.iterateTimeline", "assets.listTimeline")
                 | ("folders.iterate", "folders.list")
                 | ("sites.iterate", "sites.list")

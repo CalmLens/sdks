@@ -140,6 +140,15 @@ func (s *AssetsService) ListChildrenAll(options ListAssetChildrenOptions) *Asset
 	})
 }
 
+// ListVersionsAll iterates over every version of an asset, newest first, starting at
+// options.Cursor.
+func (s *AssetsService) ListVersionsAll(options ListAssetVersionsOptions) *AssetIterator {
+	return newAssetIterator(options.Cursor, func(ctx context.Context, cursor string) (*AssetPage, error) {
+		options.Cursor = cursor
+		return s.ListVersions(ctx, options)
+	})
+}
+
 // ListTimelineAll iterates over every segment of an audio or video asset's findings timeline,
 // in time order, starting at options.Cursor.
 func (s *AssetsService) ListTimelineAll(options ListAssetTimelineOptions) *Iterator[MediaClassificationSegment] {

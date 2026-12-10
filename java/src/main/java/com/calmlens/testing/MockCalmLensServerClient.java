@@ -925,6 +925,8 @@ public final class MockCalmLensServerClient implements AutoCloseable {
       api.settleReview(asset);
       MockApi.addHistory(asset, reviewerDecided(now, outcome, previous, false, reviewId));
       api.reviewCompleted(asset, reviewId, outcome.value(), false, new com.google.gson.JsonArray(), null, MockApi.USER_ACTOR);
+      // Like the API, an overwrite upload approved now takes over its external ID.
+      api.settleVersion(asset);
       return Json.GSON.fromJson(api.publish(asset), Asset.class);
     }
     api.applyOutcome(asset, outcome, "requested", now, null);
@@ -948,6 +950,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
         EventFact.of("asset-type", type, null),
         EventFact.of("asset-name", name, "https://calmlens.com/go/asset/" + assetId), EventFact.of("note", null, null)));
     if (reviewId != null) api.reviewCompleted(asset, reviewId, outcome.value(), true, new com.google.gson.JsonArray(), null, MockApi.USER_ACTOR);
+    api.settleVersion(asset);
     return Json.GSON.fromJson(api.publish(asset), Asset.class);
   }
 

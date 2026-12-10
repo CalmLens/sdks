@@ -298,7 +298,7 @@ final class MockApi {
       "assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.waitForDecision", "assets.update",
       "assets.listChildren", "assets.iterateChildren", "assets.findSimilar", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
       "assets.classify", "assets.uploadPart", "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
-      "assets.retrieveByExternalId", "assets.removeContent",
+      "assets.retrieveByExternalId", "assets.removeContent", "assets.restore", "assets.listVersions", "assets.iterateVersions",
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages", "events.retrieveAsset",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete",
@@ -432,6 +432,8 @@ final class MockApi {
       case "assets DELETE " -> Set.of("assets.delete");
       case "assets GET children" -> Set.of("assets.listChildren", "assets.iterateChildren");
       case "assets GET similar" -> Set.of("assets.findSimilar");
+      case "assets GET versions" -> Set.of("assets.listVersions", "assets.iterateVersions");
+      case "assets POST restore" -> Set.of("assets.restore");
       case "assets DELETE content" -> Set.of("assets.removeContent");
       case "assets POST retry" -> Set.of("assets.retry");
       case "assets POST decision" -> Set.of("assets.decide");
@@ -820,15 +822,23 @@ final class MockApi {
   /**
    * GET /projects/:projectId/assets, and /sites/:siteId/assets for one site: newest first unless
    * {@code sort} says otherwise, by {@code filter}, site and uploader. A site must be one of the
-   * project's.
+   * project's. Like the API (listedAssetCondition), the trash is left out unless {@code
+   * trashed=true} lists only it, and earlier versions, replaced by a newer upload with their
+   * external ID, are never listed.
    */
   private JsonObject listAssets(JsonObject q, String siteId) throws Failure {
     String filter = str(q, "filter"), uploaderId = str(q, "uploaderId");
     // Like the API, the query is validated before the filter is read.
     bounded(q, "pageSize", DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
     sort(q, List.of("createdAt", "id"), 2);
+    JsonElement rawTrashed = q.get("trashed");
+    String trashedText = rawTrashed == null || rawTrashed.isJsonNull() ? null : rawTrashed.getAsString();
+    if (trashedText != null && !trashedText.equals("true") && !trashedText.equals("false"))
+      throw Failure.validation("validation/invalid-type", "trashed", rawTrashed);
+    boolean trashed = "true".equals(trashedText);
     if (siteId != null) site(siteId);
     List<JsonObject> items = projectAssets().stream()
+        .filter(asset -> isTrashed(asset) == trashed && str(asset, "replacedByAssetId") == null)
         .filter(asset -> (siteId == null || siteId.equals(str(asset, "siteId"))) && (uploaderId == null || uploaderId.equals(str(asset, "uploaderId"))))
         .collect(Collectors.toList());
     if (filter != null && !filter.isBlank()) items = items.stream().filter(rsql(filter)).collect(Collectors.toList());
@@ -837,7 +847,14 @@ final class MockApi {
     scope.add(nullable(siteId));
     scope.add(nullable(uploaderId));
     scope.add(nullable(filter));
+    scope.add(trashed);
     return page(items, q, Json.write(scope), null);
+  }
+
+  /** Whether an asset is in the project's trash. */
+  private static boolean isTrashed(JsonObject asset) {
+    JsonElement trashedAt = asset.get("trashedAt");
+    return trashedAt != null && !trashedAt.isJsonNull();
   }
 
   JsonObject asset(String id) throws Failure {
@@ -1141,10 +1158,24 @@ final class MockApi {
       if (!last) check(totalSizeError(total, size, false));
     }
     if (str(o, "folderId") != null) folder(str(o, "folderId"));
-    String externalId = str(o, "externalId");
-    if (externalId != null) {
-      JsonObject holder = projectAssets().stream().filter(a -> externalId.equals(str(a, "externalId"))).findFirst().orElse(null);
-      if (holder != null) throw duplicateExternalId(holder);
+    // Like the API (resolveOverwriteExternalId): without overwrite, an external ID another asset
+    // holds is refused; with it, the upload only claims it, for settleVersion to take over once
+    // the upload is approved.
+    JsonElement overwriteValue = o.get("overwrite");
+    if (overwriteValue != null && !overwriteValue.isJsonNull() && !(overwriteValue instanceof JsonPrimitive flag && flag.isBoolean()))
+      throw Failure.validation("validation/invalid-type", "overwrite", overwriteValue);
+    boolean overwrite = bool(o, "overwrite");
+    String requestedExternalId = str(o, "externalId");
+    if (overwrite && requestedExternalId == null)
+      throw new Failure(ErrorCodes.VALIDATION_INVALID_REQUEST, 400, "overwrite needs the externalId of the asset to replace", Map.of("field", "overwrite"));
+    String externalId = requestedExternalId, versionExternalId = null;
+    if (requestedExternalId != null) {
+      JsonObject holder = projectAssets().stream().filter(a -> requestedExternalId.equals(str(a, "externalId"))).findFirst().orElse(null);
+      if (holder != null && !overwrite) throw duplicateExternalId(holder);
+      if (holder != null) {
+        externalId = null;
+        versionExternalId = requestedExternalId;
+      }
     }
     JsonElement processing = o.get("processingOptions");
     if (processing == null || !processing.isJsonObject()) {
@@ -1169,6 +1200,10 @@ final class MockApi {
     asset.addProperty("updatedAt", now);
     asset.add("name", nullable(str(o, "name")));
     asset.add("externalId", nullable(externalId));
+    asset.add("versionExternalId", nullable(versionExternalId));
+    asset.add("previousAssetId", JsonNull.INSTANCE);
+    asset.add("replacedByAssetId", JsonNull.INSTANCE);
+    asset.add("trashedAt", JsonNull.INSTANCE);
     asset.add("externalUrl", nullable(url != null ? url : str(o, "externalUrl")));
     asset.add("authorId", nullable(str(o, "authorId")));
     // Like the API, only the posts CalmLens uses are kept, and only while the content is held.
@@ -1279,6 +1314,9 @@ final class MockApi {
     String visibility = str(fields, "visibility");
     if (visibility != null && !visibility.equals(str(uploader, "visibility")))
       throw Failure.of(ErrorCodes.UPLOADER_FIELD_NOT_ALLOWED, Map.of("field", "visibility"));
+    // Like the API, replacing an asset by external ID is the uploader's to allow.
+    if (bool(fields, "overwrite") && !bool(uploader, "allowOverwrite"))
+      throw Failure.of(ErrorCodes.UPLOADER_FIELD_NOT_ALLOWED, Map.of("field", "overwrite"));
     if (contentType != null && uploader.get("allowedContentTypes").isJsonArray()) {
       List<String> allowed = new ArrayList<>();
       uploader.getAsJsonArray("allowedContentTypes").forEach(type -> allowed.add(type.getAsString()));
@@ -1336,6 +1374,7 @@ final class MockApi {
         EventFact.of("file-format", str(uploaded.getAsJsonObject("content"), "format"), null)));
     recordProcessingEvents(asset, decision);
     recordQueuedReport(asset, report);
+    settleVersion(asset);
   }
 
   /** An asset's portal link, as event facts carry it. */
@@ -1655,6 +1694,7 @@ final class MockApi {
     JsonObject report = decided(asset, settled);
     recordProcessingEvents(asset, settled);
     recordQueuedReport(asset, report);
+    settleVersion(asset);
   }
 
   /**
@@ -1955,15 +1995,23 @@ final class MockApi {
   }
 
   /**
-   * The events {@code asset.deleted}, {@code asset.content-removed} and {@code asset.retried} the
-   * API records for {@code actor}, with the {@code batch-id} fact when a batch caused them.
+   * The events {@code asset.deleted}, {@code asset.content-removed}, {@code asset.retried}, {@code
+   * asset.trashed} and {@code asset.restored} the API records for {@code actor}, with the {@code
+   * batch-id} fact when a batch caused them.
    */
   private void lifecycle(String type, JsonObject asset, JsonObject actor, String batchId) {
+    lifecycle(type, asset, actor, batchId, null);
+  }
+
+  /** Like {@link #lifecycle(String, JsonObject, JsonObject, String)}, with {@code asset.replaced}'s {@code replaced-by-asset-id} fact when one is given. */
+  private void lifecycle(String type, JsonObject asset, JsonObject actor, String batchId, String replacedByAssetId) {
     List<EventFact> facts = new ArrayList<>(List.of(
         // A deleted asset has no portal page to link to.
         EventFact.of("asset-name", str(asset, "name"), type.equals("asset.deleted") ? null : "https://calmlens.com/go/asset/" + str(asset, "id")),
         EventFact.of("asset-type", str(asset, "type"), null)));
     if (batchId != null) facts.add(EventFact.of("batch-id", batchId, null));
+    if (replacedByAssetId != null)
+      facts.add(EventFact.of("replaced-by-asset-id", replacedByAssetId, "https://calmlens.com/go/asset/" + replacedByAssetId));
     recordEvent(type, "low", actor, asset, facts);
   }
 
@@ -2074,10 +2122,28 @@ final class MockApi {
   /** An asset ID as the API's schema accepts it: {@code asset_} and 20 base62 characters. */
   private static final java.util.regex.Pattern ASSET_ID_PATTERN = java.util.regex.Pattern.compile("^asset_[0-9A-Za-z]{20}$");
 
+  /** A folder ID as the API's schema accepts it: {@code fldr_} and 20 base62 characters. */
+  private static final java.util.regex.Pattern FOLDER_ID_PATTERN = java.util.regex.Pattern.compile("^fldr_[0-9A-Za-z]{20}$");
+
+  /** The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA); the others take none. */
+  private static final Map<String, String> BATCH_ARGUMENTS = Map.of(
+      "add-tags", "tags", "remove-tags", "tags", "move", "folderId", "update-metadata", "metadata");
+
+  private static final Set<String> BATCH_OPERATIONS = Set.of(
+      "delete", "restore", "remove-content", "add-tags", "remove-tags", "move", "update-metadata");
+
+  /** The longest a batch tag may be, trimmed, plus one. */
+  private static final int BATCH_TAG_LIMIT = 200;
+
   /**
-   * POST /projects/:id/assets/batch: validated like the API's schema, then every asset must exist
-   * before anything changes. The operation is applied at once, in request order, instead of in the
-   * background. Mock assets carry no safety holds, so none is skipped.
+   * POST /projects/:id/assets/batch: validated like the API's schema (each operation takes the one
+   * argument it needs and no other), then every asset must exist, a {@code delete} or {@code
+   * restore} can't name a child asset ({@code asset/child-not-deletable}) and a {@code move} needs
+   * one of the project's folders ({@code folder/not-found}) before anything changes. The operation
+   * is applied at once, in request order, instead of in the background: {@code delete} trashes or
+   * deletes each asset as {@code assets.delete} does; {@code restore} restores each trashed one
+   * and skips the rest; {@code remove-content} removes the content; the edits record no event.
+   * Mock assets carry no safety holds, so none is skipped.
    */
   private JsonElement batch(JsonObject body, long now) throws Failure {
     JsonElement idsElement = body == null ? null : body.get("assetIds");
@@ -2093,16 +2159,50 @@ final class MockApi {
       unique.add(id.getAsString());
     }
     String operation = str(body, "operation");
-    if (!"delete".equals(operation) && !"remove-content".equals(operation)) throw Failure.validation("validation/invalid-value", "operation", body.get("operation"));
+    if (operation == null || !BATCH_OPERATIONS.contains(operation)) throw Failure.validation("validation/invalid-value", "operation", body.get("operation"));
+    JsonElement tags = body.get("tags"), folderId = body.get("folderId"), metadata = body.get("metadata");
+    if (tags != null) {
+      if (!tags.isJsonArray()) throw Failure.validation("validation/invalid-type", "tags", tags);
+      JsonArray list = tags.getAsJsonArray();
+      for (int index = 0; index < list.size(); index++) {
+        JsonElement tag = list.get(index);
+        if (!tag.isJsonPrimitive() || !tag.getAsJsonPrimitive().isString()) throw Failure.validation("validation/invalid-type", "tags." + index, tag);
+        if (tag.getAsString().strip().length() >= BATCH_TAG_LIMIT) throw Failure.validation("validation/invalid-value", "tags." + index, tag);
+      }
+      if (list.isEmpty()) throw Failure.validation("validation/too-small", "tags", tags);
+      if (list.size() > 50) throw Failure.validation("validation/too-big", "tags", tags);
+    }
+    if (folderId != null && !folderId.isJsonNull()) {
+      if (!folderId.isJsonPrimitive() || !folderId.getAsJsonPrimitive().isString()) throw Failure.validation("validation/invalid-type", "folderId", folderId);
+      if (!FOLDER_ID_PATTERN.matcher(folderId.getAsString()).matches()) throw Failure.validation("validation/invalid-format", "folderId", folderId);
+    }
+    if (metadata != null) {
+      if (metadata.isJsonNull()) throw Failure.validation("validation/invalid-type", "metadata", metadata);
+      checkMetadata(metadata);
+      if (metadata.getAsJsonArray().isEmpty()) throw Failure.validation("validation/too-small", "metadata", metadata);
+      if (metadata.getAsJsonArray().size() > 100) throw Failure.validation("validation/too-big", "metadata", metadata);
+    }
+    String needed = BATCH_ARGUMENTS.get(operation);
+    if (needed != null && !body.has(needed)) throw Failure.validation("validation/invalid-value", needed, null);
+    for (String field : List.of("tags", "folderId", "metadata"))
+      if (!field.equals(needed) && body.has(field)) throw Failure.validation("validation/invalid-value", field, body.get(field));
+    String target = operation.equals("move") && folderId != null && !folderId.isJsonNull() ? folderId.getAsString() : null;
+    if (target != null) folder(target);
     List<JsonObject> assets = new ArrayList<>();
-    for (String id : unique) assets.add(asset(id));
+    for (String id : unique) {
+      JsonObject asset = asset(id);
+      // A child is part of its parent's one decision: deleted and restored only with it.
+      if ((operation.equals("delete") || operation.equals("restore")) && str(asset, "parentId") != null)
+        throw new Failure(ErrorCodes.ASSET_CHILD_NOT_DELETABLE);
+      assets.add(asset);
+    }
     String batchId = createId("batch");
     for (JsonObject asset : assets) {
-      if (operation.equals("delete")) {
-        deleteAssetTree(str(asset, "id"));
-        lifecycle("asset.deleted", asset, API_KEY_ACTOR, batchId);
-      } else {
-        removeContent(asset, now, API_KEY_ACTOR, batchId, "requested");
+      switch (operation) {
+        case "delete" -> deleteOrTrash(asset, batchId);
+        case "restore" -> { if (isTrashed(asset)) restoreTrashed(asset, batchId); }
+        case "remove-content" -> removeContent(asset, now, API_KEY_ACTOR, batchId, "requested");
+        default -> { if (batchEdit(asset, operation, tags, target, metadata)) asset.addProperty("updatedAt", now); }
       }
     }
     JsonObject queued = new JsonObject();
@@ -2110,6 +2210,193 @@ final class MockApi {
     queued.addProperty("status", "queued");
     queued.addProperty("assetCount", assets.size());
     return queued;
+  }
+
+  /**
+   * Applies a batch edit as the API does (editedValues): tags added (trimmed, each once, after the
+   * asset's own) or removed keep the asset's others, a move sets the folder, and metadata items
+   * are set by ID, a null value removing one.
+   *
+   * @return whether the asset changed
+   */
+  private static boolean batchEdit(JsonObject asset, String operation, JsonElement tags, String folderId, JsonElement metadata) {
+    List<String> current = new ArrayList<>();
+    if (asset.get("tags") instanceof JsonArray list) list.forEach(tag -> current.add(tag.getAsString()));
+    switch (operation) {
+      case "add-tags": {
+        java.util.LinkedHashSet<String> added = new java.util.LinkedHashSet<>(current);
+        tags.getAsJsonArray().forEach(tag -> added.add(tag.getAsString().strip()));
+        if (added.size() == current.size()) return false;
+        JsonArray result = new JsonArray();
+        added.forEach(result::add);
+        asset.add("tags", result);
+        return true;
+      }
+      case "remove-tags": {
+        Set<String> removing = new HashSet<>();
+        tags.getAsJsonArray().forEach(tag -> removing.add(tag.getAsString().strip()));
+        JsonArray kept = new JsonArray();
+        current.stream().filter(tag -> !removing.contains(tag)).forEach(kept::add);
+        if (kept.size() == current.size()) return false;
+        asset.add("tags", kept);
+        return true;
+      }
+      case "move":
+        if (Objects.equals(str(asset, "folderId"), folderId)) return false;
+        asset.add("folderId", nullable(folderId));
+        return true;
+      case "update-metadata": {
+        Map<String, JsonElement> items = new LinkedHashMap<>();
+        if (asset.get("metadata") instanceof JsonArray list) list.forEach(item -> items.put(str(item.getAsJsonObject(), "id"), item));
+        for (JsonElement item : metadata.getAsJsonArray()) {
+          JsonObject entry = item.getAsJsonObject();
+          if (entry.get("value").isJsonNull()) items.remove(str(entry, "id"));
+          else items.put(str(entry, "id"), entry.deepCopy());
+        }
+        JsonArray result = new JsonArray();
+        items.values().forEach(result::add);
+        asset.add("metadata", result);
+        return true;
+      }
+      default: return false;
+    }
+  }
+
+  /**
+   * Like the API (deleteOrTrashAsset): into the project's trash, with its child assets, recording
+   * {@code asset.trashed}; or for good, recording {@code asset.deleted}, when the project keeps no
+   * trash ({@code trashRetentionDays} 0) or the asset is already in it.
+   */
+  private void deleteOrTrash(JsonObject asset, String batchId) {
+    JsonElement retention = toProjectSettings().getAsJsonObject("settings").get("trashRetentionDays");
+    if (isTrashed(asset) || (retention != null && retention.isJsonPrimitive() && retention.getAsLong() == 0)) {
+      deleteAssetTree(str(asset, "id"));
+      unlinkDeletedVersion(asset);
+      lifecycle("asset.deleted", asset, API_KEY_ACTOR, batchId);
+      return;
+    }
+    setTrashedAt(asset, now());
+    lifecycle("asset.trashed", asset, API_KEY_ACTOR, batchId);
+  }
+
+  /** Brings a trashed asset back with its child assets, recording {@code asset.restored}. */
+  private JsonObject restoreTrashed(JsonObject asset, String batchId) {
+    setTrashedAt(asset, null);
+    lifecycle("asset.restored", asset, API_KEY_ACTOR, batchId);
+    return asset;
+  }
+
+  /** Sets {@code trashedAt} on the asset and its descendants, as the API's trash does. */
+  private void setTrashedAt(JsonObject asset, Long trashedAt) {
+    long now = now();
+    for (String id : treeIds(str(asset, "id"))) {
+      JsonObject each = storage.assets.get(id);
+      if (each == null) continue;
+      each.add("trashedAt", trashedAt == null ? JsonNull.INSTANCE : new JsonPrimitive(trashedAt));
+      each.addProperty("updatedAt", now);
+    }
+  }
+
+  /** The asset's ID and its descendants': its child assets, theirs, and so on. */
+  private Set<String> treeIds(String id) {
+    Set<String> tree = new java.util.LinkedHashSet<>(List.of(id));
+    for (boolean added = true; added; ) {
+      added = false;
+      for (JsonObject other : projectAssets()) {
+        String parentId = str(other, "parentId");
+        if (parentId != null && tree.contains(parentId) && tree.add(str(other, "id"))) added = true;
+      }
+    }
+    return tree;
+  }
+
+  /**
+   * Like the API (settleAssetVersion), after every decision: an overwrite upload still claiming its
+   * external ID takes it over once it is approved (allowed or limited, and not held for a person to
+   * decide). The earlier holder gives it up, keeping {@code versionExternalId} and recording
+   * {@code replacedByAssetId} and {@code asset.replaced}; the new asset records {@code
+   * previousAssetId}. A refused upload keeps waiting, so a reviewer who later allows it moves the
+   * external ID then.
+   */
+  void settleVersion(JsonObject asset) {
+    String externalId = str(asset, "versionExternalId");
+    boolean claiming = externalId != null && str(asset, "externalId") == null && str(asset, "previousAssetId") == null
+        && str(asset, "replacedByAssetId") == null && str(asset, "parentId") == null && !isTrashed(asset);
+    JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
+    String decision = str(moderation, "decision");
+    String reason = moderation.get("pendingReview") instanceof JsonObject pending ? str(pending, "reason") : null;
+    boolean approved = ("allowed".equals(decision) || "limited".equals(decision)) && !"held".equals(reason) && !"uncertain".equals(reason);
+    if (!claiming || !approved || "removed".equals(str(asset.getAsJsonObject("content"), "status"))) return;
+    long now = now();
+    String id = str(asset, "id");
+    JsonObject previous = projectAssets().stream().filter(other -> !id.equals(str(other, "id")) && externalId.equals(str(other, "externalId")))
+        .findFirst().orElse(null);
+    // Recorded while the earlier version still holds the external ID, as the event names it.
+    if (previous != null) lifecycle("asset.replaced", previous, AUTOMATED_ACTOR, null, id);
+    if (previous != null) {
+      previous.add("externalId", JsonNull.INSTANCE);
+      previous.addProperty("versionExternalId", externalId);
+      previous.addProperty("replacedByAssetId", id);
+      previous.addProperty("updatedAt", now);
+    }
+    asset.addProperty("externalId", externalId);
+    asset.add("previousAssetId", nullable(previous == null ? null : str(previous, "id")));
+    asset.addProperty("updatedAt", now);
+  }
+
+  /**
+   * Keeps a version chain whole when a version is deleted for good, as the API does
+   * (unlinkDeletedVersion): its newer version now replaces its older one.
+   */
+  private void unlinkDeletedVersion(JsonObject asset) {
+    long now = now();
+    String previousId = str(asset, "previousAssetId"), replacedById = str(asset, "replacedByAssetId");
+    JsonObject older = previousId == null ? null : storage.assets.get(previousId);
+    JsonObject newer = replacedById == null ? null : storage.assets.get(replacedById);
+    if (older != null) {
+      older.add("replacedByAssetId", nullable(replacedById));
+      older.addProperty("updatedAt", now);
+    }
+    if (newer != null) {
+      newer.add("previousAssetId", nullable(previousId));
+      newer.addProperty("updatedAt", now);
+    }
+  }
+
+  /**
+   * GET /assets/:id/versions, as the API lists them (listAssetVersions): newest first, from the
+   * version holding the external ID back through each one it replaced. {@code cursor} is the ID of
+   * the next, older version, as {@code nextCursor} gave it; an unknown one gives an empty page.
+   */
+  private JsonObject listVersions(JsonObject asset, JsonObject q) throws Failure {
+    long pageSize = bounded(q, "pageSize", DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
+    java.util.function.Function<String, JsonObject> inProject = versionId -> {
+      JsonObject found = versionId == null ? null : storage.assets.get(versionId);
+      return found != null && projectId.equals(str(found, "projectId")) ? found : null;
+    };
+    String cursor = str(q, "cursor");
+    JsonObject next;
+    if (cursor != null && !cursor.isEmpty()) {
+      next = inProject.apply(cursor);
+    } else {
+      next = asset;
+      Set<String> seen = new HashSet<>(List.of(str(asset, "id")));
+      for (JsonObject newer = inProject.apply(str(asset, "replacedByAssetId")); newer != null && seen.add(str(newer, "id"));
+           newer = inProject.apply(str(newer, "replacedByAssetId")))
+        next = newer;
+    }
+    JsonArray items = new JsonArray();
+    Set<String> seen = new HashSet<>();
+    while (next != null && items.size() < pageSize && seen.add(str(next, "id"))) {
+      items.add(next);
+      next = inProject.apply(str(next, "previousAssetId"));
+    }
+    String nextCursor = next != null && !seen.contains(str(next, "id")) ? str(next, "id") : null;
+    JsonObject page = new JsonObject();
+    page.add("items", items);
+    page.add("nextCursor", nullable(nextCursor));
+    page.addProperty("hasMore", nextCursor != null);
+    return page;
   }
 
   /** Deletes an asset, its stored child assets and their content. */
@@ -2507,10 +2794,7 @@ final class MockApi {
       case "GET children": return page(projectAssets().stream().filter(child -> id.equals(str(child, "parentId"))).collect(Collectors.toList()), q, Json.write(new JsonPrimitive(id)), null);
       case "GET similar": return findSimilar(q);
       case "DELETE ":
-        storage.assets.remove(id);
-        storage.content.remove(id);
-        uploads.remove(id);
-        lifecycle("asset.deleted", asset, API_KEY_ACTOR, null);
+        deleteOrTrash(asset, null);
         return null;
       case "DELETE content": return removeContent(asset, now, API_KEY_ACTOR, null, "requested");
       case "POST retry":
@@ -2523,7 +2807,15 @@ final class MockApi {
         lifecycle("asset.retried", asset, API_KEY_ACTOR, null);
         moderateStored(asset, MockCalmLensServerClient.Trigger.RETRY, null);
         return asset;
-      case "POST decision": return decide(asset, body, now);
+      case "POST decision": {
+        JsonObject decided = decide(asset, body, now);
+        settleVersion(decided);
+        return decided;
+      }
+      case "POST restore":
+        if (!isTrashed(asset)) throw new Failure(ErrorCodes.ASSET_NOT_TRASHED);
+        return restoreTrashed(asset, null);
+      case "GET versions": return listVersions(asset, q);
       case "POST review-requests": return requestReview(asset, body, now);
       case "POST move": {
         String folderId = str(body, "folderId");
@@ -4315,6 +4607,7 @@ final class MockApi {
       values.add("visibility", orDefault(definition, "visibility", new JsonPrimitive("private")));
       values.add("processingOptions", orNull(definition, "processingOptions"));
       values.add("revealDecision", orDefault(definition, "revealDecision", new JsonPrimitive(false)));
+      values.add("allowOverwrite", orDefault(definition, "allowOverwrite", new JsonPrimitive(false)));
       values.add("dailyUploadLimit", orNull(definition, "dailyUploadLimit"));
       JsonElement limit = values.get("dailyUploadLimit");
       if ("anyone".equals(str(values, "access")) && (limit.isJsonNull() || limit.getAsDouble() == 0))
@@ -4370,6 +4663,7 @@ final class MockApi {
     JsonObject settings = new JsonObject();
     settings.addProperty("retainContent", true);
     settings.addProperty("blockUnmoderatedAssets", true);
+    settings.addProperty("trashRetentionDays", 30);
     settings.addProperty("storeSensitiveMetadata", false);
     settings.addProperty("streamingEnabled", false);
     settings.addProperty("autoTaggingEnabled", false);
@@ -4921,7 +5215,8 @@ final class MockApi {
     JsonObject asset = projectAssets().stream()
         .filter(a -> wantedId != null ? wantedId.equals(str(a, "id")) : !wantedExternalId.isEmpty() && wantedExternalId.equals(str(a, "externalId")))
         .findFirst().orElse(null);
-    if (asset == null) return error(notFound);
+    // Like the CDN, a trashed asset isn't delivered, as if it were deleted, until it is restored.
+    if (asset == null || isTrashed(asset)) return error(notFound);
     // Like the CDN, a grant counts only while its key may share the asset's folder.
     if (grant != null && !canShare(str(asset, "folderId")))
       return error(new Failure(ErrorCodes.SIGNED_URL_INVALID, 403, "The signed asset URL's grant is invalid"));

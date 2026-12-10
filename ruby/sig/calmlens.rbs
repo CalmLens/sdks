@@ -263,8 +263,9 @@ module CalmLens
     DEFAULT_DECISION_TIMEOUT: Integer
 
     def search: (query: String, ?mode: asset_search_mode, ?page_size: Integer, ?site_id: String, ?uploader_id: String, ?request_options: request_options) -> AssetSearchResult
-    def list: (?cursor: String, ?page_size: Integer, ?sort: sort, ?filter: String?, ?site_id: String, ?uploader_id: String, ?request_options: request_options) -> AssetPage
+    def list: (?cursor: String, ?page_size: Integer, ?sort: sort, ?filter: String?, ?trashed: bool, ?site_id: String, ?uploader_id: String, ?request_options: request_options) -> AssetPage
     def list_children: (String asset_id, ?cursor: String, ?page_size: Integer, ?sort: sort, ?request_options: request_options) -> AssetPage
+    def list_versions: (String asset_id, ?cursor: String, ?page_size: Integer, ?request_options: request_options) -> AssetPage
     def find_similar: (String asset_id, ?mode: "similar" | "duplicates", ?site_id: String, ?page_size: Integer, ?request_options: request_options) -> SimilarAssets
     def list_timeline: (String asset_id, ?cursor: String, ?page_size: Integer, ?request_options: request_options) -> AssetTimelinePage
     def retrieve: (String asset_id, ?wait_for: "decision", ?wait_timeout: Integer, ?request_options: request_options) -> Asset
@@ -276,14 +277,15 @@ module CalmLens
     def request_review: (String asset_id, ?note: String, ?reporter_id: String, ?request_options: request_options) -> AssetReviewRequest
     def remove_content: (String asset_id, ?request_options: request_options) -> Asset
     def delete: (String asset_id, ?request_options: request_options) -> nil
-    def batch: (asset_ids: Array[String], operation: asset_batch_operation, ?request_options: request_options) -> AssetBatch
+    def restore: (String asset_id, ?request_options: request_options) -> Asset
+    def batch: (asset_ids: Array[String], operation: asset_batch_operation, ?tags: Array[String], ?folder_id: String?, ?metadata: Array[metadata_item_input], ?request_options: request_options) -> AssetBatch
     def move: (String asset_id, folder_id: String?, ?request_options: request_options) -> Asset
-    def create: (name: String, content: upload_content, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
-               | (name: String, part: upload_first_part, ?total_size_in_bytes: Integer, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
-               | (name: String, url: String, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
-    def classify: (name: String, content: upload_content, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
-                 | (name: String, part: upload_first_part, ?total_size_in_bytes: Integer, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
-                 | (name: String, url: String, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
+    def create: (name: String, content: upload_content, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?overwrite: bool?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
+               | (name: String, part: upload_first_part, ?total_size_in_bytes: Integer, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?overwrite: bool?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
+               | (name: String, url: String, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?overwrite: bool?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
+    def classify: (name: String, content: upload_content, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?overwrite: bool?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
+                 | (name: String, part: upload_first_part, ?total_size_in_bytes: Integer, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?overwrite: bool?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
+                 | (name: String, url: String, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?overwrite: bool?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
     def upload_part: (String asset_id, part: upload_part, ?wait: bool, ?request_options: request_options) -> Asset
     # Waits between decision checks; a mock client's waits take no real time.
     private def sleep: (Numeric seconds) -> void
@@ -312,7 +314,7 @@ module CalmLens
     def retrieve: (String site_id, ?request_options: request_options) -> Site
     def update: (String site_id, ?name: String, ?origins: Array[String], ?default_folder_id: String?, ?human_check: human_check_mode, ?comments: comment_settings_input, ?revision: Integer, ?request_options: request_options) -> Site
     def delete: (String site_id, ?request_options: request_options) -> nil
-    def list_assets: (String site_id, ?cursor: String, ?page_size: Integer, ?sort: sort, ?filter: String?, ?uploader_id: String, ?request_options: request_options) -> AssetPage
+    def list_assets: (String site_id, ?cursor: String, ?page_size: Integer, ?sort: sort, ?filter: String?, ?trashed: bool, ?uploader_id: String, ?request_options: request_options) -> AssetPage
     def list_authors: (String site_id, ?cursor: String, ?page_size: Integer, ?status: author_status, ?sort: sort, ?request_options: request_options) -> AuthorPage
     def list_uploaders: (String site_id, ?cursor: String, ?page_size: Integer, ?sort: sort, ?request_options: request_options) -> UploaderPage
     def import_comments: (String site_id, comments: Array[comment_import_line], ?classify: bool, ?request_options: request_options) -> CommentImportResult
@@ -420,7 +422,7 @@ module CalmLens
 
   class Text < Resource
     private def initialize: (untyped session, Assets assets) -> void
-    def classify: (text: String, ?name: String, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
+    def classify: (text: String, ?name: String, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?overwrite: bool?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
   end
 
   class Events < Resource

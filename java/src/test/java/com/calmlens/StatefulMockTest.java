@@ -591,7 +591,7 @@ class StatefulMockTest {
   /** Pages of a filtered feed keep their filters: a cursor sent without them would be refused. */
   @Test void eventPagesKeepTheirFiltersAndMalformedFiltersAreRefused() throws Exception {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
-    EventListParams.Builder uploads = EventListParams.builder().setTypes(List.of(EventType.ASSET_UPLOADED, EventType.ASSET_DELETED)).setPageSize(1);
+    EventListParams.Builder uploads = EventListParams.builder().setTypes(List.of(EventType.ASSET_UPLOADED, EventType.ASSET_TRASHED)).setPageSize(1);
     String start = mock.client().events().list(uploads.build()).getNextCursor();
     Asset first = mock.client().assets().classify(kept("first.png").build());
     Asset second = mock.client().assets().classify(kept("second.png").build());
@@ -599,7 +599,7 @@ class StatefulMockTest {
     List<String> seen = new java.util.ArrayList<>();
     for (EventsPage page : mock.client().events().pages(uploads.setCursor(start).build()))
       page.getItems().forEach(event -> seen.add(event.getType().getValue() + " " + event.getResource().orElseThrow().getId()));
-    assertEquals(List.of("asset.uploaded " + first.getId(), "asset.uploaded " + second.getId(), "asset.deleted " + first.getId()), seen);
+    assertEquals(List.of("asset.uploaded " + first.getId(), "asset.uploaded " + second.getId(), "asset.trashed " + first.getId()), seen);
 
     MockApi api = new MockApi("project-1", "https://api.calmlens.com/v1", "https://cdn.calmlens.com/v1", deterministic());
     // Like the API, the list's first refused type is the issue's path.
@@ -608,6 +608,20 @@ class StatefulMockTest {
     assertIssue(raw(api, "GET", "/projects/project-1/events", java.util.Map.of("types", "asset.uploaded,"), null, null), "types.1", "validation/invalid-value");
     assertIssue(raw(api, "GET", "/projects/project-1/events", java.util.Map.of("assetId", "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"), null, null),
         "assetId", "validation/invalid-format");
+  }
+
+  /** A batch move with a cleared folder sends folderId null, which moves every asset to the project root. */
+  @Test void aBatchMoveWithAClearedFolderMovesAssetsToTheRoot() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Uploads").build());
+    Asset asset = mock.client().assets().classify(kept("photo.png").setFolderId(folder.getId()).build());
+    assertEquals(Optional.of(folder.getId()), asset.getFolderId());
+    int sent = mock.requests().size();
+    mock.client().assets().batch(AssetBatchParams.builder().setAssetIds(List.of(asset.getId()))
+        .setOperation(AssetBatchOperation.MOVE).clearFolderId().build());
+    JsonObject body = JsonParser.parseString(new String(mock.requests().get(sent).body(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+    assertTrue(body.get("folderId").isJsonNull());
+    assertEquals(Optional.empty(), mock.client().assets().retrieve(asset.getId()).getFolderId());
   }
 
   /** The client sends the types as one comma-separated value, and none when the list is empty. */

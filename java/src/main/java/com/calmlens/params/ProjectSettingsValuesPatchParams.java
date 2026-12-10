@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 public final class ProjectSettingsValuesPatchParams extends ApiParams {
   private final @Nullable Patch<Boolean> retainContent;
   private final @Nullable Patch<Boolean> blockUnmoderatedAssets;
+  private final @Nullable Patch<Integer> trashRetentionDays;
   private final @Nullable Patch<Boolean> storeSensitiveMetadata;
   private final @Nullable Patch<Boolean> streamingEnabled;
   private final @Nullable Patch<Boolean> autoTaggingEnabled;
@@ -19,6 +20,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     super(builder);
     this.retainContent = builder.retainContent;
     this.blockUnmoderatedAssets = builder.blockUnmoderatedAssets;
+    this.trashRetentionDays = builder.trashRetentionDays;
     this.storeSensitiveMetadata = builder.storeSensitiveMetadata;
     this.streamingEnabled = builder.streamingEnabled;
     this.autoTaggingEnabled = builder.autoTaggingEnabled;
@@ -35,6 +37,9 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
 
   /** @return whether unmoderated assets are withheld: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Boolean> getBlockUnmoderatedAssets() { return java.util.Optional.ofNullable(blockUnmoderatedAssets == null ? null : blockUnmoderatedAssets.get()); }
+
+  /** @return how many days a deleted asset stays in the trash, where it can be restored, before it is deleted for good: 0 to 365 (default 30); 0 deletes at once: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<Integer> getTrashRetentionDays() { return java.util.Optional.ofNullable(trashRetentionDays == null ? null : trashRetentionDays.get()); }
 
   /** @return whether to keep sensitive file metadata: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Boolean> getStoreSensitiveMetadata() { return java.util.Optional.ofNullable(storeSensitiveMetadata == null ? null : storeSensitiveMetadata.get()); }
@@ -58,12 +63,13 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear(); }
+  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("trashRetentionDays") && trashRetentionDays != null && trashRetentionDays.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear(); }
 
   /** Builds {@link ProjectSettingsValuesPatchParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable Patch<Boolean> retainContent;
     private @Nullable Patch<Boolean> blockUnmoderatedAssets;
+    private @Nullable Patch<Integer> trashRetentionDays;
     private @Nullable Patch<Boolean> storeSensitiveMetadata;
     private @Nullable Patch<Boolean> streamingEnabled;
     private @Nullable Patch<Boolean> autoTaggingEnabled;
@@ -98,6 +104,19 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
      * @return this builder
      */
     public Builder clearBlockUnmoderatedAssets() { this.blockUnmoderatedAssets = Patch.clear(); return this; }
+
+    /**
+     * @param value how many days a deleted asset stays in the trash, where it can be restored, before it is deleted for good: 0 to 365 (default 30); 0 deletes at once; null unsets it
+     * @return this builder
+     */
+    public Builder setTrashRetentionDays(@Nullable Integer value) { this.trashRetentionDays = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for trashRetentionDays, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearTrashRetentionDays() { this.trashRetentionDays = Patch.clear(); return this; }
 
     /**
      * @param value whether to keep sensitive file metadata; null unsets it

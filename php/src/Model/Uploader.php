@@ -25,6 +25,7 @@ use CalmLens\CalmLensObject;
  * @property-read self::VISIBILITY_* $visibility
  * @property-read null|ProcessingOptions $processingOptions
  * @property-read bool $revealDecision
+ * @property-read bool $allowOverwrite
  * @property-read null|int $dailyUploadLimit
  * @property-read int $createdAt
  * @property-read null|int $updatedAt

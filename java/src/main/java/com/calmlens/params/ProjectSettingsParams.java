@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 public final class ProjectSettingsParams extends ApiParams {
   private final @Nullable Boolean retainContent;
   private final @Nullable Boolean blockUnmoderatedAssets;
+  private final @Nullable Integer trashRetentionDays;
   private final @Nullable Boolean storeSensitiveMetadata;
   private final @Nullable Boolean streamingEnabled;
   private final @Nullable Boolean autoTaggingEnabled;
@@ -19,6 +20,7 @@ public final class ProjectSettingsParams extends ApiParams {
     super(builder);
     this.retainContent = builder.retainContent;
     this.blockUnmoderatedAssets = builder.blockUnmoderatedAssets;
+    this.trashRetentionDays = builder.trashRetentionDays;
     this.storeSensitiveMetadata = builder.storeSensitiveMetadata;
     this.streamingEnabled = builder.streamingEnabled;
     this.autoTaggingEnabled = builder.autoTaggingEnabled;
@@ -35,6 +37,9 @@ public final class ProjectSettingsParams extends ApiParams {
 
   /** @return whether unmoderated assets are withheld; empty when unset */
   public java.util.Optional<Boolean> getBlockUnmoderatedAssets() { return java.util.Optional.ofNullable(blockUnmoderatedAssets); }
+
+  /** @return how many days a deleted asset stays in the trash, where it can be restored, before it is deleted for good: 0 to 365 (default 30); 0 deletes at once; empty when unset */
+  public java.util.Optional<Integer> getTrashRetentionDays() { return java.util.Optional.ofNullable(trashRetentionDays); }
 
   /** @return whether to keep sensitive file metadata; empty when unset */
   public java.util.Optional<Boolean> getStoreSensitiveMetadata() { return java.util.Optional.ofNullable(storeSensitiveMetadata); }
@@ -64,6 +69,7 @@ public final class ProjectSettingsParams extends ApiParams {
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable Boolean retainContent;
     private @Nullable Boolean blockUnmoderatedAssets;
+    private @Nullable Integer trashRetentionDays;
     private @Nullable Boolean storeSensitiveMetadata;
     private @Nullable Boolean streamingEnabled;
     private @Nullable Boolean autoTaggingEnabled;
@@ -84,6 +90,12 @@ public final class ProjectSettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder setBlockUnmoderatedAssets(@Nullable Boolean value) { this.blockUnmoderatedAssets = value; return this; }
+
+    /**
+     * @param value how many days a deleted asset stays in the trash, where it can be restored, before it is deleted for good: 0 to 365 (default 30); 0 deletes at once; null unsets it
+     * @return this builder
+     */
+    public Builder setTrashRetentionDays(@Nullable Integer value) { this.trashRetentionDays = value; return this; }
 
     /**
      * @param value whether to keep sensitive file metadata; null unsets it

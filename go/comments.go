@@ -268,6 +268,8 @@ type ListSiteAssetsOptions struct {
 	PageSize int     `json:"pageSize,omitempty"`
 	Sort     string  `json:"sort,omitempty"`
 	Filter   *string `json:"filter,omitempty"`
+	// Trashed lists only the site's assets in the project's trash; otherwise they are left out.
+	Trashed bool `json:"trashed,omitempty"`
 	// UploaderID lists only the assets uploaded through this uploader.
 	UploaderID string `json:"uploaderId,omitempty"`
 	Params     `json:"-"`

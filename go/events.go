@@ -21,6 +21,9 @@ const (
 	EventAssetTagged               EventType = "asset.tagged"
 	EventAssetDeleted              EventType = "asset.deleted"
 	EventAssetContentRemoved       EventType = "asset.content-removed"
+	EventAssetTrashed              EventType = "asset.trashed"
+	EventAssetRestored             EventType = "asset.restored"
+	EventAssetReplaced             EventType = "asset.replaced"
 	EventAssetRetried              EventType = "asset.retried"
 	EventAssetHashMatched          EventType = "asset.hash-matched"
 	EventAssetReviewRequested      EventType = "asset.review-requested"
@@ -110,6 +113,7 @@ const (
 	FactInviteeEmail             EventFactKey = "invitee-email"
 	FactMatchAction              EventFactKey = "match-action"
 	FactParentAsset              EventFactKey = "parent-asset"
+	FactReplacedByAssetID        EventFactKey = "replaced-by-asset-id"
 	FactRegion                   EventFactKey = "region"
 	FactReviewID                 EventFactKey = "review-id"
 	FactReviewReason             EventFactKey = "review-reason"
@@ -367,13 +371,22 @@ type AuthorSignalDetectedFacts struct {
 	AssetID  string              `json:"asset-id"`
 }
 
-// AssetRemovedFacts are the facts of EventAssetDeleted, EventAssetContentRemoved and
-// EventAssetRetried. BatchID, on the deletions and content removals an Assets.Batch operation
-// causes, is its BatchAssetsResponse.BatchID; nil otherwise.
+// AssetRemovedFacts are the facts of EventAssetDeleted, EventAssetContentRemoved,
+// EventAssetTrashed, EventAssetRestored and EventAssetRetried. BatchID, on the events an
+// Assets.Batch operation causes, is its BatchAssetsResponse.BatchID; nil otherwise.
 type AssetRemovedFacts struct {
 	AssetName *string    `json:"asset-name"`
 	AssetType *AssetType `json:"asset-type"`
 	BatchID   *string    `json:"batch-id"`
+}
+
+// AssetReplacedFacts are the facts of EventAssetReplaced, sent when a newer upload with the
+// asset's external ID was approved and took it over. ReplacedByAssetID is that newer version,
+// as in the asset's ReplacedByAssetID.
+type AssetReplacedFacts struct {
+	AssetName         *string    `json:"asset-name"`
+	AssetType         *AssetType `json:"asset-type"`
+	ReplacedByAssetID string     `json:"replaced-by-asset-id"`
 }
 
 // UsageUploadsPausedFacts are the facts of EventUsageUploadsPaused. Reason is "spend-limit",

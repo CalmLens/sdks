@@ -41,6 +41,9 @@ final class Event extends CalmLensObject
     public const TYPE_ASSET_TAGGED = 'asset.tagged';
     public const TYPE_ASSET_DELETED = 'asset.deleted';
     public const TYPE_ASSET_CONTENT_REMOVED = 'asset.content-removed';
+    public const TYPE_ASSET_TRASHED = 'asset.trashed';
+    public const TYPE_ASSET_RESTORED = 'asset.restored';
+    public const TYPE_ASSET_REPLACED = 'asset.replaced';
     public const TYPE_ASSET_RETRIED = 'asset.retried';
     public const TYPE_ASSET_REVIEW_REQUESTED = 'asset.review-requested';
     public const TYPE_ASSET_REPORTED = 'asset.reported';

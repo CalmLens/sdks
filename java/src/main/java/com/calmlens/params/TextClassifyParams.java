@@ -17,6 +17,7 @@ public final class TextClassifyParams extends ApiParams {
   private final @Nullable String authorId;
   private final @Nullable ModerationContextParams context;
   private final @Nullable String externalId;
+  private final @Nullable Boolean overwrite;
   private final @Nullable String externalUrl;
   private final @Nullable Patch<String> folderId;
   private final @Nullable String uploaderId;
@@ -33,6 +34,7 @@ public final class TextClassifyParams extends ApiParams {
     this.authorId = builder.authorId;
     this.context = builder.context;
     this.externalId = builder.externalId;
+    this.overwrite = builder.overwrite;
     this.externalUrl = builder.externalUrl;
     this.folderId = builder.folderId;
     this.uploaderId = builder.uploaderId;
@@ -69,6 +71,9 @@ public final class TextClassifyParams extends ApiParams {
   /** @return your identifier for the asset; empty when unset */
   public java.util.Optional<String> getExternalId() { return java.util.Optional.ofNullable(externalId); }
 
+  /** @return whether the text is a new version of the asset holding {@code externalId}; empty when unset */
+  public java.util.Optional<Boolean> getOverwrite() { return java.util.Optional.ofNullable(overwrite); }
+
   /** @return your URL for the asset; empty when unset */
   public java.util.Optional<String> getExternalUrl() { return java.util.Optional.ofNullable(externalUrl); }
 
@@ -98,6 +103,7 @@ public final class TextClassifyParams extends ApiParams {
     private @Nullable String authorId;
     private @Nullable ModerationContextParams context;
     private @Nullable String externalId;
+    private @Nullable Boolean overwrite;
     private @Nullable String externalUrl;
     private @Nullable Patch<String> folderId;
     private @Nullable String uploaderId;
@@ -158,6 +164,15 @@ public final class TextClassifyParams extends ApiParams {
      * @return this builder
      */
     public Builder setExternalId(@Nullable String value) { this.externalId = value; return this; }
+
+    /**
+     * Classifies the text as a new version of the asset holding {@code externalId}, as {@link
+     * AssetCreateParams.Builder#setOverwrite(Boolean)} does. Needs {@code externalId}.
+     *
+     * @param value whether to upload a new version; null unsets it
+     * @return this builder
+     */
+    public Builder setOverwrite(@Nullable Boolean value) { this.overwrite = value; return this; }
 
     /**
      * @param value your URL for the asset; null unsets it

@@ -39,6 +39,7 @@ import type {
   AssetSearchQuery,
   AssetSearchResponse,
   AssetTimelinePage,
+  AssetVersionsPage,
   AssignPolicyOptions,
   Author,
   AuthorIdOptions,
@@ -96,6 +97,7 @@ import type {
   ListAssetChildrenOptions,
   ListAssetsOptions,
   ListAssetTimelineOptions,
+  ListAssetVersionsOptions,
   ListAuthorsOptions,
   ListCommentersOptions,
   ListCommentsOptions,
@@ -124,6 +126,7 @@ import type {
   RequestAssetReviewOptions,
   RequestOptions,
   ResetPolicyOptions,
+  RestoreAssetOptions,
   RetrieveAssetByExternalIdOptions,
   RetrieveAssetOptions,
   RetryAssetOptions,
@@ -747,6 +750,29 @@ export default class CalmLensServerClient {
       },
 
       /**
+       * Lists the versions of an asset uploaded with the same `externalId` and `overwrite: true`,
+       * newest first: the current version, then each earlier one it replaced. Name any version of
+       * the chain. Await it for one page, or `for await` over it for every version.
+       */
+      listVersions: (
+        options: ListAssetVersionsOptions,
+        requestOptions?: RequestOptions,
+      ): ListPromise<AssetVersionsPage> =>
+        this.#paginate(
+          "assets.listVersions",
+          options ?? ({} as ListAssetVersionsOptions),
+          requestOptions,
+          ({ assetId, ...query }) =>
+            this.#send(
+              "assets.listVersions",
+              requestOptions,
+              "GET",
+              `/assets/${requireId(assetId, "Asset ID")}/versions`,
+              { query },
+            ),
+        ),
+
+      /**
        * Lists an audio or video asset's findings timeline, in time order. Await it for one page,
        * or `for await` over it for every segment.
        * `classification.moderation.timeline.segmentCount` says how many segments there are.
@@ -942,8 +968,12 @@ export default class CalmLensServerClient {
       },
 
       /**
-       * Deletes an asset record together with its stored content. An asset extracted from another
-       * (one with a `parentId`) fails with `asset/child-not-deletable`: delete its parent instead.
+       * Deletes an asset with its child assets. It goes into the project's trash for
+       * `trashRetentionDays` (30 by default), where it is no longer delivered or listed but can be
+       * restored with `assets.restore`, and is then deleted for good. Deleting an asset already in
+       * the trash, or in a project whose `trashRetentionDays` is 0, deletes it for good at once. An
+       * asset extracted from another (one with a `parentId`) fails with
+       * `asset/child-not-deletable`: delete its parent instead.
        */
       delete: async (
         options: DeleteAssetOptions,
@@ -959,20 +989,40 @@ export default class CalmLensServerClient {
       },
 
       /**
-       * Deletes up to 500 assets (`operation: "delete"`) or removes their stored content
-       * (`"remove-content"`) in one request. Every asset must exist in the project and the key
-       * needs `assets:delete` for its folder, and a deletion can't name an asset extracted from
-       * another (`asset/child-not-deletable`), or nothing is queued. Resolves with
+       * Restores an asset from the project's trash, with its child assets: it is delivered and
+       * listed again. Rejects with `asset/not-trashed` for an asset that isn't in the trash.
+       */
+      restore: async (
+        options: RestoreAssetOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Asset>> => {
+        const { assetId } = checked("assets.restore", options);
+        return this.#send(
+          "assets.restore",
+          requestOptions,
+          "POST",
+          `/assets/${requireId(assetId, "Asset ID")}/restore`,
+        );
+      },
+
+      /**
+       * Runs one operation on up to 500 assets: `delete` (into the trash, or for good),
+       * `restore`, `remove-content`, `add-tags` or `remove-tags` (with `tags`), `move` (with
+       * `folderId`) or `update-metadata` (with `metadata`). Every asset must exist in the project
+       * and the key needs `assets:delete` (or `assets:update` to tag, move or edit metadata) for
+       * its folder, and `delete` and `restore` can't name an asset extracted from another
+       * (`asset/child-not-deletable`), or nothing is queued. Resolves with
        * `{ batchId, status: "queued", assetCount }` once queued; the work runs in the background
-       * and records `asset.deleted` or `asset.content-removed` for each asset, with a `batch-id`
-       * fact naming `batchId`. Assets under a safety hold are skipped. Retried only with an
-       * `idempotencyKey` request option.
+       * and records `asset.trashed`, `asset.deleted`, `asset.restored` or `asset.content-removed`
+       * for each asset it deletes, restores or empties, with a `batch-id` fact naming `batchId`.
+       * Assets under a safety hold are skipped. Retried only with an `idempotencyKey` request
+       * option.
        */
       batch: async (
         options: BatchAssetsOptions,
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<BatchAssetsResponse>> => {
-        const { assetIds, operation } = checked("assets.batch", options);
+        const { assetIds, ...body } = checked("assets.batch", options);
         if (!Array.isArray(assetIds) || assetIds.some((assetId) => typeof assetId !== "string")) {
           throw invalidArgument("assetIds must be an array of asset IDs");
         }
@@ -982,7 +1032,7 @@ export default class CalmLensServerClient {
           "POST",
           `${this.#projectPath}/assets/batch`,
           {
-            body: { assetIds, operation },
+            body: { assetIds, ...body },
           },
         );
       },

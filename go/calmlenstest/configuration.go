@@ -140,6 +140,7 @@ func (m *MockServerClient) ensureUploaders(body calmlens.JSON, now int64) (any, 
 			"visibility":          orDefault(definition["visibility"], string(calmlens.VisibilityPrivate)),
 			"processingOptions":   definition["processingOptions"],
 			"revealDecision":      orDefault(definition["revealDecision"], false),
+			"allowOverwrite":      orDefault(definition["allowOverwrite"], false),
 			"dailyUploadLimit":    definition["dailyUploadLimit"],
 		}
 		if text(values["access"]) == string(calmlens.UploaderAccessAnyone) && number(values["dailyUploadLimit"]) == 0 {
@@ -221,6 +222,10 @@ func (m *MockServerClient) applyUploader(options calmlens.JSON, hasContent bool,
 	if text(options["visibility"]) != "" && options["visibility"] != uploader["visibility"] {
 		return nil, notAllowed("visibility")
 	}
+	// Replacing an asset by external ID is the uploader's to allow.
+	if options["overwrite"] == true && uploader["allowOverwrite"] != true {
+		return nil, notAllowed("overwrite")
+	}
 	if hasContent {
 		allowed, _ := uploader["allowedContentTypes"].([]any)
 		if len(allowed) > 0 && !acceptedByUploader(text(options["name"]), mime, allowed) {
@@ -294,6 +299,7 @@ func (m *MockServerClient) projectSettings() calmlens.JSON {
 	settings := calmlens.JSON{
 		"retainContent": true, "blockUnmoderatedAssets": true, "storeSensitiveMetadata": false,
 		"streamingEnabled": false, "autoTaggingEnabled": false, "aiMediaSearchEnabled": false, "remoteUrlRule": nil,
+		"trashRetentionDays": 30,
 	}
 	for key, value := range m.config.settings {
 		settings[key] = value

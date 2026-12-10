@@ -413,6 +413,8 @@ async fn failed_processing_can_be_retried_and_deleted_content_cannot() {
         removed.content.removal_reason,
         Some(AssetContentRemovalReason::Requested)
     );
+    // The first deletion moves the asset into the trash; the second deletes it for good.
+    mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
     mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
     let error = mock
         .assets()
@@ -1249,6 +1251,8 @@ async fn retrieve_asset_returns_none_for_an_event_without_an_asset() {
         delivery.resource.as_ref().map(|r| r.sequence)
     );
 
+    // The first deletion moves the asset into the trash; the second deletes it for good.
+    mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
     mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
     let error = mock.events().retrieve_asset(&delivery).await.unwrap_err();
     assert_eq!(error.code(), &ErrorCode::AssetNotFound);

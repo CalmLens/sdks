@@ -49,6 +49,8 @@ module CalmLens
         'GET assets/*' => 'assets.retrieve',
         'PATCH assets/*' => 'assets.update',
         'GET assets/*/children' => 'assets.listChildren',
+        'GET assets/*/versions' => 'assets.listVersions',
+        'POST assets/*/restore' => 'assets.restore',
         'GET assets/*/similar' => 'assets.findSimilar',
         'POST assets/*/decision' => 'assets.decide',
         'POST assets/*/review-requests' => 'assets.requestReview',

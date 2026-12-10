@@ -206,6 +206,7 @@ const uploaderValues = (definition: Omit<UploaderDefinition, "revision">) => {
     visibility: definition.visibility ?? "private",
     processingOptions: definition.processingOptions ?? null,
     revealDecision: definition.revealDecision ?? false,
+    allowOverwrite: definition.allowOverwrite ?? false,
     dailyUploadLimit: definition.dailyUploadLimit ?? null,
   };
 };

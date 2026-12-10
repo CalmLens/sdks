@@ -42,7 +42,7 @@ import {
   isAcceptedUploadMimeType,
   parseTransformSelector,
 } from "../client/CalmLensUtils";
-import type { ProcessingOptions } from "../contract/Asset.js";
+import type { MetadataItem, ProcessingOptions } from "../contract/Asset.js";
 import { validateAssetPayload } from "../contract/AssetPayload.js";
 import {
   ASSET_GRANT_MAC_BYTES,
@@ -74,6 +74,7 @@ import {
 } from "../contract/ModerationContextLimits.js";
 import { type PermissionGrant, permits } from "../contract/Permissions.js";
 import { placeholderHashToDataURL } from "../contract/PlaceholderHashDecode.js";
+import { ASSET_BATCH_OPERATIONS } from "../contract/PublicApiSchemas.js";
 import {
   getRejectedUploadMimeTypeError,
   MAX_IMAGE_UPLOAD_BYTES,
@@ -152,6 +153,8 @@ const MOCK_OPERATIONS = [
   "assets.requestReview",
   "assets.removeContent",
   "assets.delete",
+  "assets.restore",
+  "assets.listVersions",
   "assets.batch",
   "text.classify",
   "cdn.serve",
@@ -305,7 +308,7 @@ export type MockEventInput = Partial<Omit<TypedEvent, "type" | "resource">> & {
  * The uploader settings a `MockCalmLensAppClient` applies, as the API would, with the same
  * names as an `uploaders.ensure` definition. `access` defaults to `anyone` (`token` refuses
  * uploads without a token, like **Users your server approves**), `allowedContentTypes` to any
- * type, `revealDecision` to `true`, `visibility` to `public` and
+ * type, `revealDecision` to `true`, `allowOverwrite` to `false`, `visibility` to `public` and
  * `processingOptions.retainContent` to `true`, so the CDN can serve the upload.
  * `processingOptions.features` turns on features such as face detection for its uploads.
  */
@@ -317,6 +320,7 @@ const MOCK_UPLOADER_KEYS = [
   "allowedContentTypes",
   "maxSizeInBytes",
   "revealDecision",
+  "allowOverwrite",
   "visibility",
   "folderId",
   "processingOptions",
@@ -793,6 +797,7 @@ const UPLOAD_OPTION_KEYS = [
   "authorId",
   "context",
   "externalId",
+  "overwrite",
   "externalUrl",
   "folderId",
   "siteId",
@@ -885,6 +890,88 @@ const checkMetadata = (metadata: unknown) => {
       throw invalidField("validation/invalid-value", `metadata.${index}.value`, value);
     }
   });
+};
+
+/** The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA). */
+const BATCH_ARGUMENTS: Record<string, "tags" | "folderId" | "metadata" | undefined> = {
+  "add-tags": "tags",
+  "remove-tags": "tags",
+  move: "folderId",
+  "update-metadata": "metadata",
+};
+
+/** Checks a batch's `tags`, `folderId` and `metadata` as the API's schema does, when sent. */
+const checkBatchArguments = ({
+  tags,
+  folderId,
+  metadata,
+}: {
+  tags: unknown;
+  folderId: unknown;
+  metadata: unknown;
+}) => {
+  if (tags !== undefined) {
+    if (!Array.isArray(tags)) throw invalidField("validation/invalid-type", "tags", tags);
+    tags.forEach((tag: unknown, index) => {
+      if (typeof tag !== "string")
+        throw invalidField("validation/invalid-type", `tags.${index}`, tag);
+      if (tag.trim().length >= SANE_NAME_LIMIT)
+        throw invalidField("validation/invalid-value", `tags.${index}`, tag);
+    });
+    if (tags.length === 0) throw invalidField("validation/too-small", "tags", tags);
+    if (tags.length > 50) throw invalidField("validation/too-big", "tags", tags);
+  }
+  if (folderId !== undefined && folderId !== null) {
+    if (typeof folderId !== "string")
+      throw invalidField("validation/invalid-type", "folderId", folderId);
+    if (!isId(folderId, "fldr"))
+      throw invalidField("validation/invalid-format", "folderId", folderId);
+  }
+  if (metadata !== undefined) {
+    if (metadata === null) throw invalidField("validation/invalid-type", "metadata", metadata);
+    checkMetadata(metadata);
+    const items = metadata as unknown[];
+    if (items.length === 0) throw invalidField("validation/too-small", "metadata", metadata);
+    if (items.length > 100) throw invalidField("validation/too-big", "metadata", metadata);
+  }
+};
+
+/**
+ * What a batch edit changes on an asset, as the API applies it (editedValues), or `undefined`
+ * when it changes nothing: tags added or removed keep the asset's others, and metadata items are
+ * set by ID, a `null` value removing one.
+ */
+const batchEditedValues = (
+  asset: Asset,
+  operation: string,
+  data: { tags?: string[]; folderId?: string | null; metadata?: MetadataItem[] },
+): Partial<Asset> | undefined => {
+  const tags = asset.tags ?? [];
+  switch (operation) {
+    case "add-tags": {
+      const added = [...new Set([...tags, ...(data.tags ?? []).map((tag) => tag.trim())])];
+      return added.length === tags.length ? undefined : { tags: added };
+    }
+    case "remove-tags": {
+      const removing = new Set((data.tags ?? []).map((tag) => tag.trim()));
+      const kept = tags.filter((tag) => !removing.has(tag));
+      return kept.length === tags.length ? undefined : { tags: kept };
+    }
+    case "move":
+      return (asset.folderId ?? null) === (data.folderId ?? null)
+        ? undefined
+        : { folderId: data.folderId ?? null };
+    case "update-metadata": {
+      const items = new Map((asset.metadata ?? []).map((item) => [item.id, item]));
+      for (const item of data.metadata ?? []) {
+        if (item.value === null) items.delete(item.id);
+        else items.set(item.id, item);
+      }
+      return { metadata: [...items.values()] };
+    }
+    default:
+      return undefined;
+  }
 };
 
 /** A request as the in-memory API reads it. */
@@ -1503,6 +1590,10 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
           : ["assets.delete"];
     case "content":
       return ["assets.removeContent"];
+    case "restore":
+      return ["assets.restore"];
+    case "versions":
+      return ["assets.listVersions"];
     case "children":
       return ["assets.listChildren"];
     case "similar":
@@ -1577,6 +1668,8 @@ interface UploadFields {
   authorId?: string;
   context?: { items: ModerationContextItem[] };
   externalId?: string;
+  /** Upload a new version of the asset holding `externalId` (`resolveOverwriteExternalId`). */
+  overwrite?: unknown;
   externalUrl?: string;
   folderId?: string;
   /** The site the content came from: one of the project's, or an uploader's own. */
@@ -2008,7 +2101,7 @@ export class MockCalmLensApi {
         note,
         categories,
       });
-      return stored;
+      return this.settleVersion(stored);
     }
     if (decision !== "purged" && decision !== "blocked" && status === "purged") {
       throw fail(API_ERROR_CODES.ASSET_CONTENT_PURGED);
@@ -2150,7 +2243,7 @@ export class MockCalmLensApi {
       } as MockEventInput,
       stored.externalId ?? null,
     );
-    return stored;
+    return this.settleVersion(stored);
   }
 
   /** The `CalmLensError` the real client throws for an API failure, for helpers that send none. */
@@ -2617,6 +2710,10 @@ export class MockCalmLensApi {
           return this.requestReview(id, this.json(request));
         case "DELETE content":
           return [200, await this.removeContent(await this.findOwnAsset(id))];
+        case "POST restore":
+          return [200, await this.restoreAsset(id)];
+        case "GET versions":
+          return [200, await this.listVersions(id, request.query)];
       }
     }
     if (root === "folders" && id !== undefined && rest.length === 0) {
@@ -4084,13 +4181,21 @@ export class MockCalmLensApi {
   }
 
   /**
+   * Like the API (listedAssetCondition): the trash is left out unless `trashed=true` lists only
+   * it, and previous versions, replaced by a newer upload with their external ID, never listed.
    * `siteId` (or the site of `/sites/:siteId/assets`) and `uploaderId` keep only the assets that
    * came from that site or uploader.
    */
   private async listAssets(query: URLSearchParams, siteParam?: string) {
+    const rawTrashed = query.get("trashed");
+    if (rawTrashed !== null && rawTrashed !== "true" && rawTrashed !== "false")
+      throw invalidField("validation/invalid-type", "trashed", rawTrashed);
+    const trashed = rawTrashed === "true";
     const { siteId, uploaderId } = this.assetSourceFilters(query, siteParam);
     let assets = (await this.databaseStorage.listAssets(this.projectId)).filter(
       (asset) =>
+        Boolean(asset.trashedAt) === trashed &&
+        !asset.replacedByAssetId &&
         (siteId === null || asset.siteId === siteId) &&
         (uploaderId === null || asset.uploaderId === uploaderId),
     );
@@ -4103,7 +4208,7 @@ export class MockCalmLensApi {
       throw error;
     }
     return createPage(assets, page, {
-      scope: JSON.stringify([this.projectId, siteId, uploaderId, filter ?? null]),
+      scope: JSON.stringify([this.projectId, siteId, uploaderId, filter ?? null, trashed]),
       fail: this.pageFailure,
     });
   }
@@ -4198,12 +4303,210 @@ export class MockCalmLensApi {
     return this.databaseStorage.updateAsset({ ...asset, ...body, updatedAt: this.now() });
   }
 
+  /**
+   * Like the API (deleteOrTrashAsset): into the project's trash, with its child assets, recording
+   * `asset.trashed`; or for good, recording `asset.deleted`, when the project keeps no trash
+   * (`trashRetentionDays` 0) or the asset is already in it.
+   */
   private async deleteAsset(assetId: string): Promise<undefined> {
-    const asset = await this.findOwnAsset(assetId);
-    await this.imageStorage.deleteContent(asset.id);
-    await this.databaseStorage.deleteAsset(asset.id);
-    this.recordLifecycleEvent("asset.deleted", asset);
+    await this.deleteOrTrash(await this.findOwnAsset(assetId));
     return undefined;
+  }
+
+  private async deleteOrTrash(asset: Asset, batchId?: string): Promise<void> {
+    if (asset.trashedAt || this.toProjectSettings().settings.trashRetentionDays === 0) {
+      await this.deleteAssetTree(asset);
+      await this.unlinkDeletedVersion(asset);
+      this.recordLifecycleEvent("asset.deleted", asset, { batchId });
+      return;
+    }
+    const trashed = await this.setTrashedAt(asset, this.now());
+    this.recordLifecycleEvent("asset.trashed", trashed, { batchId });
+  }
+
+  /**
+   * `POST /assets/:assetId/restore`: brings a trashed asset back with its child assets, recording
+   * `asset.restored`; `asset/not-trashed` for one that isn't in the trash.
+   */
+  private async restoreAsset(assetId: string): Promise<Asset> {
+    const asset = await this.findOwnAsset(assetId);
+    if (!asset.trashedAt) throw fail(API_ERROR_CODES.ASSET_NOT_TRASHED);
+    return this.restoreTrashed(asset);
+  }
+
+  private async restoreTrashed(asset: Asset, batchId?: string): Promise<Asset> {
+    const restored = await this.setTrashedAt(asset, null);
+    this.recordLifecycleEvent("asset.restored", restored, { batchId });
+    return restored;
+  }
+
+  /** Sets `trashedAt` on the asset and its child assets, as the API's trash does. */
+  private async setTrashedAt(asset: Asset, trashedAt: number | null): Promise<Asset> {
+    const now = this.now();
+    for (const id of await this.descendantIds(asset)) {
+      const child = await this.databaseStorage.getAsset(id);
+      if (child) await this.databaseStorage.updateAsset({ ...child, trashedAt, updatedAt: now });
+    }
+    return this.databaseStorage.updateAsset({ ...asset, trashedAt, updatedAt: now });
+  }
+
+  /** The IDs of the asset's descendants: its child assets, theirs, and so on. */
+  private async descendantIds(asset: Asset): Promise<string[]> {
+    const assets = await this.databaseStorage.listAssets(this.projectId);
+    const found = new Set([asset.id]);
+    for (let added = true; added; ) {
+      added = false;
+      for (const other of assets) {
+        if (other.parentId && found.has(other.parentId) && !found.has(other.id)) {
+          found.add(other.id);
+          added = true;
+        }
+      }
+    }
+    found.delete(asset.id);
+    return [...found];
+  }
+
+  /**
+   * The `externalId` and `versionExternalId` an upload is stored with, as the API resolves them
+   * (resolveOverwriteExternalId): without `overwrite`, an external ID another asset holds is
+   * refused with `asset/duplicate-external-id`; with it, that external ID is only claimed, for
+   * `settleVersion` to take over once the upload is approved.
+   */
+  private async resolveOverwriteExternalId(
+    fields: UploadFields,
+  ): Promise<{ externalId: string | null; versionExternalId: string | null }> {
+    const { externalId, overwrite } = fields;
+    if (overwrite !== undefined && overwrite !== null && typeof overwrite !== "boolean")
+      throw invalidField("validation/invalid-type", "overwrite", overwrite);
+    if (overwrite && !externalId)
+      throw fail(API_ERROR_CODES.VALIDATION_INVALID_REQUEST, {
+        message: "overwrite needs the externalId of the asset to replace",
+        details: { field: "overwrite" },
+      });
+    if (!externalId) return { externalId: null, versionExternalId: null };
+    const assets = await this.databaseStorage.listAssets(this.projectId);
+    const holder = assets.find((asset) => asset.externalId === externalId);
+    if (!holder) return { externalId, versionExternalId: null };
+    if (!overwrite) throw duplicateExternalId(holder);
+    return { externalId: null, versionExternalId: externalId };
+  }
+
+  /**
+   * Like the API (settleAssetVersion), after every decision: an overwrite upload still claiming
+   * its external ID takes it over once it is approved (allowed or limited, and not held for a
+   * person to decide). The earlier holder gives it up, keeping `versionExternalId` and recording
+   * `replacedByAssetId` and `asset.replaced`; the new asset records `previousAssetId`. A refused
+   * upload keeps waiting, so a reviewer who later allows it moves the external ID then.
+   */
+  private async settleVersion(asset: Asset): Promise<Asset> {
+    const moderation = asset.classification.moderation;
+    const claiming = Boolean(
+      asset.versionExternalId &&
+        !asset.externalId &&
+        !asset.previousAssetId &&
+        !asset.replacedByAssetId &&
+        !asset.parentId &&
+        !asset.trashedAt,
+    );
+    const approved =
+      (moderation.decision === "allowed" || moderation.decision === "limited") &&
+      moderation.pendingReview?.reason !== "held" &&
+      moderation.pendingReview?.reason !== "uncertain";
+    if (!claiming || !approved || asset.content.status === "removed") return asset;
+    const externalId = asset.versionExternalId!;
+    const now = this.now();
+    const assets = await this.databaseStorage.listAssets(this.projectId);
+    const previous = assets.find(
+      (other) => other.id !== asset.id && other.externalId === externalId,
+    );
+    if (previous) {
+      await this.databaseStorage.updateAsset({
+        ...previous,
+        externalId: null,
+        versionExternalId: externalId,
+        replacedByAssetId: asset.id,
+        updatedAt: now,
+      });
+    }
+    const current = await this.databaseStorage.updateAsset({
+      ...asset,
+      externalId,
+      previousAssetId: previous?.id ?? null,
+      updatedAt: now,
+    });
+    if (previous)
+      this.recordLifecycleEvent("asset.replaced", previous, {
+        actor: AUTOMATED_ACTOR,
+        replacedByAssetId: asset.id,
+      });
+    return current;
+  }
+
+  /**
+   * Keeps a version chain whole when a version is deleted for good, as the API does
+   * (unlinkDeletedVersion): its newer version now replaces its older one.
+   */
+  private async unlinkDeletedVersion(asset: Asset): Promise<void> {
+    const now = this.now();
+    const older = asset.previousAssetId
+      ? await this.databaseStorage.getAsset(asset.previousAssetId)
+      : undefined;
+    const newer = asset.replacedByAssetId
+      ? await this.databaseStorage.getAsset(asset.replacedByAssetId)
+      : undefined;
+    if (older)
+      await this.databaseStorage.updateAsset({
+        ...older,
+        replacedByAssetId: asset.replacedByAssetId ?? null,
+        updatedAt: now,
+      });
+    if (newer)
+      await this.databaseStorage.updateAsset({
+        ...newer,
+        previousAssetId: asset.previousAssetId ?? null,
+        updatedAt: now,
+      });
+  }
+
+  /**
+   * `GET /assets/:assetId/versions`, as the API lists them (listAssetVersions): newest first, from
+   * the version holding the external ID back through each one it replaced. `cursor` is the ID of
+   * the next, older version, as `nextCursor` gave it.
+   */
+  private async listVersions(assetId: string, query: URLSearchParams) {
+    const asset = await this.findOwnAsset(assetId);
+    const pageSize = this.coercedInteger(query, "pageSize", DEFAULT_PAGE_SIZE);
+    if (pageSize < 1) throw invalidField("validation/too-small", "pageSize", pageSize);
+    if (pageSize > 100) throw invalidField("validation/too-big", "pageSize", pageSize);
+    const inProject = async (id: string | null | undefined) => {
+      if (!id) return undefined;
+      const found = await this.databaseStorage.getAsset(id);
+      return found?.projectId === this.projectId ? found : undefined;
+    };
+    const cursor = query.get("cursor");
+    let next: Asset | undefined;
+    if (cursor) {
+      next = await inProject(cursor);
+    } else {
+      next = asset;
+      const seen = new Set([asset.id]);
+      for (let newer = await inProject(asset.replacedByAssetId); newer; ) {
+        if (seen.has(newer.id)) break;
+        seen.add(newer.id);
+        next = newer;
+        newer = await inProject(newer.replacedByAssetId);
+      }
+    }
+    const items: Asset[] = [];
+    const seen = new Set<string>();
+    while (next && items.length < pageSize && !seen.has(next.id)) {
+      seen.add(next.id);
+      items.push(next);
+      next = await inProject(next.previousAssetId);
+    }
+    const nextCursor = next && !seen.has(next.id) ? next.id : null;
+    return { items, nextCursor, hasMore: nextCursor !== null };
   }
 
   /**
@@ -4251,16 +4554,18 @@ export class MockCalmLensApi {
   }
 
   /**
-   * Checks every asset like the API (an ID that is not an asset ID is
-   * `validation/invalid-format`, an unknown
-   * one `asset/not-found`, and either refuses the whole batch), then applies the operation at
-   * once instead of in the background: `delete` deletes each asset with its stored child
-   * assets and records `asset.deleted` with the asset as it was; `remove-content` removes
-   * the content like `removeContent`. Each event carries the batch's `batch-id` fact. Mock assets
-   * carry no safety holds, so none is skipped.
+   * Checks the request and every asset like the API (an ID that is not an asset ID is
+   * `validation/invalid-format`, an unknown one `asset/not-found`, a child asset named to
+   * `delete` or `restore` `asset/child-not-deletable`, a `move` to an unknown folder
+   * `folder/not-found`, and each refuses the whole batch), then applies the operation at once
+   * instead of in the background: `delete` trashes or deletes each asset as `assets.delete` does;
+   * `restore` restores each trashed asset; `remove-content` removes the content like
+   * `removeContent`; `add-tags`, `remove-tags`, `move` and `update-metadata` edit each asset and
+   * record no event. Each event carries the batch's `batch-id` fact. Mock assets carry no safety
+   * holds, so none is skipped.
    */
   private async batch(body: Record<string, unknown>) {
-    const { assetIds, operation } = body;
+    const { assetIds, operation, tags, folderId, metadata } = body;
     if (!Array.isArray(assetIds))
       throw invalidField("validation/invalid-type", "assetIds", assetIds);
     if (assetIds.length === 0) throw invalidField("validation/too-small", "assetIds", assetIds);
@@ -4271,20 +4576,48 @@ export class MockCalmLensApi {
       if (!isId(assetId, "asset"))
         throw invalidField("validation/invalid-format", `assetIds.${index}`, assetId);
     });
-    if (operation !== "delete" && operation !== "remove-content") {
+    if (!(ASSET_BATCH_OPERATIONS as readonly unknown[]).includes(operation)) {
       throw invalidField("validation/invalid-value", "operation", operation);
     }
+    checkBatchArguments({ tags, folderId, metadata });
+    // Like the API's schema, each operation takes the one argument it needs and no other.
+    const needed = BATCH_ARGUMENTS[operation as string];
+    if (needed && body[needed] === undefined)
+      throw invalidField("validation/invalid-value", needed, undefined);
+    for (const field of ["tags", "folderId", "metadata"] as const) {
+      if (field !== needed && body[field] !== undefined)
+        throw invalidField("validation/invalid-value", field, body[field]);
+    }
+    if (operation === "move" && typeof folderId === "string") await this.findOwnFolder(folderId);
     const assets: Asset[] = [];
     for (const assetId of new Set(assetIds as string[])) {
-      assets.push(await this.findOwnAsset(assetId));
+      const asset = await this.findOwnAsset(assetId);
+      // A child is part of its parent's one decision: deleted and restored only with it.
+      if ((operation === "delete" || operation === "restore") && asset.parentId)
+        throw fail(API_ERROR_CODES.ASSET_CHILD_NOT_DELETABLE);
+      assets.push(asset);
     }
     const batchId = this.createId("batch");
     for (const asset of assets) {
-      if (operation === "delete") {
-        await this.deleteAssetTree(asset);
-        this.recordLifecycleEvent("asset.deleted", asset, { batchId });
-      } else {
-        await this.removeContent(asset, batchId);
+      switch (operation) {
+        case "delete":
+          await this.deleteOrTrash(asset, batchId);
+          break;
+        case "restore":
+          if (asset.trashedAt) await this.restoreTrashed(asset, batchId);
+          break;
+        case "remove-content":
+          await this.removeContent(asset, batchId);
+          break;
+        default: {
+          const edited = batchEditedValues(asset, operation as string, {
+            tags: tags as string[] | undefined,
+            folderId: folderId as string | null | undefined,
+            metadata: metadata as MetadataItem[] | undefined,
+          });
+          if (edited)
+            await this.databaseStorage.updateAsset({ ...asset, ...edited, updatedAt: this.now() });
+        }
       }
     }
     return { batchId, status: "queued", assetCount: assets.length };
@@ -4488,6 +4821,12 @@ export class MockCalmLensApi {
         details: { field: "visibility" },
       });
     }
+    // Like the API, replacing an asset by external ID is the uploader's to allow.
+    if (fields.overwrite && !uploader.allowOverwrite) {
+      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, {
+        details: { field: "overwrite" },
+      });
+    }
     const contentType = fields.contentType;
     if (
       uploader.allowedContentTypes?.length &&
@@ -4584,11 +4923,7 @@ export class MockCalmLensApi {
       }
     }
     if (fields.folderId) await this.findOwnFolder(fields.folderId);
-    if (fields.externalId) {
-      const assets = await this.databaseStorage.listAssets(this.projectId);
-      const holder = assets.find((asset) => asset.externalId === fields.externalId);
-      if (holder) throw duplicateExternalId(holder);
-    }
+    const { externalId, versionExternalId } = await this.resolveOverwriteExternalId(fields);
 
     const id = this.createId("asset");
     const now = this.now();
@@ -4614,8 +4949,12 @@ export class MockCalmLensApi {
       createdAt: now,
       updatedAt: now,
       name: fields.name,
-      externalId: fields.externalId ?? null,
+      externalId,
       externalUrl: fields.url ?? fields.externalUrl ?? null,
+      trashedAt: null,
+      versionExternalId,
+      previousAssetId: null,
+      replacedByAssetId: null,
       type,
       metadata: fields.metadata ?? [],
       authorId: fields.authorId ?? null,
@@ -4709,7 +5048,7 @@ export class MockCalmLensApi {
     this.recordUploaded(asset);
     this.recordProcessingEvents(stored, decision);
     this.recordReportJoinedQueue(stored);
-    return stored;
+    return this.settleVersion(stored);
   }
 
   /**
@@ -5082,7 +5421,7 @@ export class MockCalmLensApi {
     );
     this.recordProcessingEvents(stored, decision);
     this.recordReportJoinedQueue(stored);
-    return stored;
+    return this.settleVersion(stored);
   }
 
   /**
@@ -5367,11 +5706,21 @@ export class MockCalmLensApi {
 
   /** Adds an `asset.deleted`, `asset.content-removed` or `asset.retried` event, like the API. */
   private recordLifecycleEvent(
-    type: "asset.deleted" | "asset.content-removed" | "asset.retried",
+    type:
+      | "asset.deleted"
+      | "asset.content-removed"
+      | "asset.retried"
+      | "asset.trashed"
+      | "asset.restored"
+      | "asset.replaced",
     asset: Asset,
-    options: { batchId?: string; actor?: TypedEvent["actor"] } = {},
+    options: {
+      batchId?: string;
+      actor?: TypedEvent["actor"];
+      replacedByAssetId?: string;
+    } = {},
   ): void {
-    const { batchId, actor = MOCK_API_KEY_ACTOR } = options;
+    const { batchId, actor = MOCK_API_KEY_ACTOR, replacedByAssetId } = options;
     this.pushEvent(
       {
         type,
@@ -5390,6 +5739,15 @@ export class MockCalmLensApi {
           { key: "asset-type", value: asset.type },
           ...assetSiteFacts(asset),
           ...(batchId ? [{ key: "batch-id", value: batchId }] : []),
+          ...(replacedByAssetId
+            ? [
+                {
+                  key: "replaced-by-asset-id",
+                  value: replacedByAssetId,
+                  url: `https://calmlens.com/go/asset/${replacedByAssetId}`,
+                },
+              ]
+            : []),
         ],
       } as MockEventInput,
       asset.externalId ?? null,
@@ -5418,6 +5776,7 @@ export class MockCalmLensApi {
           folderId: configured.folderId,
           visibility: configured.visibility,
           revealDecision: configured.revealDecision,
+          allowOverwrite: configured.allowOverwrite,
           ...session.uploader,
           ...((configured.processingOptions || session.uploader.processingOptions) && {
             processingOptions: {
@@ -5488,6 +5847,9 @@ export class MockCalmLensApi {
       if (fields[field] !== undefined && fields[field] !== null) {
         throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field } });
       }
+    }
+    if (fields.overwrite && !uploader.allowOverwrite) {
+      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "overwrite" } });
     }
     if (
       uploader.allowedContentTypes &&
@@ -5834,6 +6196,7 @@ export class MockCalmLensApi {
         visibility: definition.visibility ?? "private",
         processingOptions: definition.processingOptions ?? null,
         revealDecision: definition.revealDecision ?? false,
+        allowOverwrite: definition.allowOverwrite ?? false,
         dailyUploadLimit: definition.dailyUploadLimit ?? null,
       } as const;
       if (values.access === "anyone" && !values.dailyUploadLimit)
@@ -5881,6 +6244,7 @@ export class MockCalmLensApi {
       revision: this.settingsRevision,
       settings: {
         retainContent: true,
+        trashRetentionDays: 30,
         blockUnmoderatedAssets: true,
         storeSensitiveMetadata: false,
         streamingEnabled: false,
@@ -6152,7 +6516,8 @@ export class MockCalmLensApi {
       const assetId = decodeSegment(assetSegment);
       asset = assets.find((candidate) => candidate.id === assetId);
     }
-    if (!asset) return notFound();
+    // Like the CDN, a trashed asset isn't delivered, as if it were deleted, until it is restored.
+    if (!asset || asset.trashedAt) return notFound();
     // Like the CDN (assertGrantSignerMayShare), a grant works only while its key may share the
     // asset's folder. The mock's default key has no grants and may share every asset, as a server
     // integration's key can.

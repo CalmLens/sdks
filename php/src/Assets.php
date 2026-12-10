@@ -23,7 +23,8 @@ use Psr\Http\Message\StreamInterface;
  * @phpstan-type CreateAssetOptions array{
  *     externalUrl?: ?string, name: string, visibility?: 'public'|'private'|null,
  *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
- *     externalId?: ?string, folderId?: ?string, authorId?: ?string, context?: ?AssetContextParams,
+ *     externalId?: ?string, overwrite?: bool|string|null, folderId?: ?string, authorId?: ?string,
+ *     context?: ?AssetContextParams,
  *     uploaderId?: ?string, siteId?: ?string,
  *     processingOptions?: array{
  *         retainContent?: bool|string|null, storeSensitiveMetadata?: bool|string|null,
@@ -63,12 +64,26 @@ final class Assets extends Resource
     public const DECISION_FIRST_INTERVAL = 0.5;
     public const DECISION_INTERVAL_FACTOR = 1.5;
     public const DECISION_MAX_INTERVAL = 2;
-    /** `batch` operation: deletes each asset with its child assets and stored content. */
+    /**
+     * `batch` operation: deletes each asset with its child assets, into the project's trash unless
+     * its `trashRetentionDays` is 0 or the asset is already there.
+     */
     public const BATCH_DELETE = 'delete';
+    /** `batch` operation: restores each asset from the trash. */
+    public const BATCH_RESTORE = 'restore';
     /** `batch` operation: removes each asset's stored content and keeps the record. */
     public const BATCH_REMOVE_CONTENT = 'remove-content';
+    /** `batch` operation: adds `tags` to each asset, keeping its others. */
+    public const BATCH_ADD_TAGS = 'add-tags';
+    /** `batch` operation: removes `tags` from each asset, keeping its others. */
+    public const BATCH_REMOVE_TAGS = 'remove-tags';
+    /** `batch` operation: moves each asset into `folderId` (null for the project's root). */
+    public const BATCH_MOVE = 'move';
+    /** `batch` operation: sets each item of `metadata` by `id`; a null value removes the item. */
+    public const BATCH_UPDATE_METADATA = 'update-metadata';
     /** The operations `batch` runs. */
-    public const BATCH_OPERATIONS = [self::BATCH_DELETE, self::BATCH_REMOVE_CONTENT];
+    public const BATCH_OPERATIONS = [self::BATCH_DELETE, self::BATCH_RESTORE, self::BATCH_REMOVE_CONTENT,
+        self::BATCH_ADD_TAGS, self::BATCH_REMOVE_TAGS, self::BATCH_MOVE, self::BATCH_UPDATE_METADATA];
     /** The most assets one `batch` request takes. */
     public const MAX_BATCH_ASSETS = 500;
     /** The largest image the API takes in parts, in bytes. */
@@ -102,12 +117,13 @@ final class Assets extends Resource
      * One page of the project's assets. `filter` is an RSQL filter, such as `folderId==fldr_…` (or
      * `folderId==null` for the root); `sort` is `createdAt` and `id`, comma-separated, each
      * descending when prefixed with `-` (`-createdAt` by default). Pass the page's `nextCursor` as
-     * `cursor` for the next page; `pageSize` is 1 to 100 (50 by default).
+     * `cursor` for the next page; `pageSize` is 1 to 100 (50 by default). Trashed assets are left
+     * out unless `trashed` is true, which lists only the trash; previous versions are never listed.
      * `siteId` keeps the assets that came from that site, and `uploaderId` those uploaded through
      * that uploader.
      *
      * @param array{
-     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, siteId?: string,
+     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, trashed?: bool, siteId?: string,
      *     uploaderId?: string,
      * } $params
      * @param RequestOptions $requestOptions
@@ -151,6 +167,22 @@ final class Assets extends Resource
     }
 
     /**
+     * One page of the versions of an asset uploaded with the same `externalId` and
+     * `overwrite: true`, newest first: the current version, then each earlier one it replaced. Name
+     * any version of the chain. Pass the page's `nextCursor` as `cursor` for the next page.
+     *
+     * @param array{assetId: string, cursor?: string, pageSize?: int} $params
+     * @param RequestOptions $requestOptions
+     * @return Collection<Asset>
+     */
+    public function listVersions(array $params, array $requestOptions = []): Collection
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->path($api, 'assets', 'assetId');
+        return $this->collection(Collection::class, Asset::class, $this->session->request('GET', $path . '/versions', query: $api, options: $request), fn (array $next) => $this->listVersions($next, $requestOptions), $params);
+    }
+
+    /**
      * One page of an audio or video asset's findings timeline, in time order: each segment's
      * `source`, `startSeconds`, `endSeconds` and `categories`. Pass the page's opaque `nextCursor`
      * as `cursor` for the next page; `pageSize` is 1 to 100 (50 by default).
@@ -170,7 +202,7 @@ final class Assets extends Resource
     /** Yields every asset `list` would, fetching pages as needed. */
     /**
      * @param array{
-     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, siteId?: string,
+     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, trashed?: bool, siteId?: string,
      *     uploaderId?: string,
      * } $params
      * @param RequestOptions $requestOptions
@@ -190,6 +222,17 @@ final class Assets extends Resource
     public function eachChild(array $params, array $requestOptions = []): \Generator
     {
         yield from $this->listChildren($params, $requestOptions)->autoPagingIterator();
+    }
+
+    /** Yields every version of the asset `assetId`, newest first, fetching pages as needed. */
+    /**
+     * @param array{assetId: string, cursor?: string, pageSize?: int} $params
+     * @param RequestOptions $requestOptions
+     * @return \Generator<int, Asset>
+     */
+    public function eachVersion(array $params, array $requestOptions = []): \Generator
+    {
+        yield from $this->listVersions($params, $requestOptions)->autoPagingIterator();
     }
 
     /** Yields every segment of an audio or video asset's findings timeline, in time order. */
@@ -334,8 +377,11 @@ final class Assets extends Resource
     }
 
     /**
-     * Deletes an asset record together with its stored content. An asset extracted from another
-     * (one with a `parentId`) fails with `asset/child-not-deletable`: delete its parent instead.
+     * Deletes an asset with its child assets. It goes into the project's trash for
+     * `trashRetentionDays` (30 by default), where it is no longer delivered or listed but can be
+     * restored with `restore`, and is then deleted for good. Deleting an asset already in the
+     * trash, or in a project whose `trashRetentionDays` is 0, deletes it for good at once. An asset
+     * extracted from another (one with a `parentId`) fails with `asset/child-not-deletable`.
      *
      * @param array{assetId: string} $params
      * @param RequestOptions $requestOptions
@@ -347,16 +393,37 @@ final class Assets extends Resource
     }
 
     /**
-     * Deletes up to 500 assets (`'operation' => 'delete'`) or removes their stored content
-     * (`'remove-content'`) in one request. Every asset must exist in the project and the key needs
-     * `assets:delete` for its folder, and a deletion can't name an asset extracted from another
+     * Restores an asset from the project's trash, with its child assets: it is delivered and
+     * listed again. Fails with `asset/not-trashed` for an asset that isn't in the trash.
+     *
+     * @param array{assetId: string} $params
+     * @param RequestOptions $requestOptions
+     * @return Asset
+     */
+    public function restore(array $params, array $requestOptions = []): Asset
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        return $this->model(Asset::class, $this->session->request('POST', $this->path($api, 'assets', 'assetId') . '/restore', options: $request));
+    }
+
+    /**
+     * Runs one operation on up to 500 assets: `delete` (into the trash, or for good), `restore`,
+     * `remove-content`, `add-tags` or `remove-tags` (with `tags`), `move` (with `folderId`) or
+     * `update-metadata` (with `metadata`). Every asset must exist in the project and the key needs
+     * `assets:delete` (or `assets:update` to tag, move or edit metadata) for its folder, and
+     * `delete` and `restore` can't name an asset extracted from another
      * (`asset/child-not-deletable`), or nothing is queued. Returns
      * `['batchId' => ..., 'status' => 'queued', 'assetCount' => ...]` once queued; the work runs in
-     * the background and records `asset.deleted` or `asset.content-removed` for each asset, with a
-     * `batch-id` fact naming `batchId`. Assets under a safety hold are skipped. Retried only
-     * with an `idempotencyKey` request option.
+     * the background and records `asset.trashed`, `asset.deleted`, `asset.restored` or
+     * `asset.content-removed` for each asset it deletes, restores or empties, with a `batch-id`
+     * fact naming `batchId`. Assets under a safety hold are skipped. Retried only with an
+     * `idempotencyKey` request option.
      *
-     * @param array{assetIds: list<string>, operation: 'delete'|'remove-content'} $params
+     * @param array{
+     *     assetIds: list<string>,
+     *     operation: 'delete'|'restore'|'remove-content'|'add-tags'|'remove-tags'|'move'|'update-metadata',
+     *     tags?: list<string>, folderId?: ?string, metadata?: list<array{id: string, value: MetadataValue}>,
+     * } $params
      * @param RequestOptions $requestOptions
      * @return AssetBatch
      */
@@ -365,6 +432,12 @@ final class Assets extends Resource
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         self::validateBatch($api);
         $body = ['assetIds' => $api['assetIds'], 'operation' => $api['operation']];
+        // Each operation's own argument; `folderId` keeps a null, which moves to the root.
+        foreach (['tags', 'folderId', 'metadata'] as $key) {
+            if (array_key_exists($key, $api)) {
+                $body[$key] = $api[$key];
+            }
+        }
         return $this->model(AssetBatch::class, $this->session->request('POST', $this->session->project('assets/batch'), body: $body, options: $request));
     }
 

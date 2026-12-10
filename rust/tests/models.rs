@@ -623,6 +623,7 @@ fn settings_read_convert_to_a_definition_holding_every_setting() {
     let read = json!({
         "retainContent": true,
         "blockUnmoderatedAssets": false,
+        "trashRetentionDays": 7,
         "storeSensitiveMetadata": true,
         "streamingEnabled": true,
         "autoTaggingEnabled": true,

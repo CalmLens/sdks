@@ -2089,7 +2089,7 @@ def _is_asset_info(data: Any) -> bool:
 #: The asset fields an upload carries in its body (the JSON body or the form's ``options`` part):
 #: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
-                       "context", "externalId", "externalUrl", "folderId", "uploaderId",
+                       "context", "externalId", "overwrite", "externalUrl", "folderId", "uploaderId",
                        "siteId")
 
 
@@ -2113,15 +2113,16 @@ class Assets:
 
     def list(self, *, cursor: str = _UNSET,
              page_size: int = _UNSET, sort: str = _UNSET, filter: str = _UNSET, site_id: str = _UNSET,
-             uploader_id: str = _UNSET, options: RequestOptions | None = None) -> AssetPage:
+             uploader_id: str = _UNSET, trashed: bool = _UNSET, options: RequestOptions | None = None) -> AssetPage:
         """One page of the project's assets (``cursor`` resumes a previous page). ``filter`` is RSQL,
         such as ``classification.moderation.decision==allowed`` or ``folderId==fldr_…`` (``folderId==null``
         for the project root). ``sort`` is comma-separated ``createdAt`` and ``id``, each descending
         when prefixed with ``-``; the default is ``-createdAt``. ``site_id`` and ``uploader_id`` keep
-        to assets from that site or uploaded through that uploader. Use :meth:`iter` to walk every
-        page."""
+        to assets from that site or uploaded through that uploader. ``trashed=True`` lists only the
+        assets in the project's trash, which are otherwise left out; previous versions are never
+        listed (see :meth:`list_versions`). Use :meth:`iter` to walk every page."""
         merged = _merge("assets.list", cursor=cursor, page_size=page_size, sort=sort, filter=filter, site_id=site_id,
-                        uploader_id=uploader_id)
+                        uploader_id=uploader_id, trashed=trashed)
         query = merged
         return _page(AssetPage, lambda cursor: self._c._request("GET", self._c._project("assets"), query=_at_cursor(query, cursor)),
                      query.get("cursor"))
@@ -2262,6 +2263,23 @@ class Assets:
         _id(merged.get("assetId"), "assetId")
         return _lazy(lambda: self.list_children(asset_id=asset_id, page_size=page_size, sort=sort).auto_paging_iter())
 
+    def list_versions(self, *, asset_id: str,
+                      cursor: str = _UNSET, page_size: int = _UNSET, options: RequestOptions | None = None) -> AssetPage:
+        """One page of the versions of an asset uploaded with the same ``externalId`` and
+        ``overwrite=True``, newest first: the current version, then each earlier one it replaced.
+        Name any version of the chain. Use :meth:`iter_versions` to walk every page."""
+        merged = _merge("assets.listVersions", asset_id=asset_id, cursor=cursor, page_size=page_size)
+        query = {k: v for k, v in merged.items() if k != "assetId"}
+        return _page(AssetPage, lambda cursor: self._c._request("GET", "/assets/" + _id(merged.get("assetId"), "assetId") + "/versions", query=_at_cursor(query, cursor)),
+                     query.get("cursor"))
+
+    def iter_versions(self, *, asset_id: str,
+                      page_size: int = _UNSET, options: RequestOptions | None = None) -> Iterator[Asset]:
+        """Yield every version of an asset, newest first, requesting pages lazily."""
+        merged = _merge("assets.eachVersion", asset_id=asset_id, page_size=page_size)
+        _id(merged.get("assetId"), "assetId")
+        return _lazy(lambda: self.list_versions(asset_id=asset_id, page_size=page_size).auto_paging_iter())
+
     def list_timeline(self, *, asset_id: str,
                       cursor: str = _UNSET, page_size: int = _UNSET, options: RequestOptions | None = None) -> AssetTimelinePage:
         """One page of an audio or video asset's findings timeline, in time order.
@@ -2286,7 +2304,8 @@ class Assets:
                metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
                folder_id: str | None = _UNSET, uploader_id: str = _UNSET, site_id: str = _UNSET,
-               total_size_in_bytes: int = _UNSET, options: RequestOptions | None = None) -> Asset:
+               total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET,
+               options: RequestOptions | None = None) -> Asset:
         """Upload content (or submit a ``url``) and return without waiting for its decision
         (``wait=false``): the asset's ``classification.status`` is ``queued``.
 
@@ -2308,11 +2327,17 @@ class Assets:
 
         ``site_id`` names the project's site the content came from, so the site's lists include it;
         an upload through an uploader takes the uploader's site.
+
+        ``overwrite=True`` uploads a new version of the asset that holds ``external_id`` instead of
+        raising ``asset/duplicate-external-id``. The upload is a new asset; once it is approved it
+        takes over the external ID and the earlier asset becomes a previous version
+        (``replacedByAssetId``). Needs ``external_id``.
         """
         merged = _merge("assets.create", name=name, content=content, part=part, url=url,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
                         author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
-                        uploader_id=uploader_id, site_id=site_id, total_size_in_bytes=total_size_in_bytes)
+                        uploader_id=uploader_id, site_id=site_id, total_size_in_bytes=total_size_in_bytes,
+                        overwrite=overwrite)
         return self._submit(merged, False, _call_options().get("idempotency_key"))
 
     def classify(self, *, name: str = _UNSET, content: Content = _UNSET,
@@ -2321,13 +2346,15 @@ class Assets:
                  metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                  context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
                  folder_id: str | None = _UNSET, uploader_id: str = _UNSET, site_id: str = _UNSET,
-                 total_size_in_bytes: int = _UNSET, options: RequestOptions | None = None) -> Asset:
+                 total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET,
+                 options: RequestOptions | None = None) -> Asset:
         """Like :meth:`create`, but waits for the decision where supported (audio and video
         are always asynchronous and return before moderation decides them)."""
         merged = _merge("assets.classify", name=name, content=content, part=part, url=url,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
                         author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
-                        uploader_id=uploader_id, site_id=site_id, total_size_in_bytes=total_size_in_bytes)
+                        uploader_id=uploader_id, site_id=site_id, total_size_in_bytes=total_size_in_bytes,
+                        overwrite=overwrite)
         return self._classify(merged, _call_options().get("idempotency_key"))
 
     def _classify(self, merged: dict[str, Any], idempotency_key: str | None) -> Asset:
@@ -2565,26 +2592,41 @@ class Assets:
         return _load(Asset, self._c._request("DELETE", "/assets/" + _id(merged.get("assetId"), "assetId") + "/content"))
 
     def delete(self, *, asset_id: str, options: RequestOptions | None = None) -> None:
-        """Delete the asset record together with its stored content. An asset extracted from another
-        (one with a ``parentId``) raises ``asset/child-not-deletable``: delete its parent instead."""
+        """Delete an asset with its child assets. It goes into the project's trash for
+        ``trashRetentionDays`` (30 by default), where it is no longer delivered or listed but can be
+        brought back with :meth:`restore`, and is then deleted for good. Deleting an asset already in
+        the trash, or in a project whose ``trashRetentionDays`` is 0, deletes it for good at once. An
+        asset extracted from another (one with a ``parentId``) raises ``asset/child-not-deletable``:
+        delete its parent instead."""
         merged = _merge("assets.delete", asset_id=asset_id)
         self._c._request("DELETE", "/assets/" + _id(merged.get("assetId"), "assetId"))
 
-    def batch(self, *, asset_ids: List[str],
-              operation: AssetBatchOperation, options: RequestOptions | None = None) -> BatchAssetsResponse:
-        """Delete up to 500 assets (``operation="delete"``) or remove their stored content
-        (``"remove-content"``) in one request. Every asset must exist in the project and the key needs
-        ``assets:delete`` for its folder, and a deletion can't name an asset extracted from another
-        (``asset/child-not-deletable``), or nothing is queued. Returns ``{"batchId", "status": "queued",
-        "assetCount"}`` once queued; the work runs in the background and records ``asset.deleted`` or
-        ``asset.content-removed`` for each asset, with a ``batch-id`` fact naming ``batchId``. Assets
-        under a safety hold are skipped. Retried safely with ``options={"idempotency_key": ...}``; not
-        retried without one."""
-        merged = _merge("assets.batch", asset_ids=asset_ids, operation=operation)
+    def restore(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
+        """Restore an asset from the project's trash, with its child assets: it is delivered and
+        listed again. Raises ``asset/not-trashed`` for an asset that isn't in the trash."""
+        merged = _merge("assets.restore", asset_id=asset_id)
+        return _load(Asset, self._c._request("POST", "/assets/" + _id(merged.get("assetId"), "assetId") + "/restore"))
+
+    def batch(self, *, asset_ids: List[str], operation: AssetBatchOperation,
+              tags: List[str] = _UNSET, folder_id: str | None = _UNSET,
+              metadata: List[MetadataItemParams] = _UNSET, options: RequestOptions | None = None) -> BatchAssetsResponse:
+        """Run one operation on up to 500 assets: ``delete`` (into the trash, or for good),
+        ``restore``, ``remove-content``, ``add-tags`` or ``remove-tags`` (with ``tags``), ``move``
+        (with ``folder_id``, ``None`` for the project's root) or ``update-metadata`` (with
+        ``metadata``, an item whose value is ``None`` removed). Every asset must exist in the project
+        and the key needs ``assets:delete`` (or ``assets:update`` to tag, move or edit metadata) for
+        its folder, and ``delete`` and ``restore`` can't name an asset extracted from another
+        (``asset/child-not-deletable``), or nothing is queued. Returns ``{"batchId", "status":
+        "queued", "assetCount"}`` once queued; the work runs in the background and records
+        ``asset.trashed``, ``asset.deleted``, ``asset.restored`` or ``asset.content-removed`` for
+        each asset it deletes, restores or empties, with a ``batch-id`` fact naming ``batchId``.
+        Assets under a safety hold are skipped. Retried safely with
+        ``options={"idempotency_key": ...}``; not retried without one."""
+        merged = _merge("assets.batch", asset_ids=asset_ids, operation=operation, tags=tags,
+                        folder_id=folder_id, metadata=metadata)
         _validate_batch(merged)
         return _load(BatchAssetsResponse, self._c._request(
-            "POST", self._c._project("assets/batch"),
-            body={"assetIds": merged["assetIds"], "operation": merged["operation"]}))
+            "POST", self._c._project("assets/batch"), body=merged))
 
 
 @_resource("folders")
@@ -2767,13 +2809,13 @@ class Sites:
         self._c._request("DELETE", self._path(merged.get("siteId")))
 
     def list_assets(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, sort: str = _UNSET,
-                    filter: str = _UNSET, uploader_id: str = _UNSET,
+                    filter: str = _UNSET, uploader_id: str = _UNSET, trashed: bool = _UNSET,
                     options: RequestOptions | None = None) -> AssetPage:
         """One page of the assets that came from a site: uploaded through its uploaders, attached
         to its comments, or named with the site on a server upload. Takes the same options as
         :meth:`Assets.list`."""
         merged = _merge("sites.listAssets", site_id=site_id, cursor=cursor, page_size=page_size, sort=sort,
-                        filter=filter, uploader_id=uploader_id)
+                        filter=filter, uploader_id=uploader_id, trashed=trashed)
         path = self._c._project("sites/" + _id(merged.get("siteId"), "siteId") + "/assets")
         query = _without(merged, "siteId")
         return _page(AssetPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
@@ -3761,13 +3803,15 @@ class Text:
                  metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                  context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
                  folder_id: str | None = _UNSET, uploader_id: str = _UNSET, site_id: str = _UNSET,
-                 options: RequestOptions | None = None) -> Asset:
+                 overwrite: bool = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Classify UTF-8 text and wait for the decision. The asset's name defaults to its
         ``external_id``, else ``text``.
-        ``author_id``, ``context``, ``uploader_id`` and ``site_id`` work as in :meth:`Assets.create`."""
+        ``author_id``, ``context``, ``uploader_id``, ``site_id`` and ``overwrite`` work as in
+        :meth:`Assets.create`."""
         merged = _merge("text.classify", text=text, name=name, processing_options=processing_options,
                         visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id,
-                        external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, site_id=site_id)
+                        external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, site_id=site_id,
+                        overwrite=overwrite)
         value = merged.pop("text", None)
         if not isinstance(value, str):
             raise _invalid("text must be a string")

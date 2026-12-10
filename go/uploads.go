@@ -348,6 +348,7 @@ type uploadFields struct {
 	AuthorID          *string            `json:"authorId,omitempty"`
 	Context           *ModerationContext `json:"context,omitempty"`
 	ExternalID        *string            `json:"externalId,omitempty"`
+	Overwrite         bool               `json:"overwrite,omitempty"`
 	ExternalURL       *string            `json:"externalUrl,omitempty"`
 	FolderID          *string            `json:"folderId,omitempty"`
 	SiteID            *string            `json:"siteId,omitempty"`
@@ -355,7 +356,7 @@ type uploadFields struct {
 }
 
 func uploadFieldsOf(o SubmitAssetOptions) uploadFields {
-	return uploadFields{Name: o.Name, ProcessingOptions: o.ProcessingOptions, Visibility: o.Visibility, Metadata: o.Metadata, Tags: o.Tags, AuthorID: o.AuthorID, Context: o.Context, ExternalID: o.ExternalID, ExternalURL: o.ExternalURL, FolderID: o.FolderID, SiteID: o.SiteID, UploaderID: o.UploaderID}
+	return uploadFields{Name: o.Name, ProcessingOptions: o.ProcessingOptions, Visibility: o.Visibility, Metadata: o.Metadata, Tags: o.Tags, AuthorID: o.AuthorID, Context: o.Context, ExternalID: o.ExternalID, Overwrite: o.Overwrite, ExternalURL: o.ExternalURL, FolderID: o.FolderID, SiteID: o.SiteID, UploaderID: o.UploaderID}
 }
 
 // textUpload is the JSON body of a plain-text upload: the asset's fields and its text, as the

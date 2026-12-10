@@ -42,4 +42,7 @@ var filterFields = map[string]filterField{
 	"content.format":                     {"text", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 	"content.extension":                  {"text", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 	"content.sizeInBytes":                {"number", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
+	"trashedAt":                          {"number", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
+	"previousAssetId":                    {"text", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
+	"versionExternalId":                  {"text", true, []string{"==", "!=", ">", ">=", "<", "<=", "=in=", "=out="}},
 }

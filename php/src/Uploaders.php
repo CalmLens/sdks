@@ -59,7 +59,7 @@ final class Uploaders extends Resource
      *         key: string, siteId: string, revision?: int, name: string, access?: 'token'|'anyone', enabled?: bool,
      *         allowedContentTypes?: list<string>|null, maxSizeInBytes?: ?int, folderId?: ?string,
      *         policyId?: ?string, visibility?: 'public'|'private', processingOptions?: ?ProcessingOptionsParams,
-     *         revealDecision?: bool, dailyUploadLimit?: ?int,
+     *         revealDecision?: bool, allowOverwrite?: bool, dailyUploadLimit?: ?int,
      *     }>,
      * } $params
      * @param RequestOptions $requestOptions

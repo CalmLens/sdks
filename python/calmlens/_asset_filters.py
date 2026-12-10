@@ -36,4 +36,7 @@ ASSET_FILTER_FIELDS: Dict[str, Tuple[str, bool, Tuple[str, ...]]] = {
     "content.format": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "content.extension": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "content.sizeInBytes": ("number", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
+    "trashedAt": ("number", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
+    "previousAssetId": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
+    "versionExternalId": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
 }

@@ -873,6 +873,8 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Assets.List(ctx, decode[calmlens.ListAssetsOptions](t, args))
 	case "assets.listChildren":
 		result, err = m.Assets.ListChildren(ctx, decode[calmlens.ListAssetChildrenOptions](t, args))
+	case "assets.listVersions":
+		result, err = m.Assets.ListVersions(ctx, decode[calmlens.ListAssetVersionsOptions](t, args))
 	case "assets.findSimilar":
 		result, err = m.Assets.FindSimilar(ctx, decode[calmlens.FindSimilarAssetsOptions](t, args))
 	case "assets.listTimeline":
@@ -909,6 +911,8 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Assets.RemoveContent(ctx, decode[calmlens.AssetIDOptions](t, args))
 	case "assets.delete":
 		err = m.Assets.Delete(ctx, decode[calmlens.AssetIDOptions](t, args))
+	case "assets.restore":
+		result, err = m.Assets.Restore(ctx, decode[calmlens.AssetIDOptions](t, args))
 	case "assets.batch":
 		result, err = m.Assets.Batch(ctx, decode[calmlens.BatchAssetsOptions](t, args))
 	case "assets.waitForDecision":
@@ -917,12 +921,15 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 			options.Timeout = calmlens.Ptr(time.Duration(ms) * time.Millisecond)
 		}
 		result, err = m.Assets.WaitForDecision(ctx, options)
-	case "assets.iterate", "assets.iterateChildren":
+	case "assets.iterate", "assets.iterateChildren", "assets.iterateVersions":
 		var it *calmlens.AssetIterator
-		if operation == "assets.iterate" {
+		switch operation {
+		case "assets.iterate":
 			it = m.Assets.ListAll(decode[calmlens.ListAssetsOptions](t, args))
-		} else {
+		case "assets.iterateChildren":
 			it = m.Assets.ListChildrenAll(decode[calmlens.ListAssetChildrenOptions](t, args))
+		default:
+			it = m.Assets.ListVersionsAll(decode[calmlens.ListAssetVersionsOptions](t, args))
 		}
 		result, err = collect(ctx, &it.Iterator)
 	case "assets.iterateTimeline":

@@ -40,7 +40,7 @@ final class ProjectSettings extends Resource
      *     settings: array{
      *         retainContent?: bool, blockUnmoderatedAssets?: bool,
      *         storeSensitiveMetadata?: bool, streamingEnabled?: bool, autoTaggingEnabled?: bool,
-     *         aiMediaSearchEnabled?: bool,
+     *         aiMediaSearchEnabled?: bool, trashRetentionDays?: int,
      *         remoteUrlRule?: array{mode: 'allow'|'deny', domains: list<string>}|null,
      *         humanReview?: array{
      *             allowedSamplePercent?: int|float, restrictedSamplePercent?: int|float,
@@ -73,7 +73,7 @@ final class ProjectSettings extends Resource
      *     settings: array{
      *         retainContent?: ?bool, blockUnmoderatedAssets?: ?bool,
      *         storeSensitiveMetadata?: ?bool, streamingEnabled?: ?bool, autoTaggingEnabled?: ?bool,
-     *         aiMediaSearchEnabled?: ?bool,
+     *         aiMediaSearchEnabled?: ?bool, trashRetentionDays?: ?int,
      *         remoteUrlRule?: array{mode?: 'allow'|'deny'|null, domains?: list<string>|null}|null,
      *         humanReview?: array{
      *             allowedSamplePercent?: int|float|null, restrictedSamplePercent?: int|float|null,

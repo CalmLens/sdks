@@ -27,6 +27,7 @@ public final class Uploader extends CalmLensObject {
   @Required private Visibility visibility;
   private ProcessingOptions processingOptions;
   @Required private Boolean revealDecision;
+  @Required private Boolean allowOverwrite;
   private Integer dailyUploadLimit;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
@@ -80,6 +81,9 @@ public final class Uploader extends CalmLensObject {
 
   /** @return whether browser uploads see the moderation decision for their own upload */
   public boolean getRevealDecision() { return required(revealDecision, "revealDecision"); }
+
+  /** @return whether uploads through the uploader may set {@code overwrite}, uploading a new version of the asset that holds their {@code externalId} */
+  public boolean getAllowOverwrite() { return required(allowOverwrite, "allowOverwrite"); }
 
   /** @return most uploads it accepts from each client per UTC day; empty when the API sends none */
   public Optional<Integer> getDailyUploadLimit() { return Optional.ofNullable(dailyUploadLimit); }

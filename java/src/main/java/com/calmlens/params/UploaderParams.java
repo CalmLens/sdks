@@ -22,6 +22,7 @@ public final class UploaderParams extends ApiParams {
   private final @Nullable Visibility visibility;
   private final @Nullable Patch<ProcessingOptionsParams> processingOptions;
   private final @Nullable Boolean revealDecision;
+  private final @Nullable Boolean allowOverwrite;
   private final @Nullable Patch<Integer> dailyUploadLimit;
 
   private UploaderParams(Builder builder) {
@@ -39,6 +40,7 @@ public final class UploaderParams extends ApiParams {
     this.visibility = builder.visibility;
     this.processingOptions = builder.processingOptions;
     this.revealDecision = builder.revealDecision;
+    this.allowOverwrite = builder.allowOverwrite;
     this.dailyUploadLimit = builder.dailyUploadLimit;
   }
 
@@ -84,6 +86,9 @@ public final class UploaderParams extends ApiParams {
   /** @return whether browser uploads see the moderation decision for their own upload; empty when unset */
   public java.util.Optional<Boolean> getRevealDecision() { return java.util.Optional.ofNullable(revealDecision); }
 
+  /** @return whether uploads through the uploader may set overwrite, uploading a new version of the asset that holds their externalId (defaults to false); empty when unset */
+  public java.util.Optional<Boolean> getAllowOverwrite() { return java.util.Optional.ofNullable(allowOverwrite); }
+
   /** @return the most uploads it takes per day: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Integer> getDailyUploadLimit() { return java.util.Optional.ofNullable(dailyUploadLimit == null ? null : dailyUploadLimit.get()); }
 
@@ -108,6 +113,7 @@ public final class UploaderParams extends ApiParams {
     private @Nullable Visibility visibility;
     private @Nullable Patch<ProcessingOptionsParams> processingOptions;
     private @Nullable Boolean revealDecision;
+    private @Nullable Boolean allowOverwrite;
     private @Nullable Patch<Integer> dailyUploadLimit;
 
     private Builder() {}
@@ -224,6 +230,12 @@ public final class UploaderParams extends ApiParams {
      * @return this builder
      */
     public Builder setRevealDecision(@Nullable Boolean value) { this.revealDecision = value; return this; }
+
+    /**
+     * @param value whether uploads through the uploader may set overwrite, uploading a new version of the asset that holds their externalId; defaults to false; null unsets it
+     * @return this builder
+     */
+    public Builder setAllowOverwrite(@Nullable Boolean value) { this.allowOverwrite = value; return this; }
 
     /**
      * @param value the most uploads it takes per day; null unsets it

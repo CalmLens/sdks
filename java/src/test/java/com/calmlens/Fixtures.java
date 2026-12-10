@@ -221,6 +221,27 @@ final class Fixtures {
       extra.set(model, Map.of("resource", resource.getAsString()));
       return model;
     }
+    if (com.calmlens.params.ApiParams.class.isAssignableFrom(type)) {
+      // An enum option this SDK version doesn't know, such as an invalid mode, is sent as an extra
+      // param, as a caller sends it, so the API (or mock) refuses it.
+      Map<String, Object> unknown = new java.util.LinkedHashMap<>();
+      for (String key : options.keySet()) {
+        JsonElement value = options.get(key);
+        java.lang.reflect.Field field;
+        try { field = type.getDeclaredField(key); } catch (NoSuchFieldException none) { continue; }
+        if (!value.isJsonPrimitive() || !field.getType().isEnum() || !com.calmlens.models.ApiEnum.class.isAssignableFrom(field.getType())) continue;
+        if (((com.calmlens.models.ApiEnum) JSON_PARAMS.fromJson(value, field.getType())).getValue() == null) unknown.put(key, value.getAsString());
+      }
+      if (!unknown.isEmpty()) {
+        JsonObject known = options.deepCopy();
+        unknown.keySet().forEach(known::remove);
+        T model = decode(known, type);
+        java.lang.reflect.Field extra = com.calmlens.params.ApiParams.class.getDeclaredField("extraParams");
+        extra.setAccessible(true);
+        extra.set(model, unknown);
+        return model;
+      }
+    }
     T model = JSON_PARAMS.fromJson(options, type);
     JsonElement transform = options.get("transform");
     if (transform == null || transform.isJsonNull() || type == com.calmlens.params.LensCreateParams.class || type == com.calmlens.params.LensUpdateParams.class) return model;

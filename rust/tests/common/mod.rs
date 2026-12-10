@@ -47,6 +47,9 @@ pub fn iterator(
         "assets.iterateChildren" => {
             stream(input(options).map(|o| values(client.assets().iterate_children(o))))
         }
+        "assets.iterateVersions" => {
+            stream(input(options).map(|o| values(client.assets().iterate_versions(o))))
+        }
         "assets.iterateTimeline" => {
             stream(input(options).map(|o| values(client.assets().iterate_timeline(o))))
         }
@@ -159,9 +162,11 @@ async fn invoke_operation(
         "assets.decide" => output(client.assets().decide(input(options)?).await),
         "assets.removeContent" => output(client.assets().remove_content(input(options)?).await),
         "assets.delete" => output(client.assets().delete(input(options)?).await),
+        "assets.restore" => output(client.assets().restore(input(options)?).await),
         "assets.move" => output(client.assets().move_asset(input(options)?).await),
         "assets.batch" => output(client.assets().batch(input(options)?).await),
         "assets.listChildren" => output(client.assets().list_children(input(options)?).await),
+        "assets.listVersions" => output(client.assets().list_versions(input(options)?).await),
         "assets.findSimilar" => output(client.assets().find_similar(input(options)?).await),
         "assets.listTimeline" => output(client.assets().list_timeline(input(options)?).await),
         "assets.uploadPart" => output(client.assets().upload_part(input(options)?).await),

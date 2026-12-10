@@ -41,5 +41,8 @@ final class AssetFilters
         'content.format' => ['kind' => 'text', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
         'content.extension' => ['kind' => 'text', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
         'content.sizeInBytes' => ['kind' => 'number', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
+        'trashedAt' => ['kind' => 'number', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
+        'previousAssetId' => ['kind' => 'text', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
+        'versionExternalId' => ['kind' => 'text', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
     ];
 }

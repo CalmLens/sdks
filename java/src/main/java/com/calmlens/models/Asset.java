@@ -24,6 +24,10 @@ public final class Asset extends CalmLensObject {
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
   private String externalId;
+  private String versionExternalId;
+  private String previousAssetId;
+  private String replacedByAssetId;
+  @JsonAdapter(EpochMillis.class) private Instant trashedAt;
   private String externalUrl;
   private String authorId;
   private ModerationContext context;
@@ -77,6 +81,25 @@ public final class Asset extends CalmLensObject {
 
   /** @return your identifier for the asset; empty when the API sends none */
   public Optional<String> getExternalId() { return Optional.ofNullable(externalId); }
+
+  /**
+   * @return the external ID this asset was uploaded to replace with {@code overwrite}, kept by
+   *     every version of it: while the upload waits for approval, and on an earlier version once a
+   *     newer one replaced it; empty when it was never part of a version chain
+   */
+  public Optional<String> getVersionExternalId() { return Optional.ofNullable(versionExternalId); }
+
+  /** @return the earlier version this asset replaced, which no longer holds the external ID; empty when it replaced none */
+  public Optional<String> getPreviousAssetId() { return Optional.ofNullable(previousAssetId); }
+
+  /** @return the newer version that replaced this asset and took its external ID; empty while this is the current version */
+  public Optional<String> getReplacedByAssetId() { return Optional.ofNullable(replacedByAssetId); }
+
+  /**
+   * @return when the asset was moved to the project's trash, where it is no longer delivered or
+   *     listed but can be restored with {@code assets().restore}; empty when it isn't in the trash
+   */
+  public Optional<Instant> getTrashedAt() { return Optional.ofNullable(trashedAt); }
 
   /** @return your URL for the asset; empty when the API sends none */
   public Optional<String> getExternalUrl() { return Optional.ofNullable(externalUrl); }

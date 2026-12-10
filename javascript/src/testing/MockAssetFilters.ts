@@ -137,4 +137,19 @@ export const MOCK_ASSET_FILTER_FIELDS: Readonly<
     nullable: true,
     operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
   },
+  trashedAt: {
+    kind: "number",
+    nullable: true,
+    operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
+  },
+  previousAssetId: {
+    kind: "text",
+    nullable: true,
+    operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
+  },
+  versionExternalId: {
+    kind: "text",
+    nullable: true,
+    operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
+  },
 };

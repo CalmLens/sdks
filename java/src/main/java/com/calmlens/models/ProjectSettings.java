@@ -9,6 +9,7 @@ import java.util.Optional;
 public final class ProjectSettings extends CalmLensObject {
   @Required private Boolean retainContent;
   @Required private Boolean blockUnmoderatedAssets;
+  @Required private Integer trashRetentionDays;
   @Required private Boolean storeSensitiveMetadata;
   @Required private Boolean streamingEnabled;
   @Required private Boolean autoTaggingEnabled;
@@ -23,6 +24,9 @@ public final class ProjectSettings extends CalmLensObject {
 
   /** @return whether the CDN refuses to serve assets whose moderation is pending */
   public boolean getBlockUnmoderatedAssets() { return required(blockUnmoderatedAssets, "blockUnmoderatedAssets"); }
+
+  /** @return how many days a deleted asset stays in the trash, where it can be restored, before it is deleted for good: 0 to 365 (default 30); 0 deletes at once */
+  public int getTrashRetentionDays() { return required(trashRetentionDays, "trashRetentionDays"); }
 
   /** @return whether uploaded images keep their embedded metadata */
   public boolean getStoreSensitiveMetadata() { return required(storeSensitiveMetadata, "storeSensitiveMetadata"); }

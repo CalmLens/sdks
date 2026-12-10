@@ -314,6 +314,8 @@ blocking_methods!(AssetsClient => assets {
     fn list(options: ListAssets) -> Result<AssetPage>;
     /// See [`crate::AssetsClient::list_children`].
     fn list_children(options: ListChildren) -> Result<AssetPage>;
+    /// See [`crate::AssetsClient::list_versions`].
+    fn list_versions(options: ListVersions) -> Result<AssetPage>;
     /// See [`crate::AssetsClient::find_similar`].
     fn find_similar(options: FindSimilar) -> Result<SimilarAssets>;
     /// See [`crate::AssetsClient::list_timeline`].
@@ -337,6 +339,8 @@ blocking_methods!(AssetsClient => assets {
     fn remove_content(options: AssetId) -> Result<Asset>;
     /// See [`crate::AssetsClient::delete`].
     fn delete(options: AssetId) -> Result<()>;
+    /// See [`crate::AssetsClient::restore`].
+    fn restore(options: AssetId) -> Result<Asset>;
     /// See [`crate::AssetsClient::batch`].
     fn batch(options: BatchAssets) -> Result<BatchAssetsResponse>;
     /// See [`crate::AssetsClient::move_asset`].
@@ -351,6 +355,11 @@ impl AssetsClient<'_> {
     pub fn iterate_children(&self, options: ListChildren) -> Iter<Result<Asset>> {
         self.0
             .iter(self.0.client.assets().iterate_children(options))
+    }
+    /// Every version of an asset from `options.cursor` on, newest first.
+    pub fn iterate_versions(&self, options: ListVersions) -> Iter<Result<Asset>> {
+        self.0
+            .iter(self.0.client.assets().iterate_versions(options))
     }
     /// Every segment of an asset's findings timeline from `options.cursor` on.
     pub fn iterate_timeline(

@@ -52,8 +52,10 @@ use Psr\Log\LoggerInterface;
  * decided one's preview with a ThumbHash for its placeholder, and both go with its content or
  * while a safety hold is on. Like the API, a completed upload adds
  * `asset.uploaded`, then `asset.classified` and the automated `asset.<status>` once decided, or
- * `asset.failed`; deleting an asset, removing its content and retrying it add `asset.deleted`,
- * `asset.content-removed` and `asset.retried`. Every event names its `actor`: the mock API key
+ * `asset.failed`; deleting an asset adds `asset.trashed` (it goes into the trash, unless the project's
+ * `trashRetentionDays` is 0) or `asset.deleted` (for good, from the trash), restoring it `asset.restored`, and
+ * removing its content and retrying it `asset.content-removed` and `asset.retried`. An `overwrite` upload
+ * approved takes over its external ID from the asset holding it, which records `asset.replaced`. Every event names its `actor`: the mock API key
  * (`['type' => 'api-key', 'id' => MockServerClient::API_KEY_ID]`) for what the client does,
  * `automated` moderation for the pipeline's decisions, and a `user` for `decide`. The project starts on the organisation's own
  * General preset policy, `live`; the mock's presets have one release (version 1), every category at its default action with no rules, and policies never decide uploads.
@@ -141,6 +143,8 @@ final class MockServerClient
     private const MAX_UPLOAD_PARTS = 10000;
     /** An asset ID as the API's schema accepts it: `asset_` and 20 base62 characters. */
     private const ASSET_ID_PATTERN = '/^asset_[0-9A-Za-z]{20}$/D';
+    /** A folder ID as the API's schema accepts it: `fldr_` and 20 base62 characters. */
+    private const FOLDER_ID_PATTERN = '/^fldr_[0-9A-Za-z]{20}$/D';
     /**
      * The ID of every mock API key: the `id` of the `actor` of the events its requests record and of
      * the `actor` of its `assets->decide` history entries, where CalmLens gives your key's own ID.
@@ -166,7 +170,7 @@ final class MockServerClient
         'assets.waitForDecision', 'assets.update',
         'assets.listChildren', 'assets.eachChild', 'assets.findSimilar', 'assets.listTimeline', 'assets.eachTimelineSegment', 'assets.create', 'assets.classify',
         'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
-        'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
+        'assets.restore', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
         'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
         'sites.update', 'sites.delete', 'sites.listAssets', 'sites.listAuthors', 'sites.listUploaders', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
@@ -742,7 +746,7 @@ final class MockServerClient
             $this->assets[$assetId] = self::withHistory($before,
                 $this->decidedEntry(($this->now)(), $outcome, $previous, false, null, [], $reviewId, self::REVIEWER_ACTOR));
             $this->reviewCompleted($this->assets[$assetId], $reviewId, $outcome, false, [], null, self::REVIEWER_ACTOR);
-            return Asset::constructFrom($this->published($this->assets[$assetId]));
+            return Asset::constructFrom($this->published($this->settleVersion($this->assets[$assetId])));
         }
         $asset = $this->applyOutcome($before, $outcome, 'requested');
         $asset['classification']['moderation']['pendingReview'] = null;
@@ -764,7 +768,7 @@ final class MockServerClient
         if ($reviewId !== null) {
             $this->reviewCompleted($asset, $reviewId, $outcome, true, [], null, self::REVIEWER_ACTOR);
         }
-        return Asset::constructFrom($this->published($this->assets[$assetId]));
+        return Asset::constructFrom($this->published($this->settleVersion($this->assets[$assetId])));
     }
 
     /**
@@ -860,10 +864,13 @@ final class MockServerClient
     }
 
     /**
-     * Adds an `asset.deleted`, `asset.content-removed` or `asset.retried` event, like the API: the
-     * mock API key's unless `$actor` says otherwise, with a `batch-id` fact when a batch caused it.
+     * Adds an `asset.deleted`, `asset.trashed`, `asset.restored`, `asset.replaced`,
+     * `asset.content-removed` or `asset.retried` event, like the API: the mock API key's unless
+     * `$actor` says otherwise, with a `batch-id` fact when a batch caused it and a
+     * `replaced-by-asset-id` fact naming the version that replaced the asset.
      */
-    private function lifecycleEvent(string $type, array $asset, ?string $batchId = null, array $actor = self::API_KEY_ACTOR): void
+    private function lifecycleEvent(string $type, array $asset, ?string $batchId = null, array $actor = self::API_KEY_ACTOR,
+        ?string $replacedByAssetId = null): void
     {
         $name = ['key' => 'asset-name', 'value' => $asset['name']];
         // A deleted asset has no portal page to link to.
@@ -873,6 +880,10 @@ final class MockServerClient
         $facts = [$name, ['key' => 'asset-type', 'value' => $asset['type']]];
         if ($batchId !== null) {
             $facts[] = ['key' => 'batch-id', 'value' => $batchId];
+        }
+        if ($replacedByAssetId !== null) {
+            $facts[] = ['key' => 'replaced-by-asset-id', 'value' => $replacedByAssetId,
+                'url' => 'https://calmlens.com/go/asset/' . $replacedByAssetId];
         }
         $this->enqueueEvent(['type' => $type, 'severity' => 'low', 'assetId' => $asset['id'],
             'actor' => $actor, 'facts' => $facts]);
@@ -1015,7 +1026,7 @@ final class MockServerClient
             return $name[$method . ' ' . $suffix] ?? [];
         }
         $names = ['GET ' => 'retrieve', 'PATCH ' => 'update', 'DELETE ' => 'delete', 'POST move' => 'move',
-            'GET children' => 'listChildren', 'GET similar' => 'findSimilar', 'DELETE content' => 'removeContent', 'POST retry' => 'retry',
+            'GET children' => 'listChildren', 'GET versions' => 'listVersions', 'POST restore' => 'restore', 'GET similar' => 'findSimilar', 'DELETE content' => 'removeContent', 'POST retry' => 'retry',
             'POST decision' => 'decide', 'POST review-requests' => 'requestReview', 'POST part' => 'uploadPart'];
         $name = $names[$method . ' ' . $suffix] ?? null;
         if ($name === null || !in_array($resource, ['assets', 'folders'], true)) {
@@ -1024,6 +1035,7 @@ final class MockServerClient
         return match (true) {
             $name === 'retrieve' && $resource === 'assets' => ['assets.retrieve', 'assets.waitForDecision', 'events.retrieveAsset'],
             $name === 'listChildren' => ['assets.listChildren', 'assets.eachChild'],
+            $name === 'listVersions' => ['assets.listVersions', 'assets.eachVersion'],
             default => ["$resource.$name"],
         };
     }
@@ -1471,9 +1483,15 @@ final class MockServerClient
                 }
                 return $this->assets[$id] = $this->touch(array_replace($asset, $fields));
             case 'DELETE ':
-                unset($this->assets[$id], $this->content[$id], $this->uploads[$id], $this->processingOptions[$id]);
-                $this->lifecycleEvent('asset.deleted', $asset);
+                $this->deleteOrTrash($asset);
                 return null;
+            case 'POST restore':
+                if (($asset['trashedAt'] ?? null) === null) {
+                    self::fail(ErrorCodes::ASSET_NOT_TRASHED, null, 'This asset is not in the trash');
+                }
+                return $this->restoreTrashed($asset);
+            case 'GET versions':
+                return $this->listVersions($asset, $query);
             case 'DELETE content':
                 return $this->requestedRemoval($asset);
             case 'POST retry':
@@ -1906,13 +1924,7 @@ final class MockServerClient
         if (isset($options['folderId'])) {
             $this->folder($options['folderId']);
         }
-        if (isset($options['externalId']) && $options['externalId'] !== '') {
-            foreach ($this->assets as $existing) {
-                if (($existing['externalId'] ?? null) === $options['externalId']) {
-                    self::fail(ErrorCodes::ASSET_DUPLICATE_EXTERNAL_ID, details: ['assetId' => $existing['id']]);
-                }
-            }
-        }
+        [$externalId, $versionExternalId] = $this->resolveOverwriteExternalId($options);
         $now = ($this->now)();
         $processing = $options['processingOptions'] ?? [];
         $processing['retainContent'] = $processing['retainContent'] ?? $this->toProjectSettings()['settings']['retainContent'];
@@ -1926,6 +1938,7 @@ final class MockServerClient
             'siteId' => $options['siteId'] ?? null, 'createdAt' => $now, 'updatedAt' => $now, 'name' => $options['name'] ?? null,
             'externalId' => $externalId,
             'externalUrl' => $url ?? ($multipart ? null : ($options['externalUrl'] ?? null)),
+            'trashedAt' => null, 'versionExternalId' => $versionExternalId, 'previousAssetId' => null, 'replacedByAssetId' => null,
             'type' => $type, 'metadata' => $options['metadata'] ?? [],
             'authorId' => $options['authorId'] ?? null, 'context' => $context, 'tags' => $options['tags'] ?? [],
             'autoTags' => [], 'altText' => null,
@@ -2099,6 +2112,10 @@ final class MockServerClient
         if (isset($options['visibility']) && $options['visibility'] !== $uploader['visibility']) {
             self::fail(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, null, 'The uploader sets the visibility.', ['field' => 'visibility']);
         }
+        // Like the API, replacing an asset by external ID is the uploader's to allow.
+        if (($options['overwrite'] ?? false) === true && !$uploader['allowOverwrite']) {
+            self::fail(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, null, 'This uploader does not allow overwrites.', ['field' => 'overwrite']);
+        }
         $allowed = $uploader['allowedContentTypes'];
         if ($allowed !== null && isset($options['contentType']) && !self::acceptedByUploader((string) ($options['name'] ?? ''), $options['contentType'], $allowed)) {
             self::fail(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, null, 'This uploader does not accept this type.',
@@ -2154,7 +2171,7 @@ final class MockServerClient
         $stored = $decision->status === 'pending' ? $asset : $this->decided($asset, $decision);
         $this->recordUploaded($asset);
         $this->recordProcessingEvents($stored, $decision);
-        return $stored;
+        return $this->settleVersion($stored);
     }
 
     /**
@@ -2330,7 +2347,7 @@ final class MockServerClient
         }
         $stored = $this->decided($asset, $decision);
         $this->recordProcessingEvents($stored, $decision);
-        return $stored;
+        return $this->settleVersion($stored);
     }
 
     /** `asset.uploaded`, as the API records it when an upload completes. */
@@ -2521,7 +2538,7 @@ final class MockServerClient
             $asset = $this->assets[$asset['id']] = self::withHistory($asset,
                 $this->decidedEntry(($this->now)(), $decision, $status, false, $note, $categories, $waiting['id']));
             $this->reviewCompleted($asset, $waiting['id'], $decision, false, $categories, $note);
-            return $asset;
+            return $this->settleVersion($asset);
         }
         if (!$restrictive && $status === 'purged') {
             self::fail(ErrorCodes::ASSET_CONTENT_PURGED);
@@ -2548,7 +2565,7 @@ final class MockServerClient
         if ($waiting !== null) {
             $this->reviewCompleted($asset, $waiting['id'], $decision, true, $categories, $note);
         }
-        return $asset;
+        return $this->settleVersion($asset);
     }
 
     /**
@@ -2610,15 +2627,6 @@ final class MockServerClient
     }
 
     /**
-     * POST /projects/:id/assets/batch. Checks every asset like the API (an ID that is not an
-     * asset ID is `validation/invalid-format`, an unknown one `asset/not-found`, and either refuses the whole
-     * batch), then answers 202 and applies the operation at once, in request order, instead of in
-     * the background: `delete` deletes each asset with its stored child assets and records
-     * `asset.deleted` with the asset as it was; `remove-content` removes the content like
-     * DELETE /assets/:id/content. It answers with a `batch_` ID, which each event it causes names
-     * in a `batch-id` fact. Mock assets carry no safety holds, so none is skipped.
-     */
-    /**
      * The grant a signed URL's asset segment (`sig_…`) carries, when the client's API key signed it
      * for the mock's project: its asset (an ID, or `ext:` and an external ID), whether it grants the
      * original and its expiry in Unix milliseconds. Null for any other segment.
@@ -2656,6 +2664,18 @@ final class MockServerClient
         }
     }
 
+    /**
+     * POST /projects/:id/assets/batch. Checks every asset like the API (an ID that is not an
+     * asset ID is `validation/invalid-format`, an unknown one `asset/not-found`, a child asset named
+     * by `delete` or `restore` `asset/child-not-deletable`, and each refuses the whole batch), and
+     * each operation's own argument (`tags`, `folderId` or `metadata`, refusing the others), then
+     * answers 202 and applies the operation at once, in request order, instead of in the
+     * background: `delete` trashes or deletes each asset as DELETE /assets/:id does; `restore`
+     * restores each trashed one; `remove-content` removes the content like
+     * DELETE /assets/:id/content; `add-tags`, `remove-tags`, `move` and `update-metadata` edit each
+     * asset without an event. It answers with a `batch_` ID, which each event it causes names in a
+     * `batch-id` fact. Mock assets carry no safety holds, so none is skipped.
+     */
     private function batch(array $json): array
     {
         $ids = $json['assetIds'] ?? null;
@@ -2680,22 +2700,306 @@ final class MockServerClient
         if (!in_array($operation, Assets::BATCH_OPERATIONS, true)) {
             self::invalidMember('validation/invalid-value', '', $json, 'operation');
         }
+        self::checkBatchArguments($json);
+        // Like the API's schema, each operation takes the one argument it needs and no other.
+        $needed = self::BATCH_ARGUMENTS[$operation] ?? null;
+        if ($needed !== null && !array_key_exists($needed, $json)) {
+            self::invalid('validation/invalid-value', $needed);
+        }
+        foreach (['tags', 'folderId', 'metadata'] as $field) {
+            if ($field !== $needed && array_key_exists($field, $json)) {
+                self::invalid('validation/invalid-value', $field, $json[$field]);
+            }
+        }
+        if ($operation === Assets::BATCH_MOVE && $json['folderId'] !== null) {
+            $this->folder($json['folderId']);
+        }
         $assets = [];
         foreach (array_unique($ids) as $id) {
-            $assets[] = $this->assets[$id] ?? self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found');
+            $asset = $this->assets[$id] ?? self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found');
+            // A child is part of its parent's one decision: deleted and restored only with it.
+            if (in_array($operation, [Assets::BATCH_DELETE, Assets::BATCH_RESTORE], true) && ($asset['parentId'] ?? null) !== null) {
+                self::fail(ErrorCodes::ASSET_CHILD_NOT_DELETABLE);
+            }
+            $assets[] = $asset;
         }
         $batchId = ($this->createId)('batch');
         foreach ($assets as $asset) {
-            if ($operation === Assets::BATCH_DELETE) {
-                $this->deleteTree($asset['id']);
-                $this->lifecycleEvent('asset.deleted', $asset, $batchId);
-            } else {
-                $this->requestedRemoval($this->assets[$asset['id']] ?? $asset, $batchId);
+            // An earlier asset's tree may have changed or removed this one.
+            $asset = $this->assets[$asset['id']] ?? $asset;
+            switch ($operation) {
+                case Assets::BATCH_DELETE:
+                    $this->deleteOrTrash($asset, $batchId);
+                    break;
+                case Assets::BATCH_RESTORE:
+                    if (($asset['trashedAt'] ?? null) !== null) {
+                        $this->restoreTrashed($asset, $batchId);
+                    }
+                    break;
+                case Assets::BATCH_REMOVE_CONTENT:
+                    $this->requestedRemoval($asset, $batchId);
+                    break;
+                default:
+                    $edited = self::batchEditedValues($asset, $operation, $json);
+                    if ($edited !== null) {
+                        $this->assets[$asset['id']] = $this->touch(array_replace($asset, $edited));
+                    }
             }
         }
         $this->status = 202;
         return ['batchId' => $batchId, 'status' => 'queued', 'assetCount' => count($assets)];
     }
+
+    /** The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA). */
+    private const BATCH_ARGUMENTS = [Assets::BATCH_ADD_TAGS => 'tags', Assets::BATCH_REMOVE_TAGS => 'tags',
+        Assets::BATCH_MOVE => 'folderId', Assets::BATCH_UPDATE_METADATA => 'metadata'];
+
+    /** Checks a batch's `tags`, `folderId` and `metadata` as the API's schema does, when sent. */
+    private static function checkBatchArguments(array $json): void
+    {
+        if (array_key_exists('tags', $json)) {
+            $tags = $json['tags'];
+            if (!is_array($tags) || !array_is_list($tags)) {
+                self::invalid('validation/invalid-type', 'tags', $tags);
+            }
+            foreach ($tags as $index => $tag) {
+                if (!is_string($tag)) {
+                    self::invalid('validation/invalid-type', "tags.$index", $tag);
+                }
+                if (mb_strlen(trim($tag)) >= 200) {
+                    self::invalid('validation/invalid-value', "tags.$index", $tag);
+                }
+            }
+            if ($tags === []) {
+                self::invalid('validation/too-small', 'tags', $tags);
+            }
+            if (count($tags) > 50) {
+                self::invalid('validation/too-big', 'tags', $tags);
+            }
+        }
+        $folderId = $json['folderId'] ?? null;
+        if ($folderId !== null) {
+            if (!is_string($folderId)) {
+                self::invalid('validation/invalid-type', 'folderId', $folderId);
+            }
+            if (!preg_match(self::FOLDER_ID_PATTERN, $folderId)) {
+                self::invalid('validation/invalid-format', 'folderId', $folderId);
+            }
+        }
+        if (array_key_exists('metadata', $json)) {
+            $metadata = $json['metadata'];
+            if ($metadata === null) {
+                self::invalid('validation/invalid-type', 'metadata', null);
+            }
+            self::checkMetadata($metadata);
+            if ($metadata === []) {
+                self::invalid('validation/too-small', 'metadata', $metadata);
+            }
+            if (count($metadata) > 100) {
+                self::invalid('validation/too-big', 'metadata', $metadata);
+            }
+        }
+    }
+
+    /**
+     * What a batch edit changes on an asset, as the API applies it (editedValues), or null when it
+     * changes nothing: tags added or removed keep the asset's others, and metadata items are set by
+     * ID, a null value removing one.
+     */
+    private static function batchEditedValues(array $asset, string $operation, array $json): ?array
+    {
+        $tags = $asset['tags'] ?? [];
+        switch ($operation) {
+            case Assets::BATCH_ADD_TAGS:
+                $added = array_values(array_unique([...$tags, ...array_map('trim', $json['tags'])]));
+                return count($added) === count($tags) ? null : ['tags' => $added];
+            case Assets::BATCH_REMOVE_TAGS:
+                $removing = array_map('trim', $json['tags']);
+                $kept = array_values(array_filter($tags, fn (string $tag): bool => !in_array($tag, $removing, true)));
+                return count($kept) === count($tags) ? null : ['tags' => $kept];
+            case Assets::BATCH_MOVE:
+                return ($asset['folderId'] ?? null) === $json['folderId'] ? null : ['folderId' => $json['folderId']];
+            default:
+                $items = [];
+                foreach ($asset['metadata'] ?? [] as $item) {
+                    $items[$item['id']] = $item;
+                }
+                foreach ($json['metadata'] as $item) {
+                    if ($item['value'] === null) {
+                        unset($items[$item['id']]);
+                    } else {
+                        $items[$item['id']] = $item;
+                    }
+                }
+                $metadata = array_values($items);
+                return self::sameJson($metadata, $asset['metadata'] ?? []) ? null : ['metadata' => $metadata];
+        }
+    }
+
+    /**
+     * Like the API (deleteOrTrashAsset): into the project's trash, with its child assets, recording
+     * `asset.trashed`; or for good, recording `asset.deleted`, when the project keeps no trash
+     * (`trashRetentionDays` 0) or the asset is already in it.
+     */
+    private function deleteOrTrash(array $asset, ?string $batchId = null): void
+    {
+        if (($asset['trashedAt'] ?? null) !== null || $this->toProjectSettings()['settings']['trashRetentionDays'] === 0) {
+            $this->deleteTree($asset['id']);
+            $this->unlinkDeletedVersion($asset);
+            $this->lifecycleEvent('asset.deleted', $asset, $batchId);
+            return;
+        }
+        $this->lifecycleEvent('asset.trashed', $this->setTrashedAt($asset, ($this->now)()), $batchId);
+    }
+
+    /** Brings a trashed asset back with its child assets, recording `asset.restored`. */
+    private function restoreTrashed(array $asset, ?string $batchId = null): array
+    {
+        $restored = $this->setTrashedAt($asset, null);
+        $this->lifecycleEvent('asset.restored', $restored, $batchId);
+        return $restored;
+    }
+
+    /** Sets `trashedAt` on the asset and its child assets, as the API's trash does. */
+    private function setTrashedAt(array $asset, ?int $trashedAt): array
+    {
+        foreach ($this->descendantIds($asset['id']) as $id) {
+            $this->assets[$id] = $this->touch(['trashedAt' => $trashedAt] + $this->assets[$id]);
+        }
+        return $this->assets[$asset['id']] = $this->touch(['trashedAt' => $trashedAt] + $asset);
+    }
+
+    /**
+     * The IDs of the asset's descendants: its child assets, theirs, and so on.
+     *
+     * @return list<string>
+     */
+    private function descendantIds(string $id): array
+    {
+        $found = [];
+        foreach ($this->assets as $childId => $child) {
+            if (($child['parentId'] ?? null) === $id) {
+                $found = [...$found, (string) $childId, ...$this->descendantIds((string) $childId)];
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * The `externalId` and `versionExternalId` an upload is stored with, as the API resolves them
+     * (resolveOverwriteExternalId): without `overwrite`, an external ID another asset holds is
+     * refused with `asset/duplicate-external-id`; with it, that external ID is only claimed, for
+     * settleVersion() to take over once the upload is approved.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function resolveOverwriteExternalId(array $options): array
+    {
+        $overwrite = $options['overwrite'] ?? null;
+        if ($overwrite !== null && !is_bool($overwrite)) {
+            self::invalid('validation/invalid-type', 'overwrite', $overwrite);
+        }
+        $externalId = $options['externalId'] ?? null;
+        $externalId = is_string($externalId) && $externalId !== '' ? $externalId : null;
+        if ($overwrite === true && $externalId === null) {
+            self::fail(ErrorCodes::VALIDATION_INVALID_REQUEST, null, 'overwrite needs the externalId of the asset to replace', ['field' => 'overwrite']);
+        }
+        if ($externalId === null) {
+            return [null, null];
+        }
+        foreach ($this->assets as $holder) {
+            if (($holder['externalId'] ?? null) === $externalId) {
+                if ($overwrite !== true) {
+                    self::fail(ErrorCodes::ASSET_DUPLICATE_EXTERNAL_ID, details: ['assetId' => $holder['id']]);
+                }
+                return [null, $externalId];
+            }
+        }
+        return [$externalId, null];
+    }
+
+    /**
+     * Like the API (settleAssetVersion), after every decision: an overwrite upload still claiming
+     * its external ID takes it over once it is approved (allowed or limited, and not held for a
+     * person to decide). The earlier holder gives it up, keeping `versionExternalId` and recording
+     * `replacedByAssetId` and `asset.replaced`; the new asset records `previousAssetId`. A refused
+     * upload keeps waiting, so a reviewer who later allows it moves the external ID then.
+     */
+    private function settleVersion(array $asset): array
+    {
+        $externalId = $asset['versionExternalId'] ?? null;
+        $claiming = $externalId !== null && ($asset['externalId'] ?? null) === null && ($asset['previousAssetId'] ?? null) === null
+            && ($asset['replacedByAssetId'] ?? null) === null && ($asset['parentId'] ?? null) === null && ($asset['trashedAt'] ?? null) === null;
+        $moderation = $asset['classification']['moderation'];
+        $approved = in_array($moderation['decision'], ['allowed', 'limited'], true)
+            && !in_array($moderation['pendingReview']['reason'] ?? null, ['held', 'uncertain'], true);
+        if (!$claiming || !$approved || $asset['content']['status'] === 'removed') {
+            return $asset;
+        }
+        $previous = null;
+        foreach ($this->assets as $other) {
+            if ($other['id'] !== $asset['id'] && ($other['externalId'] ?? null) === $externalId) {
+                $previous = $other;
+                break;
+            }
+        }
+        if ($previous !== null) {
+            // Recorded first, so the event names the external ID the earlier version held.
+            $this->lifecycleEvent('asset.replaced', $previous, actor: self::AUTOMATED_ACTOR, replacedByAssetId: $asset['id']);
+            $this->assets[$previous['id']] = $this->touch(['externalId' => null, 'versionExternalId' => $externalId,
+                'replacedByAssetId' => $asset['id']] + $previous);
+        }
+        return $this->assets[$asset['id']] = $this->touch(['externalId' => $externalId, 'previousAssetId' => $previous['id'] ?? null] + $asset);
+    }
+
+    /**
+     * Keeps a version chain whole when a version is deleted for good, as the API does
+     * (unlinkDeletedVersion): its newer version now replaces its older one.
+     */
+    private function unlinkDeletedVersion(array $asset): void
+    {
+        $older = $asset['previousAssetId'] ?? null;
+        $newer = $asset['replacedByAssetId'] ?? null;
+        if ($older !== null && isset($this->assets[$older])) {
+            $this->assets[$older] = $this->touch(['replacedByAssetId' => $newer] + $this->assets[$older]);
+        }
+        if ($newer !== null && isset($this->assets[$newer])) {
+            $this->assets[$newer] = $this->touch(['previousAssetId' => $older] + $this->assets[$newer]);
+        }
+    }
+
+    /**
+     * GET /projects/:projectId/assets/:assetId/versions, as the API lists them (listAssetVersions):
+     * newest first, from the version holding the external ID back through each one it replaced.
+     * `cursor` is the ID of the next, older version, as `nextCursor` gave it.
+     */
+    private function listVersions(array $asset, array $query): array
+    {
+        $pageSize = self::size($query, 'pageSize', self::DEFAULT_PAGE_SIZE, self::MAX_PAGE_SIZE, true);
+        $cursor = $query['cursor'] ?? null;
+        $seen = [];
+        if (is_string($cursor) && $cursor !== '') {
+            $next = $this->assets[$cursor] ?? null;
+        } else {
+            $next = $asset;
+            $seen[$asset['id']] = true;
+            while (($newer = $this->assets[$next['replacedByAssetId'] ?? ''] ?? null) !== null && !isset($seen[$newer['id']])) {
+                $seen[$newer['id']] = true;
+                $next = $newer;
+            }
+        }
+        $items = [];
+        $listed = [];
+        while ($next !== null && count($items) < $pageSize && !isset($listed[$next['id']])) {
+            $listed[$next['id']] = true;
+            $items[] = $next;
+            $next = $this->assets[$next['previousAssetId'] ?? ''] ?? null;
+        }
+        $nextCursor = $next !== null && !isset($listed[$next['id']]) ? $next['id'] : null;
+        return ['items' => $items, 'nextCursor' => $nextCursor, 'hasMore' => $nextCursor !== null];
+    }
+
+
 
     /** Deletes an asset, its stored child assets and their content. */
     private function deleteTree(string $id): void
@@ -2765,13 +3069,19 @@ final class MockServerClient
 
     private function listAssets(array $query): array
     {
+        // Like the API: the trash only with `trashed=true`, and never a version a newer one replaced.
+        $trashed = $query['trashed'] ?? null;
+        if ($trashed !== null && $trashed !== 'true' && $trashed !== 'false') {
+            self::invalid('validation/invalid-type', 'trashed', $trashed);
+        }
         $siteId = $query['siteId'] ?? null;
         $uploaderId = $query['uploaderId'] ?? null;
         if ($siteId !== null) {
             $this->site((string) $siteId);
         }
-        $listed = array_filter($this->assets, fn (array $asset): bool => self::fromSiteAndUploader($asset, $query));
-        return $this->page($listed, $query, Values::json([$this->projectId, $query['filter'] ?? null, $siteId, $uploaderId]));
+        $listed = array_filter($this->assets, fn (array $asset): bool => (($asset['trashedAt'] ?? null) !== null) === ($trashed === 'true')
+            && ($asset['replacedByAssetId'] ?? null) === null && self::fromSiteAndUploader($asset, $query));
+        return $this->page($listed, $query, Values::json([$this->projectId, $query['filter'] ?? null, $trashed === 'true', $siteId, $uploaderId]));
     }
 
     /** Whether an asset came from the query's `siteId` and through its `uploaderId`, when it names them. */
@@ -4912,7 +5222,7 @@ final class MockServerClient
 
     /** The API's defaults for the project settings. */
     private const DEFAULT_PROJECT_SETTINGS = ['retainContent' => true, 'blockUnmoderatedAssets' => true, 'storeSensitiveMetadata' => false,
-        'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false, 'remoteUrlRule' => null];
+        'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false, 'remoteUrlRule' => null, 'trashRetentionDays' => 30];
     private const DEFAULT_HUMAN_REVIEW = ['allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
         'reviewMissingEvidence' => false];
 
@@ -4969,6 +5279,7 @@ final class MockServerClient
                 'visibility' => $definition['visibility'] ?? 'private',
                 'processingOptions' => $definition['processingOptions'] ?? null,
                 'revealDecision' => $definition['revealDecision'] ?? false,
+                'allowOverwrite' => $definition['allowOverwrite'] ?? false,
                 'dailyUploadLimit' => $definition['dailyUploadLimit'] ?? null,
             ];
             if ($values['access'] === 'anyone' && !$values['dailyUploadLimit']) {
@@ -5223,7 +5534,8 @@ final class MockServerClient
         } else {
             $asset = $find('id', rawurldecode($assetSegment));
         }
-        if ($asset === null || !in_array($resource, self::PATH_RESOURCES, true)) {
+        // Like the CDN, an asset in the trash is served as an unknown one.
+        if ($asset === null || ($asset['trashedAt'] ?? null) !== null || !in_array($resource, self::PATH_RESOURCES, true)) {
             return $notFound();
         }
         // Like the CDN, a grant counts only while its key may share the asset's folder.

@@ -2036,10 +2036,12 @@ fn references() -> BTreeSet<&'static str> {
         "assets().search" => ServerClient::assets, AssetsClient::search;
         "assets().retrieve" => ServerClient::assets, AssetsClient::retrieve;
         "assets().list_children" => ServerClient::assets, AssetsClient::list_children;
+        "assets().list_versions" => ServerClient::assets, AssetsClient::list_versions;
         "assets().find_similar" => ServerClient::assets, AssetsClient::find_similar;
         "assets().list_timeline" => ServerClient::assets, AssetsClient::list_timeline;
         "assets().remove_content" => ServerClient::assets, AssetsClient::remove_content;
         "assets().delete" => ServerClient::assets, AssetsClient::delete;
+        "assets().restore" => ServerClient::assets, AssetsClient::restore;
         "assets().move_asset" => ServerClient::assets, AssetsClient::move_asset;
         "assets().batch" => ServerClient::assets, AssetsClient::batch;
         "assets().retry" => ServerClient::assets, AssetsClient::retry;
@@ -2051,6 +2053,7 @@ fn references() -> BTreeSet<&'static str> {
         "assets().wait_for_decision" => ServerClient::assets, AssetsClient::wait_for_decision;
         "assets().iterate" => ServerClient::assets, AssetsClient::iterate;
         "assets().iterate_children" => ServerClient::assets, AssetsClient::iterate_children;
+        "assets().iterate_versions" => ServerClient::assets, AssetsClient::iterate_versions;
         "ensure_lens" => ServerClient::ensure_lens;
         "ensure_lenses" => ServerClient::ensure_lenses;
         "request" => ServerClient::request;

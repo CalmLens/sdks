@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use CalmLens\Assets;
 use CalmLens\CalmLensException;
 use CalmLens\ErrorCodes;
 use CalmLens\Exception;
@@ -272,6 +273,72 @@ final class MockServerClientTest extends TestCase
         $mock->assets['child'] = ['id' => 'child', 'parentId' => $cat->id, 'createdAt' => 1] + $cat->toArray();
         self::assertSame(['child'], array_map(fn (Asset $asset) => $asset->id, $client->assets->listChildren(['assetId' => $cat->id])->items));
         self::assertSame([$cat->id, 'child'], array_map(fn (Asset $asset) => $asset->id, $client->assets->list()->items));
+    }
+
+    public function testTheTrashTakesAndRestoresChildAssetsWithTheirParentAndABatchRefusesToNameAChild(): void
+    {
+        $time = 1_700_000_000_000;
+        $mock = new MockServerClient(now: function () use (&$time) { return $time; });
+        $client = $mock->client();
+        $parent = self::image($mock);
+        $childId = 'asset_' . str_repeat('c', 20);
+        $mock->assets[$childId] = ['id' => $childId, 'parentId' => $parent->id, 'externalId' => null] + $parent->toArray();
+        foreach ([Assets::BATCH_DELETE, Assets::BATCH_RESTORE] as $operation) {
+            self::assertSame(ErrorCodes::ASSET_CHILD_NOT_DELETABLE,
+                self::code(fn () => $client->assets->batch(['assetIds' => [$parent->id, $childId], 'operation' => $operation])));
+        }
+        self::assertSame(ErrorCodes::ASSET_NOT_TRASHED, self::code(fn () => $client->assets->restore(['assetId' => $parent->id])));
+
+        $client->assets->delete(['assetId' => $parent->id]);
+        self::assertSame([$time, $time], [$client->assets->retrieve(['assetId' => $parent->id])->trashedAt,
+            $client->assets->retrieve(['assetId' => $childId])->trashedAt]);
+        self::assertSame([], $client->assets->list()->items);
+        self::assertEqualsCanonicalizing([$parent->id, $childId],
+            array_map(fn (Asset $asset) => $asset->id, $client->assets->list(['trashed' => true])->items));
+
+        $restored = $client->assets->restore(['assetId' => $parent->id]);
+        self::assertSame([null, null], [$restored->trashedAt, $client->assets->retrieve(['assetId' => $childId])->trashedAt]);
+        self::assertSame(['asset.trashed', 'asset.restored'], array_map(fn (Event $event) => $event->type,
+            $client->events->list(['assetId' => $parent->id, 'since' => 0, 'types' => ['asset.trashed', 'asset.restored']])->items));
+    }
+
+    public function testDeletingAMiddleVersionForGoodKeepsTheVersionChainWhole(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $upload = fn (string $name, bool $overwrite) => $client->assets->classify(['name' => $name, 'externalId' => 'post-1',
+            'overwrite' => $overwrite, 'content' => ['data' => $name, 'type' => 'image/png']]);
+        $v1 = $upload('v1.png', false);
+        $v2 = $upload('v2.png', true);
+        $v3 = $upload('v3.png', true);
+        self::assertSame([$v3->id, $v2->id, $v1->id], array_map(fn (Asset $asset) => $asset->id,
+            iterator_to_array($client->assets->eachVersion(['assetId' => $v1->id, 'pageSize' => 1]), false)));
+
+        // The first delete trashes v2; the second deletes it for good.
+        $client->assets->delete(['assetId' => $v2->id]);
+        $client->assets->delete(['assetId' => $v2->id]);
+        self::assertSame([$v3->id, $v1->id], array_map(fn (Asset $asset) => $asset->id,
+            $client->assets->listVersions(['assetId' => $v3->id])->items));
+        self::assertSame([$v3->id, $v1->id], [$client->assets->retrieve(['assetId' => $v1->id])->replacedByAssetId,
+            $client->assets->retrieve(['assetId' => $v3->id])->previousAssetId]);
+    }
+
+    public function testAReviewerAllowingARefusedOverwriteMovesTheExternalIdToIt(): void
+    {
+        $mock = new MockServerClient(moderate: fn (MockModerationInput $input) => $input->asset->name === 'refused.png' ? 'blocked' : 'allowed');
+        $client = $mock->client();
+        $holder = self::image($mock);
+        $refused = $client->assets->classify(['name' => 'refused.png', 'externalId' => 'post-1', 'overwrite' => true,
+            'content' => ['data' => 'other-bytes', 'type' => 'image/png'], 'processingOptions' => ['retainContent' => true]]);
+        self::assertSame([null, 'post-1'], [$refused->externalId, $refused->versionExternalId]);
+        self::assertSame($holder->id, $client->assets->retrieveByExternalId(['externalId' => 'post-1'])->id);
+
+        $allowed = $client->assets->decide(['assetId' => $refused->id, 'decision' => 'allowed', 'note' => 'Fine']);
+        self::assertSame(['post-1', $holder->id], [$allowed->externalId, $allowed->previousAssetId]);
+        self::assertSame($refused->id, $client->assets->retrieveByExternalId(['externalId' => 'post-1'])->id);
+        $replaced = $client->events->list(['assetId' => $holder->id, 'since' => 0, 'types' => ['asset.replaced']])->items;
+        self::assertSame([['post-1', $refused->id]], array_map(fn (Event $event) => [$event->resource?->externalId,
+            Webhooks::eventFact($event, 'replaced-by-asset-id')], $replaced));
     }
 
     public function testFindSimilarChecksItsOptionsAndFindsNothingOffline(): void
@@ -805,6 +872,8 @@ final class MockServerClientTest extends TestCase
         $client->events->list(['cursor' => $all['nextCursor']]);
         foreach (range(1, 3) as $index) {
             $asset = self::image($mock);
+            // The first delete moves it into the trash; the second deletes it for good.
+            $client->assets->delete(['assetId' => $asset['id']]);
             $client->assets->delete(['assetId' => $asset['id']]);
         }
         $pages = iterator_to_array($client->events->list(['cursor' => $start['nextCursor'], 'types' => ['asset.deleted'], 'pageSize' => 2])->autoPagingPages(), false);

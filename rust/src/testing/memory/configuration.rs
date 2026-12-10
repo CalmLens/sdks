@@ -108,6 +108,7 @@ fn uploader_values(definition: &Value, index: usize) -> Outcome<Map<String, Valu
         "visibility": or("visibility", "private".into()),
         "processingOptions": definition["processingOptions"],
         "revealDecision": or("revealDecision", false.into()),
+        "allowOverwrite": or("allowOverwrite", false.into()),
         "dailyUploadLimit": definition["dailyUploadLimit"],
     });
     if values["access"] == "anyone" && values["dailyUploadLimit"].as_u64().unwrap_or(0) == 0 {
@@ -255,7 +256,13 @@ impl Backend {
         let not_allowed = ["siteId", "folderId", "visibility"]
             .into_iter()
             .filter(|field| !uploader[*field].is_null())
-            .find(|field| differs(field));
+            .find(|field| differs(field))
+            // Like the API, replacing an asset by external ID is the uploader's to allow.
+            .or_else(|| {
+                (options.get("overwrite") == Some(&Value::Bool(true))
+                    && uploader["allowOverwrite"] != true)
+                    .then_some("overwrite")
+            });
         if let Some(field) = not_allowed {
             let mut failure = fail(
                 ErrorCode::UploaderFieldNotAllowed,
@@ -448,6 +455,7 @@ impl Backend {
         let mut settings = json!({
             "retainContent": true,
             "blockUnmoderatedAssets": true,
+            "trashRetentionDays": 30,
             "storeSensitiveMetadata": false,
             "streamingEnabled": false,
             "autoTaggingEnabled": false,

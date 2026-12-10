@@ -547,6 +547,8 @@ class MockTests(unittest.TestCase):
     def test_a_replys_context_lists_missing_posts_and_refuses_unretained_ones(self):
         kept = self.client.text.classify(text="kept", processing_options={"retain_content": True}).id
         gone = self.client.text.classify(text="gone", processing_options={"retain_content": True}).id
+        # The first delete moves the post into the trash; the second deletes it for good.
+        self.client.assets.delete(asset_id=gone)
         self.client.assets.delete(asset_id=gone)
         unknown = "asset_" + "0" * 20
         reply = self.client.text.classify(text="reply", context={"items": [{"asset_id": i} for i in (gone, kept, unknown)]})
@@ -620,6 +622,43 @@ class MockTests(unittest.TestCase):
             c.assets.update(asset_id=other.id, external_id="post-1")
         self.assertEqual((raised.exception.code, raised.exception.details),
                          (error_codes.ASSET_DUPLICATE_EXTERNAL_ID, {"assetId": holder.id}))
+
+    def test_deleting_a_version_for_good_links_the_versions_on_either_side(self):
+        c = self.client
+        first = c.text.classify(text="one", external_id="post-1")
+        middle = c.text.classify(text="two", external_id="post-1", overwrite=True)
+        last = c.text.classify(text="three", external_id="post-1", overwrite=True)
+        self.assertEqual([v.id for v in c.assets.iter_versions(asset_id=first.id)], [last.id, middle.id, first.id])
+        # The first delete moves the version into the trash; the second deletes it for good.
+        c.assets.delete(asset_id=middle.id)
+        c.assets.delete(asset_id=middle.id)
+        self.assertEqual([v.id for v in c.assets.list_versions(asset_id=last.id).items], [last.id, first.id])
+        self.assertEqual(c.assets.retrieve(asset_id=first.id).replaced_by_asset_id, last.id)
+        self.assertEqual(c.assets.retrieve(asset_id=last.id).previous_asset_id, first.id)
+        self.assertEqual(c.assets.retrieve_by_external_id(external_id="post-1").id, last.id)
+
+    def test_the_trash_takes_child_assets_with_their_parent_and_batches_refuse_children(self):
+        c = self.client
+        parent = c.text.classify(text="page")
+        child = c.text.classify(text="extracted")
+        # The mock extracts no children itself, so this one is linked as the pipeline would link it.
+        c.database_storage.assets[child.id]["parentId"] = parent.id
+        for operation in ("delete", "restore"):
+            with self.assertRaises(CalmLensAPIError) as raised:
+                c.assets.batch(asset_ids=[child.id], operation=operation)
+            self.assertEqual(raised.exception.code, error_codes.ASSET_CHILD_NOT_DELETABLE)
+        c.assets.delete(asset_id=parent.id)
+        self.assertEqual(c.assets.retrieve(asset_id=child.id).trashed_at, 123)
+        self.assertEqual({a.id for a in c.assets.list(trashed=True).items}, {parent.id, child.id})
+        restored = c.assets.restore(asset_id=parent.id)
+        self.assertIsNone(restored.trashed_at)
+        self.assertIsNone(c.assets.retrieve(asset_id=child.id).trashed_at)
+        c.assets.delete(asset_id=parent.id)
+        c.assets.delete(asset_id=parent.id)
+        for gone in (parent.id, child.id):
+            with self.assertRaises(CalmLensAPIError) as raised:
+                c.assets.retrieve(asset_id=gone)
+            self.assertEqual(raised.exception.code, error_codes.ASSET_NOT_FOUND)
 
     def test_find_similar_finds_nothing_and_refuses_what_the_api_refuses(self):
         c = self.client

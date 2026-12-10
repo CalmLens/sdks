@@ -22,6 +22,12 @@ use CalmLens\CalmLensObject;
  * @property-read string $name
  * @property-read null|string $externalId
  * @property-read null|string $externalUrl
+ * @property-read null|int $trashedAt when the asset was deleted into the project's trash, in
+ *   milliseconds since the Unix epoch; null unless it is in the trash
+ * @property-read null|string $versionExternalId the external ID an overwrite upload takes over once
+ *   approved, or that an earlier version held before a newer upload replaced it
+ * @property-read null|string $previousAssetId the earlier version this asset replaced
+ * @property-read null|string $replacedByAssetId the newer version that replaced this one
  * @property-read null|string $authorId
  * @property-read null|AssetContext $context
  * @property-read list<int> $parentPages

@@ -19,8 +19,8 @@ module CalmLens
     # The asset fields an upload carries in its body: the JSON body for text, the `options` part of
     # an upload form for files. They never go in the URL, which proxies and servers log, and the
     # API refuses them there.
-    UPLOAD_OPTION_KEYS = %w[name processingOptions visibility metadata tags authorId context externalId externalUrl
-                            folderId uploaderId siteId].freeze
+    UPLOAD_OPTION_KEYS = %w[name processingOptions visibility metadata tags authorId context externalId overwrite
+                            externalUrl folderId uploaderId siteId].freeze
     # The longest `idempotency_key` of an upload sent in parts: each part's key adds `:part-<n>`.
     MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240
     # The classification statuses of a settled asset: `completed` (with its decision in
@@ -60,6 +60,8 @@ module CalmLens
     #   `folderId==fldr_…` lists one folder's assets and `folderId==null` the project root's
     # @option options [String] :sort `createdAt` and `id`, comma-separated, descending when prefixed
     #   with `-`, such as `-createdAt,id`; `-createdAt` by default
+    # @option options [Boolean] :trashed `true` lists only the assets in the project's trash;
+    #   otherwise they are left out. Previous versions are never listed: see {#list_versions}.
     # @option options [String] :site_id only assets that came from this site
     # @option options [String] :uploader_id only assets uploaded through this uploader
     # @return [AssetPage] {Page#auto_paging_each} fetches the rest.
@@ -79,6 +81,20 @@ module CalmLens
       call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
         response = request('GET', "#{asset_path(api)}/children", query: without(api, 'assetId'), request_options: request)
         page(AssetPage, response, options) { list_children(asset_id, **_1) }
+      end
+    end
+
+    # Lists one page of an asset's versions, uploaded with the same `external_id` and
+    # `overwrite: true`, newest first: the current version, then each earlier one it replaced. Name
+    # any version of the chain.
+    # @param asset_id [String]
+    # @option options [String] :cursor
+    # @option options [Integer] :page_size
+    # @return [AssetPage] {Page#auto_paging_each} fetches the rest.
+    def list_versions(asset_id, **options)
+      call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
+        response = request('GET', "#{asset_path(api)}/versions", query: without(api, 'assetId'), request_options: request)
+        page(AssetPage, response, options) { list_versions(asset_id, **_1) }
       end
     end
 
@@ -239,8 +255,12 @@ module CalmLens
       end
     end
 
-    # Deletes the asset record and its stored content. An asset extracted from another (one with a
-    # `parentId`) raises `asset/child-not-deletable`: delete its parent instead.
+    # Deletes the asset with its child assets. It goes into the project's trash for
+    # `trashRetentionDays` (30 by default), where it is no longer delivered or listed but can be
+    # restored with {#restore}, and is then deleted for good. Deleting an asset already in the trash,
+    # or in a project whose `trashRetentionDays` is 0, deletes it for good at once. An asset
+    # extracted from another (one with a `parentId`) raises `asset/child-not-deletable`: delete its
+    # parent instead.
     # @param asset_id [String]
     # @return [nil]
     def delete(asset_id, **options)
@@ -250,25 +270,42 @@ module CalmLens
       end
     end
 
-    # Deletes up to 500 assets (`operation: 'delete'`) or removes their stored content
-    # (`'remove-content'`) in one request. Every asset must exist in the project and the key needs
-    # `assets:delete` for its folder, and a deletion can't name an asset extracted from another
+    # Restores an asset from the project's trash, with its child assets: it is delivered and listed
+    # again.
+    # @param asset_id [String]
+    # @return [Asset]
+    # @raise [ConflictError] `asset/not-trashed` for an asset that isn't in the trash.
+    def restore(asset_id, **options)
+      call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
+        build(Asset, request('POST', "#{asset_path(api)}/restore", request_options: request))
+      end
+    end
+
+    # Runs one operation on up to 500 assets in one request. Every asset must exist in the project
+    # and the key needs `assets:delete` (or `assets:update` to tag, move or edit metadata) for its
+    # folder, and `delete` and `restore` can't name an asset extracted from another
     # (`asset/child-not-deletable`), or nothing is queued. Returns once the operation is queued; the
-    # work runs in the background and records `asset.deleted` or `asset.content-removed` for each
-    # asset, with a `batch-id` fact naming `batchId`. Assets under a safety hold are skipped. Not
-    # retried: it carries no `Idempotency-Key`.
+    # work runs in the background and records `asset.trashed`, `asset.deleted`, `asset.restored` or
+    # `asset.content-removed` for each asset it deletes, restores or empties, with a `batch-id` fact
+    # naming `batchId`. Assets under a safety hold are skipped. Not retried: it carries no
+    # `Idempotency-Key`.
     # @option options [Array<String>] :asset_ids 1 to 500 asset IDs
-    # @option options [String] :operation `delete` deletes each asset with its child assets and
-    #   stored content; `remove-content` removes its stored content and keeps the record
+    # @option options [String] :operation `delete` (into the trash, or for good), `restore`,
+    #   `remove-content`, `add-tags` or `remove-tags` (with `tags`), `move` (with `folder_id`) or
+    #   `update-metadata` (with `metadata`)
+    # @option options [Array<String>] :tags `add-tags` and `remove-tags` only: 1 to 50 tags
+    # @option options [String, nil] :folder_id `move` only: the folder, or `nil` for the root
+    # @option options [Array<Hash>] :metadata `update-metadata` only: `{ id:, value: }` items to set;
+    #   a `nil` value removes the item
     # @return [AssetBatch] `batch_id`, `status` (`queued`) and `asset_count`
     def batch(**options)
       call(options, __method__) do |api, request|
         ids = api['assetIds']
-        # The API checks the batch's size, the IDs and the operation.
+        # The API checks the batch's size, the IDs, the operation and its arguments.
         raise Internal.invalid('asset_ids must be an Array of Strings') unless ids.is_a?(Array) && ids.all?(String)
 
-        build(AssetBatch, request('POST', project('assets/batch'), body: { 'assetIds' => ids, 'operation' => api['operation'] },
-                                                                   request_options: request))
+        body = { 'assetIds' => ids }.merge(api.slice('operation', 'tags', 'folderId', 'metadata'))
+        build(AssetBatch, request('POST', project('assets/batch'), body: body, request_options: request))
       end
     end
 

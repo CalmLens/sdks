@@ -158,4 +158,22 @@ pub(crate) const ASSET_FILTER_FIELDS: &[(&str, &str, bool, &[&str])] = &[
         true,
         &["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
     ),
+    (
+        "trashedAt",
+        "number",
+        true,
+        &["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
+    ),
+    (
+        "previousAssetId",
+        "text",
+        true,
+        &["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
+    ),
+    (
+        "versionExternalId",
+        "text",
+        true,
+        &["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
+    ),
 ];

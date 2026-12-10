@@ -46,6 +46,9 @@ final class MockAssetFilters {
           Map.entry("content.updatedAt", new Field("number", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
           Map.entry("content.format", new Field("text", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
           Map.entry("content.extension", new Field("text", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
-          Map.entry("content.sizeInBytes", new Field("number", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")))
+          Map.entry("content.sizeInBytes", new Field("number", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
+          Map.entry("trashedAt", new Field("number", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
+          Map.entry("previousAssetId", new Field("text", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
+          Map.entry("versionExternalId", new Field("text", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")))
       );
 }

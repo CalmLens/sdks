@@ -2689,9 +2689,13 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
-     * Permanently deletes the asset record, its report and its stored content. An asset extracted
-     * from another (one with a {@code parentId}) fails with {@code asset/child-not-deletable}:
-     * delete its parent instead.
+     * Deletes the asset with its child assets. It goes into the project's trash for {@code
+     * trashRetentionDays} (30 by default), where it is no longer delivered or listed but can be
+     * brought back with {@link #restore(String)}, and is then deleted for good with its report and
+     * stored content; this records {@code asset.trashed}. Deleting an asset already in the trash,
+     * or in a project whose {@code trashRetentionDays} is 0, deletes it for good at once and
+     * records {@code asset.deleted}. An asset extracted from another (one with a {@code parentId})
+     * fails with {@code asset/child-not-deletable}: delete its parent instead.
      *
      * @param assetId the asset
      */
@@ -2707,13 +2711,18 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
-     * Deletes up to 500 assets ({@link AssetBatchOperation#DELETE}) or removes their stored content
-     * ({@link AssetBatchOperation#REMOVE_CONTENT}) in one request. Every asset must exist in the
-     * project and the key needs {@code assets:delete} for its folder, and a deletion can't name an
-     * asset extracted from another ({@code asset/child-not-deletable}), or nothing is queued. The
-     * work runs in the background and records {@code asset.deleted} or {@code asset.content-removed}
-     * for each asset, with a {@code batch-id} fact naming the response's {@code batchId}; assets
-     * under a safety hold are skipped. Retried only with an idempotency key
+     * Deletes, restores, tags, moves or edits the metadata of up to 500 assets, or removes their
+     * stored content, in one request ({@link AssetBatchOperation}). Every asset must exist in the
+     * project; the key needs {@code assets:delete} for each asset's folder to delete, restore or
+     * remove content, or {@code assets:update} to tag, move or edit metadata (for a move, in the
+     * target folder too); a deletion or restore can't name an asset extracted from another ({@code
+     * asset/child-not-deletable}); and a move needs a folder of the project ({@code
+     * folder/not-found}), or nothing is queued. The work runs in the background: {@code delete}
+     * trashes or deletes each asset as {@link #delete(String)} does and {@code restore} brings back
+     * each one in the trash, recording {@code asset.trashed}, {@code asset.deleted} or {@code
+     * asset.restored}; {@code remove-content} records {@code asset.content-removed}. Each of those
+     * events carries a {@code batch-id} fact naming the response's {@code batchId}; the edits record
+     * none. Assets under a safety hold are skipped. Retried only with an idempotency key
      * ({@link RequestOptions.Builder#setIdempotencyKey(String)}).
      *
      * @param params the asset IDs and the operation
@@ -2730,6 +2739,66 @@ public final class CalmLensServerClient implements AutoCloseable {
       validateBatch(params);
       CalmLensServerClient c = with(requestOptions, "assets.batch");
       return c.decode(c.json("POST", project("assets/batch"), null, encode(params)), BatchAssetsResponse.class);
+    }
+
+    /**
+     * Brings an asset in the project's trash back, with its child assets, and records {@code
+     * asset.restored}. An asset that isn't in the trash fails with {@code asset/not-trashed}.
+     *
+     * @param assetId the trashed asset
+     * @return the restored asset
+     */
+    public Asset restore(String assetId) { return restore(assetId, null); }
+
+    /**
+     * @param assetId the trashed asset
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the restored asset
+     */
+    public Asset restore(String assetId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "assets.restore");
+      return c.decode(c.json("POST", "/assets/" + id(assetId) + "/restore", null, null), Asset.class);
+    }
+
+    /** @param assetId any version of the asset @return the first page of its versions, newest first */
+    public AssetPage listVersions(String assetId) { return listVersions(assetId, null, null); }
+
+    /**
+     * Lists one page of the versions of an asset uploaded with {@code overwrite}, newest first: the
+     * version holding the external ID, then each earlier one it replaced. Any version's ID lists
+     * them all; an asset never replaced lists only itself.
+     *
+     * @param assetId any version of the asset
+     * @param params the page, or null
+     * @return one page of versions
+     */
+    public AssetPage listVersions(String assetId, @Nullable AssetListVersionsParams params) { return listVersions(assetId, params, null); }
+
+    /**
+     * @param assetId any version of the asset
+     * @param params the page, or null
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return one page of versions
+     */
+    public AssetPage listVersions(String assetId, @Nullable AssetListVersionsParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "assets.listVersions");
+      return c.decode(c.json("GET", "/assets/" + id(assetId) + "/versions", encode(params), null), AssetPage.class);
+    }
+
+    /** @param assetId any version of the asset @param params page size, or null @return a lazy iterable over every version, newest first */
+    public AutoPager<Asset> iterateVersions(String assetId, @Nullable AssetListVersionsParams params) { return iterateVersions(assetId, params, null); }
+
+    /**
+     * @param assetId any version of the asset
+     * @param params page size, or null
+     * @param requestOptions deadlines, retries and headers for each page's request
+     * @return a lazy iterable over every version, newest first
+     */
+    public AutoPager<Asset> iterateVersions(String assetId, @Nullable AssetListVersionsParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "assets.iterateVersions");
+      String path = "/assets/" + id(assetId) + "/versions";
+      JsonObject query = encode(params);
+      return pages(query, cursor -> c.page(path, query, cursor, AssetPage.class));
     }
 
     /** @param assetId the asset @param params the target folder, or cleared for the root @return the moved asset */

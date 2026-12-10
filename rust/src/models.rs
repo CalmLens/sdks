@@ -569,6 +569,12 @@ string_enum! {
         AssetMediaReady = "asset.media-ready",
         /// `asset.tagged`.
         AssetTagged = "asset.tagged",
+        /// `asset.trashed`.
+        AssetTrashed = "asset.trashed",
+        /// `asset.restored`.
+        AssetRestored = "asset.restored",
+        /// `asset.replaced`.
+        AssetReplaced = "asset.replaced",
         /// `asset.deleted`.
         AssetDeleted = "asset.deleted",
         /// `asset.content-removed`.
@@ -1291,6 +1297,13 @@ pub struct SubmitAsset {
     /// Your ID for the asset, unique within the project.
     #[serde(default)]
     pub external_id: Option<String>,
+    /// Replace the asset that holds `external_id` with this one once it is approved (allowed or
+    /// limited): it then takes over the external ID with `previous_asset_id` naming the earlier
+    /// version, which keeps it as `version_external_id`. Until then it holds the ID as
+    /// `version_external_id`. Requires `external_id`. Without it, an external ID another asset
+    /// holds fails with `asset/duplicate-external-id`.
+    #[serde(default)]
+    pub overwrite: Option<bool>,
     /// A link to the asset in your system.
     #[serde(default)]
     pub external_url: Option<String>,
@@ -1329,6 +1342,7 @@ impl SubmitAsset {
             author_id: Default::default(),
             context: Default::default(),
             external_id: Default::default(),
+            overwrite: Default::default(),
             external_url: Default::default(),
             folder_id: Default::default(),
             uploader_id: Default::default(),
@@ -1395,6 +1409,15 @@ impl SubmitAsset {
     /// Your ID for the asset, unique within the project.
     pub fn external_id(mut self, value: impl Into<String>) -> Self {
         self.external_id = Some(value.into());
+        self
+    }
+    /// Replace the asset that holds `external_id` with this one once it is approved (allowed or
+    /// limited): it then takes over the external ID with `previous_asset_id` naming the earlier
+    /// version, which keeps it as `version_external_id`. Until then it holds the ID as
+    /// `version_external_id`. Requires `external_id`. Without it, an external ID another asset
+    /// holds fails with `asset/duplicate-external-id`.
+    pub fn overwrite(mut self, value: bool) -> Self {
+        self.overwrite = Some(value);
         self
     }
     /// A link to the asset in your system.
@@ -1825,6 +1848,9 @@ pub struct ListAssets {
     /// such as `-createdAt,id`. Newest first by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<String>,
+    /// `true` lists only the assets in the project's trash; `false` or unset leaves them out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trashed: Option<bool>,
     /// Only assets that came from this site.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_id: Option<String>,
@@ -1857,6 +1883,11 @@ impl ListAssets {
     /// such as `-createdAt,id`. Newest first by default.
     pub fn sort(mut self, value: impl Into<String>) -> Self {
         self.sort = Some(value.into());
+        self
+    }
+    /// `true` lists only the assets in the project's trash; `false` or unset leaves them out.
+    pub fn trashed(mut self, value: bool) -> Self {
+        self.trashed = Some(value);
         self
     }
     /// Only assets that came from this site.
@@ -1896,6 +1927,9 @@ pub struct ListSiteAssets {
     /// such as `-createdAt,id`. Newest first by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<String>,
+    /// `true` lists only the assets in the project's trash; `false` or unset leaves them out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trashed: Option<bool>,
     /// Only assets uploaded through this uploader.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uploader_id: Option<String>,
@@ -1909,6 +1943,7 @@ impl ListSiteAssets {
             page_size: None,
             filter: None,
             sort: None,
+            trashed: None,
             uploader_id: None,
         }
     }
@@ -1933,9 +1968,53 @@ impl ListSiteAssets {
         self.sort = Some(value.into());
         self
     }
+    /// `true` lists only the assets in the project's trash; `false` or unset leaves them out.
+    pub fn trashed(mut self, value: bool) -> Self {
+        self.trashed = Some(value);
+        self
+    }
     /// Only assets uploaded through this uploader.
     pub fn uploader_id(mut self, value: impl Into<String>) -> Self {
         self.uploader_id = Some(value.into());
+        self
+    }
+}
+
+/// Options for listing an asset's versions, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ListVersions {
+    /// Any version of the asset.
+    pub asset_id: String,
+    /// The cursor returned by the previous page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    /// Items per page, 1 to 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+}
+impl ListVersions {
+    /// Options with `asset_id`; set the rest with the methods below.
+    pub fn new(asset_id: impl Into<String>) -> Self {
+        Self {
+            asset_id: asset_id.into(),
+            cursor: None,
+            page_size: None,
+        }
+    }
+    /// The cursor returned by the previous page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.cursor = Some(value.into());
+        self
+    }
+    /// Items per page, 1 to 100.
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
         self
     }
 }
@@ -2531,17 +2610,34 @@ impl MoveAsset {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum AssetBatchOperation {
-    /// Deletes each asset with its child assets and stored content.
+    /// Deletes each asset with its child assets, as [`crate::AssetsClient::delete`] does: into
+    /// the trash, or for good when it is already there or the project keeps no trash.
     Delete,
+    /// Restores each asset in the trash with its child assets; assets that aren't in the trash
+    /// are skipped.
+    Restore,
     /// Removes each asset's stored content and keeps the record, metadata and report.
     RemoveContent,
+    /// Adds [`BatchAssets::tags`] to each asset's tags.
+    AddTags,
+    /// Removes [`BatchAssets::tags`] from each asset's tags.
+    RemoveTags,
+    /// Moves each asset to [`BatchAssets::folder_id`], or to the project root.
+    Move,
+    /// Sets each of [`BatchAssets::metadata`] by ID on each asset; a `null` value removes it.
+    UpdateMetadata,
 }
 impl AssetBatchOperation {
     /// The wire value.
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Delete => "delete",
+            Self::Restore => "restore",
             Self::RemoveContent => "remove-content",
+            Self::AddTags => "add-tags",
+            Self::RemoveTags => "remove-tags",
+            Self::Move => "move",
+            Self::UpdateMetadata => "update-metadata",
         }
     }
 }
@@ -2551,12 +2647,15 @@ impl fmt::Display for AssetBatchOperation {
     }
 }
 
-/// Deletes up to 500 assets, or removes their stored content, in one request.
+/// Runs one operation on up to 500 assets in one request. `tags` goes with
+/// [`AssetBatchOperation::AddTags`] and [`AssetBatchOperation::RemoveTags`], `folder_id` with
+/// [`AssetBatchOperation::Move`] and `metadata` with [`AssetBatchOperation::UpdateMetadata`]; each
+/// of those operations requires its own and every operation refuses the others.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct BatchAssets {
@@ -2564,6 +2663,15 @@ pub struct BatchAssets {
     pub asset_ids: Vec<String>,
     /// What to do to every asset.
     pub operation: AssetBatchOperation,
+    /// The 1 to 50 tags to add or remove.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
+    /// The folder to move the assets to; [`Patch::Null`] moves them to the project root.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub folder_id: Patch<String>,
+    /// The 1 to 100 metadata items to set by ID; a `null` value removes the item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<Vec<MetadataItem>>,
 }
 impl BatchAssets {
     /// Options with `asset_ids`, `operation`; set the rest with the methods below.
@@ -2574,7 +2682,30 @@ impl BatchAssets {
         Self {
             asset_ids: asset_ids.into(),
             operation: operation.into(),
+            tags: None,
+            folder_id: Patch::Missing,
+            metadata: None,
         }
+    }
+    /// The tags to add or remove.
+    pub fn tags(mut self, value: impl Into<Vec<String>>) -> Self {
+        self.tags = Some(value.into());
+        self
+    }
+    /// The folder to move the assets to.
+    pub fn folder_id(mut self, value: impl Into<String>) -> Self {
+        self.folder_id = Patch::Value(value.into());
+        self
+    }
+    /// Moves the assets to the project root: sends `folderId: null`.
+    pub fn clear_folder_id(mut self) -> Self {
+        self.folder_id = Patch::Null;
+        self
+    }
+    /// The metadata items to set by ID.
+    pub fn metadata(mut self, value: impl Into<Vec<MetadataItem>>) -> Self {
+        self.metadata = Some(value.into());
+        self
     }
 }
 
@@ -2587,8 +2718,8 @@ string_enum! {
 }
 
 /// The response of [`crate::AssetsClient::batch`]: the operation is queued. Follow it in the
-/// events feed: each `asset.deleted` or `asset.content-removed` event it records carries a
-/// `batch-id` fact naming `batch_id`.
+/// events feed: each `asset.trashed`, `asset.deleted`, `asset.restored` or
+/// `asset.content-removed` event it records carries a `batch-id` fact naming `batch_id`.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -3509,6 +3640,20 @@ pub struct Asset {
     /// Your ID for the asset.
     #[serde(default)]
     pub external_id: Option<String>,
+    /// The external ID of the asset's version chain while it doesn't hold `external_id`: an
+    /// upload with `overwrite` waiting for approval, or an earlier version it replaced.
+    #[serde(default)]
+    pub version_external_id: Option<String>,
+    /// The earlier version this asset replaced through an upload with `overwrite`.
+    #[serde(default)]
+    pub previous_asset_id: Option<String>,
+    /// The newer version that replaced this asset. A replaced asset isn't listed.
+    #[serde(default)]
+    pub replaced_by_asset_id: Option<String>,
+    /// When the asset was moved into the project's trash (milliseconds since the Unix epoch), or
+    /// `None` when it isn't in the trash.
+    #[serde(default)]
+    pub trashed_at: Option<u64>,
     /// A link to the asset in your system.
     #[serde(default)]
     pub external_url: Option<String>,
@@ -5056,6 +5201,8 @@ string_enum! {
         TotalSections = "total-sections",
         /// The `batch-id` fact.
         BatchId = "batch-id",
+        /// The `replaced-by-asset-id` fact.
+        ReplacedByAssetId = "replaced-by-asset-id",
         /// The `review-reason` fact.
         ReviewReason = "review-reason",
         /// The `uncertain-categories` fact.
@@ -6982,6 +7129,13 @@ pub struct ClassifyText {
     /// Your ID for the asset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_id: Option<String>,
+    /// Replace the asset that holds `external_id` with this one once it is approved (allowed or
+    /// limited): it then takes over the external ID with `previous_asset_id` naming the earlier
+    /// version, which keeps it as `version_external_id`. Until then it holds the ID as
+    /// `version_external_id`. Requires `external_id`. Without it, an external ID another asset
+    /// holds fails with `asset/duplicate-external-id`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overwrite: Option<bool>,
     /// A link to the asset in your system.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_url: Option<String>,
@@ -7012,6 +7166,7 @@ impl ClassifyText {
             author_id: Default::default(),
             context: Default::default(),
             external_id: Default::default(),
+            overwrite: Default::default(),
             external_url: Default::default(),
             folder_id: Default::default(),
             uploader_id: Default::default(),
@@ -7066,6 +7221,15 @@ impl ClassifyText {
     /// Your ID for the asset.
     pub fn external_id(mut self, value: impl Into<String>) -> Self {
         self.external_id = Some(value.into());
+        self
+    }
+    /// Replace the asset that holds `external_id` with this one once it is approved (allowed or
+    /// limited): it then takes over the external ID with `previous_asset_id` naming the earlier
+    /// version, which keeps it as `version_external_id`. Until then it holds the ID as
+    /// `version_external_id`. Requires `external_id`. Without it, an external ID another asset
+    /// holds fails with `asset/duplicate-external-id`.
+    pub fn overwrite(mut self, value: bool) -> Self {
+        self.overwrite = Some(value);
         self
     }
     /// A link to the asset in your system.
@@ -11318,6 +11482,9 @@ pub struct Uploader {
     pub processing_options: Option<ProcessingOptions>,
     /// Whether browser uploads see the moderation decision for their own upload.
     pub reveal_decision: bool,
+    /// Whether uploads through the uploader may set `overwrite`, uploading a new version of the
+    /// asset that holds their `external_id`.
+    pub allow_overwrite: bool,
     /// The most uploads the uploader accepts from each client (IP address) per UTC day.
     #[serde(default)]
     pub daily_upload_limit: Option<u64>,
@@ -11523,6 +11690,10 @@ pub struct UploaderDefinition {
     /// `false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reveal_decision: Option<bool>,
+    /// Whether uploads through the uploader may set `overwrite`, uploading a new version of the
+    /// asset that holds their `external_id`. Defaults to `false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_overwrite: Option<bool>,
     /// The most uploads the uploader accepts from each client (IP address) per UTC day. Required
     /// when `access` is `anyone`.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
@@ -11546,6 +11717,7 @@ impl UploaderDefinition {
             visibility: Default::default(),
             processing_options: Default::default(),
             reveal_decision: Default::default(),
+            allow_overwrite: Default::default(),
             daily_upload_limit: Default::default(),
         }
     }
@@ -11629,6 +11801,12 @@ impl UploaderDefinition {
     /// `false`.
     pub fn reveal_decision(mut self, value: bool) -> Self {
         self.reveal_decision = Some(value);
+        self
+    }
+    /// Whether uploads through the uploader may set `overwrite`, uploading a new version of the
+    /// asset that holds their `external_id`. Defaults to `false`.
+    pub fn allow_overwrite(mut self, value: bool) -> Self {
+        self.allow_overwrite = Some(value);
         self
     }
     /// The most uploads the uploader accepts from each client (IP address) per UTC day. Required
@@ -11925,6 +12103,9 @@ pub struct ProjectSettings {
     pub retain_content: bool,
     /// Whether the CDN refuses to serve assets whose moderation is still pending.
     pub block_unmoderated_assets: bool,
+    /// How many days a deleted asset stays in the trash before it is deleted for good; 0 deletes
+    /// assets at once.
+    pub trash_retention_days: u32,
     /// Whether uploaded images keep their embedded metadata (EXIF, XMP and IPTC).
     pub store_sensitive_metadata: bool,
     /// Preview. Whether every audio and video upload that keeps its content gets an adaptive
@@ -12002,6 +12183,10 @@ pub struct ProjectSettingsDefinition {
     /// `true`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_unmoderated_assets: Option<bool>,
+    /// How many days, 0 to 365, a deleted asset stays in the trash before it is deleted for good;
+    /// 0 deletes assets at once. Defaults to 30.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trash_retention_days: Option<u32>,
     /// Whether uploaded images keep their embedded metadata (EXIF, XMP and IPTC). Defaults to
     /// `false`. An upload's `processing_options.store_sensitive_metadata` overrides it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -12044,6 +12229,12 @@ impl ProjectSettingsDefinition {
     /// `true`.
     pub fn block_unmoderated_assets(mut self, value: bool) -> Self {
         self.block_unmoderated_assets = Some(value);
+        self
+    }
+    /// How many days, 0 to 365, a deleted asset stays in the trash before it is deleted for good;
+    /// 0 deletes assets at once. Defaults to 30.
+    pub fn trash_retention_days(mut self, value: u32) -> Self {
+        self.trash_retention_days = Some(value);
         self
     }
     /// Whether uploaded images keep their embedded metadata (EXIF, XMP and IPTC). Defaults to
@@ -12093,6 +12284,7 @@ impl From<ProjectSettings> for ProjectSettingsDefinition {
         Self {
             retain_content: Some(settings.retain_content),
             block_unmoderated_assets: Some(settings.block_unmoderated_assets),
+            trash_retention_days: Some(settings.trash_retention_days),
             store_sensitive_metadata: Some(settings.store_sensitive_metadata),
             streaming_enabled: Some(settings.streaming_enabled),
             auto_tagging_enabled: Some(settings.auto_tagging_enabled),
@@ -12122,6 +12314,9 @@ pub struct ProjectSettingsPatch {
     /// Whether the CDN refuses to serve assets whose moderation is still pending.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub block_unmoderated_assets: Patch<bool>,
+    /// How many days, 0 to 365, a deleted asset stays in the trash before it is deleted for good.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub trash_retention_days: Patch<u32>,
     /// Whether uploaded images keep their embedded metadata (EXIF, XMP and IPTC).
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub store_sensitive_metadata: Patch<bool>,
@@ -12158,6 +12353,11 @@ impl ProjectSettingsPatch {
     /// Whether the CDN refuses to serve assets whose moderation is still pending.
     pub fn block_unmoderated_assets(mut self, value: bool) -> Self {
         self.block_unmoderated_assets = Patch::Value(value);
+        self
+    }
+    /// How many days, 0 to 365, a deleted asset stays in the trash before it is deleted for good.
+    pub fn trash_retention_days(mut self, value: u32) -> Self {
+        self.trash_retention_days = Patch::Value(value);
         self
     }
     /// Whether uploaded images keep their embedded metadata (EXIF, XMP and IPTC).

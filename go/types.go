@@ -188,12 +188,22 @@ type Asset struct {
 	// named on a server upload.
 	SiteID *string `json:"siteId"`
 	// UploaderID is the uploader the asset was uploaded through, if any.
-	UploaderID  *string        `json:"uploaderId"`
-	CreatedAt   int64          `json:"createdAt"`
-	UpdatedAt   *int64         `json:"updatedAt"`
-	ExternalID  *string        `json:"externalId"`
-	ExternalURL *string        `json:"externalUrl"`
-	Metadata    []MetadataItem `json:"metadata"`
+	UploaderID  *string `json:"uploaderId"`
+	CreatedAt   int64   `json:"createdAt"`
+	UpdatedAt   *int64  `json:"updatedAt"`
+	ExternalID  *string `json:"externalId"`
+	ExternalURL *string `json:"externalUrl"`
+	// TrashedAt is when the asset was deleted into the project's trash, in milliseconds since
+	// the Unix epoch; nil unless it is in the trash. Assets.Restore brings it back.
+	TrashedAt *int64 `json:"trashedAt"`
+	// VersionExternalID is the external ID of the asset's version chain: the one an overwrite
+	// upload takes over once approved, or the one an earlier version held; nil otherwise.
+	VersionExternalID *string `json:"versionExternalId"`
+	// PreviousAssetID is the earlier version this asset replaced; nil for a first version.
+	PreviousAssetID *string `json:"previousAssetId"`
+	// ReplacedByAssetID is the newer version that replaced this one; nil for the current one.
+	ReplacedByAssetID *string        `json:"replacedByAssetId"`
+	Metadata          []MetadataItem `json:"metadata"`
 	// AuthorID is who wrote the content, as given when it was submitted.
 	AuthorID *string `json:"authorId"`
 	// Context holds the earlier posts CalmLens used, oldest first, and the ones it couldn't
@@ -1127,6 +1137,8 @@ type ListAssetsOptions struct {
 	PageSize int     `json:"pageSize,omitempty"`
 	Sort     string  `json:"sort,omitempty"`
 	Filter   *string `json:"filter,omitempty"`
+	// Trashed lists only the assets in the project's trash; otherwise they are left out.
+	Trashed bool `json:"trashed,omitempty"`
 	// SiteID lists only the assets that came from this site.
 	SiteID string `json:"siteId,omitempty"`
 	// UploaderID lists only the assets uploaded through this uploader.
@@ -1251,6 +1263,14 @@ type ListAssetChildrenOptions struct {
 	Cursor   string
 	PageSize int
 	Sort     string
+	Params   `json:"-"`
+}
+
+// ListAssetVersionsOptions selects a page of an asset's versions; AssetID may name any version.
+type ListAssetVersionsOptions struct {
+	AssetID  string
+	Cursor   string
+	PageSize int
 	Params   `json:"-"`
 }
 
@@ -1379,10 +1399,15 @@ type SubmitAssetOptions struct {
 	// was removed adds no text. A reference to an asset the project doesn't have counts for
 	// nothing and is listed in the asset's Context.MissingItems; one to an asset whose content
 	// isn't retained (ProcessingOptions.RetainContent) fails with CodeContextContentNotRetained.
-	Context     *ModerationContext `json:"context,omitempty"`
-	ExternalID  *string            `json:"externalId,omitempty"`
-	ExternalURL *string            `json:"externalUrl,omitempty"`
-	FolderID    *string            `json:"folderId,omitempty"`
+	Context    *ModerationContext `json:"context,omitempty"`
+	ExternalID *string            `json:"externalId,omitempty"`
+	// Overwrite uploads a new version of the asset that has ExternalID, instead of failing with
+	// CodeAssetDuplicateExternalID. The upload is a new asset; once it is approved it takes over
+	// the external ID and the earlier asset becomes a previous version (its ReplacedByAssetID).
+	// Needs ExternalID.
+	Overwrite   bool    `json:"overwrite,omitempty"`
+	ExternalURL *string `json:"externalUrl,omitempty"`
+	FolderID    *string `json:"folderId,omitempty"`
 	// SiteID is the site the content came from, one of the project's sites, so the site's lists
 	// include it. Uploads through an uploader take its site.
 	SiteID *string `json:"siteId,omitempty"`
@@ -1446,10 +1471,22 @@ type UploadAssetPartOptions struct {
 type AssetBatchOperation string
 
 const (
-	// AssetBatchOperationDelete deletes each asset with its child assets and stored content.
+	// AssetBatchOperationDelete deletes each asset with its child assets: into the project's
+	// trash, or for good when the project keeps no trash or the asset is already there.
 	AssetBatchOperationDelete AssetBatchOperation = "delete"
+	// AssetBatchOperationRestore brings each asset back from the trash.
+	AssetBatchOperationRestore AssetBatchOperation = "restore"
 	// AssetBatchOperationRemoveContent removes each asset's stored content and keeps the record.
 	AssetBatchOperationRemoveContent AssetBatchOperation = "remove-content"
+	// AssetBatchOperationAddTags adds BatchAssetsOptions.Tags, keeping each asset's others.
+	AssetBatchOperationAddTags AssetBatchOperation = "add-tags"
+	// AssetBatchOperationRemoveTags removes BatchAssetsOptions.Tags, keeping each asset's others.
+	AssetBatchOperationRemoveTags AssetBatchOperation = "remove-tags"
+	// AssetBatchOperationMove moves each asset into BatchAssetsOptions.FolderID.
+	AssetBatchOperationMove AssetBatchOperation = "move"
+	// AssetBatchOperationUpdateMetadata sets each item of BatchAssetsOptions.Metadata by ID; an
+	// item whose Value is nil removes it.
+	AssetBatchOperationUpdateMetadata AssetBatchOperation = "update-metadata"
 )
 
 // AssetBatchMaxAssets is the most assets the API takes in one Assets.Batch request.
@@ -1459,7 +1496,16 @@ const AssetBatchMaxAssets = 500
 type BatchAssetsOptions struct {
 	AssetIDs  []string
 	Operation AssetBatchOperation
-	Params    `json:"-"`
+	// Tags are the 1 to 50 tags AssetBatchOperationAddTags and AssetBatchOperationRemoveTags
+	// add or remove. Other operations take none.
+	Tags []string
+	// FolderID is the folder AssetBatchOperationMove moves the assets into: Set(folderID), or
+	// Null for the project's root. Other operations take none.
+	FolderID Patch[string]
+	// Metadata are the 1 to 100 items AssetBatchOperationUpdateMetadata sets. Other operations
+	// take none.
+	Metadata []MetadataItem
+	Params   `json:"-"`
 }
 
 // BatchStatus is the status of a batch operation.
@@ -2142,9 +2188,11 @@ type ClassifyTextOptions struct {
 	// Tags work as in SubmitAssetOptions.
 	Tags []string
 	// AuthorID and Context work as in SubmitAssetOptions.
-	AuthorID    *string
-	Context     *ModerationContext
-	ExternalID  *string
+	AuthorID   *string
+	Context    *ModerationContext
+	ExternalID *string
+	// Overwrite works as in SubmitAssetOptions.
+	Overwrite   bool
 	ExternalURL *string
 	FolderID    *string
 	// SiteID works as in SubmitAssetOptions.
