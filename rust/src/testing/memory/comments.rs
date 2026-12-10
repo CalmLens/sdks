@@ -292,11 +292,10 @@ fn check_comment_settings(
     value: Option<&Value>,
     path: &str,
 ) -> Outcome<Option<Map<String, Value>>> {
-    static COLOR: OnceLock<Regex> = OnceLock::new();
     let Some(value) = value else {
         return Ok(None);
     };
-    let mut settings = check_object(Some(value), path)?.clone();
+    let settings = check_object(Some(value), path)?.clone();
     reject_unknown_keys(&settings, path, &COMMENT_SETTING_KEYS)?;
     let at = |key: &str| format!("{path}.{key}");
     for key in COMMENT_SETTING_BOOLEANS {

@@ -4045,21 +4045,21 @@ class MockCalmLensServerClient(CalmLensServerClient):
         name = _sane_name(body.get("name", _ABSENT), "name")
         origins = _check_site_origins(body.get("origins", _ABSENT))
         comments = _check_comment_settings(body.get("comments", _ABSENT), "comments")
+        theme = _check_site_theme(body.get("theme", _ABSENT), "theme")
         human_check = body.get("humanCheck", "invisible")
         _check_enum(human_check, "humanCheck", _HUMAN_CHECK_MODES)
         if len(self._sites) >= _SITES_MAX_PER_PROJECT:
             raise _Failure(error_codes.SITE_LIMIT_REACHED)
-        theme = _check_site_theme(body.get("theme", _ABSENT), "theme")
         default_folder_id = self._site_folder_id(body.get("defaultFolderId"))
         now = self.now()
         site: dict[str, Any] = {"id": self.create_id("site"), "projectId": self.project_id, "name": name, "origins": origins,
                                 "defaultFolderId": default_folder_id, "humanCheck": human_check,
                                 "comments": _resolve_comment_settings(comments),
+                                "theme": {**_DEFAULT_SITE_THEME, **(theme or {})},
                                 # The mock makes no avatar uploader: its commenters never have pictures.
                                 "avatarUploaderId": None, "createdAt": now, "updatedAt": now,
                                 "revision": 1}
         self._sites[site["id"]] = site
-                                "theme": {**_DEFAULT_SITE_THEME, **(theme or {})},
         return site
 
     def _update_site(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -4069,11 +4069,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         name = _sane_name(body["name"], "name") if "name" in body else None
         origins = _check_site_origins(body["origins"]) if "origins" in body else None
         comments = _check_comment_settings(body.get("comments", _ABSENT), "comments")
+        theme = _check_site_theme(body.get("theme", _ABSENT), "theme")
         if "humanCheck" in body:
             _check_enum(body["humanCheck"], "humanCheck", _HUMAN_CHECK_MODES)
         revision = body.get("revision", _ABSENT)
         if revision is not _ABSENT and not _is_whole_number(revision):
-        theme = _check_site_theme(body.get("theme", _ABSENT), "theme")
             raise _invalid_field("validation/invalid-type", "revision", revision)
         site = self._site(site_id)
         if revision is not _ABSENT and revision != site["revision"]:
@@ -4086,12 +4086,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             site["name"] = name
         if origins is not None:
             site["origins"] = origins
+        if theme is not None:
+            site["theme"] = {**site["theme"], **theme}
         site.update(comments=_resolve_comment_settings(comments, site["comments"]), updatedAt=self.now(),
                     revision=site["revision"] + 1)
         return site
 
-        if theme is not None:
-            site["theme"] = {**site["theme"], **theme}
     def _site_folder_id(self, folder_id: Any) -> str | None:
         """A site's default folder: ``None`` (the project's root) or one of the project's folders."""
         if folder_id is None:
