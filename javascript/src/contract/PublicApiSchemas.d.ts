@@ -12,9 +12,6 @@ import "./Lens-CLZcyVve.js";
 import { i as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-PcLBQQdK.js";
 import { r as Site } from "./Site-B2_l4fBw.js";
 import * as zod from "zod";
-/** What an asset batch operation (`POST /projects/:projectId/assets/batch`) can do to each asset. */
-export declare const ASSET_BATCH_OPERATIONS: readonly ["delete", "restore", "remove-content", "add-tags", "remove-tags", "move", "update-metadata"];
-type AssetBatchOperation = (typeof ASSET_BATCH_OPERATIONS)[number];
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{
   parentId: zod.ZodOptional<zod.ZodString>;
   cursor: zod.ZodOptional<zod.ZodString>;
@@ -4954,4 +4951,4 @@ declare const GET_UPLOADERS_QUERY_SCHEMA: zod.ZodObject<{
 }, zod.core.$strict>;
 type GetUploadersQuery = zod.input<typeof GET_UPLOADERS_QUERY_SCHEMA>;
 type GetUploadersResponse = CursorPage<zod.infer<typeof PUBLIC_UPLOADER_SCHEMA>>;
-export type { AssetBatchOperation, AssetReviewRequest, AssetTimelineSegment, GetAssetChildrenQuery, GetAssetTimelineQuery, GetAssetsPageQuery, GetAuthorSignalsResponse, GetAuthorsQuery, GetAuthorsResponse, GetCommentThreadsResponse, GetCommentersResponse, GetCommentsResponse, GetEventsQuery, GetEventsResponse, GetFoldersQuery, GetFoldersResponse, GetHashListEntriesQuery, GetHashListEntriesResponse, GetHashListsQuery, GetHashListsResponse, GetLensesQuery, GetSitesResponse, GetUploadersQuery, GetUploadersResponse, ListAssetVersionsQuery, PatchAssetBody, PatchFolderBody, PatchHashListBody, PatchLensBody, PostAssetBatchOperationResponse, PostAssetDecisionBody, PostAssetReviewRequestBody, PostFolderBody, PostHashListBody, PostHashListEntryBody };
+export type { AssetReviewRequest, AssetTimelineSegment, GetAssetChildrenQuery, GetAssetTimelineQuery, GetAssetsPageQuery, GetAuthorSignalsResponse, GetAuthorsQuery, GetAuthorsResponse, GetCommentThreadsResponse, GetCommentersResponse, GetCommentsResponse, GetEventsQuery, GetEventsResponse, GetFoldersQuery, GetFoldersResponse, GetHashListEntriesQuery, GetHashListEntriesResponse, GetHashListsQuery, GetHashListsResponse, GetLensesQuery, GetSitesResponse, GetUploadersQuery, GetUploadersResponse, ListAssetVersionsQuery, PatchAssetBody, PatchFolderBody, PatchHashListBody, PatchLensBody, PostAssetBatchOperationResponse, PostAssetDecisionBody, PostAssetReviewRequestBody, PostFolderBody, PostHashListBody, PostHashListEntryBody };

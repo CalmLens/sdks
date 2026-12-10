@@ -13,6 +13,7 @@ import type {
   AssetUpload as SharedAssetUpload,
   ProcessingOptions as SharedProcessingOptions,
 } from "../contract/Asset.js";
+import type { AssetBatchOperation } from "../contract/AssetBatchOperations.js";
 import type { AssetInfo } from "../contract/AssetInfo.js";
 import type { AssetModerationDecision as KnownAssetModerationDecision } from "../contract/AssetModerationDecision.js";
 import type { AssetBinaryPayloadInput } from "../contract/AssetPayload.js";
@@ -74,7 +75,6 @@ import type {
   PublicProjectSettings as SharedPublicProjectSettings,
 } from "../contract/ProjectConfiguration.js";
 import type {
-  AssetBatchOperation,
   AssetReviewRequest,
   AssetTimelineSegment,
   GetAssetChildrenQuery,

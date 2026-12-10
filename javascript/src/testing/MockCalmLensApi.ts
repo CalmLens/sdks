@@ -43,6 +43,7 @@ import {
   parseTransformSelector,
 } from "../client/CalmLensUtils";
 import type { MetadataItem, ProcessingOptions } from "../contract/Asset.js";
+import { ASSET_BATCH_OPERATIONS } from "../contract/AssetBatchOperations.js";
 import { validateAssetPayload } from "../contract/AssetPayload.js";
 import {
   ASSET_GRANT_MAC_BYTES,
@@ -74,7 +75,6 @@ import {
 } from "../contract/ModerationContextLimits.js";
 import { type PermissionGrant, permits } from "../contract/Permissions.js";
 import { placeholderHashToDataURL } from "../contract/PlaceholderHashDecode.js";
-import { ASSET_BATCH_OPERATIONS } from "../contract/PublicApiSchemas.js";
 import {
   getRejectedUploadMimeTypeError,
   MAX_IMAGE_UPLOAD_BYTES,

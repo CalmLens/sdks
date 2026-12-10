@@ -96,7 +96,6 @@ createMetaType({ id: "computed" });
 const noop = () => {};
 const primaryKey = noop;
 const updatedAt = noop;
-const backfill = noop;
 // packages/shared/src/Ids.ts
 /**
 * The prefix of every kind of object customers can see, so an ID says what it identifies:
@@ -224,4 +223,4 @@ const primaryIdField = (prefix) => idField(prefix).meta({
 	...metaStore([primaryKey()]),
 	examples: [EXAMPLE_IDS[prefix]]
 });
-export { newId as a, updatedAt as c, newAssetId as i, idField as n, primaryIdField as o, isId as r, backfill as s, EXAMPLE_IDS as t };
+export { newId as a, newAssetId as i, idField as n, primaryIdField as o, isId as r, updatedAt as s, EXAMPLE_IDS as t };

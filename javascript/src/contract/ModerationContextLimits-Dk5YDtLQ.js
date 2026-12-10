@@ -1,11 +1,6 @@
 // packages/shared/src/ModerationContextLimits.ts
 /** The most characters of one earlier post's text CalmLens reads. */
 const MODERATION_CONTEXT_MAX_ITEM_CHARACTERS = 2e3;
-/**
-* The most characters of earlier posts CalmLens uses. The newest post always fits, since a post's
-* text is read to at most `MODERATION_CONTEXT_MAX_ITEM_CHARACTERS`.
-*/
-const MODERATION_CONTEXT_USED_CHARACTERS = 8e3;
 /** Unicode code points, as every SDK counts characters. */
 const countModerationContextCharacters = (text) => {
 	let count = 0;
@@ -31,4 +26,4 @@ const selectModerationContextItems = (items, textOf) => {
 	}
 	return selected;
 };
-export { MODERATION_CONTEXT_USED_CHARACTERS as n, selectModerationContextItems as r, MODERATION_CONTEXT_MAX_ITEM_CHARACTERS as t };
+export { selectModerationContextItems as n, MODERATION_CONTEXT_MAX_ITEM_CHARACTERS as t };

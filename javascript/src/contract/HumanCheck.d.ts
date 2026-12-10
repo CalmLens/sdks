@@ -1,4 +1,3 @@
-import "zod";
 /**
  * How a site checks that its visitors are people before they post a comment or start an upload:
  *
