@@ -313,7 +313,7 @@ final class MockServerClient
      * @param ?string $apiKey the client's API key. Its grants, from `createApiKey()`, decide CDN
      *   downloads of private and age-restricted content; the default key has none.
      * @param ?callable $createId receives the prefix of the new object's ID (`asset`, `fldr`, `hl`,
-     *   `hle`, `pol`, `lens`, `upl`, `site`, `cthr`, `cmt`, `cmtr`, `evt`, `rev`, `batch` or `dlv` for a webhook delivery) and returns the ID; by default, like the API, the prefix, `_`
+     *   `hle`, `pol`, `lens`, `upl`, `site`, `dom`, `cthr`, `cmt`, `cmtr`, `evt`, `rev`, `batch` or `dlv` for a webhook delivery) and returns the ID; by default, like the API, the prefix, `_`
      *   and 20 random base62 characters, such as `asset_e5Gm2Rk8XqT3wLp9VbN4`.
      * @param int $maxRetries retries for the mock's client; 0 by default so enqueued failures surface.
      * @param int $maxResponseBytes the largest response body the mock's client reads, as for `ServerClient`.
