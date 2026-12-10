@@ -6793,6 +6793,11 @@ impl ImageTransformOptions {
         self.trim = Some(value.into());
         self
     }
+    /// Layers drawn over the image after every other option, in order, each over the last: images of the same project, such as a watermark, and text. At most 5.
+    pub fn overlays(mut self, value: impl Into<Vec<ImageOverlay>>) -> Self {
+        self.overlays = Some(value.into());
+        self
+    }
 }
 // </generated: image-transform-options>
 
@@ -6870,11 +6875,6 @@ impl ClassifyText {
             upload_preset_id: Default::default(),
             idempotency_key: Default::default(),
         }
-    }
-    /// Layers drawn over the image after every other option, in order, each over the last: images of the same project, such as a watermark, and text. At most 5.
-    pub fn overlays(mut self, value: impl Into<Vec<ImageOverlay>>) -> Self {
-        self.overlays = Some(value.into());
-        self
     }
 }
 impl ClassifyText {
