@@ -22,6 +22,7 @@ See the [SDK documentation](https://calmlens.com/docs/sdk) for usage and API cov
 | [Calmform: static feedback form](examples/feedback-form-static) | JavaScript                         |
 | [UI components](examples/ui-components)                         | React, Vue, Svelte, JavaScript     |
 | [Widget playground](examples/widget-playground)                 | React, Vue, Svelte, web components |
+| [Calmnews: news site with comments](examples/news-site-react)   | React / TypeScript                 |
 | [Calmsnap: mobile photo uploads](examples/mobile-uploads-expo)  | TypeScript / Expo                  |
 | [Link board](examples/link-board-python)                        | Python                             |
 | [Comment board](examples/comment-board-laravel)                 | PHP / Laravel                      |

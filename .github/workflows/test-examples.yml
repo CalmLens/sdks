@@ -127,6 +127,12 @@ jobs:
       - name: UI Components Build
         run: bun run build
         working-directory: examples/ui-components
+      - name: Install News Site
+        run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: examples/news-site-react
+      - name: News Site
+        run: bun run check && bun run test && bun run build
+        working-directory: examples/news-site-react
 
   widget-playground:
     runs-on: ubuntu-latest

@@ -914,6 +914,55 @@ describe("upload token signing", () => {
   }
 });
 
+const commenterTokens: {
+  signing: {
+    name: string;
+    apiKey: string;
+    options: server.SignCommenterTokenOptions;
+    now: number;
+    expected: { token: string; expiresAt: number };
+  }[];
+  rejections: {
+    name: string;
+    apiKey: string;
+    options: server.SignCommenterTokenOptions;
+    error: string;
+  }[];
+} = testdata("commenter-tokens.json");
+
+describe("commenter token signing", () => {
+  for (const { name, apiKey, options, now, expected } of commenterTokens.signing) {
+    test(`signs exactly: ${name}`, async () => {
+      expect(await testing.signCommenterToken(apiKey, options, { now })).toEqual({
+        token: expected.token,
+        expiresAt: expected.expiresAt,
+      });
+    });
+
+    test(`signs through the server client: ${name}`, async () => {
+      const client = new server.CalmLensServerClient({ apiKey, projectId: "project-1" });
+      const before = Date.now();
+      const { expiresAt } = await client.commenterTokens.sign(options);
+      const lifetime = expected.expiresAt - now;
+      expect(expiresAt - before).toBeGreaterThanOrEqual(lifetime);
+      expect(expiresAt - Date.now()).toBeLessThanOrEqual(lifetime);
+    });
+  }
+
+  for (const { name, apiKey, options, error } of commenterTokens.rejections) {
+    test(`refuses ${name}`, async () => {
+      const client = new server.CalmLensServerClient({ apiKey, projectId: "project-1" });
+      const code = (promise: Promise<unknown>) =>
+        promise.then(
+          () => "signed",
+          (failure: CalmLensError) => failure.code,
+        );
+      expect(await code(client.commenterTokens.sign(options))).toBe(error);
+      expect(await code(testing.signCommenterToken(apiKey, options, { now: 0 }))).toBe(error);
+    });
+  }
+});
+
 // Signed asset URLs: testdata/signed-asset-urls.json, written by
 // packages/sdk-contract/signedAssetUrls.ts (format in packages/sdk-contract/README.md).
 

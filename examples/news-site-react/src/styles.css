@@ -1,0 +1,198 @@
+/* Calmnews's own design tokens, for light and dark. The comments use the same ones below. */
+:root {
+  color-scheme: light;
+  --paper: #fbf8f3;
+  --ink: #1d1b19;
+  --ink-soft: #57514b;
+  --rule: #ddd5ca;
+  --card: #f3ede4;
+  --accent: #b4232c;
+  --accent-ink: #ffffff;
+  --serif: Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #161412;
+  --ink: #ece6de;
+  --ink-soft: #b5ada3;
+  --rule: #3a342e;
+  --card: #221e1b;
+  --accent: #f07a72;
+  --accent-ink: #1a0f0e;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  line-height: 1.6;
+}
+a {
+  color: inherit;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 16px 16px;
+  border-bottom: 3px double var(--rule);
+}
+.masthead > a {
+  text-decoration: none;
+}
+.logo {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.tagline {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.masthead-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  font-family: var(--sans);
+  font-size: 0.875rem;
+}
+.button,
+.sign-in select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.button {
+  cursor: pointer;
+}
+.button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.sign-in {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+.article-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.article-list li {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.article-list h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+.article-list a {
+  text-decoration: none;
+}
+.article-list a:hover {
+  text-decoration: underline;
+}
+.kicker {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.standfirst {
+  margin: 8px 0;
+  color: var(--ink-soft);
+  font-size: 1.125rem;
+}
+.meta {
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 0.875rem;
+}
+.article h1 {
+  margin: 4px 0 0;
+  font-size: 2.25rem;
+  line-height: 1.15;
+}
+.article article > p:not(.kicker, .standfirst, .meta) {
+  font-size: 1.125rem;
+}
+
+.comments {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.notice {
+  color: var(--ink-soft);
+}
+.test-code {
+  margin-bottom: 16px;
+  font-family: var(--sans);
+  font-size: 0.875rem;
+}
+.test-code code {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 8px;
+  background: var(--card);
+  border-radius: 6px;
+}
+
+/*
+ * The site's theme, passed to the comments: the widget's `--calmlens-*` properties take the page's
+ * tokens, so it switches between light and dark with the page.
+ */
+.calmlens-comments {
+  --calmlens-accent: var(--accent);
+  --calmlens-accent-text: var(--accent-ink);
+  --calmlens-comments-text: var(--ink);
+  --calmlens-comments-background: transparent;
+  --calmlens-surface: var(--card);
+  --calmlens-border: var(--rule);
+  --calmlens-muted: var(--ink-soft);
+  --calmlens-comments-font: var(--sans);
+  --calmlens-radius: 8px;
+}
+
+.footer {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px 16px 32px;
+  color: var(--ink-soft);
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+}

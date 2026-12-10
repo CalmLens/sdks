@@ -173,6 +173,7 @@ const LOCAL_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "assets.waitForDecision": ["assetId", "signal", "timeoutMs"],
   "cdn.getAssetUrl": CDN_LOCATION_KEYS,
   "cdn.serve": [...CDN_LOCATION_KEYS, "init"],
+  "commenterTokens.sign": ["expiresInSeconds", "siteId", "user"],
   "uploadTokens.sign": ["expiresIn", "externalId", "uploadPresetId"],
 };
 /** Uploads also take an `idempotencyKey`, which the SDK sends as a header. */

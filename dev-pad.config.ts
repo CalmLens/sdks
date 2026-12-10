@@ -53,6 +53,10 @@ export default defineConfig({
     example("marketplace-listing-java", "Calmmarket (Java)", [6404], "http://127.0.0.1:6404"),
     example("media-library-rust", "Calmlibrary (Rust)", [6405], "http://127.0.0.1:6405"),
     example("widget-playground", "Widget playground", [6410], "http://localhost:6410"),
+    example("news-site-react", "Calmnews (React)", [6415], "http://localhost:6415", [], {
+      // It has no offline demo, so it always uses the local instance.
+      mock: false,
+    }),
     {
       // A static page that uploads through the preset ID in app.js; it has no API key to provision.
       id: "feedback-form-static",

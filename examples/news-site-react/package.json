@@ -1,0 +1,29 @@
+{
+  "name": "calmlens-news-site-react",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Calmnews: a small React news site with CalmLens Comments under each article, single sign-on for its readers and comment counts on the front page.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "tsc --noEmit && biome check .",
+    "test": "bun test tests"
+  },
+  "dependencies": {
+    "calmlens": "file:../../javascript",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@types/bun": "^1.4.4",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "@vitejs/plugin-react": "5.1.0",
+    "typescript": "5.9.3",
+    "vite": "7.1.12"
+  }
+}

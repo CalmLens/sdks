@@ -413,6 +413,27 @@ describe("<calmlens-comments>", () => {
       expect(posted.mock.calls[0]?.[0].detail).toMatchObject({ id: "cmt_new" });
     });
 
+    it("counts a posted comment once when its live messages arrive before the reply", async () => {
+      const api = serve({
+        "GET /comments": () => page([comment("cmt_1")]),
+        "POST /comments": () => {
+          const posted = comment("cmt_new", { own: true });
+          FakeSocket.latest!.send({ type: "comment", comment: posted });
+          FakeSocket.latest!.send({ type: "count", commentCount: 3 });
+          return posted;
+        },
+      });
+      const element = mountElement(api);
+      await post(element, "Hello there");
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_new", "cmt_1"]));
+      await waitFor(() =>
+        expect(within(element).getByRole("status").textContent).toBe("msg:posted"),
+      );
+      expect(within(element.parentElement!).getByRole("region", { name: "msg:count 3" })).toBe(
+        element,
+      );
+    });
+
     it("sends the page URL and title in the form the API accepts", async () => {
       const api = serve({
         "GET /comments": () => page([]),

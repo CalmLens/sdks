@@ -599,8 +599,10 @@ class CommentsWidgetView implements CommentsWidget {
       } else {
         this.#drafts.delete(key);
         if (parent) this.#replyingTo = undefined;
-        if (!this.#find(comment.id)) this.#insert(comment);
-        if (isVisible(comment) && this.#thread) {
+        // The live messages can beat the reply: then the comment and its count are already in.
+        const arrived = Boolean(this.#find(comment.id));
+        if (!arrived) this.#insert(comment);
+        if (!arrived && isVisible(comment) && this.#thread) {
           this.#thread = { ...this.#thread, commentCount: this.#thread.commentCount + 1 };
           this.#options.onCountChange?.(this.#thread.commentCount);
         }

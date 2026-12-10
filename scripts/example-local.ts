@@ -44,7 +44,11 @@ type Action =
   | "folders:create"
   | "folders:update"
   | "folders:delete"
-  | "lenses:write";
+  | "lenses:write"
+  | "sites:read"
+  | "sites:write"
+  | "comments:read"
+  | "comments:write";
 
 /** The fields this launcher sets on an upload preset, as the private API accepts them. */
 type PresetSettings = {
@@ -293,6 +297,18 @@ export const examples: Record<string, Example> = {
         ...calmlensEnv(credentials),
         CALMLENS_UPLOAD_PRESET_ID: credentials.uploadPresetId ?? "",
       },
+    }),
+  },
+  "news-site-react": {
+    name: "Calmnews",
+    mock: false,
+    // Finding or creating its site, and signing commenter tokens for its signed-in readers.
+    grants: ["sites:read", "sites:write", "comments:write"],
+    run: (credentials, args) => ({
+      cwd: `${examplesDirectory}news-site-react`,
+      // Vite and the news server on http://localhost:6415.
+      command: ["bun", "run", "dev", ...args],
+      env: { ...calmlensEnv(credentials), CALMLENS_TEST_INPUT_KEY: credentials.testInputKey },
     }),
   },
   "mobile-uploads-expo": {
