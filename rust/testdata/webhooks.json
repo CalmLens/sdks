@@ -1922,10 +1922,10 @@
     },
     {
       "name": "every event type: asset.trashed",
-      "body": "{\"id\":\"evt_assettrashedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.trashed\",\"severity\":\"low\",\"title\":\"Asset trashed\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assettrashedxxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.trashed\",\"severity\":\"low\",\"title\":\"beach.jpg moved to the trash\",\"description\":\"The asset can be restored from the trash until it is deleted for good.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=26c95b394f37669277507a7eaa7646689b5faf62d878a4106150412f4142eaa6",
+      "signature": "v1=17eab566224dd6fe95dd60625162a72ade5d35f9d4b56d5cd0a5268a5bba0aa0",
       "now": 1700000000,
       "expected": {
         "id": "evt_assettrashedxxxxxxxx",
@@ -1936,8 +1936,8 @@
         },
         "type": "asset.trashed",
         "severity": "low",
-        "title": "Asset trashed",
-        "description": null,
+        "title": "beach.jpg moved to the trash",
+        "description": "The asset can be restored from the trash until it is deleted for good.",
         "resource": null,
         "facts": [
           {
@@ -1959,10 +1959,10 @@
     },
     {
       "name": "every event type: asset.restored",
-      "body": "{\"id\":\"evt_assetrestoredxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.restored\",\"severity\":\"low\",\"title\":\"Asset restored\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetrestoredxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.restored\",\"severity\":\"low\",\"title\":\"beach.jpg restored\",\"description\":\"The asset was restored from the trash.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=2c7ff49a520e47c87c1499e2576abc102900984ea4d5242588a9b1b03fc3b266",
+      "signature": "v1=94c3cce2be05676b989d3e056c9a2418607332f0afd4a19067e50f884c63e9b2",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetrestoredxxxxxxx",
@@ -1973,8 +1973,8 @@
         },
         "type": "asset.restored",
         "severity": "low",
-        "title": "Asset restored",
-        "description": null,
+        "title": "beach.jpg restored",
+        "description": "The asset was restored from the trash.",
         "resource": null,
         "facts": [
           {
@@ -1996,10 +1996,10 @@
     },
     {
       "name": "every event type: asset.replaced",
-      "body": "{\"id\":\"evt_assetreplacedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.replaced\",\"severity\":\"low\",\"title\":\"Asset replaced\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"replaced-by-asset-id\",\"value\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_assetreplacedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"asset.replaced\",\"severity\":\"low\",\"title\":\"beach.jpg replaced by a new version\",\"description\":\"A newer upload with the same external ID was approved and took it over. This asset stays as a previous version.\",\"resource\":null,\"facts\":[{\"key\":\"asset-name\",\"value\":\"beach.jpg\"},{\"key\":\"asset-type\",\"value\":\"image\"},{\"key\":\"replaced-by-asset-id\",\"value\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=434f2bb7b65f23e94e53a12d53c956a7ed935554792e0697ea022a78dbf7e361",
+      "signature": "v1=3459c23c6854ef06481db5ba0318defa2ff217db7f2b319e7b76b93163a5cf14",
       "now": 1700000000,
       "expected": {
         "id": "evt_assetreplacedxxxxxxx",
@@ -2010,8 +2010,8 @@
         },
         "type": "asset.replaced",
         "severity": "low",
-        "title": "Asset replaced",
-        "description": null,
+        "title": "beach.jpg replaced by a new version",
+        "description": "A newer upload with the same external ID was approved and took it over. This asset stays as a previous version.",
         "resource": null,
         "facts": [
           {
@@ -2405,10 +2405,10 @@
     },
     {
       "name": "every event type: author.status-changed",
-      "body": "{\"id\":\"evt_authorstatuschangedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"author.status-changed\",\"severity\":\"high\",\"title\":\"Author status changed\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"author-id\",\"value\":\"user-123\"},{\"key\":\"status\",\"value\":\"watched\"},{\"key\":\"previous-status\",\"value\":\"active\"},{\"key\":\"status-until\",\"value\":1767225600000},{\"key\":\"reason\",\"value\":\"3 strikes in 30 days\"},{\"key\":\"strikes\",\"value\":3},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_authorstatuschangedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"author.status-changed\",\"severity\":\"high\",\"title\":\"Author user-123 is watched\",\"description\":\"Their new uploads are decided as usual, then held for human review.\",\"resource\":null,\"facts\":[{\"key\":\"author-id\",\"value\":\"user-123\"},{\"key\":\"status\",\"value\":\"watched\"},{\"key\":\"previous-status\",\"value\":\"active\"},{\"key\":\"status-until\",\"value\":1767225600000},{\"key\":\"reason\",\"value\":\"3 strikes in 30 days\"},{\"key\":\"strikes\",\"value\":3},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=de23f8368ba5a36e54b9622a8db2420eea85e67c0dc2ac6a5a2a0405a60fe4bf",
+      "signature": "v1=9611dfb08929ad7fc690a8d80f2f6a78bf786213e5dec11d9b4e0abdbed49f6b",
       "now": 1700000000,
       "expected": {
         "id": "evt_authorstatuschangedx",
@@ -2419,8 +2419,8 @@
         },
         "type": "author.status-changed",
         "severity": "high",
-        "title": "Author status changed",
-        "description": null,
+        "title": "Author user-123 is watched",
+        "description": "Their new uploads are decided as usual, then held for human review.",
         "resource": null,
         "facts": [
           {
@@ -2458,10 +2458,10 @@
     },
     {
       "name": "every event type: author.signal-detected",
-      "body": "{\"id\":\"evt_authorsignaldetected\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"author.signal-detected\",\"severity\":\"low\",\"title\":\"Bot or spam signal\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"author-id\",\"value\":\"user-123\"},{\"key\":\"signal\",\"value\":\"repetition\"},{\"key\":\"reason\",\"value\":\"5 copies of the same text in 24 hours\"},{\"key\":\"outcome\",\"value\":\"watch\"},{\"key\":\"asset-id\",\"value\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_authorsignaldetected\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"author.signal-detected\",\"severity\":\"low\",\"title\":\"Author user-123 posted the same content again and again\",\"description\":\"The project's signal rules watched them. The upload's decision didn't change.\",\"resource\":null,\"facts\":[{\"key\":\"author-id\",\"value\":\"user-123\"},{\"key\":\"signal\",\"value\":\"repetition\"},{\"key\":\"reason\",\"value\":\"5 copies of the same text in 24 hours\"},{\"key\":\"outcome\",\"value\":\"watch\"},{\"key\":\"asset-id\",\"value\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=b19685c97300251c7e411b4f3b95324a9053db8894a150b4cd2381fa71165f92",
+      "signature": "v1=0c27c19f024afe12c5027db6ca2ac88baed7d74f93f95ccdb503e9b365fe60fa",
       "now": 1700000000,
       "expected": {
         "id": "evt_authorsignaldetected",
@@ -2472,8 +2472,8 @@
         },
         "type": "author.signal-detected",
         "severity": "low",
-        "title": "Bot or spam signal",
-        "description": null,
+        "title": "Author user-123 posted the same content again and again",
+        "description": "The project's signal rules watched them. The upload's decision didn't change.",
         "resource": null,
         "facts": [
           {

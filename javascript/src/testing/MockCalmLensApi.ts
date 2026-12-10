@@ -6679,8 +6679,7 @@ export class MockCalmLensApi {
     // The mock never prepares a stream, so it has no playlists or segments to serve.
     if (isHls && asset.content.hls?.status !== "ready") return noRenderedVersion();
     // Nor does it transcribe speech, so it has no captions (`captions.vtt`).
-    if (resource === "captions.vtt" && !asset.content.captions)
-      return noRenderedVersion();
+    if (resource === "captions.vtt" && !asset.content.captions) return noRenderedVersion();
     const stillImage =
       resource === "preview" || (resource === "rendered" && rendered?.kind === "image");
     if (!stillImage && hasSelector) return invalidTransform();
