@@ -214,6 +214,10 @@ type Asset struct {
 	Classification AssetClassification `json:"classification"`
 	// Content describes the asset's content and whether CalmLens still holds it.
 	Content AssetContent `json:"content"`
+	// Author is the author's status when the upload arrived, set only on the asset an upload
+	// returns when it named an authorId. Refuse new content from AuthorStatusSuspended or
+	// AuthorStatusBanned authors in your app.
+	Author *UploadAuthor `json:"author,omitempty"`
 	// Sequence is the Resource.Sequence of the latest event about the asset when it was read, or
 	// 0 before its first. An event with a higher Resource.Sequence happened after this state, so
 	// it may describe a later one; one with an equal or lower sequence is already reflected here.
@@ -1580,6 +1584,16 @@ const (
 	// AuthorStatusBanned is an author your app refuses content from.
 	AuthorStatusBanned AuthorStatus = "banned"
 )
+
+// UploadAuthor is an author's status when an upload that named them arrived.
+type UploadAuthor struct {
+	responseJSON
+	// Status is the author's status; a status whose StatusUntil has passed reads as
+	// AuthorStatusActive.
+	Status AuthorStatus `json:"status"`
+	// StatusUntil is when a suspension or watch ends (Unix milliseconds), nil when it doesn't.
+	StatusUntil *int64 `json:"statusUntil"`
+}
 
 // Author is the project's record of an authorId its uploads name.
 type Author struct {

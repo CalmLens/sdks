@@ -34,6 +34,7 @@ public final class Asset extends CalmLensObject {
   @Required private AssetUpload upload;
   @Required private AssetClassification classification;
   @Required private AssetContent content;
+  private UploadAuthor author;
   @Required private Long sequence;
 
   private Asset() {}
@@ -106,6 +107,13 @@ public final class Asset extends CalmLensObject {
 
   /** @return whether CalmLens holds the content, and its details */
   public AssetContent getContent() { return required(content, "content"); }
+
+  /**
+   * @return the author's status when the upload arrived, only on the asset an upload returns when
+   *     it named an {@code authorId}; empty otherwise. Refuse new content from {@code suspended} or
+   *     {@code banned} authors in your app.
+   */
+  public Optional<UploadAuthor> getAuthor() { return Optional.ofNullable(author); }
 
   /**
    * @return the {@code resource.sequence} of the asset's latest event when it was read, or 0

@@ -597,6 +597,11 @@ func (m *TextRegion) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *UploadAuthor) UnmarshalJSON(data []byte) error {
+	type plain UploadAuthor
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *Uploader) UnmarshalJSON(data []byte) error {
 	type plain Uploader
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -851,6 +856,8 @@ func (m SitePage) String() string { return showModel(m) }
 func (m StreamingFeatureOptions) String() string { return showModel(m) }
 
 func (m TextRegion) String() string { return showModel(m) }
+
+func (m UploadAuthor) String() string { return showModel(m) }
 
 func (m Uploader) String() string { return showModel(m) }
 

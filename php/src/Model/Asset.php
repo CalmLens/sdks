@@ -33,6 +33,9 @@ use CalmLens\CalmLensObject;
  * @property-read AssetUpload $upload
  * @property-read AssetClassification $classification
  * @property-read AssetContent $content
+ * @property-read null|UploadAuthor $author the author's status when the upload arrived, only on the
+ *   asset an upload returns when it named an `authorId`; refuse new content from `suspended` or
+ *   `banned` authors in your app
  * @property-read int $sequence the `resource->sequence` of the asset's latest event when it was
  *   read, or 0 before its first: an event with a higher `resource->sequence` happened after this state
  */
@@ -55,5 +58,6 @@ final class Asset extends CalmLensObject
         'upload' => AssetUpload::class,
         'classification' => AssetClassification::class,
         'content' => AssetContent::class,
+        'author' => UploadAuthor::class,
     ];
 }

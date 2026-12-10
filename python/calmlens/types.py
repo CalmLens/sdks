@@ -56,7 +56,7 @@ __all__ = [
     "SemanticStatus", "ServeInit", "SignedAssetUrl", "StoredExtractedText", "SignedUploadToken", "Visibility",
     "WebhookEventPayload", "TextRegion", "DetectedQrCode", "DetectedLink", "EvaluatedLinkDetectionResult", "LinkDetectionResult",
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
-    "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorSiteActivity", "Author", "AuthorPage",
+    "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorSiteActivity", "Author", "AuthorPage", "UploadAuthor",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
     "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentColorScheme", "CommentTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "CommentThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "CommenterAvatar", "Commenter", "CommenterPage", "CommenterExportComment", "CommenterExportLike", "CommenterExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
@@ -1121,6 +1121,15 @@ class AssetContent(CalmLensObject):
     preview: Optional[AssetPreview]
 
 
+class UploadAuthor(CalmLensObject):
+    """An author's status when an upload that named them arrived."""
+    #: A status whose ``status_until`` has passed reads as ``active``.
+    status: Union[AuthorStatus, str]
+    #: When a ``suspended`` (or ``watched``) status ends, in epoch milliseconds; ``None`` when it
+    #: doesn't.
+    status_until: Optional[int]
+
+
 class Asset(CalmLensObject):
     id: str
     project_id: str
@@ -1162,6 +1171,10 @@ class Asset(CalmLensObject):
     author_id: Optional[str]
     #: The earlier posts CalmLens used, or ``None`` when none were given or the content is removed.
     context: Optional[UsedModerationContext]
+    #: The author's status when the upload arrived, only on the asset an upload returns when it named
+    #: an ``author_id``; ``None`` otherwise. Refuse new content from ``suspended`` or ``banned``
+    #: authors in your app.
+    author: Optional[UploadAuthor]
 
 
 class AssetPage(ListObject[Asset]):

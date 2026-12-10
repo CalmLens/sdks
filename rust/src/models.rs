@@ -3542,6 +3542,11 @@ pub struct Asset {
     pub classification: AssetClassification,
     /// Whether CalmLens holds the content, and its details.
     pub content: AssetContent,
+    /// The author's status when the upload arrived, only on the asset an upload returns when it
+    /// named an `author_id`; `None` otherwise. Refuse new content from `Suspended` or `Banned`
+    /// authors in your app.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<UploadAuthor>,
     /// The [`sequence`](EventResource::sequence) in the `resource` of the asset's latest event
     /// when it was read, or 0 before its first. An event about the asset with a higher
     /// `resource.sequence` happened after this state; one with an equal or lower one is
@@ -7464,6 +7469,25 @@ string_enum! {
         /// Banned.
         Banned = "banned",
     }
+}
+
+/// An author's status when an upload that named them arrived.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UploadAuthor {
+    /// The status. A status whose `status_until` has passed reads as `Active`.
+    pub status: AuthorStatus,
+    /// When the status ends, in milliseconds since the Unix epoch, or None.
+    #[serde(default)]
+    pub status_until: Option<u64>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<UploadAuthor, _>")]
+    pub extra: HashMap<String, Value>,
 }
 
 /// The project's record of an `author_id` its uploads name: when CalmLens first and last saw
