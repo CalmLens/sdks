@@ -5287,6 +5287,12 @@ string_enum! {
         StatusUntil = "status-until",
         /// The `strikes` fact.
         Strikes = "strikes",
+        /// The `signal` fact.
+        Signal = "signal",
+        /// The `outcome` fact.
+        Outcome = "outcome",
+        /// The `asset-id` fact.
+        AssetId = "asset-id",
     }
 }
 
@@ -8472,14 +8478,14 @@ pub struct Site {
     pub human_check: SiteHumanCheck,
     /// The CalmLens Comments settings.
     pub comments: CommentSettings,
+    /// How the site's comments and uploaders look.
+    pub theme: SiteTheme,
     /// The uploader commenters' profile pictures go through; `None` until the site has one.
     #[serde(default)]
     pub avatar_uploader_id: Option<String>,
     /// Milliseconds since the Unix epoch.
     pub created_at: u64,
     /// Milliseconds since the Unix epoch.
-    /// How the site's comments and uploaders look.
-    pub theme: SiteTheme,
     #[serde(default)]
     pub updated_at: Option<u64>,
     /// The site's revision; send it with an update to refuse it if the site changed since.
@@ -8586,15 +8592,15 @@ pub struct CreateSite {
     /// Comments settings that differ from the defaults.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comments: Option<CommentSettingsUpdate>,
+    /// Theme values that differ from the defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<SiteThemeUpdate>,
 }
 impl CreateSite {
     /// Options with `name` and `origins`; set the rest with the methods below.
     pub fn new<I, S>(name: impl Into<String>, origins: I) -> Self
     where
         I: IntoIterator<Item = S>,
-    /// Theme values that differ from the defaults.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub theme: Option<SiteThemeUpdate>,
         S: Into<String>,
     {
         Self {
@@ -8603,13 +8609,13 @@ impl CreateSite {
             default_folder_id: Patch::Missing,
             human_check: None,
             comments: None,
+            theme: None,
         }
     }
     /// How the site checks visitors are people before they post a comment or start an upload
     /// through one of its uploaders; `Invisible` unless set.
     pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
         self.human_check = Some(value.into());
-            theme: None,
         self
     }
     /// The folder new uploads from the site's visitors go into, unless an uploader names its
@@ -8623,17 +8629,17 @@ impl CreateSite {
         self.comments = Some(value);
         self
     }
+    /// Theme values that differ from the defaults.
+    pub fn theme(mut self, value: SiteThemeUpdate) -> Self {
+        self.theme = Some(value);
+        self
+    }
 }
 
 /// Identifies a site.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
-    /// Theme values that differ from the defaults.
-    pub fn theme(mut self, value: SiteThemeUpdate) -> Self {
-        self.theme = Some(value);
-        self
-    }
 )]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -8696,15 +8702,15 @@ pub struct UpdateSite {
     /// Comments settings to change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comments: Option<CommentSettingsUpdate>,
+    /// Theme values to change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<SiteThemeUpdate>,
     /// The site's `revision` you last read; the update is refused with `site/changed` if the
     /// site changed since.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<u64>,
 }
 impl UpdateSite {
-    /// Theme values to change.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub theme: Option<SiteThemeUpdate>,
     /// Options with `site_id`; set the changes with the methods below.
     pub fn new(site_id: impl Into<String>) -> Self {
         Self {
@@ -8714,13 +8720,13 @@ impl UpdateSite {
             default_folder_id: Patch::Missing,
             human_check: None,
             comments: None,
+            theme: None,
             revision: None,
         }
     }
     /// How the site checks visitors are people before they post a comment or start an upload
     /// through one of its uploaders.
     pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
-            theme: None,
         self.human_check = Some(value.into());
         self
     }
@@ -8754,17 +8760,17 @@ impl UpdateSite {
         self.comments = Some(value);
         self
     }
+    /// Theme values to change.
+    pub fn theme(mut self, value: SiteThemeUpdate) -> Self {
+        self.theme = Some(value);
+        self
+    }
     /// The site's `revision` you last read.
     pub fn revision(mut self, value: u64) -> Self {
         self.revision = Some(value);
         self
     }
 }
-    /// Theme values to change.
-    pub fn theme(mut self, value: SiteThemeUpdate) -> Self {
-        self.theme = Some(value);
-        self
-    }
 
 string_enum! {
     /// Where a custom domain is in its setup.

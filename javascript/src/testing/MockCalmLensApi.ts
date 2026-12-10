@@ -2702,6 +2702,9 @@ export class MockCalmLensApi {
     if (root === "uploaders" && id !== undefined && action === undefined) {
       if (method === "DELETE") return [200, this.deleteUploader(id)];
     }
+    if (root === "uploaders" && id !== undefined && action === "theme" && method === "GET") {
+      return [200, this.uploaderTheme(id)];
+    }
     if (root === "uploaders" && id !== undefined && action === "assets") {
       return [200, await this.uploaderRoute(request, id, rest, session)];
     }
@@ -2713,9 +2716,6 @@ export class MockCalmLensApi {
           return [200, await this.findOwnAsset(id)];
         case "PATCH ":
           return [200, await this.updateAsset(id, this.json(request))];
-    if (root === "uploaders" && id !== undefined && action === "theme" && method === "GET") {
-      return [200, this.uploaderTheme(id)];
-    }
         case "DELETE ":
           return [200, await this.deleteAsset(id)];
         case "GET children":
@@ -3297,6 +3297,7 @@ export class MockCalmLensApi {
     const name = checkSiteName(body.name);
     const origins = checkSiteOrigins(body.origins);
     const comments = checkCommentSettings(body.comments, "comments");
+    const theme = checkSiteTheme(body.theme, "theme");
     if (body.humanCheck !== undefined) checkEnum(body.humanCheck, "humanCheck", HUMAN_CHECK_MODES);
     if (this.sites.size >= SITES_MAX_PER_PROJECT) throw fail(API_ERROR_CODES.SITE_LIMIT_REACHED);
     const defaultFolderId = (await this.checkSiteFolderId(body.defaultFolderId)) ?? null;
@@ -3308,10 +3309,10 @@ export class MockCalmLensApi {
       origins,
       defaultFolderId,
       humanCheck: (body.humanCheck as Site["humanCheck"] | undefined) ?? "invisible",
-    const theme = checkSiteTheme(body.theme, "theme");
       // The mock makes no avatar uploader: its commenters never have pictures.
       avatarUploaderId: null,
       comments: resolveCommentSettings(comments),
+      theme: resolveSiteTheme(theme),
       createdAt: now,
       updatedAt: now,
       revision: 1,
@@ -3323,13 +3324,13 @@ export class MockCalmLensApi {
   /**
    * `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
    * and `theme` change only the values they hold, `signIn` included.
-      theme: resolveSiteTheme(theme),
    */
   private async updateSite(siteId: string, body: Record<string, unknown>): Promise<Site> {
     rejectUnknownKeys(body, "", SITE_UPDATE_KEYS);
     const name = body.name === undefined ? undefined : checkSiteName(body.name);
     const origins = body.origins === undefined ? undefined : checkSiteOrigins(body.origins);
     const comments = checkCommentSettings(body.comments, "comments");
+    const theme = checkSiteTheme(body.theme, "theme");
     const humanCheck = body.humanCheck as Site["humanCheck"] | undefined;
     if (humanCheck !== undefined) checkEnum(humanCheck, "humanCheck", HUMAN_CHECK_MODES);
     const { revision } = body;
@@ -3341,12 +3342,12 @@ export class MockCalmLensApi {
     const defaultFolderId = await this.checkSiteFolderId(body.defaultFolderId);
     const updated: Site = {
       ...site,
-    const theme = checkSiteTheme(body.theme, "theme");
       ...(name !== undefined && { name }),
       ...(origins !== undefined && { origins }),
       ...(defaultFolderId !== undefined && { defaultFolderId }),
       ...(humanCheck !== undefined && { humanCheck }),
       comments: resolveCommentSettings(comments, site.comments),
+      ...(theme !== undefined && { theme: resolveSiteTheme(theme, site.theme) }),
       updatedAt: this.now(),
       revision: site.revision + 1,
     };
@@ -3358,7 +3359,6 @@ export class MockCalmLensApi {
   private deleteSite(siteId: string): Record<string, never> {
     this.findSite(siteId);
     this.sites.delete(siteId);
-      ...(theme !== undefined && { theme: resolveSiteTheme(theme, site.theme) }),
     for (const [key, uploader] of this.configuredUploaders)
       if (uploader.siteId === siteId) this.configuredUploaders.delete(key);
     for (const records of [this.commentThreads, this.comments, this.commenters] as const) {
@@ -5785,6 +5785,16 @@ export class MockCalmLensApi {
   // ---- Uploaders (app clients) --------------------------------------------------------
 
   /**
+   * `GET /uploaders/:id/theme`: the theme of the uploader's site. An uploader the mock wasn't
+   * given has no site, so the default theme; the mock loads no fonts.
+   */
+  private uploaderTheme(uploaderId: string): { theme: SiteTheme; font: null } {
+    const configured = [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
+    const site = configured ? this.sites.get(configured.siteId) : undefined;
+    return { theme: site?.theme ?? DEFAULT_SITE_THEME, font: null };
+  }
+
+  /**
    * `/uploaders/:id/assets[/:assetId[/part]]`: uploads through the uploader, with its rules
    * applied in the API's order (token, content type, size), and checks of its uploads.
    */
@@ -5795,16 +5805,6 @@ export class MockCalmLensApi {
     session: MockAppSession | undefined,
   ) {
     if (!session) throw fail(API_ERROR_CODES.UPLOADER_NOT_FOUND);
-  /**
-   * `GET /uploaders/:id/theme`: the theme of the uploader's site. An uploader the mock wasn't
-   * given has no site, so the default theme; the mock loads no fonts.
-   */
-  private uploaderTheme(uploaderId: string): { theme: SiteTheme; font: null } {
-    const configured = [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
-    const site = configured ? this.sites.get(configured.siteId) : undefined;
-    return { theme: site?.theme ?? DEFAULT_SITE_THEME, font: null };
-  }
-
     const configured = [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
     const uploader: MockUploader = configured
       ? {

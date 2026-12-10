@@ -3773,17 +3773,17 @@ final class MockApi {
     settings.addProperty("replyEmails", true);
     settings.addProperty("avatarUploads", true);
     settings.add("closeAfterDays", JsonNull.INSTANCE);
+    return settings;
+  }
+
+  /** DEFAULT_SITE_THEME (SiteTheme.ts). */
+  private static JsonObject defaultSiteTheme() {
     JsonObject theme = new JsonObject();
     theme.addProperty("colorScheme", "auto");
     for (String key : List.of("primary", "background", "surface", "radius", "fontFamily")) theme.add(key, JsonNull.INSTANCE);
     return theme;
   }
 
-    return settings;
-  }
-
-  /** DEFAULT_SITE_THEME (SiteTheme.ts). */
-  private static JsonObject defaultSiteTheme() {
   /** Whether readers can see a comment with this status, so it counts. */
   private static boolean isVisibleStatus(String status) { return "published".equals(status) || "limited".equals(status); }
 
@@ -4056,6 +4056,7 @@ final class MockApi {
     JsonArray origins = checkSiteOrigins(body.get("origins"));
     JsonElement defaultFolderId = checkSiteFolder(body.get("defaultFolderId"));
     JsonObject comments = checkCommentSettings(body.get("comments"), "comments");
+    JsonObject theme = checkSiteTheme(body.get("theme"), "theme");
     if (body.has("humanCheck")) checkEnum(body.get("humanCheck"), "humanCheck", HUMAN_CHECK_MODES);
     if (storage.sites.values().stream().filter(s -> projectId.equals(str(s, "projectId"))).count() >= SITES_MAX_PER_PROJECT)
       throw new Failure(ErrorCodes.SITE_LIMIT_REACHED);
@@ -4063,11 +4064,11 @@ final class MockApi {
     site.addProperty("id", createId("site"));
     site.addProperty("projectId", projectId);
     site.addProperty("name", name);
-    JsonObject theme = checkSiteTheme(body.get("theme"), "theme");
     site.add("origins", origins);
     site.add("defaultFolderId", defaultFolderId);
     site.addProperty("humanCheck", body.has("humanCheck") ? body.get("humanCheck").getAsString() : "invisible");
     site.add("comments", resolveCommentSettings(comments, defaultCommentSettings()));
+    site.add("theme", resolveSiteTheme(theme, defaultSiteTheme()));
     // The mock makes no avatar uploader: its commenters never have pictures.
     site.add("avatarUploaderId", JsonNull.INSTANCE);
     site.addProperty("createdAt", now);
@@ -4075,7 +4076,6 @@ final class MockApi {
     site.addProperty("revision", 1);
     storage.sites.put(str(site, "id"), site);
     created = true;
-    site.add("theme", resolveSiteTheme(theme, defaultSiteTheme()));
     return site;
   }
 
@@ -4090,6 +4090,7 @@ final class MockApi {
     if (body.has("defaultFolderId") && !body.get("defaultFolderId").isJsonNull() && !isString(body.get("defaultFolderId")))
       throw Failure.validation("validation/invalid-type", "defaultFolderId", body.get("defaultFolderId"));
     JsonObject comments = checkCommentSettings(body.get("comments"), "comments");
+    JsonObject theme = checkSiteTheme(body.get("theme"), "theme");
     if (body.has("humanCheck")) checkEnum(body.get("humanCheck"), "humanCheck", HUMAN_CHECK_MODES);
     JsonElement revision = body.get("revision");
     if (revision != null && !(revision instanceof JsonPrimitive number && isWhole(number)))
@@ -4097,11 +4098,11 @@ final class MockApi {
     JsonObject site = site(siteId);
     if (revision != null && revision.getAsLong() != site.get("revision").getAsLong()) throw new Failure(ErrorCodes.SITE_CHANGED);
     if (name != null) site.addProperty("name", name);
-    JsonObject theme = checkSiteTheme(body.get("theme"), "theme");
     if (origins != null) site.add("origins", origins);
     if (body.has("defaultFolderId")) site.add("defaultFolderId", checkSiteFolder(body.get("defaultFolderId")));
     if (body.has("humanCheck")) site.add("humanCheck", body.get("humanCheck"));
     site.add("comments", resolveCommentSettings(comments, site.getAsJsonObject("comments")));
+    site.add("theme", resolveSiteTheme(theme, site.getAsJsonObject("theme")));
     site.addProperty("updatedAt", now);
     site.addProperty("revision", site.get("revision").getAsLong() + 1);
     return site;
@@ -4109,7 +4110,6 @@ final class MockApi {
 
   /** DELETE /sites/:siteId: its threads, comments and commenters go with it. */
   private void deleteSite(String siteId) throws Failure {
-    site.add("theme", resolveSiteTheme(theme, site.getAsJsonObject("theme")));
     site(siteId);
     storage.sites.remove(siteId);
     for (Map<String, JsonObject> records : List.of(storage.commentThreads, storage.comments, storage.commenters))
