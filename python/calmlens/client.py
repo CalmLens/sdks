@@ -2012,7 +2012,7 @@ MAX_SIGNED_URL_EXPIRES_IN = 86400
 #: playlist; its media playlists and segments are the other files beneath ``hls/``.
 _CDN_RESOURCE_PATHS: dict[CdnResource, str] = {
     "original": "original", "rendered": "rendered", "preview": "preview", "placeholder": "placeholder",
-    "hls": "hls/index.m3u8", "clip": "clip", "embed": "embed", "info": "info"}
+    "hls": "hls/index.m3u8", "clip": "clip", "captions": "captions.vtt", "embed": "embed", "info": "info"}
 def _asset_url_of(url: str) -> str:
     """The asset URL of ``url``, without its query: an asset URL (``…/assets/{projectId}/{asset}``)
     as it is, and a resource URL beneath one, such as a URL signed for ``original``, cut back to

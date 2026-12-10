@@ -314,7 +314,7 @@ final class ClientTest extends TestCase
     {
         $info = ['id' => 'asset-1', 'projectId' => 'project-1', 'type' => 'image', 'externalUrl' => null,
             'content' => ['format' => 'image/png', 'width' => 4, 'height' => 3, 'durationSeconds' => null, 'pageCount' => null,
-                'rendered' => null, 'preview' => null, 'hls' => null], 'availability' => 'age-restricted'];
+                'rendered' => null, 'preview' => null, 'hls' => null, 'captions' => null], 'availability' => 'age-restricted'];
         $mock = new MockTransport();
         $mock->enqueueJson($info)->enqueueJson($info)
             ->enqueueJson(['code' => ErrorCodes::SIGNED_URL_EXPIRED, 'message' => 'The signed URL has expired'], 403);

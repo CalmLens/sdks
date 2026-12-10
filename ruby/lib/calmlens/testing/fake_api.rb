@@ -157,7 +157,9 @@ module CalmLens
       # The most event types an events request may filter by (each catalog type once).
       MAX_EVENT_TYPES = 31
       # The resources an asset's CDN path names.
-      RESOURCES = %w[original rendered preview hls embed placeholder info].freeze
+      RESOURCES = %w[original rendered preview hls captions embed placeholder info].freeze
+      # The resources served at a path segment other than their name.
+      RESOURCE_SEGMENTS = { 'captions.vtt' => 'captions' }.freeze
       # The page the mock serves at `/embed`, standing in for the CDN's embed page.
       EMBED_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Embed</title></head>' \
                    '<body></body></html>'
@@ -168,8 +170,9 @@ module CalmLens
       # The ThumbHash the mock gives every processed asset's preview, standing in for one computed
       # from its pixels. The `placeholder` resource serves it as a PNG, like the CDN.
       THUMBHASH = '1QcSHQRnh493V4dIh4eXh1h4kJUI'
-      # Removing or withholding content removes its rendered file, adaptive stream and preview, as the API does.
-      NO_RENDERING = { 'rendered' => nil, 'hls' => nil, 'preview' => nil }.freeze
+      # Removing or withholding content removes its rendered file, adaptive stream, captions and preview, as
+      # the API does.
+      NO_RENDERING = { 'rendered' => nil, 'hls' => nil, 'captions' => nil, 'preview' => nil }.freeze
       # The size of the waveform the API makes as an audio asset's preview.
       WAVEFORM_SIZE = { 'width' => 1200, 'height' => 300 }.freeze
       # Audio and video formats browsers play as uploaded, so the API serves them as stored (Asset.ts).
@@ -1982,8 +1985,9 @@ module CalmLens
       # first page as the preview; video and audio as a browser-safe file (MP4 or M4A unless browsers
       # play the upload), audio with a waveform preview and video with no poster; and every preview has
       # its ThumbHash. Text, spreadsheets and other files have neither. The mock decodes nothing, so
-      # sizes are unknown, audio has no peaks, and audio and video never get an adaptive stream.
-      def rendering(asset, processed) = { **rendered_file(asset, processed), 'hls' => nil }
+      # sizes are unknown, audio has no peaks, and audio and video never get an adaptive stream; it
+      # transcribes nothing, so they never get captions.
+      def rendering(asset, processed) = { **rendered_file(asset, processed), 'hls' => nil, 'captions' => nil }
 
       # The rendered file and preview of {#rendering}.
       def rendered_file(asset, processed)
@@ -3293,7 +3297,8 @@ module CalmLens
 
       # Answers like the CDN (serveAssetResource.ts): `original` is the upload; `rendered` the image,
       # PDF, video or audio file `content.rendered` describes; `preview` the still `content.preview`
-      # describes; `hls` the adaptive stream's files, which the mock never prepares; `embed` a small
+      # describes; `hls` the adaptive stream's files, which the mock never prepares; `captions` (at
+      # `captions.vtt`) the captions, which it never makes; `embed` a small
       # page standing in for the embed page of any asset; and `placeholder` the preview's ThumbHash as a PNG.
       # A safety hold refuses every resource. Other resources pass delivery checks first,
       # which refuse everyone (content still uploading, blocked or purged, failed processing, still
@@ -3307,6 +3312,7 @@ module CalmLens
         path, query = relative.split('#', 2).first.split('?', 2)
         raw_segments = path.split('/').reject(&:empty?)
         root, project, _, resource = raw_segments.map { |part| URI.decode_www_form_component(part) }
+        resource = RESOURCE_SEGMENTS.fetch(resource, resource)
         selected, options = selector(resource, raw_segments.drop(4))
         return invalid_transform if selected.nil?
         return asset_not_found unless root == 'assets' && project == @project_id && raw_segments[2]
@@ -3350,11 +3356,11 @@ module CalmLens
       # Whether the path after the resource selects a lens or transform, and its options; nil when the
       # CDN refuses it. Like the CDN, the adaptive stream's files sit beneath `/hls/` (its master
       # playlist is `/hls/index.m3u8`). Otherwise the selector after the resource is read
-      # (AssetTransformParser.ts); the original, the embed page and the info take none.
+      # (AssetTransformParser.ts); the original, the captions, the embed page and the info take none.
       def selector(resource, path)
         lens, options = TransformRules.parse_selector(resource == 'hls' ? '' : path.join('/'))
         selected = !(lens || options).nil?
-        %w[original embed info].include?(resource) && selected ? nil : [selected, options]
+        %w[original captions embed info].include?(resource) && selected ? nil : [selected, options]
       rescue ArgumentError
         nil
       end
@@ -3400,7 +3406,7 @@ module CalmLens
 
         claims = MockViewerClaims.parse(params['viewerClaims'])
         body = { 'id' => item['id'], 'projectId' => item['projectId'], 'type' => item['type'], 'externalUrl' => item['externalUrl'],
-                 'content' => item['content'].slice(*%w[format width height durationSeconds pageCount rendered preview hls]),
+                 'content' => item['content'].slice(*%w[format width height durationSeconds pageCount rendered preview hls captions]),
                  'availability' => availability(item, claims) }
         cdn_response(method, JSON.generate(body), { 'content-type' => 'application/json',
                                                     'cache-control' => restricted ? 'private, no-store' : 'public, no-cache',
@@ -3463,8 +3469,8 @@ module CalmLens
         # or transform: the preview always is, the rendered file only when it is an image.
         rendered, preview = item['content'].values_at('rendered', 'preview')
         return no_rendered_version if (resource == 'rendered' && !rendered) || (resource == 'preview' && !preview)
-        # The mock prepares no stream, so it has no HLS files.
-        return no_rendered_version if resource == 'hls'
+        # The mock prepares no stream and transcribes nothing, so it has no HLS files or captions.
+        return no_rendered_version if %w[hls captions].include?(resource)
 
         still = resource == 'preview' || (resource == 'rendered' && rendered['kind'] == 'image')
         return invalid_transform if !still && selector

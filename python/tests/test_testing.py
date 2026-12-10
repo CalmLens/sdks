@@ -290,7 +290,7 @@ class MockTests(unittest.TestCase):
         with self.assertRaises(CalmLensAPIError) as raised:
             c.assets.list_timeline(asset_id=asset["id"])
         self.assertEqual((raised.exception.code, raised.exception.details), (error_codes.ASSET_HELD, {"hold": "safety"}))
-        for resource in ("original", "rendered", "preview", "hls", "embed", "placeholder"):
+        for resource in ("original", "rendered", "preview", "hls", "captions", "embed", "placeholder"):
             with c.cdn.serve(asset_id=asset["id"], resource=resource) as response:
                 self.assertEqual((resource, response.status, json.loads(response.read())["code"]),
                                  (resource, 403, "asset/not-available"))
@@ -303,13 +303,17 @@ class MockTests(unittest.TestCase):
         # Video is moderated in the background; once allowed, the CDN may deliver it.
         c.complete_processing(video["id"])
         self.assertIsNone(video["content"]["hls"])
+        self.assertIsNone(video["content"]["captions"])
         base = f"{c.cdn_base_url}/assets/{c.project_id}"
         # The client builds only the master playlist's URL and refuses a selector on the embed page,
         # so these requests go straight to the mock's transport. The selector is refused before the
         # asset is looked up; the stream has neither a master nor a media playlist.
         cases = [(f"{base}/missing/embed/@thumbnail", 400, "transform/invalid"),
                  (f"{base}/{video['id']}/hls/index.m3u8", 404, "asset/no-rendered-version"),
-                 (f"{base}/{video['id']}/hls/video-720p.m3u8", 404, "asset/no-rendered-version")]
+                 (f"{base}/{video['id']}/hls/video-720p.m3u8", 404, "asset/no-rendered-version"),
+                 # The mock transcribes nothing, so it has no captions; no route serves a path beneath them.
+                 (f"{base}/{video['id']}/captions.vtt", 404, "asset/no-rendered-version"),
+                 (f"{base}/{video['id']}/captions.vtt/@thumbnail", 404, "request/route-not-found")]
         for url, status, code in cases:
             with self.subTest(url=url), c.transport(TransportRequest("GET", url), 1) as response:
                 self.assertEqual((response.status, json.loads(response.read())["code"]), (status, code))

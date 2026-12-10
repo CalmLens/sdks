@@ -159,6 +159,7 @@ pub(super) fn serve_info(
             "format": content["format"], "width": content["width"], "height": content["height"],
             "durationSeconds": content["durationSeconds"], "pageCount": content["pageCount"],
             "rendered": content["rendered"], "preview": content["preview"], "hls": content["hls"],
+            "captions": content["captions"],
         },
         "availability": availability,
     });

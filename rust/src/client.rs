@@ -3734,13 +3734,14 @@ fn asset_url_of(url: &str) -> String {
     }
 }
 
-const CDN_RESOURCE_PATHS: [(&str, &str); 8] = [
+const CDN_RESOURCE_PATHS: [(&str, &str); 9] = [
     ("original", "original"),
     ("rendered", "rendered"),
     ("preview", "preview"),
     ("placeholder", "placeholder"),
     ("hls", "hls/index.m3u8"),
     ("clip", "clip"),
+    ("captions", "captions.vtt"),
     ("embed", "embed"),
     ("info", "info"),
 ];

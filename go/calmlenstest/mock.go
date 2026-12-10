@@ -2621,8 +2621,9 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		// The mock decodes nothing, so the file's own details are unknown.
 		"width": nil, "height": nil, "durationSeconds": nil, "pageCount": nil,
 		"perceptualHash": nil, "perceptualHashQuality": nil, "metadata": nil, "extractedText": nil,
-		// Like the API, the rendered file and preview come with processing.
-		"rendered": nil, "hls": nil, "preview": nil,
+		// Like the API, the rendered file and preview come with processing; the mock transcribes
+		// nothing, so it makes no captions.
+		"rendered": nil, "hls": nil, "captions": nil, "preview": nil,
 	}
 	uploadState := calmlens.JSON{"status": "completed", "updatedAt": now, "partsReceived": nil}
 	// The mock never reads test inputs.
@@ -3216,7 +3217,7 @@ func normalizedMimeType(mime string) string {
 // clearRendering removes an asset's rendered file and preview, which go with its content and
 // are withheld while a safety hold is on.
 func clearRendering(content calmlens.JSON) {
-	content["rendered"], content["hls"], content["preview"] = nil, nil, nil
+	content["rendered"], content["hls"], content["captions"], content["preview"] = nil, nil, nil, nil
 }
 
 // setRendering sets the rendered file and preview the API reports for an asset whose content
@@ -4172,15 +4173,19 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 		selectorPath = escaped[4:]
 	}
 	// Like the CDN (serveAssetResource.ts), the selector after the resource (as sent, still
-	// percent-encoded) is read; the original and the embed page take none. Beneath /hls/ are the
-	// stream's playlists and segments, not a selector.
+	// percent-encoded) is read; the original, the captions and the embed page take none. Beneath
+	// /hls/ are the stream's playlists and segments, not a selector. The captions are served at
+	// captions.vtt.
+	if resource == "captions.vtt" {
+		resource = string(calmlens.ResourceCaptions)
+	}
 	selectorText := strings.Join(selectorPath, "/")
 	if resource == string(calmlens.ResourceHLS) {
 		selectorText = ""
 	}
 	lens, transform, ok := contract.ParseTransformSelector(selectorText)
 	hasSelector := lens != "" || transform != nil
-	if !ok || (resource == string(calmlens.ResourceOriginal) || resource == string(calmlens.ResourceEmbed) || resource == string(calmlens.ResourceInfo)) && hasSelector {
+	if !ok || (resource == string(calmlens.ResourceOriginal) || resource == string(calmlens.ResourceCaptions) || resource == string(calmlens.ResourceEmbed) || resource == string(calmlens.ResourceInfo)) && hasSelector {
 		return invalidTransform()
 	}
 	if len(parts) < 4 || parts[0] != "assets" || parts[1] != m.options.ProjectID {
@@ -4329,9 +4334,9 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 		header.Set("X-Content-Type-Options", "nosniff")
 		return http.StatusOK, []byte(mockEmbedHTML), "text/html; charset=utf-8"
 	}
-	// Then whether the asset has the resource (the mock prepares no HLS stream), and whether it is
-	// a still image that takes a lens or transform: the preview always is, the rendered file only
-	// when it is an image.
+	// Then whether the asset has the resource (the mock prepares no HLS stream and makes no
+	// captions), and whether it is a still image that takes a lens or transform: the preview always
+	// is, the rendered file only when it is an image.
 	if resource == string(calmlens.ResourceRendered) && content["rendered"] == nil || resource == string(calmlens.ResourcePreview) && content["preview"] == nil ||
 		!contains([]string{string(calmlens.ResourceOriginal), string(calmlens.ResourceRendered), string(calmlens.ResourcePreview)}, resource) {
 		return noRenderedVersion()
@@ -4453,6 +4458,7 @@ func (m *MockServerClient) serveInfo(req *http.Request, asset calmlens.JSON, aut
 			"format": content["format"], "width": content["width"], "height": content["height"],
 			"durationSeconds": content["durationSeconds"], "pageCount": content["pageCount"],
 			"rendered": content["rendered"], "preview": content["preview"], "hls": content["hls"],
+			"captions": content["captions"],
 		},
 		"availability": availability,
 	}

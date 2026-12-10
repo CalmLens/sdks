@@ -460,6 +460,7 @@ module CalmLens
       def rendered: () -> Asset::Content::Rendered?
       def preview: () -> Asset::Content::Preview?
       def hls: () -> Asset::Content::Hls?
+      def captions: () -> Asset::Content::Captions?
     end
 
     def id: () -> String

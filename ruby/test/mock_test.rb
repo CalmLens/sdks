@@ -102,7 +102,7 @@ class MockTest < Minitest::Test
     assert_equal 200, mock.cdn.serve(asset_id: asset['id'], resource: 'placeholder').status
     mock.state.assets[asset['id']]['content']['safetyHold'] = { 'placedAt' => 1, 'reason' => 'suspected-illegal-content' }
 
-    %w[original rendered preview hls embed placeholder].each do |resource|
+    %w[original rendered preview hls captions embed placeholder].each do |resource|
       served = mock.cdn.serve(asset_id: asset['id'], resource: resource)
       assert_equal [403, 'asset/not-available'], [served.status, JSON.parse(served.body)['code']], resource
     end
@@ -116,13 +116,17 @@ class MockTest < Minitest::Test
     video = mock.assets.classify(name: 'clip.mp4', content: { data: 'hello', type: 'video/mp4' }, processing_options: KEEP,
                                  visibility: 'public')
     assert_nil video['content']['hls']
+    assert_nil video['content']['captions']
     base = "#{mock.cdn_base_url}/assets/project-1"
     # The client builds only the master playlist's URL and refuses a selector on the embed page, so
     # these requests go straight to the mock's transport. The selector is refused before the asset is
     # looked up; the stream has neither a master nor a media playlist.
     [["#{base}/missing/embed/@thumbnail", 400, 'transform/invalid'],
      ["#{base}/#{video['id']}/hls/index.m3u8", 404, 'asset/no-rendered-version'],
-     ["#{base}/#{video['id']}/hls/video-720p.m3u8", 404, 'asset/no-rendered-version']].each do |url, status, code|
+     ["#{base}/#{video['id']}/hls/video-720p.m3u8", 404, 'asset/no-rendered-version'],
+     # The mock transcribes nothing, so it has no captions, and they take no selector.
+     ["#{base}/#{video['id']}/captions.vtt", 404, 'asset/no-rendered-version'],
+     ["#{base}/missing/captions.vtt/@thumbnail", 400, 'transform/invalid']].each do |url, status, code|
       response = mock.send(:receive, CalmLens::Transport::Request.new(method: 'GET', url: url, headers: {}, body: nil))
       assert_equal [status, code], [response.status, JSON.parse(response.body)['code']], url
     end

@@ -414,7 +414,7 @@ class ClientTests(ClientTestCase):
 
 INFO = {"id": "asset", "projectId": "p", "type": "image", "availability": "available",
         "content": {"format": "image/png", "width": 1, "height": 1, "durationSeconds": None, "pageCount": None,
-                    "rendered": None, "preview": None, "hls": None}}
+                    "rendered": None, "preview": None, "hls": None, "captions": None}}
 
 
 class AssetInfoTests(ClientTestCase):

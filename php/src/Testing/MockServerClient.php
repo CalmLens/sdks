@@ -103,12 +103,12 @@ final class MockServerClient
     /** Spreadsheets, which have no rendered file or preview. */
     private const SPREADSHEET_MIME_TYPES = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'application/vnd.ms-excel.sheet.macroenabled.12', 'application/vnd.ms-excel', 'application/vnd.oasis.opendocument.spreadsheet'];
-    /** Removing or withholding content removes its rendered file and preview, as the API does. */
-    private const NO_RENDERING = ['rendered' => null, 'hls' => null, 'preview' => null];
+    /** Removing or withholding content removes its rendered file, stream, captions and preview, as the API does. */
+    private const NO_RENDERING = ['rendered' => null, 'hls' => null, 'captions' => null, 'preview' => null];
     /** The size of the waveform the API makes as an audio asset's preview. */
     private const WAVEFORM_SIZE = ['width' => 1200, 'height' => 300];
     /** The resources an asset's CDN path names. */
-    private const PATH_RESOURCES = ['original', 'rendered', 'preview', 'hls', 'embed', 'placeholder', 'info'];
+    private const PATH_RESOURCES = ['original', 'rendered', 'preview', 'hls', 'captions', 'embed', 'placeholder', 'info'];
     /** The longest a signed asset URL and an upload token may last, in seconds, as the CDN and API allow. */
     private const SIGNED_URL_MAX_EXPIRES_IN = 86400;
     private const UPLOAD_TOKEN_MAX_EXPIRES_IN = 3600;
@@ -1674,8 +1674,8 @@ final class MockServerClient
         if (!$processed && !$rendersOnUpload) {
             return self::NO_RENDERING;
         }
-        // The mock prepares no adaptive stream.
-        return ['hls' => null] + match ($type) {
+        // The mock prepares no adaptive stream, and transcribes nothing, so it makes no captions.
+        return ['hls' => null, 'captions' => null] + match ($type) {
             'image' => ['rendered' => ['kind' => 'image', 'format' => $format ?? 'image/png'] + $unsized, 'preview' => $preview($unsized)],
             'website' => ['rendered' => ['kind' => 'image', 'format' => 'image/png'] + $unsized, 'preview' => $preview($unsized)],
             'multimedia-document' => in_array($mime, self::SPREADSHEET_MIME_TYPES, true) ? self::NO_RENDERING
@@ -4990,7 +4990,7 @@ final class MockServerClient
      * Serves an asset's resources like the CDN, with its headers: `original` is the upload;
      * `rendered` the image, PDF, video or audio file `content.rendered` describes; `preview` the
      * still `content.preview` describes; `hls` the adaptive stream's files, which the mock never
-     * prepares; `embed` a small page standing in for the embed page of any asset; `placeholder` the preview's
+     * prepares; `captions` (at `captions.vtt`) the captions, which it never makes; `embed` a small page standing in for the embed page of any asset; `placeholder` the preview's
      * ThumbHash as a PNG; and `info` the display info. The asset is named by its ID, `ext:` and its
      * URL-encoded external ID, or a grant from `signAssetUrl`. The mock converts
      * nothing: an upload stands in for its rendered file and an image's preview, and the placeholder
@@ -4999,6 +4999,8 @@ final class MockServerClient
     private function serve(string $method, array $segments, array $query, bool $keyed): Response
     {
         [$root, $project, $assetSegment, $resource] = array_map('rawurldecode', array_slice($segments, 0, 4)) + ['', '', '', ''];
+        // The captions are served at `captions.vtt`.
+        $resource = $resource === 'captions.vtt' ? 'captions' : $resource;
         $assetSegment = $segments[2] ?? '';
         $selector = implode('/', array_slice($segments, 4));
         $noRenderedVersion = fn () => $this->json(404, ['code' => 'asset/no-rendered-version', 'message' => 'This asset has no such resource']);
@@ -5006,10 +5008,10 @@ final class MockServerClient
         $notFound = fn () => $this->json(404, ['code' => 'asset/not-found', 'message' => 'Asset not found']);
         // Like the CDN, the adaptive stream's files sit beneath `/hls/` (its master playlist is
         // `/hls/index.m3u8`). Otherwise the selector after the resource is read; the original, the
-        // embed page and the info take none.
+        // captions, the embed page and the info take none.
         $transform = Transforms::parse($resource === 'hls' ? '' : $selector);
         $selected = $transform !== null && ($transform['lens'] !== null || $transform['options'] !== null);
-        if ($transform === null || (in_array($resource, ['original', 'embed', 'info'], true) && $selected)) {
+        if ($transform === null || (in_array($resource, ['original', 'captions', 'embed', 'info'], true) && $selected)) {
             return $invalidTransform();
         }
         if ($root !== 'assets' || $project !== $this->projectId || $assetSegment === '') {
@@ -5134,8 +5136,8 @@ final class MockServerClient
         if (($resource === 'rendered' && $rendered === null) || ($resource === 'preview' && $preview === null)) {
             return $noRenderedVersion();
         }
-        // The mock prepares no stream, so it has no HLS files.
-        if ($resource === 'hls') {
+        // The mock prepares no stream and transcribes nothing, so it has no HLS files or captions.
+        if ($resource === 'hls' || $resource === 'captions') {
             return $noRenderedVersion();
         }
         $still = $resource === 'preview' || ($resource === 'rendered' && $rendered['kind'] === 'image');
@@ -5235,7 +5237,8 @@ final class MockServerClient
         $info = ['id' => $asset['id'], 'projectId' => $asset['projectId'], 'type' => $asset['type'], 'externalUrl' => $asset['externalUrl'] ?? null,
             'content' => ['format' => $content['format'] ?? null, 'width' => $content['width'] ?? null, 'height' => $content['height'] ?? null,
                 'durationSeconds' => $content['durationSeconds'] ?? null, 'pageCount' => $content['pageCount'] ?? null,
-                'rendered' => $content['rendered'] ?? null, 'preview' => $content['preview'] ?? null, 'hls' => $content['hls'] ?? null],
+                'rendered' => $content['rendered'] ?? null, 'preview' => $content['preview'] ?? null, 'hls' => $content['hls'] ?? null,
+                'captions' => $content['captions'] ?? null],
             'availability' => $availability];
         return $this->cdnResponse($method, json_encode($info, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             ['Content-Type' => 'application/json', 'Cache-Control' => $restricted ? 'private, no-store' : 'public, no-cache', 'Cache-Tag' => 'asset-' . $asset['id']]);

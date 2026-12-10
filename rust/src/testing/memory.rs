@@ -1452,10 +1452,12 @@ fn mock_rendering(asset: &Value, processed: bool) -> (Value, Value) {
     }
 }
 
-/// Sets an asset's rendered file and preview. The mock never prepares an HLS stream.
+/// Sets an asset's rendered file and preview. The mock never prepares an HLS stream, and
+/// transcribes nothing, so it makes no captions.
 fn set_rendering(content: &mut Map<String, Value>, (rendered, preview): (Value, Value)) {
     content.insert("rendered".into(), rendered);
     content.insert("hls".into(), Value::Null);
+    content.insert("captions".into(), Value::Null);
     content.insert("preview".into(), preview);
 }
 
@@ -4217,6 +4219,8 @@ impl Backend {
         // the literal above, which is at the macro's recursion limit.
         asset["classification"]["moderation"]["policy"] = Value::Null;
         asset["classification"]["moderation"]["pendingReview"] = Value::Null;
+        // The mock transcribes nothing, so it makes no captions.
+        asset["content"]["captions"] = Value::Null;
         self.processing_options.insert(id.clone(), processing);
         for key in [
             "name",
@@ -4626,10 +4630,14 @@ impl Backend {
             )
             .response()
         };
-        let resource = parts.get(3).map_or("", String::as_str);
+        // The captions are served at `captions.vtt`.
+        let resource = match parts.get(3).map_or("", String::as_str) {
+            "captions.vtt" => "captions",
+            resource => resource,
+        };
         let selector_parts = raw_parts.get(4..).unwrap_or_default();
         // Like the CDN, the selector after the resource (as sent, still percent-encoded) is read;
-        // the original and the embed page take none. Beneath `/hls/` are the stream's playlists
+        // the original, the captions and the embed page take none. Beneath `/hls/` are the stream's playlists
         // and segments, not a selector.
         let selector_text = if resource == "hls" {
             String::new()
@@ -4640,7 +4648,7 @@ impl Backend {
             return invalid_transform();
         };
         let has_selector = selector.lens.is_some() || selector.options.is_some();
-        if matches!(resource, "original" | "embed" | "info") && has_selector {
+        if matches!(resource, "original" | "captions" | "embed" | "info") && has_selector {
             return invalid_transform();
         }
         let [scope, project, _, _, ..] = parts else {
@@ -4653,6 +4661,7 @@ impl Backend {
                 "rendered",
                 "preview",
                 "hls",
+                "captions",
                 "embed",
                 "placeholder",
                 "info",
@@ -4871,8 +4880,8 @@ impl Backend {
         {
             return no_rendered_version();
         }
-        // The mock prepares no HLS stream.
-        if resource == "hls" {
+        // The mock prepares no HLS stream and makes no captions.
+        if matches!(resource, "hls" | "captions") {
             return no_rendered_version();
         }
         let still_image =

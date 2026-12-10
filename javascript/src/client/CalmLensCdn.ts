@@ -28,6 +28,7 @@ export const ASSET_RESOURCE_PATHS = {
   placeholder: "placeholder",
   hls: "hls/index.m3u8",
   clip: "clip",
+  captions: "captions.vtt",
   embed: "embed",
   info: "info",
 } as const satisfies typeof SHARED_ASSET_RESOURCE_PATHS;

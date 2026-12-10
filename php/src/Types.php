@@ -108,7 +108,7 @@ namespace CalmLens;
  *     bytes?: string|open-resource|\Psr\Http\Message\StreamInterface, type?: string, sizeInBytes?: int,
  *     partNumber?: int, isFinal?: bool,
  * }
- * @phpstan-type CdnResource 'original'|'rendered'|'preview'|'placeholder'|'hls'|'embed'|'info'
+ * @phpstan-type CdnResource 'original'|'rendered'|'preview'|'placeholder'|'hls'|'clip'|'captions'|'embed'|'info'
  * @phpstan-type ViewerClaims array{region?: string, ageConfirmed?: bool}
  * @phpstan-type CommentPremoderation 'off'|'new-commenters'|'all'
  * @phpstan-type CommentStatus 'published'|'limited'|'pending'|'removed'|'deleted'

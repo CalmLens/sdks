@@ -698,7 +698,7 @@ func TestMockServesTheEmbedPageOfAnyAssetButNoHLSStream(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Audio is moderated in the background; once allowed, the CDN may deliver it.
-	if audio, err = c.CompleteProcessing(audio.ID, nil); err != nil || audio.Content.Rendered == nil || audio.Content.Rendered.Kind != calmlens.AssetRenderedKindAudio || audio.Content.HLS != nil {
+	if audio, err = c.CompleteProcessing(audio.ID, nil); err != nil || audio.Content.Rendered == nil || audio.Content.Rendered.Kind != calmlens.AssetRenderedKindAudio || audio.Content.HLS != nil || audio.Content.Captions != nil {
 		t.Fatal(audio, err)
 	}
 	m := c
@@ -712,6 +712,9 @@ func TestMockServesTheEmbedPageOfAnyAssetButNoHLSStream(t *testing.T) {
 		// The mock prepares no stream, so neither its master playlist nor anything beneath it is served.
 		{"/" + audio.ID + "/hls/index.m3u8", http.StatusNotFound, calmlens.CodeAssetNoRenderedVersion},
 		{"/" + audio.ID + "/hls/video-0/index.m3u8", http.StatusNotFound, calmlens.CodeAssetNoRenderedVersion},
+		// The mock transcribes nothing, so it serves no captions, and they take no selector.
+		{"/" + audio.ID + "/captions.vtt", http.StatusNotFound, calmlens.CodeAssetNoRenderedVersion},
+		{"/missing/captions.vtt/width=10", http.StatusBadRequest, calmlens.CodeTransformInvalid},
 	} {
 		req, _ := http.NewRequest("GET", m.options.CDNBaseURL+"/assets/"+m.options.ProjectID+tc.path, nil)
 		res, err := transport{m}.RoundTrip(req)
@@ -751,7 +754,7 @@ func TestMockSafetyHoldWithholdsEveryResourceAndTheTimeline(t *testing.T) {
 	c.WithStorage(func(db *InMemoryDatabaseStorage, _ *InMemoryImageStorage) {
 		db.Assets[a.ID]["content"].(calmlens.JSON)["safetyHold"] = calmlens.JSON{"placedAt": 1, "reason": string(calmlens.SafetyHoldReasonSuspectedIllegalContent)}
 	})
-	for _, resource := range []calmlens.CDNResource{calmlens.ResourceOriginal, calmlens.ResourceRendered, calmlens.ResourcePreview, calmlens.ResourceHLS, calmlens.ResourceEmbed, calmlens.ResourcePlaceholder} {
+	for _, resource := range []calmlens.CDNResource{calmlens.ResourceOriginal, calmlens.ResourceRendered, calmlens.ResourcePreview, calmlens.ResourceHLS, calmlens.ResourceCaptions, calmlens.ResourceEmbed, calmlens.ResourcePlaceholder} {
 		res, err := c.CDN.Serve(ctx, calmlens.CDNServeOptions{CDNAssetURLOptions: calmlens.CDNAssetURLOptions{AssetID: a.ID, Resource: resource}})
 		if err != nil {
 			t.Fatal(err)

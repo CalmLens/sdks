@@ -1039,9 +1039,9 @@ def _thumbhash_png(hash_base64: str) -> bytes:
 #: The page the mock serves at ``/embed``, standing in for the CDN's embed page.
 _MOCK_EMBED_HTML = (b'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Embed</title></head>'
                     b'<body></body></html>')
-#: Removing or withholding content removes its rendered file, adaptive stream and preview, as the
-#: API does.
-_NO_RENDERING: dict[str, Any] = {"rendered": None, "hls": None, "preview": None}
+#: Removing or withholding content removes its rendered file, adaptive stream, captions and
+#: preview, as the API does.
+_NO_RENDERING: dict[str, Any] = {"rendered": None, "hls": None, "captions": None, "preview": None}
 #: The size of the waveform the API makes as an audio asset's preview.
 _WAVEFORM_SIZE = {"width": 1200, "height": 300}
 #: Audio and video formats browsers play as uploaded, so the API serves them as stored.
@@ -1053,9 +1053,9 @@ _SPREADSHEET_MIME_TYPES = ("application/vnd.openxmlformats-officedocument.spread
 
 
 def _mock_rendering(asset: Mapping[str, Any], processed: bool) -> dict[str, Any]:
-    """The rendered file, adaptive stream (never one: the mock prepares none) and preview the API
-    reports for an asset with its content held."""
-    return {**_mock_rendered_file(asset, processed), "hls": None}
+    """The rendered file, adaptive stream (never one: the mock prepares none), captions (never any:
+    the mock transcribes nothing) and preview the API reports for an asset with its content held."""
+    return {**_mock_rendered_file(asset, processed), "hls": None, "captions": None}
 
 
 def _mock_rendered_file(asset: Mapping[str, Any], processed: bool) -> dict[str, Any]:
@@ -1460,7 +1460,7 @@ def _grant_expiry(segment: str) -> int | None:
 
 
 #: The resources the CDN serves under an asset; any other path is ``request/route-not-found``.
-_CDN_RESOURCES = ("original", "hls", "embed", "rendered", "preview", "info", "placeholder")
+_CDN_RESOURCES = ("original", "hls", "captions.vtt", "embed", "rendered", "preview", "info", "placeholder")
 
 _SELECTOR_LENS = re.compile(r"[a-z0-9-]{1,50}")
 _SELECTOR_NAME = re.compile(r"[a-z][a-zA-Z0-9]*")
@@ -4754,9 +4754,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._failure_response(_Failure(error_codes.ASSET_NOT_FOUND, "Asset not found", 404))
         project, segment, resource = unquote(segments[1]), segments[2], segments[3]
         selector_path = segments[4:]
-        # Like the CDN's router: an unknown resource, and the info or placeholder with anything after
-        # it, is a path no route serves.
-        if resource not in _CDN_RESOURCES or (resource in ("info", "placeholder") and selector_path):
+        # Like the CDN's router: an unknown resource, and the captions, info or placeholder with
+        # anything after it, is a path no route serves. The captions are served at ``captions.vtt``.
+        if resource not in _CDN_RESOURCES or (resource in ("captions.vtt", "info", "placeholder") and selector_path):
             return self._failure_response(_Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, "Route not found", 404))
         no_rendered_version = _Failure("asset/no-rendered-version", "This asset has no such resource", 404)
         invalid_transform = _Failure(error_codes.TRANSFORM_INVALID, "Invalid transform selector", 400)
@@ -4764,6 +4764,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # ``/hls/index.m3u8``); the mock prepares no stream, so it has none. Otherwise the selector
         # after the resource is read; the original, the embed page and the info take none.
         is_hls = resource == "hls"
+        if resource == "captions.vtt":
+            resource = "captions"
         try:
             lens, transform_options = _parse_transform_selector("" if is_hls else "/".join(selector_path))
         except _InvalidSelector:
@@ -4892,8 +4894,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     "Cache-Tag": f"asset-{asset['id']}", "X-Content-Type-Options": "nosniff"})
             # Then whether the asset has the resource, and whether it is a still image that takes a
             # lens or transform: the preview always is, the rendered file only when it is an image.
-            # The mock prepares no stream, so it has no HLS files.
-            if (resource == "rendered" and not rendered) or (resource == "preview" and not preview) or is_hls:
+            # The mock prepares no stream and transcribes nothing, so it has no HLS files or captions.
+            if (resource == "rendered" and not rendered) or (resource == "preview" and not preview) or is_hls or resource == "captions":
                 return self._failure_response(no_rendered_version)
             still_image = resource == "preview" or (resource == "rendered" and (rendered or {}).get("kind") == "image")
             if not still_image and has_selector:
@@ -4967,7 +4969,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         info = {"id": asset["id"], "projectId": asset["projectId"], "type": asset["type"],
                 "externalUrl": asset.get("externalUrl"),
                 "content": {key: content.get(key) for key in (
-                    "format", "width", "height", "durationSeconds", "pageCount", "rendered", "preview", "hls")},
+                    "format", "width", "height", "durationSeconds", "pageCount", "rendered", "preview", "hls", "captions")},
                 "availability": availability}
         return self._cdn_response(method, _json(info).encode("utf-8"), {
             "Content-Type": "application/json", "Cache-Control": "private, no-store" if restricted else "public, no-cache",

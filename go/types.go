@@ -536,6 +536,10 @@ type AssetContent struct {
 	// once the content is removed, while a hold is on and while the asset is blocked with no stream
 	// prepared.
 	HLS *AssetHls `json:"hls"`
+	// Captions are captions of the speech in audio or video, made from the transcript moderation
+	// makes, which CalmLens serves as WebVTT at ResourceCaptions. Nil when there is no speech to
+	// caption, when the content isn't kept, once it is removed and while the asset is held.
+	Captions *AssetCaptions `json:"captions"`
 	// Preview is the still image CalmLens serves at ResourcePreview; nil when the asset has none
 	// (yet), once the content is removed and while a safety hold is on.
 	Preview *AssetPreview `json:"preview"`
@@ -581,6 +585,15 @@ type AssetHls struct {
 	// Renditions lists every rendition, video from the largest down, then audio; empty until the
 	// stream is ready.
 	Renditions []AssetHlsRendition `json:"renditions"`
+}
+
+// AssetCaptions are captions of the speech in audio or video, served as WebVTT at
+// ResourceCaptions.
+type AssetCaptions struct {
+	responseJSON
+	// Language is the spoken language as a BCP 47 code, such as "en", when it was detected;
+	// otherwise nil.
+	Language *string `json:"language"`
 }
 
 // AssetHlsRenditionKind is what an AssetHlsRendition carries.
@@ -1484,6 +1497,9 @@ const (
 	// (from 0, for 5 seconds, up to 30), silent unless it has "audio". Options beyond the project's
 	// unsigned transforms need CDN.SignTransformURL.
 	ResourceClip CDNResource = "clip"
+	// ResourceCaptions is WebVTT captions of the speech in audio or video, at captions.vtt, once
+	// Content.Captions is set. It takes no Lens, Transform or TransformOptions.
+	ResourceCaptions CDNResource = "captions"
 	// ResourceEmbed (preview) is an HTML page that shows the asset, for an iframe: a player for
 	// audio and video, or the viewer for its type. It takes no Lens, Transform or
 	// TransformOptions.

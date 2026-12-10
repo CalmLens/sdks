@@ -46,7 +46,7 @@ __all__ = [
     "EvaluatedFaceDetectionResult", "EvaluatedPersonDetectionResult", "EvaluatedQualifierResult", "Event", "EventFact", "EventResource", "EventResourceKind", "EventFactKey", "EventFactValue",
     "EventSeverity", "EventType", "KnownEventType", "KnownPolicyPresetId", "ModerationSource", "EventsPage",
     "ExtractedText", "FaceDetectionFeatureOptions", "FaceDetectionResult", "FileMetadata", "FileMetadataLocation", "Folder",
-    "FolderPage", "AssetRendered", "AssetRenderedKind", "AssetHls", "AssetHlsRendition", "StreamingFeatureOptions",
+    "FolderPage", "AssetRendered", "AssetRenderedKind", "AssetHls", "AssetHlsRendition", "AssetCaptions", "StreamingFeatureOptions",
     "AssetPreview", "AssetModerationTimeline", "AssetInfo", "AssetInfoContent", "AssetAvailability", "ImageTransformBorder",
     "ImageTransformGravityPoint", "ImageTransformOptions", "ImageTransformOverlay", "ImageTransformTrim", "ImageTransformTrimBorder", "InlineExtractedText", "Lens",
     "LensDefinition", "LensType", "Likelihood", "MediaClassificationSegment", "MediaSegmentSource", "MetadataItem",
@@ -131,12 +131,14 @@ LensType = Literal["image", "video", "audio", "document", "website"]
 #: and ``asset/not-available`` until the preview is made, shortly after upload), ``hls`` (the HLS
 #: master playlist of audio or video at ``hls/index.m3u8``, once ``content.hls.status`` is ``ready``; its
 #: playlists and segments are the other files beneath ``hls/``), ``clip`` (a short MP4 excerpt
-#: of a video: ``time`` and ``duration`` in seconds, silent unless ``audio``), ``embed`` (an HTML page that shows
+#: of a video: ``time`` and ``duration`` in seconds, silent unless ``audio``), ``captions`` (WebVTT
+#: captions of the speech in audio or video at ``captions.vtt``, once ``content.captions`` is set),
+#: ``embed`` (an HTML page that shows
 #: the asset, for an iframe) or ``info`` (the asset's display info, see :class:`AssetInfo`). Lenses
 #: and transforms apply to ``preview``, and to ``rendered`` when it is an image; the CDN refuses them
 #: on rendered PDFs, video and audio with ``transform/invalid``, and the SDK refuses them on every
 #: other resource.
-CdnResource = Literal["original", "rendered", "preview", "placeholder", "hls", "clip", "embed", "info"]
+CdnResource = Literal["original", "rendered", "preview", "placeholder", "hls", "clip", "captions", "embed", "info"]
 #: How ``assets.search`` matches.
 SearchMode = Literal["keyword", "semantic", "hybrid"]
 #: Fields a search result matched on. New fields may be added.
@@ -702,6 +704,13 @@ class AssetHls(CalmLensObject):
     renditions: list[AssetHlsRendition]
 
 
+class AssetCaptions(CalmLensObject):
+    """Captions of the speech in audio or video, made from the transcript moderation makes, served
+    as WebVTT at the ``captions`` resource (``/captions.vtt``)."""
+    #: The spoken language as a BCP 47 code, such as ``en``, when it was detected; otherwise ``None``.
+    language: Optional[str]
+
+
 class AssetRendered(CalmLensObject):
     """The displayable file of the asset, served at the ``rendered`` resource."""
     kind: AssetRenderedKind
@@ -1087,6 +1096,10 @@ class AssetContent(CalmLensObject):
     #: for, once the content is removed, while the asset is held and while it is blocked with no
     #: stream prepared.
     hls: Optional[AssetHls]
+    #: Captions of the speech in audio or video, made from the transcript moderation makes, served
+    #: as WebVTT at the ``captions`` resource. ``None`` when there is no speech to caption, when the
+    #: content isn't kept, once it is removed and while the asset is held.
+    captions: Optional[AssetCaptions]
     #: A still image for the asset, served at the ``preview`` resource (and its blurred placeholder
     #: at ``placeholder``). ``None`` when the asset has none, once the content is removed and while
     #: the asset is held.
@@ -1197,6 +1210,7 @@ class AssetInfoContent(CalmLensObject):
     rendered: Optional[AssetRendered]
     preview: Optional[AssetPreview]
     hls: Optional[AssetHls]
+    captions: Optional[AssetCaptions]
 
 
 class AssetInfo(CalmLensObject):

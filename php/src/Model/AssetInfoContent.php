@@ -17,6 +17,7 @@ use CalmLens\CalmLensObject;
  * @property-read null|RenderedFile $rendered
  * @property-read null|Preview $preview
  * @property-read null|HlsStream $hls
+ * @property-read null|Captions $captions
  */
 final class AssetInfoContent extends CalmLensObject
 {
@@ -24,5 +25,6 @@ final class AssetInfoContent extends CalmLensObject
         'rendered' => RenderedFile::class,
         'preview' => Preview::class,
         'hls' => HlsStream::class,
+        'captions' => Captions::class,
     ];
 }

@@ -464,7 +464,7 @@ const mockPlaceholderPng = (thumbhash: string) =>
   );
 
 /** Removing or withholding content removes its rendered file and preview, as the API does. */
-const NO_RENDERING = { rendered: null, preview: null, hls: null } as const;
+const NO_RENDERING = { rendered: null, preview: null, hls: null, captions: null } as const;
 
 /** The size of the waveform the API makes as an audio asset's preview. */
 const WAVEFORM_SIZE = { width: 1200, height: 300 } as const;
@@ -499,12 +499,12 @@ const isBrowserSafeMediaFormat = (format: string | null) =>
  * first page as the preview; video and audio as a browser-safe file (MP4 or M4A unless browsers
  * play the upload), audio with a waveform preview and video with no poster; and every preview has
  * its ThumbHash. Text, spreadsheets and other files have neither. The mock decodes nothing, so
- * sizes are unknown, audio has no peaks, and audio and video never get an HLS stream.
+ * sizes are unknown, audio has no peaks, and audio and video never get an HLS stream or captions.
  */
 const mockRendering = (
   asset: Asset,
   processed: boolean,
-): Pick<Asset["content"], "rendered" | "preview" | "hls"> => {
+): Pick<Asset["content"], "rendered" | "preview" | "hls" | "captions"> => {
   const format = asset.content.format;
   const mimeType = normalizeUploadMimeType(format ?? "");
   const browserSafe = isBrowserSafeMediaFormat(format);
@@ -525,12 +525,14 @@ const mockRendering = (
         rendered: { kind: "image", format: format ?? "image/png", ...unsized },
         preview: preview(unsized),
         hls: null,
+        captions: null,
       };
     case "website":
       return {
         rendered: { kind: "image", format: "image/png", ...unsized },
         preview: preview(unsized),
         hls: null,
+        captions: null,
       };
     case "multimedia-document":
       if (SPREADSHEET_MIME_TYPES.includes(mimeType)) return NO_RENDERING;
@@ -538,6 +540,7 @@ const mockRendering = (
         rendered: { kind: "pdf", format: "application/pdf", ...unsized },
         preview: processed ? preview(unsized) : null,
         hls: null,
+        captions: null,
       };
     case "video":
       return {
@@ -548,6 +551,7 @@ const mockRendering = (
         },
         preview: null,
         hls: null,
+        captions: null,
       };
     case "audio":
       return {
@@ -559,6 +563,7 @@ const mockRendering = (
         },
         preview: processed ? preview(WAVEFORM_SIZE) : null,
         hls: null,
+        captions: null,
       };
     default:
       return NO_RENDERING;
@@ -5874,7 +5879,13 @@ export class MockCalmLensApi {
       return invalidTransform();
     }
     const hasSelector = Boolean(selector.lens || selector.options);
-    if ((resource === "original" || resource === "embed" || resource === "info") && hasSelector) {
+    if (
+      (resource === "original" ||
+        resource === "embed" ||
+        resource === "info" ||
+        resource === "captions.vtt") &&
+      hasSelector
+    ) {
       return invalidTransform();
     }
     if (root !== "assets" || projectId !== this.projectId || !assetSegment) return notFound();
@@ -6052,6 +6063,9 @@ export class MockCalmLensApi {
     }
     // The mock never prepares a stream, so it has no playlists or segments to serve.
     if (isHls && asset.content.hls?.status !== "ready") return noRenderedVersion();
+    // Nor does it transcribe speech, so it has no captions (`captions.vtt`).
+    if (resource === "captions.vtt" && !asset.content.captions)
+      return noRenderedVersion();
     const stillImage =
       resource === "preview" || (resource === "rendered" && rendered?.kind === "image");
     if (!stillImage && hasSelector) return invalidTransform();
@@ -6202,6 +6216,7 @@ export class MockCalmLensApi {
         rendered: content.rendered,
         preview: content.preview,
         hls: content.hls,
+        captions: content.captions,
       },
       availability,
     };

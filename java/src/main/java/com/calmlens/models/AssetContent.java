@@ -28,6 +28,7 @@ public final class AssetContent extends CalmLensObject {
   private ExtractedText extractedText;
   private AssetRendered rendered;
   private AssetHls hls;
+  private AssetCaptions captions;
   private AssetPreview preview;
 
   private AssetContent() {}
@@ -85,6 +86,9 @@ public final class AssetContent extends CalmLensObject {
 
   /** @return (preview) the adaptive stream of video or audio the CDN's {@code hls} resource serves and the {@code embed} page plays, once streaming has prepared it from the rendered file; null for other assets, until a stream is prepared, once the content is removed and while a safety hold is on; empty when the API sends none */
   public Optional<AssetHls> getHls() { return Optional.ofNullable(hls); }
+
+  /** @return captions of the speech in audio or video, made from the transcript moderation makes, which the CDN's {@code captions} resource serves as WebVTT at {@code captions.vtt}; null when there is no speech to caption, when the content isn't kept, once it is removed and while the asset is held; empty when the API sends none */
+  public Optional<AssetCaptions> getCaptions() { return Optional.ofNullable(captions); }
 
   /** @return the still image the CDN's {@code preview} resource serves; null when the asset has none, like {@code rendered}; empty when the API sends none */
   public Optional<AssetPreview> getPreview() { return Optional.ofNullable(preview); }

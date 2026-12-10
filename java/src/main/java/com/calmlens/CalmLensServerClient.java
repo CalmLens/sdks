@@ -95,10 +95,11 @@ public final class CalmLensServerClient implements AutoCloseable {
    * a PDF, or browser-safe video or audio), the {@code preview}, a still image that stands for the
    * asset, the blurred {@code placeholder}, the {@code hls} stream of audio or video (its adaptive
    * HLS master playlist; its media playlists and segments are relative paths beneath {@code hls/}),
-   * the {@code embed} page, which shows the asset in an iframe, and the {@code info} display JSON
+   * a short MP4 {@code clip} of a video, the WebVTT {@code captions} of audio or video (at
+   * {@code captions.vtt}), the {@code embed} page, which shows the asset in an iframe, and the {@code info} display JSON
    * ({@link CdnService#getAssetInfo(String)}).
    */
-  public static final List<String> CDN_RESOURCES = List.of("original", "rendered", "preview", "placeholder", "hls", "clip", "embed", "info");
+  public static final List<String> CDN_RESOURCES = List.of("original", "rendered", "preview", "placeholder", "hls", "clip", "captions", "embed", "info");
   /** Where each resource is served beneath an asset URL. */
   private static final Map<String, String> CDN_RESOURCE_PATHS = Map.of(
       "original", "original",
@@ -107,6 +108,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       "placeholder", "placeholder",
       "hls", "hls/index.m3u8",
       "clip", "clip",
+      "captions", "captions.vtt",
       "embed", "embed",
       "info", "info");
   /**

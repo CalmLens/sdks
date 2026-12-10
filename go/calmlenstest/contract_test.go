@@ -88,6 +88,7 @@ var surfaceConstants = map[string]string{
 	"ResourcePreview":                string(calmlens.ResourcePreview),
 	"ResourceHLS":                    string(calmlens.ResourceHLS),
 	"ResourceClip":                   string(calmlens.ResourceClip),
+	"ResourceCaptions":               string(calmlens.ResourceCaptions),
 	"ResourceEmbed":                  string(calmlens.ResourceEmbed),
 	"ResourceInfo":                   string(calmlens.ResourceInfo),
 	"calmlenstest.MockAPIKeyID":      MockAPIKeyID,

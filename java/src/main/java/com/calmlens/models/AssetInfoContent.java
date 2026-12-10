@@ -15,6 +15,7 @@ public final class AssetInfoContent extends CalmLensObject {
   private AssetRendered rendered;
   private AssetPreview preview;
   private AssetHls hls;
+  private AssetCaptions captions;
 
   private AssetInfoContent() {}
 
@@ -41,4 +42,7 @@ public final class AssetInfoContent extends CalmLensObject {
 
   /** @return the adaptive stream; null until one is prepared; empty when the API sends none */
   public Optional<AssetHls> getHls() { return Optional.ofNullable(hls); }
+
+  /** @return the captions of the speech, served as WebVTT at {@code captions.vtt}; null when there are none; empty when the API sends none */
+  public Optional<AssetCaptions> getCaptions() { return Optional.ofNullable(captions); }
 }

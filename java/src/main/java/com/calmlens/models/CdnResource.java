@@ -24,6 +24,8 @@ public enum CdnResource implements ApiEnum {
    * for 5 seconds, up to 30), silent unless it has {@code audio}.
    */
   CLIP("clip"),
+  /** WebVTT captions of the speech in audio or video, at {@code captions.vtt}. It takes no lens or transform. */
+  CAPTIONS("captions"),
   /** An HTML page that shows the asset, for an iframe. */
   EMBED("embed"),
   /** The asset's display info. */

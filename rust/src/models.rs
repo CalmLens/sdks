@@ -748,6 +748,9 @@ string_enum! {
         /// 5 seconds, up to 30), silent unless it has `audio`. Options beyond the project's
         /// unsigned transforms need [`CdnClient::sign_transform_url`](crate::CdnClient::sign_transform_url).
         Clip = "clip",
+        /// WebVTT captions of the speech in audio or video, served at `captions.vtt`, once
+        /// `content.captions` is set.
+        Captions = "captions",
         /// Preview. An HTML page that shows the asset, for an iframe: a player for audio and
         /// video, or the viewer for its type.
         Embed = "embed",
@@ -4070,6 +4073,11 @@ pub struct AssetContent {
     /// the asset is held.
     #[serde(default)]
     pub hls: Option<AssetHls>,
+    /// Captions of the speech in audio or video, made from the transcript moderation makes,
+    /// served as WebVTT at [`CdnResource::Captions`]. `None` when there is no speech to caption,
+    /// when the content isn't kept, once it is removed and while the asset is held.
+    #[serde(default)]
+    pub captions: Option<AssetCaptions>,
     /// A still image for the asset, served at the preview resource (and its blurred placeholder
     /// at the placeholder resource). `None` when the asset has none (text, spreadsheets and other
     /// files, or a document, video or audio whose still isn't made yet), once the content is
@@ -5511,6 +5519,9 @@ pub struct AssetInfoContent {
     /// Preview. The adaptive stream, served at [`CdnResource::Hls`].
     #[serde(default)]
     pub hls: Option<AssetHls>,
+    /// The captions of the speech, served as WebVTT at [`CdnResource::Captions`].
+    #[serde(default)]
+    pub captions: Option<AssetCaptions>,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<AssetInfoContent, _>")]
     pub extra: HashMap<String, Value>,
@@ -5586,6 +5597,25 @@ string_enum! {
         /// The content is not retained.
         ContentNotKept = "content-not-kept",
     }
+}
+
+/// Captions of the speech in audio or video, made from the transcript moderation makes, served
+/// as WebVTT at [`CdnResource::Captions`] (`captions.vtt`).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AssetCaptions {
+    /// The spoken language as a BCP 47 code, such as `en`, when it was detected; otherwise
+    /// `None`.
+    #[serde(default)]
+    pub language: Option<String>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<AssetCaptions, _>")]
+    pub extra: HashMap<String, Value>,
 }
 
 /// The adaptive (HLS) stream of audio or video asked for, with fragmented MP4 (CMAF) segments,

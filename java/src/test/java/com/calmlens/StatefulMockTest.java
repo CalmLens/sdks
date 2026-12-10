@@ -636,6 +636,7 @@ class StatefulMockTest {
     Asset audio = mock.completeProcessing(uploaded.getId());
     assertSame(AssetRenderedKind.AUDIO, audio.getContent().getRendered().orElseThrow().getKind());
     assertEquals(Optional.empty(), audio.getContent().getHls());
+    assertEquals(Optional.empty(), audio.getContent().getCaptions());
     Asset note = mock.client().assets().classify(AssetCreateParams.builder().setName("note.txt")
         .setContent(Content.bytes("hello".getBytes(java.nio.charset.StandardCharsets.UTF_8), "text/plain"))
         .setProcessingOptions(ProcessingOptionsParams.builder().setRetainContent(true).build()).setVisibility(Visibility.PUBLIC).build());
@@ -651,12 +652,19 @@ class StatefulMockTest {
       assertEquals(ErrorCodes.ASSET_NO_RENDERED_VERSION, JsonParser.parseString(new String(hls.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
           .getAsJsonObject().get("code").getAsString());
     }
+    // The mock transcribes nothing, so it serves no captions.
+    try (CdnResponse captions = mock.client().cdn().serve(CdnRequestParams.builder().setAssetId(audio.getId()).setResource(CdnResource.CAPTIONS).build())) {
+      assertEquals(404, captions.status());
+      assertEquals(ErrorCodes.ASSET_NO_RENDERED_VERSION, JsonParser.parseString(new String(captions.readAllBytes(1 << 16), java.nio.charset.StandardCharsets.UTF_8))
+          .getAsJsonObject().get("code").getAsString());
+    }
     MockApi api = new MockApi("project-1", "https://api.calmlens.com/v1", "https://cdn.calmlens.com/v1", deterministic());
-    String path = "/assets/project-1/missing/embed/width=10";
-    Transport.Response refused = api.answer(new MockCalmLensServerClient.Request("GET", "https://cdn.calmlens.com/v1" + path, path, java.util.Map.of(), java.util.Map.of(), new byte[0], null));
-    assertEquals(400, refused.status());
-    assertEquals("transform/invalid", JsonParser.parseString(new String(refused.body().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
-        .getAsJsonObject().get("code").getAsString());
+    for (String path : List.of("/assets/project-1/missing/embed/width=10", "/assets/project-1/missing/captions.vtt/width=10")) {
+      Transport.Response refused = api.answer(new MockCalmLensServerClient.Request("GET", "https://cdn.calmlens.com/v1" + path, path, java.util.Map.of(), java.util.Map.of(), new byte[0], null));
+      assertEquals(400, refused.status(), path);
+      assertEquals("transform/invalid", JsonParser.parseString(new String(refused.body().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
+          .getAsJsonObject().get("code").getAsString());
+    }
     mock.decide(note.getId(), Outcome.BLOCKED);
     try (CdnResponse blocked = mock.client().cdn().serve(CdnRequestParams.builder().setAssetId(note.getId()).setResource(CdnResource.EMBED).build())) {
       assertEquals(403, blocked.status());

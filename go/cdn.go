@@ -62,6 +62,7 @@ var cdnResourcePaths = map[CDNResource]string{
 	ResourcePlaceholder: "placeholder",
 	ResourceHLS:         "hls/index.m3u8",
 	ResourceClip:        "clip",
+	ResourceCaptions:    "captions.vtt",
 	ResourceEmbed:       "embed",
 	ResourceInfo:        "info",
 }
@@ -180,6 +181,7 @@ type AssetInfoContent struct {
 	Rendered        *AssetRendered `json:"rendered"`
 	Preview         *AssetPreview  `json:"preview"`
 	HLS             *AssetHls      `json:"hls"`
+	Captions        *AssetCaptions `json:"captions"`
 }
 
 // assetSegment is the asset segment of an asset URL: the path-encoded asset ID, or "ext:" and the

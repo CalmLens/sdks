@@ -19,7 +19,8 @@ module CalmLens
     # playlist; its media playlists and segments are the other files beneath `hls/`.
     RESOURCE_PATHS = {
       'original' => 'original', 'rendered' => 'rendered', 'preview' => 'preview',
-      'hls' => 'hls/index.m3u8', 'clip' => 'clip', 'embed' => 'embed', 'placeholder' => 'placeholder', 'info' => 'info'
+      'hls' => 'hls/index.m3u8', 'clip' => 'clip', 'captions' => 'captions.vtt', 'embed' => 'embed',
+      'placeholder' => 'placeholder', 'info' => 'info'
     }.freeze
     private_constant :RESOURCE_PATHS
 
@@ -106,7 +107,8 @@ module CalmLens
     # @option options [String] :resource `rendered` (the displayable file: an image in the best format the
     #   client accepts, a PDF, or browser-safe video or audio), `original` (the exact upload), `preview` (a
     #   still image for the asset), `hls` (the HLS master playlist of audio or video, at `hls/index.m3u8`,
-    #   once `content.hls.status` is `ready`), `embed` (an HTML page that shows the asset, a viewer for its type, for an
+    #   once `content.hls.status` is `ready`), `captions` (WebVTT captions of the speech in audio or video, at
+    #   `captions.vtt`, once `content.captions` is set), `embed` (an HTML page that shows the asset, a viewer for its type, for an
     #   iframe), `placeholder` (a small blurred PNG, without age confirmation: a public asset's whatever its
     #   decision, a private asset's with a signed URL or download permission, and `asset/not-available`
     #   until the preview is made, shortly after upload) or `info` (the asset's display info, as
@@ -339,7 +341,8 @@ module CalmLens
               duration_seconds: ['durationSeconds', nil], page_count: ['pageCount', nil],
               rendered: ['rendered', [:model, 'CalmLens::Asset::Content::Rendered']],
               preview: ['preview', [:model, 'CalmLens::Asset::Content::Preview']],
-              hls: ['hls', [:model, 'CalmLens::Asset::Content::Hls']])
+              hls: ['hls', [:model, 'CalmLens::Asset::Content::Hls']],
+              captions: ['captions', [:model, 'CalmLens::Asset::Content::Captions']])
     end
 
     declare(id: ['id', nil], project_id: ['projectId', nil], type: ['type', nil], external_url: ['externalUrl', nil],

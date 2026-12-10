@@ -334,7 +334,7 @@ final class MockServerClientTest extends TestCase
             self::assertSame(200, $client->cdn->serve(['assetId' => $photo['id'], 'resource' => $resource])->getStatusCode(), $resource);
         }
         $mock->assets[$photo['id']]['content']['safetyHold'] = ['placedAt' => 1, 'reason' => 'suspected-illegal-content', 'disposedAt' => null];
-        foreach (['original', 'rendered', 'preview', 'hls', 'embed', 'placeholder'] as $resource) {
+        foreach (['original', 'rendered', 'preview', 'hls', 'captions', 'embed', 'placeholder'] as $resource) {
             $response = $client->cdn->serve(['assetId' => $photo['id'], 'resource' => $resource]);
             self::assertSame([403, 'asset/not-available'], [$response->getStatusCode(), json_decode((string) $response->getBody(), true)['code']], $resource);
         }
@@ -359,12 +359,16 @@ final class MockServerClientTest extends TestCase
         // Video is moderated in the background; once allowed, the CDN may deliver it.
         $mock->completeProcessing($video['id']);
         self::assertNull($video['content']['hls']);
+        self::assertNull($video['content']['captions']);
         $http = (fn () => $this->http)->call((fn () => $this->session)->call($client));
         $base = 'https://cdn.calmlens.invalid/v1/assets/project-1';
         // The selector is refused before the asset is looked up; the stream has neither a master nor a media playlist.
         $cases = [["$base/missing/embed/@thumbnail", 400, ErrorCodes::TRANSFORM_INVALID],
             ["$base/{$video['id']}/hls/index.m3u8", 404, 'asset/no-rendered-version'],
-            ["$base/{$video['id']}/hls/video-720p.m3u8", 404, 'asset/no-rendered-version']];
+            ["$base/{$video['id']}/hls/video-720p.m3u8", 404, 'asset/no-rendered-version'],
+            // The mock transcribes nothing, so it has no captions, and they take no selector.
+            ["$base/{$video['id']}/captions.vtt", 404, 'asset/no-rendered-version'],
+            ["$base/missing/captions.vtt/@thumbnail", 400, ErrorCodes::TRANSFORM_INVALID]];
         foreach ($cases as [$url, $status, $code]) {
             $response = $http->sendRequest(new \GuzzleHttp\Psr7\Request('GET', $url));
             self::assertSame([$status, $code], [$response->getStatusCode(), json_decode((string) $response->getBody(), true)['code'] ?? null], $url);

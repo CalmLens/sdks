@@ -41,7 +41,7 @@ public final class CdnRequestParams extends ApiParams {
   /** @return the external ID the asset was uploaded with; set this or assetId, not both; empty when unset */
   public java.util.Optional<String> getExternalId() { return java.util.Optional.ofNullable(externalId); }
 
-  /** @return {@code rendered} or {@code preview} (both take a lens or transform), or {@code original}, {@code hls}, {@code embed}, {@code placeholder} or {@code info}; {@code rendered} when unset; empty when unset */
+  /** @return {@code rendered} or {@code preview} (both take a lens or transform), or {@code original}, {@code hls}, {@code captions}, {@code embed}, {@code placeholder} or {@code info}; {@code rendered} when unset; empty when unset */
   public java.util.Optional<CdnResource> getResource() { return java.util.Optional.ofNullable(resource); }
 
   /** @return a lens, for the {@code rendered} or {@code preview} resource; empty when unset */
@@ -88,7 +88,7 @@ public final class CdnRequestParams extends ApiParams {
     public Builder setExternalId(@Nullable String value) { this.externalId = value; return this; }
 
     /**
-     * @param value {@code rendered} or {@code preview} (both take a lens or transform), or {@code original}, {@code hls}, {@code embed}, {@code placeholder} or {@code info}; {@code rendered} when unset; null unsets it
+     * @param value {@code rendered} or {@code preview} (both take a lens or transform), or {@code original}, {@code hls}, {@code captions}, {@code embed}, {@code placeholder} or {@code info}; {@code rendered} when unset; null unsets it
      * @return this builder
      */
     public Builder setResource(@Nullable CdnResource value) { this.resource = value; return this; }

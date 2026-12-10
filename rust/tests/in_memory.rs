@@ -263,9 +263,10 @@ async fn serves_the_embed_page_of_any_asset_and_no_hls_stream_until_it_is_blocke
     assert_eq!(
         (
             &asset.content.rendered.as_ref().unwrap().kind,
-            &asset.content.hls
+            &asset.content.hls,
+            &asset.content.captions
         ),
-        (&AssetRenderedKind::Audio, &None)
+        (&AssetRenderedKind::Audio, &None, &None)
     );
     let cdn = mock.cdn();
     let serve = |resource: CdnResource| {
@@ -300,6 +301,11 @@ async fn serves_the_embed_page_of_any_asset_and_no_hls_stream_until_it_is_blocke
     let stream = serve(CdnResource::Hls).await.unwrap();
     assert_eq!(stream.status().as_u16(), 404);
     let body: serde_json::Value = serde_json::from_slice(&stream.bytes().await.unwrap()).unwrap();
+    assert_eq!(body["code"], "asset/no-rendered-version");
+    // The mock transcribes nothing, so it serves no captions.
+    let captions = serve(CdnResource::Captions).await.unwrap();
+    assert_eq!(captions.status().as_u16(), 404);
+    let body: serde_json::Value = serde_json::from_slice(&captions.bytes().await.unwrap()).unwrap();
     assert_eq!(body["code"], "asset/no-rendered-version");
     mock.decide(&asset.id, AssetModerationDecision::Blocked)
         .unwrap();

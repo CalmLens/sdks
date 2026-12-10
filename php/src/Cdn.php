@@ -54,10 +54,11 @@ final class Cdn extends Resource
      * files beneath `hls/`.
      */
     private const RESOURCE_PATHS = ['original' => 'original', 'rendered' => 'rendered', 'preview' => 'preview',
-        'placeholder' => 'placeholder', 'hls' => 'hls/index.m3u8', 'clip' => 'clip', 'embed' => 'embed', 'info' => 'info'];
+        'placeholder' => 'placeholder', 'hls' => 'hls/index.m3u8', 'clip' => 'clip', 'captions' => 'captions.vtt',
+        'embed' => 'embed', 'info' => 'info'];
 
     /** Every resource beneath an asset URL. */
-    public const RESOURCES = ['original', 'rendered', 'preview', 'placeholder', 'hls', 'clip', 'embed', 'info'];
+    public const RESOURCES = ['original', 'rendered', 'preview', 'placeholder', 'hls', 'clip', 'captions', 'embed', 'info'];
 
     /**
      * The asset URL of a path: an asset URL (`…/assets/{projectId}/{asset}`) as it is, and a
@@ -89,7 +90,8 @@ final class Cdn extends Resource
      * `placeholder` (a small blurred PNG: a public asset's whatever its decision, a private asset's
      * with a signed URL or download permission, and `asset/not-available` until the preview is
      * made, shortly after upload), `hls` (the HLS master playlist of audio or video, at
-     * `hls/index.m3u8`, once `content.hls.status` is `ready`), `embed` (an HTML page that shows the
+     * `hls/index.m3u8`, once `content.hls.status` is `ready`), `captions` (WebVTT captions of the
+     * speech in audio or video, at `captions.vtt`, once `content.captions` is set), `embed` (an HTML page that shows the
      * asset, for an iframe) or `info` (the display info `getAssetInfo` reads).
      * Only `rendered` and `preview` take a `lens` or `transform`, applied in one pass, with transform
      * options replacing the lens's same-named options; the CDN refuses them on rendered PDFs, video

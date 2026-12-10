@@ -1779,12 +1779,13 @@ final class MockApi {
   }
 
   /**
-   * Removing or withholding content removes its rendered file, HLS stream and preview, as the API
-   * does. The mock never prepares an HLS stream.
+   * Removing or withholding content removes its rendered file, HLS stream, captions and preview, as
+   * the API does. The mock never prepares an HLS stream or captions.
    */
   private static void withoutRendering(JsonObject content) {
     content.add("rendered", JsonNull.INSTANCE);
     content.add("hls", JsonNull.INSTANCE);
+    content.add("captions", JsonNull.INSTANCE);
     content.add("preview", JsonNull.INSTANCE);
   }
 
@@ -1816,11 +1817,13 @@ final class MockApi {
    * audio as a browser-safe file (MP4 or M4A unless browsers play the upload), audio with a
    * waveform preview and video with no poster; and every preview has its ThumbHash. Text,
    * spreadsheets and other files have neither. The mock decodes nothing, so sizes are unknown,
-   * audio has no peaks, and audio and video never get an HLS stream.
+   * audio has no peaks, and audio and video never get an HLS stream; it transcribes nothing, so
+   * they never get captions.
    */
   private static void applyRendering(JsonObject asset, boolean processed) {
     JsonObject content = asset.getAsJsonObject("content");
     content.add("hls", JsonNull.INSTANCE);
+    content.add("captions", JsonNull.INSTANCE);
     String type = str(asset, "type"), format = str(content, "format");
     String mime = format == null ? "" : format.toLowerCase(Locale.ROOT).split(";", 2)[0].strip();
     boolean browserSafe = BROWSER_SAFE_MEDIA_FORMATS.contains(mime);
@@ -4712,7 +4715,8 @@ final class MockApi {
    * the placeholder PNG for a screenshot, page or waveform.
    */
   private Transport.Response cdn(MockCalmLensServerClient.Request request, List<String> parts) {
-    String resource = parts.get(3);
+    // The captions are served at captions.vtt.
+    String resource = parts.get(3).equals("captions.vtt") ? "captions" : parts.get(3);
     List<String> raw = new ArrayList<>();
     for (String part : request.url().split("\\?", 2)[0].substring(cdnBase.length()).split("/")) if (!part.isEmpty()) raw.add(part);
     String segment = raw.get(2);
@@ -4720,7 +4724,7 @@ final class MockApi {
     Failure invalidTransform = new Failure(ErrorCodes.TRANSFORM_INVALID, 400, "Invalid transform selector");
     Failure noRenderedVersion = new Failure(ErrorCodes.ASSET_NO_RENDERED_VERSION, 404, "This asset has no such resource");
     // Like the CDN, the selector after the resource is read as sent (still percent-encoded); the
-    // original and the embed page take none. Beneath /hls/ are the stream's playlists and
+    // original, the captions and the embed page take none. Beneath /hls/ are the stream's playlists and
     // segments, not a selector.
     ClientAccess.TransformSelector selector;
     try {
@@ -4729,7 +4733,7 @@ final class MockApi {
       return error(invalidTransform);
     }
     boolean hasSelector = selector.lens() != null || selector.options() != null;
-    if ((resource.equals("original") || resource.equals("embed") || resource.equals("info")) && hasSelector) return error(invalidTransform);
+    if ((resource.equals("original") || resource.equals("captions") || resource.equals("embed") || resource.equals("info")) && hasSelector) return error(invalidTransform);
     Failure notFound = new Failure(ErrorCodes.ASSET_NOT_FOUND, 404, "Asset not found");
     if (!parts.get(1).equals(projectId)) return error(notFound);
     // Like the CDN, the asset is "ext:" and its URL-encoded external ID, a grant ("sig_…") or its ID.
@@ -4821,10 +4825,10 @@ final class MockApi {
           "Cache-Control", "private, no-store",
           "Cache-Tag", "asset-" + str(asset, "id"), "X-Content-Type-Options", "nosniff");
     }
-    // Then whether the asset has the resource (the mock prepares no HLS stream), and whether it is
-    // a still image that takes a lens or transform: the preview always is, the rendered file only
-    // when it is an image.
-    if (resource.equals("rendered") && rendered == null || resource.equals("preview") && preview == null || resource.equals("hls"))
+    // Then whether the asset has the resource (the mock prepares no HLS stream and makes no
+    // captions), and whether it is a still image that takes a lens or transform: the preview always
+    // is, the rendered file only when it is an image.
+    if (resource.equals("rendered") && rendered == null || resource.equals("preview") && preview == null || resource.equals("hls") || resource.equals("captions"))
       return error(noRenderedVersion);
     boolean renderedImage = rendered != null && "image".equals(str(rendered, "kind"));
     boolean stillImage = resource.equals("preview") || resource.equals("rendered") && renderedImage;
@@ -4918,7 +4922,7 @@ final class MockApi {
           case AVAILABLE -> "available";
         };
     JsonObject shown = new JsonObject();
-    for (String key : List.of("format", "width", "height", "durationSeconds", "pageCount", "rendered", "preview", "hls"))
+    for (String key : List.of("format", "width", "height", "durationSeconds", "pageCount", "rendered", "preview", "hls", "captions"))
       shown.add(key, Objects.requireNonNullElse(content.get(key), JsonNull.INSTANCE));
     JsonObject info = new JsonObject();
     info.add("id", asset.get("id"));

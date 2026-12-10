@@ -371,7 +371,7 @@ module CalmLens
   type viewer_claims = { ?region: String, ?age_confirmed: bool }
 
   # The resources beneath an asset URL ({CalmLens::CDN::RESOURCES}).
-  type cdn_resource = "original" | "rendered" | "preview" | "hls" | "embed" | "placeholder" | "info"
+  type cdn_resource = "original" | "rendered" | "preview" | "hls" | "clip" | "captions" | "embed" | "placeholder" | "info"
 
   # Upload content: exactly one of `plain_text`, `base64` (optionally a data URL) or `data` (a
   # binary String or an IO, which streams). `size_in_bytes` is required for an IO of unknown length.
