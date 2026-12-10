@@ -2073,6 +2073,8 @@ class _CommenterTokenUserRequired(TypedDict):
 
 class CommenterTokenUser(_CommenterTokenUserRequired, total=False):
     """Your server's signed-in user, as CalmLens Comments shows them."""
+    #: The user's picture's URL. CalmLens imports it once per URL, moderates it and serves it from
+    #: its CDN; a picture the commenter uploaded themselves takes precedence.
     avatar_url: str
     #: For reply emails.
     email: str

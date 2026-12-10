@@ -165,6 +165,7 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "commenters().list" => op(|o| async move { c.commenters().list(o).await }),
         "commenters().retrieve" => op(|o| async move { c.commenters().retrieve(o).await }),
         "commenters().export" => op(|o| async move { c.commenters().export(o).await }),
+        "commenters().delete_avatar" => op(|o| async move { c.commenters().delete_avatar(o).await }),
         "commenters().delete" => op(|o| async move { c.commenters().delete(o).await }),
         "hash_lists().list" => op(|o| async move { c.hash_lists().list(o).await }),
         "hash_lists().retrieve" => op(|o| async move { c.hash_lists().retrieve(o).await }),
