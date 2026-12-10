@@ -154,54 +154,6 @@ pub(crate) fn verify(token: &str, project_id: &str, api_key: &str) -> Option<Gra
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const API_KEY: &str = "clsk_test_0123456789abcdefghijklmnopqrstuv";
-    const PROJECT: &str = "proj_test1234567890abcd";
-
-    // Tokens from `signAssetGrant` in packages/shared/src/AssetUrlSigning.ts with these inputs.
-    #[test]
-    fn signs_as_the_shared_reference_does() {
-        let by_id = GrantClaims {
-            project_id: PROJECT.into(),
-            asset: GrantAsset::Id("asset_e5Gm2Rk8XqT3wLp9VbN4".into()),
-            original: false,
-            expires_at: 1_767_225_600_123,
-        };
-        assert_eq!(
-            sign(&by_id, API_KEY),
-            "sig_azEuZGtGMW9iaVBKSkhxLnQ4NXMwMS4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjRD9LDa-KsXMOUjzGydcus2"
-        );
-        let by_external_id = GrantClaims {
-            project_id: PROJECT.into(),
-            asset: GrantAsset::ExternalId("posts/9.v2 ünï".into()),
-            original: true,
-            expires_at: 1_767_225_600_000,
-        };
-        assert_eq!(
-            sign(&by_external_id, API_KEY),
-            "sig_azEuZGtGMW9iaVBKSkhxLnQ4NXMwMC5vLmV4dDpwb3N0cy85LnYyIMO8bsOvVyAmMtBvQMNQhVhBUIpgZA"
-        );
-    }
-
-    #[cfg(feature = "testing")]
-    #[test]
-    fn verifies_only_its_own_key_and_project() {
-        let claims = GrantClaims {
-            project_id: PROJECT.into(),
-            asset: GrantAsset::ExternalId("a.b".into()),
-            original: true,
-            expires_at: 1_767_225_601_000,
-        };
-        let token = sign(&claims, API_KEY);
-        assert_eq!(verify(&token, PROJECT, API_KEY), Some(claims));
-        assert_eq!(verify(&token, "proj_other", API_KEY), None);
-        assert_eq!(verify(&token, PROJECT, "clsk_test_other"), None);
-    }
-}
-
 /// The query parameter that carries a transform's signature.
 pub(crate) const TRANSFORM_SIGNATURE_PARAM: &str = "s";
 const TRANSFORM_MAC_CONTEXT: &str = "calmlens-transform:v1";
@@ -267,4 +219,52 @@ pub(crate) fn sign_transformed_url(
     );
     let separator = if query.is_empty() { "" } else { "&" };
     format!("{path}?{query}{separator}{TRANSFORM_SIGNATURE_PARAM}={signature}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const API_KEY: &str = "clsk_test_0123456789abcdefghijklmnopqrstuv";
+    const PROJECT: &str = "proj_test1234567890abcd";
+
+    // Tokens from `signAssetGrant` in packages/shared/src/AssetUrlSigning.ts with these inputs.
+    #[test]
+    fn signs_as_the_shared_reference_does() {
+        let by_id = GrantClaims {
+            project_id: PROJECT.into(),
+            asset: GrantAsset::Id("asset_e5Gm2Rk8XqT3wLp9VbN4".into()),
+            original: false,
+            expires_at: 1_767_225_600_123,
+        };
+        assert_eq!(
+            sign(&by_id, API_KEY),
+            "sig_azEuZGtGMW9iaVBKSkhxLnQ4NXMwMS4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjRD9LDa-KsXMOUjzGydcus2"
+        );
+        let by_external_id = GrantClaims {
+            project_id: PROJECT.into(),
+            asset: GrantAsset::ExternalId("posts/9.v2 ünï".into()),
+            original: true,
+            expires_at: 1_767_225_600_000,
+        };
+        assert_eq!(
+            sign(&by_external_id, API_KEY),
+            "sig_azEuZGtGMW9iaVBKSkhxLnQ4NXMwMC5vLmV4dDpwb3N0cy85LnYyIMO8bsOvVyAmMtBvQMNQhVhBUIpgZA"
+        );
+    }
+
+    #[cfg(feature = "testing")]
+    #[test]
+    fn verifies_only_its_own_key_and_project() {
+        let claims = GrantClaims {
+            project_id: PROJECT.into(),
+            asset: GrantAsset::ExternalId("a.b".into()),
+            original: true,
+            expires_at: 1_767_225_601_000,
+        };
+        let token = sign(&claims, API_KEY);
+        assert_eq!(verify(&token, PROJECT, API_KEY), Some(claims));
+        assert_eq!(verify(&token, "proj_other", API_KEY), None);
+        assert_eq!(verify(&token, PROJECT, "clsk_test_other"), None);
+    }
 }
