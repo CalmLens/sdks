@@ -10,13 +10,14 @@ export const CLI_COMMANDS = [
   "apply",
   "ping",
   "comments",
+  "media",
 ] as const;
 export type CliCommand = (typeof CLI_COMMANDS)[number];
 
 /** Commands that call the API with a project's key. */
-const PROJECT_COMMANDS = ["listen", "trigger", "plan", "apply", "comments"] as const;
+const PROJECT_COMMANDS = ["listen", "trigger", "plan", "apply", "comments", "media"] as const;
 /** Commands whose output `--json` turns into JSON. */
-const JSON_COMMANDS = ["listen", "trigger", "plan", "apply", "ping", "comments"] as const;
+const JSON_COMMANDS = ["listen", "trigger", "plan", "apply", "ping", "comments", "media"] as const;
 
 const COMMANDS: Record<CliCommand, { usage: string; description: string }> = {
   login: {
@@ -49,7 +50,7 @@ Without a kind, it triggers harassment.`,
   plan: {
     usage: "calmlens plan [--config <path>] [--prune] [--detailed-exitcode]",
     description: `Compare calmlens.config.json with the project: its policies (by name, with the
-project's policy), upload presets (by key), lenses (by identifier), metadata
+project's policy), uploaders (by key), lenses (by identifier), metadata
 fields (by ID) and settings. Prints what apply would change and changes nothing.`,
   },
   apply: {
@@ -72,6 +73,18 @@ each export window's file), a Disqus export (XML) or a WordPress export (WXR),
 parents before replies, in batches of up to 1,000. Comments the site already
 has are skipped. Progress is saved beside the first file, so running the same
 command again after an interruption carries on where it stopped.`,
+  },
+  media: {
+    usage:
+      "calmlens media import --from cloudinary [<file>...] [--folder <folderId>] [--concurrency <n>]",
+    description: `Copy a Cloudinary media library into the project. Give a URL list (one URL a
+line) or a CSV with a secure_url or url column, such as a media library export;
+with no file, the account is listed through Cloudinary's Admin API, using
+CLOUDINARY_URL (or CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and
+CLOUDINARY_API_SECRET) from the environment for this run only. Each asset keeps
+its folder, its public ID as externalId and its tags, and is moderated like any
+upload. Assets the project already has are skipped. Progress is saved after
+each batch, so running the same command again carries on where it stopped.`,
   },
 };
 
@@ -132,8 +145,23 @@ const OPTIONS: CliOption[] = [
   },
   {
     flag: "--from <source>",
-    description: "The export's format: openweb, disqus or wordpress",
-    commands: ["comments"],
+    description:
+      "Where to import from: openweb, disqus or wordpress for comments; cloudinary for media",
+    commands: ["comments", "media"],
+    per: {
+      comments: "The export's format: openweb, disqus or wordpress",
+      media: "Where the media comes from: cloudinary",
+    },
+  },
+  {
+    flag: "--folder <folderId>",
+    description: "The folder to import into (default: the project root)",
+    commands: ["media"],
+  },
+  {
+    flag: "--concurrency <n>",
+    description: "Uploads to send at once, 1 to 32 (default: 8)",
+    commands: ["media"],
   },
   {
     flag: "--classify",
@@ -158,7 +186,7 @@ const OPTIONS: CliOption[] = [
   {
     flag: "--prune",
     description:
-      "Also delete upload presets, lenses and metadata fields the file doesn't list (never policies)",
+      "Also delete uploaders, lenses and metadata fields the file doesn't list (never policies)",
     commands: ["plan", "apply"],
   },
   {

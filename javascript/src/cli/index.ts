@@ -36,6 +36,18 @@ import {
   PROFILE_PATTERN,
   readCredentials,
 } from "./login";
+import {
+  clientTarget,
+  cloudinarySource,
+  listSource,
+  MEDIA_IMPORT_SOURCES,
+  type MediaImportItem,
+  type MediaImportSource,
+  mediaImportStatePath,
+  parseMediaList,
+  readCloudinaryCredentials,
+  sendMediaImport,
+} from "./media";
 import { DEFAULT_PING_COUNT, formatPingAttempt, formatPingSummary, ping } from "./ping";
 
 const TRIGGER_KINDS = [...CLASSIFICATION_CATEGORIES, "clean"] as const;
@@ -88,6 +100,8 @@ const main = async () => {
       site: { type: "string" },
       from: { type: "string" },
       classify: { type: "boolean" },
+      folder: { type: "string" },
+      concurrency: { type: "string" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
     },
@@ -392,6 +406,76 @@ const main = async () => {
       );
       if (json)
         printJson({ ...result, read: conversion.lines.length, leftOut: conversion.skipped });
+      if (result.failed.length) process.exitCode = 1;
+    } catch (error) {
+      fail(
+        `Import stopped: ${describeError(error)}\nRun the same command again to carry on from ${statePath}.`,
+      );
+    }
+    return;
+  }
+
+  if (command === "media") {
+    if (argument !== "import")
+      fail(`Unknown media command "${argument ?? ""}". Use \`calmlens media import\`.`);
+    const from = values.from as MediaImportSource;
+    if (!MEDIA_IMPORT_SOURCES.includes(from))
+      fail(`media import needs --from ${MEDIA_IMPORT_SOURCES.join("|")}.`);
+    const concurrency = Number(values.concurrency ?? 8);
+    if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 32)
+      fail("--concurrency must be a whole number from 1 to 32.");
+    const batchSize = 100;
+    const files = positionals.slice(2);
+    let source: Parameters<typeof sendMediaImport>[0]["source"];
+    let statePath: string;
+    if (files.length) {
+      const items: MediaImportItem[] = [];
+      let leftOut = 0;
+      for (const file of files) {
+        let text = "";
+        try {
+          text = await readFile(file, "utf8");
+        } catch {
+          fail(`Couldn't read ${file}.`);
+        }
+        try {
+          const list = parseMediaList(text);
+          items.push(...list.items);
+          leftOut += list.skipped;
+        } catch (error) {
+          fail(`Couldn't read ${file}: ${describeError(error)}`);
+        }
+      }
+      say(
+        `Read ${items.length} assets${leftOut ? ` (left out ${leftOut} lines that aren't HTTP or HTTPS URLs)` : ""}.\n`,
+      );
+      source = listSource(from, items, batchSize);
+      statePath = mediaImportStatePath(files[0] as string);
+    } else {
+      const credentials = readCloudinaryCredentials(process.env);
+      if (!credentials)
+        return fail(
+          "media import needs a URL list or CSV file, or CLOUDINARY_URL (or CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET) to list the account through Cloudinary's Admin API.",
+        );
+      say(`Listing ${credentials.cloudName} through Cloudinary's Admin API.\n`);
+      source = cloudinarySource({ credentials, batchSize });
+      statePath = mediaImportStatePath(`cloudinary-${credentials.cloudName}`);
+    }
+    try {
+      const result = await sendMediaImport({
+        source,
+        target: clientTarget(client, { rootFolderId: values.folder?.trim() || null }),
+        statePath,
+        concurrency,
+        onBatch: ({ sent }) => say(`Sent ${sent}\n`),
+      });
+      if (result.resumed) say("Resumed from the saved progress.\n");
+      for (const failure of result.failed)
+        say(`Couldn't import ${failure.publicId}: ${failure.code}\n`);
+      say(
+        `Imported ${result.imported}, skipped ${result.skipped} already there, ${result.failed.length} failed.\n`,
+      );
+      if (json) printJson(result);
       if (result.failed.length) process.exitCode = 1;
     } catch (error) {
       fail(
