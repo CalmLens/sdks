@@ -1,0 +1,387 @@
+import { afterEach, describe, expect, it, mock } from "bun:test";
+import { fireEvent, waitFor, within } from "@testing-library/dom";
+import type { PickedAsset, PickerPage } from "../src/ui";
+import { MEDIA_BINDINGS, type Mounted } from "./media-bindings";
+
+const ASSET = "https://cdn.calmlens.com/v1/assets/proj_1/ast_1";
+const SITE = "site_7Hq2Lm4Np8Rs";
+
+// Messages named after their keys, so the tests check which message shows without pinning copy.
+const messages = {
+  pickerSearch: "msg:search",
+  pickerFiles: "msg:files",
+  pickerFolders: "msg:folders",
+  pickerAllFiles: "msg:all-files",
+  pickerSelect: "msg:select",
+  pickerCancel: "msg:cancel",
+  pickerLoadMore: "msg:load-more",
+  pickerEmpty: "msg:empty",
+  pickerFailed: "msg:failed",
+  "picker/token-invalid": "msg:token-invalid",
+  retry: "msg:retry",
+};
+
+let mounted: Mounted | undefined;
+afterEach(() => {
+  mounted?.unmount();
+  mounted = undefined;
+});
+
+const asset = (id: string, folder = "/"): PickedAsset => ({
+  id,
+  name: `${id}.jpg`,
+  mimeType: "image/jpeg",
+  kind: "image",
+  size: 1000,
+  folder,
+  createdAt: "2026-12-01T00:00:00.000Z",
+  url: `https://cdn.calmlens.com/v1/assets/proj_1/${id}`,
+  previewUrl: `https://cdn.calmlens.com/v1/assets/proj_1/${id}/preview`,
+});
+
+/** A picker API answering from `pages`, keyed by `folder`, `search` or `cursor`, recording requests. */
+const fakeApi = (
+  pages: Record<string, PickerPage>,
+  refuse?: (token: string) => string | undefined,
+) => {
+  const requests: { url: URL; authorization: string | null }[] = [];
+  const fetch = mock(async (url: string, init: RequestInit) => {
+    const parsed = new URL(url);
+    const authorization = new Headers(init.headers).get("authorization");
+    requests.push({ url: parsed, authorization });
+    const code = refuse?.(authorization?.replace("Bearer ", "") ?? "");
+    if (code) return Response.json({ code, message: code }, { status: 401 });
+    const key =
+      parsed.searchParams.get("cursor") ??
+      parsed.searchParams.get("search") ??
+      parsed.searchParams.get("folder") ??
+      "/";
+    return Response.json(pages[key] ?? { items: [], folders: [] });
+  });
+  return { fetch, requests };
+};
+
+const TOP: PickerPage = {
+  items: [asset("ast_a"), asset("ast_b"), asset("ast_c")],
+  folders: [{ path: "/products", name: "products" }],
+};
+
+describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
+  it("offers each width through the CDN in srcset, largest as src, lazily", () => {
+    mounted = binding.mount("image", { src: ASSET, alt: "A cat", widths: [640, 320] });
+    const image = within(mounted.container).getByRole("img", { name: "A cat" });
+    expect(image.getAttribute("srcset")).toBe(
+      `${ASSET}/rendered/width=320 320w, ${ASSET}/rendered/width=640 640w`,
+    );
+    expect(image.getAttribute("src")).toBe(`${ASSET}/rendered/width=640`);
+    expect(image.getAttribute("sizes")).toBe("auto, 100vw");
+    expect(image.getAttribute("loading")).toBe("lazy");
+  });
+
+  it("offers the image's own width without resizing it, never a larger width", () => {
+    mounted = binding.mount("image", { src: ASSET, alt: "", width: 800, height: 600 });
+    const image = mounted.container.querySelector("img")!;
+    // The full-size image carries no width, which the CDN would refuse unsigned.
+    expect(image.getAttribute("srcset")).toBe(
+      `${ASSET}/rendered/width=320 320w, ${ASSET}/rendered/width=640 640w, ${ASSET}/rendered 800w`,
+    );
+    expect(image.getAttribute("src")).toBe(`${ASSET}/rendered`);
+    expect(image.getAttribute("width")).toBe("800");
+    expect(image.getAttribute("height")).toBe("600");
+  });
+
+  it("loads an eager image at once, at the viewport's width", () => {
+    mounted = binding.mount("image", { src: ASSET, alt: "", eager: true, fetchPriority: "high" });
+    const image = mounted.container.querySelector("img")!;
+    expect(image.hasAttribute("loading")).toBe(false);
+    expect(image.getAttribute("sizes")).toBe("100vw");
+    expect(image.getAttribute("fetchpriority")).toBe("high");
+  });
+
+  it("applies the lens and the viewer's claims to every URL", () => {
+    mounted = binding.mount("image", {
+      src: ASSET,
+      alt: "",
+      lens: "avatar",
+      widths: [100],
+      viewerClaims: { region: "GB" },
+    });
+    const image = mounted.container.querySelector("img")!;
+    expect(image.getAttribute("src")).toBe(
+      `${ASSET}/rendered/@avatar,width=100?viewerClaims=%7B%22region%22%3A%22GB%22%7D`,
+    );
+  });
+
+  it("shows the CDN's placeholder until the image loads", async () => {
+    mounted = binding.mount("image", { src: ASSET, alt: "" });
+    const image = mounted.container.querySelector("img")!;
+    expect(image.style.getPropertyValue("--calmlens-placeholder")).toBe(
+      `url("${ASSET}/placeholder")`,
+    );
+    expect(image.hasAttribute("data-loaded")).toBe(false);
+    image.dispatchEvent(new Event("load"));
+    await waitFor(() => expect(image.hasAttribute("data-loaded")).toBe(true));
+  });
+
+  it("leaves the placeholder out with placeholder none", () => {
+    mounted = binding.mount("image", { src: ASSET, alt: "", placeholder: "none" });
+    const image = mounted.container.querySelector("img")!;
+    expect(image.style.getPropertyValue("--calmlens-placeholder")).toBe("");
+  });
+});
+
+describe.each(MEDIA_BINDINGS)("CalmLensVideo ($name)", (binding) => {
+  const canPlayType = HTMLMediaElement.prototype.canPlayType;
+  afterEach(() => {
+    HTMLMediaElement.prototype.canPlayType = canPlayType;
+  });
+
+  it("plays the rendered file with the preview still as poster where HLS can't play", async () => {
+    HTMLMediaElement.prototype.canPlayType = () => "";
+    mounted = binding.mount("video", { src: ASSET });
+    const video = mounted.container.querySelector("video")!;
+    await waitFor(() => expect(video.getAttribute("src")).toBe(`${ASSET}/rendered`));
+    expect(video.getAttribute("poster")).toBe(`${ASSET}/preview`);
+    expect(video.controls).toBe(true);
+  });
+
+  it("plays the adaptive stream natively where the browser plays HLS", async () => {
+    HTMLMediaElement.prototype.canPlayType = (type) =>
+      type === "application/vnd.apple.mpegurl" ? "maybe" : "";
+    mounted = binding.mount("video", { src: ASSET });
+    const video = mounted.container.querySelector("video")!;
+    await waitFor(() => expect(video.src).toBe(`${ASSET}/hls/index.m3u8`));
+  });
+
+  it("falls back to the rendered file when the stream fails", async () => {
+    HTMLMediaElement.prototype.canPlayType = (type) =>
+      type === "application/vnd.apple.mpegurl" ? "maybe" : "";
+    mounted = binding.mount("video", { src: ASSET });
+    const video = mounted.container.querySelector("video")!;
+    await waitFor(() => expect(video.src).toBe(`${ASSET}/hls/index.m3u8`));
+    video.dispatchEvent(new Event("error"));
+    await waitFor(() => expect(video.src).toBe(`${ASSET}/rendered`));
+  });
+
+  it("plays only the file without a stream, and no poster with poster false", async () => {
+    HTMLMediaElement.prototype.canPlayType = () => "maybe";
+    mounted = binding.mount("video", { src: ASSET, stream: false, poster: false });
+    const video = mounted.container.querySelector("video")!;
+    await waitFor(() => expect(video.src).toBe(`${ASSET}/rendered`));
+    expect(video.hasAttribute("poster")).toBe(false);
+  });
+
+  it("shows the video's captions through a track", async () => {
+    mounted = binding.mount("video", { src: ASSET, messages: { captions: "msg:captions" } });
+    const video = mounted.container.querySelector("video")!;
+    const track = await waitFor(() => video.querySelector("track")!);
+
+    expect(track.getAttribute("src")).toBe(`${ASSET}/captions.vtt`);
+    expect(track.getAttribute("kind")).toBe("captions");
+    expect(track.getAttribute("label")).toBe("msg:captions");
+    expect(track.hasAttribute("default")).toBe(true);
+    // The CDN is another origin, whose track the browser loads only through CORS.
+    expect(video.getAttribute("crossorigin")).toBe("anonymous");
+  });
+
+  it("sets the captions track aside while the stream plays natively, and back on the file", async () => {
+    // The playlist lists the same captions, which the browser shows itself when it plays HLS.
+    HTMLMediaElement.prototype.canPlayType = (type) =>
+      type === "application/vnd.apple.mpegurl" ? "maybe" : "";
+    mounted = binding.mount("video", { src: ASSET });
+    const video = mounted.container.querySelector("video")!;
+    await waitFor(() => expect(video.src).toBe(`${ASSET}/hls/index.m3u8`));
+    const track = video.querySelector(`track[src="${ASSET}/captions.vtt"]`)!;
+    expect(track.getAttribute("kind")).toBe("metadata");
+
+    video.dispatchEvent(new Event("error"));
+    await waitFor(() => expect(video.src).toBe(`${ASSET}/rendered`));
+    expect(track.getAttribute("kind")).toBe("captions");
+  });
+
+  it("leaves the captions out with captions false", async () => {
+    mounted = binding.mount("video", { src: ASSET, captions: false });
+    const video = mounted.container.querySelector("video")!;
+    await waitFor(() => expect(video.getAttribute("poster")).toBe(`${ASSET}/preview`));
+
+    expect(video.querySelector("track")).toBeNull();
+    expect(video.hasAttribute("crossorigin")).toBe(false);
+  });
+});
+
+describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
+  const grid = (container: HTMLElement) =>
+    within(container).getByRole("listbox", { name: messages.pickerFiles });
+
+  it("lists the site's assets and folders with the picker token", async () => {
+    const api = fakeApi({ "/": TOP });
+    mounted = binding.mount("picker", { site: SITE, token: "pick_1", messages, fetch: api.fetch });
+    const list = await waitFor(() => grid(mounted!.container));
+    await waitFor(() => expect(within(list).getAllByRole("option")).toHaveLength(3));
+    within(list).getByRole("option", { name: "ast_a.jpg" });
+    within(mounted.container).getByRole("button", { name: "products" });
+    const [request] = api.requests;
+    expect(request?.url.pathname).toBe(`/v1/sites/${SITE}/picker/assets`);
+    expect(request?.url.searchParams.get("folder")).toBe("/");
+    expect(request?.authorization).toBe("Bearer pick_1");
+  });
+
+  it("opens a folder and goes back through the path", async () => {
+    const api = fakeApi({
+      "/": TOP,
+      "/products": { items: [asset("ast_shoe", "/products")], folders: [] },
+    });
+    mounted = binding.mount("picker", { site: SITE, token: "pick_1", messages, fetch: api.fetch });
+    const { container } = mounted;
+    fireEvent.click(await within(container).findByRole("button", { name: "products" }));
+    await within(container).findByRole("option", { name: "ast_shoe.jpg" });
+    expect(api.requests.at(-1)?.url.searchParams.get("folder")).toBe("/products");
+    expect(
+      within(container).getByRole("button", { name: "products" }).getAttribute("aria-current"),
+    ).toBe("location");
+    fireEvent.click(within(container).getByRole("button", { name: messages.pickerAllFiles }));
+    await within(container).findByRole("option", { name: "ast_a.jpg" });
+  });
+
+  it("returns the chosen asset's ID and URL", async () => {
+    const onSelect = mock((_assets: PickedAsset[]) => {});
+    const api = fakeApi({ "/": TOP });
+    mounted = binding.mount("picker", {
+      site: SITE,
+      token: "pick_1",
+      messages,
+      fetch: api.fetch,
+      onSelect,
+    });
+    const { container } = mounted;
+    const select = within(container).getByRole("button", { name: messages.pickerSelect });
+    expect((select as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(await within(container).findByRole("option", { name: "ast_a.jpg" }));
+    // One asset at a time: choosing another replaces it.
+    fireEvent.click(within(container).getByRole("option", { name: "ast_b.jpg" }));
+    expect(
+      within(container).getByRole("option", { name: "ast_a.jpg" }).getAttribute("aria-selected"),
+    ).toBe("false");
+    fireEvent.click(within(container).getByRole("button", { name: messages.pickerSelect }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect.mock.calls[0]![0].map(({ id, url }) => ({ id, url }))).toEqual([
+      { id: "ast_b", url: "https://cdn.calmlens.com/v1/assets/proj_1/ast_b" },
+    ]);
+  });
+
+  it("chooses several with multiple, up to maxSelected, from the keyboard", async () => {
+    const onSelect = mock((_assets: PickedAsset[]) => {});
+    const api = fakeApi({ "/": TOP });
+    mounted = binding.mount("picker", {
+      site: SITE,
+      token: "pick_1",
+      messages,
+      multiple: true,
+      maxSelected: 2,
+      fetch: api.fetch,
+      onSelect,
+    });
+    const { container } = mounted;
+    const first = await within(container).findByRole("option", { name: "ast_a.jpg" });
+    expect(grid(container).getAttribute("aria-multiselectable")).toBe("true");
+    expect(first.tabIndex).toBe(0);
+    first.focus();
+    fireEvent.keyDown(first, { key: " " });
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    expect(document.activeElement?.textContent).toContain("ast_b.jpg");
+    fireEvent.keyDown(document.activeElement!, { key: " " });
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    // A third is refused at the limit.
+    fireEvent.keyDown(document.activeElement!, { key: " " });
+    expect(
+      within(container).getByRole("option", { name: "ast_c.jpg" }).getAttribute("aria-selected"),
+    ).toBe("false");
+    fireEvent.keyDown(document.activeElement!, { key: "Home" });
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+    expect(onSelect.mock.calls[0]![0].map(({ id }) => id)).toEqual(["ast_a", "ast_b"]);
+  });
+
+  it("searches every folder", async () => {
+    const api = fakeApi({
+      "/": TOP,
+      shoe: { items: [asset("ast_shoe", "/products")], folders: [] },
+    });
+    mounted = binding.mount("picker", { site: SITE, token: "pick_1", messages, fetch: api.fetch });
+    const { container } = mounted;
+    await within(container).findByRole("option", { name: "ast_a.jpg" });
+    const search = within(container).getByRole("searchbox", { name: messages.pickerSearch });
+    fireEvent.input(search, { target: { value: "shoe" } });
+    await within(container).findByRole("option", { name: "ast_shoe.jpg" });
+    const last = api.requests.at(-1)!.url.searchParams;
+    expect(last.get("search")).toBe("shoe");
+    expect(last.has("folder")).toBe(false);
+  });
+
+  it("loads the next page with the cursor", async () => {
+    const api = fakeApi({
+      "/": { ...TOP, nextCursor: "page2" },
+      page2: { items: [asset("ast_d")], folders: [] },
+    });
+    mounted = binding.mount("picker", { site: SITE, token: "pick_1", messages, fetch: api.fetch });
+    const { container } = mounted;
+    fireEvent.click(
+      await within(container).findByRole("button", { name: messages.pickerLoadMore }),
+    );
+    await within(container).findByRole("option", { name: "ast_d.jpg" });
+    expect(within(container).getAllByRole("option")).toHaveLength(4);
+  });
+
+  it("renews an expired token from getToken and lists again", async () => {
+    const getToken = mock(async () => "pick_fresh");
+    const api = fakeApi({ "/": TOP }, (token) =>
+      token === "pick_old" ? "picker/token-expired" : undefined,
+    );
+    mounted = binding.mount("picker", {
+      site: SITE,
+      token: "pick_old",
+      getToken,
+      messages,
+      fetch: api.fetch,
+    });
+    await within(mounted.container).findByRole("option", { name: "ast_a.jpg" });
+    expect(getToken).toHaveBeenCalledTimes(1);
+    expect(api.requests.map((request) => request.authorization)).toEqual([
+      "Bearer pick_old",
+      "Bearer pick_fresh",
+    ]);
+  });
+
+  it("shows the refusal's message with a retry", async () => {
+    let refuse = true;
+    const api = fakeApi({ "/": TOP }, () => (refuse ? "picker/token-invalid" : undefined));
+    mounted = binding.mount("picker", { site: SITE, token: "pick_1", messages, fetch: api.fetch });
+    const { container } = mounted;
+    await waitFor(() =>
+      expect(within(container).getByRole("status").textContent).toBe(
+        messages["picker/token-invalid"],
+      ),
+    );
+    refuse = false;
+    fireEvent.click(within(container).getByRole("button", { name: messages.retry }));
+    await within(container).findByRole("option", { name: "ast_a.jpg" });
+  });
+
+  it("shows the cancel button only with onCancel", async () => {
+    const onCancel = mock(() => {});
+    const api = fakeApi({ "/": TOP });
+    mounted = binding.mount("picker", {
+      site: SITE,
+      token: "pick_1",
+      messages,
+      fetch: api.fetch,
+      onCancel,
+    });
+    fireEvent.click(within(mounted.container).getByRole("button", { name: messages.pickerCancel }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    mounted.unmount();
+    mounted = binding.mount("picker", { site: SITE, token: "pick_1", messages, fetch: api.fetch });
+    expect(
+      within(mounted.container).queryByRole("button", { name: messages.pickerCancel }),
+    ).toBeNull();
+  });
+});

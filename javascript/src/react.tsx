@@ -17,6 +17,7 @@ import {
 } from "react";
 import {
   AssetSession,
+  assetAlt,
   getAssetAspectRatio,
   getAssetView,
   getAssetViewKey,
@@ -42,6 +43,7 @@ import {
   describeUploader,
   describeUploadItem,
   formatMessage,
+  isUploadItemBusy,
   resolveMessages,
 } from "./ui/Messages";
 import { ASSET_FILE_ICON_SIZE, type AssetProps } from "./ui/Props";
@@ -52,8 +54,10 @@ import {
 } from "./ui/ReactUpload";
 import { CALMLENS_STYLES, CALMLENS_STYLES_ID } from "./ui/Styles";
 import type { UploadFile } from "./ui/UploadController";
+import { syncUploaderTheme, uploaderColorScheme, uploaderThemeKey } from "./ui/UploaderTheme";
 
 export * from "./comments/React";
+export * from "./media/React";
 export * from "./ui";
 export type {
   CalmLensUpload,
@@ -127,6 +131,9 @@ export type CalmLensUploaderProps = UploaderProps &
 export function CalmLensUploader({
   disabled,
   capture,
+  camera,
+  theme,
+  font,
   messages: overrides,
   unstyled,
   controller: external,
@@ -134,16 +141,33 @@ export function CalmLensUploader({
   style,
   ...options
 }: CalmLensUploaderProps) {
-  const own = useOwnController(options, !external);
+  const root = useRef<HTMLDivElement>(null);
+  const own = useOwnController(
+    // The site's human check is drawn in the colour scheme the theme applied.
+    { colorScheme: uploaderColorScheme(() => root.current), ...options },
+    !external,
+  );
   const upload = useUploadSnapshot(external ?? own);
   const { accept, multiple } = upload.controller.options;
   const messages = useMemo(() => resolveMessages(overrides), [overrides]);
   const view = describeUploader(upload, upload.controller.options, messages);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const { controller } = upload;
+  const { uploaderId, baseUrl } = controller.options;
+  // The theme applies again only when its values, or the uploader whose own it reads, change.
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    return syncUploaderTheme(element, { theme, font }, () => controller.loadTheme());
+  }, [uploaderThemeKey({ theme, font }), uploaderId, baseUrl, controller]);
 
   const openPicker = () => {
     if (!disabled) input.current?.click();
+  };
+  const openCamera = () => {
+    if (!disabled) cameraInput.current?.click();
   };
   const onDragOver = (event: DragEvent) => {
     event.preventDefault();
@@ -151,7 +175,7 @@ export function CalmLensUploader({
   };
 
   return (
-    <div className={joinClassNames("calmlens-uploader", className)} style={style}>
+    <div ref={root} className={joinClassNames("calmlens-uploader", className)} style={style}>
       <CalmLensStyles unstyled={unstyled} />
       {view.showDropzone && (
         // Keyboard users open the picker with the button; the zone adds drop and click targets.
@@ -186,19 +210,51 @@ export function CalmLensUploader({
             </p>
             {view.hint && <p className="calmlens-dropzone__hint">{view.hint}</p>}
           </div>
-          <button
-            type="button"
-            className="calmlens-button"
-            data-variant="outline"
-            disabled={disabled}
-            onClick={(event) => {
-              event.stopPropagation();
-              openPicker();
-            }}
-          >
-            {view.chooseLabel}
-          </button>
+          <div className="calmlens-dropzone__actions">
+            <button
+              type="button"
+              className="calmlens-button"
+              data-variant="outline"
+              disabled={disabled}
+              onClick={(event) => {
+                event.stopPropagation();
+                openPicker();
+              }}
+            >
+              {view.chooseLabel}
+            </button>
+            {camera && (
+              <button
+                type="button"
+                className="calmlens-button calmlens-camera-button"
+                data-variant="outline"
+                disabled={disabled}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openCamera();
+                }}
+              >
+                <Icon name="camera" />
+                {messages.useCamera}
+              </button>
+            )}
+          </div>
         </div>
+      )}
+      {camera && (
+        <input
+          ref={cameraInput}
+          type="file"
+          hidden
+          accept={accept}
+          capture="environment"
+          disabled={disabled}
+          data-camera=""
+          onChange={(event) => {
+            if (event.target.files) upload.addFiles(event.target.files);
+            event.target.value = "";
+          }}
+        />
       )}
       <input
         ref={input}
@@ -280,7 +336,9 @@ export function CalmLensUploader({
                     className="calmlens-icon-button"
                     aria-label={itemView.removeLabel}
                     title={itemView.removeLabel}
-                    onClick={() => upload.remove(item.key)}
+                    onClick={() =>
+                      isUploadItemBusy(item) ? upload.cancel(item.key) : upload.remove(item.key)
+                    }
                   >
                     <Icon name="remove" />
                   </button>
@@ -368,7 +426,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
     document: documentOptions,
     spreadsheet,
     onExpired,
-    alt = "",
+    alt: altProp,
     fit,
     aspectRatio,
     lazy = true,
@@ -398,7 +456,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
     document: documentOptions,
     spreadsheet,
     onExpired,
-    alt,
+    alt: altProp,
   };
   const messages = useMemo(() => resolveMessages(overrides), [overrides]);
   const [, setVersion] = useState(0);
@@ -416,6 +474,8 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
   const [viewers] = useState(() => new AssetViewerMount());
   const [mounted, setMounted] = useState(false);
   const state = session.update(options);
+  // The caller's alt, or the asset's own once its info arrives.
+  const alt = assetAlt(altProp, state.info);
   const view = getAssetView(options, state);
   const loadKey = getAssetViewKey(view);
   const [load, setLoad] = useState<{ key: string; state: LoadState; instant: boolean }>({
@@ -603,9 +663,21 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
           loop={video?.loop}
           playsInline
           preload="metadata"
+          // The captions come from the CDN, another origin, which a track loads only through CORS.
+          crossOrigin={view.captions ? "anonymous" : undefined}
           aria-label={alt || undefined}
           {...playerEvents}
-        />
+        >
+          {view.captions && (
+            <track
+              kind="captions"
+              src={view.captions.src}
+              srcLang={view.captions.language}
+              label={messages.captions}
+              default
+            />
+          )}
+        </video>
       )}
       {view.kind === "audio" && (
         <>

@@ -32,6 +32,7 @@ import {
   type AssetSpreadsheetOptions,
   type AssetVideoOptions,
   type AssetView,
+  assetAlt,
   getAssetAspectRatio,
   getAssetView,
   getAssetViewKey,
@@ -59,9 +60,11 @@ import {
   describeUploader,
   describeUploadItem,
   formatMessage,
+  isUploadItemBusy,
   resolveMessages,
 } from "./ui/Messages";
 import { ASSET_FILE_ICON_SIZE } from "./ui/Props";
+import type { SiteTheme, SiteThemeFont } from "./ui/SiteTheme";
 import {
   type CalmLensProvidedOptions,
   createUploadController,
@@ -69,9 +72,11 @@ import {
   type UploadFile,
   withProvidedOptions,
 } from "./ui/UploadController";
+import { syncUploaderTheme, uploaderColorScheme, uploaderThemeKey } from "./ui/UploaderTheme";
 import type { ViewerAsset } from "./ui/viewers";
 
 export * from "./comments/Vue";
+export * from "./media/Vue";
 export * from "./ui";
 export type {
   CalmLensUpload,
@@ -190,6 +195,9 @@ export const CalmLensUploader = defineComponent({
     cdnBaseUrl: optional(String),
     disabled: { type: Boolean, default: false },
     capture: optional(String as PropType<"user" | "environment">),
+    camera: { type: Boolean, default: false },
+    theme: optional(Object as PropType<SiteTheme | null>),
+    font: optional(Object as PropType<SiteThemeFont>),
     messages: messagesProp,
     controller: optional(Object as PropType<UploadController<File>>),
   },
@@ -200,6 +208,7 @@ export const CalmLensUploader = defineComponent({
     removed: (_item: UploadItem) => true,
   },
   setup(props, { emit }) {
+    const root = ref<HTMLElement>();
     const own = useCalmLensUpload<File>(() => ({
       uploaderId: props.uploaderId,
       upload: props.upload,
@@ -216,6 +225,8 @@ export const CalmLensUploader = defineComponent({
       decisionTimeoutMs: props.decisionTimeoutMs,
       baseUrl: props.baseUrl,
       cdnBaseUrl: props.cdnBaseUrl,
+      // The site's human check is drawn in the colour scheme the theme applied.
+      colorScheme: uploaderColorScheme(() => root.value),
       onUploaded: (value) => emit("uploaded", value),
       onRejected: (item) => emit("rejected", item),
       onFailed: (item) => emit("failed", item),
@@ -226,8 +237,32 @@ export const CalmLensUploader = defineComponent({
     const messages = computed(() => resolveMessages(props.messages));
     const dragging = ref(false);
     const input = ref<HTMLInputElement>();
+    const cameraInput = ref<HTMLInputElement>();
+    // The theme applies again only when its values, or the uploader whose own it reads, change.
+    watch(
+      [
+        root,
+        controller,
+        () => uploaderThemeKey(props),
+        () => controller.value.options.uploaderId,
+        () => controller.value.options.baseUrl,
+      ],
+      ([element, current], _previous, onCleanup) => {
+        if (!element) return;
+        onCleanup(syncUploaderTheme(element, props, () => current.loadTheme()));
+      },
+      { immediate: true, flush: "post" },
+    );
     const openPicker = () => {
       if (!props.disabled) input.value?.click();
+    };
+    const openCamera = () => {
+      if (!props.disabled) cameraInput.value?.click();
+    };
+    const addFrom = (event: Event) => {
+      const target = event.target as HTMLInputElement;
+      if (target.files) controller.value.addFiles(target.files);
+      target.value = "";
     };
     const onDragOver = (event: DragEvent) => {
       event.preventDefault();
@@ -240,7 +275,7 @@ export const CalmLensUploader = defineComponent({
       const { accept, multiple } = queue.options;
       const items = snapshot.value.items;
       const view = describeUploader(snapshot.value, queue.options, text);
-      return h("div", { class: "calmlens-uploader" }, [
+      return h("div", { ref: root, class: "calmlens-uploader" }, [
         view.showDropzone &&
           h(
             "div",
@@ -275,22 +310,50 @@ export const CalmLensUploader = defineComponent({
                 ),
                 view.hint && h("p", { class: "calmlens-dropzone__hint" }, view.hint),
               ]),
-              h(
-                "button",
-                {
-                  type: "button",
-                  class: "calmlens-button",
-                  "data-variant": "outline",
-                  disabled: props.disabled,
-                  onClick: (event: MouseEvent) => {
-                    event.stopPropagation();
-                    openPicker();
+              h("div", { class: "calmlens-dropzone__actions" }, [
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    class: "calmlens-button",
+                    "data-variant": "outline",
+                    disabled: props.disabled,
+                    onClick: (event: MouseEvent) => {
+                      event.stopPropagation();
+                      openPicker();
+                    },
                   },
-                },
-                view.chooseLabel,
-              ),
+                  view.chooseLabel,
+                ),
+                props.camera &&
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      class: "calmlens-button calmlens-camera-button",
+                      "data-variant": "outline",
+                      disabled: props.disabled,
+                      onClick: (event: MouseEvent) => {
+                        event.stopPropagation();
+                        openCamera();
+                      },
+                    },
+                    [icon("camera"), text.useCamera],
+                  ),
+              ]),
             ],
           ),
+        props.camera &&
+          h("input", {
+            ref: cameraInput,
+            type: "file",
+            hidden: true,
+            accept,
+            capture: "environment",
+            disabled: props.disabled,
+            "data-camera": "",
+            onChange: addFrom,
+          }),
         h("input", {
           ref: input,
           type: "file",
@@ -378,7 +441,8 @@ export const CalmLensUploader = defineComponent({
                         class: "calmlens-icon-button",
                         "aria-label": itemView.removeLabel,
                         title: itemView.removeLabel,
-                        onClick: () => queue.remove(item.key),
+                        onClick: () =>
+                          isUploadItemBusy(item) ? queue.cancel(item.key) : queue.remove(item.key),
                       },
                       [icon("remove")],
                     ),
@@ -445,7 +509,8 @@ export const CalmLensAsset = defineComponent({
     viewerClaims: optional(Object as PropType<ViewerClaims>),
     /** The asset's display info, prefetched with `getAssetInfo`. */
     info: optional(Object as PropType<ViewerAsset>),
-    alt: { type: String, default: "" },
+    /** Defaults to the asset's own alt text; `""` marks a decorative image. */
+    alt: optional(String),
     fit: optional(String as PropType<"cover" | "contain">),
     aspectRatio: optional(Number),
     lazy: { type: Boolean, default: true },
@@ -490,6 +555,8 @@ export const CalmLensAsset = defineComponent({
       void version.value;
       return session.update(options.value);
     });
+    // The caller's alt, or the asset's own once its info arrives.
+    const alt = computed(() => assetAlt(props.alt, state.value.info));
     const view = computed(() => getAssetView(options.value, state.value));
     const loadKey = computed(() => getAssetViewKey(view.value));
     const load = ref<LoadState>("loading");
@@ -623,7 +690,7 @@ export const CalmLensAsset = defineComponent({
           sizes: shown.srcSet
             ? (props.image?.sizes ?? (props.lazy ? "auto, 100vw" : "100vw"))
             : undefined,
-          alt: props.alt,
+          alt: alt.value,
           width: shown.width,
           height: shown.height,
           loading: props.lazy ? "lazy" : undefined,
@@ -684,27 +751,43 @@ export const CalmLensAsset = defineComponent({
               {
                 class: "calmlens-asset__scroll",
                 role: "region",
-                "aria-label": props.alt || undefined,
+                "aria-label": alt.value || undefined,
                 tabindex: 0,
               },
               [imageElement(current)],
             ),
           current.kind === "video" &&
-            h("video", {
-              ref: media,
-              class: "calmlens-asset__content",
-              // A stream sets the element's source itself.
-              ...(current.stream ? {} : { src: current.src }),
-              poster: current.poster,
-              controls: video.controls ?? true,
-              autoplay: video.autoPlay,
-              muted: video.muted,
-              loop: video.loop,
-              playsinline: true,
-              preload: "metadata",
-              "aria-label": props.alt || undefined,
-              ...playerEvents,
-            }),
+            h(
+              "video",
+              {
+                ref: media,
+                class: "calmlens-asset__content",
+                // A stream sets the element's source itself.
+                ...(current.stream ? {} : { src: current.src }),
+                poster: current.poster,
+                controls: video.controls ?? true,
+                autoplay: video.autoPlay,
+                muted: video.muted,
+                loop: video.loop,
+                playsinline: true,
+                preload: "metadata",
+                // The captions come from the CDN, another origin: a track loads only through CORS.
+                crossorigin: current.captions ? "anonymous" : undefined,
+                "aria-label": alt.value || undefined,
+                ...playerEvents,
+              },
+              current.captions
+                ? [
+                    h("track", {
+                      kind: "captions",
+                      src: current.captions.src,
+                      srclang: current.captions.language,
+                      label: messages.value.captions,
+                      default: true,
+                    }),
+                  ]
+                : undefined,
+            ),
           current.kind === "audio" && waveform(current.waveformUrl, current.peaks, played.value),
           current.kind === "audio" &&
             h("audio", {
@@ -716,7 +799,7 @@ export const CalmLensAsset = defineComponent({
               muted: video.muted,
               loop: video.loop,
               preload: "metadata",
-              "aria-label": props.alt || undefined,
+              "aria-label": alt.value || undefined,
               ...playerEvents,
             }),
           current.kind === "document" &&
@@ -725,7 +808,7 @@ export const CalmLensAsset = defineComponent({
             h("img", {
               class: "calmlens-asset__content",
               src: current.still,
-              alt: props.alt,
+              alt: alt.value,
               decoding: "async",
             }),
           current.kind === "document" &&
@@ -746,8 +829,8 @@ export const CalmLensAsset = defineComponent({
             h("span", {
               class: "calmlens-asset__file",
               role: "img",
-              "aria-label": props.alt || undefined,
-              "aria-hidden": props.alt ? undefined : "true",
+              "aria-label": alt.value || undefined,
+              "aria-hidden": alt.value ? undefined : "true",
               innerHTML: renderFileIconSvg(
                 { family: current.icon, extension: "" },
                 ASSET_FILE_ICON_SIZE,

@@ -1,4 +1,5 @@
 import { COMMENTS_STYLES } from "./comments/Styles";
+import { MEDIA_STYLES } from "./MediaStyles";
 import { CALMLENS_THEME } from "./Theme";
 import { VIEWER_STYLES } from "./viewers/ViewerStyles";
 
@@ -10,19 +11,20 @@ import { VIEWER_STYLES } from "./viewers/ViewerStyles";
  * `calmlens-*` classes yourself.
  */
 export const CALMLENS_STYLES = `
-/* Zero specificity, so a page's own --calmlens-* values win even on the same element. */
-:where(.calmlens-uploader, .calmlens-asset) {
-  --calmlens-accent: ${CALMLENS_THEME.accent};
-  --calmlens-accent-text: ${CALMLENS_THEME.accentText};
-  --calmlens-radius: ${CALMLENS_THEME.radius}px;
-  --calmlens-border: color-mix(in srgb, currentColor 18%, transparent);
-  --calmlens-surface: color-mix(in srgb, currentColor 4%, transparent);
-  --calmlens-background: ${CALMLENS_THEME.background};
-  --calmlens-muted: color-mix(in srgb, currentColor 72%, transparent);
+/* Zero specificity, so a page's own --calmlens-* values win even on the same element. A site's
+   theme sets the --calmlens-site-* values, worked out for contrast, which come first. */
+:where(.calmlens-uploader, .calmlens-asset, .calmlens-picker, .calmlens-image, .calmlens-video) {
+  --calmlens-accent: var(--calmlens-site-primary, ${CALMLENS_THEME.accent});
+  --calmlens-accent-text: var(--calmlens-site-primary-text, ${CALMLENS_THEME.accentText});
+  --calmlens-radius: var(--calmlens-site-radius, ${CALMLENS_THEME.radius}px);
+  --calmlens-border: var(--calmlens-site-border, color-mix(in srgb, currentColor 18%, transparent));
+  --calmlens-surface: var(--calmlens-site-surface, color-mix(in srgb, currentColor 4%, transparent));
+  --calmlens-background: var(--calmlens-site-background, ${CALMLENS_THEME.background});
+  --calmlens-muted: var(--calmlens-site-muted, color-mix(in srgb, currentColor 72%, transparent));
   --calmlens-success: ${CALMLENS_THEME.success};
   --calmlens-warning: ${CALMLENS_THEME.warning};
-  --calmlens-danger: ${CALMLENS_THEME.danger};
-  --calmlens-focus-ring: var(--calmlens-accent);
+  --calmlens-danger: var(--calmlens-site-danger, ${CALMLENS_THEME.danger});
+  --calmlens-focus-ring: var(--calmlens-site-focus, var(--calmlens-accent));
   --calmlens-focus-width: 2px;
   --calmlens-focus-offset: 2px;
   box-sizing: border-box;
@@ -30,6 +32,11 @@ export const CALMLENS_STYLES = `
 }
 .calmlens-uploader *, .calmlens-asset * { box-sizing: border-box; }
 .calmlens-uploader { display: grid; gap: 12px; }
+/* With a site's theme, the uploader draws its own background and text, as the comments widget does. */
+.calmlens-uploader[data-color-scheme], .calmlens-picker[data-color-scheme] {
+  padding: 12px; border-radius: var(--calmlens-radius); color: var(--calmlens-site-text);
+  background: var(--calmlens-site-background); font-family: var(--calmlens-site-font, inherit);
+}
 .calmlens-uploader > [hidden],
 .calmlens-uploader .calmlens-upload [hidden] { display: none; }
 .calmlens-dropzone {
@@ -58,6 +65,10 @@ export const CALMLENS_STYLES = `
 .calmlens-dropzone[data-disabled] .calmlens-dropzone__icon { color: inherit; background: var(--calmlens-surface); }
 .calmlens-dropzone[data-dragging] .calmlens-dropzone__icon { transform: scale(1.1); }
 .calmlens-dropzone__text { display: grid; gap: 4px; }
+.calmlens-dropzone__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.calmlens-dropzone__actions .calmlens-button { display: inline-flex; align-items: center; gap: 6px; }
+/* The camera button shows only where the main pointer is touch: phones and tablets. */
+@media not (pointer: coarse) { .calmlens-camera-button { display: none !important; } }
 .calmlens-dropzone__title { font-weight: 500; margin: 0; }
 .calmlens-dropzone__hint { font-size: 0.875em; margin: 0; color: var(--calmlens-muted); }
 .calmlens-button, .calmlens-icon-button { margin: 0; width: auto; text-transform: none; letter-spacing: normal; }
@@ -213,7 +224,7 @@ export const CALMLENS_STYLES = `
 .calmlens-asset[data-state="error"] .calmlens-asset__notice, .calmlens-asset[data-kind="unavailable"] .calmlens-asset__notice {
   color: inherit; background: var(--calmlens-surface);
 }
-${VIEWER_STYLES}${COMMENTS_STYLES}`;
+${MEDIA_STYLES}${VIEWER_STYLES}${COMMENTS_STYLES}`;
 
 /** Identifies the stylesheet, so React adds it once however many components render. */
 export const CALMLENS_STYLES_ID = "calmlens-styles";

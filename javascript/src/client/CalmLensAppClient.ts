@@ -1,4 +1,5 @@
 import { HUMAN_CHECK_REQUIRED_ERROR_CODE, HUMAN_PASS_HEADER } from "../contract/HumanCheck";
+import type { SiteTheme, SiteThemeFont } from "../contract/SiteTheme";
 import { buildAssetUrl } from "./CalmLensCdn";
 import {
   CalmLensConnection,
@@ -76,6 +77,21 @@ export default class CalmLensAppClient {
 
   toJSON(): { uploaderId: string; baseUrl: string } {
     return { uploaderId: this.#uploaderId, baseUrl: this.#connection.options.baseUrl };
+  }
+
+  /**
+   * The theme of the uploader's site, for browser components to look like the site: its colours,
+   * corner radius and colour scheme, with its font when it has one. Anyone may read it, from the
+   * uploader's allowed origins.
+   */
+  async getTheme(
+    requestOptions?: RequestOptions,
+  ): Promise<{ theme: SiteTheme; font: SiteThemeFont }> {
+    const connection = this.#connection.forCall("uploaders.theme", requestOptions);
+    return connection.json<{ theme: SiteTheme; font: SiteThemeFont }>(
+      "GET",
+      `/uploaders/${encodeURIComponent(this.#uploaderId)}/theme`,
+    );
   }
 
   private get uploadsPath(): string {

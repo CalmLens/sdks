@@ -27,12 +27,45 @@ type Playback = {
 /** A video or audio element's source, from its view, when it has a stream to play. */
 const streamSource = (view: AssetView) =>
   (view.kind === "video" || view.kind === "audio") && view.stream
-    ? { src: view.src, stream: view.stream }
+    ? {
+        src: view.src,
+        stream: view.stream,
+        captions: view.kind === "video" ? view.captions?.src : undefined,
+      }
     : undefined;
+
+/** Marks a captions track set aside while the stream plays natively, so it can be restored. */
+const SET_ASIDE = "data-calmlens-stream-captions";
+
+/**
+ * Sets the component's captions `<track>` aside while the browser plays the stream itself, whose
+ * playlist lists the same captions: the players would otherwise offer them twice. The track stays
+ * in place, since the component's framework owns it, but as a disabled `metadata` track, which
+ * players leave out of their captions menus and don't load.
+ */
+const setCaptionsAside = (media: HTMLMediaElement, captions: string) => {
+  for (const track of media.querySelectorAll("track")) {
+    if (track.getAttribute("src") !== captions || track.getAttribute("kind") !== "captions")
+      continue;
+    track.setAttribute(SET_ASIDE, "");
+    track.setAttribute("kind", "metadata");
+    if (track.track) track.track.mode = "disabled";
+  }
+};
+
+/** Brings back a captions track set aside, once the file or hls.js plays instead. */
+const restoreCaptions = (media: HTMLMediaElement) => {
+  for (const track of media.querySelectorAll(`track[${SET_ASIDE}]`)) {
+    track.removeAttribute(SET_ASIDE);
+    track.setAttribute("kind", "captions");
+    const element = track as HTMLTrackElement;
+    if (element.track && element.default) element.track.mode = "showing";
+  }
+};
 
 const play = (
   media: HTMLMediaElement,
-  { src, stream }: { src: string; stream: string },
+  { src, stream, captions }: { src: string; stream: string; captions?: string },
   onExpired: () => boolean,
 ): Playback => {
   let hls: Hls | undefined;
@@ -45,12 +78,14 @@ const play = (
       failedStreams.set(media, stream);
       hls?.destroy();
       hls = undefined;
+      restoreCaptions(media);
       if (!stopped) media.src = src;
     },
     stop: () => {
       stopped = true;
       hls?.destroy();
       hls = undefined;
+      restoreCaptions(media);
     },
   };
   if (failedStreams.get(media) === stream) {
@@ -58,6 +93,8 @@ const play = (
     media.src = src;
   } else if (media.canPlayType(HLS_MIME_TYPE)) {
     // Safari and iOS play HLS themselves; an expired URL fails the element, which refreshes it.
+    // hls.js's light build shows no subtitles, so only here does the playlist's captions show.
+    if (captions) setCaptionsAside(media, captions);
     media.src = stream;
   } else if (hasMediaSource()) {
     loadHls().then((HlsPlayer) => {
@@ -108,7 +145,7 @@ export class MediaStreamPlayer {
    */
   update(media: HTMLMediaElement | null | undefined, view: AssetView): void {
     const source = media ? streamSource(view) : undefined;
-    const key = source && `${source.src}\n${source.stream}`;
+    const key = source && `${source.src}\n${source.stream}\n${source.captions ?? ""}`;
     if (media === this.#media && key === this.#key) return;
     const previous = this.#media;
     const stopped = this.#playback !== undefined;

@@ -9,10 +9,13 @@ import type {
   UploadItem as CoreUploadItem,
   UploadSnapshot as CoreUploadSnapshot,
   DocumentViewerOptions,
+  ImageOptions,
+  MediaPickerOptions,
   SpreadsheetViewerOptions,
   TextViewerOptions,
   UploadController,
   UploadFile,
+  VideoOptions,
 } from "../ui.js";
 
 // The browser's files are `File`s, so the upload types default to `File` here.
@@ -63,6 +66,34 @@ export declare const CalmLensAsset: Component<
  * commenter's own account.
  */
 export declare const CalmLensComments: Component<CommentsWidgetOptions>;
+
+/**
+ * A responsive image for an asset URL: `srcset` at several widths through the CDN's transforms,
+ * lazy loading and a blurred placeholder while it loads. Other attributes go to the `<img>`.
+ */
+export declare const CalmLensImage: Component<
+  ImageOptions & { class?: string; [attribute: string]: unknown }
+>;
+
+/**
+ * Plays a video asset: its adaptive (HLS) stream where there is one, otherwise its rendered file,
+ * with its preview still as the poster. Other attributes go to the `<video>`.
+ */
+export declare const CalmLensVideo: Component<
+  VideoOptions & {
+    controls?: boolean;
+    class?: string;
+    children?: Snippet;
+    [attribute: string]: unknown;
+  }
+>;
+
+/**
+ * Lists a site's folders and assets for your users to choose one or several, with search, and
+ * calls `onSelect` with each chosen asset's ID and URL. It needs a picker token from your server:
+ * `token`, `getToken` or `tokenUrl`.
+ */
+export declare const CalmLensMediaPicker: Component<MediaPickerOptions>;
 
 /** Shows a text asset's text, escaped, in a scrolling region (preview). */
 export declare const CalmLensTextViewer: Component<TextViewerOptions>;

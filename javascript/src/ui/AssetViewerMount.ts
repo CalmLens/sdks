@@ -2,7 +2,7 @@
 
 import type { AssetOptions, AssetSession, AssetView } from "./Asset";
 import { ASSET_VIEWERS, type AssetViewer } from "./viewers";
-import type { ViewerOptions } from "./viewers/ViewerAsset";
+import { assetAlt, type ViewerOptions } from "./viewers/ViewerAsset";
 import type { ViewerState } from "./viewers/ViewerBase";
 
 /** The kinds of view `CalmLensAsset` shows through a viewer module. */
@@ -24,7 +24,7 @@ export const getMountedViewerOptions = (
     src: src!,
     asset: info!,
     viewerClaims: options.viewerClaims,
-    label: options.alt,
+    label: assetAlt(options.alt, info),
     onExpired: options.onExpired ? () => session.refresh() : undefined,
     onUnavailable: () => session.unavailable(),
     pdf: options.document?.pdf,

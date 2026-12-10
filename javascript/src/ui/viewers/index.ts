@@ -26,7 +26,7 @@ export type {
   ViewerOptions,
   ViewerTextOptions,
 } from "./ViewerAsset";
-export { getAssetViewerKind, isSpreadsheetFormat } from "./ViewerAsset";
+export { assetAlt, getAssetViewerKind, isSpreadsheetFormat } from "./ViewerAsset";
 export type { AssetViewer, ViewerState } from "./ViewerBase";
 export type { ViewerMessages } from "./ViewerMessages";
 export {

@@ -20,6 +20,8 @@ import { placeholderHashToDataURL } from "../contract/PlaceholderHashDecode.js";
 import type { UploadFileIconFamily } from "./FileIcons";
 import { getAssetViewerKind, type PdfAssetOptions, type ViewerAsset } from "./viewers/ViewerAsset";
 
+export { assetAlt } from "./viewers/ViewerAsset";
+
 /** `full` shows the asset itself; `preview` shows its still, for grids and lists. */
 export type AssetDisplay = "full" | "preview";
 
@@ -138,6 +140,11 @@ export type AssetView =
       src: string;
       stream?: string;
       poster?: string;
+      /**
+       * WebVTT captions, shown through a `<track>`, with their language when it is known and, for
+       * `CalmLensVideo`, the track's label.
+       */
+      captions?: { src: string; language?: string; label?: string };
       width?: number;
       height?: number;
       placeholderUrl?: string;
@@ -338,6 +345,9 @@ export const getAssetView = (
         src: url("rendered"),
         stream: streams ? url("hls") : undefined,
         poster: preview ? url("preview") : undefined,
+        captions: content.captions
+          ? { src: url("captions"), language: content.captions.language ?? undefined }
+          : undefined,
         width: rendered?.width ?? undefined,
         height: rendered?.height ?? undefined,
         placeholderUrl,

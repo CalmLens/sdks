@@ -68,7 +68,20 @@ export interface UploadSnapshot<F extends UploadFile = UploadFile> {
 /** The part of `CalmLensAppClient` the uploader uses, which `MockCalmLensAppClient` also has. */
 export interface UploadClient {
   assets: Pick<CalmLensAppClient["assets"], "create" | "retrieve">;
+  /** The uploader's site theme; a client without it leaves the components' own look. */
+  getTheme?: CalmLensAppClient["getTheme"];
 }
+
+/** An uploader's site theme, with its font, as `loadTheme` reads it. */
+export type UploaderTheme = Awaited<ReturnType<CalmLensAppClient["getTheme"]>>;
+
+/** The scheme `colorScheme` gives, or the visitor's own when it gives none. */
+const themeOrVisitor = (colorScheme: () => "light" | "dark" | undefined) => (): "light" | "dark" =>
+  colorScheme() ??
+  (globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
+/** Theme requests of the default client, by API and uploader, shared by every component. */
+const themeRequests = new Map<string, Promise<UploaderTheme>>();
 
 /** What a custom `upload` function returns for each file. */
 export interface CustomUploadResult {
@@ -141,6 +154,11 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
   humanCheck?: CalmLensAppClientOptions["humanCheck"];
   /** The CalmLens CDN base URL the default human check runs on, for local development. */
   cdnBaseUrl?: string;
+  /**
+   * The colour scheme the default human check is drawn in, read when it shows: the uploaders set
+   * the one their theme applied. The visitor's own without it.
+   */
+  colorScheme?: () => "light" | "dark" | undefined;
   /**
    * Creates the client for each upload. Defaults to `CalmLensAppClient`; tests can return a
    * `MockCalmLensAppClient` from `calmlens/testing` instead.
@@ -269,6 +287,25 @@ export class UploadController<F extends UploadFile = UploadFile> {
   /** Replaces the options, for example when a component's props change. */
   setOptions(options: UploadControllerOptions<F>): void {
     this.#options = options;
+  }
+
+  /**
+   * The uploader's site theme, read once per uploader for every component on the page, or
+   * `undefined` with a custom `upload`, without an `uploaderId` or with a client that can't read it.
+   */
+  async loadTheme(): Promise<UploaderTheme | undefined> {
+    const { upload, uploaderId, createClient, baseUrl } = this.#options;
+    if (upload || !uploaderId) return undefined;
+    if (createClient) return createClient({ uploaderId, baseUrl }).getTheme?.();
+    const key = `${baseUrl ?? ""} ${uploaderId}`;
+    let request = themeRequests.get(key);
+    if (!request) {
+      request = new CalmLensAppClient({ uploaderId, baseUrl }).getTheme();
+      // A failed request is tried again by the next component, not remembered.
+      request.catch(() => themeRequests.delete(key));
+      themeRequests.set(key, request);
+    }
+    return request;
   }
 
   getSnapshot = (): UploadSnapshot<F> => this.#snapshot;
@@ -481,8 +518,16 @@ export class UploadController<F extends UploadFile = UploadFile> {
     create: () => Promise<CheckedAsset>;
     retrieve?: (assetId: string) => Promise<CheckedAsset>;
   }> {
-    const { upload, checkStatus, uploaderId, createClient, baseUrl, humanCheck, cdnBaseUrl } =
-      this.#options;
+    const {
+      upload,
+      checkStatus,
+      uploaderId,
+      createClient,
+      baseUrl,
+      humanCheck,
+      cdnBaseUrl,
+      colorScheme,
+    } = this.#options;
     if (upload) {
       return {
         create: async () => {
@@ -504,7 +549,10 @@ export class UploadController<F extends UploadFile = UploadFile> {
       token: await this.#tokenFor(file, signal),
       baseUrl,
       humanCheck:
-        humanCheck ?? (canShowHumanCheck() ? browserHumanCheck({ cdnBaseUrl }) : undefined),
+        humanCheck ??
+        (canShowHumanCheck()
+          ? browserHumanCheck({ cdnBaseUrl, theme: colorScheme && themeOrVisitor(colorScheme) })
+          : undefined),
       signal,
       uploadFetch: createProgressFetch(onProgress, { totalBytes: file.size }) as typeof fetch,
     };

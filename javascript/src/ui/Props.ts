@@ -1,13 +1,31 @@
 import type { AssetAvailability } from "../client/CalmLensTypes";
 import type { AssetOptions } from "./Asset";
 import type { CalmLensMessages } from "./Messages";
+import type { SiteTheme, SiteThemeFont } from "./SiteTheme";
 import type { UploadController, UploadControllerOptions, UploadFile } from "./UploadController";
 
 /** Props every framework's uploader takes, on top of the upload options. */
 export interface UploaderDisplayOptions<F extends UploadFile = UploadFile> {
   disabled?: boolean;
-  /** Opens the camera on phones: `user` for the front camera, `environment` for the back. */
+  /**
+   * Makes the file picker open the camera on phones: `user` for the front camera, `environment`
+   * for the back. To offer both, use `camera` instead.
+   */
   capture?: "user" | "environment";
+  /**
+   * Adds a button that opens the back camera, beside the file picker, on phones and tablets
+   * (devices whose main pointer is touch). Defaults to `false`.
+   */
+  camera?: boolean;
+  /**
+   * The site's theme, as the comments widget draws it: the primary, background and surface
+   * colours, corner radius and colour scheme. Its colours are worked out for contrast, and the
+   * uploader draws its own background with them. Leave it out for the theme of the uploader's site,
+   * which the uploader reads once shown, or pass `null` for none.
+   */
+  theme?: SiteTheme | null;
+  /** The theme's font (`null` for your page's), in place of the site's. */
+  font?: SiteThemeFont;
   /** Replaces some or all of the text the uploader shows. */
   messages?: Partial<CalmLensMessages>;
   /**
@@ -24,8 +42,9 @@ export type UploaderProps<F extends UploadFile = UploadFile> = UploadControllerO
 /** Props every framework's `CalmLensAsset` takes, on top of the asset options. */
 export interface AssetDisplayOptions {
   /**
-   * Describes an image or still, and labels video, audio, documents, text and file icons. Leave it
-   * empty only for decorative images.
+   * Describes an image or still, and labels video, audio, documents, text and file icons.
+   * Defaults to the asset's own alt text once its info loads, while the viewer can see the
+   * content; `""` marks a decorative image and keeps that alt text off.
    */
   alt?: string;
   /** How the content fills its box: `contain` (default) or `cover`. */

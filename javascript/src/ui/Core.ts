@@ -14,6 +14,7 @@ export type {
 } from "./Asset";
 export {
   AssetSession,
+  assetAlt,
   getAssetAspectRatio,
   getAssetView,
   getAssetViewKey,
@@ -25,6 +26,8 @@ export {
 } from "./Asset";
 export type { IconName } from "./Icons";
 export { ICON_ATTRIBUTES, ICONS } from "./Icons";
+export type { ImageOptions, ImageView } from "./Image";
+export { getImageView, IMAGE_PLACEHOLDER_PROPERTY, placeholderCssValue } from "./Image";
 export type { CalmLensMessages, UploaderView, UploadItemView } from "./Messages";
 export {
   DEFAULT_MESSAGES,
@@ -35,6 +38,7 @@ export {
   getDropzoneHint,
   getUploadItemMessage,
   getUploadItemOutcome,
+  isUploadItemBusy,
   resolveMessages,
 } from "./Messages";
 export { createProgressFetch, type ProgressFetchOptions } from "./ProgressFetch";
@@ -67,3 +71,7 @@ export {
   UploadController,
   withProvidedOptions,
 } from "./UploadController";
+export type { UploaderThemeOptions } from "./UploaderTheme";
+export { syncUploaderTheme, uploaderColorScheme, uploaderThemeKey } from "./UploaderTheme";
+export type { VideoOptions, VideoView } from "./Video";
+export { getVideoView } from "./Video";

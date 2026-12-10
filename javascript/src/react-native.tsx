@@ -19,6 +19,7 @@ import { appendAssetLocation, assetUrlOf } from "./client/CalmLensCdn";
 import {
   type AssetOptions,
   AssetSession,
+  assetAlt,
   getAssetAspectRatio,
   getAssetView,
   getAssetViewKey,
@@ -30,6 +31,7 @@ import {
   describeUploader,
   describeUploadItem,
   formatMessage,
+  isUploadItemBusy,
   resolveMessages,
 } from "./ui/Messages";
 import type { AssetDisplayOptions, AssetEventHandlers, UploaderProps } from "./ui/Props";
@@ -68,9 +70,10 @@ type ThemeOptions = {
   theme?: Partial<CalmLensTheme>;
 };
 
+// The camera is your app's `pick`, and `theme` here takes the components' own colours.
 export type CalmLensUploaderProps<F extends UploadFile = UploadFile> = Omit<
   UploaderProps<F>,
-  "capture"
+  "capture" | "camera" | "theme"
 > &
   ThemeOptions & {
     pick: PickFiles<F>;
@@ -363,7 +366,9 @@ export function CalmLensUploader<F extends UploadFile = UploadFile>({
               disabled={disabled}
               onChooseAnother={() => void openPicker()}
               onRetry={() => upload.retry(item.key)}
-              onRemove={() => upload.remove(item.key)}
+              onRemove={() =>
+                isUploadItemBusy(item) ? upload.cancel(item.key) : upload.remove(item.key)
+              }
             />
           ))}
         </View>
@@ -483,7 +488,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
     image,
     video,
     onExpired,
-    alt = "",
+    alt: altProp,
     fit = "contain",
     aspectRatio,
     messages: overrides,
@@ -506,6 +511,8 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
   const [, setVersion] = useState(0);
   const [session] = useState(() => new AssetSession(() => setVersion((count) => count + 1)));
   const state = session.update(options);
+  // The caller's alt, or the asset's own once its info arrives.
+  const alt = assetAlt(altProp, state.info);
   const view = getAssetView(options, state);
   const [layoutWidth, setLayoutWidth] = useState<number>();
   const callbacks = useRef({ onLoad, onError, onAvailabilityChange });

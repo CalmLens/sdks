@@ -33,6 +33,8 @@ export type Binding = {
   checksPreloadedImages: boolean;
   /** Whether files can be dropped on the uploader. */
   acceptsDrops: boolean;
+  /** Whether the uploader takes `camera` and a site's `theme` (the HTML bindings). */
+  takesCameraAndTheme: boolean;
   /** Whether images get `srcset`, `sizes` and their intrinsic size, as HTML images do. */
   rendersHtmlImages: boolean;
   /** Whether video and audio play in the component's own player. */
@@ -57,6 +59,7 @@ const HTML = {
   pick: pickWithInput,
   settleImage: settleHtmlImage,
   acceptsDrops: true,
+  takesCameraAndTheme: true,
   rendersHtmlImages: true,
   playsMedia: true,
   showsViewers: true,
@@ -163,6 +166,9 @@ const assign = (
     else (element as unknown as Record<string, unknown>)[name] = value;
   }
 };
+
+/** The uploader props React Native takes: its camera is the app's `pick`, and its own `theme`. */
+const nativeProps = ({ camera: _camera, theme: _theme, ...props }: UploaderProps) => props;
 
 export const BINDINGS: Binding[] = [
   {
@@ -280,6 +286,7 @@ export const BINDINGS: Binding[] = [
     name: "React Native",
     checksPreloadedImages: false,
     acceptsDrops: false,
+    takesCameraAndTheme: false,
     rendersHtmlImages: false,
     playsMedia: false,
     showsViewers: false,
@@ -290,7 +297,7 @@ export const BINDINGS: Binding[] = [
       const root = createRoot(container);
       const pick = async () => picked.files.splice(0);
       flushSync(() =>
-        root.render(createElement(native.CalmLensUploader<File>, { ...props, pick })),
+        root.render(createElement(native.CalmLensUploader<File>, { ...nativeProps(props), pick })),
       );
       return done(container, () => root.unmount());
     },
@@ -305,7 +312,7 @@ export const BINDINGS: Binding[] = [
           createElement(
             native.CalmLensProvider<File>,
             provided,
-            createElement(native.CalmLensUploader<File>, { ...props, pick }),
+            createElement(native.CalmLensUploader<File>, { ...nativeProps(props), pick }),
           ),
         ),
       );

@@ -8,6 +8,7 @@ import {
   type AssetDisplay,
   type AssetOptions,
   AssetSession,
+  assetAlt,
   getAssetAspectRatio,
   getAssetView,
   getAssetViewKey,
@@ -21,7 +22,6 @@ import {
   getMountedViewerOptions,
   isMountedViewerKind,
 } from "./ui/AssetViewerMount";
-import { browserHumanCheck, canShowHumanCheck } from "./ui/BrowserHumanCheck";
 import type {
   CalmLensUpload,
   UploadControllerOptions,
@@ -36,13 +36,17 @@ import {
   describeUploader,
   describeUploadItem,
   formatMessage,
+  isUploadItemBusy,
   resolveMessages,
 } from "./ui/Messages";
 import { ASSET_FILE_ICON_SIZE } from "./ui/Props";
+import type { SiteTheme, SiteThemeFont } from "./ui/SiteTheme";
 import { createUploadController, type UploadController } from "./ui/UploadController";
+import { syncUploaderTheme, uploaderColorScheme, uploaderThemeKey } from "./ui/UploaderTheme";
 import type { PdfAssetOptions, ViewerAsset } from "./ui/viewers";
 
 export * from "./comments/Elements";
+export * from "./media/Elements";
 export * from "./ui";
 export type {
   CalmLensUpload,
@@ -144,9 +148,9 @@ interface UploadRow {
  * `<calmlens-uploader uploader-id="…" token-url="/api/upload-token">` uploads through an
  * uploader and dispatches `calmlens-uploaded` with `{ assetId, status, file }` for each
  * finished upload. Attributes: `uploader-id`, `token-url`, `accept`, `max-file-size`
- * (bytes), `no-auto-upload`, `multiple`, `max-files`, `disabled`, `capture` and `base-url`. Set
- * the `token`, `upload`, `checkStatus`, `messages` and `controller` properties from script for
- * anything an attribute can't hold.
+ * (bytes), `no-auto-upload`, `multiple`, `max-files`, `disabled`, `capture`, `camera` and
+ * `base-url`. Set the `token`, `upload`, `checkStatus`, `messages`, `theme` (your site's theme) and
+ * `controller` properties from script for anything an attribute can't hold.
  */
 export class CalmLensUploaderElement extends BaseElement {
   static observedAttributes = [
@@ -159,6 +163,7 @@ export class CalmLensUploaderElement extends BaseElement {
     "max-files",
     "disabled",
     "capture",
+    "camera",
     "base-url",
     "cdn-base-url",
   ];
@@ -168,12 +173,17 @@ export class CalmLensUploaderElement extends BaseElement {
   #checkStatus?: UploadControllerOptions["checkStatus"];
   #createClient?: UploadControllerOptions["createClient"];
   #messages?: Partial<CalmLensMessages>;
+  #theme?: SiteTheme | null;
+  #font?: SiteThemeFont;
+  /** Removes the theme applied, and the key it was applied for. */
+  #themeApplied?: { key: string; remove: () => void };
   #controller?: UploadController<File>;
   /** Whether `controller` was set from script, so its options and uploads aren't this element's. */
   #external = false;
   #unsubscribe?: () => void;
   #dragging = false;
   #input?: HTMLInputElement;
+  #cameraInput?: HTMLInputElement;
   #rows = new Map<string, UploadRow>();
 
   /** The upload token, or a function returning one per file, instead of `token-url`. */
@@ -218,6 +228,43 @@ export class CalmLensUploaderElement extends BaseElement {
   set messages(value: Partial<CalmLensMessages> | undefined) {
     this.#messages = value;
     this.#render();
+  }
+
+  /**
+   * The site's theme, as the comments widget draws it: its colours are worked out for contrast,
+   * and the uploader draws its own background with them. Leave it unset for the theme of the
+   * uploader's site, which the element reads once connected, or set `null` for none.
+   */
+  get theme(): SiteTheme | null | undefined {
+    return this.#theme;
+  }
+  set theme(value: SiteTheme | null | undefined) {
+    this.#theme = value;
+    this.#syncTheme();
+  }
+
+  /** The theme's font (`null` for your page's), in place of the site's. */
+  get font(): SiteThemeFont | undefined {
+    return this.#font;
+  }
+  set font(value: SiteThemeFont | undefined) {
+    this.#font = value;
+    this.#syncTheme();
+  }
+
+  /** Applies the theme again when it, or the uploader whose own it reads, changed. */
+  #syncTheme() {
+    if (!this.isConnected) return;
+    const options = { theme: this.#theme, font: this.#font };
+    const { uploaderId, baseUrl } = this.controller.options;
+    const key = `${uploaderThemeKey(options)} ${uploaderId} ${baseUrl}`;
+    if (this.#themeApplied?.key === key) return;
+    this.#themeApplied?.remove();
+    const controller = this.controller;
+    this.#themeApplied = {
+      key,
+      remove: syncUploaderTheme(this, options, () => controller.loadTheme()),
+    };
   }
 
   /**
@@ -270,13 +317,8 @@ export class CalmLensUploaderElement extends BaseElement {
       maxFiles: numberAttribute(this, "max-files"),
       baseUrl: this.getAttribute("base-url") ?? undefined,
       cdnBaseUrl: this.getAttribute("cdn-base-url") ?? undefined,
-      // The check takes the uploader's theme, which `theme` applies as its colour scheme.
-      humanCheck: canShowHumanCheck()
-        ? browserHumanCheck({
-            cdnBaseUrl: this.getAttribute("cdn-base-url") ?? undefined,
-            theme: () => (this.dataset.colorScheme === "dark" ? "dark" : "light"),
-          })
-        : undefined,
+      // The site's human check is drawn in the colour scheme the theme applied.
+      colorScheme: uploaderColorScheme(() => this),
       onUploaded: (upload) => emit("calmlens-uploaded", upload),
       onRejected: (item) => emit("calmlens-rejected", item),
       onFailed: (item) => emit("calmlens-failed", item),
@@ -291,6 +333,8 @@ export class CalmLensUploaderElement extends BaseElement {
       "checkStatus",
       "createClient",
       "messages",
+      "theme",
+      "font",
       "controller",
     ]);
     this.classList.add("calmlens-uploader");
@@ -299,6 +343,8 @@ export class CalmLensUploaderElement extends BaseElement {
   }
 
   disconnectedCallback() {
+    this.#themeApplied?.remove();
+    this.#themeApplied = undefined;
     this.#unsubscribe?.();
     if (!this.#external) this.controller.clear();
   }
@@ -311,6 +357,7 @@ export class CalmLensUploaderElement extends BaseElement {
   #render() {
     if (!this.isConnected) return;
     this.#updateOptions();
+    this.#syncTheme();
     const { accept, multiple } = this.controller.options;
     const messages = resolveMessages(this.#messages);
     const disabled = this.hasAttribute("disabled");
@@ -337,6 +384,38 @@ export class CalmLensUploaderElement extends BaseElement {
       event.stopPropagation();
       this.#openPicker();
     });
+    const camera = this.hasAttribute("camera");
+    const cameraInput = camera
+      ? el("input", {
+          type: "file",
+          hidden: true,
+          accept,
+          capture: "environment",
+          disabled,
+          "data-camera": "",
+        })
+      : undefined;
+    this.#cameraInput = cameraInput;
+    cameraInput?.addEventListener("change", () => {
+      if (cameraInput.files) this.controller.addFiles(cameraInput.files);
+      cameraInput.value = "";
+    });
+    const cameraButton = camera
+      ? el(
+          "button",
+          {
+            type: "button",
+            class: "calmlens-button calmlens-camera-button",
+            "data-variant": "outline",
+            disabled,
+          },
+          [icon("camera"), messages.useCamera],
+        )
+      : undefined;
+    cameraButton?.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (!this.hasAttribute("disabled")) this.#cameraInput?.click();
+    });
     const title = el("p", { class: "calmlens-dropzone__title" }, [messages.dropzoneTitle]);
     const zone = el("div", { class: "calmlens-dropzone", "data-disabled": disabled }, [
       el("span", { class: "calmlens-dropzone__icon" }, [icon("upload")]),
@@ -344,7 +423,7 @@ export class CalmLensUploaderElement extends BaseElement {
         title,
         view.hint && el("p", { class: "calmlens-dropzone__hint" }, [view.hint]),
       ]),
-      button,
+      el("div", { class: "calmlens-dropzone__actions" }, [button, cameraButton]),
     ]);
     const setDragging = (dragging: boolean) => {
       this.#dragging = dragging;
@@ -373,7 +452,10 @@ export class CalmLensUploaderElement extends BaseElement {
       if (!this.hasAttribute("disabled") && files?.length) this.controller.addFiles(files);
     });
     this.#rows.clear();
-    this.replaceChildren(zone, input, el("ul", { class: "calmlens-uploads", hidden: true }));
+    const nodes: HTMLElement[] = [zone, input];
+    if (cameraInput) nodes.push(cameraInput);
+    nodes.push(el("ul", { class: "calmlens-uploads", hidden: true }));
+    this.replaceChildren(...nodes);
     this.#renderItems();
   }
 
@@ -399,7 +481,11 @@ export class CalmLensUploaderElement extends BaseElement {
     const remove = el("button", { type: "button", class: "calmlens-icon-button" }, [
       icon("remove"),
     ]);
-    remove.addEventListener("click", () => this.controller.remove(item.key));
+    remove.addEventListener("click", () => {
+      const current = this.controller.getSnapshot().items.find((other) => other.key === item.key);
+      if (current && isUploadItemBusy(current)) this.controller.cancel(item.key);
+      else this.controller.remove(item.key);
+    });
     const element = el("li", { class: "calmlens-upload", "data-key": item.key }, [
       thumbnail,
       el("div", { class: "calmlens-upload__body" }, [
@@ -651,7 +737,7 @@ export class CalmLensAssetElement extends BaseElement {
       display: (this.getAttribute("display") as AssetDisplay | null) ?? undefined,
       viewerClaims,
       info: this.#info,
-      alt: this.getAttribute("alt") ?? "",
+      alt: this.getAttribute("alt") ?? undefined,
       image: {
         lens: this.getAttribute("lens") ?? undefined,
         transform: this.getAttribute("transform") ?? undefined,
@@ -668,7 +754,7 @@ export class CalmLensAssetElement extends BaseElement {
       document: { initialPage: numberAttribute(this, "initial-page"), pdf: this.#pdf },
       spreadsheet: { pageSize: numberAttribute(this, "page-size"), getText: this.#getText },
       onExpired: this.#onExpired,
-    } satisfies AssetOptions & { alt: string };
+    } satisfies AssetOptions & { alt?: string };
   }
 
   #render() {
@@ -676,6 +762,8 @@ export class CalmLensAssetElement extends BaseElement {
     const options = this.#options();
     const state = this.#session.update(options);
     this.#session.load();
+    // The `alt` attribute, or the asset's own alt text once its info arrives.
+    const alt = assetAlt(options.alt, state.info);
     const view = getAssetView(options, state);
     const ratio = getAssetAspectRatio(view, state.info, numberAttribute(this, "aspect-ratio"));
     this.style.aspectRatio = ratio ? String(ratio) : "";
@@ -699,7 +787,7 @@ export class CalmLensAssetElement extends BaseElement {
       this.#emit("calmlens-availability-change", availability);
     }
     const viewerOptions = getMountedViewerOptions(options, this.#session);
-    const loadKey = `${getAssetViewKey(view)} ${options.alt} ${options.image.sizes} ${options.video.controls}`;
+    const loadKey = `${getAssetViewKey(view)} ${alt} ${options.image.sizes} ${options.video.controls}`;
     if (loadKey === this.#loadKey) {
       // The same content: a viewer takes the latest options (such as a fresh asset URL).
       if (isMountedViewerKind(view.kind)) {
@@ -717,7 +805,6 @@ export class CalmLensAssetElement extends BaseElement {
     this.#viewers.destroy();
 
     const messages = resolveMessages(this.#messages);
-    const { alt } = options;
     const loaded = (instant = false) => {
       this.#session.loaded();
       if (this.dataset.state === "loaded") return;
@@ -853,19 +940,34 @@ export class CalmLensAssetElement extends BaseElement {
     } else if (view.kind === "video") {
       present(
         playable(
-          el("video", {
-            class: "calmlens-asset__content",
-            // A stream sets the element's source itself.
-            src: view.stream ? undefined : view.src,
-            poster: view.poster,
-            controls: options.video.controls,
-            autoplay: options.video.autoPlay,
-            muted: options.video.muted,
-            loop: options.video.loop,
-            playsinline: true,
-            preload: "metadata",
-            "aria-label": alt || undefined,
-          }),
+          el(
+            "video",
+            {
+              class: "calmlens-asset__content",
+              // A stream sets the element's source itself.
+              src: view.stream ? undefined : view.src,
+              poster: view.poster,
+              controls: options.video.controls,
+              autoplay: options.video.autoPlay,
+              muted: options.video.muted,
+              loop: options.video.loop,
+              playsinline: true,
+              preload: "metadata",
+              // The captions come from the CDN, another origin: a track loads only through CORS.
+              crossorigin: view.captions ? "anonymous" : undefined,
+              "aria-label": alt || undefined,
+            },
+            [
+              view.captions &&
+                el("track", {
+                  kind: "captions",
+                  src: view.captions.src,
+                  srclang: view.captions.language,
+                  label: messages.captions,
+                  default: true,
+                }),
+            ],
+          ),
         ),
       );
     } else if (view.kind === "audio") {

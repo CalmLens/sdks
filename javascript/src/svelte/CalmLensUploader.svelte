@@ -4,8 +4,12 @@
     createUploadController,
     describeUploader,
     describeUploadItem,
+    isUploadItemBusy,
     resolveMessages,
+    syncUploaderTheme,
     type UploaderProps,
+    uploaderColorScheme,
+    uploaderThemeKey,
     withProvidedOptions,
   } from "../ui.js";
   import { getCalmLensContext } from "./context.js";
@@ -14,17 +18,23 @@
   let {
     disabled = false,
     capture,
+    camera = false,
+    theme,
+    font,
     messages: overrides,
     controller: external,
     ...options
   }: UploaderProps = $props();
 
-  // What a setCalmLensContext above gives, under the uploader's own options.
+  let root: HTMLElement | undefined = $state();
+  // What a setCalmLensContext above gives, under the uploader's own options. The site's human
+  // check is drawn in the colour scheme the theme applied.
   const provided = getCalmLensContext();
+  const colorScheme = uploaderColorScheme(() => root);
   // The latest options, without restarting uploads when the parent re-renders.
-  const own = createUploadController(withProvidedOptions(provided, { ...options }));
+  const own = createUploadController(withProvidedOptions(provided, { colorScheme, ...options }));
   $effect.pre(() => {
-    if (!external) own.setOptions(withProvidedOptions(provided, { ...options }));
+    if (!external) own.setOptions(withProvidedOptions(provided, { colorScheme, ...options }));
   });
   onMount(() => () => own.clear());
 
@@ -33,9 +43,25 @@
   const view = $derived(describeUploader($queue, queue.options, messages));
   let dragging = $state(false);
   let input: HTMLInputElement | undefined = $state();
+  let cameraInput: HTMLInputElement | undefined = $state();
+  // The theme applies again only when its values, or the uploader whose own it reads, change.
+  const themeKey = $derived(
+    `${uploaderThemeKey({ theme, font })} ${options.uploaderId} ${options.baseUrl}`,
+  );
+
+  $effect(() => {
+    void themeKey;
+    const element = root;
+    const current = queue;
+    if (!element) return;
+    return syncUploaderTheme(element, { theme, font }, () => current.loadTheme());
+  });
 
   const openPicker = () => {
     if (!disabled) input?.click();
+  };
+  const openCamera = () => {
+    if (!disabled) cameraInput?.click();
   };
   const onDragOver = (event: DragEvent) => {
     event.preventDefault();
@@ -43,7 +69,7 @@
   };
 </script>
 
-<div class="calmlens-uploader">
+<div bind:this={root} class="calmlens-uploader">
   {#if view.showDropzone}
     <!-- Keyboard users open the picker with the button; the zone adds drop and click targets. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -75,19 +101,50 @@
         </p>
         {#if view.hint}<p class="calmlens-dropzone__hint">{view.hint}</p>{/if}
       </div>
-      <button
-        type="button"
-        class="calmlens-button"
-        data-variant="outline"
-        {disabled}
-        onclick={(event) => {
-          event.stopPropagation();
-          openPicker();
-        }}
-      >
-        {view.chooseLabel}
-      </button>
+      <div class="calmlens-dropzone__actions">
+        <button
+          type="button"
+          class="calmlens-button"
+          data-variant="outline"
+          {disabled}
+          onclick={(event) => {
+            event.stopPropagation();
+            openPicker();
+          }}
+        >
+          {view.chooseLabel}
+        </button>
+        {#if camera}
+          <button
+            type="button"
+            class="calmlens-button calmlens-camera-button"
+            data-variant="outline"
+            {disabled}
+            onclick={(event) => {
+              event.stopPropagation();
+              openCamera();
+            }}
+          >
+            <Icon name="camera" />{messages.useCamera}
+          </button>
+        {/if}
+      </div>
     </div>
+  {/if}
+  {#if camera}
+    <input
+      bind:this={cameraInput}
+      type="file"
+      hidden
+      accept={queue.options.accept}
+      capture="environment"
+      {disabled}
+      data-camera=""
+      onchange={(event) => {
+        if (event.currentTarget.files) queue.addFiles(event.currentTarget.files);
+        event.currentTarget.value = "";
+      }}
+    />
   {/if}
   <input
     bind:this={input}
@@ -163,7 +220,8 @@
               class="calmlens-icon-button"
               aria-label={itemView.removeLabel}
               title={itemView.removeLabel}
-              onclick={() => queue.remove(item.key)}
+              onclick={() =>
+                isUploadItemBusy(item) ? queue.cancel(item.key) : queue.remove(item.key)}
             >
               <Icon name="remove" />
             </button>

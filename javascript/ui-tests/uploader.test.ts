@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import { waitFor, within } from "@testing-library/dom";
-import { MockCalmLensAppClient } from "../src/testing";
+import { fireEvent, waitFor, within } from "@testing-library/dom";
+import CalmLensAppClient from "../src/client/CalmLensAppClient";
+import { createMockApiKey, MockCalmLensAppClient, MockCalmLensServerClient } from "../src/testing";
 import {
   type CalmLensUpload,
   createUploadController,
@@ -24,6 +25,8 @@ const messages = {
   retry: "msg:retry",
   remove: "msg:remove {name}",
   cancel: "msg:cancel {name}",
+  useCamera: "msg:camera",
+  "sdk/cancelled": "msg:cancelled",
 };
 
 const photo = (name = "photo.png", size = 3) =>
@@ -84,8 +87,14 @@ it("keeps Web Component upload controls focused through progress and moves focus
     progress.get("first.png")!(1, 4);
     progress.get("second.png")!(2, 4);
     expect(document.activeElement).toBe(first);
+    // Cancelling keeps the row, to retry, with focus on its button, which now removes it.
     first.click();
     expect(view.queryByRole("button", { name: "msg:cancel first.png" })).toBeNull();
+    const remove = view.getByRole("button", { name: "msg:remove first.png" });
+    expect(document.activeElement).toBe(remove);
+    view.getByRole("button", { name: messages.retry });
+    remove.click();
+    expect(view.queryByRole("button", { name: "msg:remove first.png" })).toBeNull();
     expect(document.activeElement).toBe(second);
   } finally {
     uploader.remove();
@@ -323,6 +332,184 @@ for (const binding of BINDINGS) {
       expect(upload).not.toHaveBeenCalled();
       expect(statuses(mounted.container)).toEqual([]);
     });
+
+    it("cancels a running upload, keeping its row to retry or remove", async () => {
+      const upload = mock(
+        (_file: File, { signal }: { signal: AbortSignal }) =>
+          new Promise<{ assetId: string }>((_resolve, reject) => {
+            signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+          }),
+      );
+      mounted = binding.mountUploader({ upload, messages });
+      const { container } = mounted;
+      binding.pick(mounted, [photo("a.png")]);
+      await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+
+      fireEvent.click(within(container).getByRole("button", { name: "msg:cancel a.png" }));
+      await waitFor(() => expect(statuses(container)).toEqual(["msg:cancelled"]));
+      expect(upload.mock.calls[0]![1].signal.aborted).toBe(true);
+      fireEvent.click(within(container).getByRole("button", { name: messages.retry }));
+      await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+
+      fireEvent.click(within(container).getByRole("button", { name: "msg:cancel a.png" }));
+      await waitFor(() => expect(statuses(container)).toEqual(["msg:cancelled"]));
+      fireEvent.click(within(container).getByRole("button", { name: "msg:remove a.png" }));
+      await waitFor(() => expect(statuses(container)).toEqual([]));
+    });
+
+    it.skipIf(!binding.takesCameraAndTheme)(
+      "opens the back camera from its own button and uploads what it takes",
+      async () => {
+        const uploaded: string[] = [];
+        mounted = binding.mountUploader({
+          upload: async (file) => ({ assetId: file.name, status: "allowed" }),
+          camera: true,
+          accept: "image/*",
+          messages,
+          onUploaded: ({ assetId }) => uploaded.push(assetId),
+        });
+        const { container } = mounted;
+        const camera = container.querySelector<HTMLInputElement>("input[data-camera]")!;
+        expect(camera.getAttribute("capture")).toBe("environment");
+        expect(camera.getAttribute("accept")).toBe("image/*");
+        const opened = mock(() => {});
+        camera.addEventListener("click", opened);
+        // The stylesheet shows the button only where the main pointer is touch, which hides its
+        // name from queries here, so it's found by its class.
+        const button = container.querySelector<HTMLButtonElement>("button.calmlens-camera-button")!;
+        expect(button.textContent).toBe(messages.useCamera);
+        fireEvent.click(button);
+        expect(opened).toHaveBeenCalledTimes(1);
+
+        Object.defineProperty(camera, "files", { value: [photo("taken.png")], configurable: true });
+        camera.dispatchEvent(new Event("change", { bubbles: true }));
+        await waitFor(() => expect(uploaded).toEqual(["taken.png"]));
+      },
+    );
+
+    it.skipIf(!binding.takesCameraAndTheme)("has no camera button without camera", () => {
+      mounted = binding.mountUploader({ upload: async () => ({ assetId: "a" }), messages });
+      expect(mounted.container.querySelector("button.calmlens-camera-button")).toBeNull();
+      expect(mounted.container.querySelector("input[data-camera]")).toBeNull();
+    });
+
+    it.skipIf(!binding.takesCameraAndTheme)("draws with the site's theme", async () => {
+      mounted = binding.mountUploader({
+        upload: async () => ({ assetId: "a" }),
+        theme: {
+          colorScheme: "dark",
+          primary: "#ff6600",
+          background: null,
+          surface: null,
+          radius: 4,
+          fontFamily: null,
+        },
+        messages,
+      });
+      const uploader = mounted.container.querySelector<HTMLElement>(".calmlens-uploader")!;
+      await waitFor(() => expect(uploader.dataset.colorScheme).toBe("dark"));
+      expect(uploader.style.getPropertyValue("--calmlens-site-primary")).toBe("#ff6600");
+      expect(uploader.style.getPropertyValue("--calmlens-site-radius")).toBe("4px");
+    });
+
+    /** An uploader on a mock site drawn in a dark theme, and the props that upload through it. */
+    const onDarkSite = async () => {
+      const server = new MockCalmLensServerClient({
+        apiKey: createMockApiKey(),
+        projectId: "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      });
+      const site = await server.sites.create({
+        name: "Bugle",
+        origins: [],
+        theme: { colorScheme: "dark", primary: "#ff6600", radius: 4 },
+      });
+      const {
+        uploaders: [uploader],
+      } = await server.uploaders.ensure({
+        uploaders: [{ key: "photos", siteId: site.id, name: "Photos", access: "token" }],
+      });
+      return {
+        uploaderId: uploader!.id,
+        createClient: (options: ConstructorParameters<typeof MockCalmLensAppClient>[0]) =>
+          new MockCalmLensAppClient({ ...options, mockOptions: { server } }),
+      } satisfies Pick<UploaderProps, "uploaderId" | "createClient">;
+    };
+
+    it.skipIf(!binding.takesCameraAndTheme)(
+      "draws with its site's theme when given none",
+      async () => {
+        mounted = binding.mountUploader({ ...(await onDarkSite()), messages });
+        const uploader = mounted.container.querySelector<HTMLElement>(".calmlens-uploader")!;
+
+        await waitFor(() => expect(uploader.dataset.colorScheme).toBe("dark"));
+        expect(uploader.style.getPropertyValue("--calmlens-site-primary")).toBe("#ff6600");
+        expect(uploader.style.getPropertyValue("--calmlens-site-radius")).toBe("4px");
+      },
+    );
+
+    it.skipIf(!binding.takesCameraAndTheme)("keeps its own look with theme null", async () => {
+      mounted = binding.mountUploader({ ...(await onDarkSite()), theme: null, messages });
+      const uploader = mounted.container.querySelector<HTMLElement>(".calmlens-uploader")!;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(uploader.dataset.colorScheme).toBeUndefined();
+      expect(uploader.style.getPropertyValue("--calmlens-site-primary")).toBe("");
+    });
+
+    it.skipIf(!binding.takesCameraAndTheme)(
+      "draws its site's theme in the font it's given",
+      async () => {
+        const stylesheet = "https://fonts.googleapis.com/css2?family=Lora&display=swap";
+        mounted = binding.mountUploader({
+          ...(await onDarkSite()),
+          font: { family: "Lora", stack: '"Lora", serif', stylesheet },
+          messages,
+        });
+        const uploader = mounted.container.querySelector<HTMLElement>(".calmlens-uploader")!;
+
+        await waitFor(() => expect(uploader.dataset.colorScheme).toBe("dark"));
+        expect(uploader.style.getPropertyValue("--calmlens-site-font")).toBe('"Lora", serif');
+        expect(document.head.querySelector(`link[href="${stylesheet}"]`)).not.toBeNull();
+      },
+    );
+
+    it.skipIf(!binding.takesCameraAndTheme)(
+      "shows the site's human check in the colour scheme of its theme",
+      async () => {
+        // The site asks every upload for its check.
+        const api = (async (_input: RequestInfo | URL, _init?: RequestInit) =>
+          Response.json(
+            {
+              code: "human-check/required",
+              message: "check",
+              details: { mode: "always", action: "upload" },
+            },
+            { status: 403 },
+          )) as typeof fetch;
+        mounted = binding.mountUploader({
+          uploaderId: PRESET_ID,
+          // Its own API: the page shares one check per API and uploader, and this one never ends.
+          baseUrl: `https://${binding.name.replaceAll(" ", "-").toLowerCase()}.api.test/v1`,
+          createClient: (options) =>
+            new CalmLensAppClient({ ...options, fetch: api, uploadFetch: api, maxRetries: 0 }),
+          theme: {
+            colorScheme: "dark",
+            primary: null,
+            background: null,
+            surface: null,
+            radius: null,
+            fontFamily: null,
+          },
+          messages,
+        });
+        binding.pick(mounted, [photo()]);
+
+        const dialog = await waitFor(() => within(document.body).getByRole("dialog"));
+        const frame = within(dialog).getByTitle("Human check") as HTMLIFrameElement;
+        expect(new URL(frame.src).searchParams.get("theme")).toBe("dark");
+        dialog.remove();
+      },
+    );
 
     it("cancels uploads still running when it unmounts", async () => {
       let signal: AbortSignal | undefined;

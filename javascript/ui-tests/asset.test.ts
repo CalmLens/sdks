@@ -18,6 +18,7 @@ const messages = {
   openDocument: "msg:open-document",
   openWebsite: "msg:open {host}",
   play: "msg:play",
+  captions: "msg:captions",
   open: "msg:open",
 };
 
@@ -253,6 +254,38 @@ for (const binding of BINDINGS) {
         expect(video.hasAttribute("controls")).toBe(true);
       },
     );
+
+    it.skipIf(!binding.playsMedia)("shows a video's captions through a track", async () => {
+      mounted = binding.mountAsset({
+        src: SRC,
+        info: { ...VIDEO, content: { ...VIDEO.content, captions: { language: "en" } } },
+        alt: ALT,
+        messages,
+      });
+      const video = await view().findByLabelText(ALT);
+      const track = video.querySelector("track");
+
+      expect(track?.getAttribute("src")).toBe(`${SRC}/captions.vtt`);
+      expect(track?.getAttribute("kind")).toBe("captions");
+      expect(track?.getAttribute("srclang")).toBe("en");
+      expect(track?.getAttribute("label")).toBe("msg:captions");
+      expect(track?.hasAttribute("default")).toBe(true);
+      // The CDN is another origin, whose track the browser loads only through CORS.
+      expect(video.getAttribute("crossorigin")).toBe("anonymous");
+    });
+
+    it.skipIf(!binding.playsMedia)("adds no track to a video without captions", async () => {
+      mounted = binding.mountAsset({
+        src: SRC,
+        info: { ...VIDEO, content: { ...VIDEO.content, captions: null } },
+        alt: ALT,
+        messages,
+      });
+      const video = await view().findByLabelText(ALT);
+
+      expect(video.querySelector("track")).toBeNull();
+      expect(video.hasAttribute("crossorigin")).toBe(false);
+    });
 
     it.skipIf(!binding.playsMedia)("plays audio from the rendered file", async () => {
       mounted = binding.mountAsset({ src: SRC, info: AUDIO, alt: ALT, messages });

@@ -7,6 +7,7 @@
     AssetSession,
     type AssetView,
     AssetViewerMount,
+    assetAlt,
     formatMessage,
     getAssetAspectRatio,
     getAssetView,
@@ -32,7 +33,7 @@
     document: documentOptions,
     spreadsheet,
     onExpired,
-    alt = "",
+    alt: altProp,
     fit,
     aspectRatio,
     lazy = true,
@@ -63,7 +64,7 @@
     document: documentOptions,
     spreadsheet,
     onExpired,
-    alt,
+    alt: altProp,
   });
   let version = $state(0);
   const session = new AssetSession(() => {
@@ -73,6 +74,8 @@
     void version;
     return session.update(options);
   });
+  // The caller's alt, or the asset's own once its info arrives.
+  const alt = $derived(assetAlt(altProp, sessionState.info));
   const view: AssetView = $derived(getAssetView(options, sessionState));
   const loadKey = $derived(getAssetViewKey(view));
   const ratio = $derived(getAssetAspectRatio(view, sessionState.info, aspectRatio));
@@ -244,13 +247,24 @@
       loop={videoOptions?.loop}
       playsinline
       preload="metadata"
+      crossorigin={view.captions ? "anonymous" : undefined}
       aria-label={alt || undefined}
       onloadedmetadata={onLoadedMetadata}
       onerror={onMediaError}
       onplay={() => onPlay?.()}
       onended={() => onEnded?.()}
       ontimeupdate={onMediaTime}
-    ></video>
+    >
+      {#if view.captions}
+        <track
+          kind="captions"
+          src={view.captions.src}
+          srclang={view.captions.language}
+          label={messages.captions}
+          default
+        />
+      {/if}
+    </video>
   {:else if view.kind === "audio"}
     {#if view.waveformUrl || view.peaks}
       <div class="calmlens-asset__waveform">

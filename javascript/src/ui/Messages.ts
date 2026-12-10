@@ -50,9 +50,35 @@ export interface CalmLensMessages {
   openWebsite: string;
   /** React Native: opens a video or audio without `renderPlayer` in the device's player. */
   play: string;
+  /** The label of a video's captions track, in the player's captions menu. */
+  captions: string;
   /** React Native: opens a document, text, spreadsheet or website the component doesn't show. */
   open: string;
   unavailable: string;
+  /** The uploader's button that opens the device's camera, on phones and tablets. */
+  useCamera: string;
+  /** The media picker's search box. */
+  pickerSearch: string;
+  /** The media picker's folder path, for screen readers. */
+  pickerPath: string;
+  /** The top of the media picker's folder path. */
+  pickerAllFiles: string;
+  /** The media picker's list of subfolders, for screen readers. */
+  pickerFolders: string;
+  /** The media picker's grid of files, for screen readers. */
+  pickerFiles: string;
+  pickerLoading: string;
+  /** A folder with no files. */
+  pickerEmpty: string;
+  /** A search that found nothing. */
+  pickerNoMatches: string;
+  /** Loading couldn't finish; the error code's own message is used when there is one. */
+  pickerFailed: string;
+  pickerLoadMore: string;
+  /** `{count}` is replaced with how many files are chosen. */
+  pickerSelectedCount: string;
+  pickerSelect: string;
+  pickerCancel: string;
   [errorCode: string]: string;
 }
 
@@ -91,8 +117,25 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   openDocument: "Open document",
   openWebsite: "Open {host}",
   play: "Play",
+  captions: "Captions",
   open: "Open",
   unavailable: "Unavailable",
+  useCamera: "Use camera",
+  pickerSearch: "Search files",
+  pickerPath: "Folder",
+  pickerAllFiles: "All files",
+  pickerFolders: "Folders",
+  pickerFiles: "Files",
+  pickerLoading: "Loading…",
+  pickerEmpty: "There are no files here yet.",
+  pickerNoMatches: "No files match your search.",
+  pickerFailed: "We couldn't load the files. Please try again.",
+  pickerLoadMore: "Load more",
+  pickerSelectedCount: "{count} selected",
+  pickerSelect: "Select",
+  pickerCancel: "Cancel",
+  "picker/token-expired": "This picker has expired. Please reopen it.",
+  "picker/token-invalid": "This picker can't show these files. Please reopen it.",
 };
 
 export const resolveMessages = (overrides?: Partial<CalmLensMessages>): CalmLensMessages =>
@@ -145,18 +188,28 @@ export interface UploadItemView {
   /** Sent bytes from 0 to 100, or `undefined` for an indeterminate bar while checking. */
   progressPercent?: number;
   canRetry: boolean;
-  /** The remove button's accessible name: cancel while the file is busy. */
+  /**
+   * The remove button's accessible name: cancel while the file is busy, when the button cancels
+   * the upload and keeps its row to retry.
+   */
   removeLabel: string;
   /** The file-type icon shown when there is no image preview, as SVG markup. */
   fileIcon: string;
   size: string;
 }
 
+/**
+ * Whether a file is still waiting, uploading or being checked. Its row's remove button then
+ * cancels it, keeping the row so it can be retried.
+ */
+export const isUploadItemBusy = (item: Pick<UploadItem, "stage">): boolean =>
+  item.stage === "queued" || item.stage === "uploading" || item.stage === "checking";
+
 export const describeUploadItem = (
   item: UploadItem,
   messages: CalmLensMessages,
 ): UploadItemView => {
-  const busy = item.stage === "queued" || item.stage === "uploading" || item.stage === "checking";
+  const busy = isUploadItemBusy(item);
   return {
     message: getUploadItemMessage(item, messages),
     outcome: getUploadItemOutcome(item),

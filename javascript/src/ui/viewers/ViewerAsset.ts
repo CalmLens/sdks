@@ -48,6 +48,8 @@ export interface ViewerAsset {
     preview?: ViewerPreview | null;
     /** The adaptive (HLS) stream of video or audio asked for: playable once `ready`. */
     hls?: { status?: string; renditions?: readonly unknown[] } | null;
+    /** Captions the CDN serves as WebVTT at `/captions.vtt`, or `null` when it has none. */
+    captions?: { language?: string | null } | null;
     /** The text extracted from the content, inline when it is small (API assets only). */
     extractedText?: { type: "string"; content: string } | { type: "document"; id: string } | null;
   } | null;
