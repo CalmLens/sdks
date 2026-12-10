@@ -32,7 +32,7 @@ export const CalmLensComments = defineComponent({
     getToken: optional(Function as PropType<CommenterTokenSource>),
     sort: optional(String as PropType<CommentSort>),
     baseUrl: optional(String),
-    turnstileSiteKey: optional(String),
+    cdnBaseUrl: optional(String),
     messages: optional(Object as PropType<Partial<CommentsMessages>>),
     live: { type: Boolean, default: true },
     fetch: optional(Function as PropType<CommentsFetch>),

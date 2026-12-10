@@ -32,7 +32,7 @@ export interface CalmLensCommentsEvents {
 /**
  * `<calmlens-comments site="site_…" thread="article-1842">` shows a page's comment thread.
  * Attributes: `site`, `thread`, `url` and `page-title` (the page's, for reply emails), `token` (a
- * commenter token your server signed), `sort`, `base-url`, `turnstile-site-key` and `no-live`.
+ * commenter token your server signed), `sort`, `base-url`, `cdn-base-url` and `no-live`.
  * Set the `getToken` and `messages` properties from script. It dispatches
  * `calmlens-comment-posted`, `calmlens-session-change`, `calmlens-count-change` and
  * `calmlens-sign-in-request`.
@@ -46,7 +46,7 @@ export class CalmLensCommentsElement extends BaseElement {
     "token",
     "sort",
     "base-url",
-    "turnstile-site-key",
+    "cdn-base-url",
     "no-live",
   ];
 
@@ -131,7 +131,7 @@ export class CalmLensCommentsElement extends BaseElement {
       getToken: this.#getToken,
       sort: attribute("sort") as CommentsWidgetOptions["sort"],
       baseUrl: attribute("base-url"),
-      turnstileSiteKey: attribute("turnstile-site-key"),
+      cdnBaseUrl: attribute("cdn-base-url"),
       messages: this.#messages,
       live: !this.hasAttribute("no-live"),
       fetch: this.#fetch,

@@ -1,6 +1,7 @@
 // `calmlens comments import`: converts OpenWeb, Disqus and WordPress comment exports to
 // CalmLens Comments import lines, parents before replies, and sends them in batches with resume.
 
+import { createHash } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import {
   COMMENT_BODY_MAX_LENGTH,
@@ -456,6 +457,20 @@ const WORDPRESS_STATUS: Record<string, CommentImportLine["status"]> = {
   trash: "deleted",
 };
 
+/**
+ * A WordPress commenter's ID, the same as the CalmLens WordPress plugin's: its sign-in tokens name
+ * users `wp-user-<ID>`, so imported comments are theirs when they sign in. Guests are one commenter
+ * per email address (SHA-256 of the trimmed, lowercased address), else one per comment.
+ */
+export const wordPressCommenterId = (userId: string, address: string, commentId: string) => {
+  if (userId && userId !== "0") return `wp-user-${userId}`;
+  // PHP's strtolower: ASCII letters only.
+  const normalized = address.trim().replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+  return normalized
+    ? `wp-guest-${createHash("sha256").update(normalized).digest("hex")}`
+    : `wp-comment-${commentId}`;
+};
+
 /** Converts a WordPress export (WXR) with its posts' comments; pingbacks and trackbacks are skipped. */
 export const convertWordPress = (xml: string): CommentConversion => {
   const document = parseXml(xml);
@@ -485,7 +500,7 @@ export const convertWordPress = (xml: string): CommentConversion => {
           threadKey: postId,
           url: childText(item, "link"),
           title: htmlToText(childText(item, "title")),
-          authorId: userId && userId !== "0" ? `wordpress:${userId}` : guestAuthorId(name, address),
+          authorId: wordPressCommenterId(userId, address, id),
           authorName: name,
           authorEmail: address,
           body: htmlToText(child(comment, "wp:comment_content")?.text ?? ""),

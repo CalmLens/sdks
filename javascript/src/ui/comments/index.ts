@@ -49,7 +49,7 @@ export const COMMENTS_OPTION_NAMES = [
   "getToken",
   "sort",
   "baseUrl",
-  "turnstileSiteKey",
+  "cdnBaseUrl",
   "messages",
   "live",
   "onSignInRequest",

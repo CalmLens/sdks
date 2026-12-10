@@ -161,6 +161,29 @@ final class ImporterTest extends TestCase
         self::assertSame(ImportLine::BODY_MAX_LENGTH, strlen(mb_convert_encoding($line['body'], 'UTF-16LE', 'UTF-8')) / 2);
     }
 
+    /** The JavaScript SDK's WordPress importer checks the same fixture. */
+    public function testCommenterIdsMatchTheSharedFixture(): void
+    {
+        $fixture = json_decode((string) file_get_contents(__DIR__ . '/fixtures/commenter-ids.json'), true, 512, JSON_THROW_ON_ERROR);
+        foreach ($fixture['cases'] as $case) {
+            $line = ImportLine::build([
+                'id' => $case['commentId'],
+                'parent' => 0,
+                'postId' => 1,
+                'userId' => $case['userId'],
+                'authorName' => 'Reader',
+                'authorEmail' => $case['email'],
+                'avatarUrl' => null,
+                'content' => 'Hi',
+                'createdAt' => 1_700_000_000_000,
+            ], ['url' => null, 'title' => '']);
+            self::assertSame($case['commenterId'], $line['author']['id']);
+            if ($case['userId'] > 0) {
+                self::assertSame($case['commenterId'], Plugin::userCommenterId($case['userId']));
+            }
+        }
+    }
+
     public function testGuestsAreOneCommenterPerEmailAddress(): void
     {
         self::assertSame(ImportLine::authorId(0, 'a@example.com', 1), ImportLine::authorId(0, 'A@example.com', 2));

@@ -38,6 +38,7 @@ const messages = {
   sendCode: "msg:send-code",
   verify: "msg:verify",
   emailLabel: "msg:email",
+  humanCheck: "msg:human-check",
   codeLabel: "msg:code",
   nameLabel: "msg:name",
   composerLabel: "msg:composer",
@@ -188,7 +189,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup?.();
   cleanup = undefined;
-  delete (globalThis as { turnstile?: unknown }).turnstile;
 });
 
 /** Mounts `<calmlens-comments>` with `props` set as properties and the API served by `api`. */
@@ -326,32 +326,41 @@ describe("<calmlens-comments>", () => {
     expect(requested).toHaveBeenCalledTimes(1);
   });
 
-  it("signs in by email code with a Turnstile token", async () => {
-    (globalThis as { turnstile?: unknown }).turnstile = {
-      render: (_container: HTMLElement, options: { callback: (token: string) => void }) => {
-        options.callback("turnstile-ok");
-        return "w1";
-      },
-      reset: () => {},
-      remove: () => {},
-    };
+  it("signs in by email code with a token from the CDN's human check", async () => {
     const api = serve({
       "GET /comments": () => page([]),
       "POST /sessions/email-code": () => ({}),
       "POST /sessions/email": () => session("Ada", null),
     });
-    const element = mountElement(api, { "turnstile-site-key": "1x00000000000000000000AA" });
+    const element = mountElement(api, { "cdn-base-url": "https://cdn.test/v1" });
     fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
     const email = await within(element).findByRole("textbox", { name: "msg:email" });
     expect(document.activeElement).toBe(email);
     fireEvent.input(email, { target: { value: "ada@example.com" } });
-    // Turnstile renders once the email form is in the page.
-    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    // The check runs in the CDN's page, which sends its token to this page's origin only.
+    const frame = within(element).getByTitle("msg:human-check") as HTMLIFrameElement;
+    const src = new URL(frame.src);
+    expect(`${src.origin}${src.pathname}`).toBe("https://cdn.test/v1/embed/human-check");
+    expect(src.searchParams.get("origin")).toBe(location.origin);
+    const answer = (token: string, origin: string, source: Window | null) =>
+      dispatchEvent(
+        new MessageEvent("message", {
+          data: { calmlensHumanCheck: 1, type: "token", token },
+          origin,
+          source,
+        }),
+      );
+    answer("human-ok", "https://cdn.test", frame.contentWindow);
+    // Messages from another origin, or from anything but the frame, are ignored.
+    answer("forged-origin", "https://evil.test", frame.contentWindow);
+    answer("forged-source", "https://cdn.test", window);
+
     fireEvent.click(within(element).getByRole("button", { name: "msg:send-code" }));
     const code = await within(element).findByRole("textbox", { name: "msg:code" });
     const sent = api.find("POST /sessions/email-code")[0];
     expect(sent?.body).toEqual({ email: "ada@example.com" });
-    expect(sent?.headers["x-turnstile-token"]).toBe("turnstile-ok");
+    expect(sent?.headers["x-turnstile-token"]).toBe("human-ok");
 
     fireEvent.input(code, { target: { value: "123456" } });
     fireEvent.input(within(element).getByRole("textbox", { name: "msg:name" }), {
@@ -367,6 +376,30 @@ describe("<calmlens-comments>", () => {
     expect(JSON.parse(localStorage.getItem(`calmlens-comments:${SITE}`) ?? "{}").session).toBe(
       "sess_Ada",
     );
+  });
+
+  it("sends no token when the CDN's human check isn't required, as in local development", async () => {
+    const api = serve({
+      "GET /comments": () => page([]),
+      "POST /sessions/email-code": () => ({}),
+    });
+    const element = mountElement(api, { "cdn-base-url": "https://cdn.test/v1" });
+    fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
+    const email = await within(element).findByRole("textbox", { name: "msg:email" });
+    fireEvent.input(email, { target: { value: "ada@example.com" } });
+    const frame = within(element).getByTitle("msg:human-check") as HTMLIFrameElement;
+    dispatchEvent(
+      new MessageEvent("message", {
+        data: { calmlensHumanCheck: 1, type: "not-required" },
+        origin: "https://cdn.test",
+        source: frame.contentWindow,
+      }),
+    );
+    fireEvent.click(within(element).getByRole("button", { name: "msg:send-code" }));
+    await within(element).findByRole("textbox", { name: "msg:code" });
+    const sent = api.find("POST /sessions/email-code")[0];
+    expect(sent?.body).toEqual({ email: "ada@example.com" });
+    expect(sent?.headers["x-turnstile-token"]).toBeUndefined();
   });
 
   describe("signed in", () => {
@@ -760,7 +793,8 @@ describe("<calmlens-comments>", () => {
       stylesheet:
         "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,700;1,400&display=swap",
     };
-    const themed = () => serve({ "GET /comments": () => page([comment("cmt_1")], null, [{}, { font }]) });
+    const themed = () =>
+      serve({ "GET /comments": () => page([comment("cmt_1")], null, [{}, { font }]) });
     const first = mountElement(themed());
     await waitFor(() => expect(articles(first)).toEqual(["cmt_1"]));
     expect(fontLinks()).toEqual([font.stylesheet]);

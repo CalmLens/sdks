@@ -1,0 +1,123 @@
+// The email sign-in's human check: a Cloudflare Turnstile challenge that runs in a CalmLens CDN page
+// (`<cdnBaseUrl>/embed/human-check`) shown in an iframe, so CalmLens's own Turnstile key works on any
+// site. The page sends each token to this page's origin by `postMessage`; the widget accepts only
+// messages from the CDN's origin and its own frame. The frame takes no space unless Cloudflare
+// needs the reader to interact (`interactive`). Where the CDN has no site key (local development),
+// the page answers `not-required` and `token()` gives an empty token, which the widget doesn't send.
+
+/** The CDN's base URL when the widget isn't given one. */
+export const DEFAULT_COMMENTS_CDN_BASE_URL = "https://cdn.calmlens.com/v1";
+
+/** How long `token()` waits for the check before giving up. */
+const TOKEN_TIMEOUT_MS = 30_000;
+
+type HumanCheckMessage =
+  | { calmlensHumanCheck: 1; type: "token"; token: string }
+  | { calmlensHumanCheck: 1; type: "interactive" | "not-required" | "expired" | "error" };
+
+const isHumanCheckMessage = (data: unknown): data is HumanCheckMessage =>
+  typeof data === "object" &&
+  data !== null &&
+  (data as { calmlensHumanCheck?: unknown }).calmlensHumanCheck === 1 &&
+  (((data as { type?: unknown }).type === "token" &&
+    typeof (data as { token?: unknown }).token === "string") ||
+    ["interactive", "not-required", "expired", "error"].includes(
+      (data as { type?: unknown }).type as string,
+    ));
+
+export class HumanCheckError extends Error {
+  readonly code = "turnstile/failed";
+}
+
+/**
+ * Starts the human check in `frame`, which the caller places in the page; `token()` waits for its
+ * answer and rejects with a `HumanCheckError` when the check fails or doesn't answer in time. Moving
+ * the frame reloads it, which starts the check again.
+ */
+export const renderHumanCheck = (options: {
+  cdnBaseUrl?: string;
+  theme: "light" | "dark";
+  title: string;
+}) => {
+  const base = (options.cdnBaseUrl ?? DEFAULT_COMMENTS_CDN_BASE_URL).replace(/\/+$/, "");
+  const url = new URL(`${base}/embed/human-check`, location.href);
+  url.searchParams.set("origin", location.origin);
+  url.searchParams.set("theme", options.theme);
+  const cdnOrigin = url.origin;
+  const frame = document.createElement("iframe");
+  frame.className = "calmlens-comments__human-check";
+  frame.src = url.href;
+  frame.title = options.title;
+  // The same scheme as the page inside, so the frame stays transparent.
+  frame.style.colorScheme = options.theme;
+
+  let current: string | undefined;
+  let notRequired = false;
+  let failed = false;
+  const waiting = new Set<{ resolve: (token: string) => void; reject: (error: Error) => void }>();
+  const settle = (result: { token: string } | { error: Error }) => {
+    for (const waiter of waiting)
+      "token" in result ? waiter.resolve(result.token) : waiter.reject(result.error);
+    waiting.clear();
+  };
+  const onMessage = (event: MessageEvent) => {
+    if (event.origin !== cdnOrigin || !frame.contentWindow || event.source !== frame.contentWindow)
+      return;
+    if (!isHumanCheckMessage(event.data)) return;
+    if (event.data.type === "token") {
+      current = event.data.token;
+      failed = false;
+      settle({ token: current });
+    } else if (event.data.type === "not-required") {
+      notRequired = true;
+      settle({ token: "" });
+    } else if (event.data.type === "interactive") {
+      frame.dataset.interactive = "";
+    } else if (event.data.type === "expired") {
+      current = undefined;
+    } else {
+      failed = true;
+      settle({ error: new HumanCheckError("The human check failed") });
+    }
+  };
+  addEventListener("message", onMessage);
+
+  return {
+    frame,
+    token: (): Promise<string> => {
+      if (current) return Promise.resolve(current);
+      if (notRequired) return Promise.resolve("");
+      if (failed) return Promise.reject(new HumanCheckError("The human check failed"));
+      return new Promise((resolve, reject) => {
+        const waiter = {
+          resolve: (token: string) => {
+            clearTimeout(timer);
+            resolve(token);
+          },
+          reject: (error: Error) => {
+            clearTimeout(timer);
+            reject(error);
+          },
+        };
+        const timer = setTimeout(() => {
+          waiting.delete(waiter);
+          reject(new HumanCheckError("The human check didn't answer"));
+        }, TOKEN_TIMEOUT_MS);
+        waiting.add(waiter);
+      });
+    },
+    /** Asks for a new answer: each token is good for one request. */
+    reset: () => {
+      current = undefined;
+      failed = false;
+      frame.contentWindow?.postMessage({ calmlensHumanCheck: 1, type: "reset" }, cdnOrigin);
+    },
+    remove: () => {
+      removeEventListener("message", onMessage);
+      settle({ error: new HumanCheckError("The human check was closed") });
+      frame.remove();
+    },
+  };
+};
+
+export type HumanCheck = ReturnType<typeof renderHumanCheck>;

@@ -62,6 +62,8 @@ export interface CommentsMessages {
   /** `{name}` is the signed-in commenter's name. */
   signedInAs: string;
   emailLabel: string;
+  /** The title of the email sign-in's human check, a frame screen readers announce. */
+  humanCheck: string;
   sendCode: string;
   /** `{email}` is the address the code went to. */
   codeSent: string;
@@ -127,6 +129,7 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   signOut: "Sign out",
   signedInAs: "Signed in as {name}",
   emailLabel: "Email address",
+  humanCheck: "Human check",
   sendCode: "Email me a code",
   codeSent: "We sent a six-digit code to {email}.",
   codeLabel: "Code",

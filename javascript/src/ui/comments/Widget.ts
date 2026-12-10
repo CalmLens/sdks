@@ -20,6 +20,7 @@ import {
   type WidgetComment,
   type WidgetCommentPage,
 } from "./Api";
+import { type HumanCheck, HumanCheckError, renderHumanCheck } from "./HumanCheck";
 import {
   type CommentsMessages,
   commentsErrorMessage,
@@ -28,7 +29,6 @@ import {
 } from "./Messages";
 import { readCommenterSession, writeCommenterSession } from "./Session";
 import { applyCommentTheme } from "./Theme";
-import { renderTurnstile } from "./Turnstile";
 
 export type CommentsThread = WidgetCommentPage["thread"];
 
@@ -56,8 +56,11 @@ export interface CommentsWidgetOptions {
   sort?: CommentSort;
   /** The API's base URL, `https://api.calmlens.com/v1` by default. */
   baseUrl?: string;
-  /** The Turnstile site key for the email sign-in. */
-  turnstileSiteKey?: string;
+  /**
+   * The CDN's base URL, `https://cdn.calmlens.com/v1` by default. The email sign-in's human check
+   * runs in a page from it.
+   */
+  cdnBaseUrl?: string;
   /** Replaces some or all of the text the widget shows. */
   messages?: Partial<CommentsMessages>;
   /** Shows new comments as they arrive. Defaults to `true`. */
@@ -173,7 +176,7 @@ class CommentsWidgetView implements CommentsWidget {
   #signIn: SignInStep = { step: "idle" };
   /** A form's error, by the form's key. */
   #errors = new Map<string, string>();
-  #turnstile?: Awaited<ReturnType<typeof renderTurnstile>>;
+  #humanCheck?: HumanCheck;
   #socket?: WebSocket;
   #socketDelay = 1000;
   #socketTimer?: ReturnType<typeof setTimeout>;
@@ -236,7 +239,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#destroyed = true;
     this.#load?.abort();
     this.#disconnect();
-    this.#turnstile?.remove();
+    this.#humanCheck?.remove();
     this.#root.replaceChildren();
     this.#root.classList.remove("calmlens-comments");
     this.#root.removeAttribute("role");
@@ -537,11 +540,13 @@ class CommentsWidgetView implements CommentsWidget {
     this.#render();
     try {
       let turnstileToken: string | undefined;
-      if (this.#turnstile) {
-        turnstileToken = await this.#turnstile.token();
-        this.#turnstile.reset();
+      if (this.#humanCheck) {
+        turnstileToken = await this.#humanCheck.token();
+        this.#humanCheck.reset();
       }
       await this.#api.sendEmailCode(email, turnstileToken);
+      this.#humanCheck?.remove();
+      this.#humanCheck = undefined;
       this.#signIn = { step: "code", email };
       this.#errors.delete("sign-in");
       this.#focusAfterRender = "code";
@@ -872,20 +877,18 @@ class CommentsWidgetView implements CommentsWidget {
         }
       }
     }
-    if (this.#signIn.step === "email" && this.#options.turnstileSiteKey && !this.#turnstile) {
-      const container = this.#content.querySelector<HTMLElement>(".calmlens-comments__turnstile");
+    if (this.#signIn.step === "email") {
+      const container = this.#content.querySelector<HTMLElement>(
+        ".calmlens-comments__human-check-slot",
+      );
+      // One check per sign-in, placed in each render's form (each move reloads it).
       if (container) {
-        void renderTurnstile(container, this.#options.turnstileSiteKey)
-          .then((turnstile) => {
-            this.#turnstile = turnstile;
-          })
-          .catch(() => {
-            this.#errors.set(
-              "sign-in",
-              this.#messages["turnstile/failed"] ?? this.#messages.failed,
-            );
-            this.#render();
-          });
+        this.#humanCheck ??= renderHumanCheck({
+          cdnBaseUrl: this.#options.cdnBaseUrl,
+          theme: this.#root.dataset.colorScheme === "dark" ? "dark" : "light",
+          title: this.#messages.humanCheck,
+        });
+        container.append(this.#humanCheck.frame);
       }
     }
   }
@@ -986,7 +989,7 @@ class CommentsWidgetView implements CommentsWidget {
             "data-focus": "email",
           }),
         ]),
-        el("div", { class: "calmlens-comments__turnstile" }),
+        el("div", { class: "calmlens-comments__human-check-slot" }),
         el("div", { class: "calmlens-comments__buttons" }, [
           el("button", { type: "submit", class: "calmlens-button", disabled: busy }, [m.sendCode]),
           button(m.cancel, () => this.#cancelSignIn(), {
@@ -1064,8 +1067,8 @@ class CommentsWidgetView implements CommentsWidget {
 
   #cancelSignIn() {
     this.#signIn = { step: "idle" };
-    this.#turnstile?.remove();
-    this.#turnstile = undefined;
+    this.#humanCheck?.remove();
+    this.#humanCheck = undefined;
     this.#errors.delete("sign-in");
     this.#focusAfterRender = "sign-in";
     this.#render();
@@ -1427,7 +1430,8 @@ class CommentsWidgetView implements CommentsWidget {
   }
 }
 
-const codeOf = (error: unknown) => (error instanceof CommentsApiError ? error.code : undefined);
+const codeOf = (error: unknown) =>
+  error instanceof CommentsApiError || error instanceof HumanCheckError ? error.code : undefined;
 
 /** A comment's time in the page's language. */
 const formatTime = (time: Date, root: HTMLElement) => {

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import commenterIds from "../../../wordpress/tests/fixtures/commenter-ids.json";
 import {
   type CommentImportLine,
   type CommentImportResult,
@@ -11,6 +12,7 @@ import {
   convertWordPress,
   parseCsv,
   sendCommentImport,
+  wordPressCommenterId,
 } from "../../src/cli/comments";
 
 const ids = (lines: CommentImportLine[]) => lines.map((line) => line.id);
@@ -224,7 +226,7 @@ describe("WordPress", () => {
       parentId: "7",
       thread: { key: "42", url: "https://blog.example/hello/", title: "Hello & welcome" },
       author: {
-        id: "email:ann@example.com",
+        id: wordPressCommenterId("", "ann@example.com", "8"),
         name: "Ann",
         email: "ann@example.com",
         avatarUrl: null,
@@ -233,10 +235,18 @@ describe("WordPress", () => {
       createdAt: Date.UTC(2024, 2, 1, 9, 30),
       status: "published",
     });
-    expect(lines[0]?.author.id).toBe("wordpress:1");
+    expect(lines[0]?.author.id).toBe("wp-user-1");
     expect(lines[2]?.status).toBe("removed");
     expect(lines[3]?.status).toBe("deleted");
   });
+});
+
+// The CalmLens WordPress plugin signs readers in, and imports, with the same IDs: its PHPUnit tests
+// check this fixture too, so imported comments and the signed-in reader are one commenter.
+test("WordPress commenter IDs match the WordPress plugin's", () => {
+  for (const { userId, email, commentId, commenterId } of commenterIds.cases) {
+    expect(wordPressCommenterId(String(userId), email, String(commentId))).toBe(commenterId);
+  }
 });
 
 test("parseCsv keeps quoted commas, quotes and line breaks", () => {

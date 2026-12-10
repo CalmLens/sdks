@@ -68,6 +68,9 @@ export const COMMENTS_STYLES = `
 }
 .calmlens-comments__sign-in, .calmlens-comments__composer { display: grid; gap: 8px; }
 .calmlens-comments__sign-in p { margin: 0; }
+/* The human check takes no space unless Cloudflare needs the reader to interact. */
+.calmlens-comments__human-check { display: block; border: 0; width: 300px; max-width: 100%; height: 0; }
+.calmlens-comments__human-check[data-interactive] { height: 65px; }
 .calmlens-comments__field { display: grid; gap: 4px; font-size: 0.875em; max-inline-size: 360px; }
 .calmlens-comments__field input { padding-block: 8px; padding-inline: 10px; font-size: 1rem; }
 .calmlens-comments__input {
