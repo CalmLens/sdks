@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"calmlens.com/go/calmlens"
+	"calmlens.com/go/calmlens/internal/assetgrant"
 	"calmlens.com/go/calmlens/internal/fixtures"
 )
 
