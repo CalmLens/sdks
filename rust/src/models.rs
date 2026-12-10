@@ -5287,6 +5287,12 @@ string_enum! {
         StatusUntil = "status-until",
         /// The `strikes` fact.
         Strikes = "strikes",
+        /// The `signal` fact.
+        Signal = "signal",
+        /// The `outcome` fact.
+        Outcome = "outcome",
+        /// The `asset-id` fact.
+        AssetId = "asset-id",
     }
 }
 

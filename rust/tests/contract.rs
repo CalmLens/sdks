@@ -2181,6 +2181,10 @@ fn values() -> BTreeMap<&'static str, String> {
         ),
         ("CdnResource::Hls", CdnResource::Hls.as_str().to_owned()),
         ("CdnResource::Clip", CdnResource::Clip.as_str().to_owned()),
+        (
+            "CdnResource::Captions",
+            CdnResource::Captions.as_str().to_owned(),
+        ),
         ("CdnResource::Embed", CdnResource::Embed.as_str().to_owned()),
         (
             "CdnResource::Placeholder",

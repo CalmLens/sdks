@@ -150,6 +150,8 @@ public final class ErrorCodes {
   public static final String ASSET_CONTENT_PURGED = "asset/content-purged";
   /** {@code asset/not-reviewable} (HTTP 409): {@code details.reason} is {@code child-asset} or {@code content-unavailable}. */
   public static final String ASSET_NOT_REVIEWABLE = "asset/not-reviewable";
+  /** {@code asset/not-trashed} (HTTP 409): the asset isn't in the trash, so there is nothing to restore. */
+  public static final String ASSET_NOT_TRASHED = "asset/not-trashed";
   /** {@code support-ticket/not-found} (HTTP 404). */
   public static final String SUPPORT_TICKET_NOT_FOUND = "support-ticket/not-found";
   /** {@code asset/duplicate-external-id} (HTTP 409). */
@@ -176,6 +178,8 @@ public final class ErrorCodes {
   public static final String AUTHOR_STATUS_UNTIL_INVALID = "author/status-until-invalid";
   /** {@code site/not-found} (HTTP 404). */
   public static final String SITE_NOT_FOUND = "site/not-found";
+  /** {@code human-check/required} (HTTP 403). */
+  public static final String HUMAN_CHECK_REQUIRED = "human-check/required";
   /** {@code site/changed} (HTTP 409). */
   public static final String SITE_CHANGED = "site/changed";
   /** {@code custom-domain/not-found} (HTTP 404). */
@@ -411,6 +415,7 @@ public final class ErrorCodes {
       Map.entry(ASSET_CONTENT_UNAVAILABLE, 409),
       Map.entry(ASSET_CONTENT_PURGED, 409),
       Map.entry(ASSET_NOT_REVIEWABLE, 409),
+      Map.entry(ASSET_NOT_TRASHED, 409),
       Map.entry(SUPPORT_TICKET_NOT_FOUND, 404),
       Map.entry(ASSET_DUPLICATE_EXTERNAL_ID, 409),
       Map.entry(FOLDER_NOT_FOUND, 404),
@@ -424,6 +429,7 @@ public final class ErrorCodes {
       Map.entry(AUTHOR_CHANGED, 409),
       Map.entry(AUTHOR_STATUS_UNTIL_INVALID, 422),
       Map.entry(SITE_NOT_FOUND, 404),
+      Map.entry(HUMAN_CHECK_REQUIRED, 403),
       Map.entry(SITE_CHANGED, 409),
       Map.entry(CUSTOM_DOMAIN_NOT_FOUND, 404),
       Map.entry(CUSTOM_DOMAIN_HOSTNAME_TAKEN, 409),

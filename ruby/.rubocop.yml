@@ -35,6 +35,9 @@ Metrics/ClassLength:
   Exclude:
     # The fake API answers every endpoint from one class, like the server's router.
     - 'lib/calmlens/testing/fake_api.rb'
+# Route and message tables are data: each counts as one line.
+Metrics/ModuleLength:
+  CountAsOne: ['hash']
 Metrics/ParameterLists:
   Max: 10
   CountKeywordArgs: false
