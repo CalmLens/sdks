@@ -778,6 +778,13 @@ final class MockApi {
       }
       if (parts.size() == 4 && parts.get(2).equals("metadata-fields") && method.equals("DELETE"))
         return deleteMetadataField(parts.get(3), q);
+      if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("signals") && method.equals("GET")) {
+        // The mock records no bot or spam signals: a known author has none.
+        author(parts.get(3));
+        JsonObject signals = new JsonObject();
+        signals.add("items", new JsonArray());
+        return signals;
+      }
       if (parts.size() == 4 && parts.get(2).equals("authors")) {
         switch (method) {
           case "GET": return toAuthor(author(parts.get(3)), true);

@@ -62,7 +62,7 @@ export interface CommentsMessages {
   /** `{name}` is the signed-in commenter's name. */
   signedInAs: string;
   emailLabel: string;
-  /** The title of the email sign-in's human check, a frame screen readers announce. */
+  /** The title of the human check (at email sign-in, or before posting), a frame screen readers announce. */
   humanCheck: string;
   sendCode: string;
   /** `{email}` is the address the code went to. */

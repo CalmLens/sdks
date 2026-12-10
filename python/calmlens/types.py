@@ -191,7 +191,7 @@ EventFactKey = Union[Literal[
     "previous-organisation-name", "organisation-name", "method", "api-keys-revoked", "connectors-paused",
     "key-id", "key-name", "created-by-name", "revoked-by-name", "deleted-by-name", "connector-id",
     "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until",
-    "strikes", "replaced-by-asset-id", "test",
+    "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "test",
 ], str]
 #: A registered fact value: text, an integer count, a time in epoch milliseconds (such as
 #: ``resumes-at``), a boolean, a list of values (such as ``flagged-categories``) or ``None``.

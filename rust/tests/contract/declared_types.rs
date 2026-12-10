@@ -141,6 +141,7 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "authors().list" => op(|o| async move { c.authors().list(o).await }),
         "authors().retrieve" => op(|o| async move { c.authors().retrieve(o).await }),
         "authors().update" => op(|o| async move { c.authors().update(o).await }),
+        "authors().list_signals" => op(|o| async move { c.authors().list_signals(o).await }),
         "authors().delete" => op(|o| async move { c.authors().delete(o).await }),
         "sites().list" => op(|o| async move { c.sites().list(o).await }),
         "sites().create" => op(|o| async move { c.sites().create(o).await }),

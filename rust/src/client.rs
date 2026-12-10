@@ -2566,8 +2566,8 @@ impl SitesClient<'_> {
             )
             .await
     }
-    /// Changes a site's name, origins, default folder or comments settings; comments settings
-    /// left out stay.
+    /// Changes a site's name, origins, default folder, human check or comments settings;
+    /// comments settings left out stay.
     pub async fn update(&self, options: UpdateSite) -> Result<Site> {
         let path = Self::path(&options.site_id)?;
         let request = self

@@ -127,6 +127,9 @@ const (
 	FactAuthorID                 EventFactKey = "author-id"
 	FactStatusUntil              EventFactKey = "status-until"
 	FactStrikes                  EventFactKey = "strikes"
+	FactSignal                   EventFactKey = "signal"
+	FactOutcome                  EventFactKey = "outcome"
+	FactAssetID                  EventFactKey = "asset-id"
 	FactTest                     EventFactKey = "test"
 )
 

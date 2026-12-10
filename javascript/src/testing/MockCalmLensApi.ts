@@ -2625,6 +2625,17 @@ export class MockCalmLensApi {
       if (collection === "metadata-fields" && itemId !== undefined && itemAction === undefined) {
         if (method === "DELETE") return [200, this.deleteMetadataField(itemId, request.query)];
       }
+      if (
+        collection === "authors" &&
+        itemId !== undefined &&
+        itemAction === "signals" &&
+        more.length === 0 &&
+        method === "GET"
+      ) {
+        // The mock gives no bot or spam signals: an author it knows has none.
+        this.findAuthor(itemId);
+        return [200, { items: [] }];
+      }
       if (collection === "authors" && itemId !== undefined && itemAction === undefined) {
         switch (method) {
           case "GET":

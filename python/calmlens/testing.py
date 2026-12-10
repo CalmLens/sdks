@@ -2914,6 +2914,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 if method != "GET":
                     raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /authors")
                 return self._list_authors(query)
+            if len(parts) == 3 and parts[2] == "signals" and method == "GET":
+                # The mock records no bot or spam signals: a known author has none.
+                self._author(parts[1])
+                return {"items": []}
             if len(parts) > 2 or method not in ("GET", "PATCH", "DELETE"):
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
             if method == "GET":
