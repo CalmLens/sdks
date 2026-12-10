@@ -5022,7 +5022,7 @@
               "dnsRecord": {
                 "type": "CNAME",
                 "name": "images.dailybugle.example",
-                "value": "domains.cdn.calmlens.com"
+                "value": "domains.calmlens.com"
               },
               "problems": [],
               "cloudinaryPaths": true,

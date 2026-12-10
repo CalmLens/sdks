@@ -903,7 +903,7 @@ _DOMAIN_UPDATE_KEYS = ("siteId", "cloudinaryPaths")
 _DOMAIN_HOSTNAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}")
 _DOMAIN_HOSTNAME_MAX_LENGTH = 253
 #: What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget).
-_DOMAIN_CNAME_TARGET = "domains.cdn.calmlens.com"
+_DOMAIN_CNAME_TARGET = "domains.calmlens.com"
 _COMMENT_PREMODERATIONS = ("off", "new-commenters", "all")
 _COMMENT_SORTS = ("newest", "oldest", "top")
 _COMMENT_STATUSES = ("published", "limited", "pending", "removed", "deleted")

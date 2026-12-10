@@ -5516,7 +5516,7 @@
           "dnsRecord": {
             "type": "CNAME",
             "name": "images.dailybugle.example",
-            "value": "domains.cdn.calmlens.com"
+            "value": "domains.calmlens.com"
           },
           "problems": [
             "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -5559,7 +5559,7 @@
           "dnsRecord": {
             "type": "CNAME",
             "name": "images.dailybugle.example",
-            "value": "domains.cdn.calmlens.com"
+            "value": "domains.calmlens.com"
           },
           "problems": [
             "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -5596,7 +5596,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -5633,7 +5633,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -5664,7 +5664,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -5700,7 +5700,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -159695,7 +159695,7 @@
           "dnsRecord": {
             "type": "CNAME",
             "name": "images.dailybugle.example",
-            "value": "domains.cdn.calmlens.com"
+            "value": "domains.calmlens.com"
           },
           "problems": [
             "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -159738,7 +159738,7 @@
           "dnsRecord": {
             "type": "CNAME",
             "name": "images.dailybugle.example",
-            "value": "domains.cdn.calmlens.com"
+            "value": "domains.calmlens.com"
           },
           "problems": [
             "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -159781,7 +159781,7 @@
           "dnsRecord": {
             "type": "CNAME",
             "name": "images.dailybugle.example",
-            "value": "domains.cdn.calmlens.com"
+            "value": "domains.calmlens.com"
           },
           "problems": [
             "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -159824,7 +159824,7 @@
           "dnsRecord": {
             "type": "CNAME",
             "name": "images.dailybugle.example",
-            "value": "domains.cdn.calmlens.com"
+            "value": "domains.calmlens.com"
           },
           "problems": [
             "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -159865,7 +159865,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -159904,7 +159904,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -159943,7 +159943,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -159982,7 +159982,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -160017,7 +160017,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -160054,7 +160054,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -160089,7 +160089,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -160131,7 +160131,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -160171,7 +160171,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -160211,7 +160211,7 @@
       "dnsRecord": {
         "type": "CNAME",
         "name": "images.dailybugle.example",
-        "value": "domains.cdn.calmlens.com"
+        "value": "domains.calmlens.com"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."

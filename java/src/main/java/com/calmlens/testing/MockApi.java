@@ -3614,7 +3614,7 @@ final class MockApi {
   /** A custom domain's hostname: a subdomain, ending in an alphabetic top-level domain (CustomDomain.ts). */
   private static final Pattern DOMAIN_HOSTNAME = Pattern.compile("(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.){2,}[a-z]{2,63}");
   /** What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget). */
-  private static final String DOMAIN_CNAME_TARGET = "domains.cdn.calmlens.com";
+  private static final String DOMAIN_CNAME_TARGET = "domains.calmlens.com";
   private static final Pattern SITE_ID = Pattern.compile("site_[0-9A-Za-z]{20}");
   private static final List<String> DOMAIN_CREATE_KEYS = List.of("hostname", "siteId", "cloudinaryPaths");
   private static final List<String> DOMAIN_UPDATE_KEYS = List.of("siteId", "cloudinaryPaths");

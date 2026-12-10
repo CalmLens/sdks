@@ -16,7 +16,7 @@ const HOSTNAME_MAX_LENGTH: usize = 253;
 /// CalmLens's own domain, which no customer can claim, nor any of its subdomains.
 const CALMLENS_DOMAIN: &str = "calmlens.com";
 /// What every domain's CNAME record points to (CustomDomains.ts, `customDomainCnameTarget`).
-const CNAME_TARGET: &str = "domains.cdn.calmlens.com";
+const CNAME_TARGET: &str = "domains.calmlens.com";
 
 const DOMAIN_CREATE_KEYS: [&str; 3] = ["hostname", "siteId", "cloudinaryPaths"];
 const DOMAIN_UPDATE_KEYS: [&str; 2] = ["siteId", "cloudinaryPaths"];

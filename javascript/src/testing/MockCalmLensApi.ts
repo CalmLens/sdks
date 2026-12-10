@@ -1174,7 +1174,7 @@ const DOMAIN_UPDATE_KEYS: readonly string[] = ["siteId", "cloudinaryPaths"];
 const DOMAIN_HOSTNAME_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$/;
 const DOMAIN_HOSTNAME_MAX_LENGTH = 253;
 /** What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget). */
-const DOMAIN_CNAME_TARGET = "domains.cdn.calmlens.com";
+const DOMAIN_CNAME_TARGET = "domains.calmlens.com";
 const SITE_UPDATE_KEYS: readonly string[] = [
   "name",
   "origins",

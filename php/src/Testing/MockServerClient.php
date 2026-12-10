@@ -4372,7 +4372,7 @@ final class MockServerClient
     private const DOMAIN_HOSTNAME_PATTERN = '/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$/D';
     private const DOMAIN_HOSTNAME_MAX_LENGTH = 253;
     /** What every domain's CNAME record points to, like the API's. */
-    private const DOMAIN_CNAME_TARGET = 'domains.cdn.calmlens.com';
+    private const DOMAIN_CNAME_TARGET = 'domains.calmlens.com';
     private const SITE_ID_PATTERN = '/^site_[0-9A-Za-z]{20}$/D';
 
     private function domain(string $domainId): array

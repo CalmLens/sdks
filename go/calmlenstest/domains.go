@@ -18,7 +18,7 @@ const (
 	// domainHostnameMaxLength is the longest hostname the API takes.
 	domainHostnameMaxLength = 253
 	// domainCNAMETarget is what every domain's CNAME record points to (customDomainCnameTarget).
-	domainCNAMETarget = "domains.cdn.calmlens.com"
+	domainCNAMETarget = "domains.calmlens.com"
 	// calmLensDomain is CalmLens's own domain, which no customer can claim.
 	calmLensDomain = "calmlens.com"
 )

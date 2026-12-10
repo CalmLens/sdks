@@ -99,7 +99,7 @@ module CalmLens
       DOMAIN_HOSTNAME_PATTERN = /\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}\z/
       DOMAIN_HOSTNAME_MAX_LENGTH = 253
       # What every domain's CNAME record points to (customDomainCnameTarget).
-      DOMAIN_CNAME_TARGET = 'domains.cdn.calmlens.com'
+      DOMAIN_CNAME_TARGET = 'domains.calmlens.com'
       # The longest site origin, page URL, thread title, thread key, import source ID, commenter
       # name and comment body the API takes (Site.ts, Comments.ts).
       SITE_ORIGIN_MAX_LENGTH = 253
