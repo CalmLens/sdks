@@ -62,10 +62,6 @@ public final class ErrorCodes {
   public static final String TRANSFORM_INVALID = "transform/invalid";
   /** {@code transform-options/invalid} (HTTP 400). */
   public static final String TRANSFORM_OPTIONS_INVALID = "transform-options/invalid";
-  /** {@code transform/signature-required} (HTTP 403). */
-  public static final String TRANSFORM_SIGNATURE_REQUIRED = "transform/signature-required";
-  /** {@code transform/signature-invalid} (HTTP 403). */
-  public static final String TRANSFORM_SIGNATURE_INVALID = "transform/signature-invalid";
   /** {@code remote-url/too-many-redirects} (HTTP 400). */
   public static final String REMOTE_URL_TOO_MANY_REDIRECTS = "remote-url/too-many-redirects";
   /** {@code cursor/invalid} (HTTP 400). */
@@ -150,8 +146,6 @@ public final class ErrorCodes {
   public static final String ASSET_CONTENT_PURGED = "asset/content-purged";
   /** {@code asset/not-reviewable} (HTTP 409): {@code details.reason} is {@code child-asset} or {@code content-unavailable}. */
   public static final String ASSET_NOT_REVIEWABLE = "asset/not-reviewable";
-  /** {@code asset/not-trashed} (HTTP 409): the asset isn't in the trash, so there is nothing to restore. */
-  public static final String ASSET_NOT_TRASHED = "asset/not-trashed";
   /** {@code support-ticket/not-found} (HTTP 404). */
   public static final String SUPPORT_TICKET_NOT_FOUND = "support-ticket/not-found";
   /** {@code asset/duplicate-external-id} (HTTP 409). */
@@ -178,8 +172,6 @@ public final class ErrorCodes {
   public static final String AUTHOR_STATUS_UNTIL_INVALID = "author/status-until-invalid";
   /** {@code site/not-found} (HTTP 404). */
   public static final String SITE_NOT_FOUND = "site/not-found";
-  /** {@code human-check/required} (HTTP 403). */
-  public static final String HUMAN_CHECK_REQUIRED = "human-check/required";
   /** {@code site/changed} (HTTP 409). */
   public static final String SITE_CHANGED = "site/changed";
   /** {@code custom-domain/not-found} (HTTP 404). */
@@ -371,8 +363,6 @@ public final class ErrorCodes {
       Map.entry(SEARCH_UNAVAILABLE, 503),
       Map.entry(TRANSFORM_INVALID, 400),
       Map.entry(TRANSFORM_OPTIONS_INVALID, 400),
-      Map.entry(TRANSFORM_SIGNATURE_REQUIRED, 403),
-      Map.entry(TRANSFORM_SIGNATURE_INVALID, 403),
       Map.entry(REMOTE_URL_TOO_MANY_REDIRECTS, 400),
       Map.entry(CURSOR_INVALID, 400),
       Map.entry(API_KEY_MISSING, 401),
@@ -415,7 +405,6 @@ public final class ErrorCodes {
       Map.entry(ASSET_CONTENT_UNAVAILABLE, 409),
       Map.entry(ASSET_CONTENT_PURGED, 409),
       Map.entry(ASSET_NOT_REVIEWABLE, 409),
-      Map.entry(ASSET_NOT_TRASHED, 409),
       Map.entry(SUPPORT_TICKET_NOT_FOUND, 404),
       Map.entry(ASSET_DUPLICATE_EXTERNAL_ID, 409),
       Map.entry(FOLDER_NOT_FOUND, 404),
@@ -429,7 +418,6 @@ public final class ErrorCodes {
       Map.entry(AUTHOR_CHANGED, 409),
       Map.entry(AUTHOR_STATUS_UNTIL_INVALID, 422),
       Map.entry(SITE_NOT_FOUND, 404),
-      Map.entry(HUMAN_CHECK_REQUIRED, 403),
       Map.entry(SITE_CHANGED, 409),
       Map.entry(CUSTOM_DOMAIN_NOT_FOUND, 404),
       Map.entry(CUSTOM_DOMAIN_HOSTNAME_TAKEN, 409),
