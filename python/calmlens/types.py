@@ -1529,8 +1529,8 @@ class ImageTransformOverlay(TypedDict, total=False):
 
 class ImageTransformOptions(TypedDict, total=False):
     """Image transform options, applied in one pass."""
-    #: The output format. Leave it out to serve the best format the browser accepts.
-    format: Literal["jpg", "png", "webp", "avif", "gif"]
+    #: The output format. `auto`, or leaving it out, serves the best format the browser accepts.
+    format: Literal["auto", "jpg", "png", "webp", "avif", "gif"]
     #: The width in pixels, 1 to 10,000 after `dpr`. With a size and no `fit`, the image scales down.
     width: int
     #: The height in pixels, 1 to 10,000 after `dpr`.
@@ -1549,8 +1549,8 @@ class ImageTransformOptions(TypedDict, total=False):
     brightness: float
     #: The contrast factor.
     contrast: float
-    #: The quality: 1 to 100, or a level. Lossy output defaults to `high`.
-    quality: Union[int, Literal["low", "medium", "high"]]
+    #: The quality: 1 to 100, or a level. Lossy output defaults to `auto`, which is `high`.
+    quality: Union[int, Literal["auto", "low", "medium", "high"]]
     #: How the image fits the `width` and `height`.
     fit: Literal["scale-down", "contain", "pad", "squeeze", "cover", "crop"]
     #: Flips the image horizontally (`h`), vertically (`v`) or both (`hv`).

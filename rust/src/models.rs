@@ -6475,6 +6475,135 @@ impl ImageBorder {
     }
 }
 
+/// A layer drawn over the image: an image asset (`asset`) or text (`text`).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ImageOverlay {
+    /// The ID of an image asset of the same project to draw, such as a logo. It must be public
+    /// and allowed by moderation. Give `asset` or `text`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asset: Option<String>,
+    /// Text to draw, on one line, up to 100 characters: Latin letters, digits, spaces and common
+    /// punctuation and symbols.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// The text's font: `sans` if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font: Option<ImageOverlayFont>,
+    /// Draws the text in bold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bold: Option<bool>,
+    /// The text's size in pixels, 4 to 400, before `dpr`: 32 if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<u32>,
+    /// The text colour, such as `#ffffff`: white if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// Draws a box of this colour, such as `#00000080`, behind the text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<String>,
+    /// Where the layer is placed: `center` if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gravity: Option<ImageOverlayGravity>,
+    /// Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre,
+    /// to the right.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<i32>,
+    /// Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre,
+    /// down.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<i32>,
+    /// An image layer's width as a fraction of the image's width, 0.01 to 1: 0.25 if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<f64>,
+    /// The layer's opacity, 0 to 1: 1 if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f64>,
+    /// Repeats the layer across the whole image, from its position.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tile: Option<bool>,
+}
+impl ImageOverlay {
+    /// A layer with nothing set; give `asset` or `text`, then the rest, with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// The ID of an image asset of the same project to draw, such as a logo. It must be public
+    /// and allowed by moderation. Give `asset` or `text`.
+    pub fn asset(mut self, value: impl Into<String>) -> Self {
+        self.asset = Some(value.into());
+        self
+    }
+    /// Text to draw, on one line, up to 100 characters: Latin letters, digits, spaces and common
+    /// punctuation and symbols.
+    pub fn text(mut self, value: impl Into<String>) -> Self {
+        self.text = Some(value.into());
+        self
+    }
+    /// The text's font: `sans` if unset.
+    pub fn font(mut self, value: impl Into<ImageOverlayFont>) -> Self {
+        self.font = Some(value.into());
+        self
+    }
+    /// Draws the text in bold.
+    pub fn bold(mut self, value: bool) -> Self {
+        self.bold = Some(value);
+        self
+    }
+    /// The text's size in pixels, 4 to 400, before `dpr`: 32 if unset.
+    pub fn size(mut self, value: u32) -> Self {
+        self.size = Some(value);
+        self
+    }
+    /// The text colour, such as `#ffffff`: white if unset.
+    pub fn color(mut self, value: impl Into<String>) -> Self {
+        self.color = Some(value.into());
+        self
+    }
+    /// Draws a box of this colour, such as `#00000080`, behind the text.
+    pub fn background(mut self, value: impl Into<String>) -> Self {
+        self.background = Some(value.into());
+        self
+    }
+    /// Where the layer is placed: `center` if unset.
+    pub fn gravity(mut self, value: impl Into<ImageOverlayGravity>) -> Self {
+        self.gravity = Some(value.into());
+        self
+    }
+    /// Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre,
+    /// to the right.
+    pub fn x(mut self, value: i32) -> Self {
+        self.x = Some(value);
+        self
+    }
+    /// Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre,
+    /// down.
+    pub fn y(mut self, value: i32) -> Self {
+        self.y = Some(value);
+        self
+    }
+    /// An image layer's width as a fraction of the image's width, 0.01 to 1: 0.25 if unset.
+    pub fn scale(mut self, value: f64) -> Self {
+        self.scale = Some(value);
+        self
+    }
+    /// The layer's opacity, 0 to 1: 1 if unset.
+    pub fn opacity(mut self, value: f64) -> Self {
+        self.opacity = Some(value);
+        self
+    }
+    /// Repeats the layer across the whole image, from its position.
+    pub fn tile(mut self, value: bool) -> Self {
+        self.tile = Some(value);
+        self
+    }
+}
+
 string_enum! {
     /// A named trim mode.
     TrimMode {
@@ -6638,8 +6767,10 @@ impl TrimBorderOptions {
 // <generated: image-transform-options>
 // Generated by packages/sdk-contract/generate.ts from IMAGE_TRANSFORM_OPTIONS_SCHEMA; do not edit.
 string_enum! {
-    /// The output format. Leave it out to serve the best format the browser accepts.
+    /// The output format. `auto`, or leaving it out, serves the best format the browser accepts.
     ImageFormat {
+        /// The best format the browser accepts, as when `format` is left out.
+        Auto = "auto",
         /// JPEG.
         Jpg = "jpg",
         /// PNG.
@@ -6653,138 +6784,11 @@ string_enum! {
     }
 }
 
-/// A layer drawn over the image: an image asset (`asset`) or text (`text`).
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct ImageOverlay {
-    /// The ID of an image asset of the same project to draw, such as a logo. It must be public
-    /// and allowed by moderation. Give `asset` or `text`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub asset: Option<String>,
-    /// Text to draw, on one line, up to 100 characters: Latin letters, digits, spaces and common
-    /// punctuation and symbols.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub text: Option<String>,
-    /// The text's font: `sans` if unset.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub font: Option<ImageOverlayFont>,
-    /// Draws the text in bold.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bold: Option<bool>,
-    /// The text's size in pixels, 4 to 400, before `dpr`: 32 if unset.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub size: Option<u32>,
-    /// The text colour, such as `#ffffff`: white if unset.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub color: Option<String>,
-    /// Draws a box of this colour, such as `#00000080`, behind the text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub background: Option<String>,
-    /// Where the layer is placed: `center` if unset.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gravity: Option<ImageOverlayGravity>,
-    /// Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre,
-    /// to the right.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub x: Option<i32>,
-    /// Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre,
-    /// down.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub y: Option<i32>,
-    /// An image layer's width as a fraction of the image's width, 0.01 to 1: 0.25 if unset.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scale: Option<f64>,
-    /// The layer's opacity, 0 to 1: 1 if unset.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub opacity: Option<f64>,
-    /// Repeats the layer across the whole image, from its position.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tile: Option<bool>,
-}
-impl ImageOverlay {
-    /// A layer with nothing set; give `asset` or `text`, then the rest, with the methods below.
-    pub fn new() -> Self {
-        Self::default()
-    }
-    /// The ID of an image asset of the same project to draw, such as a logo. It must be public
-    /// and allowed by moderation. Give `asset` or `text`.
-    pub fn asset(mut self, value: impl Into<String>) -> Self {
-        self.asset = Some(value.into());
-        self
-    }
-    /// Text to draw, on one line, up to 100 characters: Latin letters, digits, spaces and common
-    /// punctuation and symbols.
-    pub fn text(mut self, value: impl Into<String>) -> Self {
-        self.text = Some(value.into());
-        self
-    }
-    /// The text's font: `sans` if unset.
-    pub fn font(mut self, value: impl Into<ImageOverlayFont>) -> Self {
-        self.font = Some(value.into());
-        self
-    }
-    /// Draws the text in bold.
-    pub fn bold(mut self, value: bool) -> Self {
-        self.bold = Some(value);
-        self
-    }
-    /// The text's size in pixels, 4 to 400, before `dpr`: 32 if unset.
-    pub fn size(mut self, value: u32) -> Self {
-        self.size = Some(value);
-        self
-    }
-    /// The text colour, such as `#ffffff`: white if unset.
-    pub fn color(mut self, value: impl Into<String>) -> Self {
-        self.color = Some(value.into());
-        self
-    }
-    /// Draws a box of this colour, such as `#00000080`, behind the text.
-    pub fn background(mut self, value: impl Into<String>) -> Self {
-        self.background = Some(value.into());
-        self
-    }
-    /// Where the layer is placed: `center` if unset.
-    pub fn gravity(mut self, value: impl Into<ImageOverlayGravity>) -> Self {
-        self.gravity = Some(value.into());
-        self
-    }
-    /// Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre,
-    /// to the right.
-    pub fn x(mut self, value: i32) -> Self {
-        self.x = Some(value);
-        self
-    }
-    /// Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre,
-    /// down.
-    pub fn y(mut self, value: i32) -> Self {
-        self.y = Some(value);
-        self
-    }
-    /// An image layer's width as a fraction of the image's width, 0.01 to 1: 0.25 if unset.
-    pub fn scale(mut self, value: f64) -> Self {
-        self.scale = Some(value);
-        self
-    }
-    /// The layer's opacity, 0 to 1: 1 if unset.
-    pub fn opacity(mut self, value: f64) -> Self {
-        self.opacity = Some(value);
-        self
-    }
-    /// Repeats the layer across the whole image, from its position.
-    pub fn tile(mut self, value: bool) -> Self {
-        self.tile = Some(value);
-        self
-    }
-}
-
 string_enum! {
     /// A named image quality.
     ImageQualityLevel {
+        /// The default quality, as when `quality` is left out: `high`.
+        Auto = "auto",
         /// Low quality, the smallest files.
         Low = "low",
         /// Medium quality.
@@ -6905,7 +6909,7 @@ string_enum! {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ImageTransformOptions {
-    /// The output format. Leave it out to serve the best format the browser accepts.
+    /// The output format. `auto`, or leaving it out, serves the best format the browser accepts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<ImageFormat>,
     /// The width in pixels, 1 to 10,000 after `dpr`. With a size and no `fit`, the image scales down.
@@ -6935,7 +6939,7 @@ pub struct ImageTransformOptions {
     /// The contrast factor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contrast: Option<f64>,
-    /// The quality: 1 to 100, or a level. Lossy output defaults to `high`.
+    /// The quality: 1 to 100, or a level. Lossy output defaults to `auto`, which is `high`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quality: Option<ImageQuality>,
     /// How the image fits the `width` and `height`.
@@ -6979,7 +6983,7 @@ impl ImageTransformOptions {
         Self::default()
     }
 
-    /// The output format. Leave it out to serve the best format the browser accepts.
+    /// The output format. `auto`, or leaving it out, serves the best format the browser accepts.
     pub fn format(mut self, value: impl Into<ImageFormat>) -> Self {
         self.format = Some(value.into());
         self
@@ -7029,7 +7033,7 @@ impl ImageTransformOptions {
         self.contrast = Some(value);
         self
     }
-    /// The quality: 1 to 100, or a level. Lossy output defaults to `high`.
+    /// The quality: 1 to 100, or a level. Lossy output defaults to `auto`, which is `high`.
     pub fn quality(mut self, value: impl Into<ImageQuality>) -> Self {
         self.quality = Some(value.into());
         self

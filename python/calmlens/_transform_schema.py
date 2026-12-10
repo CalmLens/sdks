@@ -14,6 +14,7 @@ TRANSFORM_OPTIONS_SCHEMA: Dict[str, Any] = json.loads("""
     "format": {
       "type": "string",
       "enum": [
+        "auto",
         "jpg",
         "png",
         "webp",
@@ -72,6 +73,7 @@ TRANSFORM_OPTIONS_SCHEMA: Dict[str, Any] = json.loads("""
         {
           "type": "string",
           "enum": [
+            "auto",
             "low",
             "medium",
             "high"

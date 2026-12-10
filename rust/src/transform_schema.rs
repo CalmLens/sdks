@@ -8,6 +8,7 @@ pub(crate) const TRANSFORM_OPTIONS_SCHEMA: &str = r#"{
     "format": {
       "type": "string",
       "enum": [
+        "auto",
         "jpg",
         "png",
         "webp",
@@ -66,6 +67,7 @@ pub(crate) const TRANSFORM_OPTIONS_SCHEMA: &str = r#"{
         {
           "type": "string",
           "enum": [
+            "auto",
             "low",
             "medium",
             "high"
