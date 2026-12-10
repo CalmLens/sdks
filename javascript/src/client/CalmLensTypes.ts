@@ -113,7 +113,7 @@ import type {
 import type {
   GetSimilarAssetsQuery,
   GetSimilarAssetsResponse,
-  SimilarAsset,
+  SimilarAsset as SharedSimilarAsset,
   SimilarAssetsMode,
 } from "../contract/SimilarAssets.js";
 import type { Site, SiteCreateBody, SiteUpdateBody } from "../contract/Site.js";
@@ -1096,11 +1096,16 @@ export type ListAssetVersionsOptions = Partial<ListAssetVersionsQuery> & {
  * `assets.findSimilar` options: the asset, `mode` (`similar` by content, or `duplicates` for
  * near-identical images), an optional `siteId` to search within, and `pageSize` (up to 20).
  */
-export type FindSimilarAssetsOptions = Partial<GetSimilarAssetsQuery> & {
+export type FindSimilarAssetsOptions = Omit<Partial<GetSimilarAssetsQuery>, "pageSize"> & {
   assetId: string;
+  pageSize?: number;
 };
 
-export type { GetSimilarAssetsResponse as SimilarAssets, SimilarAsset, SimilarAssetsMode };
+/** One similar asset, with its `score` (by content) or `distance` (duplicates). */
+export type SimilarAsset = Omit<SharedSimilarAsset, "asset"> & { asset: Asset };
+/** `assets.findSimilar` results: the `mode` searched, its items and the index `status`. */
+export type SimilarAssets = Omit<GetSimilarAssetsResponse, "items"> & { items: SimilarAsset[] };
+export type { SimilarAssetsMode };
 
 /** `assets.listTimeline` options. */
 export type ListAssetTimelineOptions = Partial<GetAssetTimelineQuery> & {
