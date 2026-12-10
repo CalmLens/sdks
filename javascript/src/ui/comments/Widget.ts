@@ -896,6 +896,7 @@ class CommentsWidgetView implements CommentsWidget {
       this.#avatarUploader = uploader;
     }
     uploader.theme = this.#thread?.settings.theme ?? null;
+    uploader.font = this.#thread?.settings.font ?? null;
     uploader.toggleAttribute("disabled", this.#busy.has("avatar"));
     return uploader;
   }

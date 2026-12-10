@@ -787,7 +787,10 @@ describe("<calmlens-comments>", () => {
         return found;
       });
       expect(uploader.getAttribute("uploader-id")).toBe(UPLOADER);
-      expect(await uploader.token?.(new File(["x"], "me.png"))).toBe("clut_avatar");
+      // The widget signs each picture's upload with a function, not a fixed token.
+      const token = uploader.token;
+      if (typeof token !== "function") throw new Error(`token is ${typeof token}`);
+      expect(await token(new File(["x"], "me.png"))).toBe("clut_avatar");
 
       uploader.dispatchEvent(
         new CustomEvent("calmlens-uploaded", {
