@@ -7163,6 +7163,1583 @@ impl UpdateAuthor {
     }
 }
 
+/// Implements `last_response()` and [`Responded`] for result models with a `last_response` slot.
+macro_rules! responded_models {
+    ($($name:ident),* $(,)?) => {
+        $(
+            impl $name {
+                /// The HTTP response this result came from (status, request ID and headers), or
+                /// `None` for one decoded or built by hand.
+                pub fn last_response(&self) -> Option<&LastResponse> {
+                    self.last_response.0.as_deref()
+                }
+            }
+            impl Responded for $name {
+                fn set_last_response(&mut self, response: LastResponse) {
+                    self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
+                }
+            }
+        )*
+    };
+}
+
+string_enum! {
+    /// Which comments wait for a moderator before they show.
+    CommentPremoderation {
+        /// None: comments show once moderation allows them.
+        Off = "off",
+        /// The comments of commenters with fewer published comments than the site's
+        /// `new_commenter_comments`.
+        NewCommenters = "new-commenters",
+        /// Every comment.
+        All = "all",
+    }
+}
+
+string_enum! {
+    /// The order a thread's comments show in.
+    CommentSort {
+        /// Newest first.
+        Newest = "newest",
+        /// Oldest first.
+        Oldest = "oldest",
+        /// Most liked first.
+        Top = "top",
+    }
+}
+
+string_enum! {
+    /// The comments widget's color scheme.
+    CommentColorScheme {
+        /// Follows the reader's system setting.
+        Auto = "auto",
+        /// Light.
+        Light = "light",
+        /// Dark.
+        Dark = "dark",
+    }
+}
+
+/// The ways readers can sign in to comment.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentSignIn {
+    /// Your own sign-in, through commenter tokens your server signs.
+    pub sso: bool,
+    /// A code sent by email.
+    pub email: bool,
+}
+impl CommentSignIn {
+    /// Sign-in settings: `sso` for commenter tokens, `email` for email codes.
+    pub fn new(sso: bool, email: bool) -> Self {
+        Self { sso, email }
+    }
+}
+
+/// How the comments widget looks. Colors are `#rrggbb`; `None` uses the widget's own.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentTheme {
+    /// The color scheme.
+    pub color_scheme: CommentColorScheme,
+    /// The accent color.
+    #[serde(default)]
+    pub primary: Option<String>,
+    /// The background color.
+    #[serde(default)]
+    pub background: Option<String>,
+    /// The color of comment cards and inputs.
+    #[serde(default)]
+    pub surface: Option<String>,
+    /// The text color.
+    #[serde(default)]
+    pub text: Option<String>,
+    /// The border color.
+    #[serde(default)]
+    pub border: Option<String>,
+    /// The corner radius in pixels, 0 to 24.
+    #[serde(default)]
+    pub radius: Option<u32>,
+    /// The font family, as CSS names it.
+    #[serde(default)]
+    pub font_family: Option<String>,
+}
+impl CommentTheme {
+    /// A theme with `color_scheme` and the widget's own colors, radius and font.
+    pub fn new(color_scheme: impl Into<CommentColorScheme>) -> Self {
+        Self {
+            color_scheme: color_scheme.into(),
+            ..Self::default()
+        }
+    }
+    /// The accent color, `#rrggbb`.
+    pub fn primary(mut self, value: impl Into<String>) -> Self {
+        self.primary = Some(value.into());
+        self
+    }
+    /// The background color, `#rrggbb`.
+    pub fn background(mut self, value: impl Into<String>) -> Self {
+        self.background = Some(value.into());
+        self
+    }
+    /// The color of comment cards and inputs, `#rrggbb`.
+    pub fn surface(mut self, value: impl Into<String>) -> Self {
+        self.surface = Some(value.into());
+        self
+    }
+    /// The text color, `#rrggbb`.
+    pub fn text(mut self, value: impl Into<String>) -> Self {
+        self.text = Some(value.into());
+        self
+    }
+    /// The border color, `#rrggbb`.
+    pub fn border(mut self, value: impl Into<String>) -> Self {
+        self.border = Some(value.into());
+        self
+    }
+    /// The corner radius in pixels, 0 to 24.
+    pub fn radius(mut self, value: u32) -> Self {
+        self.radius = Some(value);
+        self
+    }
+    /// The font family, as CSS names it.
+    pub fn font_family(mut self, value: impl Into<String>) -> Self {
+        self.font_family = Some(value.into());
+        self
+    }
+}
+
+/// A site's CalmLens Comments settings.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentSettings {
+    /// Whether the site shows comments.
+    pub enabled: bool,
+    /// The ways readers can sign in.
+    pub sign_in: CommentSignIn,
+    /// Which comments wait for a moderator.
+    pub premoderation: CommentPremoderation,
+    /// With `NewCommenters` pre-moderation, how many published comments a commenter needs
+    /// before theirs show without waiting.
+    pub new_commenter_comments: u32,
+    /// The order comments show in.
+    pub sort: CommentSort,
+    /// Whether readers can like comments.
+    pub reactions: bool,
+    /// Whether commenters can get an email when someone replies.
+    pub reply_emails: bool,
+    /// Days after a thread's creation when it closes to new comments, or None to keep it open.
+    #[serde(default)]
+    pub close_after_days: Option<u32>,
+    /// How the widget looks.
+    pub theme: CommentTheme,
+}
+
+/// Comments settings to change: each one set changes, the rest stay (on a new site, the
+/// defaults). `sign_in` and `theme` are replaced whole.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentSettingsUpdate {
+    /// Whether the site shows comments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    /// The ways readers can sign in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sign_in: Option<CommentSignIn>,
+    /// Which comments wait for a moderator.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub premoderation: Option<CommentPremoderation>,
+    /// With `NewCommenters` pre-moderation, published comments a commenter needs, 1 to 50.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_commenter_comments: Option<u32>,
+    /// The order comments show in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<CommentSort>,
+    /// Whether readers can like comments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reactions: Option<bool>,
+    /// Whether commenters can get an email when someone replies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply_emails: Option<bool>,
+    /// Days after a thread's creation when it closes, 1 to 3650; `Patch::Null` keeps threads
+    /// open.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub close_after_days: Patch<u32>,
+    /// How the widget looks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<CommentTheme>,
+}
+impl CommentSettingsUpdate {
+    /// No changes; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Whether the site shows comments.
+    pub fn enabled(mut self, value: bool) -> Self {
+        self.enabled = Some(value);
+        self
+    }
+    /// The ways readers can sign in.
+    pub fn sign_in(mut self, value: CommentSignIn) -> Self {
+        self.sign_in = Some(value);
+        self
+    }
+    /// Which comments wait for a moderator.
+    pub fn premoderation(mut self, value: impl Into<CommentPremoderation>) -> Self {
+        self.premoderation = Some(value.into());
+        self
+    }
+    /// With `NewCommenters` pre-moderation, published comments a commenter needs, 1 to 50.
+    pub fn new_commenter_comments(mut self, value: u32) -> Self {
+        self.new_commenter_comments = Some(value);
+        self
+    }
+    /// The order comments show in.
+    pub fn sort(mut self, value: impl Into<CommentSort>) -> Self {
+        self.sort = Some(value.into());
+        self
+    }
+    /// Whether readers can like comments.
+    pub fn reactions(mut self, value: bool) -> Self {
+        self.reactions = Some(value);
+        self
+    }
+    /// Whether commenters can get an email when someone replies.
+    pub fn reply_emails(mut self, value: bool) -> Self {
+        self.reply_emails = Some(value);
+        self
+    }
+    /// Days after a thread's creation when it closes, 1 to 3650.
+    pub fn close_after_days(mut self, value: u32) -> Self {
+        self.close_after_days = Patch::Value(value);
+        self
+    }
+    /// How the widget looks.
+    pub fn theme(mut self, value: CommentTheme) -> Self {
+        self.theme = Some(value);
+        self
+    }
+}
+
+/// A website or app the project serves to its visitors: the origins its pages load from and
+/// its CalmLens Comments settings.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct Site {
+    /// The site ID.
+    pub id: String,
+    /// The owning project.
+    pub project_id: String,
+    /// The name.
+    pub name: String,
+    /// The origins the site's pages load from, such as `https://example.com`.
+    #[serde(default)]
+    pub origins: Vec<String>,
+    /// The CalmLens Comments settings.
+    pub comments: CommentSettings,
+    /// Milliseconds since the Unix epoch.
+    pub created_at: u64,
+    /// Milliseconds since the Unix epoch.
+    #[serde(default)]
+    pub updated_at: Option<u64>,
+    /// The site's revision; send it with an update to refuse it if the site changed since.
+    pub revision: u64,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<Site, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+impl Site {
+    /// A site with `id` and `name`, e.g. for a mock response.
+    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            revision: 1,
+            ..Self::default()
+        }
+    }
+}
+
+/// A page of a project's sites, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SitePage {
+    /// The sites on this page.
+    #[serde(default)]
+    pub items: Vec<Site>,
+    /// The cursor for the next page, or None.
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+    /// Whether another page follows.
+    pub has_more: bool,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<SitePage, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+
+/// Options for one page of a project's sites, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ListSites {
+    /// The previous page's `next_cursor`; omit for the first page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    /// Sites per page, 1 to 100 (the API's default is 50).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+}
+impl ListSites {
+    /// Options with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// The previous page's `next_cursor`; omit for the first page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.cursor = Some(value.into());
+        self
+    }
+    /// Sites per page, 1 to 100 (the API's default is 50).
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
+        self
+    }
+}
+
+/// Options for creating a site.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CreateSite {
+    /// The name.
+    pub name: String,
+    /// Up to 20 origins the site's pages load from, such as `https://example.com`, without a
+    /// path. Visitors' requests are accepted only from these.
+    pub origins: Vec<String>,
+    /// Comments settings that differ from the defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comments: Option<CommentSettingsUpdate>,
+}
+impl CreateSite {
+    /// Options with `name` and `origins`; set the rest with the methods below.
+    pub fn new<I, S>(name: impl Into<String>, origins: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        Self {
+            name: name.into(),
+            origins: origins.into_iter().map(Into::into).collect(),
+            comments: None,
+        }
+    }
+    /// Comments settings that differ from the defaults.
+    pub fn comments(mut self, value: CommentSettingsUpdate) -> Self {
+        self.comments = Some(value);
+        self
+    }
+}
+
+/// Identifies a site.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SiteId {
+    /// The site ID.
+    pub site_id: String,
+}
+impl SiteId {
+    /// Identifies site `site_id`.
+    pub fn new(site_id: impl Into<String>) -> Self {
+        Self {
+            site_id: site_id.into(),
+        }
+    }
+}
+impl From<&str> for SiteId {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for SiteId {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<&String> for SiteId {
+    fn from(value: &String) -> Self {
+        Self::new(value)
+    }
+}
+
+/// Changes to a site: its name, origins or comments settings. Comments settings left out stay.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UpdateSite {
+    /// The site ID.
+    #[serde(skip_serializing)]
+    pub site_id: String,
+    /// The new name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The new origins, replacing the current ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origins: Option<Vec<String>>,
+    /// Comments settings to change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comments: Option<CommentSettingsUpdate>,
+    /// The site's `revision` you last read; the update is refused with `site/changed` if the
+    /// site changed since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
+}
+impl UpdateSite {
+    /// Options with `site_id`; set the changes with the methods below.
+    pub fn new(site_id: impl Into<String>) -> Self {
+        Self {
+            site_id: site_id.into(),
+            name: None,
+            origins: None,
+            comments: None,
+            revision: None,
+        }
+    }
+    /// The new name.
+    pub fn name(mut self, value: impl Into<String>) -> Self {
+        self.name = Some(value.into());
+        self
+    }
+    /// The new origins, replacing the current ones.
+    pub fn origins<I, S>(mut self, value: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.origins = Some(value.into_iter().map(Into::into).collect());
+        self
+    }
+    /// Comments settings to change.
+    pub fn comments(mut self, value: CommentSettingsUpdate) -> Self {
+        self.comments = Some(value);
+        self
+    }
+    /// The site's `revision` you last read.
+    pub fn revision(mut self, value: u64) -> Self {
+        self.revision = Some(value);
+        self
+    }
+}
+
+string_enum! {
+    /// The status an imported comment keeps.
+    CommentImportStatus {
+        /// Shown.
+        Published = "published",
+        /// Taken down by a moderator.
+        Removed = "removed",
+        /// Deleted by its author.
+        Deleted = "deleted",
+    }
+}
+
+/// The page an imported comment is on: its thread, found by `key`.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentImportThread {
+    /// The thread's key, up to 256 characters: the same key the page's comments widget uses.
+    pub key: String,
+    /// The page's URL; fills in a thread without one.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub url: Patch<String>,
+    /// The page's title; fills in a thread without one.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub title: Patch<String>,
+}
+impl CommentImportThread {
+    /// The thread with `key`; set the rest with the methods below.
+    pub fn new(key: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            url: Patch::Missing,
+            title: Patch::Missing,
+        }
+    }
+    /// The page's URL.
+    pub fn url(mut self, value: impl Into<String>) -> Self {
+        self.url = Patch::Value(value.into());
+        self
+    }
+    /// The page's title.
+    pub fn title(mut self, value: impl Into<String>) -> Self {
+        self.title = Patch::Value(value.into());
+        self
+    }
+}
+
+/// The author of an imported comment, found or created as the site's commenter by `id`.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentImportAuthor {
+    /// The author's ID in the other comment system, 1 to 256 characters.
+    pub id: String,
+    /// The name readers see, up to 64 characters.
+    pub name: String,
+    /// An email address.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub email: Patch<String>,
+    /// An avatar image URL.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub avatar_url: Patch<String>,
+}
+impl CommentImportAuthor {
+    /// The author `id` named `name`; set the rest with the methods below.
+    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            email: Patch::Missing,
+            avatar_url: Patch::Missing,
+        }
+    }
+    /// An email address.
+    pub fn email(mut self, value: impl Into<String>) -> Self {
+        self.email = Patch::Value(value.into());
+        self
+    }
+    /// An avatar image URL.
+    pub fn avatar_url(mut self, value: impl Into<String>) -> Self {
+        self.avatar_url = Patch::Value(value.into());
+        self
+    }
+}
+
+/// A comment to import from another comment system.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentImportLine {
+    /// The comment's ID in the other system, 1 to 256 characters. A comment imported before
+    /// is skipped.
+    pub id: String,
+    /// The `id` of the comment it replies to, imported in this batch or before.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub parent_id: Patch<String>,
+    /// The page it is on.
+    pub thread: CommentImportThread,
+    /// Its author.
+    pub author: CommentImportAuthor,
+    /// The text, up to 5,000 characters.
+    pub body: String,
+    /// When it was posted, in milliseconds since the Unix epoch.
+    pub created_at: u64,
+    /// The status it keeps; `Published` when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<CommentImportStatus>,
+}
+impl CommentImportLine {
+    /// The comment `id` on `thread` by `author`, posted at `created_at`; set the rest with the
+    /// methods below.
+    pub fn new(
+        id: impl Into<String>,
+        thread: CommentImportThread,
+        author: CommentImportAuthor,
+        body: impl Into<String>,
+        created_at: u64,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            parent_id: Patch::Missing,
+            thread,
+            author,
+            body: body.into(),
+            created_at,
+            status: None,
+        }
+    }
+    /// The `id` of the comment it replies to.
+    pub fn parent_id(mut self, value: impl Into<String>) -> Self {
+        self.parent_id = Patch::Value(value.into());
+        self
+    }
+    /// The status it keeps.
+    pub fn status(mut self, value: impl Into<CommentImportStatus>) -> Self {
+        self.status = Some(value.into());
+        self
+    }
+}
+
+/// Up to 1,000 comments to import into a site, parents before their replies.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ImportComments {
+    /// The site ID.
+    #[serde(skip_serializing)]
+    pub site_id: String,
+    /// The comments, 1 to 1,000, parents before their replies.
+    pub comments: Vec<CommentImportLine>,
+    /// Whether to moderate the imported comments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classify: Option<bool>,
+}
+impl ImportComments {
+    /// Imports `comments` into site `site_id`.
+    pub fn new(site_id: impl Into<String>, comments: Vec<CommentImportLine>) -> Self {
+        Self {
+            site_id: site_id.into(),
+            comments,
+            classify: None,
+        }
+    }
+    /// Whether to moderate the imported comments.
+    pub fn classify(mut self, value: bool) -> Self {
+        self.classify = Some(value);
+        self
+    }
+}
+
+/// An imported comment that failed, with why.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentImportFailure {
+    /// The comment's `id` in the import.
+    pub id: String,
+    /// The error code, such as `comment/parent-not-found`.
+    pub code: String,
+}
+
+/// What an import did.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentImportResult {
+    /// Comments imported.
+    pub imported: u64,
+    /// Comments skipped because they were imported before.
+    pub skipped: u64,
+    /// Comments that failed.
+    #[serde(default)]
+    pub failed: Vec<CommentImportFailure>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<CommentImportResult, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+
+string_enum! {
+    /// Whether a thread takes new comments.
+    CommentThreadStatus {
+        /// It takes new comments.
+        Open = "open",
+        /// It is closed to new comments.
+        Closed = "closed",
+    }
+}
+
+/// A site's comment thread: one per page that shows comments, found by its `key`.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentThread {
+    /// The thread ID.
+    pub id: String,
+    /// The owning project.
+    pub project_id: String,
+    /// The site.
+    pub site_id: String,
+    /// The page's key.
+    pub key: String,
+    /// The page's URL, or None.
+    #[serde(default)]
+    pub url: Option<String>,
+    /// The page's title, or None.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// Whether it takes new comments.
+    pub status: CommentThreadStatus,
+    /// Its own pre-moderation, or None to use the site's.
+    #[serde(default)]
+    pub premoderation: Option<CommentPremoderation>,
+    /// The comments readers can see.
+    pub comment_count: u64,
+    /// Milliseconds since the Unix epoch.
+    pub created_at: u64,
+    /// When the latest comment readers can see was posted, in milliseconds since the Unix
+    /// epoch, or None.
+    #[serde(default)]
+    pub last_comment_at: Option<u64>,
+    /// The thread's revision.
+    pub revision: u64,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<CommentThread, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+
+/// A page of a site's comment threads, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentThreadPage {
+    /// The threads on this page.
+    #[serde(default)]
+    pub items: Vec<CommentThread>,
+    /// The cursor for the next page, or None.
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+    /// Whether another page follows.
+    pub has_more: bool,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<CommentThreadPage, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+
+/// Options for one page of a site's comment threads, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ListCommentThreads {
+    /// The site.
+    pub site_id: String,
+    /// The previous page's `next_cursor`; omit for the first page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    /// Threads per page, 1 to 100 (the API's default is 50).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+    /// Only threads with this status.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<CommentThreadStatus>,
+    /// Only the thread with this key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+}
+impl ListCommentThreads {
+    /// The first page of site `site_id`'s threads; set the rest with the methods below.
+    pub fn new(site_id: impl Into<String>) -> Self {
+        Self {
+            site_id: site_id.into(),
+            cursor: None,
+            page_size: None,
+            status: None,
+            key: None,
+        }
+    }
+    /// The previous page's `next_cursor`; omit for the first page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.cursor = Some(value.into());
+        self
+    }
+    /// Threads per page, 1 to 100 (the API's default is 50).
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
+        self
+    }
+    /// Only threads with this status.
+    pub fn status(mut self, value: impl Into<CommentThreadStatus>) -> Self {
+        self.status = Some(value.into());
+        self
+    }
+    /// Only the thread with this key.
+    pub fn key(mut self, value: impl Into<String>) -> Self {
+        self.key = Some(value.into());
+        self
+    }
+}
+
+/// Identifies a comment thread.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentThreadId {
+    /// The thread ID.
+    pub thread_id: String,
+}
+impl CommentThreadId {
+    /// Identifies thread `thread_id`.
+    pub fn new(thread_id: impl Into<String>) -> Self {
+        Self {
+            thread_id: thread_id.into(),
+        }
+    }
+}
+impl From<&str> for CommentThreadId {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for CommentThreadId {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<&String> for CommentThreadId {
+    fn from(value: &String) -> Self {
+        Self::new(value)
+    }
+}
+
+/// Changes to a comment thread: close or reopen it, or change its pre-moderation, title or URL.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UpdateCommentThread {
+    /// The thread ID.
+    #[serde(skip_serializing)]
+    pub thread_id: String,
+    /// Open or close the thread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<CommentThreadStatus>,
+    /// The thread's own pre-moderation; `Patch::Null` uses the site's.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub premoderation: Patch<CommentPremoderation>,
+    /// The page's title, up to 300 characters; `Patch::Null` clears it.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub title: Patch<String>,
+    /// The page's http or https URL; `Patch::Null` clears it.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub url: Patch<String>,
+}
+impl UpdateCommentThread {
+    /// Options with `thread_id`; set the changes with the methods below.
+    pub fn new(thread_id: impl Into<String>) -> Self {
+        Self {
+            thread_id: thread_id.into(),
+            status: None,
+            premoderation: Patch::Missing,
+            title: Patch::Missing,
+            url: Patch::Missing,
+        }
+    }
+    /// Open or close the thread.
+    pub fn status(mut self, value: impl Into<CommentThreadStatus>) -> Self {
+        self.status = Some(value.into());
+        self
+    }
+    /// The thread's own pre-moderation.
+    pub fn premoderation(mut self, value: impl Into<CommentPremoderation>) -> Self {
+        self.premoderation = Patch::Value(value.into());
+        self
+    }
+    /// The page's title.
+    pub fn title(mut self, value: impl Into<String>) -> Self {
+        self.title = Patch::Value(value.into());
+        self
+    }
+    /// The page's URL.
+    pub fn url(mut self, value: impl Into<String>) -> Self {
+        self.url = Patch::Value(value.into());
+        self
+    }
+}
+
+string_enum! {
+    /// A comment's status.
+    CommentStatus {
+        /// Shown.
+        Published = "published",
+        /// Shown, with reduced reach: below published comments.
+        Limited = "limited",
+        /// Being moderated or waiting for a moderator; shown only to its author.
+        Pending = "pending",
+        /// Taken down by moderation or a moderator.
+        Removed = "removed",
+        /// Deleted by its author or an erasure.
+        Deleted = "deleted",
+    }
+}
+
+string_enum! {
+    /// Who took a comment down.
+    CommentRemovedBy {
+        /// Moderation of the comment's upload.
+        Moderation = "moderation",
+        /// A moderator.
+        Moderator = "moderator",
+    }
+}
+
+string_enum! {
+    /// Where a comment came from.
+    CommentSource {
+        /// Posted through the comments widget.
+        Posted = "posted",
+        /// Imported from another comment system.
+        Imported = "imported",
+    }
+}
+
+string_enum! {
+    /// A moderator's change to a comment's status.
+    CommentModeratorStatus {
+        /// Take the comment down.
+        Removed = "removed",
+        /// Restore a comment a moderator took down.
+        Published = "published",
+    }
+}
+
+/// A comment's author, as readers see them.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentAuthor {
+    /// The commenter ID.
+    pub id: String,
+    /// The name readers see; empty once the commenter is erased.
+    pub name: String,
+    /// The avatar image URL, or None.
+    #[serde(default)]
+    pub avatar_url: Option<String>,
+}
+
+/// A comment, in any status.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct Comment {
+    /// The comment ID.
+    pub id: String,
+    /// The site.
+    pub site_id: String,
+    /// The thread.
+    pub thread_id: String,
+    /// The comment it replies to, or None.
+    #[serde(default)]
+    pub parent_id: Option<String>,
+    /// How deep the reply is: 0 for a top-level comment.
+    pub depth: u32,
+    /// The author.
+    pub author: CommentAuthor,
+    /// The text.
+    pub body: String,
+    /// The status.
+    pub status: CommentStatus,
+    /// Who took it down, or None.
+    #[serde(default)]
+    pub removed_by: Option<CommentRemovedBy>,
+    /// The upload that holds its text and attachments for moderation, or None.
+    #[serde(default)]
+    pub asset_id: Option<String>,
+    /// Whether a moderator featured it.
+    pub featured: bool,
+    /// Its likes.
+    pub likes: u64,
+    /// Its direct replies readers can see.
+    pub reply_count: u64,
+    /// Where it came from.
+    pub source: CommentSource,
+    /// Milliseconds since the Unix epoch.
+    pub created_at: u64,
+    /// When its author last edited it, in milliseconds since the Unix epoch, or None.
+    #[serde(default)]
+    pub edited_at: Option<u64>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<Comment, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+
+/// A page of a site's comments, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentPage {
+    /// The comments on this page.
+    #[serde(default)]
+    pub items: Vec<Comment>,
+    /// The cursor for the next page, or None.
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+    /// Whether another page follows.
+    pub has_more: bool,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<CommentPage, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+
+/// Options for one page of a site's comments in any status, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ListComments {
+    /// The site.
+    pub site_id: String,
+    /// The previous page's `next_cursor`; omit for the first page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    /// Comments per page, 1 to 100 (the API's default is 50).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+    /// Only comments in this thread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thread_id: Option<String>,
+    /// Only this commenter's comments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commenter_id: Option<String>,
+    /// Only comments with this status.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<CommentStatus>,
+}
+impl ListComments {
+    /// The first page of site `site_id`'s comments; set the rest with the methods below.
+    pub fn new(site_id: impl Into<String>) -> Self {
+        Self {
+            site_id: site_id.into(),
+            cursor: None,
+            page_size: None,
+            thread_id: None,
+            commenter_id: None,
+            status: None,
+        }
+    }
+    /// The previous page's `next_cursor`; omit for the first page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.cursor = Some(value.into());
+        self
+    }
+    /// Comments per page, 1 to 100 (the API's default is 50).
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
+        self
+    }
+    /// Only comments in this thread.
+    pub fn thread_id(mut self, value: impl Into<String>) -> Self {
+        self.thread_id = Some(value.into());
+        self
+    }
+    /// Only this commenter's comments.
+    pub fn commenter_id(mut self, value: impl Into<String>) -> Self {
+        self.commenter_id = Some(value.into());
+        self
+    }
+    /// Only comments with this status.
+    pub fn status(mut self, value: impl Into<CommentStatus>) -> Self {
+        self.status = Some(value.into());
+        self
+    }
+}
+
+/// Identifies a comment.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentId {
+    /// The comment ID.
+    pub comment_id: String,
+}
+impl CommentId {
+    /// Identifies comment `comment_id`.
+    pub fn new(comment_id: impl Into<String>) -> Self {
+        Self {
+            comment_id: comment_id.into(),
+        }
+    }
+}
+impl From<&str> for CommentId {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for CommentId {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<&String> for CommentId {
+    fn from(value: &String) -> Self {
+        Self::new(value)
+    }
+}
+
+/// A moderator's changes to a comment: feature it, take it down, or restore one a moderator
+/// took down. Taking it down doesn't change its upload's decision or give its author a strike.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UpdateComment {
+    /// The comment ID.
+    #[serde(skip_serializing)]
+    pub comment_id: String,
+    /// Feature the comment, or stop featuring it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub featured: Option<bool>,
+    /// `Removed` takes it down; `Published` restores one a moderator took down.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<CommentModeratorStatus>,
+}
+impl UpdateComment {
+    /// Options with `comment_id`; set the changes with the methods below.
+    pub fn new(comment_id: impl Into<String>) -> Self {
+        Self {
+            comment_id: comment_id.into(),
+            featured: None,
+            status: None,
+        }
+    }
+    /// Feature the comment, or stop featuring it.
+    pub fn featured(mut self, value: bool) -> Self {
+        self.featured = Some(value);
+        self
+    }
+    /// `Removed` takes it down; `Published` restores one a moderator took down.
+    pub fn status(mut self, value: impl Into<CommentModeratorStatus>) -> Self {
+        self.status = Some(value.into());
+        self
+    }
+}
+
+/// Someone who comments on a site. Their ID is also their `author_id` in
+/// [`AuthorsClient`](crate::AuthorsClient), which holds their strikes and status.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct Commenter {
+    /// The commenter ID.
+    pub id: String,
+    /// The site.
+    pub site_id: String,
+    /// Your user's ID for a commenter who signed in with a commenter token, else None.
+    #[serde(default)]
+    pub external_id: Option<String>,
+    /// The name readers see.
+    pub name: String,
+    /// The avatar image URL, or None.
+    #[serde(default)]
+    pub avatar_url: Option<String>,
+    /// The email address, or None.
+    #[serde(default)]
+    pub email: Option<String>,
+    /// Whether they get an email when someone replies.
+    pub reply_emails: bool,
+    /// Their comments readers can see.
+    pub published_comments: u64,
+    /// Milliseconds since the Unix epoch.
+    pub created_at: u64,
+    /// When they were last seen, in milliseconds since the Unix epoch.
+    pub last_seen_at: u64,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<Commenter, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+
+/// A page of a site's commenters, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommenterPage {
+    /// The commenters on this page.
+    #[serde(default)]
+    pub items: Vec<Commenter>,
+    /// The cursor for the next page, or None.
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+    /// Whether another page follows.
+    pub has_more: bool,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<CommenterPage, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+
+/// Options for one page of a site's commenters, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ListCommenters {
+    /// The site.
+    pub site_id: String,
+    /// The previous page's `next_cursor`; omit for the first page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    /// Commenters per page, 1 to 100 (the API's default is 50).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+}
+impl ListCommenters {
+    /// The first page of site `site_id`'s commenters; set the rest with the methods below.
+    pub fn new(site_id: impl Into<String>) -> Self {
+        Self {
+            site_id: site_id.into(),
+            cursor: None,
+            page_size: None,
+        }
+    }
+    /// The previous page's `next_cursor`; omit for the first page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.cursor = Some(value.into());
+        self
+    }
+    /// Commenters per page, 1 to 100 (the API's default is 50).
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
+        self
+    }
+}
+
+/// Identifies a commenter.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommenterId {
+    /// The commenter ID.
+    pub commenter_id: String,
+}
+impl CommenterId {
+    /// Identifies commenter `commenter_id`.
+    pub fn new(commenter_id: impl Into<String>) -> Self {
+        Self {
+            commenter_id: commenter_id.into(),
+        }
+    }
+}
+impl From<&str> for CommenterId {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for CommenterId {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<&String> for CommenterId {
+    fn from(value: &String) -> Self {
+        Self::new(value)
+    }
+}
+
+/// One of a commenter's comments in their export.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommenterExportComment {
+    /// The comment ID.
+    pub id: String,
+    /// Its thread's key.
+    pub thread_key: String,
+    /// Its thread's URL, or None.
+    #[serde(default)]
+    pub thread_url: Option<String>,
+    /// The comment it replies to, or None.
+    #[serde(default)]
+    pub parent_id: Option<String>,
+    /// The text.
+    pub body: String,
+    /// The status.
+    pub status: CommentStatus,
+    /// Milliseconds since the Unix epoch.
+    pub created_at: u64,
+    /// When it was last edited, in milliseconds since the Unix epoch, or None.
+    #[serde(default)]
+    pub edited_at: Option<u64>,
+}
+
+/// A comment a commenter liked, in their export.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommenterExportLike {
+    /// The comment ID.
+    pub comment_id: String,
+    /// When they liked it, in milliseconds since the Unix epoch.
+    pub created_at: u64,
+}
+
+/// Everything CalmLens Comments holds about a commenter: their profile, comments (oldest
+/// first) and likes.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommenterExport {
+    /// The commenter.
+    pub commenter: Commenter,
+    /// Their comments, oldest first.
+    #[serde(default)]
+    pub comments: Vec<CommenterExportComment>,
+    /// The comments they liked.
+    #[serde(default)]
+    pub likes: Vec<CommenterExportLike>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<CommenterExport, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+
+responded_models!(
+    Site,
+    SitePage,
+    CommentImportResult,
+    CommentThread,
+    CommentThreadPage,
+    Comment,
+    CommentPage,
+    Commenter,
+    CommenterPage,
+    CommenterExport,
+);
+
+/// Your server's signed-in user, as CalmLens Comments shows them.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommenterTokenUser {
+    /// Your user's ID, 1 to 256 characters: the same ID signs in as the same commenter.
+    pub id: String,
+    /// The name readers see.
+    pub name: String,
+    /// An avatar image URL. Left out of the token when empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_url: Option<String>,
+    /// An email address for reply emails. Left out of the token when empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+}
+impl CommenterTokenUser {
+    /// Your user `id`, shown as `name`; set the rest with the methods below.
+    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            avatar_url: None,
+            email: None,
+        }
+    }
+    /// An avatar image URL.
+    pub fn avatar_url(mut self, value: impl Into<String>) -> Self {
+        self.avatar_url = Some(value.into());
+        self
+    }
+    /// An email address for reply emails.
+    pub fn email(mut self, value: impl Into<String>) -> Self {
+        self.email = Some(value.into());
+        self
+    }
+}
+
+/// Options for signing a commenter token.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SignCommenterToken {
+    /// The site the user comments on.
+    pub site_id: String,
+    /// The user.
+    pub user: CommenterTokenUser,
+    /// How long the token can sign in, from 1 second; over an hour signs for an hour. Defaults
+    /// to 600 (10 minutes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_in_seconds: Option<u32>,
+}
+impl SignCommenterToken {
+    /// A token for `user` on site `site_id` with the default lifetime.
+    pub fn new(site_id: impl Into<String>, user: CommenterTokenUser) -> Self {
+        Self {
+            site_id: site_id.into(),
+            user,
+            expires_in_seconds: None,
+        }
+    }
+    /// How long the token can sign in, from 1 second; over an hour signs for an hour.
+    pub fn expires_in_seconds(mut self, value: u32) -> Self {
+        self.expires_in_seconds = Some(value);
+        self
+    }
+}
+
+/// A signed commenter token.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SignedCommenterToken {
+    /// The token, for the comments widget on your page.
+    pub token: String,
+    /// When the token stops signing in, in milliseconds since the Unix epoch.
+    pub expires_at: u64,
+}
+
 string_enum! {
     /// What a hash list does with an image upload that matches one of its entries.
     HashListAction {

@@ -50,6 +50,9 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Ass
                     PartContent, ProcessingOptions, SearchMode, ServeInit, SignedAssetUrl, SignedUploadToken,
                     HashList, HashListAction, HashListEntry, HashListEntryPage, HashListPage, Policy, PolicyPage,
                     Author, AuthorPage, AuthorStatus,
+                    Comment, Commenter, CommenterExport, CommenterPage, CommenterTokenUser, CommentImportLineParams,
+                    CommentImportResult, CommentPage, CommentPremoderation, CommentSettingsParams, CommentStatus,
+                    CommentThread, CommentThreadPage, CommentThreadStatus, SignedCommenterToken, Site, SitePage,
                     PolicySettings, LensPage, AssetTimelineSegment, EnsureUploadPresetsResponse,
                     MetadataFieldDefinition, MetadataFieldsResource, ProjectSettingsResource,
                     PublicProjectSettingsInput, UploadPreset, UploadPresetDefinition, UploadPresetPage,
@@ -1454,6 +1457,8 @@ class CalmLensServerClient:
     def _bind(self) -> None:
         self.assets, self.folders, self.hash_lists = Assets(self), Folders(self), HashLists(self)
         self.upload_tokens, self.authors = UploadTokens(self), Authors(self)
+        self.commenter_tokens, self.sites = CommenterTokens(self), Sites(self)
+        self.comment_threads, self.comments, self.commenters = CommentThreads(self), Comments(self), Commenters(self)
         self.policies, self.lenses = Policies(self), Lenses(self)
         self.upload_presets, self.project_settings = UploadPresets(self), ProjectSettings(self)
         self.metadata_fields = MetadataFields(self)
@@ -1779,15 +1784,26 @@ def _sign_upload_token(api_key: str, options: Mapping[str, Any], now: int, nonce
     if "externalId" in options and (not isinstance(external, str) or not external):
         raise _invalid("externalId must be a non-empty string")
     expires_at = now + ttl * 1000
-    claims: dict[str, Any] = {"v": 1, "u": preset_id, "k": api_key[:13 if api_key.startswith("clsk_") else 8],
-                              "e": expires_at, "n": nonce}
+    claims: dict[str, Any] = {"v": 1, "u": preset_id, "k": _key_prefix(api_key), "e": expires_at, "n": nonce}
     if external is not None:
         claims["x"] = external
+    return SignedUploadToken({"token": _signed_claims("clut_", _UPLOAD_TOKEN_CONTEXT, api_key, claims),
+                              "expiresAt": expires_at})
+
+
+def _key_prefix(api_key: str) -> str:
+    """The part of the API key a token names, so the API can find the key that signed it."""
+    return api_key[:13 if api_key.startswith("clsk_") else 8]
+
+
+def _signed_claims(prefix: str, context: str, api_key: str, claims: Mapping[str, Any]) -> str:
+    """``prefix``, the claims as base64url JSON and ``.`` with their HMAC-SHA256 under ``context``,
+    keyed by the hex SHA-256 of the API key."""
     # The claims as JSON.stringify writes them: no whitespace, raw UTF-8, "/" and "<>&" unescaped.
     body = base64.urlsafe_b64encode(_json(claims).encode("utf-8")).rstrip(b"=").decode("ascii")
     secret = hashlib.sha256(api_key.encode("utf-8")).hexdigest().encode("ascii")
-    signature = hmac.new(secret, (_UPLOAD_TOKEN_CONTEXT + body).encode("utf-8"), hashlib.sha256).hexdigest()
-    return SignedUploadToken({"token": f"clut_{body}.{signature}", "expiresAt": expires_at})
+    signature = hmac.new(secret, (context + body).encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{prefix}{body}.{signature}"
 
 
 @_resource("uploadTokens")
@@ -1808,6 +1824,74 @@ class UploadTokens:
         merged = _merge("uploadTokens.sign", upload_preset_id=upload_preset_id, external_id=external_id,
                         expires_in=expires_in)
         return _sign_upload_token(self._c.api_key, merged, int(time.time() * 1000), str(uuid.uuid4()))
+
+
+_COMMENTER_TOKEN_CONTEXT = "calmlens-commenter-token:v1:"
+#: ``commenter_tokens.sign``'s lifetime in seconds when ``expires_in_seconds`` is omitted: 10 minutes.
+DEFAULT_COMMENTER_TOKEN_EXPIRES_IN = 600
+#: The longest a commenter token signs in for: a longer lifetime signs for this long, as CalmLens does.
+MAX_COMMENTER_TOKEN_EXPIRES_IN = 3600
+#: The longest user ID a commenter token takes.
+_COMMENTER_TOKEN_MAX_USER_ID_LENGTH = 256
+
+
+def _optional_text(value: object, name: str) -> str | None:
+    """An optional string option: ``None`` when it is left out, ``None`` or empty."""
+    if value is None or value is _UNSET or value == "":
+        return None
+    if not isinstance(value, str):
+        raise _invalid(f"{name} must be a string")
+    return value
+
+
+def _sign_commenter_token(api_key: str, options: Mapping[str, Any], now: int) -> SignedCommenterToken:
+    """Sign a commenter token at ``now`` (milliseconds since the epoch)."""
+    site_id, user = options.get("siteId"), options.get("user")
+    ttl = options.get("expiresInSeconds", DEFAULT_COMMENTER_TOKEN_EXPIRES_IN)
+    if not isinstance(site_id, str) or not site_id:
+        raise _invalid("site_id is required")
+    if not isinstance(user, Mapping):
+        raise _invalid("user is required")
+    user_id, name = user.get("id"), user.get("name")
+    if not isinstance(user_id, str) or not user_id or len(user_id) > _COMMENTER_TOKEN_MAX_USER_ID_LENGTH:
+        raise _invalid(f"user['id'] must be a string of 1 to {_COMMENTER_TOKEN_MAX_USER_ID_LENGTH} characters")
+    if not isinstance(name, str):
+        raise _invalid("user['name'] must be a string")
+    if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl < 1:
+        raise _invalid("expires_in_seconds must be a whole number of seconds, 1 or more")
+    avatar_url = _optional_text(user.get("avatarUrl"), "user['avatar_url']")
+    email = _optional_text(user.get("email"), "user['email']")
+    expires_at = now + min(ttl, MAX_COMMENTER_TOKEN_EXPIRES_IN) * 1000
+    claims: dict[str, Any] = {"v": 1, "s": site_id, "k": _key_prefix(api_key), "e": expires_at, "u": user_id,
+                              "n": name}
+    if avatar_url is not None:
+        claims["a"] = avatar_url
+    if email is not None:
+        claims["m"] = email
+    return SignedCommenterToken({"token": _signed_claims("clct_", _COMMENTER_TOKEN_CONTEXT, api_key, claims),
+                                 "expiresAt": expires_at})
+
+
+@_resource("commenterTokens")
+class CommenterTokens:
+    """``client.commenter_tokens``: sign tokens that sign your signed-in user in to CalmLens
+    Comments, without a second account."""
+
+    def __init__(self, client: CalmLensServerClient):
+        self._c = client
+
+    def sign(self, *, site_id: str = _UNSET, user: CommenterTokenUser = _UNSET, expires_in_seconds: int = _UNSET,
+             options: RequestOptions | None = None) -> SignedCommenterToken:
+        """Sign a commenter token for ``user`` on ``site_id`` with the client's API key. Makes no
+        request; give the token to the comments widget on your page.
+
+        ``user`` is ``{"id": ..., "name": ..., "avatar_url": ..., "email": ...}`` (the avatar and
+        email are optional): the same ``id`` signs in as the same commenter. The token signs in
+        for ``expires_in_seconds`` (default 600); a lifetime over an hour signs for an hour.
+        Returns ``{"token": ..., "expiresAt": <ms since epoch>}``.
+        """
+        merged = _merge("commenterTokens.sign", site_id=site_id, user=user, expires_in_seconds=expires_in_seconds)
+        return _sign_commenter_token(self._c.api_key, merged, int(time.time() * 1000))
 
 
 _ASSET_GRANT_KEY_ID_CONTEXT = "calmlens-asset-grant-key-id:v1:"
@@ -2520,6 +2604,205 @@ class Authors:
         author starts a new record."""
         merged = _merge("authors.delete", author_id=author_id)
         self._c._request("DELETE", self._path(merged.get("authorId")))
+
+
+def _without(merged: Mapping[str, Any], key: str) -> dict[str, Any]:
+    """The options other than the path's ID: a request's query or body."""
+    return {k: v for k, v in merged.items() if k != key}
+
+
+@_resource("sites")
+class Sites:
+    """``client.sites``: the websites and apps the project serves to its visitors, each with the
+    origins its pages load from and its CalmLens Comments settings."""
+
+    def __init__(self, client: CalmLensServerClient):
+        self._c = client
+
+    @staticmethod
+    def _path(site_id: object) -> str:
+        return "/sites/" + _id(site_id, "siteId")
+
+    def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET,
+             options: RequestOptions | None = None) -> SitePage:
+        """One page of the project's sites, newest first; pass the previous page's ``nextCursor``
+        as ``cursor`` for the next."""
+        query = _merge("sites.list", cursor=cursor, page_size=page_size)
+        return _page(SitePage, lambda cursor: self._c._request("GET", self._c._project("sites"), query=_at_cursor(query, cursor)),
+                     query.get("cursor"))
+
+    def iter(self, *, page_size: int = _UNSET, options: RequestOptions | None = None) -> Iterator[Site]:
+        """Yield every site of the project, requesting pages lazily."""
+        return _lazy(lambda: self.list(page_size=page_size).auto_paging_iter())
+
+    def create(self, *, name: str, origins: List[str], comments: CommentSettingsParams = _UNSET,
+               options: RequestOptions | None = None) -> Site:
+        """Add a site with the ``origins`` its pages load from, such as ``https://example.com``.
+        Comments settings left out take their defaults."""
+        merged = _merge("sites.create", name=name, origins=origins, comments=comments)
+        return _load(Site, self._c._request("POST", self._c._project("sites"), body=merged))
+
+    def retrieve(self, *, site_id: str, options: RequestOptions | None = None) -> Site:
+        """Fetch a site by ID."""
+        merged = _merge("sites.retrieve", site_id=site_id)
+        return _load(Site, self._c._request("GET", self._path(merged.get("siteId"))))
+
+    def update(self, *, site_id: str, name: str = _UNSET, origins: List[str] = _UNSET,
+               comments: CommentSettingsParams = _UNSET, revision: int = _UNSET,
+               options: RequestOptions | None = None) -> Site:
+        """Change a site's name, origins or comments settings; comments settings left out stay.
+        Pass the ``revision`` you last read to refuse the update if the site changed since."""
+        merged = _merge("sites.update", site_id=site_id, name=name, origins=origins, comments=comments,
+                        revision=revision)
+        return _load(Site, self._c._request("PATCH", self._path(merged.get("siteId")), body=_without(merged, "siteId")))
+
+    def delete(self, *, site_id: str, options: RequestOptions | None = None) -> None:
+        """Delete a site with its threads, comments and commenters. Their uploads stay."""
+        merged = _merge("sites.delete", site_id=site_id)
+        self._c._request("DELETE", self._path(merged.get("siteId")))
+
+    def import_comments(self, *, site_id: str, comments: List[CommentImportLineParams], classify: bool = _UNSET,
+                        options: RequestOptions | None = None) -> CommentImportResult:
+        """Import up to 1,000 comments from another comment system, parents before their replies.
+        Comments imported before are skipped, so a failed import can be sent again. ``classify``
+        moderates each one as an upload, billed as one."""
+        merged = _merge("sites.importComments", site_id=site_id, comments=comments, classify=classify)
+        return _load(CommentImportResult, self._c._request(
+            "POST", self._path(merged.get("siteId")) + "/comment-imports", body=_without(merged, "siteId")))
+
+
+@_resource("commentThreads")
+class CommentThreads:
+    """``client.comment_threads``: a site's comment threads, one per page that shows comments,
+    found by its ``key``."""
+
+    def __init__(self, client: CalmLensServerClient):
+        self._c = client
+
+    @staticmethod
+    def _path(thread_id: object) -> str:
+        return "/comment-threads/" + _id(thread_id, "threadId")
+
+    def list(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET,
+             status: CommentThreadStatus = _UNSET, key: str = _UNSET,
+             options: RequestOptions | None = None) -> CommentThreadPage:
+        """One page of a site's threads, newest first, by ``status`` or a page's ``key``; pass the
+        previous page's ``nextCursor`` as ``cursor`` for the next."""
+        merged = _merge("commentThreads.list", site_id=site_id, cursor=cursor, page_size=page_size, status=status,
+                        key=key)
+        path = Sites._path(merged.get("siteId")) + "/comment-threads"
+        query = _without(merged, "siteId")
+        return _page(CommentThreadPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
+                     query.get("cursor"))
+
+    def iter(self, *, site_id: str, page_size: int = _UNSET, status: CommentThreadStatus = _UNSET,
+             key: str = _UNSET, options: RequestOptions | None = None) -> Iterator[CommentThread]:
+        """Yield every thread of a site, requesting pages lazily."""
+        _id(site_id, "siteId")
+        return _lazy(lambda: self.list(site_id=site_id, page_size=page_size, status=status, key=key).auto_paging_iter())
+
+    def retrieve(self, *, thread_id: str, options: RequestOptions | None = None) -> CommentThread:
+        """Fetch a thread by ID."""
+        merged = _merge("commentThreads.retrieve", thread_id=thread_id)
+        return _load(CommentThread, self._c._request("GET", self._path(merged.get("threadId"))))
+
+    def update(self, *, thread_id: str, status: CommentThreadStatus = _UNSET,
+               premoderation: CommentPremoderation | None = _UNSET, title: str | None = _UNSET, url: str | None = _UNSET,
+               options: RequestOptions | None = None) -> CommentThread:
+        """Close or reopen a thread, or change its pre-moderation (``None`` uses the site's),
+        title or page ``url``."""
+        merged = _merge("commentThreads.update", thread_id=thread_id, status=status, premoderation=premoderation,
+                        title=title, url=url)
+        return _load(CommentThread, self._c._request("PATCH", self._path(merged.get("threadId")),
+                                                     body=_without(merged, "threadId")))
+
+
+@_resource("comments")
+class Comments:
+    """``client.comments``: a site's comments, in any status, for moderators."""
+
+    def __init__(self, client: CalmLensServerClient):
+        self._c = client
+
+    @staticmethod
+    def _path(comment_id: object) -> str:
+        return "/comments/" + _id(comment_id, "commentId")
+
+    def list(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, thread_id: str = _UNSET,
+             commenter_id: str = _UNSET, status: CommentStatus = _UNSET,
+             options: RequestOptions | None = None) -> CommentPage:
+        """One page of a site's comments in any status, newest first, by thread, commenter or
+        status; pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
+        merged = _merge("comments.list", site_id=site_id, cursor=cursor, page_size=page_size, thread_id=thread_id,
+                        commenter_id=commenter_id, status=status)
+        path = Sites._path(merged.get("siteId")) + "/comments"
+        query = _without(merged, "siteId")
+        return _page(CommentPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
+                     query.get("cursor"))
+
+    def iter(self, *, site_id: str, page_size: int = _UNSET, thread_id: str = _UNSET, commenter_id: str = _UNSET,
+             status: CommentStatus = _UNSET, options: RequestOptions | None = None) -> Iterator[Comment]:
+        """Yield every comment of a site, requesting pages lazily."""
+        _id(site_id, "siteId")
+        return _lazy(lambda: self.list(site_id=site_id, page_size=page_size, thread_id=thread_id,
+                                       commenter_id=commenter_id, status=status).auto_paging_iter())
+
+    def retrieve(self, *, comment_id: str, options: RequestOptions | None = None) -> Comment:
+        """Fetch a comment by ID."""
+        merged = _merge("comments.retrieve", comment_id=comment_id)
+        return _load(Comment, self._c._request("GET", self._path(merged.get("commentId"))))
+
+    def update(self, *, comment_id: str, featured: bool = _UNSET, status: Literal["removed", "published"] = _UNSET,
+               options: RequestOptions | None = None) -> Comment:
+        """Feature a comment, take it down (``status="removed"``) or restore one a moderator
+        removed (``status="published"``)."""
+        merged = _merge("comments.update", comment_id=comment_id, featured=featured, status=status)
+        return _load(Comment, self._c._request("PATCH", self._path(merged.get("commentId")),
+                                               body=_without(merged, "commentId")))
+
+
+@_resource("commenters")
+class Commenters:
+    """``client.commenters``: the people who comment on a site. A commenter's ID is also their
+    ``authorId`` in :attr:`~CalmLensServerClient.authors`."""
+
+    def __init__(self, client: CalmLensServerClient):
+        self._c = client
+
+    @staticmethod
+    def _path(commenter_id: object) -> str:
+        return "/commenters/" + _id(commenter_id, "commenterId")
+
+    def list(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET,
+             options: RequestOptions | None = None) -> CommenterPage:
+        """One page of a site's commenters, newest first; pass the previous page's ``nextCursor``
+        as ``cursor`` for the next."""
+        merged = _merge("commenters.list", site_id=site_id, cursor=cursor, page_size=page_size)
+        path = Sites._path(merged.get("siteId")) + "/commenters"
+        query = _without(merged, "siteId")
+        return _page(CommenterPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
+                     query.get("cursor"))
+
+    def iter(self, *, site_id: str, page_size: int = _UNSET,
+             options: RequestOptions | None = None) -> Iterator[Commenter]:
+        """Yield every commenter of a site, requesting pages lazily."""
+        _id(site_id, "siteId")
+        return _lazy(lambda: self.list(site_id=site_id, page_size=page_size).auto_paging_iter())
+
+    def retrieve(self, *, commenter_id: str, options: RequestOptions | None = None) -> Commenter:
+        """Fetch a commenter by ID."""
+        merged = _merge("commenters.retrieve", commenter_id=commenter_id)
+        return _load(Commenter, self._c._request("GET", self._path(merged.get("commenterId"))))
+
+    def export(self, *, commenter_id: str, options: RequestOptions | None = None) -> CommenterExport:
+        """Everything CalmLens holds about a commenter: their details, comments and likes."""
+        merged = _merge("commenters.export", commenter_id=commenter_id)
+        return _load(CommenterExport, self._c._request("GET", self._path(merged.get("commenterId")) + "/export"))
+
+    def delete(self, *, commenter_id: str, options: RequestOptions | None = None) -> None:
+        """Erase a commenter: their details go, and their comments read as deleted."""
+        merged = _merge("commenters.delete", commenter_id=commenter_id)
+        self._c._request("DELETE", self._path(merged.get("commenterId")))
 
 
 @_resource("hashLists")

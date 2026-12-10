@@ -109,6 +109,22 @@ namespace CalmLens;
  * }
  * @phpstan-type CdnResource 'original'|'rendered'|'preview'|'placeholder'|'hls'|'embed'|'info'
  * @phpstan-type ViewerClaims array{region?: string, ageConfirmed?: bool}
+ * @phpstan-type CommentPremoderation 'off'|'new-commenters'|'all'
+ * @phpstan-type CommentStatus 'published'|'limited'|'pending'|'removed'|'deleted'
+ * @phpstan-type CommentSettingsParams array{
+ *     enabled?: bool, signIn?: array{sso: bool, email: bool}, premoderation?: CommentPremoderation,
+ *     newCommenterComments?: int, sort?: 'newest'|'oldest'|'top', reactions?: bool, replyEmails?: bool,
+ *     closeAfterDays?: ?int, theme?: CommentThemeParams,
+ * }
+ * @phpstan-type CommentThemeParams array{
+ *     colorScheme: 'auto'|'light'|'dark', primary: ?string, background: ?string, surface: ?string, text: ?string,
+ *     border: ?string, radius: ?int, fontFamily: ?string,
+ * }
+ * @phpstan-type CommentImportLineParams array{
+ *     id: string, parentId?: ?string, thread: array{key: string, url?: ?string, title?: ?string},
+ *     author: array{id: string, name: string, email?: ?string, avatarUrl?: ?string}, body: string, createdAt: int,
+ *     status?: 'published'|'removed'|'deleted',
+ * }
  */
 final class Types
 {

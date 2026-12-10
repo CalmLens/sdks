@@ -165,6 +165,44 @@ const (
 	CodeAuthorChanged ErrorCode = "author/changed"
 	// CodeAuthorStatusUntilInvalid is returned with HTTP 422.
 	CodeAuthorStatusUntilInvalid ErrorCode = "author/status-until-invalid"
+	// CodeSiteNotFound is returned with HTTP 404.
+	CodeSiteNotFound ErrorCode = "site/not-found"
+	// CodeSiteChanged is returned with HTTP 409.
+	CodeSiteChanged ErrorCode = "site/changed"
+	// CodeSiteLimitReached is returned with HTTP 409.
+	CodeSiteLimitReached ErrorCode = "site/limit-reached"
+	// CodeSiteOriginNotAllowed is returned with HTTP 403.
+	CodeSiteOriginNotAllowed ErrorCode = "site/origin-not-allowed"
+	// CodeCommentsDisabled is returned with HTTP 403.
+	CodeCommentsDisabled ErrorCode = "comments/disabled"
+	// CodeCommentThreadNotFound is returned with HTTP 404.
+	CodeCommentThreadNotFound ErrorCode = "comment-thread/not-found"
+	// CodeCommentThreadClosed is returned with HTTP 409.
+	CodeCommentThreadClosed ErrorCode = "comment-thread/closed"
+	// CodeCommentNotFound is returned with HTTP 404.
+	CodeCommentNotFound ErrorCode = "comment/not-found"
+	// CodeCommentNotOwn is returned with HTTP 403.
+	CodeCommentNotOwn ErrorCode = "comment/not-own"
+	// CodeCommentParentNotFound is returned with HTTP 422.
+	CodeCommentParentNotFound ErrorCode = "comment/parent-not-found"
+	// CodeCommentRateLimited is returned with HTTP 429.
+	CodeCommentRateLimited ErrorCode = "comment/rate-limited"
+	// CodeCommenterSessionRequired is returned with HTTP 401.
+	CodeCommenterSessionRequired ErrorCode = "commenter/session-required"
+	// CodeCommenterSessionInvalid is returned with HTTP 401.
+	CodeCommenterSessionInvalid ErrorCode = "commenter/session-invalid"
+	// CodeCommenterTokenInvalid is returned with HTTP 401.
+	CodeCommenterTokenInvalid ErrorCode = "commenter/token-invalid"
+	// CodeCommenterTokenExpired is returned with HTTP 401.
+	CodeCommenterTokenExpired ErrorCode = "commenter/token-expired"
+	// CodeCommenterSignInDisabled is returned with HTTP 403.
+	CodeCommenterSignInDisabled ErrorCode = "commenter/sign-in-disabled"
+	// CodeCommenterEmailCodeInvalid is returned with HTTP 400.
+	CodeCommenterEmailCodeInvalid ErrorCode = "commenter/email-code-invalid"
+	// CodeCommenterRestricted is returned with HTTP 403.
+	CodeCommenterRestricted ErrorCode = "commenter/restricted"
+	// CodeCommenterNotFound is returned with HTTP 404.
+	CodeCommenterNotFound ErrorCode = "commenter/not-found"
 	// CodeHashListNotFound is returned with HTTP 404.
 	CodeHashListNotFound ErrorCode = "hash-list/not-found"
 	// CodeHashListEntryNotFound is returned with HTTP 404.
@@ -338,6 +376,25 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeAuthorNotFound:                    404,
 	CodeAuthorChanged:                     409,
 	CodeAuthorStatusUntilInvalid:          422,
+	CodeSiteNotFound:                      404,
+	CodeSiteChanged:                       409,
+	CodeSiteLimitReached:                  409,
+	CodeSiteOriginNotAllowed:              403,
+	CodeCommentsDisabled:                  403,
+	CodeCommentThreadNotFound:             404,
+	CodeCommentThreadClosed:               409,
+	CodeCommentNotFound:                   404,
+	CodeCommentNotOwn:                     403,
+	CodeCommentParentNotFound:             422,
+	CodeCommentRateLimited:                429,
+	CodeCommenterSessionRequired:          401,
+	CodeCommenterSessionInvalid:           401,
+	CodeCommenterTokenInvalid:             401,
+	CodeCommenterTokenExpired:             401,
+	CodeCommenterSignInDisabled:           403,
+	CodeCommenterEmailCodeInvalid:         400,
+	CodeCommenterRestricted:               403,
+	CodeCommenterNotFound:                 404,
 	CodeHashListNotFound:                  404,
 	CodeHashListEntryNotFound:             404,
 	CodeHashListLimitReached:              409,

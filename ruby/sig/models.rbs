@@ -125,6 +125,86 @@ module CalmLens
     def face_detection: () -> Classification::FaceDetection?
     def link_detection: () -> Classification::LinkDetection?
   end
+  class Comment < Model
+    def id: () -> String
+    def site_id: () -> String
+    def thread_id: () -> String
+    def parent_id: () -> String?
+    def depth: () -> Integer
+    def author: () -> Comment::Author
+    def body: () -> String
+    def status: () -> comment_status
+    def removed_by: () -> ("moderation" | "moderator")?
+    def asset_id: () -> String?
+    def featured: () -> bool
+    def likes: () -> Integer
+    def reply_count: () -> Integer
+    def source: () -> ("posted" | "imported")
+    def created_at: () -> Integer
+    def edited_at: () -> Integer?
+  end
+  class CommentImportResult < Model
+    def imported: () -> Integer
+    def skipped: () -> Integer
+    def failed: () -> Array[CommentImportResult::Failed]
+  end
+  class CommentPage < Page[Comment]
+    def items: () -> Array[Comment]
+    def next_cursor: () -> String?
+    def has_more: () -> bool
+  end
+  class CommentSettings < Model
+    def enabled: () -> bool
+    def sign_in: () -> CommentSettings::SignIn
+    def premoderation: () -> comment_premoderation
+    def new_commenter_comments: () -> Integer
+    def sort: () -> comment_sort
+    def reactions: () -> bool
+    def reply_emails: () -> bool
+    def close_after_days: () -> Integer?
+    def theme: () -> CommentSettings::Theme
+  end
+  class CommentThread < Model
+    def id: () -> String
+    def project_id: () -> String
+    def site_id: () -> String
+    def key: () -> String
+    def url: () -> String?
+    def title: () -> String?
+    def status: () -> comment_thread_status
+    def premoderation: () -> comment_premoderation?
+    def comment_count: () -> Integer
+    def created_at: () -> Integer
+    def last_comment_at: () -> Integer?
+    def revision: () -> Integer
+  end
+  class CommentThreadPage < Page[CommentThread]
+    def items: () -> Array[CommentThread]
+    def next_cursor: () -> String?
+    def has_more: () -> bool
+  end
+  class Commenter < Model
+    def id: () -> String
+    def site_id: () -> String
+    def external_id: () -> String?
+    def name: () -> String
+    def avatar_url: () -> String?
+    def email: () -> String?
+    def reply_emails: () -> bool
+    def published_comments: () -> Integer
+    def created_at: () -> Integer
+    def last_seen_at: () -> Integer
+  end
+  class CommenterExport < Model
+    def commenter: () -> Commenter
+    def comments: () -> Array[CommenterExport::Comment]
+    def likes: () -> Array[CommenterExport::Like]
+  end
+  class CommenterPage < Page[Commenter]
+    def items: () -> Array[Commenter]
+    def next_cursor: () -> String?
+    def has_more: () -> bool
+  end
   class Event < Model
     def id: () -> String
     def project_id: () -> String
@@ -270,6 +350,21 @@ module CalmLens
     def url: () -> String
     def expires_at: () -> Integer
   end
+  class Site < Model
+    def id: () -> String
+    def project_id: () -> String
+    def name: () -> String
+    def origins: () -> Array[String]
+    def comments: () -> CommentSettings
+    def created_at: () -> Integer
+    def updated_at: () -> Integer?
+    def revision: () -> Integer
+  end
+  class SitePage < Page[Site]
+    def items: () -> Array[Site]
+    def next_cursor: () -> String?
+    def has_more: () -> bool
+  end
   class UploadPreset < Model
     def id: () -> String
     def project_id: () -> String
@@ -363,6 +458,43 @@ module CalmLens
   class Classification::Progress < Model
     def completed_sections: () -> Integer
     def total_sections: () -> Integer
+  end
+  class Comment::Author < Model
+    def id: () -> String
+    def name: () -> String
+    def avatar_url: () -> String?
+  end
+  class CommentImportResult::Failed < Model
+    def id: () -> String
+    def code: () -> String
+  end
+  class CommentSettings::SignIn < Model
+    def sso: () -> bool
+    def email: () -> bool
+  end
+  class CommentSettings::Theme < Model
+    def color_scheme: () -> ("auto" | "light" | "dark")
+    def primary: () -> String?
+    def background: () -> String?
+    def surface: () -> String?
+    def text: () -> String?
+    def border: () -> String?
+    def radius: () -> Integer?
+    def font_family: () -> String?
+  end
+  class CommenterExport::Comment < Model
+    def id: () -> String
+    def thread_key: () -> String
+    def thread_url: () -> String?
+    def parent_id: () -> String?
+    def body: () -> String
+    def status: () -> comment_status
+    def created_at: () -> Integer
+    def edited_at: () -> Integer?
+  end
+  class CommenterExport::Like < Model
+    def comment_id: () -> String
+    def created_at: () -> Integer
   end
   class Event::Actor < Model
     def type: () -> actor_type

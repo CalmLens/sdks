@@ -40,7 +40,7 @@ import org.junit.jupiter.api.function.ThrowingConsumer;
 
 /**
  * Replays the shared SDK contract fixtures in {@code testdata/} (packages/sdk-contract/README.md):
- * requests, paths, webhooks, errors, upload tokens, transform options, mock behaviour scenarios,
+ * requests, paths, webhooks, errors, upload tokens, commenter tokens, transform options, mock behaviour scenarios,
  * the capability surface (its capabilities, errorResponse and retryable errors), refused requests
  * and the declared types ({@code types.json}, compared by {@link DeclaredTypes}). {@link ClientCasesTest} replays the client cases and surface.json's defaults; each
  * fixture is replayed in one of the two, read through {@link Fixtures#read}. Each fixture case is
@@ -508,6 +508,79 @@ class ContractTest {
       assertEquals(c.get("error").getAsString(), assertThrows(CalmLensException.class, () -> client.uploadTokens().sign(tokenOptions(options))).getCode());
       assertEquals(c.get("error").getAsString(), assertThrows(CalmLensException.class,
           () -> MockCalmLensServerClient.signUploadToken(apiKey, tokenOptions(options), 0, "n")).getCode());
+    });
+  }
+
+  // commenter-tokens.json: commenterTokens.sign signs CalmLens Comments tokens locally.
+
+  /** Fixture lifetimes a Java Integer can't hold, so the typed option already refuses them. */
+  private static final Map<String, String> COMMENTER_TOKEN_OPTIONS_REJECTED_BY_TYPE = Map.of(
+      "fractional lifetime", "CommenterTokenSignParams.expiresInSeconds is an Integer");
+
+  private static CommenterTokenSignParams commenterTokenOptions(JsonObject options) {
+    JsonObject user = options.getAsJsonObject("user");
+    CommenterTokenUser.Builder typedUser = CommenterTokenUser.builder().setId(user.get("id").getAsString()).setName(user.get("name").getAsString());
+    if (user.has("avatarUrl")) typedUser.setAvatarUrl(user.get("avatarUrl").getAsString());
+    if (user.has("email")) typedUser.setEmail(user.get("email").getAsString());
+    CommenterTokenSignParams.Builder typed = CommenterTokenSignParams.builder().setSiteId(options.get("siteId").getAsString()).setUser(typedUser.build());
+    if (options.has("expiresInSeconds")) typed.setExpiresInSeconds(Integer.parseInt(options.get("expiresInSeconds").getAsString()));
+    return typed.build();
+  }
+
+  private static JsonObject commenterTokenClaims(String token) {
+    String body = token.substring("clct_".length(), token.indexOf('.'));
+    return JsonParser.parseString(new String(java.util.Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8)).getAsJsonObject();
+  }
+
+  /** Each case signs its exact token, body and claims at its fixed time. */
+  @TestFactory Stream<DynamicTest> commenterTokensSignExactly() throws Exception {
+    JsonObject fixture = Fixtures.read("commenter-tokens.json").getAsJsonObject();
+    String context = fixture.get("signingContext").getAsString();
+    return cases(fixture.getAsJsonArray("signing"), c -> c.get("name").getAsString(), c -> {
+      JsonObject expected = c.getAsJsonObject("expected");
+      SignedCommenterToken signed = MockCalmLensServerClient.signCommenterToken(c.get("apiKey").getAsString(),
+          commenterTokenOptions(c.getAsJsonObject("options")), c.get("now").getAsLong());
+      assertEquals(expected.get("token").getAsString(), signed.getToken());
+      assertEquals(expected.get("expiresAt").getAsLong(), signed.getExpiresAt());
+      String body = signed.getToken().substring(fixture.get("prefix").getAsString().length(), signed.getToken().indexOf('.'));
+      assertEquals(expected.get("body").getAsString(), body);
+      assertEquals(expected.get("bodyJson").getAsString(), new String(java.util.Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8));
+      assertEquals(expected.getAsJsonObject("claims"), commenterTokenClaims(signed.getToken()));
+      assertEquals(hmacHex(expected.get("signingSecret").getAsString(), context + body), signed.getToken().substring(signed.getToken().indexOf('.') + 1));
+    });
+  }
+
+  /** The client signs the same claims with its own clock, for the same lifetime. */
+  @TestFactory Stream<DynamicTest> commenterTokensSignWithTheClientsClock() throws Exception {
+    return cases(array("commenter-tokens.json", "signing"), c -> c.get("name").getAsString(), c -> {
+      JsonObject expected = c.getAsJsonObject("expected");
+      CalmLensServerClient client = CalmLensServerClient.builder().apiKey(c.get("apiKey").getAsString()).projectId("project-1")
+          .transport(request -> fail("Sent " + request.uri())).build();
+      long before = System.currentTimeMillis();
+      SignedCommenterToken signed = client.commenterTokens().sign(commenterTokenOptions(c.getAsJsonObject("options")));
+      long after = System.currentTimeMillis();
+      long lifetime = expected.get("expiresAt").getAsLong() - c.get("now").getAsLong();
+      assertTrue(signed.getExpiresAt() - before >= lifetime && signed.getExpiresAt() - after <= lifetime, "expiry within the lifetime");
+      JsonObject want = expected.getAsJsonObject("claims").deepCopy();
+      want.addProperty("e", signed.getExpiresAt());
+      assertEquals(want, commenterTokenClaims(signed.getToken()));
+    });
+  }
+
+  /** Each rejected case throws its error before signing, from the client and the testing function alike. */
+  @TestFactory Stream<DynamicTest> commenterTokensRefuseInvalidOptions() throws Exception {
+    return cases(array("commenter-tokens.json", "rejections"), c -> c.get("name").getAsString(), c -> {
+      String name = c.get("name").getAsString();
+      JsonObject options = c.getAsJsonObject("options");
+      if (COMMENTER_TOKEN_OPTIONS_REJECTED_BY_TYPE.containsKey(name)) {
+        assertThrows(NumberFormatException.class, () -> Integer.parseInt(options.get("expiresInSeconds").getAsString()), COMMENTER_TOKEN_OPTIONS_REJECTED_BY_TYPE.get(name));
+        return;
+      }
+      String apiKey = c.get("apiKey").getAsString();
+      CalmLensServerClient client = CalmLensServerClient.builder().apiKey(apiKey).projectId("project-1").transport(request -> fail("Sent " + request.uri())).build();
+      assertEquals(c.get("error").getAsString(), assertThrows(CalmLensException.class, () -> client.commenterTokens().sign(commenterTokenOptions(options))).getCode());
+      assertEquals(c.get("error").getAsString(), assertThrows(CalmLensException.class,
+          () -> MockCalmLensServerClient.signCommenterToken(apiKey, commenterTokenOptions(options), 0)).getCode());
     });
   }
 

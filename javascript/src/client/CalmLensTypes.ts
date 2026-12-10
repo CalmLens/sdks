@@ -22,6 +22,18 @@ import type {
 } from "../contract/AssetSearch.js";
 import type { Author, AuthorUpdateBody } from "../contract/Author.js";
 import type { ASSET_RESOURCE_PATHS } from "../contract/CdnUtils.js";
+import type {
+  Comment,
+  Commenter,
+  CommenterExport,
+  CommentImportBody,
+  CommentImportResult,
+  CommentStatus,
+  CommentThread,
+  CommentThreadStatus,
+  PatchCommentBody,
+  PatchCommentThreadBody,
+} from "../contract/Comments.js";
 import type { TypedEvent as SharedTypedEvent } from "../contract/Event.js";
 import type {
   EventFact as SharedEventFact,
@@ -63,6 +75,9 @@ import type {
   GetAssetTimelineQuery,
   GetAuthorsQuery,
   GetAuthorsResponse,
+  GetCommentersResponse,
+  GetCommentsResponse,
+  GetCommentThreadsResponse,
   GetEventsQuery,
   GetEventsResponse,
   GetFoldersQuery,
@@ -72,6 +87,7 @@ import type {
   GetHashListsQuery,
   GetHashListsResponse,
   GetLensesQuery,
+  GetSitesResponse,
   GetUploadPresetsQuery,
   GetUploadPresetsResponse,
   PatchAssetBody,
@@ -85,6 +101,7 @@ import type {
   PostHashListBody,
   PostHashListEntryBody,
 } from "../contract/PublicApiSchemas.js";
+import type { Site, SiteCreateBody, SiteUpdateBody } from "../contract/Site.js";
 import type { UploadPreset } from "../contract/UploadPreset.js";
 import type { ServerTiming } from "./CalmLensServerTiming";
 
@@ -789,6 +806,77 @@ export interface AuthorIdOptions {
 }
 /** Send the author's `revision` you last read to refuse the update if it changed since. */
 export type UpdateAuthorOptions = AuthorUpdateBody & AuthorIdOptions;
+export type { Site };
+/** A page of options for a cursor list: `cursor` from the previous page and `pageSize` (1 to 100). */
+export type CursorListOptions = {
+  cursor?: string;
+  pageSize?: number;
+};
+/** `sites.list` options: a page of the project's sites, newest first. */
+export type ListSitesOptions = CursorListOptions;
+export type SitePage = GetSitesResponse;
+export type CreateSiteOptions = SiteCreateBody;
+export interface SiteIdOptions {
+  siteId: string;
+}
+/** Send the site's `revision` you last read to refuse the update if it changed since. */
+export type UpdateSiteOptions = SiteUpdateBody & SiteIdOptions;
+/** A comment to import; its `status` defaults to `published`. */
+export type CommentImportLine = Omit<CommentImportBody["comments"][number], "status"> & {
+  status?: CommentImportBody["comments"][number]["status"];
+};
+/** Up to 1,000 comments from another comment system, parents before their replies. */
+export type ImportCommentsOptions = Omit<CommentImportBody, "comments"> &
+  SiteIdOptions & { comments: CommentImportLine[] };
+export type { CommentImportResult, CommentThread, CommentThreadStatus };
+/** `commentThreads.list` options: a page of a site's threads, newest first. */
+export type ListCommentThreadsOptions = CursorListOptions &
+  SiteIdOptions & { status?: CommentThreadStatus; key?: string };
+export type CommentThreadPage = GetCommentThreadsResponse;
+export interface CommentThreadIdOptions {
+  threadId: string;
+}
+export type UpdateCommentThreadOptions = PatchCommentThreadBody & CommentThreadIdOptions;
+export type { Comment, CommentStatus };
+/** `comments.list` options: a page of a site's comments in any status, newest first. */
+export type ListCommentsOptions = CursorListOptions &
+  SiteIdOptions & { threadId?: string; commenterId?: string; status?: CommentStatus };
+export type CommentPage = GetCommentsResponse;
+export interface CommentIdOptions {
+  commentId: string;
+}
+export type UpdateCommentOptions = PatchCommentBody & CommentIdOptions;
+export type { Commenter, CommenterExport };
+/** `commenters.list` options: a page of a site's commenters, newest first. */
+export type ListCommentersOptions = CursorListOptions & SiteIdOptions;
+export type CommenterPage = GetCommentersResponse;
+export interface CommenterIdOptions {
+  commenterId: string;
+}
+/** Your server's signed-in user, as CalmLens Comments shows them. */
+export interface CommenterTokenUser {
+  /** Your user's ID: the same ID signs in as the same commenter. */
+  id: string;
+  /** The name readers see. */
+  name: string;
+  /** An avatar image URL. */
+  avatarUrl?: string;
+  /** An email address for reply emails. */
+  email?: string;
+}
+export interface SignCommenterTokenOptions {
+  /** The site the user comments on. */
+  siteId: string;
+  user: CommenterTokenUser;
+  /** How long the token can sign in, from 1 second to 1 hour. Defaults to 10 minutes. */
+  expiresInSeconds?: number;
+}
+export interface SignedCommenterToken {
+  /** Pass this to the comments widget on your page. */
+  token: string;
+  /** When the token stops signing in, in milliseconds since the Unix epoch. */
+  expiresAt: number;
+}
 export type { HashList, HashListEntry };
 /** `hashLists.list` options: a page of the project's hash lists, newest first unless `sort` says otherwise. */
 export type ListHashListsOptions = Partial<GetHashListsQuery>;

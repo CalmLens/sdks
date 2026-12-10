@@ -51,6 +51,14 @@ pub fn iterator(
             stream(input(options).map(|o| values(client.assets().iterate_timeline(o))))
         }
         "folders.iterate" => stream(input(options).map(|o| values(client.folders().iterate(o)))),
+        "sites.iterate" => stream(input(options).map(|o| values(client.sites().iterate(o)))),
+        "commentThreads.iterate" => {
+            stream(input(options).map(|o| values(client.comment_threads().iterate(o))))
+        }
+        "comments.iterate" => stream(input(options).map(|o| values(client.comments().iterate(o)))),
+        "commenters.iterate" => {
+            stream(input(options).map(|o| values(client.commenters().iterate(o))))
+        }
         "hashLists.iterate" => {
             stream(input(options).map(|o| values(client.hash_lists().iterate(o))))
         }
@@ -68,7 +76,54 @@ pub fn iterator(
     }
 }
 
+/// Runs `operation` through the client. The calls are boxed and split in two matches: a debug
+/// build's frame for one match over every operation overflows the test thread's stack.
 pub async fn invoke(
+    client: &calmlens::ServerClient,
+    operation: &str,
+    options: Value,
+) -> calmlens::Result<Value> {
+    match operation.split_once('.').map(|(resource, _)| resource) {
+        Some("sites" | "commentThreads" | "comments" | "commenters") => {
+            Box::pin(invoke_comments(client, operation, options)).await
+        }
+        _ => Box::pin(invoke_operation(client, operation, options)).await,
+    }
+}
+
+/// The CalmLens Comments operations, apart so neither match's frame grows too large.
+async fn invoke_comments(
+    client: &calmlens::ServerClient,
+    operation: &str,
+    options: Value,
+) -> calmlens::Result<Value> {
+    match operation {
+        "sites.list" => output(client.sites().list(input(options)?).await),
+        "sites.create" => output(client.sites().create(input(options)?).await),
+        "sites.retrieve" => output(client.sites().retrieve(input(options)?).await),
+        "sites.update" => output(client.sites().update(input(options)?).await),
+        "sites.delete" => output(client.sites().delete(input(options)?).await),
+        "sites.importComments" => output(client.sites().import_comments(input(options)?).await),
+        "commentThreads.list" => output(client.comment_threads().list(input(options)?).await),
+        "commentThreads.retrieve" => {
+            output(client.comment_threads().retrieve(input(options)?).await)
+        }
+        "commentThreads.update" => output(client.comment_threads().update(input(options)?).await),
+        "comments.list" => output(client.comments().list(input(options)?).await),
+        "comments.retrieve" => output(client.comments().retrieve(input(options)?).await),
+        "comments.update" => output(client.comments().update(input(options)?).await),
+        "commenters.list" => output(client.commenters().list(input(options)?).await),
+        "commenters.retrieve" => output(client.commenters().retrieve(input(options)?).await),
+        "commenters.export" => output(client.commenters().export(input(options)?).await),
+        "commenters.delete" => output(client.commenters().delete(input(options)?).await),
+        _ => Err(calmlens::Error::new(
+            "sdk/unsupported-operation",
+            format!("Unsupported adapter operation: {operation}"),
+        )),
+    }
+}
+
+async fn invoke_operation(
     client: &calmlens::ServerClient,
     operation: &str,
     options: Value,

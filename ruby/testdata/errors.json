@@ -2641,6 +2641,634 @@
     }
   },
   {
+    "code": "site/not-found",
+    "status": 404,
+    "kind": "not-found",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-site-not-found"
+      },
+      "body": {
+        "code": "site/not-found",
+        "message": "Site not found. Check the site ID in the portal.",
+        "requestId": "req-site-not-found",
+        "details": {
+          "reason": "site_not_found"
+        }
+      }
+    },
+    "expected": {
+      "code": "site/not-found",
+      "status": 404,
+      "requestId": "req-site-not-found",
+      "retryAfter": null,
+      "details": {
+        "reason": "site_not_found"
+      }
+    }
+  },
+  {
+    "code": "site/changed",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-site-changed"
+      },
+      "body": {
+        "code": "site/changed",
+        "message": "The site changed after you read it. Read it again and retry with its new `revision`.",
+        "requestId": "req-site-changed",
+        "details": {
+          "reason": "site_changed"
+        }
+      }
+    },
+    "expected": {
+      "code": "site/changed",
+      "status": 409,
+      "requestId": "req-site-changed",
+      "retryAfter": null,
+      "details": {
+        "reason": "site_changed"
+      }
+    }
+  },
+  {
+    "code": "site/limit-reached",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-site-limit-reached"
+      },
+      "body": {
+        "code": "site/limit-reached",
+        "message": "This project has the most sites it can have. Delete one you no longer use.",
+        "requestId": "req-site-limit-reached",
+        "details": {
+          "reason": "site_limit_reached"
+        }
+      }
+    },
+    "expected": {
+      "code": "site/limit-reached",
+      "status": 409,
+      "requestId": "req-site-limit-reached",
+      "retryAfter": null,
+      "details": {
+        "reason": "site_limit_reached"
+      }
+    }
+  },
+  {
+    "code": "site/origin-not-allowed",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-site-origin-not-allowed"
+      },
+      "body": {
+        "code": "site/origin-not-allowed",
+        "message": "This page's origin isn't one of the site's origins. Add it to the site in the portal.",
+        "requestId": "req-site-origin-not-allowed",
+        "details": {
+          "reason": "site_origin_not_allowed"
+        }
+      }
+    },
+    "expected": {
+      "code": "site/origin-not-allowed",
+      "status": 403,
+      "requestId": "req-site-origin-not-allowed",
+      "retryAfter": null,
+      "details": {
+        "reason": "site_origin_not_allowed"
+      }
+    }
+  },
+  {
+    "code": "comments/disabled",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-comments-disabled"
+      },
+      "body": {
+        "code": "comments/disabled",
+        "message": "Comments are switched off for this site.",
+        "requestId": "req-comments-disabled",
+        "details": {
+          "reason": "comments_disabled"
+        }
+      }
+    },
+    "expected": {
+      "code": "comments/disabled",
+      "status": 403,
+      "requestId": "req-comments-disabled",
+      "retryAfter": null,
+      "details": {
+        "reason": "comments_disabled"
+      }
+    }
+  },
+  {
+    "code": "comment-thread/not-found",
+    "status": 404,
+    "kind": "not-found",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-comment-thread-not-found"
+      },
+      "body": {
+        "code": "comment-thread/not-found",
+        "message": "Comment thread not found.",
+        "requestId": "req-comment-thread-not-found",
+        "details": {
+          "reason": "comment_thread_not_found"
+        }
+      }
+    },
+    "expected": {
+      "code": "comment-thread/not-found",
+      "status": 404,
+      "requestId": "req-comment-thread-not-found",
+      "retryAfter": null,
+      "details": {
+        "reason": "comment_thread_not_found"
+      }
+    }
+  },
+  {
+    "code": "comment-thread/closed",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-comment-thread-closed"
+      },
+      "body": {
+        "code": "comment-thread/closed",
+        "message": "This thread is closed to new comments.",
+        "requestId": "req-comment-thread-closed",
+        "details": {
+          "reason": "comment_thread_closed"
+        }
+      }
+    },
+    "expected": {
+      "code": "comment-thread/closed",
+      "status": 409,
+      "requestId": "req-comment-thread-closed",
+      "retryAfter": null,
+      "details": {
+        "reason": "comment_thread_closed"
+      }
+    }
+  },
+  {
+    "code": "comment/not-found",
+    "status": 404,
+    "kind": "not-found",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-comment-not-found"
+      },
+      "body": {
+        "code": "comment/not-found",
+        "message": "Comment not found.",
+        "requestId": "req-comment-not-found",
+        "details": {
+          "reason": "comment_not_found"
+        }
+      }
+    },
+    "expected": {
+      "code": "comment/not-found",
+      "status": 404,
+      "requestId": "req-comment-not-found",
+      "retryAfter": null,
+      "details": {
+        "reason": "comment_not_found"
+      }
+    }
+  },
+  {
+    "code": "comment/not-own",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-comment-not-own"
+      },
+      "body": {
+        "code": "comment/not-own",
+        "message": "Only a comment's author can edit or delete it.",
+        "requestId": "req-comment-not-own",
+        "details": {
+          "reason": "comment_not_own"
+        }
+      }
+    },
+    "expected": {
+      "code": "comment/not-own",
+      "status": 403,
+      "requestId": "req-comment-not-own",
+      "retryAfter": null,
+      "details": {
+        "reason": "comment_not_own"
+      }
+    }
+  },
+  {
+    "code": "comment/parent-not-found",
+    "status": 422,
+    "kind": "unprocessable-entity",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 422,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-comment-parent-not-found"
+      },
+      "body": {
+        "code": "comment/parent-not-found",
+        "message": "The comment you're replying to isn't in this thread, or can't be replied to.",
+        "requestId": "req-comment-parent-not-found",
+        "details": {
+          "reason": "comment_parent_not_found"
+        }
+      }
+    },
+    "expected": {
+      "code": "comment/parent-not-found",
+      "status": 422,
+      "requestId": "req-comment-parent-not-found",
+      "retryAfter": null,
+      "details": {
+        "reason": "comment_parent_not_found"
+      }
+    }
+  },
+  {
+    "code": "comment/rate-limited",
+    "status": 429,
+    "kind": "rate-limit",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 429,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-comment-rate-limited",
+        "retry-after": "60"
+      },
+      "body": {
+        "code": "comment/rate-limited",
+        "message": "You're commenting too quickly. Wait a minute and try again.",
+        "requestId": "req-comment-rate-limited",
+        "details": {
+          "reason": "comment_rate_limited"
+        }
+      }
+    },
+    "expected": {
+      "code": "comment/rate-limited",
+      "status": 429,
+      "requestId": "req-comment-rate-limited",
+      "retryAfter": 60,
+      "details": {
+        "reason": "comment_rate_limited"
+      }
+    }
+  },
+  {
+    "code": "commenter/session-required",
+    "status": 401,
+    "kind": "authentication",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-commenter-session-required"
+      },
+      "body": {
+        "code": "commenter/session-required",
+        "message": "Sign in to comment.",
+        "requestId": "req-commenter-session-required",
+        "details": {
+          "reason": "commenter_session_required"
+        }
+      }
+    },
+    "expected": {
+      "code": "commenter/session-required",
+      "status": 401,
+      "requestId": "req-commenter-session-required",
+      "retryAfter": null,
+      "details": {
+        "reason": "commenter_session_required"
+      }
+    }
+  },
+  {
+    "code": "commenter/session-invalid",
+    "status": 401,
+    "kind": "authentication",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-commenter-session-invalid"
+      },
+      "body": {
+        "code": "commenter/session-invalid",
+        "message": "Your session has ended. Sign in again.",
+        "requestId": "req-commenter-session-invalid",
+        "details": {
+          "reason": "commenter_session_invalid"
+        }
+      }
+    },
+    "expected": {
+      "code": "commenter/session-invalid",
+      "status": 401,
+      "requestId": "req-commenter-session-invalid",
+      "retryAfter": null,
+      "details": {
+        "reason": "commenter_session_invalid"
+      }
+    }
+  },
+  {
+    "code": "commenter/token-invalid",
+    "status": 401,
+    "kind": "authentication",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-commenter-token-invalid"
+      },
+      "body": {
+        "code": "commenter/token-invalid",
+        "message": "The commenter token isn't valid for this site. Sign it with an active API key of the site's project.",
+        "requestId": "req-commenter-token-invalid",
+        "details": {
+          "reason": "commenter_token_invalid"
+        }
+      }
+    },
+    "expected": {
+      "code": "commenter/token-invalid",
+      "status": 401,
+      "requestId": "req-commenter-token-invalid",
+      "retryAfter": null,
+      "details": {
+        "reason": "commenter_token_invalid"
+      }
+    }
+  },
+  {
+    "code": "commenter/token-expired",
+    "status": 401,
+    "kind": "authentication",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-commenter-token-expired"
+      },
+      "body": {
+        "code": "commenter/token-expired",
+        "message": "The commenter token has expired. Sign a new one.",
+        "requestId": "req-commenter-token-expired",
+        "details": {
+          "reason": "commenter_token_expired"
+        }
+      }
+    },
+    "expected": {
+      "code": "commenter/token-expired",
+      "status": 401,
+      "requestId": "req-commenter-token-expired",
+      "retryAfter": null,
+      "details": {
+        "reason": "commenter_token_expired"
+      }
+    }
+  },
+  {
+    "code": "commenter/sign-in-disabled",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-commenter-sign-in-disabled"
+      },
+      "body": {
+        "code": "commenter/sign-in-disabled",
+        "message": "This site doesn't let readers sign in this way.",
+        "requestId": "req-commenter-sign-in-disabled",
+        "details": {
+          "reason": "commenter_sign_in_disabled"
+        }
+      }
+    },
+    "expected": {
+      "code": "commenter/sign-in-disabled",
+      "status": 403,
+      "requestId": "req-commenter-sign-in-disabled",
+      "retryAfter": null,
+      "details": {
+        "reason": "commenter_sign_in_disabled"
+      }
+    }
+  },
+  {
+    "code": "commenter/email-code-invalid",
+    "status": 400,
+    "kind": "bad-request",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-commenter-email-code-invalid"
+      },
+      "body": {
+        "code": "commenter/email-code-invalid",
+        "message": "That code isn't right or has expired. Ask for a new one.",
+        "requestId": "req-commenter-email-code-invalid",
+        "details": {
+          "reason": "commenter_email_code_invalid"
+        }
+      }
+    },
+    "expected": {
+      "code": "commenter/email-code-invalid",
+      "status": 400,
+      "requestId": "req-commenter-email-code-invalid",
+      "retryAfter": null,
+      "details": {
+        "reason": "commenter_email_code_invalid"
+      }
+    }
+  },
+  {
+    "code": "commenter/restricted",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-commenter-restricted"
+      },
+      "body": {
+        "code": "commenter/restricted",
+        "message": "You can't comment on this site right now.",
+        "requestId": "req-commenter-restricted",
+        "details": {
+          "reason": "commenter_restricted"
+        }
+      }
+    },
+    "expected": {
+      "code": "commenter/restricted",
+      "status": 403,
+      "requestId": "req-commenter-restricted",
+      "retryAfter": null,
+      "details": {
+        "reason": "commenter_restricted"
+      }
+    }
+  },
+  {
+    "code": "commenter/not-found",
+    "status": 404,
+    "kind": "not-found",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-commenter-not-found"
+      },
+      "body": {
+        "code": "commenter/not-found",
+        "message": "Commenter not found.",
+        "requestId": "req-commenter-not-found",
+        "details": {
+          "reason": "commenter_not_found"
+        }
+      }
+    },
+    "expected": {
+      "code": "commenter/not-found",
+      "status": 404,
+      "requestId": "req-commenter-not-found",
+      "retryAfter": null,
+      "details": {
+        "reason": "commenter_not_found"
+      }
+    }
+  },
+  {
     "code": "hash-list/not-found",
     "status": 404,
     "kind": "not-found",

@@ -6,6 +6,7 @@ use CalmLens\Assets;
 use CalmLens\CalmLensException;
 use CalmLens\CalmLensObject;
 use CalmLens\Cdn;
+use CalmLens\CommenterTokens;
 use CalmLens\ErrorCodes;
 use CalmLens\Exception;
 use CalmLens\Internal\Session;
@@ -880,6 +881,62 @@ final class ContractTest extends TestCase
         $fixture = self::fixtures('upload-tokens');
         self::assertSame([$fixture['prefix'], $fixture['signingContext'], $fixture['defaultExpiresInSeconds'], $fixture['maxExpiresInSeconds']],
             [UploadTokens::PREFIX, UploadTokens::SIGNING_CONTEXT, UploadTokens::DEFAULT_EXPIRES_IN, UploadTokens::MAX_EXPIRES_IN]);
+    }
+
+    // commenter-tokens.json
+
+    public static function commenterTokens(): iterable
+    {
+        foreach (['signing', 'rejections'] as $kind) {
+            foreach (self::fixtures('commenter-tokens')[$kind] as $entry) {
+                yield "$kind: {$entry['name']}" => [$kind, $entry];
+            }
+        }
+    }
+
+    #[DataProvider('commenterTokens')]
+    public function testSharedCommenterTokenContract(string $kind, array $entry): void
+    {
+        $fixture = self::fixtures('commenter-tokens');
+        if ($kind === 'rejections') {
+            foreach ([fn () => (new ServerClient($entry['apiKey'], 'project-1'))->commenterTokens->sign($entry['options']),
+                fn () => MockServerClient::signCommenterToken($entry['apiKey'], $entry['options'], 1700000000000)] as $sign) {
+                try {
+                    $sign();
+                    self::fail('Expected ' . $entry['error']);
+                } catch (CalmLensException $error) {
+                    self::assertSame($entry['error'], $error->errorCode);
+                }
+            }
+            return;
+        }
+        $expected = $entry['expected'];
+        $signed = MockServerClient::signCommenterToken($entry['apiKey'], $entry['options'], $entry['now']);
+        self::assertSame(['token' => $expected['token'], 'expiresAt' => $expected['expiresAt']], $signed->toArray());
+        [$body, $signature] = explode('.', substr($signed['token'], strlen($fixture['prefix'])), 2);
+        self::assertSame([$expected['body'], $expected['signature']], [$body, $signature]);
+        self::assertSame($expected['bodyJson'], base64_decode(strtr($body, '-_', '+/'), true));
+        self::assertSame($expected['signature'], hash_hmac('sha256', $fixture['signingContext'] . $body, $expected['signingSecret']));
+        // The real client signs the same claims with the real clock.
+        $before = (int) floor(microtime(true) * 1000);
+        $live = (new ServerClient($entry['apiKey'], 'project-1'))->commenterTokens->sign($entry['options']);
+        $after = (int) floor(microtime(true) * 1000);
+        self::assertStringStartsWith($fixture['prefix'], $live['token']);
+        [$liveBody, $liveSignature] = explode('.', substr($live['token'], strlen($fixture['prefix'])), 2);
+        self::assertSame(hash_hmac('sha256', $fixture['signingContext'] . $liveBody, $expected['signingSecret']), $liveSignature);
+        $claims = json_decode(base64_decode(strtr($liveBody, '-_', '+/'), true), true);
+        self::assertSame(array_diff_key($expected['claims'], ['e' => 0]), array_diff_key($claims, ['e' => 0]));
+        $lifetime = $expected['expiresAt'] - $entry['now'];
+        self::assertGreaterThanOrEqual($before + $lifetime, $claims['e']);
+        self::assertLessThanOrEqual($after + $lifetime, $claims['e']);
+        self::assertSame($claims['e'], $live['expiresAt']);
+    }
+
+    public function testCommenterTokenDefaultsMatchTheFixture(): void
+    {
+        $fixture = self::fixtures('commenter-tokens');
+        self::assertSame([$fixture['prefix'], $fixture['signingContext'], $fixture['defaultExpiresInSeconds'], $fixture['maxExpiresInSeconds']],
+            [CommenterTokens::PREFIX, CommenterTokens::SIGNING_CONTEXT, CommenterTokens::DEFAULT_EXPIRES_IN, CommenterTokens::MAX_EXPIRES_IN]);
     }
 
     // surface.json retryable: whether an error is retryable follows from its code and status alone.

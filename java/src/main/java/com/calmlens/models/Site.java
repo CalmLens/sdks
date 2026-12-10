@@ -1,0 +1,48 @@
+package com.calmlens.models;
+
+import com.calmlens.internal.Json.EpochMillis;
+import com.calmlens.internal.Required;
+import com.google.gson.annotations.JsonAdapter;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * A website or app the project serves to its visitors, with the origins its pages load from and its CalmLens Comments settings.
+ */
+public final class Site extends CalmLensObject {
+  @Required private String id;
+  @Required private String projectId;
+  @Required private String name;
+  @Required private List<String> origins;
+  @Required private CommentSettings comments;
+  @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
+  @JsonAdapter(EpochMillis.class) private Instant updatedAt;
+  @Required private Integer revision;
+
+  private Site() {}
+
+  /** @return site ID */
+  public String getId() { return required(id, "id"); }
+
+  /** @return the project that owns the site */
+  public String getProjectId() { return required(projectId, "projectId"); }
+
+  /** @return display name */
+  public String getName() { return required(name, "name"); }
+
+  /** @return origins the site's pages load from, such as {@code https://example.com}; requests from visitors are accepted only from these */
+  public List<String> getOrigins() { return required(origins, "origins"); }
+
+  /** @return how CalmLens Comments works on the site */
+  public CommentSettings getComments() { return required(comments, "comments"); }
+
+  /** @return when the site was created */
+  public Instant getCreatedAt() { return required(createdAt, "createdAt"); }
+
+  /** @return when the site was last updated; empty when the API sends none */
+  public Optional<Instant> getUpdatedAt() { return Optional.ofNullable(updatedAt); }
+
+  /** @return changes with every update; send it with an update to refuse it if the site changed since */
+  public int getRevision() { return required(revision, "revision"); }
+}

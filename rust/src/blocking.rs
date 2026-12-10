@@ -194,6 +194,22 @@ impl ServerClient {
     pub fn authors(&self) -> AuthorsClient<'_> {
         AuthorsClient(self)
     }
+    /// Site operations. See [`crate::SitesClient`].
+    pub fn sites(&self) -> SitesClient<'_> {
+        SitesClient(self)
+    }
+    /// Comment thread operations. See [`crate::CommentThreadsClient`].
+    pub fn comment_threads(&self) -> CommentThreadsClient<'_> {
+        CommentThreadsClient(self)
+    }
+    /// Comment operations. See [`crate::CommentsClient`].
+    pub fn comments(&self) -> CommentsClient<'_> {
+        CommentsClient(self)
+    }
+    /// Commenter operations. See [`crate::CommentersClient`].
+    pub fn commenters(&self) -> CommentersClient<'_> {
+        CommentersClient(self)
+    }
     /// Hash list operations.
     pub fn hash_lists(&self) -> HashListsClient<'_> {
         HashListsClient(self)
@@ -233,6 +249,10 @@ impl ServerClient {
     /// Upload tokens for upload presets, signed locally.
     pub fn upload_tokens(&self) -> UploadTokensClient<'_> {
         UploadTokensClient(self)
+    }
+    /// Commenter tokens for CalmLens Comments, signed locally.
+    pub fn commenter_tokens(&self) -> CommenterTokensClient<'_> {
+        CommenterTokensClient(self)
     }
     /// See [`crate::ServerClient::ensure_lens`].
     pub fn ensure_lens(&self, lens: LensDefinition) -> Result<Lens> {
@@ -373,6 +393,89 @@ blocking_methods!(AuthorsClient => authors {
     /// See [`crate::AuthorsClient::delete`].
     fn delete(options: AuthorId) -> Result<()>;
 });
+
+/// Site operations. See [`crate::SitesClient`].
+#[derive(Debug, Clone, Copy)]
+pub struct SitesClient<'a>(&'a ServerClient);
+blocking_methods!(SitesClient => sites {
+    /// See [`crate::SitesClient::list`].
+    fn list(options: ListSites) -> Result<SitePage>;
+    /// See [`crate::SitesClient::create`].
+    fn create(options: CreateSite) -> Result<Site>;
+    /// See [`crate::SitesClient::retrieve`].
+    fn retrieve(options: SiteId) -> Result<Site>;
+    /// See [`crate::SitesClient::update`].
+    fn update(options: UpdateSite) -> Result<Site>;
+    /// See [`crate::SitesClient::delete`].
+    fn delete(options: SiteId) -> Result<()>;
+    /// See [`crate::SitesClient::import_comments`].
+    fn import_comments(options: ImportComments) -> Result<CommentImportResult>;
+});
+impl SitesClient<'_> {
+    /// Every site of the project from `options.cursor` on, fetching pages as the iterator is
+    /// read.
+    pub fn iterate(&self, options: ListSites) -> Iter<Result<Site>> {
+        self.0.iter(self.0.client.sites().iterate(options))
+    }
+}
+
+/// Comment thread operations. See [`crate::CommentThreadsClient`].
+#[derive(Debug, Clone, Copy)]
+pub struct CommentThreadsClient<'a>(&'a ServerClient);
+blocking_methods!(CommentThreadsClient => comment_threads {
+    /// See [`crate::CommentThreadsClient::list`].
+    fn list(options: ListCommentThreads) -> Result<CommentThreadPage>;
+    /// See [`crate::CommentThreadsClient::retrieve`].
+    fn retrieve(options: CommentThreadId) -> Result<CommentThread>;
+    /// See [`crate::CommentThreadsClient::update`].
+    fn update(options: UpdateCommentThread) -> Result<CommentThread>;
+});
+impl CommentThreadsClient<'_> {
+    /// Every thread of a site from `options.cursor` on, fetching pages as the iterator is read.
+    pub fn iterate(&self, options: ListCommentThreads) -> Iter<Result<CommentThread>> {
+        self.0
+            .iter(self.0.client.comment_threads().iterate(options))
+    }
+}
+
+/// Comment operations. See [`crate::CommentsClient`].
+#[derive(Debug, Clone, Copy)]
+pub struct CommentsClient<'a>(&'a ServerClient);
+blocking_methods!(CommentsClient => comments {
+    /// See [`crate::CommentsClient::list`].
+    fn list(options: ListComments) -> Result<CommentPage>;
+    /// See [`crate::CommentsClient::retrieve`].
+    fn retrieve(options: CommentId) -> Result<Comment>;
+    /// See [`crate::CommentsClient::update`].
+    fn update(options: UpdateComment) -> Result<Comment>;
+});
+impl CommentsClient<'_> {
+    /// Every comment of a site from `options.cursor` on, fetching pages as the iterator is read.
+    pub fn iterate(&self, options: ListComments) -> Iter<Result<Comment>> {
+        self.0.iter(self.0.client.comments().iterate(options))
+    }
+}
+
+/// Commenter operations. See [`crate::CommentersClient`].
+#[derive(Debug, Clone, Copy)]
+pub struct CommentersClient<'a>(&'a ServerClient);
+blocking_methods!(CommentersClient => commenters {
+    /// See [`crate::CommentersClient::list`].
+    fn list(options: ListCommenters) -> Result<CommenterPage>;
+    /// See [`crate::CommentersClient::retrieve`].
+    fn retrieve(options: CommenterId) -> Result<Commenter>;
+    /// See [`crate::CommentersClient::export`].
+    fn export(options: CommenterId) -> Result<CommenterExport>;
+    /// See [`crate::CommentersClient::delete`].
+    fn delete(options: CommenterId) -> Result<()>;
+});
+impl CommentersClient<'_> {
+    /// Every commenter of a site from `options.cursor` on, fetching pages as the iterator is
+    /// read.
+    pub fn iterate(&self, options: ListCommenters) -> Iter<Result<Commenter>> {
+        self.0.iter(self.0.client.commenters().iterate(options))
+    }
+}
 
 /// Hash list operations. See [`crate::HashListsClient`].
 #[derive(Debug, Clone, Copy)]
@@ -540,6 +643,16 @@ impl UploadTokensClient<'_> {
     /// See [`crate::UploadTokensClient::sign`].
     pub fn sign(&self, options: SignUploadToken) -> Result<SignedUploadToken> {
         self.0.client.upload_tokens().sign(options)
+    }
+}
+
+/// Signs commenter tokens. See [`crate::CommenterTokensClient`].
+#[derive(Debug, Clone, Copy)]
+pub struct CommenterTokensClient<'a>(&'a ServerClient);
+impl CommenterTokensClient<'_> {
+    /// See [`crate::CommenterTokensClient::sign`].
+    pub fn sign(&self, options: SignCommenterToken) -> Result<SignedCommenterToken> {
+        self.0.client.commenter_tokens().sign(options)
     }
 }
 

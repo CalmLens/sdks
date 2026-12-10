@@ -16,6 +16,15 @@ module CalmLens
   class CategoryReports < Model; end
   class CategorySettings < Model; end
   class Classification < Model; end
+  class Comment < Model; end
+  class CommentImportResult < Model; end
+  class CommentPage < Page; end
+  class CommentSettings < Model; end
+  class CommentThread < Model; end
+  class CommentThreadPage < Page; end
+  class Commenter < Model; end
+  class CommenterExport < Model; end
+  class CommenterPage < Page; end
   class Event < Model; end
   class EventPage < Page; end
   class Folder < Model; end
@@ -37,6 +46,8 @@ module CalmLens
   class ProjectSettingsResource < Model; end
   class QualifierResult < Model; end
   class SignedAssetUrl < Model; end
+  class Site < Model; end
+  class SitePage < Page; end
   class UploadPreset < Model; end
   class UploadPresetPage < Page; end
   class UploadPresetsEnsured < Model; end
@@ -50,6 +61,12 @@ module CalmLens
   class Classification::Ocr < Model; end
   class Classification::PersonDetection < Model; end
   class Classification::Progress < Model; end
+  class Comment::Author < Model; end
+  class CommentImportResult::Failed < Model; end
+  class CommentSettings::SignIn < Model; end
+  class CommentSettings::Theme < Model; end
+  class CommenterExport::Comment < Model; end
+  class CommenterExport::Like < Model; end
   class Event::Actor < Model; end
   class Event::Fact < Model; end
   class Event::Resource < Model; end
@@ -227,6 +244,95 @@ module CalmLens
     link_detection: ["linkDetection", [:model, "CalmLens::Classification::LinkDetection"]]
   )
 
+  Comment.declare(
+    id: ["id", nil],
+    site_id: ["siteId", nil],
+    thread_id: ["threadId", nil],
+    parent_id: ["parentId", nil],
+    depth: ["depth", nil],
+    author: ["author", [:model, "CalmLens::Comment::Author"]],
+    body: ["body", nil],
+    status: ["status", nil],
+    removed_by: ["removedBy", nil],
+    asset_id: ["assetId", nil],
+    featured: ["featured", nil],
+    likes: ["likes", nil],
+    reply_count: ["replyCount", nil],
+    source: ["source", nil],
+    created_at: ["createdAt", nil],
+    edited_at: ["editedAt", nil]
+  )
+
+  CommentImportResult.declare(
+    imported: ["imported", nil],
+    skipped: ["skipped", nil],
+    failed: ["failed", [:array, [:model, "CalmLens::CommentImportResult::Failed"]]]
+  )
+
+  CommentPage.declare(
+    items: ["items", [:array, [:model, "CalmLens::Comment"]]],
+    next_cursor: ["nextCursor", nil],
+    has_more: ["hasMore", nil]
+  )
+
+  CommentSettings.declare(
+    enabled: ["enabled", nil],
+    sign_in: ["signIn", [:model, "CalmLens::CommentSettings::SignIn"]],
+    premoderation: ["premoderation", nil],
+    new_commenter_comments: ["newCommenterComments", nil],
+    sort: ["sort", nil],
+    reactions: ["reactions", nil],
+    reply_emails: ["replyEmails", nil],
+    close_after_days: ["closeAfterDays", nil],
+    theme: ["theme", [:model, "CalmLens::CommentSettings::Theme"]]
+  )
+
+  CommentThread.declare(
+    id: ["id", nil],
+    project_id: ["projectId", nil],
+    site_id: ["siteId", nil],
+    key: ["key", nil],
+    url: ["url", nil],
+    title: ["title", nil],
+    status: ["status", nil],
+    premoderation: ["premoderation", nil],
+    comment_count: ["commentCount", nil],
+    created_at: ["createdAt", nil],
+    last_comment_at: ["lastCommentAt", nil],
+    revision: ["revision", nil]
+  )
+
+  CommentThreadPage.declare(
+    items: ["items", [:array, [:model, "CalmLens::CommentThread"]]],
+    next_cursor: ["nextCursor", nil],
+    has_more: ["hasMore", nil]
+  )
+
+  Commenter.declare(
+    id: ["id", nil],
+    site_id: ["siteId", nil],
+    external_id: ["externalId", nil],
+    name: ["name", nil],
+    avatar_url: ["avatarUrl", nil],
+    email: ["email", nil],
+    reply_emails: ["replyEmails", nil],
+    published_comments: ["publishedComments", nil],
+    created_at: ["createdAt", nil],
+    last_seen_at: ["lastSeenAt", nil]
+  )
+
+  CommenterExport.declare(
+    commenter: ["commenter", [:model, "CalmLens::Commenter"]],
+    comments: ["comments", [:array, [:model, "CalmLens::CommenterExport::Comment"]]],
+    likes: ["likes", [:array, [:model, "CalmLens::CommenterExport::Like"]]]
+  )
+
+  CommenterPage.declare(
+    items: ["items", [:array, [:model, "CalmLens::Commenter"]]],
+    next_cursor: ["nextCursor", nil],
+    has_more: ["hasMore", nil]
+  )
+
   Event.declare(
     id: ["id", nil],
     project_id: ["projectId", nil],
@@ -394,6 +500,23 @@ module CalmLens
     expires_at: ["expiresAt", nil]
   )
 
+  Site.declare(
+    id: ["id", nil],
+    project_id: ["projectId", nil],
+    name: ["name", nil],
+    origins: ["origins", [:array, nil]],
+    comments: ["comments", [:model, "CalmLens::CommentSettings"]],
+    created_at: ["createdAt", nil],
+    updated_at: ["updatedAt", nil],
+    revision: ["revision", nil]
+  )
+
+  SitePage.declare(
+    items: ["items", [:array, [:model, "CalmLens::Site"]]],
+    next_cursor: ["nextCursor", nil],
+    has_more: ["hasMore", nil]
+  )
+
   UploadPreset.declare(
     id: ["id", nil],
     project_id: ["projectId", nil],
@@ -499,6 +622,49 @@ module CalmLens
   Classification::Progress.declare(
     completed_sections: ["completedSections", nil],
     total_sections: ["totalSections", nil]
+  )
+
+  Comment::Author.declare(
+    id: ["id", nil],
+    name: ["name", nil],
+    avatar_url: ["avatarUrl", nil]
+  )
+
+  CommentImportResult::Failed.declare(
+    id: ["id", nil],
+    code: ["code", nil]
+  )
+
+  CommentSettings::SignIn.declare(
+    sso: ["sso", nil],
+    email: ["email", nil]
+  )
+
+  CommentSettings::Theme.declare(
+    color_scheme: ["colorScheme", nil],
+    primary: ["primary", nil],
+    background: ["background", nil],
+    surface: ["surface", nil],
+    text: ["text", nil],
+    border: ["border", nil],
+    radius: ["radius", nil],
+    font_family: ["fontFamily", nil]
+  )
+
+  CommenterExport::Comment.declare(
+    id: ["id", nil],
+    thread_key: ["threadKey", nil],
+    thread_url: ["threadUrl", nil],
+    parent_id: ["parentId", nil],
+    body: ["body", nil],
+    status: ["status", nil],
+    created_at: ["createdAt", nil],
+    edited_at: ["editedAt", nil]
+  )
+
+  CommenterExport::Like.declare(
+    comment_id: ["commentId", nil],
+    created_at: ["createdAt", nil]
   )
 
   Event::Actor.declare(

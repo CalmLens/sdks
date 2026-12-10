@@ -101,6 +101,31 @@ client.authors.update(record.author_id, status: 'suspended', status_until: 1_767
 client.authors.update('user-42', status: 'active', reason: nil)
 client.authors.delete('user-42')
 
+site = client.sites.create(name: 'Daily Bugle', origins: ['https://dailybugle.example'],
+                           comments: { premoderation: 'new-commenters', sign_in: { sso: true, email: false } })
+site.comments.sign_in.email
+client.sites.update(site.id, comments: { close_after_days: nil }, revision: site.revision)
+client.sites.list(page_size: 20).auto_paging_each.map(&:origins)
+imported = client.sites.import_comments(site.id, comments: [
+                                          { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },
+                                            author: { id: 'u-7', name: 'Priya', email: nil }, body: 'Great piece.',
+                                            created_at: 1_765_000_000_000 },
+                                          { id: 'c-2', parent_id: 'c-1', thread: { key: 'article-1' },
+                                            author: { id: 'u-8', name: 'Sam' }, body: 'Agreed.', created_at: 1_765_000_001_000,
+                                            status: 'removed' }
+                                        ], classify: false)
+imported.failed.map(&:code)
+thread = client.comment_threads.list(site.id, status: 'open', key: 'article-1').items.first
+client.comment_threads.update(thread.id, status: 'closed', premoderation: nil, title: 'Council votes', url: nil) if thread
+comment = client.comments.list(site.id, status: 'published').auto_paging_each.first
+client.comments.update(comment.id, featured: true, status: 'removed').removed_by if comment
+client.comments.retrieve('cmt_1').author.name
+commenter = client.commenters.retrieve('cmtr_1')
+client.commenters.export(commenter.id).comments.map(&:thread_key)
+client.commenters.list(site.id).map(&:published_comments)
+client.commenters.delete(commenter.id)
+client.sites.delete(site.id)
+
 hash_list = client.hash_lists.create(name: 'Removed images', action: 'block', description: nil)
 client.hash_lists.update(hash_list.id, action: 'flag', description: nil)
 hash_lists = client.hash_lists.list(page_size: 20)
@@ -156,6 +181,10 @@ sampled_percent = project_settings.settings.human_review.allowed_sample_percent
 fields = client.metadata_fields.ensure(fields: [{ id: 'userId', title: 'User', type: 'string', icon: 'user', color: '#2563eb' }])
 client.metadata_fields.list.fields.map(&:id)
 client.metadata_fields.delete('userId', revision: fields.revision)
+commenter_token = client.commenter_tokens.sign(site_id: 'site_1', expires_in_seconds: 300,
+                                               user: { id: 'user-42', name: 'Priya', avatar_url: 'https://example.com/42.png' })
+commenter_token.expires_at
+CalmLens::MockServerClient.sign_commenter_token('clsk_test', { site_id: 'site_1', user: { id: 'u', name: 'P' } }, now: 0).token
 token = client.upload_tokens.sign(upload_preset_id: 'preset-1', external_id: 'post-42', expires_in: 120).token
 
 url = client.cdn.get_asset_url(asset_id: 'post-1', resource: 'preview', lens: lens.identifier, viewer_claims: { age_confirmed: true })

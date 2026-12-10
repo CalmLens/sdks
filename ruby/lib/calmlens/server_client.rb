@@ -39,6 +39,14 @@ module CalmLens
     attr_reader :folders
     # @return [Authors]
     attr_reader :authors
+    # @return [Sites]
+    attr_reader :sites
+    # @return [CommentThreads]
+    attr_reader :comment_threads
+    # @return [Comments]
+    attr_reader :comments
+    # @return [Commenters]
+    attr_reader :commenters
     # @return [HashLists]
     attr_reader :hash_lists
     # @return [Policies]
@@ -47,6 +55,8 @@ module CalmLens
     attr_reader :text
     # @return [UploadTokens]
     attr_reader :upload_tokens
+    # @return [CommenterTokens]
+    attr_reader :commenter_tokens
     # @return [Events]
     attr_reader :events
     # @return [CDN]
@@ -126,19 +136,7 @@ module CalmLens
                              max_response_bytes: max_response_bytes, upload_timeout: upload_timeout,
                              part_size_bytes: part_size_bytes, transport: transport || Transport::NetHTTP.new,
                              user_agent: ServerClient.user_agent(app_info), **observability)
-      @assets = Assets.new(@session)
-      @folders = Folders.new(@session)
-      @authors = Authors.new(@session)
-      @hash_lists = HashLists.new(@session)
-      @policies = Policies.new(@session)
-      @text = Text.new(@session, @assets)
-      @upload_tokens = UploadTokens.new(@session, api_key)
-      @events = Events.new(@session, @assets)
-      @cdn = CDN.new(@session, api_key)
-      @lenses = Lenses.new(@session)
-      @upload_presets = UploadPresets.new(@session)
-      @project_settings = ProjectSettings.new(@session)
-      @metadata_fields = MetadataFields.new(@session)
+      build_resources(api_key)
     end
 
     # @return [String]
@@ -264,6 +262,28 @@ module CalmLens
     end
 
     private
+
+    # The resource objects, which share the client's session.
+    def build_resources(api_key)
+      @assets = Assets.new(@session)
+      @folders = Folders.new(@session)
+      @authors = Authors.new(@session)
+      @sites = Sites.new(@session)
+      @comment_threads = CommentThreads.new(@session)
+      @comments = Comments.new(@session)
+      @commenters = Commenters.new(@session)
+      @hash_lists = HashLists.new(@session)
+      @policies = Policies.new(@session)
+      @text = Text.new(@session, @assets)
+      @upload_tokens = UploadTokens.new(@session, api_key)
+      @commenter_tokens = CommenterTokens.new(@session, api_key)
+      @events = Events.new(@session, @assets)
+      @cdn = CDN.new(@session, api_key)
+      @lenses = Lenses.new(@session)
+      @upload_presets = UploadPresets.new(@session)
+      @project_settings = ProjectSettings.new(@session)
+      @metadata_fields = MetadataFields.new(@session)
+    end
 
     def check_limits(upload_timeout, max_response_bytes, part_size_bytes)
       unless upload_timeout.nil? || Internal.positive?(upload_timeout)

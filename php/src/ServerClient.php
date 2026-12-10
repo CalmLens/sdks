@@ -38,6 +38,10 @@ final class ServerClient
     public readonly Assets $assets;
     public readonly Folders $folders;
     public readonly Authors $authors;
+    public readonly Sites $sites;
+    public readonly CommentThreads $commentThreads;
+    public readonly Comments $comments;
+    public readonly Commenters $commenters;
     public readonly HashLists $hashLists;
     public readonly Policies $policies;
     public readonly Lenses $lenses;
@@ -48,6 +52,7 @@ final class ServerClient
     public readonly Text $text;
     public readonly Cdn $cdn;
     public readonly UploadTokens $uploadTokens;
+    public readonly CommenterTokens $commenterTokens;
     private Session $session;
     public readonly string $projectId;
 
@@ -120,6 +125,10 @@ final class ServerClient
         $this->assets = new Assets($this->session);
         $this->folders = new Folders($this->session);
         $this->authors = new Authors($this->session);
+        $this->sites = new Sites($this->session);
+        $this->commentThreads = new CommentThreads($this->session);
+        $this->comments = new Comments($this->session);
+        $this->commenters = new Commenters($this->session);
         $this->hashLists = new HashLists($this->session);
         $this->policies = new Policies($this->session);
         $this->lenses = new Lenses($this->session);
@@ -130,6 +139,7 @@ final class ServerClient
         $this->text = new Text($this->assets);
         $this->cdn = new Cdn($this->session, $apiKey);
         $this->uploadTokens = new UploadTokens($apiKey);
+        $this->commenterTokens = new CommenterTokens($apiKey);
     }
 
     public function __debugInfo(): array { return ['projectId' => $this->projectId]; }

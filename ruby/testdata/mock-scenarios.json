@@ -4756,6 +4756,866 @@
       ]
     },
     {
+      "name": "sites keep their origins and comments settings, with revisions",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "  Daily Bugle  ",
+            "origins": [
+              " HTTPS://DailyBugle.example "
+            ],
+            "comments": {
+              "premoderation": "new-commenters",
+              "closeAfterDays": 30
+            }
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "id": {
+                "$id": "site"
+              },
+              "name": "Daily Bugle",
+              "origins": [
+                "https://dailybugle.example"
+              ],
+              "comments.enabled": true,
+              "comments.premoderation": "new-commenters",
+              "comments.closeAfterDays": 30,
+              "comments.signIn": {
+                "sso": true,
+                "email": true
+              },
+              "comments.sort": "newest",
+              "comments.theme.colorScheme": "auto",
+              "revision": 1
+            }
+          }
+        },
+        {
+          "operation": "sites.update",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "comments": {
+              "signIn": {
+                "sso": true,
+                "email": false
+              }
+            },
+            "revision": 1
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "name": "Daily Bugle",
+              "comments.signIn": {
+                "sso": true,
+                "email": false
+              },
+              "comments.premoderation": "new-commenters",
+              "comments.closeAfterDays": 30,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "operation": "sites.update",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "name": "Bugle",
+            "revision": 1
+          },
+          "expect": {
+            "error": {
+              "code": "site/changed",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "sites.retrieve",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "name": "Daily Bugle",
+              "revision": 2
+            }
+          }
+        },
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Other",
+            "origins": []
+          },
+          "save": "other",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "sites.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.id": {
+                "$ref": "other.id"
+              },
+              "items.1.id": {
+                "$ref": "site.id"
+              },
+              "hasMore": false,
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "operation": "sites.delete",
+          "args": {
+            "siteId": {
+              "$ref": "other.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "sites.retrieve",
+          "args": {
+            "siteId": {
+              "$ref": "other.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "site/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "sites.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "site.id"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "imported comments make threads and commenters that can be moderated and erased",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Daily Bugle",
+            "origins": [
+              "https://dailybugle.example"
+            ]
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "sites.importComments",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "comments": [
+              {
+                "id": "c-1",
+                "thread": {
+                  "key": "article-1842",
+                  "url": "https://dailybugle.example/1842"
+                },
+                "author": {
+                  "id": "u-7",
+                  "name": " Priya ",
+                  "email": "Priya@Example.com"
+                },
+                "body": "Great piece.",
+                "createdAt": 1765000000000
+              },
+              {
+                "id": "c-2",
+                "parentId": "c-1",
+                "thread": {
+                  "key": "article-1842"
+                },
+                "author": {
+                  "id": "u-8",
+                  "name": "Sam"
+                },
+                "body": "Agreed.",
+                "createdAt": 1765000001000
+              },
+              {
+                "id": "c-3",
+                "parentId": "c-missing",
+                "thread": {
+                  "key": "article-1842"
+                },
+                "author": {
+                  "id": "u-8",
+                  "name": "Sam"
+                },
+                "body": "Orphan",
+                "createdAt": 1765000002000
+              },
+              {
+                "id": "c-4",
+                "thread": {
+                  "key": "article-9"
+                },
+                "author": {
+                  "id": "u-7",
+                  "name": "Priya"
+                },
+                "body": "Spam",
+                "createdAt": 1765000003000,
+                "status": "removed"
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "imported": 3,
+              "skipped": 0,
+              "failed": [
+                {
+                  "id": "c-3",
+                  "code": "comment/parent-not-found"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "operation": "sites.importComments",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "comments": [
+              {
+                "id": "c-1",
+                "thread": {
+                  "key": "article-1842"
+                },
+                "author": {
+                  "id": "u-7",
+                  "name": "Priya"
+                },
+                "body": "Great piece.",
+                "createdAt": 1765000000000
+              },
+              {
+                "id": "c-5",
+                "thread": {
+                  "key": "article-1842"
+                },
+                "author": {
+                  "id": "u-9",
+                  "name": ""
+                },
+                "body": "Gone",
+                "createdAt": 1764999999000,
+                "status": "deleted"
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "imported": 1,
+              "skipped": 1,
+              "failed": []
+            }
+          }
+        },
+        {
+          "operation": "commentThreads.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "save": "threads",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.key": "article-9",
+              "items.0.commentCount": 0,
+              "items.1.id": {
+                "$id": "cthr"
+              },
+              "items.1.key": "article-1842",
+              "items.1.url": "https://dailybugle.example/1842",
+              "items.1.status": "open",
+              "items.1.premoderation": null,
+              "items.1.commentCount": 2,
+              "items.1.lastCommentAt": 1765000001000
+            }
+          }
+        },
+        {
+          "operation": "commentThreads.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "key": "article-1842"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "threads.items.1.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "comments.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "save": "comments",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 4,
+              "items.0.body": "Spam",
+              "items.0.status": "removed",
+              "items.1.id": {
+                "$id": "cmt"
+              },
+              "items.1.body": "Agreed.",
+              "items.1.depth": 1,
+              "items.1.threadId": {
+                "$ref": "threads.items.1.id"
+              },
+              "items.2.parentId": null,
+              "items.2.depth": 0,
+              "items.2.author.name": "Priya",
+              "items.2.status": "published",
+              "items.2.source": "imported",
+              "items.2.assetId": null,
+              "items.2.featured": false,
+              "items.2.replyCount": 1,
+              "items.2.createdAt": 1765000000000,
+              "items.3.status": "deleted",
+              "items.3.body": "",
+              "items.3.author.name": "Reader"
+            }
+          }
+        },
+        {
+          "operation": "comments.retrieve",
+          "args": {
+            "commentId": {
+              "$ref": "comments.items.1.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "parentId": {
+                "$ref": "comments.items.2.id"
+              },
+              "replyCount": 0
+            }
+          }
+        },
+        {
+          "operation": "comments.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "threadId": {
+              "$ref": "threads.items.1.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 3
+            }
+          }
+        },
+        {
+          "operation": "comments.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "status": "removed"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.body": "Spam"
+            }
+          }
+        },
+        {
+          "operation": "comments.update",
+          "args": {
+            "commentId": {
+              "$ref": "comments.items.1.id"
+            },
+            "status": "removed"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "status": "removed",
+              "removedBy": "moderator"
+            }
+          }
+        },
+        {
+          "operation": "commentThreads.retrieve",
+          "args": {
+            "threadId": {
+              "$ref": "threads.items.1.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "commentCount": 1
+            }
+          }
+        },
+        {
+          "operation": "comments.retrieve",
+          "args": {
+            "commentId": {
+              "$ref": "comments.items.2.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "replyCount": 0
+            }
+          }
+        },
+        {
+          "operation": "comments.update",
+          "args": {
+            "commentId": {
+              "$ref": "comments.items.1.id"
+            },
+            "status": "published",
+            "featured": true
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "status": "published",
+              "removedBy": null,
+              "featured": true
+            }
+          }
+        },
+        {
+          "operation": "commenters.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "save": "commenters",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 3,
+              "items.0.id": {
+                "$ref": "comments.items.1.author.id"
+              },
+              "items.0.name": "Sam",
+              "items.1.id": {
+                "$ref": "comments.items.2.author.id"
+              },
+              "items.1.name": "Priya",
+              "items.1.email": "priya@example.com",
+              "items.1.externalId": "u-7",
+              "items.1.replyEmails": true,
+              "items.1.createdAt": 1765000000000,
+              "items.1.lastSeenAt": 1765000003000,
+              "items.1.publishedComments": 1
+            }
+          }
+        },
+        {
+          "operation": "commenters.export",
+          "args": {
+            "commenterId": {
+              "$ref": "commenters.items.1.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "commenter.id": {
+                "$ref": "commenters.items.1.id"
+              },
+              "comments.length": 2,
+              "comments.0.id": {
+                "$ref": "comments.items.2.id"
+              },
+              "comments.0.threadKey": "article-1842",
+              "comments.0.threadUrl": "https://dailybugle.example/1842",
+              "comments.0.body": "Great piece.",
+              "comments.1.threadKey": "article-9",
+              "comments.1.status": "removed",
+              "likes": []
+            }
+          }
+        },
+        {
+          "operation": "commentThreads.update",
+          "args": {
+            "threadId": {
+              "$ref": "threads.items.1.id"
+            },
+            "status": "closed",
+            "premoderation": "all",
+            "title": " Council votes "
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "status": "closed",
+              "premoderation": "all",
+              "title": "Council votes",
+              "commentCount": 2,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "operation": "commentThreads.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "status": "closed"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "threads.items.1.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "commenters.delete",
+          "args": {
+            "commenterId": {
+              "$ref": "commenters.items.1.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "commenters.retrieve",
+          "args": {
+            "commenterId": {
+              "$ref": "commenters.items.1.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "commenter/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "comments.retrieve",
+          "args": {
+            "commentId": {
+              "$ref": "comments.items.2.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "status": "deleted",
+              "body": "",
+              "replyCount": 1
+            }
+          }
+        },
+        {
+          "operation": "commentThreads.retrieve",
+          "args": {
+            "threadId": {
+              "$ref": "threads.items.1.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "commentCount": 1
+            }
+          }
+        },
+        {
+          "operation": "commenters.retrieve",
+          "args": {
+            "commenterId": {
+              "$ref": "commenters.items.0.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "name": "Sam",
+              "publishedComments": 1
+            }
+          }
+        },
+        {
+          "operation": "sites.delete",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "comments.retrieve",
+          "args": {
+            "commentId": {
+              "$ref": "comments.items.1.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "comment/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "commentThreads.retrieve",
+          "args": {
+            "threadId": {
+              "$ref": "threads.items.1.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "comment-thread/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "commenters.retrieve",
+          "args": {
+            "commenterId": {
+              "$ref": "commenters.items.0.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "commenter/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "comments.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "site/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "site, thread and comment requests are checked like the API's schema",
+      "untypedArgs": "Values the API doesn't define can't be held by the SDK's option types.",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Site",
+            "origins": [
+              "https://example.com/news"
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "origins.0: Use an origin such as https://example.com, without a path",
+              "details": {
+                "issues": [
+                  {
+                    "path": "origins.0",
+                    "message": "Use an origin such as https://example.com, without a path",
+                    "code": "validation/invalid-format"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Site",
+            "origins": [],
+            "comments": {
+              "premoderation": "sometimes"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "comments.premoderation: Invalid option: expected one of \"off\"|\"new-commenters\"|\"all\"",
+              "details": {
+                "issues": [
+                  {
+                    "path": "comments.premoderation",
+                    "message": "Invalid option: expected one of \"off\"|\"new-commenters\"|\"all\"",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Site",
+            "origins": []
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "commentThreads.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "status": "archived"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "status: Invalid option: expected one of \"open\"|\"closed\"",
+              "details": {
+                "issues": [
+                  {
+                    "path": "status",
+                    "message": "Invalid option: expected one of \"open\"|\"closed\"",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sites.importComments",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "comments": []
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "comments: Too small: expected array to have >=1 items",
+              "details": {
+                "issues": [
+                  {
+                    "path": "comments",
+                    "message": "Too small: expected array to have >=1 items",
+                    "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "upload presets, settings and metadata fields are ensured by key with revisions",
       "mock": {},
       "steps": [
@@ -15742,6 +16602,118 @@
           "args": {
             "failure": "transport-error",
             "operation": "authors.delete"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "sites.list"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "sites.create"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "sites.retrieve"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "sites.update"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "sites.delete"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "commentThreads.list"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "commentThreads.retrieve"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "commentThreads.update"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "comments.list"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "comments.retrieve"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "comments.update"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "commenters.list"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "commenters.retrieve"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "commenters.export"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "commenters.delete"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "sites.importComments"
           }
         },
         {

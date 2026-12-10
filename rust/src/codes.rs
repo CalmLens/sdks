@@ -160,6 +160,44 @@ error_codes! {
     AuthorChanged = "author/changed", 409;
     /// `author/status-until-invalid` (HTTP 422): Give `statusUntil` as a future time for a suspended author, optionally for a watched one, and not for an active or banned one.
     AuthorStatusUntilInvalid = "author/status-until-invalid", 422;
+    /// `site/not-found` (HTTP 404): Site not found. Check the site ID in the portal.
+    SiteNotFound = "site/not-found", 404;
+    /// `site/changed` (HTTP 409): The site changed after you read it. Read it again and retry with its new `revision`.
+    SiteChanged = "site/changed", 409;
+    /// `site/limit-reached` (HTTP 409): This project has the most sites it can have. Delete one you no longer use.
+    SiteLimitReached = "site/limit-reached", 409;
+    /// `site/origin-not-allowed` (HTTP 403): This page's origin isn't one of the site's origins. Add it to the site in the portal.
+    SiteOriginNotAllowed = "site/origin-not-allowed", 403;
+    /// `comments/disabled` (HTTP 403): Comments are switched off for this site.
+    CommentsDisabled = "comments/disabled", 403;
+    /// `comment-thread/not-found` (HTTP 404): Comment thread not found.
+    CommentThreadNotFound = "comment-thread/not-found", 404;
+    /// `comment-thread/closed` (HTTP 409): This thread is closed to new comments.
+    CommentThreadClosed = "comment-thread/closed", 409;
+    /// `comment/not-found` (HTTP 404): Comment not found.
+    CommentNotFound = "comment/not-found", 404;
+    /// `comment/not-own` (HTTP 403): Only a comment's author can edit or delete it.
+    CommentNotOwn = "comment/not-own", 403;
+    /// `comment/parent-not-found` (HTTP 422): The comment you're replying to isn't in this thread, or can't be replied to.
+    CommentParentNotFound = "comment/parent-not-found", 422;
+    /// `comment/rate-limited` (HTTP 429): You're commenting too quickly. Wait a minute and try again.
+    CommentRateLimited = "comment/rate-limited", 429;
+    /// `commenter/session-required` (HTTP 401): Sign in to comment.
+    CommenterSessionRequired = "commenter/session-required", 401;
+    /// `commenter/session-invalid` (HTTP 401): Your session has ended. Sign in again.
+    CommenterSessionInvalid = "commenter/session-invalid", 401;
+    /// `commenter/token-invalid` (HTTP 401): The commenter token isn't valid for this site. Sign it with an active API key of the site's project.
+    CommenterTokenInvalid = "commenter/token-invalid", 401;
+    /// `commenter/token-expired` (HTTP 401): The commenter token has expired. Sign a new one.
+    CommenterTokenExpired = "commenter/token-expired", 401;
+    /// `commenter/sign-in-disabled` (HTTP 403): This site doesn't let readers sign in this way.
+    CommenterSignInDisabled = "commenter/sign-in-disabled", 403;
+    /// `commenter/email-code-invalid` (HTTP 400): That code isn't right or has expired. Ask for a new one.
+    CommenterEmailCodeInvalid = "commenter/email-code-invalid", 400;
+    /// `commenter/restricted` (HTTP 403): You can't comment on this site right now.
+    CommenterRestricted = "commenter/restricted", 403;
+    /// `commenter/not-found` (HTTP 404): Commenter not found.
+    CommenterNotFound = "commenter/not-found", 404;
     /// `hash-list/not-found` (HTTP 404): Hash list not found. Check the list ID in the portal.
     HashListNotFound = "hash-list/not-found", 404;
     /// `hash-list-entry/not-found` (HTTP 404): Hash list entry not found.

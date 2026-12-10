@@ -43,7 +43,7 @@ import java.util.function.LongSupplier;
  * encoding, retries, error mapping) whose transport answers from an in-memory API, and records
  * every request it receives.
  *
- * <p>The in-memory API keeps assets, folders, authors, hash lists, policies, lenses, events and content: uploads create assets you can
+ * <p>The in-memory API keeps assets, folders, authors, sites with their comment threads, comments and commenters, hash lists, policies, lenses, events and content: uploads create assets you can
  * retrieve, list (RSQL filters such as {@code classification.moderation.decision==blocked} or
  * {@code folderId==...}, {@code sort} and cursor paging), search, update, move and delete, and the CDN serves their
  * stored bytes. The project starts on the organisation's own General preset policy; presets have one release whose
@@ -328,6 +328,17 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     public final Map<String, JsonObject> folders = new LinkedHashMap<>();
     /** Authors by project ID, then by author ID. */
     public final Map<String, Map<String, JsonObject>> authors = new LinkedHashMap<>();
+    /** Sites by ID. */
+    public final Map<String, JsonObject> sites = new LinkedHashMap<>();
+    /** Comment threads by ID, without their counts, which are counted when read. */
+    public final Map<String, JsonObject> commentThreads = new LinkedHashMap<>();
+    /**
+     * Comments by ID, as the mock keeps them: with the {@code commenterId} of their author and the
+     * {@code importId} of an imported comment, and without the counts read from the others.
+     */
+    public final Map<String, JsonObject> comments = new LinkedHashMap<>();
+    /** Commenters by ID, with their {@code subject}: {@code sso:} and your user's or the source system's author ID. */
+    public final Map<String, JsonObject> commenters = new LinkedHashMap<>();
     /** Hash lists by ID. */
     public final Map<String, JsonObject> hashLists = new LinkedHashMap<>();
     /** Hash list entries by ID, oldest first. */
@@ -380,6 +391,20 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     if (apiKey == null || apiKey.isEmpty()) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "An API key is required");
     if (nonce == null || nonce.isEmpty()) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "A nonce is required");
     return ClientAccess.Holder.get().signUploadToken(apiKey, options, now, nonce);
+  }
+
+  /**
+   * Signs a commenter token like {@code client.commenterTokens().sign}, with the same validation, at
+   * a fixed time, so a test can compare exact tokens.
+   *
+   * @param apiKey the API key that signs it
+   * @param options the site, the user and the lifetime
+   * @param now the signing time, in milliseconds since the Unix epoch
+   * @return the token and when it expires
+   */
+  public static SignedCommenterToken signCommenterToken(String apiKey, CommenterTokenSignParams options, long now) {
+    if (apiKey == null || apiKey.isEmpty()) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "An API key is required");
+    return ClientAccess.Holder.get().signCommenterToken(apiKey, options, now);
   }
 
   /**

@@ -47,14 +47,24 @@ module CalmLens
       end
 
       expires_at = now + (ttl * 1000)
-      claims = { 'v' => 1, 'u' => preset_id, 'k' => api_key[0, api_key.start_with?('clsk_') ? 13 : 8],
-                 'e' => expires_at, 'n' => nonce }
+      claims = { 'v' => 1, 'u' => preset_id, 'k' => key_prefix(api_key), 'e' => expires_at, 'n' => nonce }
       claims['x'] = external_id if external_id
+      SignedUploadToken.new({ 'token' => seal(api_key, TOKEN_PREFIX, SIGNING_CONTEXT, claims), 'expiresAt' => expires_at })
+    end
+
+    # The start of the API key that tokens name, so CalmLens finds the key that signed them: 13
+    # characters of a `clsk_` key, 8 of any other.
+    # @api private
+    def self.key_prefix(api_key) = api_key[0, api_key.start_with?('clsk_') ? 13 : 8]
+
+    # A signed token: `prefix`, the claims as unpadded base64url JSON, `.` and the hexadecimal
+    # HMAC-SHA256 of `context` and that body, keyed by the API key's SHA-256 in hexadecimal.
+    # @api private
+    def self.seal(api_key, prefix, context, claims)
       # Written as JavaScript's JSON.stringify writes it: raw UTF-8, `/` and `<>&` unescaped.
       body = [JSON.generate(claims, script_safe: false, ascii_only: false)].pack('m0').tr('+/', '-_').delete('=')
-      secret = Digest::SHA256.hexdigest(api_key)
-      signature = OpenSSL::HMAC.hexdigest('SHA256', secret, SIGNING_CONTEXT + body)
-      SignedUploadToken.new({ 'token' => "#{TOKEN_PREFIX}#{body}.#{signature}", 'expiresAt' => expires_at })
+      signature = OpenSSL::HMAC.hexdigest('SHA256', Digest::SHA256.hexdigest(api_key), context + body)
+      "#{prefix}#{body}.#{signature}"
     end
   end
 

@@ -42,7 +42,7 @@ from calmlens import errors as errors_module
 from calmlens._mock_text_links import text_links
 from calmlens._option_keys import NULLABLE_OPTION_KEYS
 from calmlens.client import _check_transform_options, _is_accepted_upload_mime_type, _serialize_transform
-from calmlens.testing import MockCalmLensServerClient, create_mock_api_key, sign_upload_token
+from calmlens.testing import MockCalmLensServerClient, create_mock_api_key, sign_commenter_token, sign_upload_token
 from calmlens.types import IMAGE_TRANSFORM_COLOUR_KEYS, ImageTransformOptions
 from calmlens.webhooks import create_webhook_headers, create_webhook_signature_header
 from upload_form import read_upload_form
@@ -926,7 +926,8 @@ def _present(capability: dict[str, Any]) -> bool:
 
 
 #: The client's resource classes, whose public methods the stale-method check lists.
-_RESOURCE_CLASSES = {"Assets", "Folders", "HashLists", "Authors", "UploadTokens", "Policies", "Lenses", "UploadPresets",
+_RESOURCE_CLASSES = {"Assets", "Folders", "HashLists", "Authors", "UploadTokens", "CommenterTokens", "Sites",
+                     "CommentThreads", "Comments", "Commenters", "Policies", "Lenses", "UploadPresets",
                      "ProjectSettings", "MetadataFields", "Text", "Events", "CDN"}
 
 #: Public client methods that no ``method`` capability names, with the reason each is kept.
@@ -1090,6 +1091,58 @@ class UploadTokenTests(unittest.TestCase):
         for case in self.fixture["verification"]:
             print(f"\nskipped upload token verification {case['name']!r} (not applicable: the Python SDK does "
                   "not decode or verify upload tokens)")
+
+
+# ---- commenter-tokens.json --------------------------------------------------------------------
+
+class CommenterTokenTests(unittest.TestCase):
+    fixture = _fixture("commenter-tokens.json")
+
+    def test_signs_exactly(self) -> None:
+        for case in self.fixture["signing"]:
+            with self.subTest(case["name"]):
+                expected = case["expected"]
+                signed = sign_commenter_token(case["apiKey"], **_python_options(case["options"]), now=case["now"])
+                self.assertEqual(_wire(signed), {"token": expected["token"], "expiresAt": expected["expiresAt"]})
+                body, signature = signed["token"].removeprefix(self.fixture["prefix"]).split(".")
+                self.assertEqual(body, expected["body"])
+                self.assertEqual(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode("utf-8"),
+                                 expected["bodyJson"])
+                self.assertEqual(json.loads(expected["bodyJson"]), expected["claims"])
+                self.assertEqual(signature, hmac.new(expected["signingSecret"].encode(),
+                                                     (self.fixture["signingContext"] + body).encode(),
+                                                     hashlib.sha256).hexdigest())
+                self.assertEqual(hashlib.sha256(case["apiKey"].encode()).hexdigest(), expected["signingSecret"])
+
+    def test_signs_with_the_clients_clock(self) -> None:
+        import time
+        for case in self.fixture["signing"]:
+            with self.subTest(case["name"]):
+                expected = case["expected"]
+                c = CalmLensServerClient(api_key=case["apiKey"], project_id="project-1")
+                before = int(time.time() * 1000)
+                signed = c.commenter_tokens.sign(**_python_options(case["options"]))
+                after = int(time.time() * 1000)
+                body, signature = signed["token"].removeprefix(self.fixture["prefix"]).split(".")
+                claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+                lifetime = expected["expiresAt"] - case["now"]
+                self.assertEqual(claims, {**expected["claims"], "e": signed["expiresAt"]})
+                self.assertGreaterEqual(signed["expiresAt"] - before, lifetime)
+                self.assertLessEqual(signed["expiresAt"] - after, lifetime)
+                self.assertEqual(signature, hmac.new(expected["signingSecret"].encode(),
+                                                     (self.fixture["signingContext"] + body).encode(),
+                                                     hashlib.sha256).hexdigest())
+
+    def test_rejections(self) -> None:
+        for case in self.fixture["rejections"]:
+            with self.subTest(case["name"]):
+                c = CalmLensServerClient(api_key=case["apiKey"], project_id="project-1")
+                with self.assertRaises(CalmLensError) as raised:
+                    c.commenter_tokens.sign(**_python_options(case["options"]))
+                self.assertEqual(raised.exception.code, case["error"])
+                with self.assertRaises(CalmLensError) as raised:
+                    sign_commenter_token(case["apiKey"], **_python_options(case["options"]), now=0)
+                self.assertEqual(raised.exception.code, case["error"])
 
 
 # ---- signed-asset-urls.json -------------------------------------------------------------------

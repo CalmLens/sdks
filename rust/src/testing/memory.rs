@@ -26,6 +26,7 @@ use std::{
 };
 
 mod cdn;
+mod comments;
 mod configuration;
 mod policies;
 
@@ -162,7 +163,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 77] = [
+pub(super) const OPERATIONS: [&str; 97] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -196,6 +197,26 @@ pub(super) const OPERATIONS: [&str; 77] = [
     "authors.retrieve",
     "authors.update",
     "authors.delete",
+    "sites.list",
+    "sites.iterate",
+    "sites.create",
+    "sites.retrieve",
+    "sites.update",
+    "sites.delete",
+    "sites.importComments",
+    "commentThreads.list",
+    "commentThreads.iterate",
+    "commentThreads.retrieve",
+    "commentThreads.update",
+    "comments.list",
+    "comments.iterate",
+    "comments.retrieve",
+    "comments.update",
+    "commenters.list",
+    "commenters.iterate",
+    "commenters.retrieve",
+    "commenters.export",
+    "commenters.delete",
     "hashLists.list",
     "hashLists.iterate",
     "hashLists.retrieve",
@@ -1068,6 +1089,8 @@ pub(super) struct Backend {
     lenses: HashMap<String, Value>,
     replays: HashMap<String, (String, MockResponse)>,
     policies: policies::Policies,
+    /// Sites, comment threads, comments and commenters.
+    comments: comments::Comments,
     configuration: configuration::Configuration,
     /// The `resource.sequence` of each asset's latest event, which the API keeps on the asset.
     asset_sequences: HashMap<String, u64>,
@@ -1507,6 +1530,7 @@ impl Backend {
             lenses: HashMap::new(),
             replays: HashMap::new(),
             policies: policies::Policies::default(),
+            comments: comments::Comments::default(),
             configuration: configuration::Configuration::default(),
             asset_sequences: HashMap::new(),
             processing_options: HashMap::new(),
@@ -2374,9 +2398,10 @@ impl Backend {
         self.created_review = false;
         let outcome = self.dispatch(method, &parts, &query, body, raw, headers);
         let status = match operation {
-            Some("folders.create" | "hashLists.create" | "policies.create" | "lenses.create") => {
-                201
-            }
+            Some(
+                "folders.create" | "hashLists.create" | "policies.create" | "lenses.create"
+                | "sites.create",
+            ) => 201,
             Some("hashLists.addEntry") if self.storage.hash_list_entries.len() > entries => 201,
             // A new review; the one already waiting is 200.
             Some("assets.requestReview") if self.created_review => 201,
@@ -2437,6 +2462,8 @@ impl Backend {
                     }
                     ("POST", "hash-lists") => self.create_hash_list(body, now),
                     ("GET", "authors") => self.list_authors(q),
+                    ("GET", "sites") => self.list_sites(q),
+                    ("POST", "sites") => self.create_site(body, now),
                     (_, _) if matches!(route, [authors, _] if authors == "authors") => {
                         self.author_route(method, &route[1], body, now)
                     }
@@ -2498,6 +2525,14 @@ impl Backend {
             }
             [scope, route @ ..] if scope == "policies" => self.policy_route(method, route, q, body),
             [scope, id] if scope == "lenses" => self.lens_route(method, id, body, now),
+            [scope, id, suffix @ ..] if scope == "sites" => {
+                self.site_route(method, id, &suffix.join("/"), body, q, now)
+            }
+            [scope, id] if scope == "comment-threads" => self.thread_route(method, id, body),
+            [scope, id] if scope == "comments" => self.comment_route(method, id, body, now),
+            [scope, id, suffix @ ..] if scope == "commenters" => {
+                self.commenter_route(method, id, &suffix.join("/"), now)
+            }
             [scope, id] if scope == "upload-presets" && method == "DELETE" => {
                 self.delete_upload_preset(id)
             }
@@ -5059,6 +5094,22 @@ impl Backend {
             ("GET", ["projects", _, "authors", _]) => "authors.retrieve",
             ("PATCH", ["projects", _, "authors", _]) => "authors.update",
             ("DELETE", ["projects", _, "authors", _]) => "authors.delete",
+            ("GET", ["projects", _, "sites"]) => "sites.list",
+            ("POST", ["projects", _, "sites"]) => "sites.create",
+            ("GET", ["sites", _]) => "sites.retrieve",
+            ("PATCH", ["sites", _]) => "sites.update",
+            ("DELETE", ["sites", _]) => "sites.delete",
+            ("POST", ["sites", _, "comment-imports"]) => "sites.importComments",
+            ("GET", ["sites", _, "comment-threads"]) => "commentThreads.list",
+            ("GET", ["sites", _, "comments"]) => "comments.list",
+            ("GET", ["sites", _, "commenters"]) => "commenters.list",
+            ("GET", ["comment-threads", _]) => "commentThreads.retrieve",
+            ("PATCH", ["comment-threads", _]) => "commentThreads.update",
+            ("GET", ["comments", _]) => "comments.retrieve",
+            ("PATCH", ["comments", _]) => "comments.update",
+            ("GET", ["commenters", _]) => "commenters.retrieve",
+            ("GET", ["commenters", _, "export"]) => "commenters.export",
+            ("DELETE", ["commenters", _]) => "commenters.delete",
             ("GET", ["projects", _, "hash-lists"]) => "hashLists.list",
             ("POST", ["projects", _, "hash-lists"]) => "hashLists.create",
             ("GET", ["hash-lists", _]) => "hashLists.retrieve",
@@ -5112,6 +5163,10 @@ fn covers(target: &str, operation: &str) -> bool {
                 | ("assets.iterateChildren", "assets.listChildren")
                 | ("assets.iterateTimeline", "assets.listTimeline")
                 | ("folders.iterate", "folders.list")
+                | ("sites.iterate", "sites.list")
+                | ("commentThreads.iterate", "commentThreads.list")
+                | ("comments.iterate", "comments.list")
+                | ("commenters.iterate", "commenters.list")
                 | ("hashLists.iterate", "hashLists.list")
                 | ("hashLists.iterateEntries", "hashLists.listEntries")
                 | ("policies.iterate", "policies.list")

@@ -10,6 +10,15 @@ import type {
   AssetType,
   Author,
   AuthorPage,
+  Comment,
+  Commenter,
+  CommenterExport,
+  CommenterPage,
+  CommentImportResult,
+  CommentPage,
+  CommentStatus,
+  CommentThread,
+  CommentThreadPage,
   HashList,
   HashListEntry,
   HashListEntryPage,
@@ -19,6 +28,8 @@ import type {
   Policy,
   PolicyPage,
   ProjectSettingsResource,
+  Site,
+  SitePage,
   UploadedAsset,
   UploadPreset,
   UploadPresetDefinition,
@@ -40,6 +51,13 @@ import {
   decodeApiKeyAssetGrantPayload,
   SIGNED_ASSET_URL_MAX_TTL_SECONDS,
 } from "../contract/AssetUrlSigning.js";
+import {
+  COMMENT_IMPORT_MAX_LINES,
+  COMMENT_SORTS,
+  COMMENT_STATUSES,
+  type CommentSettings,
+  DEFAULT_COMMENT_SETTINGS,
+} from "../contract/Comments.js";
 import type { TypedEvent } from "../contract/Event.js";
 import type { Folder } from "../contract/Folder.js";
 import { type IdPrefix, isId } from "../contract/Ids.js";
@@ -58,6 +76,11 @@ import {
   MAX_IMAGE_UPLOAD_BYTES,
   normalizeUploadMimeType,
 } from "../contract/SharedConstants.js";
+import {
+  resolveCommentSettings,
+  SITE_ORIGINS_MAX,
+  SITES_MAX_PER_PROJECT,
+} from "../contract/Site.js";
 import { decodeUploadToken, UPLOAD_TOKEN_MAX_TTL_SECONDS } from "../contract/UploadToken.js";
 import { isFileAccepted } from "../ui/UploadController";
 import { MOCK_API_KEY_ID } from "./MockApiKey";
@@ -134,6 +157,22 @@ const MOCK_OPERATIONS = [
   "folders.delete",
   "folders.move",
   "authors.list",
+  "sites.list",
+  "sites.create",
+  "sites.retrieve",
+  "sites.update",
+  "sites.delete",
+  "sites.importComments",
+  "commentThreads.list",
+  "commentThreads.retrieve",
+  "commentThreads.update",
+  "comments.list",
+  "comments.retrieve",
+  "comments.update",
+  "commenters.list",
+  "commenters.retrieve",
+  "commenters.export",
+  "commenters.delete",
   "authors.retrieve",
   "authors.update",
   "authors.delete",
@@ -968,6 +1007,276 @@ const checkHashListFields = (body: Record<string, unknown>, create: boolean) => 
     throw invalidField("validation/invalid-value", "action", action);
 };
 
+/** A comment as the mock keeps it (StoredComment, without the fields the mock has no use for). */
+type MockComment = {
+  id: string;
+  siteId: string;
+  threadId: string;
+  parentId: string | null;
+  depth: number;
+  commenterId: string;
+  body: string;
+  status: CommentStatus;
+  removedBy: "moderation" | "moderator" | null;
+  featured: boolean;
+  likes: number;
+  source: "posted" | "imported";
+  importId: string | null;
+  createdAt: number;
+  editedAt: number | null;
+  updatedAt: number;
+};
+
+/** A commenter as the mock keeps it: `subject` is `sso:<user ID>`, an imported author's ID too. */
+type MockCommenter = {
+  id: string;
+  siteId: string;
+  subject: string;
+  name: string;
+  avatarUrl: string | null;
+  email: string | null;
+  replyEmails: boolean;
+  createdAt: number;
+  lastSeenAt: number;
+};
+
+/** An import line as COMMENT_IMPORT_LINE_SCHEMA reads it. */
+type MockImportLine = {
+  id: string;
+  parentId: string | null;
+  thread: { key: string; url: string | null; title: string | null };
+  author: { id: string; name: string; email: string | null; avatarUrl: string | null };
+  body: string;
+  createdAt: number;
+  status: "published" | "removed" | "deleted";
+};
+
+const SITE_CREATE_KEYS: readonly string[] = ["name", "origins", "comments"];
+const SITE_UPDATE_KEYS: readonly string[] = ["name", "origins", "comments", "revision"];
+const COMMENT_PREMODERATIONS = ["off", "new-commenters", "all"] as const;
+const COMMENT_SETTING_BOOLEANS = ["enabled", "reactions", "replyEmails"] as const;
+const COMMENT_THEME_COLORS = ["primary", "background", "surface", "text", "border"] as const;
+/** The longest site origin, page URL and thread title the API takes (Site.ts, Comments.ts). */
+const SITE_ORIGIN_MAX_LENGTH = 253;
+const HTTP_URL_MAX_LENGTH = 2048;
+const THREAD_TITLE_MAX_LENGTH = 300;
+const THREAD_KEY_MAX_LENGTH = 256;
+const IMPORT_ID_MAX_LENGTH = 256;
+const COMMENTER_NAME_MAX_LENGTH = 64;
+const COMMENT_BODY_MAX_LENGTH = 5_000;
+
+/** Whether readers can see a comment with this status, so it counts. */
+const isVisibleStatus = (status: CommentStatus) => status === "published" || status === "limited";
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** A strict schema's check: the first key it doesn't take is `validation/unknown-field`. */
+const rejectUnknownKeys = (
+  body: Record<string, unknown>,
+  path: string,
+  keys: readonly string[],
+) => {
+  const unknown = Object.keys(body).find((key) => !keys.includes(key));
+  if (unknown !== undefined) throw invalidField("validation/unknown-field", path, body, unknown);
+};
+
+const checkObject = (value: unknown, path: string): Record<string, unknown> => {
+  if (!isPlainObject(value)) throw invalidField("validation/invalid-type", path, value);
+  return value;
+};
+
+const checkEnum = (value: unknown, path: string, values: readonly string[]) => {
+  if (typeof value !== "string" || !values.includes(value))
+    throw invalidField("validation/invalid-value", path, value);
+};
+
+/** A string the schema trims, of `min` to `max` characters. */
+const checkString = (value: unknown, path: string, min: number, max: number): string => {
+  if (typeof value !== "string") throw invalidField("validation/invalid-type", path, value);
+  const trimmed = value.trim();
+  if (trimmed.length < min) throw invalidField("validation/too-small", path, trimmed);
+  if (trimmed.length > max) throw invalidField("validation/too-big", path, trimmed);
+  return trimmed;
+};
+
+/** An integer field of `min` to `max`. */
+const checkInteger = (value: unknown, path: string, min: number, max: number): number => {
+  if (!Number.isInteger(value)) throw invalidField("validation/invalid-type", path, value);
+  const number = value as number;
+  if (number < min) throw invalidField("validation/too-small", path, number);
+  if (number > max) throw invalidField("validation/too-big", path, number);
+  return number;
+};
+
+/** A site's name: a medium `saneStringField` with text other than whitespace. */
+const checkSiteName = (name: unknown): string => {
+  if (typeof name !== "string") throw invalidField("validation/invalid-type", "name", name);
+  const trimmed = name.trim();
+  if (!trimmed) throw invalidField("validation/invalid-value", "name", name);
+  if (trimmed.length >= SANE_NAME_LIMIT)
+    throw invalidField("validation/invalid-value", "name", name, undefined, "too-long");
+  return trimmed;
+};
+
+/** A site's origins: up to 20, each trimmed and lowercased, a scheme and host with no path. */
+const checkSiteOrigins = (origins: unknown): string[] => {
+  if (!Array.isArray(origins)) throw invalidField("validation/invalid-type", "origins", origins);
+  const checked = origins.map((origin, index) => {
+    const path = `origins.${index}`;
+    if (typeof origin !== "string") throw invalidField("validation/invalid-type", path, origin);
+    const normalized = origin.trim().toLowerCase();
+    if (normalized.length > SITE_ORIGIN_MAX_LENGTH)
+      throw invalidField("validation/too-big", path, normalized);
+    if (!/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/.test(normalized))
+      throw invalidField("validation/invalid-format", path, normalized);
+    return normalized;
+  });
+  if (checked.length > SITE_ORIGINS_MAX)
+    throw invalidField("validation/too-big", "origins", origins);
+  return checked;
+};
+
+/** An http or https URL of up to 2,048 characters, or `null`. */
+const checkHttpUrl = (url: unknown, path: string): string | null => {
+  if (url === null) return null;
+  if (typeof url !== "string") throw invalidField("validation/invalid-type", path, url);
+  const trimmed = url.trim();
+  if (trimmed.length > HTTP_URL_MAX_LENGTH) throw invalidField("validation/too-big", path, trimmed);
+  if (!/^https?:\/\//.test(trimmed)) throw invalidField("validation/invalid-format", path, trimmed);
+  return trimmed;
+};
+
+/** A thread title of up to 300 characters, or `null`. */
+const checkThreadTitle = (title: unknown, path: string): string | null =>
+  title === null ? null : checkString(title, path, 0, THREAD_TITLE_MAX_LENGTH);
+
+/**
+ * Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
+ * `signIn` and `theme` whole objects of their own. `undefined` when left out.
+ */
+const checkCommentSettings = (
+  value: unknown,
+  path: string,
+): Partial<CommentSettings> | undefined => {
+  if (value === undefined) return undefined;
+  const settings = checkObject(value, path);
+  rejectUnknownKeys(settings, path, Object.keys(DEFAULT_COMMENT_SETTINGS));
+  for (const key of COMMENT_SETTING_BOOLEANS) {
+    if (settings[key] !== undefined && typeof settings[key] !== "boolean")
+      throw invalidField("validation/invalid-type", `${path}.${key}`, settings[key]);
+  }
+  if (settings.signIn !== undefined) {
+    const signIn = checkObject(settings.signIn, `${path}.signIn`);
+    rejectUnknownKeys(signIn, `${path}.signIn`, ["sso", "email"]);
+    for (const key of ["sso", "email"]) {
+      if (typeof signIn[key] !== "boolean")
+        throw invalidField("validation/invalid-type", `${path}.signIn.${key}`, signIn[key]);
+    }
+  }
+  if (settings.premoderation !== undefined)
+    checkEnum(settings.premoderation, `${path}.premoderation`, COMMENT_PREMODERATIONS);
+  if (settings.newCommenterComments !== undefined)
+    checkInteger(settings.newCommenterComments, `${path}.newCommenterComments`, 1, 50);
+  if (settings.sort !== undefined) checkEnum(settings.sort, `${path}.sort`, COMMENT_SORTS);
+  if (settings.closeAfterDays !== undefined && settings.closeAfterDays !== null)
+    checkInteger(settings.closeAfterDays, `${path}.closeAfterDays`, 1, 3650);
+  if (settings.theme !== undefined) {
+    const themePath = `${path}.theme`;
+    const theme = checkObject(settings.theme, themePath);
+    rejectUnknownKeys(theme, themePath, Object.keys(DEFAULT_COMMENT_SETTINGS.theme));
+    checkEnum(theme.colorScheme, `${themePath}.colorScheme`, ["auto", "light", "dark"]);
+    for (const key of COMMENT_THEME_COLORS) {
+      const color = theme[key];
+      if (color === null) continue;
+      if (typeof color !== "string")
+        throw invalidField("validation/invalid-type", `${themePath}.${key}`, color);
+      if (!/^#[0-9a-fA-F]{6}$/.test(color.trim()))
+        throw invalidField("validation/invalid-format", `${themePath}.${key}`, color.trim());
+      theme[key] = color.trim();
+    }
+    if (theme.radius !== null) checkInteger(theme.radius, `${themePath}.radius`, 0, 24);
+    if (theme.fontFamily !== null) {
+      const font = checkString(theme.fontFamily, `${themePath}.fontFamily`, 0, 200);
+      if (!/^[\w\s,"'-]+$/.test(font))
+        throw invalidField("validation/invalid-format", `${themePath}.fontFamily`, font);
+      theme.fontFamily = font;
+    }
+  }
+  return settings as Partial<CommentSettings>;
+};
+
+/** An optional source ID: a string of 1 to 256 characters, or `null` or left out. */
+const checkOptionalSourceId = (value: unknown, path: string): string | null =>
+  value === undefined || value === null ? null : checkSourceId(value, path);
+
+const checkSourceId = (value: unknown, path: string): string => {
+  if (typeof value !== "string") throw invalidField("validation/invalid-type", path, value);
+  if (value.length < 1) throw invalidField("validation/too-small", path, value);
+  if (value.length > IMPORT_ID_MAX_LENGTH) throw invalidField("validation/too-big", path, value);
+  return value;
+};
+
+/** An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to 1,000. */
+const checkImportLines = (lines: unknown): MockImportLine[] => {
+  if (!Array.isArray(lines)) throw invalidField("validation/invalid-type", "comments", lines);
+  if (lines.length < 1) throw invalidField("validation/too-small", "comments", lines);
+  if (lines.length > COMMENT_IMPORT_MAX_LINES)
+    throw invalidField("validation/too-big", "comments", lines);
+  return lines.map((value, index): MockImportLine => {
+    const path = `comments.${index}`;
+    const line = checkObject(value, path);
+    rejectUnknownKeys(line, path, [
+      "id",
+      "parentId",
+      "thread",
+      "author",
+      "body",
+      "createdAt",
+      "status",
+    ]);
+    const id = checkSourceId(line.id, `${path}.id`);
+    const parentId = checkOptionalSourceId(line.parentId, `${path}.parentId`);
+    const thread = checkObject(line.thread, `${path}.thread`);
+    rejectUnknownKeys(thread, `${path}.thread`, ["key", "url", "title"]);
+    const key = checkString(thread.key, `${path}.thread.key`, 1, THREAD_KEY_MAX_LENGTH);
+    const url = thread.url === undefined ? null : checkHttpUrl(thread.url, `${path}.thread.url`);
+    const title =
+      thread.title === undefined ? null : checkThreadTitle(thread.title, `${path}.thread.title`);
+    const author = checkObject(line.author, `${path}.author`);
+    rejectUnknownKeys(author, `${path}.author`, ["id", "name", "email", "avatarUrl"]);
+    const authorId = checkSourceId(author.id, `${path}.author.id`);
+    const name = checkString(author.name, `${path}.author.name`, 0, COMMENTER_NAME_MAX_LENGTH);
+    let email: string | null = null;
+    if (author.email !== undefined && author.email !== null) {
+      email = checkString(author.email, `${path}.author.email`, 0, 320).toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+        throw invalidField("validation/invalid-format", `${path}.author.email`, email);
+    }
+    const avatarUrl =
+      author.avatarUrl === undefined
+        ? null
+        : checkHttpUrl(author.avatarUrl, `${path}.author.avatarUrl`);
+    if (typeof line.body !== "string")
+      throw invalidField("validation/invalid-type", `${path}.body`, line.body);
+    if (line.body.length > COMMENT_BODY_MAX_LENGTH)
+      throw invalidField("validation/too-big", `${path}.body`, line.body);
+    if (!Number.isInteger(line.createdAt))
+      throw invalidField("validation/invalid-type", `${path}.createdAt`, line.createdAt);
+    const status = line.status ?? "published";
+    checkEnum(status, `${path}.status`, ["published", "removed", "deleted"]);
+    return {
+      id,
+      parentId,
+      thread: { key, url, title },
+      author: { id: authorId, name, email, avatarUrl },
+      body: line.body,
+      createdAt: line.createdAt as number,
+      status: status as MockImportLine["status"],
+    };
+  });
+};
+
 /** The client methods that send a request, the one it is recorded under first. */
 const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
   const { method, segments, query, cdn } = request;
@@ -988,6 +1297,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         return method === "GET" ? ["folders.list"] : ["folders.create"];
       case "authors":
         return ["authors.list"];
+      case "sites":
+        return method === "GET" ? ["sites.list"] : ["sites.create"];
       case "hash-lists":
         return method === "GET" ? ["hashLists.list"] : ["hashLists.create"];
       case "policy":
@@ -1078,6 +1389,33 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         : ["hashLists.delete"];
   }
   if (root === "hash-list-entries" && id !== undefined) return ["hashLists.removeEntry"];
+  if (root === "sites" && id !== undefined) {
+    switch (action) {
+      case undefined:
+        return method === "GET"
+          ? ["sites.retrieve"]
+          : method === "PATCH"
+            ? ["sites.update"]
+            : ["sites.delete"];
+      case "comment-imports":
+        return ["sites.importComments"];
+      case "comment-threads":
+        return ["commentThreads.list"];
+      case "comments":
+        return ["comments.list"];
+      case "commenters":
+        return ["commenters.list"];
+    }
+    return [];
+  }
+  if (root === "comment-threads" && id !== undefined)
+    return method === "GET" ? ["commentThreads.retrieve"] : ["commentThreads.update"];
+  if (root === "comments" && id !== undefined)
+    return method === "GET" ? ["comments.retrieve"] : ["comments.update"];
+  if (root === "commenters" && id !== undefined) {
+    if (action === "export") return ["commenters.export"];
+    return method === "GET" ? ["commenters.retrieve"] : ["commenters.delete"];
+  }
   if (root !== "assets" || id === undefined) return [];
   switch (action) {
     case undefined:
@@ -1136,6 +1474,7 @@ const classifiesInBackground = (asset: Asset): boolean =>
 const SUCCESS_STATUS: Partial<Record<MockCalmLensOperation, number>> = {
   "folders.create": 201,
   "hashLists.create": 201,
+  "sites.create": 201,
   "policies.create": 201,
   "assets.batch": 202,
 };
@@ -2039,6 +2378,10 @@ export class MockCalmLensApi {
           return [201, await this.createFolder(this.json(request))];
         case "GET authors":
           return [200, await this.listAuthors(request.query)];
+        case "GET sites":
+          return [200, this.listSites(request.query)];
+        case "POST sites":
+          return [201, this.createSite(this.json(request))];
         case "GET hash-lists":
           return [200, this.listHashLists(request.query)];
         case "POST hash-lists":
@@ -2190,6 +2533,42 @@ export class MockCalmLensApi {
           return [200, this.listHashListEntries(id, request.query)];
         case "POST entries":
           return this.addHashListEntry(id, this.json(request));
+      }
+    }
+    if (root === "sites" && id !== undefined && rest.length === 0) {
+      switch (`${method} ${action ?? ""}`) {
+        case "GET ":
+          return [200, this.findSite(id)];
+        case "PATCH ":
+          return [200, this.updateSite(id, this.json(request))];
+        case "DELETE ":
+          return [200, this.deleteSite(id)];
+        case "POST comment-imports":
+          return [200, this.importComments(id, this.json(request))];
+        case "GET comment-threads":
+          return [200, this.listCommentThreads(id, request.query)];
+        case "GET comments":
+          return [200, this.listComments(id, request.query)];
+        case "GET commenters":
+          return [200, this.listCommenters(id, request.query)];
+      }
+    }
+    if (root === "comment-threads" && id !== undefined && !action) {
+      if (method === "GET") return [200, this.toCommentThread(this.findCommentThread(id))];
+      if (method === "PATCH") return [200, this.updateCommentThread(id, this.json(request))];
+    }
+    if (root === "comments" && id !== undefined && !action) {
+      if (method === "GET") return [200, this.toComment(this.findComment(id))];
+      if (method === "PATCH") return [200, this.updateComment(id, this.json(request))];
+    }
+    if (root === "commenters" && id !== undefined && rest.length === 0) {
+      switch (`${method} ${action ?? ""}`) {
+        case "GET ":
+          return [200, this.toCommenter(this.findCommenter(id))];
+        case "GET export":
+          return [200, this.exportCommenter(id)];
+        case "DELETE ":
+          return [200, this.deleteCommenter(id)];
       }
     }
     if (root === "hash-list-entries" && id !== undefined && method === "DELETE" && !action) {
@@ -2547,6 +2926,444 @@ export class MockCalmLensApi {
       } as MockEventInput);
     }
     return this.toAuthor(author, true);
+  }
+
+  // ---- Sites and comments --------------------------------------------------------------------
+  // Sites, threads, comments and commenters live in memory, as the API keeps them in
+  // CommentModel.ts. Comments come only from imports: the mock has no comments widget. Counts
+  // (`commentCount`, `replyCount`, `publishedComments`) are counted when read; a comment counts
+  // when readers can see it (`published` or `limited`). Imports ignore `classify` (no comment has
+  // an upload), keep each line's status and record no likes, so a restored comment is published.
+
+  private readonly sites = new Map<string, Site>();
+  private readonly commentThreads = new Map<string, Omit<CommentThread, "commentCount">>();
+  private readonly comments = new Map<string, MockComment>();
+  private readonly commenters = new Map<string, MockCommenter>();
+
+  private findSite(siteId: string): Site {
+    const site = this.sites.get(siteId);
+    if (!site) throw fail(API_ERROR_CODES.SITE_NOT_FOUND);
+    return site;
+  }
+
+  private findCommentThread(threadId: string) {
+    const thread = this.commentThreads.get(threadId);
+    if (!thread) throw fail(API_ERROR_CODES.COMMENT_THREAD_NOT_FOUND);
+    return thread;
+  }
+
+  private findComment(commentId: string): MockComment {
+    const comment = this.comments.get(commentId);
+    if (!comment) throw fail(API_ERROR_CODES.COMMENT_NOT_FOUND);
+    return comment;
+  }
+
+  private findCommenter(commenterId: string): MockCommenter {
+    const commenter = this.commenters.get(commenterId);
+    if (!commenter) throw fail(API_ERROR_CODES.COMMENTER_NOT_FOUND);
+    return commenter;
+  }
+
+  /** A page of a list whose query takes only `cursor` and `pageSize` and `filters`. */
+  private cursorPageQuery(query: URLSearchParams, filters: readonly string[] = []) {
+    const unknown = [...query.keys()].find(
+      (key) => key !== "cursor" && key !== "pageSize" && !filters.includes(key),
+    );
+    if (unknown !== undefined) throw invalidField("validation/unknown-field", "", {}, unknown);
+    const pageSize = this.integer(query, "pageSize", DEFAULT_PAGE_SIZE);
+    if (pageSize < 1) throw invalidField("validation/too-small", "pageSize", pageSize);
+    if (pageSize > 100) throw invalidField("validation/too-big", "pageSize", pageSize);
+    return { pageSize, cursor: query.get("cursor") ?? undefined };
+  }
+
+  /** `GET /projects/:projectId/sites`: newest first. */
+  private listSites(query: URLSearchParams): SitePage {
+    return createPage([...this.sites.values()], this.cursorPageQuery(query), {
+      scope: `sites:${this.projectId}`,
+      fail: this.pageFailure,
+    });
+  }
+
+  /** `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`. */
+  private createSite(body: Record<string, unknown>): Site {
+    rejectUnknownKeys(body, "", SITE_CREATE_KEYS);
+    const name = checkSiteName(body.name);
+    const origins = checkSiteOrigins(body.origins);
+    const comments = checkCommentSettings(body.comments, "comments");
+    if (this.sites.size >= SITES_MAX_PER_PROJECT) throw fail(API_ERROR_CODES.SITE_LIMIT_REACHED);
+    const now = this.now();
+    const site: Site = {
+      id: this.createId("site"),
+      projectId: this.projectId,
+      name,
+      origins,
+      comments: resolveCommentSettings(comments),
+      createdAt: now,
+      updatedAt: now,
+      revision: 1,
+    };
+    this.sites.set(site.id, site);
+    return site;
+  }
+
+  /**
+   * `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
+   * changes only the settings it holds, `signIn` and `theme` included.
+   */
+  private updateSite(siteId: string, body: Record<string, unknown>): Site {
+    rejectUnknownKeys(body, "", SITE_UPDATE_KEYS);
+    const name = body.name === undefined ? undefined : checkSiteName(body.name);
+    const origins = body.origins === undefined ? undefined : checkSiteOrigins(body.origins);
+    const comments = checkCommentSettings(body.comments, "comments");
+    const { revision } = body;
+    if (revision !== undefined && !Number.isInteger(revision))
+      throw invalidField("validation/invalid-type", "revision", revision);
+    const site = this.findSite(siteId);
+    if (revision !== undefined && revision !== site.revision)
+      throw fail(API_ERROR_CODES.SITE_CHANGED);
+    const updated: Site = {
+      ...site,
+      ...(name !== undefined && { name }),
+      ...(origins !== undefined && { origins }),
+      comments: resolveCommentSettings(comments, site.comments),
+      updatedAt: this.now(),
+      revision: site.revision + 1,
+    };
+    this.sites.set(siteId, updated);
+    return updated;
+  }
+
+  /** `DELETE /sites/:siteId`: its threads, comments and commenters go with it. */
+  private deleteSite(siteId: string): Record<string, never> {
+    this.findSite(siteId);
+    this.sites.delete(siteId);
+    for (const records of [this.commentThreads, this.comments, this.commenters] as const) {
+      for (const [id, record] of records) if (record.siteId === siteId) records.delete(id);
+    }
+    return {};
+  }
+
+  /**
+   * `POST /sites/:siteId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
+   * imported before is skipped; otherwise its thread is found by key (or created), and a reply
+   * whose parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
+   * author is the site's commenter for their ID, as if they had signed in with it.
+   */
+  private importComments(siteId: string, body: Record<string, unknown>): CommentImportResult {
+    rejectUnknownKeys(body, "", ["comments", "classify"]);
+    const lines = checkImportLines(body.comments);
+    if (body.classify !== undefined && typeof body.classify !== "boolean")
+      throw invalidField("validation/invalid-type", "classify", body.classify);
+    this.findSite(siteId);
+    const result: CommentImportResult = { imported: 0, skipped: 0, failed: [] };
+    for (const line of lines) {
+      if (this.importedComment(siteId, line.id)) {
+        result.skipped += 1;
+        continue;
+      }
+      const thread = this.importThread(siteId, line.thread, line.createdAt);
+      const parent = line.parentId ? this.importedComment(siteId, line.parentId) : undefined;
+      if (line.parentId && parent?.threadId !== thread.id) {
+        result.failed.push({ id: line.id, code: API_ERROR_CODES.COMMENT_PARENT_NOT_FOUND });
+        continue;
+      }
+      const commenter = this.importCommenter(siteId, line.author, line.createdAt);
+      const comment: MockComment = {
+        id: this.createId("cmt"),
+        siteId,
+        threadId: thread.id,
+        parentId: parent?.id ?? null,
+        depth: parent ? parent.depth + 1 : 0,
+        commenterId: commenter.id,
+        body: line.status === "deleted" ? "" : line.body,
+        status: line.status,
+        removedBy: line.status === "removed" ? "moderator" : null,
+        featured: false,
+        likes: 0,
+        source: "imported",
+        importId: line.id,
+        createdAt: line.createdAt,
+        editedAt: null,
+        updatedAt: this.now(),
+      };
+      this.comments.set(comment.id, comment);
+      if (isVisibleStatus(comment.status))
+        thread.lastCommentAt = Math.max(thread.lastCommentAt ?? 0, comment.createdAt);
+      result.imported += 1;
+    }
+    return result;
+  }
+
+  private importedComment(siteId: string, importId: string): MockComment | undefined {
+    for (const comment of this.comments.values())
+      if (comment.siteId === siteId && comment.importId === importId) return comment;
+    return undefined;
+  }
+
+  /**
+   * The site's thread for `key`, created at `createdAt` on first use; a line's URL and title, when
+   * it has them, replace the thread's.
+   */
+  private importThread(
+    siteId: string,
+    { key, url, title }: MockImportLine["thread"],
+    createdAt: number,
+  ) {
+    let thread = [...this.commentThreads.values()].find(
+      (candidate) => candidate.siteId === siteId && candidate.key === key,
+    );
+    if (!thread) {
+      thread = {
+        id: this.createId("cthr"),
+        projectId: this.projectId,
+        siteId,
+        key,
+        url: null,
+        title: null,
+        status: "open",
+        premoderation: null,
+        createdAt,
+        lastCommentAt: null,
+        revision: 1,
+      };
+      this.commentThreads.set(thread.id, thread);
+    }
+    if (url) thread.url = url;
+    if (title) thread.title = title;
+    return thread;
+  }
+
+  /**
+   * The site's commenter for an imported author, by `sso:<author ID>`: created on first use, else
+   * their name and avatar are replaced, their email when the line has one, and `lastSeenAt` rises.
+   */
+  private importCommenter(
+    siteId: string,
+    author: MockImportLine["author"],
+    seenAt: number,
+  ): MockCommenter {
+    const subject = `sso:${author.id}`;
+    const name = author.name || "Reader";
+    const existing = [...this.commenters.values()].find(
+      (candidate) => candidate.siteId === siteId && candidate.subject === subject,
+    );
+    if (existing) {
+      existing.name = name;
+      existing.avatarUrl = author.avatarUrl;
+      if (author.email) existing.email = author.email;
+      existing.lastSeenAt = Math.max(existing.lastSeenAt, seenAt);
+      return existing;
+    }
+    const commenter: MockCommenter = {
+      id: this.createId("cmtr"),
+      siteId,
+      subject,
+      name,
+      avatarUrl: author.avatarUrl,
+      email: author.email,
+      replyEmails: true,
+      createdAt: seenAt,
+      lastSeenAt: seenAt,
+    };
+    this.commenters.set(commenter.id, commenter);
+    return commenter;
+  }
+
+  private toCommentThread(thread: Omit<CommentThread, "commentCount">): CommentThread {
+    let commentCount = 0;
+    for (const comment of this.comments.values())
+      if (comment.threadId === thread.id && isVisibleStatus(comment.status)) commentCount += 1;
+    return { ...thread, commentCount };
+  }
+
+  /** `GET /sites/:siteId/comment-threads`: newest first, by `status` and `key`. */
+  private listCommentThreads(siteId: string, query: URLSearchParams): CommentThreadPage {
+    const page = this.cursorPageQuery(query, ["status", "key"]);
+    const status = query.get("status");
+    if (status !== null && status !== "open" && status !== "closed")
+      throw invalidField("validation/invalid-value", "status", status);
+    const key = query.get("key")?.trim() ?? null;
+    if (key !== null && !key) throw invalidField("validation/too-small", "key", key);
+    this.findSite(siteId);
+    const threads = [...this.commentThreads.values()].filter(
+      (thread) =>
+        thread.siteId === siteId &&
+        (status === null || thread.status === status) &&
+        (key === null || thread.key === key),
+    );
+    const result = createPage(threads, page, {
+      scope: `comment-threads:${siteId}:${status ?? ""}:${key ?? ""}`,
+      fail: this.pageFailure,
+    });
+    return { ...result, items: result.items.map((thread) => this.toCommentThread(thread)) };
+  }
+
+  /** `PATCH /comment-threads/:threadId`: each field given changes, and the revision moves on. */
+  private updateCommentThread(threadId: string, body: Record<string, unknown>): CommentThread {
+    rejectUnknownKeys(body, "", ["status", "premoderation", "title", "url"]);
+    const { status, premoderation, title, url } = body;
+    if (status !== undefined && status !== "open" && status !== "closed")
+      throw invalidField("validation/invalid-value", "status", status);
+    if (premoderation !== undefined && premoderation !== null)
+      checkEnum(premoderation, "premoderation", COMMENT_PREMODERATIONS);
+    const checkedTitle = title === undefined ? undefined : checkThreadTitle(title, "title");
+    const checkedUrl = url === undefined ? undefined : checkHttpUrl(url, "url");
+    const thread = this.findCommentThread(threadId);
+    Object.assign(thread, {
+      ...(status !== undefined && { status }),
+      ...(premoderation !== undefined && { premoderation }),
+      ...(checkedTitle !== undefined && { title: checkedTitle }),
+      ...(checkedUrl !== undefined && { url: checkedUrl }),
+      revision: thread.revision + 1,
+    });
+    return this.toCommentThread(thread);
+  }
+
+  private toComment(comment: MockComment): Comment {
+    const commenter = this.commenters.get(comment.commenterId);
+    let replyCount = 0;
+    for (const reply of this.comments.values())
+      if (reply.parentId === comment.id && isVisibleStatus(reply.status)) replyCount += 1;
+    return {
+      id: comment.id,
+      siteId: comment.siteId,
+      threadId: comment.threadId,
+      parentId: comment.parentId,
+      depth: comment.depth,
+      author: {
+        id: comment.commenterId,
+        name: commenter?.name ?? "",
+        avatarUrl: commenter?.avatarUrl ?? null,
+      },
+      body: comment.body,
+      status: comment.status,
+      removedBy: comment.removedBy,
+      assetId: null,
+      featured: comment.featured,
+      likes: comment.likes,
+      replyCount,
+      source: comment.source,
+      createdAt: comment.createdAt,
+      editedAt: comment.editedAt,
+    };
+  }
+
+  /** `GET /sites/:siteId/comments`: newest first, in any status, by thread, commenter or status. */
+  private listComments(siteId: string, query: URLSearchParams): CommentPage {
+    const page = this.cursorPageQuery(query, ["threadId", "commenterId", "status"]);
+    const threadId = query.get("threadId");
+    const commenterId = query.get("commenterId");
+    const status = query.get("status");
+    if (threadId !== null && !isId(threadId, "cthr"))
+      throw invalidField("validation/invalid-format", "threadId", threadId);
+    if (commenterId !== null && !isId(commenterId, "cmtr"))
+      throw invalidField("validation/invalid-format", "commenterId", commenterId);
+    if (status !== null) checkEnum(status, "status", COMMENT_STATUSES);
+    this.findSite(siteId);
+    const comments = [...this.comments.values()].filter(
+      (comment) =>
+        comment.siteId === siteId &&
+        (threadId === null || comment.threadId === threadId) &&
+        (commenterId === null || comment.commenterId === commenterId) &&
+        (status === null || comment.status === status),
+    );
+    const result = createPage(comments, page, {
+      scope: `comments:${siteId}:${threadId ?? ""}:${commenterId ?? ""}:${status ?? ""}`,
+      fail: this.pageFailure,
+    });
+    return { ...result, items: result.items.map((comment) => this.toComment(comment)) };
+  }
+
+  /**
+   * `PATCH /comments/:commentId`: `featured` features it; `removed` takes it down as a moderator,
+   * and `published` restores only a comment a moderator took down.
+   */
+  private updateComment(commentId: string, body: Record<string, unknown>): Comment {
+    rejectUnknownKeys(body, "", ["featured", "status"]);
+    const { featured, status } = body;
+    if (featured !== undefined && typeof featured !== "boolean")
+      throw invalidField("validation/invalid-type", "featured", featured);
+    if (status !== undefined) checkEnum(status, "status", ["removed", "published"]);
+    const comment = this.findComment(commentId);
+    if (typeof featured === "boolean") comment.featured = featured;
+    if (status === "removed" && comment.status !== "deleted") {
+      comment.status = "removed";
+      comment.removedBy = "moderator";
+    } else if (status === "published" && comment.removedBy === "moderator") {
+      comment.status = "published";
+      comment.removedBy = null;
+    }
+    comment.updatedAt = this.now();
+    return this.toComment(comment);
+  }
+
+  private toCommenter(commenter: MockCommenter): Commenter {
+    let publishedComments = 0;
+    for (const comment of this.comments.values())
+      if (comment.commenterId === commenter.id && isVisibleStatus(comment.status))
+        publishedComments += 1;
+    return {
+      id: commenter.id,
+      siteId: commenter.siteId,
+      externalId: commenter.subject.startsWith("sso:") ? commenter.subject.slice(4) : null,
+      name: commenter.name,
+      avatarUrl: commenter.avatarUrl,
+      email: commenter.email,
+      replyEmails: commenter.replyEmails,
+      publishedComments,
+      createdAt: commenter.createdAt,
+      lastSeenAt: commenter.lastSeenAt,
+    };
+  }
+
+  /** `GET /sites/:siteId/commenters`: newest first. */
+  private listCommenters(siteId: string, query: URLSearchParams): CommenterPage {
+    const page = this.cursorPageQuery(query);
+    this.findSite(siteId);
+    const result = createPage(
+      [...this.commenters.values()].filter((commenter) => commenter.siteId === siteId),
+      page,
+      { scope: `commenters:${siteId}`, fail: this.pageFailure },
+    );
+    return { ...result, items: result.items.map((commenter) => this.toCommenter(commenter)) };
+  }
+
+  /** `GET /commenters/:commenterId/export`: their profile and comments but deleted ones, oldest first. */
+  private exportCommenter(commenterId: string): CommenterExport {
+    const commenter = this.findCommenter(commenterId);
+    const comments = [...this.comments.values()]
+      .filter((comment) => comment.commenterId === commenterId && comment.status !== "deleted")
+      .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+      .map((comment) => {
+        const thread = this.commentThreads.get(comment.threadId);
+        return {
+          id: comment.id,
+          threadKey: thread?.key ?? "",
+          threadUrl: thread?.url ?? null,
+          parentId: comment.parentId,
+          body: comment.body,
+          status: comment.status,
+          createdAt: comment.createdAt,
+          editedAt: comment.editedAt,
+        };
+      });
+    return { commenter: this.toCommenter(commenter), comments, likes: [] };
+  }
+
+  /**
+   * `DELETE /commenters/:commenterId`: the commenter and their author record go, and their
+   * comments become deleted placeholders with no text.
+   */
+  private deleteCommenter(commenterId: string): Record<string, never> {
+    this.findCommenter(commenterId);
+    this.commenters.delete(commenterId);
+    this.authors.delete(commenterId);
+    const now = this.now();
+    for (const comment of this.comments.values()) {
+      if (comment.commenterId !== commenterId || comment.status === "deleted") continue;
+      Object.assign(comment, { status: "deleted", body: "", removedBy: null, updatedAt: now });
+    }
+    return {};
   }
 
   // ---- Hash lists --------------------------------------------------------------------------

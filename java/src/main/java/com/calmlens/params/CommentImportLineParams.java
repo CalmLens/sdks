@@ -1,0 +1,131 @@
+package com.calmlens.params;
+
+import com.calmlens.internal.Json.EpochMillis;
+import com.calmlens.internal.Patch;
+import com.calmlens.internal.Required;
+import com.calmlens.models.CommentImportStatus;
+import com.google.gson.annotations.JsonAdapter;
+import java.time.Instant;
+import org.jspecify.annotations.Nullable;
+
+/** A comment to import, with its thread and author. */
+public final class CommentImportLineParams extends ApiParams {
+  @Required private final @Nullable String id;
+  private final @Nullable Patch<String> parentId;
+  @Required private final @Nullable CommentImportThreadParams thread;
+  @Required private final @Nullable CommentImportAuthorParams author;
+  @Required private final @Nullable String body;
+  @Required @JsonAdapter(EpochMillis.class) private final @Nullable Instant createdAt;
+  private final @Nullable CommentImportStatus status;
+
+  private CommentImportLineParams(Builder builder) {
+    super(builder);
+    this.id = builder.id;
+    this.parentId = builder.parentId;
+    this.thread = builder.thread;
+    this.author = builder.author;
+    this.body = builder.body;
+    this.createdAt = builder.createdAt;
+    this.status = builder.status;
+  }
+
+  /** @return a builder with nothing set */
+  public static Builder builder() { return new Builder(); }
+
+  /** @return the comment's ID in the source system, 1 to 256 characters; empty when unset */
+  public java.util.Optional<String> getId() { return java.util.Optional.ofNullable(id); }
+
+  /** @return the source ID of the comment it replies to, imported before it: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<String> getParentId() { return java.util.Optional.ofNullable(parentId == null ? null : parentId.get()); }
+
+  /** @return the comment's thread; empty when unset */
+  public java.util.Optional<CommentImportThreadParams> getThread() { return java.util.Optional.ofNullable(thread); }
+
+  /** @return the comment's author; empty when unset */
+  public java.util.Optional<CommentImportAuthorParams> getAuthor() { return java.util.Optional.ofNullable(author); }
+
+  /** @return the text, up to 5,000 characters; empty when unset */
+  public java.util.Optional<String> getBody() { return java.util.Optional.ofNullable(body); }
+
+  /** @return when it was posted; empty when unset */
+  public java.util.Optional<Instant> getCreatedAt() { return java.util.Optional.ofNullable(createdAt); }
+
+  /** @return its status in the source system (default {@code published}); empty when unset */
+  public java.util.Optional<CommentImportStatus> getStatus() { return java.util.Optional.ofNullable(status); }
+
+  /**
+   * @param name an option's API name
+   * @return whether the option is cleared: sent as null
+   */
+  public boolean isCleared(String name) {
+    return (name.equals("parentId") && parentId != null && parentId.isClear());
+  }
+
+  /** Builds {@link CommentImportLineParams}. */
+  public static final class Builder extends ApiParams.Builder<Builder> {
+    private @Nullable String id;
+    private @Nullable Patch<String> parentId;
+    private @Nullable CommentImportThreadParams thread;
+    private @Nullable CommentImportAuthorParams author;
+    private @Nullable String body;
+    private @Nullable Instant createdAt;
+    private @Nullable CommentImportStatus status;
+
+    private Builder() {}
+
+    /**
+     * @param value the comment's ID in the source system, 1 to 256 characters
+     * @return this builder
+     */
+    public Builder setId(@Nullable String value) { this.id = value; return this; }
+
+    /**
+     * @param value the source ID of the comment it replies to, imported before it; null unsets it
+     * @return this builder
+     */
+    public Builder setParentId(@Nullable String value) { this.parentId = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for parentId: a top-level comment.
+     *
+     * @return this builder
+     */
+    public Builder clearParentId() { this.parentId = Patch.clear(); return this; }
+
+    /**
+     * @param value the comment's thread
+     * @return this builder
+     */
+    public Builder setThread(@Nullable CommentImportThreadParams value) { this.thread = value; return this; }
+
+    /**
+     * @param value the comment's author
+     * @return this builder
+     */
+    public Builder setAuthor(@Nullable CommentImportAuthorParams value) { this.author = value; return this; }
+
+    /**
+     * @param value the text, up to 5,000 characters
+     * @return this builder
+     */
+    public Builder setBody(@Nullable String value) { this.body = value; return this; }
+
+    /**
+     * @param value when it was posted
+     * @return this builder
+     */
+    public Builder setCreatedAt(@Nullable Instant value) { this.createdAt = value; return this; }
+
+    /**
+     * @param value its status in the source system (default {@code published}); null unsets it
+     * @return this builder
+     */
+    public Builder setStatus(@Nullable CommentImportStatus value) { this.status = value; return this; }
+
+    /**
+     * @return the params
+     * @throws com.calmlens.exception.InvalidArgumentException when a required option is unset
+     */
+    public CommentImportLineParams build() { return checkRequired(new CommentImportLineParams(this)); }
+  }
+}

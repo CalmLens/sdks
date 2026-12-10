@@ -650,3 +650,148 @@ func TestUploadTokenContract(t *testing.T) {
 		})
 	}
 }
+
+// ---- commenter-tokens.json ------------------------------------------------------------------
+
+type commenterTokenOptions struct {
+	SiteID string `json:"siteId"`
+	User   struct {
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		AvatarURL string `json:"avatarUrl"`
+		Email     string `json:"email"`
+	} `json:"user"`
+	ExpiresInSeconds *float64 `json:"expiresInSeconds"`
+}
+
+// typed converts fixture commenter token options. reason names a lifetime Go's int field cannot
+// express: a fraction, or 0, which means the default lifetime.
+func (o commenterTokenOptions) typed() (options SignCommenterTokenOptions, reason string) {
+	options = SignCommenterTokenOptions{SiteID: o.SiteID, User: CommenterTokenUser{ID: o.User.ID, Name: o.User.Name, AvatarURL: o.User.AvatarURL, Email: o.User.Email}}
+	if o.ExpiresInSeconds != nil {
+		switch seconds := *o.ExpiresInSeconds; {
+		case seconds != float64(int(seconds)):
+			return options, "SignCommenterTokenOptions.ExpiresInSeconds is an int, which cannot hold a fraction"
+		case seconds == 0:
+			return options, "SignCommenterTokenOptions.ExpiresInSeconds zero means the default lifetime"
+		}
+		options.ExpiresInSeconds = int(*o.ExpiresInSeconds)
+	}
+	return options, ""
+}
+
+func TestCommenterTokenContract(t *testing.T) {
+	fixture := fixtures.Read[struct {
+		Prefix                  string
+		SigningContext          string
+		DefaultExpiresInSeconds int
+		MaxExpiresInSeconds     int
+		Signing                 []struct {
+			Name     string
+			APIKey   string `json:"apiKey"`
+			Options  commenterTokenOptions
+			Now      int64
+			Expected struct {
+				Token         string
+				ExpiresAt     int64
+				Claims        map[string]any
+				Body          string
+				BodyJSON      string `json:"bodyJson"`
+				SigningSecret string
+				Signature     string
+			}
+		}
+		Rejections []struct {
+			Name    string
+			APIKey  string `json:"apiKey"`
+			Options commenterTokenOptions
+			Error   string
+		}
+	}](t, "commenter-tokens.json")
+	if fixture.Prefix != commenterTokenPrefix || fixture.SigningContext != commenterTokenSigningContext || fixture.DefaultExpiresInSeconds != commenterTokenDefaultTTLSeconds || fixture.MaxExpiresInSeconds != commenterTokenMaxTTLSeconds {
+		t.Fatalf("token constants differ: %+v", fixture)
+	}
+	if len(fixture.Signing) == 0 || len(fixture.Rejections) == 0 {
+		t.Fatal("commenter-tokens.json has no cases")
+	}
+	for _, c := range fixture.Signing {
+		options, reason := c.Options.typed()
+		if reason != "" {
+			t.Fatalf("%s: %s", c.Name, reason)
+		}
+		t.Run("signs exactly: "+c.Name, func(t *testing.T) {
+			signed, err := signCommenterToken(c.APIKey, options, time.UnixMilli(c.Now))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if signed.Token != c.Expected.Token || signed.ExpiresAt != c.Expected.ExpiresAt {
+				t.Fatalf("got %+v, want %s expiring %d", signed, c.Expected.Token, c.Expected.ExpiresAt)
+			}
+			body, signature, _ := strings.Cut(strings.TrimPrefix(signed.Token, commenterTokenPrefix), ".")
+			data, err := base64.RawURLEncoding.DecodeString(body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if body != c.Expected.Body || string(data) != c.Expected.BodyJSON || signature != c.Expected.Signature {
+				t.Fatalf("body %s (%s) signed %s; want %s (%s) signed %s", body, data, signature, c.Expected.Body, c.Expected.BodyJSON, c.Expected.Signature)
+			}
+			keyHash := sha256.Sum256([]byte(c.APIKey))
+			if hex.EncodeToString(keyHash[:]) != c.Expected.SigningSecret {
+				t.Fatal("the signing secret isn't the hex SHA-256 of the API key")
+			}
+		})
+		t.Run("signs with the clock: "+c.Name, func(t *testing.T) {
+			client, err := NewServerClient(Options{APIKey: c.APIKey, ProjectID: "project-1"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := time.Now().UnixMilli()
+			signed, err := client.CommenterTokens.Sign(context.Background(), options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			after := time.Now().UnixMilli()
+			body, signature, _ := strings.Cut(strings.TrimPrefix(signed.Token, commenterTokenPrefix), ".")
+			data, err := base64.RawURLEncoding.DecodeString(body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var claims map[string]any
+			if err = json.Unmarshal(data, &claims); err != nil {
+				t.Fatal(err)
+			}
+			lifetime := c.Expected.ExpiresAt - c.Now
+			want := clone(c.Expected.Claims)
+			want["e"] = float64(signed.ExpiresAt)
+			if !reflect.DeepEqual(claims, want) || signed.ExpiresAt < before+lifetime || signed.ExpiresAt > after+lifetime {
+				t.Fatalf("claims %v expiring %d, want %v", claims, signed.ExpiresAt, c.Expected.Claims)
+			}
+			mac := hmac.New(sha256.New, []byte(c.Expected.SigningSecret))
+			mac.Write([]byte(commenterTokenSigningContext + body))
+			if hex.EncodeToString(mac.Sum(nil)) != signature {
+				t.Fatal("the signature does not verify with the key's hash")
+			}
+		})
+	}
+	for _, c := range fixture.Rejections {
+		t.Run("refuses "+c.Name, func(t *testing.T) {
+			options, reason := c.Options.typed()
+			if reason != "" {
+				if options.ExpiresInSeconds != 0 {
+					t.Fatalf("%s, yet the lifetime is %d", reason, options.ExpiresInSeconds)
+				}
+				t.Skip(reason)
+			}
+			client, err := NewServerClient(Options{APIKey: c.APIKey, ProjectID: "project-1"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = client.CommenterTokens.Sign(context.Background(), options); string(CodeOf(err)) != c.Error {
+				t.Fatalf("Sign: %v, want %s", err, c.Error)
+			}
+			if _, err = signCommenterToken(c.APIKey, options, time.UnixMilli(0)); string(CodeOf(err)) != c.Error {
+				t.Fatalf("signing at a fixed time: %v, want %s", err, c.Error)
+			}
+		})
+	}
+}

@@ -314,6 +314,125 @@ class AsyncUploadTokens:
         return self._sync.sign(upload_preset_id=upload_preset_id, external_id=external_id, expires_in=expires_in, options=options)
 
 
+class AsyncCommenterTokens:
+    """``client.commenter_tokens`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.CommenterTokens`."""
+
+    def __init__(self, sync: _client.CommenterTokens):
+        self._sync = sync
+
+    def sign(self, *, site_id: str = _UNSET, user: CommenterTokenUser = _UNSET, expires_in_seconds: int = _UNSET, options: RequestOptions | None = None) -> SignedCommenterToken:
+        """:meth:`calmlens.client.CommenterTokens.sign`; it sends nothing, so it isn't awaited."""
+        return self._sync.sign(site_id=site_id, user=user, expires_in_seconds=expires_in_seconds, options=options)
+
+
+class AsyncSites:
+    """``client.sites`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.Sites`, awaitable."""
+
+    def __init__(self, sync: _client.Sites):
+        self._sync = sync
+
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, options: RequestOptions | None = None) -> SitePage:
+        """Like :meth:`calmlens.client.Sites.list`, awaitable."""
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, options=options))
+
+    def iter(self, *, page_size: int = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Site]:
+        """Like :meth:`calmlens.client.Sites.iter`, for ``async for``."""
+        return _aiter(lambda: self._sync.iter(page_size=page_size, options=options))
+
+    async def create(self, *, name: str, origins: List[str], comments: CommentSettingsParams = _UNSET, options: RequestOptions | None = None) -> Site:
+        """Like :meth:`calmlens.client.Sites.create`, awaitable."""
+        return await _run(lambda: self._sync.create(name=name, origins=origins, comments=comments, options=options))
+
+    async def retrieve(self, *, site_id: str, options: RequestOptions | None = None) -> Site:
+        """Like :meth:`calmlens.client.Sites.retrieve`, awaitable."""
+        return await _run(lambda: self._sync.retrieve(site_id=site_id, options=options))
+
+    async def update(self, *, site_id: str, name: str = _UNSET, origins: List[str] = _UNSET, comments: CommentSettingsParams = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> Site:
+        """Like :meth:`calmlens.client.Sites.update`, awaitable."""
+        return await _run(lambda: self._sync.update(site_id=site_id, name=name, origins=origins, comments=comments, revision=revision, options=options))
+
+    async def delete(self, *, site_id: str, options: RequestOptions | None = None) -> None:
+        """Like :meth:`calmlens.client.Sites.delete`, awaitable."""
+        return await _run(lambda: self._sync.delete(site_id=site_id, options=options))
+
+    async def import_comments(self, *, site_id: str, comments: List[CommentImportLineParams], classify: bool = _UNSET, options: RequestOptions | None = None) -> CommentImportResult:
+        """Like :meth:`calmlens.client.Sites.import_comments`, awaitable."""
+        return await _run(lambda: self._sync.import_comments(site_id=site_id, comments=comments, classify=classify, options=options))
+
+
+class AsyncCommentThreads:
+    """``client.comment_threads`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.CommentThreads`, awaitable."""
+
+    def __init__(self, sync: _client.CommentThreads):
+        self._sync = sync
+
+    async def list(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, status: CommentThreadStatus = _UNSET, key: str = _UNSET, options: RequestOptions | None = None) -> CommentThreadPage:
+        """Like :meth:`calmlens.client.CommentThreads.list`, awaitable."""
+        return await _run(lambda: self._sync.list(site_id=site_id, cursor=cursor, page_size=page_size, status=status, key=key, options=options))
+
+    def iter(self, *, site_id: str, page_size: int = _UNSET, status: CommentThreadStatus = _UNSET, key: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[CommentThread]:
+        """Like :meth:`calmlens.client.CommentThreads.iter`, for ``async for``."""
+        return _aiter(lambda: self._sync.iter(site_id=site_id, page_size=page_size, status=status, key=key, options=options))
+
+    async def retrieve(self, *, thread_id: str, options: RequestOptions | None = None) -> CommentThread:
+        """Like :meth:`calmlens.client.CommentThreads.retrieve`, awaitable."""
+        return await _run(lambda: self._sync.retrieve(thread_id=thread_id, options=options))
+
+    async def update(self, *, thread_id: str, status: CommentThreadStatus = _UNSET, premoderation: CommentPremoderation | None = _UNSET, title: str | None = _UNSET, url: str | None = _UNSET, options: RequestOptions | None = None) -> CommentThread:
+        """Like :meth:`calmlens.client.CommentThreads.update`, awaitable."""
+        return await _run(lambda: self._sync.update(thread_id=thread_id, status=status, premoderation=premoderation, title=title, url=url, options=options))
+
+
+class AsyncComments:
+    """``client.comments`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.Comments`, awaitable."""
+
+    def __init__(self, sync: _client.Comments):
+        self._sync = sync
+
+    async def list(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, thread_id: str = _UNSET, commenter_id: str = _UNSET, status: CommentStatus = _UNSET, options: RequestOptions | None = None) -> CommentPage:
+        """Like :meth:`calmlens.client.Comments.list`, awaitable."""
+        return await _run(lambda: self._sync.list(site_id=site_id, cursor=cursor, page_size=page_size, thread_id=thread_id, commenter_id=commenter_id, status=status, options=options))
+
+    def iter(self, *, site_id: str, page_size: int = _UNSET, thread_id: str = _UNSET, commenter_id: str = _UNSET, status: CommentStatus = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Comment]:
+        """Like :meth:`calmlens.client.Comments.iter`, for ``async for``."""
+        return _aiter(lambda: self._sync.iter(site_id=site_id, page_size=page_size, thread_id=thread_id, commenter_id=commenter_id, status=status, options=options))
+
+    async def retrieve(self, *, comment_id: str, options: RequestOptions | None = None) -> Comment:
+        """Like :meth:`calmlens.client.Comments.retrieve`, awaitable."""
+        return await _run(lambda: self._sync.retrieve(comment_id=comment_id, options=options))
+
+    async def update(self, *, comment_id: str, featured: bool = _UNSET, status: Literal["removed", "published"] = _UNSET, options: RequestOptions | None = None) -> Comment:
+        """Like :meth:`calmlens.client.Comments.update`, awaitable."""
+        return await _run(lambda: self._sync.update(comment_id=comment_id, featured=featured, status=status, options=options))
+
+
+class AsyncCommenters:
+    """``client.commenters`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.Commenters`, awaitable."""
+
+    def __init__(self, sync: _client.Commenters):
+        self._sync = sync
+
+    async def list(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, options: RequestOptions | None = None) -> CommenterPage:
+        """Like :meth:`calmlens.client.Commenters.list`, awaitable."""
+        return await _run(lambda: self._sync.list(site_id=site_id, cursor=cursor, page_size=page_size, options=options))
+
+    def iter(self, *, site_id: str, page_size: int = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Commenter]:
+        """Like :meth:`calmlens.client.Commenters.iter`, for ``async for``."""
+        return _aiter(lambda: self._sync.iter(site_id=site_id, page_size=page_size, options=options))
+
+    async def retrieve(self, *, commenter_id: str, options: RequestOptions | None = None) -> Commenter:
+        """Like :meth:`calmlens.client.Commenters.retrieve`, awaitable."""
+        return await _run(lambda: self._sync.retrieve(commenter_id=commenter_id, options=options))
+
+    async def export(self, *, commenter_id: str, options: RequestOptions | None = None) -> CommenterExport:
+        """Like :meth:`calmlens.client.Commenters.export`, awaitable."""
+        return await _run(lambda: self._sync.export(commenter_id=commenter_id, options=options))
+
+    async def delete(self, *, commenter_id: str, options: RequestOptions | None = None) -> None:
+        """Like :meth:`calmlens.client.Commenters.delete`, awaitable."""
+        return await _run(lambda: self._sync.delete(commenter_id=commenter_id, options=options))
+
+
 class AsyncPolicies:
     """``client.policies`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.Policies`, awaitable."""
 
@@ -558,6 +677,9 @@ class AsyncCalmLensServerClient:
         self.assets, self.folders = AsyncAssets(sync.assets), AsyncFolders(sync.folders)
         self.hash_lists, self.upload_tokens = AsyncHashLists(sync.hash_lists), AsyncUploadTokens(sync.upload_tokens)
         self.authors = AsyncAuthors(sync.authors)
+        self.commenter_tokens, self.sites = AsyncCommenterTokens(sync.commenter_tokens), AsyncSites(sync.sites)
+        self.comment_threads = AsyncCommentThreads(sync.comment_threads)
+        self.comments, self.commenters = AsyncComments(sync.comments), AsyncCommenters(sync.commenters)
         self.policies, self.lenses = AsyncPolicies(sync.policies), AsyncLenses(sync.lenses)
         self.upload_presets = AsyncUploadPresets(sync.upload_presets)
         self.project_settings = AsyncProjectSettings(sync.project_settings)

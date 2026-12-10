@@ -15,6 +15,7 @@ use CalmLens\Internal\UploadForm;
 use CalmLens\Internal\UploadMimeTypes;
 use CalmLens\Internal\Values;
 use CalmLens\Model\Asset;
+use CalmLens\Model\CommenterToken;
 use CalmLens\Model\Event;
 use CalmLens\Model\SignedAssetUrl;
 use CalmLens\Model\UploadToken;
@@ -166,7 +167,10 @@ final class MockServerClient
         'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
         'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
-        'authors.retrieve', 'authors.update', 'authors.delete', 'hashLists.list', 'hashLists.each',
+        'authors.retrieve', 'authors.update', 'authors.delete', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
+        'sites.update', 'sites.delete', 'sites.importComments', 'commentThreads.list', 'commentThreads.each', 'commentThreads.retrieve',
+        'commentThreads.update', 'comments.list', 'comments.each', 'comments.retrieve', 'comments.update', 'commenters.list',
+        'commenters.each', 'commenters.retrieve', 'commenters.export', 'commenters.delete', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
         'policies.update', 'policies.reset', 'policies.upgrade', 'policies.setAutomaticUpdates', 'policies.delete',
@@ -206,6 +210,20 @@ final class MockServerClient
      *   and the record's start as `createdAt`. Strikes are counted from `assets` when read.
      */
     public array $authors = [];
+    /** @var array<string, array> Sites by ID, oldest first, as the API returns them. */
+    public array $sites = [];
+    /** @var array<string, array> Comment threads by ID, oldest first: the API's fields but `commentCount`, counted when read. */
+    public array $commentThreads = [];
+    /**
+     * @var array<string, array> Comments by ID, oldest first: the API's fields but `author`,
+     *   `replyCount` and `assetId`, with `commenterId`, the source `importId` and `updatedAt`.
+     */
+    public array $comments = [];
+    /**
+     * @var array<string, array> Commenters by ID, oldest first: the API's fields but `externalId`
+     *   and `publishedComments`, with `subject` (`sso:<your user's ID>`).
+     */
+    public array $commenters = [];
     /** @var array<string, array> Hash lists by ID, oldest first. */
     public array $hashLists = [];
     /** @var array<string, array> Hash list entries by ID, oldest first. */
@@ -287,7 +305,7 @@ final class MockServerClient
      * @param ?string $apiKey the client's API key. Its grants, from `createApiKey()`, decide CDN
      *   downloads of private and age-restricted content; the default key has none.
      * @param ?callable $createId receives the prefix of the new object's ID (`asset`, `fldr`, `hl`,
-     *   `hle`, `pol`, `lens`, `preset`, `evt`, `rev`, `batch` or `dlv` for a webhook delivery) and returns the ID; by default, like the API, the prefix, `_`
+     *   `hle`, `pol`, `lens`, `preset`, `site`, `cthr`, `cmt`, `cmtr`, `evt`, `rev`, `batch` or `dlv` for a webhook delivery) and returns the ID; by default, like the API, the prefix, `_`
      *   and 20 random base62 characters, such as `asset_e5Gm2Rk8XqT3wLp9VbN4`.
      * @param int $maxRetries retries for the mock's client; 0 by default so enqueued failures surface.
      * @param int $maxResponseBytes the largest response body the mock's client reads, as for `ServerClient`.
@@ -370,6 +388,20 @@ final class MockServerClient
     public static function signUploadToken(#[\SensitiveParameter] string $apiKey, array $options, int $now, string $nonce): UploadToken
     {
         return \CalmLens\Internal\UploadTokenSigner::sign($apiKey, $options, $now, $nonce);
+    }
+
+    /**
+     * Signs a commenter token like `commenterTokens->sign`, with the same validation, at a fixed
+     * clock (`now`, epoch milliseconds), so tests can compare exact tokens.
+     *
+     * @param array{
+     *     siteId: string, user: array{id: string, name: string, avatarUrl?: ?string, email?: ?string},
+     *     expiresInSeconds?: int,
+     * } $options
+     */
+    public static function signCommenterToken(#[\SensitiveParameter] string $apiKey, array $options, int $now): CommenterToken
+    {
+        return \CalmLens\Internal\CommenterTokenSigner::sign($apiKey, $options, $now);
     }
 
     /**
@@ -918,6 +950,8 @@ final class MockServerClient
                 'GET folders' => ['folders.list', 'folders.each'],
                 'POST folders' => ['folders.create'],
                 'GET authors' => ['authors.list'],
+                'GET sites' => ['sites.list', 'sites.each'],
+                'POST sites' => ['sites.create'],
                 'GET hash-lists' => ['hashLists.list', 'hashLists.each'],
                 'POST hash-lists' => ['hashLists.create'],
                 'GET policy' => ['policies.retrieveAssigned'],
@@ -959,6 +993,17 @@ final class MockServerClient
         }
         if ($resource === 'hash-list-entries' && isset($parts[1])) {
             return $method === 'DELETE' && $suffix === '' ? ['hashLists.removeEntry'] : [];
+        }
+        if (in_array($resource, ['sites', 'comment-threads', 'comments', 'commenters'], true) && isset($parts[1]) && count($parts) <= 3) {
+            $name = match ($resource) {
+                'sites' => ['GET ' => ['sites.retrieve'], 'PATCH ' => ['sites.update'], 'DELETE ' => ['sites.delete'],
+                    'POST comment-imports' => ['sites.importComments'], 'GET comment-threads' => ['commentThreads.list', 'commentThreads.each'],
+                    'GET comments' => ['comments.list', 'comments.each'], 'GET commenters' => ['commenters.list', 'commenters.each']],
+                'comment-threads' => ['GET ' => ['commentThreads.retrieve'], 'PATCH ' => ['commentThreads.update']],
+                'comments' => ['GET ' => ['comments.retrieve'], 'PATCH ' => ['comments.update']],
+                default => ['GET ' => ['commenters.retrieve'], 'GET export' => ['commenters.export'], 'DELETE ' => ['commenters.delete']],
+            };
+            return $name[$method . ' ' . $suffix] ?? [];
         }
         $names = ['GET ' => 'retrieve', 'PATCH ' => 'update', 'DELETE ' => 'delete', 'POST move' => 'move',
             'GET children' => 'listChildren', 'DELETE content' => 'removeContent', 'POST retry' => 'retry',
@@ -1306,6 +1351,11 @@ final class MockServerClient
                 $route === 'GET folders' => $this->listFolders($query),
                 $route === 'POST folders' => $this->createFolder($json),
                 $route === 'GET authors' => $this->listAuthors($query),
+                $route === 'GET sites' => (function () use ($query): array {
+                    self::checkCursorQuery($query);
+                    return $this->page($this->sites, $query, "sites:{$this->projectId}");
+                })(),
+                $route === 'POST sites' => $this->createSite($json),
                 $route === 'GET hash-lists' => $this->page($this->hashLists, $query, $this->projectId . '/hash-lists'),
                 $route === 'POST hash-lists' => $this->createHashList($json),
                 $route === 'GET policy' => $this->toPolicy($this->policy($this->ensurePolicies())),
@@ -1338,6 +1388,18 @@ final class MockServerClient
         }
         if (($parts[0] ?? null) === 'hash-lists' && isset($parts[1])) {
             return $this->hashListRoute($method, $parts[1], $parts[2] ?? '', $query, $json);
+        }
+        if (($parts[0] ?? null) === 'sites' && isset($parts[1]) && count($parts) <= 3) {
+            return $this->siteRoute($method, $parts[1], $parts[2] ?? '', $query, $json);
+        }
+        if (($parts[0] ?? null) === 'comment-threads' && isset($parts[1]) && !isset($parts[2])) {
+            return $this->commentThreadRoute($method, $parts[1], $json);
+        }
+        if (($parts[0] ?? null) === 'comments' && isset($parts[1]) && !isset($parts[2])) {
+            return $this->commentRoute($method, $parts[1], $json);
+        }
+        if (($parts[0] ?? null) === 'commenters' && isset($parts[1]) && count($parts) <= 3) {
+            return $this->commenterRoute($method, $parts[1], $parts[2] ?? '');
         }
         if (($parts[0] ?? null) === 'hash-list-entries' && isset($parts[1]) && !isset($parts[2]) && $method === 'DELETE') {
             if (!isset($this->hashListEntries[$parts[1]])) {
@@ -3358,6 +3420,733 @@ final class MockServerClient
                 ['key' => 'reason', 'value' => $result['statusReason']], ['key' => 'strikes', 'value' => $result['strikes']]]]);
         }
         return $result;
+    }
+
+    // Sites and comments, like the API's (CommentModel.ts). Comments come only from imports: the
+    // mock has no comments widget. Counts (`commentCount`, `replyCount`, `publishedComments`) are
+    // counted when read; a comment counts when readers can see it (`published` or `limited`).
+    // Imports ignore `classify`, keep each line's status and record no likes.
+
+    /** The most sites a project has, like the API's. */
+    private const SITES_MAX_PER_PROJECT = 50;
+    /** The most origins a site has, like the API's. */
+    private const SITE_ORIGINS_MAX = 20;
+    /** The longest site origin, page URL, thread title, thread key, source ID, commenter name and comment body the API takes. */
+    private const SITE_ORIGIN_MAX_LENGTH = 253;
+    private const HTTP_URL_MAX_LENGTH = 2048;
+    private const THREAD_TITLE_MAX_LENGTH = 300;
+    private const THREAD_KEY_MAX_LENGTH = 256;
+    private const IMPORT_ID_MAX_LENGTH = 256;
+    private const COMMENTER_NAME_MAX_LENGTH = 64;
+    private const COMMENT_BODY_MAX_LENGTH = 5000;
+    /** The most lines an import takes, like the API's. */
+    private const COMMENT_IMPORT_MAX_LINES = 1000;
+    private const COMMENT_STATUSES = ['published', 'limited', 'pending', 'removed', 'deleted'];
+    private const COMMENT_PREMODERATIONS = ['off', 'new-commenters', 'all'];
+    private const COMMENT_SORTS = ['newest', 'oldest', 'top'];
+    private const COMMENT_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails'];
+    private const COMMENT_THEME_COLORS = ['primary', 'background', 'surface', 'text', 'border'];
+    /** A new site's comments settings, like the API's. */
+    private const DEFAULT_COMMENT_SETTINGS = ['enabled' => true, 'signIn' => ['sso' => true, 'email' => true], 'premoderation' => 'off',
+        'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'closeAfterDays' => null,
+        'theme' => ['colorScheme' => 'auto', 'primary' => null, 'background' => null, 'surface' => null, 'text' => null,
+            'border' => null, 'radius' => null, 'fontFamily' => null]];
+
+    /** Stands for a field the request left out, so a refusal reports no value for it. */
+    private static function absent(): \stdClass
+    {
+        static $absent = new \stdClass();
+        return $absent;
+    }
+
+    /** The member `$key` of `$object`, or absent(). */
+    private static function member(array $object, string $key): mixed
+    {
+        return array_key_exists($key, $object) ? $object[$key] : self::absent();
+    }
+
+    /** invalid() at `$path` with the value sent there, or none when it was left out. */
+    private static function refuse(string $code, string $path, mixed $value): never
+    {
+        $value === self::absent() ? self::invalid($code, $path) : self::invalid($code, $path, $value);
+    }
+
+    private static function isObject(mixed $value): bool
+    {
+        return is_array($value) && ($value === [] || !array_is_list($value));
+    }
+
+    /** A strict schema's check: the first key it doesn't take is `validation/unknown-field`. */
+    private static function rejectUnknownKeys(array $object, string $path, array $keys): void
+    {
+        foreach (array_keys($object) as $key) {
+            if (!in_array((string) $key, $keys, true)) {
+                self::unknownField($path, (string) $key);
+            }
+        }
+    }
+
+    private static function checkObject(mixed $value, string $path): array
+    {
+        if (!self::isObject($value)) {
+            self::refuse('validation/invalid-type', $path, $value);
+        }
+        return $value;
+    }
+
+    private static function checkEnum(mixed $value, string $path, array $values): string
+    {
+        if (!is_string($value) || !in_array($value, $values, true)) {
+            self::refuse(ErrorCodes::VALIDATION_INVALID_VALUE, $path, $value);
+        }
+        return $value;
+    }
+
+    /** A string the schema trims, of `$min` to `$max` characters. */
+    private static function checkString(mixed $value, string $path, int $min, int $max): string
+    {
+        if (!is_string($value)) {
+            self::refuse('validation/invalid-type', $path, $value);
+        }
+        $trimmed = trim($value);
+        if (mb_strlen($trimmed) < $min) {
+            self::invalid('validation/too-small', $path, $trimmed);
+        }
+        if (mb_strlen($trimmed) > $max) {
+            self::invalid('validation/too-big', $path, $trimmed);
+        }
+        return $trimmed;
+    }
+
+    /** A whole number of `$min` to `$max`. */
+    private static function checkInteger(mixed $value, string $path, int $min, int $max): int
+    {
+        if (!is_int($value) && !(is_float($value) && is_finite($value) && floor($value) === $value)) {
+            self::refuse('validation/invalid-type', $path, $value);
+        }
+        if ($value < $min) {
+            self::invalid('validation/too-small', $path, $value);
+        }
+        if ($value > $max) {
+            self::invalid('validation/too-big', $path, $value);
+        }
+        return (int) $value;
+    }
+
+    /** A site's origins: up to 20, each trimmed and lowercased, a scheme and host with no path. */
+    private static function checkSiteOrigins(mixed $origins): array
+    {
+        if (!is_array($origins) || !array_is_list($origins)) {
+            self::refuse('validation/invalid-type', 'origins', $origins);
+        }
+        $checked = [];
+        foreach ($origins as $index => $origin) {
+            $path = "origins.$index";
+            if (!is_string($origin)) {
+                self::invalid('validation/invalid-type', $path, $origin);
+            }
+            $normalized = strtolower(trim($origin));
+            if (mb_strlen($normalized) > self::SITE_ORIGIN_MAX_LENGTH) {
+                self::invalid('validation/too-big', $path, $normalized);
+            }
+            if (!preg_match('/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/D', $normalized)) {
+                self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, $path, $normalized);
+            }
+            $checked[] = $normalized;
+        }
+        if (count($checked) > self::SITE_ORIGINS_MAX) {
+            self::invalid('validation/too-big', 'origins', $origins);
+        }
+        return $checked;
+    }
+
+    /** An http or https URL of up to 2,048 characters, or null. */
+    private static function checkHttpUrl(mixed $url, string $path): ?string
+    {
+        if ($url === null) {
+            return null;
+        }
+        if (!is_string($url)) {
+            self::refuse('validation/invalid-type', $path, $url);
+        }
+        $trimmed = trim($url);
+        if (mb_strlen($trimmed) > self::HTTP_URL_MAX_LENGTH) {
+            self::invalid('validation/too-big', $path, $trimmed);
+        }
+        if (!preg_match('/^https?:\/\//', $trimmed)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, $path, $trimmed);
+        }
+        return $trimmed;
+    }
+
+    /** A thread title of up to 300 characters, or null. */
+    private static function checkThreadTitle(mixed $title, string $path): ?string
+    {
+        return $title === null ? null : self::checkString($title, $path, 0, self::THREAD_TITLE_MAX_LENGTH);
+    }
+
+    /**
+     * Comments settings to change, as the API's schema reads them: every key optional, `signIn`
+     * and `theme` whole objects of their own, colours and the font trimmed. Null when left out.
+     */
+    private static function checkCommentSettings(array $body): ?array
+    {
+        if (!array_key_exists('comments', $body)) {
+            return null;
+        }
+        $path = 'comments';
+        $settings = self::checkObject($body['comments'], $path);
+        self::rejectUnknownKeys($settings, $path, array_keys(self::DEFAULT_COMMENT_SETTINGS));
+        foreach (self::COMMENT_SETTING_BOOLEANS as $key) {
+            if (array_key_exists($key, $settings) && !is_bool($settings[$key])) {
+                self::invalid('validation/invalid-type', "$path.$key", $settings[$key]);
+            }
+        }
+        if (array_key_exists('signIn', $settings)) {
+            $signIn = self::checkObject($settings['signIn'], "$path.signIn");
+            self::rejectUnknownKeys($signIn, "$path.signIn", ['sso', 'email']);
+            foreach (['sso', 'email'] as $key) {
+                if (!is_bool($signIn[$key] ?? null)) {
+                    self::refuse('validation/invalid-type', "$path.signIn.$key", self::member($signIn, $key));
+                }
+            }
+        }
+        if (array_key_exists('premoderation', $settings)) {
+            self::checkEnum($settings['premoderation'], "$path.premoderation", self::COMMENT_PREMODERATIONS);
+        }
+        if (array_key_exists('newCommenterComments', $settings)) {
+            self::checkInteger($settings['newCommenterComments'], "$path.newCommenterComments", 1, 50);
+        }
+        if (array_key_exists('sort', $settings)) {
+            self::checkEnum($settings['sort'], "$path.sort", self::COMMENT_SORTS);
+        }
+        if (($settings['closeAfterDays'] ?? null) !== null) {
+            self::checkInteger($settings['closeAfterDays'], "$path.closeAfterDays", 1, 3650);
+        }
+        if (array_key_exists('theme', $settings)) {
+            $themePath = "$path.theme";
+            $theme = self::checkObject($settings['theme'], $themePath);
+            self::rejectUnknownKeys($theme, $themePath, array_keys(self::DEFAULT_COMMENT_SETTINGS['theme']));
+            self::checkEnum(self::member($theme, 'colorScheme'), "$themePath.colorScheme", ['auto', 'light', 'dark']);
+            foreach (self::COMMENT_THEME_COLORS as $key) {
+                $color = self::member($theme, $key);
+                if ($color === null) {
+                    continue;
+                }
+                if (!is_string($color)) {
+                    self::refuse('validation/invalid-type', "$themePath.$key", $color);
+                }
+                if (!preg_match('/^#[0-9a-fA-F]{6}$/D', trim($color))) {
+                    self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, "$themePath.$key", trim($color));
+                }
+                $theme[$key] = trim($color);
+            }
+            if (self::member($theme, 'radius') !== null) {
+                self::checkInteger(self::member($theme, 'radius'), "$themePath.radius", 0, 24);
+            }
+            if (self::member($theme, 'fontFamily') !== null) {
+                $font = self::checkString(self::member($theme, 'fontFamily'), "$themePath.fontFamily", 0, 200);
+                if (!preg_match('/^[\w\s,"\'-]+$/D', $font)) {
+                    self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, "$themePath.fontFamily", $font);
+                }
+                $theme['fontFamily'] = $font;
+            }
+            $settings['theme'] = $theme;
+        }
+        return $settings;
+    }
+
+    /** `$settings` over `$base`, `signIn` and `theme` merged key by key, as the API keeps them. */
+    private static function resolveCommentSettings(?array $settings, array $base = self::DEFAULT_COMMENT_SETTINGS): array
+    {
+        $resolved = array_replace($base, $settings ?? []);
+        $resolved['signIn'] = array_replace($base['signIn'], $settings['signIn'] ?? []);
+        $resolved['theme'] = array_replace($base['theme'], $settings['theme'] ?? []);
+        return $resolved;
+    }
+
+    private static function checkSourceId(mixed $value, string $path): string
+    {
+        if (!is_string($value)) {
+            self::refuse('validation/invalid-type', $path, $value);
+        }
+        if ($value === '') {
+            self::invalid('validation/too-small', $path, $value);
+        }
+        if (mb_strlen($value) > self::IMPORT_ID_MAX_LENGTH) {
+            self::invalid('validation/too-big', $path, $value);
+        }
+        return $value;
+    }
+
+    /**
+     * An import's lines, as the API's schema reads them: 1 to 1,000, each with its thread and
+     * author, its status `published` unless it says otherwise.
+     *
+     * @return list<array{id: string, parentId: ?string, thread: array{key: string, url: ?string, title: ?string},
+     *     author: array{id: string, name: string, email: ?string, avatarUrl: ?string}, body: string, createdAt: int, status: string}>
+     */
+    private static function checkImportLines(mixed $lines): array
+    {
+        if (!is_array($lines) || !array_is_list($lines)) {
+            self::refuse('validation/invalid-type', 'comments', $lines);
+        }
+        if (count($lines) < 1) {
+            self::invalid('validation/too-small', 'comments', $lines);
+        }
+        if (count($lines) > self::COMMENT_IMPORT_MAX_LINES) {
+            self::invalid('validation/too-big', 'comments', $lines);
+        }
+        $checked = [];
+        foreach ($lines as $index => $value) {
+            $path = "comments.$index";
+            $line = self::checkObject($value, $path);
+            self::rejectUnknownKeys($line, $path, ['id', 'parentId', 'thread', 'author', 'body', 'createdAt', 'status']);
+            $id = self::checkSourceId(self::member($line, 'id'), "$path.id");
+            $parentId = ($line['parentId'] ?? null) === null ? null : self::checkSourceId($line['parentId'], "$path.parentId");
+            $thread = self::checkObject(self::member($line, 'thread'), "$path.thread");
+            self::rejectUnknownKeys($thread, "$path.thread", ['key', 'url', 'title']);
+            $key = self::checkString(self::member($thread, 'key'), "$path.thread.key", 1, self::THREAD_KEY_MAX_LENGTH);
+            $url = array_key_exists('url', $thread) ? self::checkHttpUrl($thread['url'], "$path.thread.url") : null;
+            $title = array_key_exists('title', $thread) ? self::checkThreadTitle($thread['title'], "$path.thread.title") : null;
+            $author = self::checkObject(self::member($line, 'author'), "$path.author");
+            self::rejectUnknownKeys($author, "$path.author", ['id', 'name', 'email', 'avatarUrl']);
+            $authorId = self::checkSourceId(self::member($author, 'id'), "$path.author.id");
+            $name = self::checkString(self::member($author, 'name'), "$path.author.name", 0, self::COMMENTER_NAME_MAX_LENGTH);
+            $email = null;
+            if (($author['email'] ?? null) !== null) {
+                $email = strtolower(self::checkString($author['email'], "$path.author.email", 0, 320));
+                if (!preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]+$/D', $email)) {
+                    self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, "$path.author.email", $email);
+                }
+            }
+            $avatarUrl = array_key_exists('avatarUrl', $author) ? self::checkHttpUrl($author['avatarUrl'], "$path.author.avatarUrl") : null;
+            $body = self::member($line, 'body');
+            if (!is_string($body)) {
+                self::refuse('validation/invalid-type', "$path.body", $body);
+            }
+            if (mb_strlen($body) > self::COMMENT_BODY_MAX_LENGTH) {
+                self::invalid('validation/too-big', "$path.body", $body);
+            }
+            $createdAt = self::member($line, 'createdAt');
+            if (!is_int($createdAt)) {
+                self::refuse('validation/invalid-type', "$path.createdAt", $createdAt);
+            }
+            $status = self::checkEnum($line['status'] ?? 'published', "$path.status", ['published', 'removed', 'deleted']);
+            $checked[] = ['id' => $id, 'parentId' => $parentId, 'thread' => ['key' => $key, 'url' => $url, 'title' => $title],
+                'author' => ['id' => $authorId, 'name' => $name, 'email' => $email, 'avatarUrl' => $avatarUrl],
+                'body' => $body, 'createdAt' => $createdAt, 'status' => $status];
+        }
+        return $checked;
+    }
+
+    /** Whether readers can see a comment with this status, so it counts. */
+    private static function isVisibleStatus(string $status): bool
+    {
+        return $status === 'published' || $status === 'limited';
+    }
+
+    private function site(string $siteId): array
+    {
+        return $this->sites[$siteId] ?? self::fail(ErrorCodes::SITE_NOT_FOUND, null, 'Site not found.');
+    }
+
+    private function commentThread(string $threadId): array
+    {
+        return $this->commentThreads[$threadId] ?? self::fail(ErrorCodes::COMMENT_THREAD_NOT_FOUND, null, 'Comment thread not found.');
+    }
+
+    private function comment(string $commentId): array
+    {
+        return $this->comments[$commentId] ?? self::fail(ErrorCodes::COMMENT_NOT_FOUND, null, 'Comment not found.');
+    }
+
+    private function commenter(string $commenterId): array
+    {
+        return $this->commenters[$commenterId] ?? self::fail(ErrorCodes::COMMENTER_NOT_FOUND, null, 'Commenter not found.');
+    }
+
+    /**
+     * Checks a list query that takes only `cursor`, `pageSize` and `$filters`: any other key is
+     * `validation/unknown-field`, then the page size is checked.
+     */
+    private static function checkCursorQuery(array $query, array $filters = []): void
+    {
+        foreach (array_keys($query) as $key) {
+            if (!in_array((string) $key, ['cursor', 'pageSize', ...$filters], true)) {
+                self::unknownField('', (string) $key);
+            }
+        }
+        self::size($query, 'pageSize', self::DEFAULT_PAGE_SIZE, self::MAX_PAGE_SIZE);
+    }
+
+    /** `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`. */
+    private function createSite(array $json): array
+    {
+        self::rejectUnknownKeys($json, '', ['name', 'origins', 'comments']);
+        $name = self::saneName($json['name'] ?? null, '', $json);
+        $origins = self::checkSiteOrigins(self::member($json, 'origins'));
+        $comments = self::checkCommentSettings($json);
+        if (count($this->sites) >= self::SITES_MAX_PER_PROJECT) {
+            self::fail(ErrorCodes::SITE_LIMIT_REACHED, null, 'The project has the most sites it can have.');
+        }
+        $now = ($this->now)();
+        $site = ['id' => ($this->createId)('site'), 'projectId' => $this->projectId, 'name' => $name, 'origins' => $origins,
+            'comments' => self::resolveCommentSettings($comments), 'createdAt' => $now, 'updatedAt' => $now, 'revision' => 1];
+        // Like the API, a new site is 201 Created.
+        $this->status = 201;
+        return $this->sites[$site['id']] = $site;
+    }
+
+    /** GET, PATCH and DELETE /sites/:siteId, its import and its lists, like the API. */
+    private function siteRoute(string $method, string $siteId, string $suffix, array $query, array $json): ?array
+    {
+        switch ($method . ' ' . $suffix) {
+            case 'GET ':
+                return $this->site($siteId);
+            case 'PATCH ':
+                return $this->updateSite($siteId, $json);
+            case 'DELETE ':
+                $this->site($siteId);
+                unset($this->sites[$siteId]);
+                $others = fn (array $record) => $record['siteId'] !== $siteId;
+                $this->commentThreads = array_filter($this->commentThreads, $others);
+                $this->comments = array_filter($this->comments, $others);
+                $this->commenters = array_filter($this->commenters, $others);
+                return null;
+            case 'POST comment-imports':
+                return $this->importComments($siteId, $json);
+            case 'GET comment-threads':
+                return $this->listCommentThreads($siteId, $query);
+            case 'GET comments':
+                return $this->listComments($siteId, $query);
+            case 'GET commenters':
+                self::checkCursorQuery($query);
+                $this->site($siteId);
+                $page = $this->page(array_filter($this->commenters, fn (array $commenter) => $commenter['siteId'] === $siteId), $query,
+                    "commenters:$siteId");
+                $page['items'] = array_map(fn (array $commenter) => $this->toCommenter($commenter), $page['items']);
+                return $page;
+        }
+        throw new \LogicException("MockServerClient does not emulate $method $suffix for a site; enqueue a response for it");
+    }
+
+    /**
+     * `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
+     * changes only the settings it holds, `signIn` and `theme` included.
+     */
+    private function updateSite(string $siteId, array $json): array
+    {
+        self::rejectUnknownKeys($json, '', ['name', 'origins', 'comments', 'revision']);
+        $name = array_key_exists('name', $json) ? self::saneName($json['name'], '', $json) : null;
+        $origins = array_key_exists('origins', $json) ? self::checkSiteOrigins($json['origins']) : null;
+        $comments = self::checkCommentSettings($json);
+        if (array_key_exists('revision', $json) && !is_int($json['revision'])) {
+            self::invalid('validation/invalid-type', 'revision', $json['revision']);
+        }
+        $site = $this->site($siteId);
+        if (array_key_exists('revision', $json) && $json['revision'] !== $site['revision']) {
+            self::fail(ErrorCodes::SITE_CHANGED, null, 'The site changed after you read it.');
+        }
+        $site = ['name' => $name ?? $site['name'], 'origins' => $origins ?? $site['origins'],
+            'comments' => self::resolveCommentSettings($comments, $site['comments']), 'updatedAt' => ($this->now)(),
+            'revision' => $site['revision'] + 1] + $site;
+        return $this->sites[$siteId] = $site;
+    }
+
+    /**
+     * `POST /sites/:siteId/comment-imports`, line by line in order, like the API: a line imported
+     * before is skipped; otherwise its thread is found by key (or created), and a reply whose
+     * parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
+     * author is the site's commenter for their ID, as if they had signed in with it.
+     */
+    private function importComments(string $siteId, array $json): array
+    {
+        self::rejectUnknownKeys($json, '', ['comments', 'classify']);
+        $lines = self::checkImportLines(self::member($json, 'comments'));
+        if (array_key_exists('classify', $json) && !is_bool($json['classify'])) {
+            self::invalid('validation/invalid-type', 'classify', $json['classify']);
+        }
+        $this->site($siteId);
+        $result = ['imported' => 0, 'skipped' => 0, 'failed' => []];
+        foreach ($lines as $line) {
+            if ($this->importedComment($siteId, $line['id']) !== null) {
+                $result['skipped']++;
+                continue;
+            }
+            $threadId = $this->importThread($siteId, $line['thread'], $line['createdAt']);
+            $parent = $line['parentId'] === null ? null : $this->importedComment($siteId, $line['parentId']);
+            if ($line['parentId'] !== null && ($parent['threadId'] ?? null) !== $threadId) {
+                $result['failed'][] = ['id' => $line['id'], 'code' => ErrorCodes::COMMENT_PARENT_NOT_FOUND];
+                continue;
+            }
+            $commenterId = $this->importCommenter($siteId, $line['author'], $line['createdAt']);
+            $comment = ['id' => ($this->createId)('cmt'), 'siteId' => $siteId, 'threadId' => $threadId, 'parentId' => $parent['id'] ?? null,
+                'depth' => $parent === null ? 0 : $parent['depth'] + 1, 'commenterId' => $commenterId, 'body' => $line['status'] === 'deleted' ? '' : $line['body'],
+                'status' => $line['status'], 'removedBy' => $line['status'] === 'removed' ? 'moderator' : null, 'featured' => false,
+                'likes' => 0, 'source' => 'imported', 'importId' => $line['id'], 'createdAt' => $line['createdAt'], 'editedAt' => null,
+                'updatedAt' => ($this->now)()];
+            $this->comments[$comment['id']] = $comment;
+            if (self::isVisibleStatus($comment['status'])) {
+                $last = $this->commentThreads[$threadId]['lastCommentAt'];
+                $this->commentThreads[$threadId]['lastCommentAt'] = max($last ?? 0, $comment['createdAt']);
+            }
+            $result['imported']++;
+        }
+        return $result;
+    }
+
+    private function importedComment(string $siteId, string $importId): ?array
+    {
+        foreach ($this->comments as $comment) {
+            if ($comment['siteId'] === $siteId && $comment['importId'] === $importId) {
+                return $comment;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The ID of the site's thread for the line's key, created at `$createdAt` on first use; the
+     * line's URL and title, when it has them, replace the thread's.
+     */
+    private function importThread(string $siteId, array $line, int $createdAt): string
+    {
+        $id = null;
+        foreach ($this->commentThreads as $candidate) {
+            if ($candidate['siteId'] === $siteId && $candidate['key'] === $line['key']) {
+                $id = $candidate['id'];
+                break;
+            }
+        }
+        if ($id === null) {
+            $id = ($this->createId)('cthr');
+            $this->commentThreads[$id] = ['id' => $id, 'projectId' => $this->projectId, 'siteId' => $siteId, 'key' => $line['key'],
+                'url' => null, 'title' => null, 'status' => 'open', 'premoderation' => null, 'createdAt' => $createdAt,
+                'lastCommentAt' => null, 'revision' => 1];
+        }
+        foreach (['url', 'title'] as $field) {
+            if (($line[$field] ?? '') !== '') {
+                $this->commentThreads[$id][$field] = $line[$field];
+            }
+        }
+        return $id;
+    }
+
+    /**
+     * The ID of the site's commenter for an imported author, by `sso:<author ID>`: created on first
+     * use (named "Reader" without a name), else their name and avatar are replaced, their email
+     * when the line has one, and `lastSeenAt` rises.
+     */
+    private function importCommenter(string $siteId, array $author, int $seenAt): string
+    {
+        $subject = 'sso:' . $author['id'];
+        $name = $author['name'] === '' ? 'Reader' : $author['name'];
+        foreach ($this->commenters as $id => $candidate) {
+            if ($candidate['siteId'] === $siteId && $candidate['subject'] === $subject) {
+                $this->commenters[$id] = ['name' => $name, 'avatarUrl' => $author['avatarUrl'],
+                    'email' => ($author['email'] ?? '') !== '' ? $author['email'] : $candidate['email'],
+                    'lastSeenAt' => max($candidate['lastSeenAt'], $seenAt)] + $candidate;
+                return $id;
+            }
+        }
+        $id = ($this->createId)('cmtr');
+        $this->commenters[$id] = ['id' => $id, 'siteId' => $siteId, 'subject' => $subject, 'name' => $name,
+            'avatarUrl' => $author['avatarUrl'], 'email' => $author['email'], 'replyEmails' => true, 'createdAt' => $seenAt,
+            'lastSeenAt' => $seenAt];
+        return $id;
+    }
+
+    /**
+     * The thread as the API returns it, with its visible comments counted. Its `lastCommentAt` is
+     * stored: an import raises it, and nothing lowers it.
+     */
+    private function toCommentThread(array $thread): array
+    {
+        $count = 0;
+        foreach ($this->comments as $comment) {
+            if ($comment['threadId'] === $thread['id'] && self::isVisibleStatus($comment['status'])) {
+                $count++;
+            }
+        }
+        return ['commentCount' => $count] + $thread;
+    }
+
+    /** `GET /sites/:siteId/comment-threads`: newest first, by `status` and `key`. */
+    private function listCommentThreads(string $siteId, array $query): array
+    {
+        self::checkCursorQuery($query, ['status', 'key']);
+        $status = $query['status'] ?? null;
+        if ($status !== null && $status !== 'open' && $status !== 'closed') {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'status', $status);
+        }
+        $key = $query['key'] ?? null;
+        if ($key !== null && !is_string($key)) {
+            self::invalid('validation/invalid-type', 'key', $key);
+        }
+        $key = $key === null ? null : trim($key);
+        if ($key === '') {
+            self::invalid('validation/too-small', 'key', $key);
+        }
+        $this->site($siteId);
+        $threads = array_filter($this->commentThreads, fn (array $thread) => $thread['siteId'] === $siteId
+            && ($status === null || $thread['status'] === $status) && ($key === null || $thread['key'] === $key));
+        $page = $this->page($threads, $query, "comment-threads:$siteId:" . ($status ?? '') . ':' . ($key ?? ''));
+        $page['items'] = array_map(fn (array $thread) => $this->toCommentThread($thread), $page['items']);
+        return $page;
+    }
+
+    /** GET and PATCH /comment-threads/:threadId, like the API. */
+    private function commentThreadRoute(string $method, string $threadId, array $json): array
+    {
+        if ($method === 'GET') {
+            return $this->toCommentThread($this->commentThread($threadId));
+        }
+        if ($method !== 'PATCH') {
+            throw new \LogicException("MockServerClient does not emulate $method on a comment thread; enqueue a response for it");
+        }
+        // Like the API: the strict body first, then the thread; each field given changes.
+        self::rejectUnknownKeys($json, '', ['status', 'premoderation', 'title', 'url']);
+        $changes = [];
+        if (array_key_exists('status', $json)) {
+            $changes['status'] = self::checkEnum($json['status'], 'status', ['open', 'closed']);
+        }
+        if (array_key_exists('premoderation', $json)) {
+            $changes['premoderation'] = $json['premoderation'] === null ? null
+                : self::checkEnum($json['premoderation'], 'premoderation', self::COMMENT_PREMODERATIONS);
+        }
+        if (array_key_exists('title', $json)) {
+            $changes['title'] = self::checkThreadTitle($json['title'], 'title');
+        }
+        if (array_key_exists('url', $json)) {
+            $changes['url'] = self::checkHttpUrl($json['url'], 'url');
+        }
+        $thread = $this->commentThread($threadId);
+        $thread = $this->commentThreads[$threadId] = ['revision' => $thread['revision'] + 1] + $changes + $thread;
+        return $this->toCommentThread($thread);
+    }
+
+    /** The comment as the API returns it: its author from its commenter, and its visible replies counted. */
+    private function toComment(array $comment): array
+    {
+        $commenter = $this->commenters[$comment['commenterId']] ?? null;
+        $replies = 0;
+        foreach ($this->comments as $reply) {
+            if ($reply['parentId'] === $comment['id'] && self::isVisibleStatus($reply['status'])) {
+                $replies++;
+            }
+        }
+        return ['id' => $comment['id'], 'siteId' => $comment['siteId'], 'threadId' => $comment['threadId'], 'parentId' => $comment['parentId'],
+            'depth' => $comment['depth'], 'author' => ['id' => $comment['commenterId'], 'name' => $commenter['name'] ?? '',
+                'avatarUrl' => $commenter['avatarUrl'] ?? null],
+            'body' => $comment['body'], 'status' => $comment['status'], 'removedBy' => $comment['removedBy'], 'assetId' => null,
+            'featured' => $comment['featured'], 'likes' => $comment['likes'], 'replyCount' => $replies, 'source' => $comment['source'],
+            'createdAt' => $comment['createdAt'], 'editedAt' => $comment['editedAt']];
+    }
+
+    /** `GET /sites/:siteId/comments`: newest first, in any status, by thread, commenter or status. */
+    private function listComments(string $siteId, array $query): array
+    {
+        self::checkCursorQuery($query, ['threadId', 'commenterId', 'status']);
+        $threadId = $query['threadId'] ?? null;
+        $commenterId = $query['commenterId'] ?? null;
+        $status = $query['status'] ?? null;
+        if ($threadId !== null && (!is_string($threadId) || !preg_match('/^cthr_[0-9A-Za-z]{20}$/D', $threadId))) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'threadId', $threadId);
+        }
+        if ($commenterId !== null && (!is_string($commenterId) || !preg_match('/^cmtr_[0-9A-Za-z]{20}$/D', $commenterId))) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'commenterId', $commenterId);
+        }
+        if ($status !== null) {
+            self::checkEnum($status, 'status', self::COMMENT_STATUSES);
+        }
+        $this->site($siteId);
+        $comments = array_filter($this->comments, fn (array $comment) => $comment['siteId'] === $siteId
+            && ($threadId === null || $comment['threadId'] === $threadId)
+            && ($commenterId === null || $comment['commenterId'] === $commenterId)
+            && ($status === null || $comment['status'] === $status));
+        $page = $this->page($comments, $query, "comments:$siteId:" . ($threadId ?? '') . ':' . ($commenterId ?? '') . ':' . ($status ?? ''));
+        $page['items'] = array_map(fn (array $comment) => $this->toComment($comment), $page['items']);
+        return $page;
+    }
+
+    /**
+     * GET and PATCH /comments/:commentId, like the API: `featured` features it; `removed` takes it
+     * down as a moderator, and `published` restores only a comment a moderator took down.
+     */
+    private function commentRoute(string $method, string $commentId, array $json): array
+    {
+        if ($method === 'GET') {
+            return $this->toComment($this->comment($commentId));
+        }
+        if ($method !== 'PATCH') {
+            throw new \LogicException("MockServerClient does not emulate $method on a comment; enqueue a response for it");
+        }
+        self::rejectUnknownKeys($json, '', ['featured', 'status']);
+        if (array_key_exists('featured', $json) && !is_bool($json['featured'])) {
+            self::invalid('validation/invalid-type', 'featured', $json['featured']);
+        }
+        $status = array_key_exists('status', $json) ? self::checkEnum($json['status'], 'status', ['removed', 'published']) : null;
+        $comment = $this->comment($commentId);
+        if (array_key_exists('featured', $json)) {
+            $comment['featured'] = $json['featured'];
+        }
+        if ($status === 'removed' && $comment['status'] !== 'deleted') {
+            $comment = ['status' => 'removed', 'removedBy' => 'moderator'] + $comment;
+        } elseif ($status === 'published' && $comment['removedBy'] === 'moderator') {
+            $comment = ['status' => 'published', 'removedBy' => null] + $comment;
+        }
+        $comment['updatedAt'] = ($this->now)();
+        return $this->toComment($this->comments[$commentId] = $comment);
+    }
+
+    /** The commenter as the API returns it, with their visible comments counted. */
+    private function toCommenter(array $commenter): array
+    {
+        $published = 0;
+        foreach ($this->comments as $comment) {
+            if ($comment['commenterId'] === $commenter['id'] && self::isVisibleStatus($comment['status'])) {
+                $published++;
+            }
+        }
+        return ['id' => $commenter['id'], 'siteId' => $commenter['siteId'],
+            'externalId' => str_starts_with($commenter['subject'], 'sso:') ? substr($commenter['subject'], 4) : null,
+            'name' => $commenter['name'], 'avatarUrl' => $commenter['avatarUrl'], 'email' => $commenter['email'],
+            'replyEmails' => $commenter['replyEmails'], 'publishedComments' => $published, 'createdAt' => $commenter['createdAt'],
+            'lastSeenAt' => $commenter['lastSeenAt']];
+    }
+
+    /**
+     * GET and DELETE /commenters/:commenterId and its export (without deleted comments), like the API. Deleting a commenter
+     * deletes their author record, and their comments become deleted placeholders with no text.
+     */
+    private function commenterRoute(string $method, string $commenterId, string $suffix): ?array
+    {
+        switch ($method . ' ' . $suffix) {
+            case 'GET ':
+                return $this->toCommenter($this->commenter($commenterId));
+            case 'GET export':
+                $commenter = $this->commenter($commenterId);
+                $comments = array_values(array_filter($this->comments, fn (array $comment) => $comment['commenterId'] === $commenterId
+                    && $comment['status'] !== 'deleted'));
+                usort($comments, fn (array $a, array $b) => [$a['createdAt'], $a['id']] <=> [$b['createdAt'], $b['id']]);
+                return ['commenter' => $this->toCommenter($commenter), 'comments' => array_map(fn (array $comment) => [
+                    'id' => $comment['id'], 'threadKey' => $this->commentThreads[$comment['threadId']]['key'] ?? '',
+                    'threadUrl' => $this->commentThreads[$comment['threadId']]['url'] ?? null, 'parentId' => $comment['parentId'],
+                    'body' => $comment['body'], 'status' => $comment['status'], 'createdAt' => $comment['createdAt'],
+                    'editedAt' => $comment['editedAt']], $comments), 'likes' => []];
+            case 'DELETE ':
+                $this->commenter($commenterId);
+                unset($this->commenters[$commenterId], $this->authors[$commenterId]);
+                $now = ($this->now)();
+                foreach ($this->comments as $id => $comment) {
+                    if ($comment['commenterId'] === $commenterId && $comment['status'] !== 'deleted') {
+                        $this->comments[$id] = ['status' => 'deleted', 'body' => '', 'removedBy' => null, 'updatedAt' => $now] + $comment;
+                    }
+                }
+                return null;
+        }
+        throw new \LogicException("MockServerClient does not emulate $method $suffix for a commenter; enqueue a response for it");
     }
 
     /** GET, PATCH and DELETE /hash-lists/:id and its entries, like the API. Deleting a list deletes its entries. */

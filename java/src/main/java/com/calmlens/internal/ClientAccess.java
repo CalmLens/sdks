@@ -51,6 +51,16 @@ public interface ClientAccess {
   SignedUploadToken signUploadToken(String apiKey, UploadTokenSignParams params, long now, String nonce);
 
   /**
+   * Signs a commenter token as {@code commenterTokens().sign} does, at {@code now}.
+   *
+   * @param apiKey the API key
+   * @param params the token's params
+   * @param now epoch milliseconds
+   * @return the token
+   */
+  com.calmlens.models.SignedCommenterToken signCommenterToken(String apiKey, com.calmlens.params.CommenterTokenSignParams params, long now);
+
+  /**
    * @param client a client
    * @return the API key it sends and signs with
    */

@@ -918,6 +918,18 @@ pub fn sign_upload_token(
     crate::client::sign_upload_token(api_key, options, now, nonce)
 }
 
+/// Signs a commenter token exactly as
+/// [`CommenterTokensClient::sign`](crate::CommenterTokensClient::sign) does, with the same
+/// validation, but at `now` (milliseconds since the Unix epoch), so a test can compare the whole
+/// token.
+pub fn sign_commenter_token(
+    api_key: &str,
+    options: crate::models::SignCommenterToken,
+    now: u64,
+) -> Result<crate::models::SignedCommenterToken> {
+    crate::client::sign_commenter_token(api_key, options, now)
+}
+
 /// Signs an asset URL exactly as [`CdnClient::sign_asset_url`](crate::CdnClient::sign_asset_url)
 /// does, with the same validation, for a client of `client_project_id` whose CDN is
 /// `cdn_base_url`, but at `now` (milliseconds since the Unix epoch), so a test can compare the

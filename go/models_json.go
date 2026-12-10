@@ -177,6 +177,81 @@ func (m *ClassificationProgress) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *Comment) UnmarshalJSON(data []byte) error {
+	type plain Comment
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommentAuthor) UnmarshalJSON(data []byte) error {
+	type plain CommentAuthor
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommentImportFailure) UnmarshalJSON(data []byte) error {
+	type plain CommentImportFailure
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommentImportResult) UnmarshalJSON(data []byte) error {
+	type plain CommentImportResult
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommentPage) UnmarshalJSON(data []byte) error {
+	type plain CommentPage
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommentSettings) UnmarshalJSON(data []byte) error {
+	type plain CommentSettings
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommentSignIn) UnmarshalJSON(data []byte) error {
+	type plain CommentSignIn
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommentTheme) UnmarshalJSON(data []byte) error {
+	type plain CommentTheme
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommentThread) UnmarshalJSON(data []byte) error {
+	type plain CommentThread
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommentThreadPage) UnmarshalJSON(data []byte) error {
+	type plain CommentThreadPage
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *Commenter) UnmarshalJSON(data []byte) error {
+	type plain Commenter
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommenterExport) UnmarshalJSON(data []byte) error {
+	type plain CommenterExport
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommenterExportComment) UnmarshalJSON(data []byte) error {
+	type plain CommenterExportComment
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommenterExportLike) UnmarshalJSON(data []byte) error {
+	type plain CommenterExportLike
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *CommenterPage) UnmarshalJSON(data []byte) error {
+	type plain CommenterPage
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *DecisionPolicy) UnmarshalJSON(data []byte) error {
 	type plain DecisionPolicy
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -447,6 +522,16 @@ func (m *SafetyHold) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *Site) UnmarshalJSON(data []byte) error {
+	type plain Site
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *SitePage) UnmarshalJSON(data []byte) error {
+	type plain SitePage
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *StreamingFeatureOptions) UnmarshalJSON(data []byte) error {
 	type plain StreamingFeatureOptions
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -543,6 +628,36 @@ func (m CategoryResult) String() string { return showModel(m) }
 func (m Checksums) String() string { return showModel(m) }
 
 func (m ClassificationProgress) String() string { return showModel(m) }
+
+func (m Comment) String() string { return showModel(m) }
+
+func (m CommentAuthor) String() string { return showModel(m) }
+
+func (m CommentImportFailure) String() string { return showModel(m) }
+
+func (m CommentImportResult) String() string { return showModel(m) }
+
+func (m CommentPage) String() string { return showModel(m) }
+
+func (m CommentSettings) String() string { return showModel(m) }
+
+func (m CommentSignIn) String() string { return showModel(m) }
+
+func (m CommentTheme) String() string { return showModel(m) }
+
+func (m CommentThread) String() string { return showModel(m) }
+
+func (m CommentThreadPage) String() string { return showModel(m) }
+
+func (m Commenter) String() string { return showModel(m) }
+
+func (m CommenterExport) String() string { return showModel(m) }
+
+func (m CommenterExportComment) String() string { return showModel(m) }
+
+func (m CommenterExportLike) String() string { return showModel(m) }
+
+func (m CommenterPage) String() string { return showModel(m) }
 
 func (m DecisionPolicy) String() string { return showModel(m) }
 
@@ -651,6 +766,10 @@ func (m RegionalDecision) String() string { return showModel(m) }
 func (m RemoteURLRule) String() string { return showModel(m) }
 
 func (m SafetyHold) String() string { return showModel(m) }
+
+func (m Site) String() string { return showModel(m) }
+
+func (m SitePage) String() string { return showModel(m) }
 
 func (m StreamingFeatureOptions) String() string { return showModel(m) }
 

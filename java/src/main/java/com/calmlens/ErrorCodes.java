@@ -170,6 +170,44 @@ public final class ErrorCodes {
   public static final String AUTHOR_CHANGED = "author/changed";
   /** {@code author/status-until-invalid} (HTTP 422). */
   public static final String AUTHOR_STATUS_UNTIL_INVALID = "author/status-until-invalid";
+  /** {@code site/not-found} (HTTP 404). */
+  public static final String SITE_NOT_FOUND = "site/not-found";
+  /** {@code site/changed} (HTTP 409). */
+  public static final String SITE_CHANGED = "site/changed";
+  /** {@code site/limit-reached} (HTTP 409). */
+  public static final String SITE_LIMIT_REACHED = "site/limit-reached";
+  /** {@code site/origin-not-allowed} (HTTP 403). */
+  public static final String SITE_ORIGIN_NOT_ALLOWED = "site/origin-not-allowed";
+  /** {@code comments/disabled} (HTTP 403). */
+  public static final String COMMENTS_DISABLED = "comments/disabled";
+  /** {@code comment-thread/not-found} (HTTP 404). */
+  public static final String COMMENT_THREAD_NOT_FOUND = "comment-thread/not-found";
+  /** {@code comment-thread/closed} (HTTP 409). */
+  public static final String COMMENT_THREAD_CLOSED = "comment-thread/closed";
+  /** {@code comment/not-found} (HTTP 404). */
+  public static final String COMMENT_NOT_FOUND = "comment/not-found";
+  /** {@code comment/not-own} (HTTP 403). */
+  public static final String COMMENT_NOT_OWN = "comment/not-own";
+  /** {@code comment/parent-not-found} (HTTP 422). */
+  public static final String COMMENT_PARENT_NOT_FOUND = "comment/parent-not-found";
+  /** {@code comment/rate-limited} (HTTP 429). */
+  public static final String COMMENT_RATE_LIMITED = "comment/rate-limited";
+  /** {@code commenter/session-required} (HTTP 401). */
+  public static final String COMMENTER_SESSION_REQUIRED = "commenter/session-required";
+  /** {@code commenter/session-invalid} (HTTP 401). */
+  public static final String COMMENTER_SESSION_INVALID = "commenter/session-invalid";
+  /** {@code commenter/token-invalid} (HTTP 401). */
+  public static final String COMMENTER_TOKEN_INVALID = "commenter/token-invalid";
+  /** {@code commenter/token-expired} (HTTP 401). */
+  public static final String COMMENTER_TOKEN_EXPIRED = "commenter/token-expired";
+  /** {@code commenter/sign-in-disabled} (HTTP 403). */
+  public static final String COMMENTER_SIGN_IN_DISABLED = "commenter/sign-in-disabled";
+  /** {@code commenter/email-code-invalid} (HTTP 400). */
+  public static final String COMMENTER_EMAIL_CODE_INVALID = "commenter/email-code-invalid";
+  /** {@code commenter/restricted} (HTTP 403). */
+  public static final String COMMENTER_RESTRICTED = "commenter/restricted";
+  /** {@code commenter/not-found} (HTTP 404). */
+  public static final String COMMENTER_NOT_FOUND = "commenter/not-found";
   /** {@code hash-list/not-found} (HTTP 404). */
   public static final String HASH_LIST_NOT_FOUND = "hash-list/not-found";
   /** {@code hash-list-entry/not-found} (HTTP 404). */
@@ -365,6 +403,25 @@ public final class ErrorCodes {
       Map.entry(AUTHOR_NOT_FOUND, 404),
       Map.entry(AUTHOR_CHANGED, 409),
       Map.entry(AUTHOR_STATUS_UNTIL_INVALID, 422),
+      Map.entry(SITE_NOT_FOUND, 404),
+      Map.entry(SITE_CHANGED, 409),
+      Map.entry(SITE_LIMIT_REACHED, 409),
+      Map.entry(SITE_ORIGIN_NOT_ALLOWED, 403),
+      Map.entry(COMMENTS_DISABLED, 403),
+      Map.entry(COMMENT_THREAD_NOT_FOUND, 404),
+      Map.entry(COMMENT_THREAD_CLOSED, 409),
+      Map.entry(COMMENT_NOT_FOUND, 404),
+      Map.entry(COMMENT_NOT_OWN, 403),
+      Map.entry(COMMENT_PARENT_NOT_FOUND, 422),
+      Map.entry(COMMENT_RATE_LIMITED, 429),
+      Map.entry(COMMENTER_SESSION_REQUIRED, 401),
+      Map.entry(COMMENTER_SESSION_INVALID, 401),
+      Map.entry(COMMENTER_TOKEN_INVALID, 401),
+      Map.entry(COMMENTER_TOKEN_EXPIRED, 401),
+      Map.entry(COMMENTER_SIGN_IN_DISABLED, 403),
+      Map.entry(COMMENTER_EMAIL_CODE_INVALID, 400),
+      Map.entry(COMMENTER_RESTRICTED, 403),
+      Map.entry(COMMENTER_NOT_FOUND, 404),
       Map.entry(HASH_LIST_NOT_FOUND, 404),
       Map.entry(HASH_LIST_ENTRY_NOT_FOUND, 404),
       Map.entry(HASH_LIST_LIMIT_REACHED, 409),

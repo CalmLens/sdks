@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CalmLens\Model;
+
+use CalmLens\CalmLensObject;
+
+/**
+ * A site's CalmLens Comments settings: whether comments are on, how commenters sign in, which
+ * comments wait for a moderator, their order and how the widget looks.
+ *
+ * @property-read bool $enabled
+ * @property-read CommentSignIn $signIn
+ * @property-read self::PREMODERATION_* $premoderation
+ * @property-read int $newCommenterComments
+ * @property-read self::SORT_* $sort
+ * @property-read bool $reactions
+ * @property-read bool $replyEmails
+ * @property-read null|int $closeAfterDays
+ * @property-read CommentTheme $theme
+ */
+final class CommentSettings extends CalmLensObject
+{
+    public const PREMODERATION_OFF = 'off';
+    public const PREMODERATION_NEW_COMMENTERS = 'new-commenters';
+    public const PREMODERATION_ALL = 'all';
+    public const SORT_NEWEST = 'newest';
+    public const SORT_OLDEST = 'oldest';
+    public const SORT_TOP = 'top';
+
+    protected const FIELDS = [
+        'signIn' => CommentSignIn::class,
+        'theme' => CommentTheme::class,
+    ];
+}

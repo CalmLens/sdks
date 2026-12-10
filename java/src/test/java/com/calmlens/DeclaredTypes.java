@@ -123,7 +123,8 @@ final class DeclaredTypes {
       else if (parameter.getType() != com.calmlens.RequestOptions.class) positional.put(parameter.getName(), parameter);
     }
     Map<String, Field> fields = params == null ? new LinkedHashMap<>() : wireFields(params);
-    for (String name : NOT_OPTIONS) fields.remove(name);
+    // A native input's field is left out, unless the operation lists an option of that name (a thread's url).
+    for (String name : NOT_OPTIONS) if (!properties.has(name)) fields.remove(name);
     for (String name : clientOptions) fields.remove(name);
     for (var entry : properties.entrySet()) {
       String name = entry.getKey();

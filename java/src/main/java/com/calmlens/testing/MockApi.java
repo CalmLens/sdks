@@ -302,6 +302,10 @@ final class MockApi {
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages", "events.retrieveAsset",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "authors.list", "authors.retrieve", "authors.update", "authors.delete",
+      "sites.list", "sites.iterate", "sites.retrieve", "sites.create", "sites.update", "sites.delete", "sites.importComments",
+      "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
+      "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
+      "commenters.list", "commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete",
       "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update", "hashLists.delete",
       "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry", "hashLists.removeEntry",
       "policies.list", "policies.iterate", "policies.retrieve", "policies.create", "policies.update", "policies.reset",
@@ -379,6 +383,8 @@ final class MockApi {
         case "GET folders" -> Set.of("folders.list", "folders.iterate");
         case "POST folders" -> Set.of("folders.create");
         case "GET authors" -> Set.of("authors.list");
+        case "GET sites" -> Set.of("sites.list", "sites.iterate");
+        case "POST sites" -> Set.of("sites.create");
         case "GET hash-lists" -> Set.of("hashLists.list", "hashLists.iterate");
         case "POST hash-lists" -> Set.of("hashLists.create");
         case "GET policy" -> Set.of("policies.retrieveAssigned");
@@ -430,6 +436,20 @@ final class MockApi {
       case "upload-presets DELETE " -> Set.of("uploadPresets.delete");
       case "hash-lists POST entries" -> Set.of("hashLists.addEntry");
       case "hash-list-entries DELETE " -> Set.of("hashLists.removeEntry");
+      case "sites GET " -> Set.of("sites.retrieve");
+      case "sites PATCH " -> Set.of("sites.update");
+      case "sites DELETE " -> Set.of("sites.delete");
+      case "sites POST comment-imports" -> Set.of("sites.importComments");
+      case "sites GET comment-threads" -> Set.of("commentThreads.list", "commentThreads.iterate");
+      case "sites GET comments" -> Set.of("comments.list", "comments.iterate");
+      case "sites GET commenters" -> Set.of("commenters.list", "commenters.iterate");
+      case "comment-threads GET " -> Set.of("commentThreads.retrieve");
+      case "comment-threads PATCH " -> Set.of("commentThreads.update");
+      case "comments GET " -> Set.of("comments.retrieve");
+      case "comments PATCH " -> Set.of("comments.update");
+      case "commenters GET " -> Set.of("commenters.retrieve");
+      case "commenters GET export" -> Set.of("commenters.export");
+      case "commenters DELETE " -> Set.of("commenters.delete");
       default -> Set.of();
     };
   }
@@ -514,7 +534,7 @@ final class MockApi {
       // A failed request frees its key, as the API does.
       return error(failure.forOperation(operations));
     }
-    // Like the API: deletes answer 200 with an empty object, a new folder, hash list, hash list
+    // Like the API: deletes answer 200 with an empty object, a new folder, site, hash list, hash list
     // entry or policy is 201 Created and a queued batch 202 Accepted.
     byte[] bytes = Json.write(result == null ? new JsonObject() : publish(result)).getBytes(StandardCharsets.UTF_8);
     int status = operations.contains("folders.create") || created ? 201 : operations.contains("assets.batch") ? 202 : 200;
@@ -708,6 +728,8 @@ final class MockApi {
         case "GET folders": return listFolders(q);
         case "POST folders": return createFolder(body, now);
         case "GET authors": return listAuthors(q);
+        case "GET sites": return listSites(q);
+        case "POST sites": return createSite(body, now);
         case "GET hash-lists": return page(projectHashLists(), q, Json.write(new JsonPrimitive(projectId + "/hash-lists")), null);
         case "POST hash-lists": return createHashList(body, now);
         case "GET policy": return toPolicy(policy(ensurePolicies()));
@@ -758,6 +780,8 @@ final class MockApi {
       if (parts.get(0).equals("assets")) return assetRoute(method, parts.get(1), suffix, q, body, raw, now);
       if (parts.get(0).equals("folders")) return folderRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("hash-lists")) return hashListRoute(method, parts.get(1), suffix, q, body, now);
+      if (parts.get(0).equals("sites")) return siteRoute(method, parts.get(1), suffix, q, body, now);
+      if (List.of("comment-threads", "comments", "commenters").contains(parts.get(0))) return commentRoute(parts.get(0), method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("policies")) return policyRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("lenses") && parts.size() == 2) return lensRoute(method, parts.get(1), body);
       if (parts.get(0).equals("upload-presets") && parts.size() == 2 && method.equals("DELETE")) return deleteUploadPreset(parts.get(1));
@@ -3135,6 +3159,674 @@ final class MockApi {
           EventFact.of("reason", str(author, "statusReason"), null), EventFact.of("strikes", author.get("strikes").getAsInt(), null)));
     }
     return toAuthor(author, false);
+  }
+
+  // ------------------------------------------------------------------ Sites and comments
+  // Sites, threads, comments and commenters live in memory, as the API keeps them in
+  // CommentModel.ts. Comments come only from imports: the mock has no comments widget. Counts
+  // (commentCount, replyCount, publishedComments) are counted when read; a comment counts when
+  // readers can see it (published or limited). Imports ignore classify, keep each line's status
+  // and record no likes.
+
+  /** The most sites a project has (SITES_MAX_PER_PROJECT) and origins a site has (SITE_ORIGINS_MAX). */
+  private static final int SITES_MAX_PER_PROJECT = 50, SITE_ORIGINS_MAX = 20;
+  /** The most lines an import takes (COMMENT_IMPORT_MAX_LINES). */
+  private static final int COMMENT_IMPORT_MAX_LINES = 1_000;
+  /** The longest site origin, page URL, thread title, thread key, source ID, commenter name and comment body the API takes (Site.ts, Comments.ts). */
+  private static final int SITE_ORIGIN_MAX_LENGTH = 253, HTTP_URL_MAX_LENGTH = 2048, THREAD_TITLE_MAX_LENGTH = 300,
+      THREAD_KEY_MAX_LENGTH = 256, IMPORT_ID_MAX_LENGTH = 256, COMMENTER_NAME_MAX_LENGTH = 64, COMMENT_BODY_MAX_LENGTH = 5_000;
+  private static final Pattern SITE_ORIGIN = Pattern.compile("https?://[a-z0-9.-]+(:\\d{1,5})?");
+  private static final Pattern HTTP_URL = Pattern.compile("^https?://.*", Pattern.DOTALL);
+  private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
+  private static final Pattern FONT_FAMILY = Pattern.compile("[\\w\\s,\"'-]+", Pattern.UNICODE_CHARACTER_CLASS);
+  private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
+  private static final List<String> SITE_CREATE_KEYS = List.of("name", "origins", "comments");
+  private static final List<String> SITE_UPDATE_KEYS = List.of("name", "origins", "comments", "revision");
+  private static final List<String> COMMENT_PREMODERATIONS = List.of("off", "new-commenters", "all");
+  private static final List<String> COMMENT_SORTS = List.of("newest", "oldest", "top");
+  private static final List<String> COMMENT_STATUSES = List.of("published", "limited", "pending", "removed", "deleted");
+  private static final List<String> COMMENT_SETTING_BOOLEANS = List.of("enabled", "reactions", "replyEmails");
+  private static final List<String> COMMENT_THEME_COLORS = List.of("primary", "background", "surface", "text", "border");
+  private static final List<String> COMMENT_SETTINGS_KEYS = List.of("enabled", "signIn", "premoderation", "newCommenterComments",
+      "sort", "reactions", "replyEmails", "closeAfterDays", "theme");
+  private static final List<String> COMMENT_THEME_KEYS = List.of("colorScheme", "primary", "background", "surface", "text", "border",
+      "radius", "fontFamily");
+
+  /** DEFAULT_COMMENT_SETTINGS (Comments.ts). */
+  private static JsonObject defaultCommentSettings() {
+    JsonObject settings = new JsonObject();
+    settings.addProperty("enabled", true);
+    JsonObject signIn = new JsonObject();
+    signIn.addProperty("sso", true);
+    signIn.addProperty("email", true);
+    settings.add("signIn", signIn);
+    settings.addProperty("premoderation", "off");
+    settings.addProperty("newCommenterComments", 3);
+    settings.addProperty("sort", "newest");
+    settings.addProperty("reactions", true);
+    settings.addProperty("replyEmails", true);
+    settings.add("closeAfterDays", JsonNull.INSTANCE);
+    JsonObject theme = new JsonObject();
+    theme.addProperty("colorScheme", "auto");
+    for (String key : List.of("primary", "background", "surface", "text", "border", "radius", "fontFamily")) theme.add(key, JsonNull.INSTANCE);
+    settings.add("theme", theme);
+    return settings;
+  }
+
+  /** Whether readers can see a comment with this status, so it counts. */
+  private static boolean isVisibleStatus(String status) { return "published".equals(status) || "limited".equals(status); }
+
+  /** A strict schema's check: the first key it doesn't take is {@code validation/unknown-field}. */
+  private static void rejectUnknownKeys(JsonObject body, String path, List<String> keys) throws Failure {
+    for (String key : body.keySet()) if (!keys.contains(key)) throw Failure.unknownField(path, key);
+  }
+
+  private static JsonObject checkObject(JsonElement value, String path) throws Failure {
+    if (value == null || !value.isJsonObject()) throw Failure.validation("validation/invalid-type", path, value);
+    return value.getAsJsonObject();
+  }
+
+  private static void checkEnum(JsonElement value, String path, List<String> values) throws Failure {
+    if (!isString(value) || !values.contains(value.getAsString())) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, path, value);
+  }
+
+  /** A string the schema trims, of {@code min} to {@code max} characters. */
+  private static String checkString(JsonElement value, String path, int min, int max) throws Failure {
+    if (!isString(value)) throw Failure.validation("validation/invalid-type", path, value);
+    String trimmed = value.getAsString().strip();
+    if (trimmed.length() < min) throw Failure.validation("validation/too-small", path, new JsonPrimitive(trimmed));
+    if (trimmed.length() > max) throw Failure.validation("validation/too-big", path, new JsonPrimitive(trimmed));
+    return trimmed;
+  }
+
+  /** An integer field of {@code min} to {@code max}. */
+  private static long checkInteger(JsonElement value, String path, long min, long max) throws Failure {
+    if (!(value instanceof JsonPrimitive number && isWhole(number))) throw Failure.validation("validation/invalid-type", path, value);
+    long result = value.getAsLong();
+    if (result < min) throw Failure.validation("validation/too-small", path, value);
+    if (result > max) throw Failure.validation("validation/too-big", path, value);
+    return result;
+  }
+
+  /** A site's name: a medium {@code saneStringField} with text other than whitespace. */
+  private static String checkSiteName(JsonElement name) throws Failure {
+    if (!isString(name)) throw Failure.validation("validation/invalid-type", "name", name);
+    checkSaneName(name, "name");
+    return name.getAsString().strip();
+  }
+
+  /** A site's origins: up to 20, each trimmed and lowercased, a scheme and host with no path. */
+  private static JsonArray checkSiteOrigins(JsonElement origins) throws Failure {
+    if (origins == null || !origins.isJsonArray()) throw Failure.validation("validation/invalid-type", "origins", origins);
+    JsonArray checked = new JsonArray();
+    JsonArray items = origins.getAsJsonArray();
+    for (int index = 0; index < items.size(); index++) {
+      String path = "origins." + index;
+      JsonElement origin = items.get(index);
+      if (!isString(origin)) throw Failure.validation("validation/invalid-type", path, origin);
+      String normalized = origin.getAsString().strip().toLowerCase(Locale.ROOT);
+      if (normalized.length() > SITE_ORIGIN_MAX_LENGTH) throw Failure.validation("validation/too-big", path, new JsonPrimitive(normalized));
+      if (!SITE_ORIGIN.matcher(normalized).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, path, new JsonPrimitive(normalized));
+      checked.add(normalized);
+    }
+    if (checked.size() > SITE_ORIGINS_MAX) throw Failure.validation("validation/too-big", "origins", origins);
+    return checked;
+  }
+
+  /** An http or https URL of up to 2,048 characters, or null. */
+  private static JsonElement checkHttpUrl(JsonElement url, String path) throws Failure {
+    if (url.isJsonNull()) return JsonNull.INSTANCE;
+    if (!isString(url)) throw Failure.validation("validation/invalid-type", path, url);
+    String trimmed = url.getAsString().strip();
+    if (trimmed.length() > HTTP_URL_MAX_LENGTH) throw Failure.validation("validation/too-big", path, new JsonPrimitive(trimmed));
+    if (!HTTP_URL.matcher(trimmed).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, path, new JsonPrimitive(trimmed));
+    return new JsonPrimitive(trimmed);
+  }
+
+  /** A thread title of up to 300 characters, or null. */
+  private static JsonElement checkThreadTitle(JsonElement title, String path) throws Failure {
+    return title.isJsonNull() ? JsonNull.INSTANCE : new JsonPrimitive(checkString(title, path, 0, THREAD_TITLE_MAX_LENGTH));
+  }
+
+  /**
+   * Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
+   * {@code signIn} and {@code theme} whole objects of their own. Null when left out; a theme's
+   * colours and font come back trimmed.
+   */
+  private static JsonObject checkCommentSettings(JsonElement value, String path) throws Failure {
+    if (value == null) return null;
+    JsonObject settings = checkObject(value, path).deepCopy();
+    rejectUnknownKeys(settings, path, COMMENT_SETTINGS_KEYS);
+    for (String key : COMMENT_SETTING_BOOLEANS) {
+      JsonElement flag = settings.get(key);
+      if (flag != null && !(flag.isJsonPrimitive() && flag.getAsJsonPrimitive().isBoolean()))
+        throw Failure.validation("validation/invalid-type", path + "." + key, flag);
+    }
+    if (settings.has("signIn")) {
+      JsonObject signIn = checkObject(settings.get("signIn"), path + ".signIn");
+      rejectUnknownKeys(signIn, path + ".signIn", List.of("sso", "email"));
+      for (String key : List.of("sso", "email")) {
+        JsonElement flag = signIn.get(key);
+        if (flag == null || !(flag.isJsonPrimitive() && flag.getAsJsonPrimitive().isBoolean()))
+          throw Failure.validation("validation/invalid-type", path + ".signIn." + key, flag);
+      }
+    }
+    if (settings.has("premoderation")) checkEnum(settings.get("premoderation"), path + ".premoderation", COMMENT_PREMODERATIONS);
+    if (settings.has("newCommenterComments")) checkInteger(settings.get("newCommenterComments"), path + ".newCommenterComments", 1, 50);
+    if (settings.has("sort")) checkEnum(settings.get("sort"), path + ".sort", COMMENT_SORTS);
+    if (settings.has("closeAfterDays") && !settings.get("closeAfterDays").isJsonNull())
+      checkInteger(settings.get("closeAfterDays"), path + ".closeAfterDays", 1, 3650);
+    if (settings.has("theme")) {
+      String themePath = path + ".theme";
+      JsonObject theme = checkObject(settings.get("theme"), themePath);
+      rejectUnknownKeys(theme, themePath, COMMENT_THEME_KEYS);
+      checkEnum(theme.get("colorScheme"), themePath + ".colorScheme", List.of("auto", "light", "dark"));
+      for (String key : COMMENT_THEME_COLORS) {
+        JsonElement color = theme.get(key);
+        if (color != null && color.isJsonNull()) continue;
+        if (!isString(color)) throw Failure.validation("validation/invalid-type", themePath + "." + key, color);
+        String trimmed = color.getAsString().strip();
+        if (!HEX_COLOR.matcher(trimmed).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, themePath + "." + key, new JsonPrimitive(trimmed));
+        theme.addProperty(key, trimmed);
+      }
+      JsonElement radius = theme.get("radius");
+      if (radius == null || !radius.isJsonNull()) checkInteger(radius, themePath + ".radius", 0, 24);
+      JsonElement font = theme.get("fontFamily");
+      if (font == null || !font.isJsonNull()) {
+        String trimmed = checkString(font, themePath + ".fontFamily", 0, 200);
+        if (!FONT_FAMILY.matcher(trimmed).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, themePath + ".fontFamily", new JsonPrimitive(trimmed));
+        theme.addProperty("fontFamily", trimmed);
+      }
+    }
+    return settings;
+  }
+
+  /** resolveCommentSettings (Site.ts): {@code settings} over {@code base}, {@code signIn} and {@code theme} merged a level down. */
+  private static JsonObject resolveCommentSettings(JsonObject settings, JsonObject base) {
+    JsonObject resolved = base.deepCopy();
+    if (settings == null) return resolved;
+    for (var entry : settings.entrySet()) {
+      if ((entry.getKey().equals("signIn") || entry.getKey().equals("theme")) && entry.getValue().isJsonObject()) {
+        JsonObject merged = resolved.getAsJsonObject(entry.getKey());
+        entry.getValue().getAsJsonObject().entrySet().forEach(inner -> merged.add(inner.getKey(), inner.getValue().deepCopy()));
+      } else {
+        resolved.add(entry.getKey(), entry.getValue().deepCopy());
+      }
+    }
+    return resolved;
+  }
+
+  /** An import line as COMMENT_IMPORT_LINE_SCHEMA reads it. */
+  private record ImportLine(String id, String parentId, String threadKey, JsonElement threadUrl, JsonElement threadTitle,
+      String authorId, String authorName, JsonElement authorEmail, JsonElement authorAvatarUrl, String body, long createdAt, String status) {}
+
+  private static String checkSourceId(JsonElement value, String path) throws Failure {
+    if (!isString(value)) throw Failure.validation("validation/invalid-type", path, value);
+    String text = value.getAsString();
+    if (text.isEmpty()) throw Failure.validation("validation/too-small", path, value);
+    if (text.length() > IMPORT_ID_MAX_LENGTH) throw Failure.validation("validation/too-big", path, value);
+    return text;
+  }
+
+  /** An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to 1,000. */
+  private static List<ImportLine> checkImportLines(JsonElement lines) throws Failure {
+    if (lines == null || !lines.isJsonArray()) throw Failure.validation("validation/invalid-type", "comments", lines);
+    JsonArray items = lines.getAsJsonArray();
+    if (items.isEmpty()) throw Failure.validation("validation/too-small", "comments", lines);
+    if (items.size() > COMMENT_IMPORT_MAX_LINES) throw Failure.validation("validation/too-big", "comments", lines);
+    List<ImportLine> checked = new ArrayList<>();
+    for (int index = 0; index < items.size(); index++) {
+      String path = "comments." + index;
+      JsonObject line = checkObject(items.get(index), path);
+      rejectUnknownKeys(line, path, List.of("id", "parentId", "thread", "author", "body", "createdAt", "status"));
+      String id = checkSourceId(line.get("id"), path + ".id");
+      JsonElement parent = line.get("parentId");
+      String parentId = parent == null || parent.isJsonNull() ? null : checkSourceId(parent, path + ".parentId");
+      JsonObject thread = checkObject(line.get("thread"), path + ".thread");
+      rejectUnknownKeys(thread, path + ".thread", List.of("key", "url", "title"));
+      String key = checkString(thread.get("key"), path + ".thread.key", 1, THREAD_KEY_MAX_LENGTH);
+      JsonElement url = thread.has("url") ? checkHttpUrl(thread.get("url"), path + ".thread.url") : JsonNull.INSTANCE;
+      JsonElement title = thread.has("title") ? checkThreadTitle(thread.get("title"), path + ".thread.title") : JsonNull.INSTANCE;
+      JsonObject author = checkObject(line.get("author"), path + ".author");
+      rejectUnknownKeys(author, path + ".author", List.of("id", "name", "email", "avatarUrl"));
+      String authorId = checkSourceId(author.get("id"), path + ".author.id");
+      String name = checkString(author.get("name"), path + ".author.name", 0, COMMENTER_NAME_MAX_LENGTH);
+      JsonElement email = JsonNull.INSTANCE;
+      if (author.has("email") && !author.get("email").isJsonNull()) {
+        String address = checkString(author.get("email"), path + ".author.email", 0, 320).toLowerCase(Locale.ROOT);
+        if (!EMAIL.matcher(address).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, path + ".author.email", new JsonPrimitive(address));
+        email = new JsonPrimitive(address);
+      }
+      JsonElement avatarUrl = author.has("avatarUrl") ? checkHttpUrl(author.get("avatarUrl"), path + ".author.avatarUrl") : JsonNull.INSTANCE;
+      JsonElement body = line.get("body");
+      if (!isString(body)) throw Failure.validation("validation/invalid-type", path + ".body", body);
+      if (body.getAsString().length() > COMMENT_BODY_MAX_LENGTH) throw Failure.validation("validation/too-big", path + ".body", body);
+      JsonElement createdAt = line.get("createdAt");
+      if (!(createdAt instanceof JsonPrimitive number && isWhole(number))) throw Failure.validation("validation/invalid-type", path + ".createdAt", createdAt);
+      JsonElement status = line.has("status") ? line.get("status") : new JsonPrimitive("published");
+      checkEnum(status, path + ".status", List.of("published", "removed", "deleted"));
+      checked.add(new ImportLine(id, parentId, key, url, title, authorId, name, email, avatarUrl, body.getAsString(),
+          createdAt.getAsLong(), status.getAsString()));
+    }
+    return checked;
+  }
+
+  private JsonObject site(String siteId) throws Failure {
+    JsonObject site = storage.sites.get(siteId);
+    if (site == null || !projectId.equals(str(site, "projectId"))) throw new Failure(ErrorCodes.SITE_NOT_FOUND, "Site not found");
+    return site;
+  }
+
+  private JsonObject commentThread(String threadId) throws Failure {
+    JsonObject thread = storage.commentThreads.get(threadId);
+    if (thread == null || !projectId.equals(str(thread, "projectId"))) throw new Failure(ErrorCodes.COMMENT_THREAD_NOT_FOUND, "Comment thread not found");
+    return thread;
+  }
+
+  private JsonObject comment(String commentId) throws Failure {
+    JsonObject comment = storage.comments.get(commentId);
+    if (comment == null || !storage.sites.containsKey(str(comment, "siteId")) || !projectId.equals(str(storage.sites.get(str(comment, "siteId")), "projectId")))
+      throw new Failure(ErrorCodes.COMMENT_NOT_FOUND, "Comment not found");
+    return comment;
+  }
+
+  private JsonObject commenter(String commenterId) throws Failure {
+    JsonObject commenter = storage.commenters.get(commenterId);
+    if (commenter == null || !storage.sites.containsKey(str(commenter, "siteId")) || !projectId.equals(str(storage.sites.get(str(commenter, "siteId")), "projectId")))
+      throw new Failure(ErrorCodes.COMMENTER_NOT_FOUND, "Commenter not found");
+    return commenter;
+  }
+
+  /** Refuses a list's query keys other than {@code cursor}, {@code pageSize} and {@code filters}, and a page size out of range. */
+  private static void checkCursorQuery(JsonObject q, List<String> filters) throws Failure {
+    for (String key : q.keySet())
+      if (!key.equals("cursor") && !key.equals("pageSize") && !filters.contains(key)) throw Failure.unknownField("", key);
+    bounded(q, "pageSize", DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
+  }
+
+  /** One page of {@code items}, newest first, each shown through {@code view}. */
+  private JsonObject newestFirst(List<JsonObject> items, JsonObject q, String scope, java.util.function.UnaryOperator<JsonObject> view) throws Failure {
+    JsonObject page = page(items, q, Json.write(new JsonPrimitive(scope)), null);
+    JsonArray views = new JsonArray();
+    page.getAsJsonArray("items").forEach(item -> views.add(view.apply(item.getAsJsonObject())));
+    page.add("items", views);
+    return page;
+  }
+
+  /** GET /projects/:projectId/sites: newest first. */
+  private JsonObject listSites(JsonObject q) throws Failure {
+    checkCursorQuery(q, List.of());
+    List<JsonObject> sites = storage.sites.values().stream().filter(s -> projectId.equals(str(s, "projectId"))).collect(Collectors.toList());
+    return newestFirst(sites, q, "sites:" + projectId, JsonObject::deepCopy);
+  }
+
+  /** POST /projects/:projectId/sites: the 51st site is {@code site/limit-reached}. */
+  private JsonObject createSite(JsonObject body, long now) throws Failure {
+    rejectUnknownKeys(body, "", SITE_CREATE_KEYS);
+    String name = checkSiteName(body.get("name"));
+    JsonArray origins = checkSiteOrigins(body.get("origins"));
+    JsonObject comments = checkCommentSettings(body.get("comments"), "comments");
+    if (storage.sites.values().stream().filter(s -> projectId.equals(str(s, "projectId"))).count() >= SITES_MAX_PER_PROJECT)
+      throw new Failure(ErrorCodes.SITE_LIMIT_REACHED);
+    JsonObject site = new JsonObject();
+    site.addProperty("id", createId("site"));
+    site.addProperty("projectId", projectId);
+    site.addProperty("name", name);
+    site.add("origins", origins);
+    site.add("comments", resolveCommentSettings(comments, defaultCommentSettings()));
+    site.addProperty("createdAt", now);
+    site.addProperty("updatedAt", now);
+    site.addProperty("revision", 1);
+    storage.sites.put(str(site, "id"), site);
+    created = true;
+    return site;
+  }
+
+  /**
+   * PATCH /sites/:siteId: a {@code revision} other than the site's is {@code site/changed};
+   * {@code comments} changes only the settings it holds, {@code signIn} and {@code theme} included.
+   */
+  private JsonObject updateSite(String siteId, JsonObject body, long now) throws Failure {
+    rejectUnknownKeys(body, "", SITE_UPDATE_KEYS);
+    String name = body.has("name") ? checkSiteName(body.get("name")) : null;
+    JsonArray origins = body.has("origins") ? checkSiteOrigins(body.get("origins")) : null;
+    JsonObject comments = checkCommentSettings(body.get("comments"), "comments");
+    JsonElement revision = body.get("revision");
+    if (revision != null && !(revision instanceof JsonPrimitive number && isWhole(number)))
+      throw Failure.validation("validation/invalid-type", "revision", revision);
+    JsonObject site = site(siteId);
+    if (revision != null && revision.getAsLong() != site.get("revision").getAsLong()) throw new Failure(ErrorCodes.SITE_CHANGED);
+    if (name != null) site.addProperty("name", name);
+    if (origins != null) site.add("origins", origins);
+    site.add("comments", resolveCommentSettings(comments, site.getAsJsonObject("comments")));
+    site.addProperty("updatedAt", now);
+    site.addProperty("revision", site.get("revision").getAsLong() + 1);
+    return site;
+  }
+
+  /** DELETE /sites/:siteId: its threads, comments and commenters go with it. */
+  private void deleteSite(String siteId) throws Failure {
+    site(siteId);
+    storage.sites.remove(siteId);
+    for (Map<String, JsonObject> records : List.of(storage.commentThreads, storage.comments, storage.commenters))
+      records.values().removeIf(record -> siteId.equals(str(record, "siteId")));
+  }
+
+  /**
+   * POST /sites/:siteId/comment-imports, line by line in order, like CommentServerApi.ts: a line
+   * imported before is skipped; otherwise its thread is found by key (or created), a reply whose
+   * parent wasn't imported into that thread fails with {@code comment/parent-not-found}, and its
+   * author is found (or created) as the site's commenter {@code sso:<author ID>}.
+   */
+  private JsonObject importComments(String siteId, JsonObject body, long now) throws Failure {
+    rejectUnknownKeys(body, "", List.of("comments", "classify"));
+    List<ImportLine> lines = checkImportLines(body.get("comments"));
+    JsonElement classify = body.get("classify");
+    if (classify != null && !(classify.isJsonPrimitive() && classify.getAsJsonPrimitive().isBoolean()))
+      throw Failure.validation("validation/invalid-type", "classify", classify);
+    site(siteId);
+    int imported = 0, skipped = 0;
+    JsonArray failed = new JsonArray();
+    for (ImportLine line : lines) {
+      if (importedComment(siteId, line.id()) != null) {
+        skipped++;
+        continue;
+      }
+      JsonObject thread = importThread(siteId, line);
+      JsonObject parent = line.parentId() == null ? null : importedComment(siteId, line.parentId());
+      if (line.parentId() != null && (parent == null || !str(thread, "id").equals(str(parent, "threadId")))) {
+        JsonObject failure = new JsonObject();
+        failure.addProperty("id", line.id());
+        failure.addProperty("code", ErrorCodes.COMMENT_PARENT_NOT_FOUND);
+        failed.add(failure);
+        continue;
+      }
+      JsonObject commenter = importCommenter(siteId, line);
+      JsonObject comment = new JsonObject();
+      comment.addProperty("id", createId("cmt"));
+      comment.addProperty("siteId", siteId);
+      comment.addProperty("threadId", str(thread, "id"));
+      comment.add("parentId", parent == null ? JsonNull.INSTANCE : parent.get("id"));
+      comment.addProperty("depth", parent == null ? 0 : parent.get("depth").getAsInt() + 1);
+      comment.addProperty("commenterId", str(commenter, "id"));
+      comment.addProperty("body", line.status().equals("deleted") ? "" : line.body());
+      comment.addProperty("status", line.status());
+      comment.add("removedBy", line.status().equals("removed") ? new JsonPrimitive("moderator") : JsonNull.INSTANCE);
+      comment.addProperty("featured", false);
+      comment.addProperty("likes", 0);
+      comment.addProperty("source", "imported");
+      comment.addProperty("importId", line.id());
+      comment.addProperty("createdAt", line.createdAt());
+      comment.add("editedAt", JsonNull.INSTANCE);
+      comment.addProperty("updatedAt", now);
+      storage.comments.put(str(comment, "id"), comment);
+      if (isVisibleStatus(line.status())) {
+        JsonElement last = thread.get("lastCommentAt");
+        thread.addProperty("lastCommentAt", Math.max(last.isJsonNull() ? 0 : last.getAsLong(), line.createdAt()));
+      }
+      imported++;
+    }
+    JsonObject result = new JsonObject();
+    result.addProperty("imported", imported);
+    result.addProperty("skipped", skipped);
+    result.add("failed", failed);
+    return result;
+  }
+
+  private JsonObject importedComment(String siteId, String importId) {
+    for (JsonObject comment : storage.comments.values())
+      if (siteId.equals(str(comment, "siteId")) && importId.equals(str(comment, "importId"))) return comment;
+    return null;
+  }
+
+  /** The site's thread for the line's key, created at the line's time on first use; the line's URL and title, when it has them, replace the thread's. */
+  private JsonObject importThread(String siteId, ImportLine line) {
+    JsonObject thread = storage.commentThreads.values().stream()
+        .filter(candidate -> siteId.equals(str(candidate, "siteId")) && line.threadKey().equals(str(candidate, "key"))).findFirst().orElse(null);
+    if (thread == null) {
+      thread = new JsonObject();
+      thread.addProperty("id", createId("cthr"));
+      thread.addProperty("projectId", projectId);
+      thread.addProperty("siteId", siteId);
+      thread.addProperty("key", line.threadKey());
+      thread.add("url", JsonNull.INSTANCE);
+      thread.add("title", JsonNull.INSTANCE);
+      thread.addProperty("status", "open");
+      thread.add("premoderation", JsonNull.INSTANCE);
+      thread.addProperty("createdAt", line.createdAt());
+      thread.add("lastCommentAt", JsonNull.INSTANCE);
+      thread.addProperty("revision", 1);
+      storage.commentThreads.put(str(thread, "id"), thread);
+    }
+    if (!line.threadUrl().isJsonNull() && !line.threadUrl().getAsString().isEmpty()) thread.add("url", line.threadUrl());
+    if (!line.threadTitle().isJsonNull() && !line.threadTitle().getAsString().isEmpty()) thread.add("title", line.threadTitle());
+    return thread;
+  }
+
+  /**
+   * The site's commenter for an imported author, by {@code sso:<author ID>}: created on first use,
+   * else their name and avatar are replaced, their email when the line has one, and {@code
+   * lastSeenAt} rises.
+   */
+  private JsonObject importCommenter(String siteId, ImportLine line) {
+    String subject = "sso:" + line.authorId();
+    String name = line.authorName().isEmpty() ? "Reader" : line.authorName();
+    JsonObject existing = storage.commenters.values().stream()
+        .filter(candidate -> siteId.equals(str(candidate, "siteId")) && subject.equals(str(candidate, "subject"))).findFirst().orElse(null);
+    if (existing != null) {
+      existing.addProperty("name", name);
+      existing.add("avatarUrl", line.authorAvatarUrl());
+      if (!line.authorEmail().isJsonNull()) existing.add("email", line.authorEmail());
+      existing.addProperty("lastSeenAt", Math.max(existing.get("lastSeenAt").getAsLong(), line.createdAt()));
+      return existing;
+    }
+    JsonObject commenter = new JsonObject();
+    commenter.addProperty("id", createId("cmtr"));
+    commenter.addProperty("siteId", siteId);
+    commenter.addProperty("subject", subject);
+    commenter.addProperty("name", name);
+    commenter.add("avatarUrl", line.authorAvatarUrl());
+    commenter.add("email", line.authorEmail());
+    commenter.addProperty("replyEmails", true);
+    commenter.addProperty("createdAt", line.createdAt());
+    commenter.addProperty("lastSeenAt", line.createdAt());
+    storage.commenters.put(str(commenter, "id"), commenter);
+    return commenter;
+  }
+
+  /** A thread as the API returns it, with the comments readers can see counted. */
+  private JsonObject toCommentThread(JsonObject thread) {
+    long count = storage.comments.values().stream()
+        .filter(comment -> str(thread, "id").equals(str(comment, "threadId")) && isVisibleStatus(str(comment, "status"))).count();
+    JsonObject view = new JsonObject();
+    for (String key : List.of("id", "projectId", "siteId", "key", "url", "title", "status", "premoderation")) view.add(key, thread.get(key));
+    view.addProperty("commentCount", count);
+    view.add("createdAt", thread.get("createdAt"));
+    view.add("lastCommentAt", thread.get("lastCommentAt"));
+    view.add("revision", thread.get("revision"));
+    return view;
+  }
+
+  /** GET /sites/:siteId/comment-threads: newest first, by {@code status} and {@code key}. */
+  private JsonObject listCommentThreads(String siteId, JsonObject q) throws Failure {
+    checkCursorQuery(q, List.of("status", "key"));
+    String status = q.has("status") ? q.get("status").getAsString() : null;
+    if (status != null && !status.equals("open") && !status.equals("closed")) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "status", q.get("status"));
+    String key = q.has("key") ? q.get("key").getAsString().strip() : null;
+    if (key != null && key.isEmpty()) throw Failure.validation("validation/too-small", "key", new JsonPrimitive(key));
+    site(siteId);
+    List<JsonObject> threads = storage.commentThreads.values().stream()
+        .filter(thread -> siteId.equals(str(thread, "siteId")) && (status == null || status.equals(str(thread, "status")))
+            && (key == null || key.equals(str(thread, "key")))).collect(Collectors.toList());
+    return newestFirst(threads, q, "comment-threads:" + siteId + ":" + Objects.requireNonNullElse(status, "") + ":" + Objects.requireNonNullElse(key, ""),
+        this::toCommentThread);
+  }
+
+  /** PATCH /comment-threads/:threadId: each field given changes, and the revision moves on. */
+  private JsonObject updateCommentThread(String threadId, JsonObject body) throws Failure {
+    rejectUnknownKeys(body, "", List.of("status", "premoderation", "title", "url"));
+    JsonElement status = body.get("status");
+    if (status != null) checkEnum(status, "status", List.of("open", "closed"));
+    JsonElement premoderation = body.get("premoderation");
+    if (premoderation != null && !premoderation.isJsonNull()) checkEnum(premoderation, "premoderation", COMMENT_PREMODERATIONS);
+    JsonElement title = body.has("title") ? checkThreadTitle(body.get("title"), "title") : null;
+    JsonElement url = body.has("url") ? checkHttpUrl(body.get("url"), "url") : null;
+    JsonObject thread = commentThread(threadId);
+    if (status != null) thread.add("status", status);
+    if (premoderation != null) thread.add("premoderation", premoderation);
+    if (title != null) thread.add("title", title);
+    if (url != null) thread.add("url", url);
+    thread.addProperty("revision", thread.get("revision").getAsLong() + 1);
+    return toCommentThread(thread);
+  }
+
+  /** A comment as the API returns it: its author from the commenter, and its direct replies that readers can see counted. */
+  private JsonObject toComment(JsonObject comment) {
+    JsonObject commenter = storage.commenters.get(str(comment, "commenterId"));
+    long replies = storage.comments.values().stream()
+        .filter(reply -> str(comment, "id").equals(str(reply, "parentId")) && isVisibleStatus(str(reply, "status"))).count();
+    JsonObject view = new JsonObject();
+    for (String key : List.of("id", "siteId", "threadId", "parentId", "depth")) view.add(key, comment.get(key));
+    JsonObject author = new JsonObject();
+    author.add("id", comment.get("commenterId"));
+    author.addProperty("name", commenter == null ? "" : str(commenter, "name"));
+    author.add("avatarUrl", commenter == null ? JsonNull.INSTANCE : commenter.get("avatarUrl"));
+    view.add("author", author);
+    for (String key : List.of("body", "status", "removedBy")) view.add(key, comment.get(key));
+    view.add("assetId", JsonNull.INSTANCE);
+    for (String key : List.of("featured", "likes")) view.add(key, comment.get(key));
+    view.addProperty("replyCount", replies);
+    for (String key : List.of("source", "createdAt", "editedAt")) view.add(key, comment.get(key));
+    return view;
+  }
+
+  private static final Pattern THREAD_ID = Pattern.compile("cthr_[0-9A-Za-z]{20}"), COMMENTER_ID = Pattern.compile("cmtr_[0-9A-Za-z]{20}");
+
+  /** GET /sites/:siteId/comments: newest first, in any status, by thread, commenter or status. */
+  private JsonObject listComments(String siteId, JsonObject q) throws Failure {
+    checkCursorQuery(q, List.of("threadId", "commenterId", "status"));
+    String threadId = str(q, "threadId"), commenterId = str(q, "commenterId"), status = str(q, "status");
+    if (threadId != null && !THREAD_ID.matcher(threadId).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "threadId", q.get("threadId"));
+    if (commenterId != null && !COMMENTER_ID.matcher(commenterId).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "commenterId", q.get("commenterId"));
+    if (status != null) checkEnum(q.get("status"), "status", COMMENT_STATUSES);
+    site(siteId);
+    List<JsonObject> comments = storage.comments.values().stream()
+        .filter(comment -> siteId.equals(str(comment, "siteId")) && (threadId == null || threadId.equals(str(comment, "threadId")))
+            && (commenterId == null || commenterId.equals(str(comment, "commenterId"))) && (status == null || status.equals(str(comment, "status"))))
+        .collect(Collectors.toList());
+    return newestFirst(comments, q, "comments:" + siteId + ":" + Objects.requireNonNullElse(threadId, "") + ":"
+        + Objects.requireNonNullElse(commenterId, "") + ":" + Objects.requireNonNullElse(status, ""), this::toComment);
+  }
+
+  /**
+   * PATCH /comments/:commentId: {@code featured} features it; {@code removed} takes it down as a
+   * moderator, and {@code published} restores only a comment a moderator took down.
+   */
+  private JsonObject updateComment(String commentId, JsonObject body, long now) throws Failure {
+    rejectUnknownKeys(body, "", List.of("featured", "status"));
+    JsonElement featured = body.get("featured");
+    if (featured != null && !(featured.isJsonPrimitive() && featured.getAsJsonPrimitive().isBoolean()))
+      throw Failure.validation("validation/invalid-type", "featured", featured);
+    JsonElement status = body.get("status");
+    if (status != null) checkEnum(status, "status", List.of("removed", "published"));
+    JsonObject comment = comment(commentId);
+    if (featured != null) comment.add("featured", featured);
+    if (status != null && status.getAsString().equals("removed") && !"deleted".equals(str(comment, "status"))) {
+      comment.addProperty("status", "removed");
+      comment.addProperty("removedBy", "moderator");
+    } else if (status != null && status.getAsString().equals("published") && "moderator".equals(str(comment, "removedBy"))) {
+      comment.addProperty("status", "published");
+      comment.add("removedBy", JsonNull.INSTANCE);
+    }
+    comment.addProperty("updatedAt", now);
+    return toComment(comment);
+  }
+
+  /** A commenter as the API returns it, with their comments that readers can see counted. */
+  private JsonObject toCommenter(JsonObject commenter) {
+    long published = storage.comments.values().stream()
+        .filter(comment -> str(commenter, "id").equals(str(comment, "commenterId")) && isVisibleStatus(str(comment, "status"))).count();
+    String subject = str(commenter, "subject");
+    JsonObject view = new JsonObject();
+    view.add("id", commenter.get("id"));
+    view.add("siteId", commenter.get("siteId"));
+    view.add("externalId", subject.startsWith("sso:") ? new JsonPrimitive(subject.substring(4)) : JsonNull.INSTANCE);
+    for (String key : List.of("name", "avatarUrl", "email", "replyEmails")) view.add(key, commenter.get(key));
+    view.addProperty("publishedComments", published);
+    view.add("createdAt", commenter.get("createdAt"));
+    view.add("lastSeenAt", commenter.get("lastSeenAt"));
+    return view;
+  }
+
+  /** GET /sites/:siteId/commenters: newest first. */
+  private JsonObject listCommenters(String siteId, JsonObject q) throws Failure {
+    checkCursorQuery(q, List.of());
+    site(siteId);
+    List<JsonObject> commenters = storage.commenters.values().stream().filter(c -> siteId.equals(str(c, "siteId"))).collect(Collectors.toList());
+    return newestFirst(commenters, q, "commenters:" + siteId, this::toCommenter);
+  }
+
+  /** GET /commenters/:commenterId/export: their profile and their comments other than deleted ones, oldest first. */
+  private JsonObject exportCommenter(String commenterId) throws Failure {
+    JsonObject commenter = commenter(commenterId);
+    JsonArray comments = new JsonArray();
+    storage.comments.values().stream()
+        .filter(comment -> commenterId.equals(str(comment, "commenterId")) && !"deleted".equals(str(comment, "status")))
+        .sorted(Comparator.<JsonObject>comparingLong(comment -> comment.get("createdAt").getAsLong()).thenComparing(comment -> str(comment, "id")))
+        .forEach(comment -> {
+          JsonObject thread = storage.commentThreads.get(str(comment, "threadId"));
+          JsonObject item = new JsonObject();
+          item.add("id", comment.get("id"));
+          item.addProperty("threadKey", thread == null ? "" : str(thread, "key"));
+          item.add("threadUrl", thread == null ? JsonNull.INSTANCE : thread.get("url"));
+          for (String key : List.of("parentId", "body", "status", "createdAt", "editedAt")) item.add(key, comment.get(key));
+          comments.add(item);
+        });
+    JsonObject export = new JsonObject();
+    export.add("commenter", toCommenter(commenter));
+    export.add("comments", comments);
+    export.add("likes", new JsonArray());
+    return export;
+  }
+
+  /** DELETE /commenters/:commenterId: the commenter and their author record go, and their comments become deleted placeholders with no text. */
+  private void deleteCommenter(String commenterId, long now) throws Failure {
+    commenter(commenterId);
+    storage.commenters.remove(commenterId);
+    projectAuthors().remove(commenterId);
+    for (JsonObject comment : storage.comments.values()) {
+      if (!commenterId.equals(str(comment, "commenterId")) || "deleted".equals(str(comment, "status"))) continue;
+      comment.addProperty("status", "deleted");
+      comment.addProperty("body", "");
+      comment.add("removedBy", JsonNull.INSTANCE);
+      comment.addProperty("updatedAt", now);
+    }
+  }
+
+  private JsonElement siteRoute(String method, String id, String suffix, JsonObject q, JsonObject body, long now) throws Failure, IOException {
+    switch (method + " " + suffix) {
+      case "GET ": return site(id);
+      case "PATCH ": return updateSite(id, body, now);
+      case "DELETE ": deleteSite(id); return null;
+      case "POST comment-imports": return importComments(id, body, now);
+      case "GET comment-threads": return listCommentThreads(id, q);
+      case "GET comments": return listComments(id, q);
+      case "GET commenters": return listCommenters(id, q);
+      default: throw unsupported(method, "/sites/" + id + "/" + suffix);
+    }
+  }
+
+  private JsonElement commentRoute(String root, String method, String id, String suffix, JsonObject body, long now) throws Failure, IOException {
+    switch (root + " " + method + " " + suffix) {
+      case "comment-threads GET ": return toCommentThread(commentThread(id));
+      case "comment-threads PATCH ": return updateCommentThread(id, body);
+      case "comments GET ": return toComment(comment(id));
+      case "comments PATCH ": return updateComment(id, body, now);
+      case "commenters GET ": return toCommenter(commenter(id));
+      case "commenters GET export": return exportCommenter(id);
+      case "commenters DELETE ": deleteCommenter(id, now); return null;
+      default: throw unsupported(method, "/" + root + "/" + id + "/" + suffix);
+    }
   }
 
   // ------------------------------------------------------------------ Hash lists

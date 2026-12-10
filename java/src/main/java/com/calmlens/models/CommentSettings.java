@@ -1,0 +1,48 @@
+package com.calmlens.models;
+
+import com.calmlens.internal.Required;
+import java.util.Optional;
+
+/**
+ * How CalmLens Comments works on a site.
+ */
+public final class CommentSettings extends CalmLensObject {
+  @Required private Boolean enabled;
+  @Required private CommentSignIn signIn;
+  @Required private CommentPremoderation premoderation;
+  @Required private Integer newCommenterComments;
+  @Required private CommentSort sort;
+  @Required private Boolean reactions;
+  @Required private Boolean replyEmails;
+  private Integer closeAfterDays;
+  @Required private CommentTheme theme;
+
+  private CommentSettings() {}
+
+  /** @return whether the site's threads accept and show comments */
+  public boolean getEnabled() { return required(enabled, "enabled"); }
+
+  /** @return how readers sign in to comment */
+  public CommentSignIn getSignIn() { return required(signIn, "signIn"); }
+
+  /** @return which comments wait for a moderator before they appear */
+  public CommentPremoderation getPremoderation() { return required(premoderation, "premoderation"); }
+
+  /** @return how many published comments a commenter needs before they are no longer new */
+  public int getNewCommenterComments() { return required(newCommenterComments, "newCommenterComments"); }
+
+  /** @return the order threads open in */
+  public CommentSort getSort() { return required(sort, "sort"); }
+
+  /** @return whether readers can like comments */
+  public boolean getReactions() { return required(reactions, "reactions"); }
+
+  /** @return whether commenters who gave an email address are told about replies */
+  public boolean getReplyEmails() { return required(replyEmails, "replyEmails"); }
+
+  /** @return threads close to new comments this many days after their first; empty when they never close */
+  public Optional<Integer> getCloseAfterDays() { return Optional.ofNullable(closeAfterDays); }
+
+  /** @return how the comments widget looks */
+  public CommentTheme getTheme() { return required(theme, "theme"); }
+}

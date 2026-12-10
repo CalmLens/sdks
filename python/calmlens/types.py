@@ -55,7 +55,8 @@ __all__ = [
     "SemanticStatus", "ServeInit", "SignedAssetUrl", "StoredExtractedText", "SignedUploadToken", "Visibility",
     "WebhookEventPayload", "TextRegion", "DetectedQrCode", "DetectedLink", "EvaluatedLinkDetectionResult", "LinkDetectionResult",
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
-    "HashListPage", "HashListEntryPage", "AuthorStatus", "Author", "AuthorPage", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "HashListPage", "HashListEntryPage", "AuthorStatus", "Author", "AuthorPage",
+    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentColorScheme", "CommentTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CommentSignInParams", "CommentThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "Commenter", "CommenterPage", "CommenterExportComment", "CommenterExportLike", "CommenterExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -190,6 +191,26 @@ HashListAction = Literal["flag", "block"]
 #: An author's status (request values): ``active``, ``watched`` (their uploads are held for review),
 #: ``suspended`` (until ``statusUntil``) or ``banned``. Responses may add others.
 AuthorStatus = Literal["active", "watched", "suspended", "banned"]
+
+#: Which comments wait for a moderator before they appear (request values): ``off``,
+#: ``new-commenters`` or ``all``. Responses may add others.
+CommentPremoderation = Literal["off", "new-commenters", "all"]
+
+#: The order a site's threads open in (request values). Responses may add others.
+CommentSort = Literal["newest", "oldest", "top"]
+
+#: Whether a comment thread takes new comments (request values). Responses may add others.
+CommentThreadStatus = Literal["open", "closed"]
+
+#: A comment's status (request values): ``published``, ``limited`` (shown with reduced reach),
+#: ``pending`` (waiting for moderation), ``removed`` or ``deleted``. Responses may add others.
+CommentStatus = Literal["published", "limited", "pending", "removed", "deleted"]
+
+#: The status of an imported comment (request values).
+CommentImportStatus = Literal["published", "removed", "deleted"]
+
+#: The comments widget's colour scheme (request values): ``auto`` follows the reader's system.
+CommentColorScheme = Literal["auto", "light", "dark"]
 
 #: Raw bytes accepted by ``Content.data``: bytes-like objects or a binary file object.
 BinaryData = Union[bytes, bytearray, memoryview, BinaryIO]
@@ -1553,6 +1574,278 @@ class AuthorPage(ListObject[Author]):
     items: List[Author]
     has_more: bool
     next_cursor: Optional[str]
+
+
+# ---- Sites and comments -----------------------------------------------------------------------
+
+
+class CommentTheme(CalmLensObject):
+    """How the comments widget looks. Each value left ``None`` keeps the widget's default."""
+    color_scheme: Union[CommentColorScheme, str]
+    primary: Optional[str]
+    background: Optional[str]
+    surface: Optional[str]
+    text: Optional[str]
+    border: Optional[str]
+    #: Corner radius, in pixels.
+    radius: Optional[int]
+    #: A CSS font list, such as ``Georgia, serif``; ``None`` uses the page's font.
+    font_family: Optional[str]
+
+
+class CommentSignIn(CalmLensObject):
+    """How readers sign in to comment."""
+    #: With a token your server signs for its signed-in user (``commenter_tokens.sign``).
+    sso: bool
+    #: With a code sent to their email address.
+    email: bool
+
+
+class CommentSettings(CalmLensObject):
+    """How CalmLens Comments works on a site."""
+    enabled: bool
+    sign_in: CommentSignIn
+    premoderation: Union[CommentPremoderation, str]
+    #: How many published comments a commenter needs before they are no longer new.
+    new_commenter_comments: int
+    sort: Union[CommentSort, str]
+    reactions: bool
+    reply_emails: bool
+    #: Threads close to new comments this many days after their first; ``None`` never.
+    close_after_days: Optional[int]
+    theme: CommentTheme
+
+
+class Site(CalmLensObject):
+    """A website or app the project serves to its visitors, with the origins its pages load from."""
+    id: str
+    project_id: str
+    name: str
+    #: Origins such as ``https://example.com``; requests from visitors are accepted only from these.
+    origins: List[str]
+    comments: CommentSettings
+    created_at: int
+    updated_at: Optional[int]
+    #: Changes with every update: pass it as ``revision`` to refuse an update if the site changed.
+    revision: int
+
+
+class SitePage(ListObject[Site]):
+    """One page of the project's sites, newest first."""
+    items: List[Site]
+    has_more: bool
+    next_cursor: Optional[str]
+
+
+class CommentSignInParams(TypedDict):
+    sso: bool
+    email: bool
+
+
+class CommentThemeParams(TypedDict):
+    """The whole widget theme; ``None`` keeps a value's default."""
+    color_scheme: CommentColorScheme
+    primary: Optional[str]
+    background: Optional[str]
+    surface: Optional[str]
+    text: Optional[str]
+    border: Optional[str]
+    radius: Optional[int]
+    font_family: Optional[str]
+
+
+class CommentSettingsParams(TypedDict, total=False):
+    """Comments settings to set: those left out take their default on a new site, and stay as they
+    are on an update."""
+    enabled: bool
+    sign_in: CommentSignInParams
+    premoderation: CommentPremoderation
+    new_commenter_comments: int
+    sort: CommentSort
+    reactions: bool
+    reply_emails: bool
+    close_after_days: Optional[int]
+    theme: CommentThemeParams
+
+
+class _CommentImportThreadRequired(TypedDict):
+    #: The page's key, as the comments widget names its thread.
+    key: str
+
+
+class CommentImportThreadParams(_CommentImportThreadRequired, total=False):
+    url: Optional[str]
+    title: Optional[str]
+
+
+class _CommentImportAuthorRequired(TypedDict):
+    #: The author's ID in the source system: one commenter per ID.
+    id: str
+    name: str
+
+
+class CommentImportAuthorParams(_CommentImportAuthorRequired, total=False):
+    email: Optional[str]
+    avatar_url: Optional[str]
+
+
+class _CommentImportLineRequired(TypedDict):
+    #: The comment's ID in the source system.
+    id: str
+    thread: CommentImportThreadParams
+    author: CommentImportAuthorParams
+    body: str
+    #: When it was posted, in milliseconds since the Unix epoch.
+    created_at: int
+
+
+class CommentImportLineParams(_CommentImportLineRequired, total=False):
+    """A comment to import; ``status`` defaults to ``published``."""
+    #: The source ID of the comment it replies to, imported before it.
+    parent_id: Optional[str]
+    status: CommentImportStatus
+
+
+class CommentImportFailure(CalmLensObject):
+    #: The source ID of the comment that couldn't be imported.
+    id: str
+    #: Why, as an error code such as ``comment/parent-not-found``.
+    code: str
+
+
+class CommentImportResult(CalmLensObject):
+    imported: int
+    #: Comments imported before, skipped.
+    skipped: int
+    failed: List[CommentImportFailure]
+
+
+class CommentThread(CalmLensObject):
+    """A page's comments, found by its ``key``."""
+    id: str
+    project_id: str
+    site_id: str
+    key: str
+    url: Optional[str]
+    title: Optional[str]
+    status: Union[CommentThreadStatus, str]
+    #: Overrides the site's pre-moderation; ``None`` uses the site's.
+    premoderation: Optional[Union[CommentPremoderation, str]]
+    #: Comments readers can see.
+    comment_count: int
+    created_at: int
+    last_comment_at: Optional[int]
+    revision: int
+
+
+class CommentThreadPage(ListObject[CommentThread]):
+    """One page of a site's comment threads, newest first."""
+    items: List[CommentThread]
+    has_more: bool
+    next_cursor: Optional[str]
+
+
+class CommentAuthor(CalmLensObject):
+    """A comment's commenter, as readers see them; ``name`` is empty once they are erased."""
+    id: str
+    name: str
+    avatar_url: Optional[str]
+
+
+class Comment(CalmLensObject):
+    id: str
+    site_id: str
+    thread_id: str
+    parent_id: Optional[str]
+    depth: int
+    author: CommentAuthor
+    body: str
+    status: Union[CommentStatus, str]
+    #: Who removed it (``moderation`` or ``moderator``), while it is removed.
+    removed_by: Optional[Union[Literal["moderation", "moderator"], str]]
+    #: The upload it was moderated as.
+    asset_id: Optional[str]
+    featured: bool
+    likes: int
+    #: Direct replies readers can see.
+    reply_count: int
+    source: Union[Literal["posted", "imported"], str]
+    created_at: int
+    edited_at: Optional[int]
+
+
+class CommentPage(ListObject[Comment]):
+    """One page of a site's comments in any status, newest first."""
+    items: List[Comment]
+    has_more: bool
+    next_cursor: Optional[str]
+
+
+class Commenter(CalmLensObject):
+    """A person who comments on a site. Their ID is also their ``authorId`` in Authors."""
+    id: str
+    site_id: str
+    #: Your user's ID when they signed in with a commenter token.
+    external_id: Optional[str]
+    name: str
+    avatar_url: Optional[str]
+    email: Optional[str]
+    reply_emails: bool
+    published_comments: int
+    created_at: int
+    last_seen_at: int
+
+
+class CommenterPage(ListObject[Commenter]):
+    """One page of a site's commenters, newest first."""
+    items: List[Commenter]
+    has_more: bool
+    next_cursor: Optional[str]
+
+
+class CommenterExportComment(CalmLensObject):
+    id: str
+    thread_key: str
+    thread_url: Optional[str]
+    parent_id: Optional[str]
+    body: str
+    status: Union[CommentStatus, str]
+    created_at: int
+    edited_at: Optional[int]
+
+
+class CommenterExportLike(CalmLensObject):
+    comment_id: str
+    created_at: int
+
+
+class CommenterExport(CalmLensObject):
+    """Everything CalmLens Comments holds about a commenter."""
+    commenter: Commenter
+    #: Their comments, oldest first.
+    comments: List[CommenterExportComment]
+    likes: List[CommenterExportLike]
+
+
+class _CommenterTokenUserRequired(TypedDict):
+    #: Your user's ID: the same ID signs in as the same commenter.
+    id: str
+    #: The name readers see.
+    name: str
+
+
+class CommenterTokenUser(_CommenterTokenUserRequired, total=False):
+    """Your server's signed-in user, as CalmLens Comments shows them."""
+    avatar_url: str
+    #: For reply emails.
+    email: str
+
+
+class SignedCommenterToken(CalmLensObject):
+    #: Pass this to the comments widget on your page.
+    token: str
+    #: When the token stops signing in, in milliseconds since the Unix epoch.
+    expires_at: int
 
 
 # ---- Request options --------------------------------------------------------------------------

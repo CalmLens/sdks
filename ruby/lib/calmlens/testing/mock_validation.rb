@@ -25,6 +25,8 @@ module CalmLens
         'POST projects/*/folders' => 'folders.create',
         'GET projects/*/authors' => 'authors.list',
         'PATCH projects/*/authors/*' => 'authors.update',
+        'GET projects/*/sites' => 'sites.list',
+        'POST projects/*/sites' => 'sites.create',
         'GET projects/*/hash-lists' => 'hashLists.list',
         'POST projects/*/hash-lists' => 'hashLists.create',
         'PUT projects/*/policy' => 'policies.assign',
@@ -58,7 +60,14 @@ module CalmLens
         'POST policies/*/reset' => 'policies.reset',
         'POST policies/*/upgrade' => 'policies.upgrade',
         'PUT policies/*/automatic-updates' => 'policies.setAutomaticUpdates',
-        'PATCH lenses/*' => 'lenses.update'
+        'PATCH lenses/*' => 'lenses.update',
+        'PATCH sites/*' => 'sites.update',
+        'POST sites/*/comment-imports' => 'sites.importComments',
+        'GET sites/*/comment-threads' => 'commentThreads.list',
+        'GET sites/*/comments' => 'comments.list',
+        'GET sites/*/commenters' => 'commenters.list',
+        'PATCH comment-threads/*' => 'commentThreads.update',
+        'PATCH comments/*' => 'comments.update'
       }.freeze
 
       module_function

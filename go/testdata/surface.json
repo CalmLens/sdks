@@ -472,6 +472,230 @@
       }
     },
     {
+      "id": "sites.list",
+      "kind": "method",
+      "description": "Get a page of the project's sites, newest first",
+      "names": {
+        "javascript": "sites.list",
+        "python": "sites.list",
+        "go": "Sites.List",
+        "rust": "sites().list",
+        "java": "sites().list",
+        "ruby": "sites.list",
+        "php": "sites->list"
+      }
+    },
+    {
+      "id": "sites.create",
+      "kind": "method",
+      "description": "Add a website or app the project serves to its visitors, with the origins its pages load from",
+      "names": {
+        "javascript": "sites.create",
+        "python": "sites.create",
+        "go": "Sites.Create",
+        "rust": "sites().create",
+        "java": "sites().create",
+        "ruby": "sites.create",
+        "php": "sites->create"
+      }
+    },
+    {
+      "id": "sites.retrieve",
+      "kind": "method",
+      "description": "Get a site by ID",
+      "names": {
+        "javascript": "sites.retrieve",
+        "python": "sites.retrieve",
+        "go": "Sites.Retrieve",
+        "rust": "sites().retrieve",
+        "java": "sites().retrieve",
+        "ruby": "sites.retrieve",
+        "php": "sites->retrieve"
+      }
+    },
+    {
+      "id": "sites.update",
+      "kind": "method",
+      "description": "Change a site's name, origins or comments settings",
+      "names": {
+        "javascript": "sites.update",
+        "python": "sites.update",
+        "go": "Sites.Update",
+        "rust": "sites().update",
+        "java": "sites().update",
+        "ruby": "sites.update",
+        "php": "sites->update"
+      }
+    },
+    {
+      "id": "sites.delete",
+      "kind": "method",
+      "description": "Delete a site with its comment threads, comments and commenters. The comments' uploads stay in the project.",
+      "names": {
+        "javascript": "sites.delete",
+        "python": "sites.delete",
+        "go": "Sites.Delete",
+        "rust": "sites().delete",
+        "java": "sites().delete",
+        "ruby": "sites.delete",
+        "php": "sites->delete"
+      }
+    },
+    {
+      "id": "commentThreads.list",
+      "kind": "method",
+      "description": "Get a page of a site's comment threads, newest first",
+      "names": {
+        "javascript": "commentThreads.list",
+        "python": "comment_threads.list",
+        "go": "CommentThreads.List",
+        "rust": "comment_threads().list",
+        "java": "commentThreads().list",
+        "ruby": "comment_threads.list",
+        "php": "commentThreads->list"
+      }
+    },
+    {
+      "id": "commentThreads.retrieve",
+      "kind": "method",
+      "description": "Get a comment thread by ID",
+      "names": {
+        "javascript": "commentThreads.retrieve",
+        "python": "comment_threads.retrieve",
+        "go": "CommentThreads.Retrieve",
+        "rust": "comment_threads().retrieve",
+        "java": "commentThreads().retrieve",
+        "ruby": "comment_threads.retrieve",
+        "php": "commentThreads->retrieve"
+      }
+    },
+    {
+      "id": "commentThreads.update",
+      "kind": "method",
+      "description": "Close or reopen a thread, or change its pre-moderation, title or URL",
+      "names": {
+        "javascript": "commentThreads.update",
+        "python": "comment_threads.update",
+        "go": "CommentThreads.Update",
+        "rust": "comment_threads().update",
+        "java": "commentThreads().update",
+        "ruby": "comment_threads.update",
+        "php": "commentThreads->update"
+      }
+    },
+    {
+      "id": "comments.list",
+      "kind": "method",
+      "description": "Get a page of a site's comments, newest first, in any status",
+      "names": {
+        "javascript": "comments.list",
+        "python": "comments.list",
+        "go": "Comments.List",
+        "rust": "comments().list",
+        "java": "comments().list",
+        "ruby": "comments.list",
+        "php": "comments->list"
+      }
+    },
+    {
+      "id": "comments.retrieve",
+      "kind": "method",
+      "description": "Get a comment by ID",
+      "names": {
+        "javascript": "comments.retrieve",
+        "python": "comments.retrieve",
+        "go": "Comments.Retrieve",
+        "rust": "comments().retrieve",
+        "java": "comments().retrieve",
+        "ruby": "comments.retrieve",
+        "php": "comments->retrieve"
+      }
+    },
+    {
+      "id": "comments.update",
+      "kind": "method",
+      "description": "Feature a comment, take it down, or restore one a moderator took down. Taking it down doesn't change its upload's decision or give its author a strike.",
+      "names": {
+        "javascript": "comments.update",
+        "python": "comments.update",
+        "go": "Comments.Update",
+        "rust": "comments().update",
+        "java": "comments().update",
+        "ruby": "comments.update",
+        "php": "comments->update"
+      }
+    },
+    {
+      "id": "commenters.list",
+      "kind": "method",
+      "description": "Get a page of a site's commenters, newest first. Their strikes and status are on their author record (`authorId` is the commenter ID).",
+      "names": {
+        "javascript": "commenters.list",
+        "python": "commenters.list",
+        "go": "Commenters.List",
+        "rust": "commenters().list",
+        "java": "commenters().list",
+        "ruby": "commenters.list",
+        "php": "commenters->list"
+      }
+    },
+    {
+      "id": "commenters.retrieve",
+      "kind": "method",
+      "description": "Get a commenter by ID",
+      "names": {
+        "javascript": "commenters.retrieve",
+        "python": "commenters.retrieve",
+        "go": "Commenters.Retrieve",
+        "rust": "commenters().retrieve",
+        "java": "commenters().retrieve",
+        "ruby": "commenters.retrieve",
+        "php": "commenters->retrieve"
+      }
+    },
+    {
+      "id": "commenters.export",
+      "kind": "method",
+      "description": "Get everything CalmLens Comments holds about a commenter: their profile, comments and likes, such as for a data access request",
+      "names": {
+        "javascript": "commenters.export",
+        "python": "commenters.export",
+        "go": "Commenters.Export",
+        "rust": "commenters().export",
+        "java": "commenters().export",
+        "ruby": "commenters.export",
+        "php": "commenters->export"
+      }
+    },
+    {
+      "id": "commenters.delete",
+      "kind": "method",
+      "description": "Erase a commenter: their profile, likes and author record are deleted, and their comments become deleted placeholders, so replies to them keep their place. Their sessions end.",
+      "names": {
+        "javascript": "commenters.delete",
+        "python": "commenters.delete",
+        "go": "Commenters.Delete",
+        "rust": "commenters().delete",
+        "java": "commenters().delete",
+        "ruby": "commenters.delete",
+        "php": "commenters->delete"
+      }
+    },
+    {
+      "id": "sites.importComments",
+      "kind": "method",
+      "description": "Import up to 1,000 comments from another comment system, with their threads, replies and authors. Send a large export in batches, parents first; comments imported before are skipped.",
+      "names": {
+        "javascript": "sites.importComments",
+        "python": "sites.import_comments",
+        "go": "Sites.ImportComments",
+        "rust": "sites().import_comments",
+        "java": "sites().importComments",
+        "ruby": "sites.import_comments",
+        "php": "sites->importComments"
+      }
+    },
+    {
       "id": "hashLists.list",
       "kind": "method",
       "description": "Get a page of a project's hash lists, newest first",
@@ -1074,6 +1298,76 @@
       }
     },
     {
+      "id": "commenterTokens.sign",
+      "kind": "method",
+      "description": "Signs a commenter token locally, signing your user in to CalmLens Comments (commenter-tokens.json).",
+      "names": {
+        "javascript": "commenterTokens.sign",
+        "python": "commenter_tokens.sign",
+        "go": "CommenterTokens.Sign",
+        "rust": "commenter_tokens().sign",
+        "java": "commenterTokens().sign",
+        "ruby": "commenter_tokens.sign",
+        "php": "commenterTokens->sign"
+      }
+    },
+    {
+      "id": "sites.iterate",
+      "kind": "method",
+      "description": "Iterates every site of the project across pages.",
+      "names": {
+        "javascript": "sites.list",
+        "python": "sites.iter",
+        "go": "Sites.ListAll",
+        "rust": "sites().iterate",
+        "java": "sites().iterate",
+        "ruby": "sites.list",
+        "php": "sites->each"
+      }
+    },
+    {
+      "id": "commentThreads.iterate",
+      "kind": "method",
+      "description": "Iterates every comment thread of a site across pages.",
+      "names": {
+        "javascript": "commentThreads.list",
+        "python": "comment_threads.iter",
+        "go": "CommentThreads.ListAll",
+        "rust": "comment_threads().iterate",
+        "java": "commentThreads().iterate",
+        "ruby": "comment_threads.list",
+        "php": "commentThreads->each"
+      }
+    },
+    {
+      "id": "comments.iterate",
+      "kind": "method",
+      "description": "Iterates every comment of a site across pages.",
+      "names": {
+        "javascript": "comments.list",
+        "python": "comments.iter",
+        "go": "Comments.ListAll",
+        "rust": "comments().iterate",
+        "java": "comments().iterate",
+        "ruby": "comments.list",
+        "php": "comments->each"
+      }
+    },
+    {
+      "id": "commenters.iterate",
+      "kind": "method",
+      "description": "Iterates every commenter of a site across pages.",
+      "names": {
+        "javascript": "commenters.list",
+        "python": "commenters.iter",
+        "go": "Commenters.ListAll",
+        "rust": "commenters().iterate",
+        "java": "commenters().iterate",
+        "ruby": "commenters.list",
+        "php": "commenters->each"
+      }
+    },
+    {
       "id": "cdn.signAssetUrl",
       "kind": "method",
       "description": "Signs an asset URL locally with the API key, for one asset until it expires (signed-asset-urls.json).",
@@ -1295,6 +1589,20 @@
         "java": "MockCalmLensServerClient.signAssetUrl",
         "ruby": "CalmLens::MockServerClient.sign_asset_url",
         "php": "Testing\\MockServerClient::signAssetUrl"
+      }
+    },
+    {
+      "id": "commenterTokens.signAt",
+      "kind": "mock-function",
+      "description": "Signs a commenter token with a fixed clock, for exact test tokens.",
+      "names": {
+        "javascript": "testing.signCommenterToken",
+        "python": "testing.sign_commenter_token",
+        "go": "calmlenstest.SignCommenterToken",
+        "rust": "testing::sign_commenter_token",
+        "java": "MockCalmLensServerClient.signCommenterToken",
+        "ruby": "CalmLens::MockServerClient.sign_commenter_token",
+        "php": "Testing\\MockServerClient::signCommenterToken"
       }
     },
     {
@@ -2633,6 +2941,139 @@
       "retryable": false,
       "local": false,
       "kind": "unprocessable-entity"
+    },
+    {
+      "code": "site/not-found",
+      "status": 404,
+      "retryable": false,
+      "local": false,
+      "kind": "not-found"
+    },
+    {
+      "code": "site/changed",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "site/limit-reached",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "site/origin-not-allowed",
+      "status": 403,
+      "retryable": false,
+      "local": false,
+      "kind": "permission-denied"
+    },
+    {
+      "code": "comments/disabled",
+      "status": 403,
+      "retryable": false,
+      "local": false,
+      "kind": "permission-denied"
+    },
+    {
+      "code": "comment-thread/not-found",
+      "status": 404,
+      "retryable": false,
+      "local": false,
+      "kind": "not-found"
+    },
+    {
+      "code": "comment-thread/closed",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "comment/not-found",
+      "status": 404,
+      "retryable": false,
+      "local": false,
+      "kind": "not-found"
+    },
+    {
+      "code": "comment/not-own",
+      "status": 403,
+      "retryable": false,
+      "local": false,
+      "kind": "permission-denied"
+    },
+    {
+      "code": "comment/parent-not-found",
+      "status": 422,
+      "retryable": false,
+      "local": false,
+      "kind": "unprocessable-entity"
+    },
+    {
+      "code": "comment/rate-limited",
+      "status": 429,
+      "retryable": true,
+      "local": false,
+      "kind": "rate-limit"
+    },
+    {
+      "code": "commenter/session-required",
+      "status": 401,
+      "retryable": false,
+      "local": false,
+      "kind": "authentication"
+    },
+    {
+      "code": "commenter/session-invalid",
+      "status": 401,
+      "retryable": false,
+      "local": false,
+      "kind": "authentication"
+    },
+    {
+      "code": "commenter/token-invalid",
+      "status": 401,
+      "retryable": false,
+      "local": false,
+      "kind": "authentication"
+    },
+    {
+      "code": "commenter/token-expired",
+      "status": 401,
+      "retryable": false,
+      "local": false,
+      "kind": "authentication"
+    },
+    {
+      "code": "commenter/sign-in-disabled",
+      "status": 403,
+      "retryable": false,
+      "local": false,
+      "kind": "permission-denied"
+    },
+    {
+      "code": "commenter/email-code-invalid",
+      "status": 400,
+      "retryable": false,
+      "local": false,
+      "kind": "bad-request"
+    },
+    {
+      "code": "commenter/restricted",
+      "status": 403,
+      "retryable": false,
+      "local": false,
+      "kind": "permission-denied"
+    },
+    {
+      "code": "commenter/not-found",
+      "status": 404,
+      "retryable": false,
+      "local": false,
+      "kind": "not-found"
     },
     {
       "code": "hash-list/not-found",

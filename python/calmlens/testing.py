@@ -47,7 +47,7 @@ from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_
                      CalmLensServerClient, CDNResponse, _CDN_RESOURCE_PATHS,
                      _HEX_COLOUR, _UNSET, _check_transform_options, _invalid, _invalid_upload_mime_type,
                      _is_accepted_upload_mime_type, _json, _merge, _normalize_upload_mime_type,
-                     _sign_asset_grant, _sign_upload_token)
+                     _sign_asset_grant, _sign_commenter_token, _sign_upload_token)
 from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_INPUT_QUALIFIER_ERRORS, TEXT_TEST_SIGNALS,
                                   ClassificationTestSignal, TestInputSignal,
                                   PaintedTestImage, SignedTestAction, SignedTestDetectedFace,
@@ -60,13 +60,13 @@ from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_I
                                   COMPACT_TEST_CODE_ALIASES, COMPACT_TEST_CODE_LENGTH, TEST_LINKS)
 from .errors import CalmLensError, _error
 from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, CdnResource, CdnTransform, Event, EventSeverity, EventType,
-                    SignedAssetUrl, SignedUploadToken, ViewerClaims)
+                    CommenterTokenUser, SignedAssetUrl, SignedCommenterToken, SignedUploadToken, ViewerClaims)
 
 __all__ = ["MockCalmLensServerClient", "MOCK_PROJECT_ID", "MockRequest", "MockOptions", "MockAssetOutcome",
            "MockDecision", "MockPendingReviewReason", "MockRegionalStatus", "MockModerationContent", "MockModerationInput", "MockModerationTrigger", "MockModerate",
            "MockApiKeyGrant", "MockFailure", "StoredContent", "MOCK_API_KEY_ID",
            "InMemoryMockDatabaseStorage", "InMemoryMockImageStorage", "create_mock_api_key", "default_moderate",
-           "mock_decision", "sign_upload_token", "sign_asset_url",
+           "mock_decision", "sign_upload_token", "sign_commenter_token", "sign_asset_url",
            "ClassificationTestSignal", "TestInputSignal", "SignedTestInput", "SignedTestInstance", "SignedTestAction",
            "SignedTestRegionalAction", "SignedTestRegion", "SignedTestRegionalActionName",
            "SignedTestReview", "SignedTestReviewReason",
@@ -398,6 +398,16 @@ def sign_upload_token(api_key: str, *, now: int, nonce: str,
     merged = _merge("uploadTokens.sign", upload_preset_id=upload_preset_id, external_id=external_id,
                     expires_in=expires_in)
     return _sign_upload_token(api_key, merged, now, nonce)
+
+
+def sign_commenter_token(api_key: str, *, now: int, site_id: str = _UNSET, user: CommenterTokenUser = _UNSET,
+                         expires_in_seconds: int = _UNSET) -> SignedCommenterToken:
+    """Sign a commenter token like ``client.commenter_tokens.sign``, with the same validation, at a
+    fixed ``now`` (milliseconds since the epoch), so the token is the same every time, for
+    comparing with known tokens in tests. Options are the same keyword arguments as
+    ``commenter_tokens.sign``."""
+    merged = _merge("commenterTokens.sign", site_id=site_id, user=user, expires_in_seconds=expires_in_seconds)
+    return _sign_commenter_token(api_key, merged, now)
 
 
 def sign_asset_url(api_key: str, *, project_id: str, now: int, cdn_base_url: str = "https://cdn.calmlens.com/v1",
@@ -873,6 +883,39 @@ _AUTHOR_STATUSES = ("active", "watched", "suspended", "banned")
 _AUTHOR_UPDATE_KEYS = ("status", "statusUntil", "reason", "revision")
 #: The longest reason an author update takes, once trimmed (AUTHOR_STATUS_REASON_MAX_LENGTH).
 _AUTHOR_REASON_MAX_LENGTH = 500
+#: The most sites a project can have (Site.ts, SITES_MAX_PER_PROJECT), and origins a site can list.
+_SITES_MAX_PER_PROJECT = 50
+_SITE_ORIGINS_MAX = 20
+#: An origin as the API accepts it once trimmed and lowercased: a scheme and host, with no path.
+_SITE_ORIGIN = re.compile(r"https?://[a-z0-9.-]+(:[0-9]{1,5})?")
+_SITE_CREATE_KEYS = ("name", "origins", "comments")
+_SITE_UPDATE_KEYS = ("name", "origins", "comments", "revision")
+_COMMENT_PREMODERATIONS = ("off", "new-commenters", "all")
+_COMMENT_SORTS = ("newest", "oldest", "top")
+_COMMENT_STATUSES = ("published", "limited", "pending", "removed", "deleted")
+_COMMENT_SETTING_BOOLEANS = ("enabled", "reactions", "replyEmails")
+_COMMENT_THEME_COLORS = ("primary", "background", "surface", "text", "border")
+#: A new site's comments settings (Comments.ts, DEFAULT_COMMENT_SETTINGS).
+_DEFAULT_COMMENT_SETTINGS: dict[str, Any] = {
+    "enabled": True, "signIn": {"sso": True, "email": True}, "premoderation": "off", "newCommenterComments": 3,
+    "sort": "newest", "reactions": True, "replyEmails": True, "closeAfterDays": None,
+    "theme": {"colorScheme": "auto", "primary": None, "background": None, "surface": None, "text": None,
+              "border": None, "radius": None, "fontFamily": None}}
+#: The longest site origin, page URL, thread title and key, source ID, commenter name and comment
+#: the API takes (Site.ts, Comments.ts), and the most lines an import takes.
+_SITE_ORIGIN_MAX_LENGTH = 253
+_HTTP_URL_MAX_LENGTH = 2048
+_THREAD_TITLE_MAX_LENGTH = 300
+_THREAD_KEY_MAX_LENGTH = 256
+_IMPORT_ID_MAX_LENGTH = 256
+_COMMENTER_NAME_MAX_LENGTH = 64
+_COMMENT_BODY_MAX_LENGTH = 5_000
+_COMMENT_IMPORT_MAX_LINES = 1_000
+_HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
+_FONT_FAMILY = re.compile(r"[A-Za-z0-9_\s,\"'-]+")
+_EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+_THREAD_ID = re.compile(r"cthr_[0-9A-Za-z]{20}")
+_COMMENTER_ID = re.compile(r"cmtr_[0-9A-Za-z]{20}")
 #: Content a browser could run as a document, which the CDN serves as a download.
 _ACTIVE_CONTENT_TYPES = {"image/svg+xml", "application/xhtml+xml", "text/html", "application/xml", "text/xml"}
 
@@ -896,7 +939,11 @@ _OPERATIONS = frozenset({
     "folders.delete", "folders.move", "authors.list", "authors.retrieve", "authors.update", "authors.delete",
     "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
-    "hashLists.removeEntry", "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
+    "hashLists.removeEntry", "sites.list", "sites.iterate", "sites.create", "sites.retrieve", "sites.update",
+    "sites.delete", "sites.importComments", "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve",
+    "commentThreads.update", "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
+    "commenters.list", "commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete",
+    "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
     "policies.update", "policies.reset", "policies.upgrade", "policies.setAutomaticUpdates", "policies.delete",
     "policies.retrieveAssigned", "policies.assign", "lenses.list", "lenses.iterate", "lenses.create",
     "lenses.retrieve", "lenses.update", "lenses.delete", "ensureLens", "ensureLenses", "uploadPresets.list",
@@ -1506,6 +1553,212 @@ def _code_points(value: str) -> list[int]:
     return [ord(char) for char in value]
 
 
+def _js_length(value: str) -> int:
+    """A string's length as JavaScript counts it: UTF-16 code units."""
+    return len(value.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def _is_visible_comment(comment: Mapping[str, Any]) -> bool:
+    """Whether readers can see a comment, so it counts."""
+    return comment["status"] in ("published", "limited")
+
+
+def _reject_unknown_keys(body: Mapping[str, Any], path: str, keys: Iterable[str]) -> None:
+    """A strict schema's check: the first key it doesn't take is ``validation/unknown-field``."""
+    allowed = set(keys)
+    unknown = next((key for key in body if key not in allowed), None)
+    if unknown is not None:
+        raise _invalid_field("validation/unknown-field", path, body, unknown)
+
+
+def _check_object(value: Any, path: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise _invalid_field("validation/invalid-type", path, value)
+    return value
+
+
+def _check_enum(value: Any, path: str, values: Iterable[str]) -> None:
+    if not isinstance(value, str) or value not in values:
+        raise _invalid_field("validation/invalid-value", path, value)
+
+
+def _check_string(value: Any, path: str, minimum: int, maximum: int) -> str:
+    """A string the schema trims, of ``minimum`` to ``maximum`` characters."""
+    if not isinstance(value, str):
+        raise _invalid_field("validation/invalid-type", path, value)
+    trimmed = value.strip()
+    if _js_length(trimmed) < minimum:
+        raise _invalid_field("validation/too-small", path, trimmed)
+    if _js_length(trimmed) > maximum:
+        raise _invalid_field("validation/too-big", path, trimmed)
+    return trimmed
+
+
+def _check_integer(value: Any, path: str, minimum: int, maximum: int) -> int:
+    if not _is_whole_number(value):
+        raise _invalid_field("validation/invalid-type", path, value)
+    if value < minimum:
+        raise _invalid_field("validation/too-small", path, value)
+    if value > maximum:
+        raise _invalid_field("validation/too-big", path, value)
+    return int(value)
+
+
+def _check_site_origins(origins: Any) -> list[str]:
+    """A site's origins: up to 20, each trimmed and lowercased, a scheme and host with no path."""
+    if not isinstance(origins, list):
+        raise _invalid_field("validation/invalid-type", "origins", origins)
+    checked: list[str] = []
+    for index, origin in enumerate(origins):
+        path = f"origins.{index}"
+        if not isinstance(origin, str):
+            raise _invalid_field("validation/invalid-type", path, origin)
+        normalized = origin.strip().lower()
+        if _js_length(normalized) > _SITE_ORIGIN_MAX_LENGTH:
+            raise _invalid_field("validation/too-big", path, normalized)
+        if not _SITE_ORIGIN.fullmatch(normalized):
+            raise _invalid_field("validation/invalid-format", path, normalized)
+        checked.append(normalized)
+    if len(checked) > _SITE_ORIGINS_MAX:
+        raise _invalid_field("validation/too-big", "origins", origins)
+    return checked
+
+
+def _check_http_url(url: Any, path: str) -> str | None:
+    """An http or https URL of up to 2,048 characters, or ``None``."""
+    if url is None:
+        return None
+    if not isinstance(url, str):
+        raise _invalid_field("validation/invalid-type", path, url)
+    trimmed = url.strip()
+    if _js_length(trimmed) > _HTTP_URL_MAX_LENGTH:
+        raise _invalid_field("validation/too-big", path, trimmed)
+    if not re.match(r"https?://", trimmed):
+        raise _invalid_field("validation/invalid-format", path, trimmed)
+    return trimmed
+
+
+def _check_thread_title(title: Any, path: str) -> str | None:
+    """A thread title of up to 300 characters, or ``None``."""
+    return None if title is None else _check_string(title, path, 0, _THREAD_TITLE_MAX_LENGTH)
+
+
+def _check_comment_settings(value: Any, path: str) -> dict[str, Any] | None:
+    """Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key
+    optional, ``signIn`` and ``theme`` whole objects of their own. ``None`` when left out."""
+    if value is _ABSENT:
+        return None
+    settings = dict(_check_object(value, path))
+    _reject_unknown_keys(settings, path, _DEFAULT_COMMENT_SETTINGS)
+    for key in _COMMENT_SETTING_BOOLEANS:
+        if key in settings and not isinstance(settings[key], bool):
+            raise _invalid_field("validation/invalid-type", f"{path}.{key}", settings[key])
+    if "signIn" in settings:
+        sign_in = _check_object(settings["signIn"], f"{path}.signIn")
+        _reject_unknown_keys(sign_in, f"{path}.signIn", ("sso", "email"))
+        for key in ("sso", "email"):
+            if not isinstance(sign_in.get(key), bool):
+                raise _invalid_field("validation/invalid-type", f"{path}.signIn.{key}", sign_in.get(key, _ABSENT))
+    if "premoderation" in settings:
+        _check_enum(settings["premoderation"], f"{path}.premoderation", _COMMENT_PREMODERATIONS)
+    if "newCommenterComments" in settings:
+        _check_integer(settings["newCommenterComments"], f"{path}.newCommenterComments", 1, 50)
+    if "sort" in settings:
+        _check_enum(settings["sort"], f"{path}.sort", _COMMENT_SORTS)
+    if settings.get("closeAfterDays") is not None:
+        _check_integer(settings["closeAfterDays"], f"{path}.closeAfterDays", 1, 3650)
+    if "theme" in settings:
+        theme_path = f"{path}.theme"
+        theme = dict(_check_object(settings["theme"], theme_path))
+        _reject_unknown_keys(theme, theme_path, _DEFAULT_COMMENT_SETTINGS["theme"])
+        _check_enum(theme.get("colorScheme", _ABSENT), f"{theme_path}.colorScheme", ("auto", "light", "dark"))
+        for key in _COMMENT_THEME_COLORS:
+            color = theme.get(key, _ABSENT)
+            if color is None:
+                continue
+            if not isinstance(color, str):
+                raise _invalid_field("validation/invalid-type", f"{theme_path}.{key}", color)
+            if not _HEX_COLOR.fullmatch(color.strip()):
+                raise _invalid_field("validation/invalid-format", f"{theme_path}.{key}", color.strip())
+            theme[key] = color.strip()
+        if theme.get("radius", _ABSENT) is not None:
+            _check_integer(theme.get("radius", _ABSENT), f"{theme_path}.radius", 0, 24)
+        if theme.get("fontFamily", _ABSENT) is not None:
+            font = _check_string(theme.get("fontFamily", _ABSENT), f"{theme_path}.fontFamily", 0, 200)
+            if not _FONT_FAMILY.fullmatch(font):
+                raise _invalid_field("validation/invalid-format", f"{theme_path}.fontFamily", font)
+            theme["fontFamily"] = font
+        settings["theme"] = theme
+    return settings
+
+
+def _resolve_comment_settings(settings: Mapping[str, Any] | None,
+                              base: Mapping[str, Any] = _DEFAULT_COMMENT_SETTINGS) -> dict[str, Any]:
+    """``settings`` merged over ``base``, ``signIn`` and ``theme`` key by key (Site.ts)."""
+    given = settings or {}
+    return copy.deepcopy({**base, **given, "signIn": {**base["signIn"], **given.get("signIn", {})},
+                          "theme": {**base["theme"], **given.get("theme", {})}})
+
+
+def _check_source_id(value: Any, path: str) -> str:
+    """A source system's ID: a string of 1 to 256 characters."""
+    if not isinstance(value, str):
+        raise _invalid_field("validation/invalid-type", path, value)
+    if _js_length(value) < 1:
+        raise _invalid_field("validation/too-small", path, value)
+    if _js_length(value) > _IMPORT_ID_MAX_LENGTH:
+        raise _invalid_field("validation/too-big", path, value)
+    return value
+
+
+def _check_import_lines(lines: Any) -> list[dict[str, Any]]:
+    """An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to 1,000."""
+    if not isinstance(lines, list):
+        raise _invalid_field("validation/invalid-type", "comments", lines)
+    if len(lines) < 1:
+        raise _invalid_field("validation/too-small", "comments", lines)
+    if len(lines) > _COMMENT_IMPORT_MAX_LINES:
+        raise _invalid_field("validation/too-big", "comments", lines)
+    checked: list[dict[str, Any]] = []
+    for index, value in enumerate(lines):
+        path = f"comments.{index}"
+        line = _check_object(value, path)
+        _reject_unknown_keys(line, path, ("id", "parentId", "thread", "author", "body", "createdAt", "status"))
+        line_id = _check_source_id(line.get("id", _ABSENT), f"{path}.id")
+        parent_id = line.get("parentId")
+        parent_id = None if parent_id is None else _check_source_id(parent_id, f"{path}.parentId")
+        thread = _check_object(line.get("thread", _ABSENT), f"{path}.thread")
+        _reject_unknown_keys(thread, f"{path}.thread", ("key", "url", "title"))
+        key = _check_string(thread.get("key", _ABSENT), f"{path}.thread.key", 1, _THREAD_KEY_MAX_LENGTH)
+        url = _check_http_url(thread["url"], f"{path}.thread.url") if "url" in thread else None
+        title = _check_thread_title(thread["title"], f"{path}.thread.title") if "title" in thread else None
+        author = _check_object(line.get("author", _ABSENT), f"{path}.author")
+        _reject_unknown_keys(author, f"{path}.author", ("id", "name", "email", "avatarUrl"))
+        author_id = _check_source_id(author.get("id", _ABSENT), f"{path}.author.id")
+        name = _check_string(author.get("name", _ABSENT), f"{path}.author.name", 0, _COMMENTER_NAME_MAX_LENGTH)
+        email = None
+        if author.get("email") is not None:
+            email = _check_string(author["email"], f"{path}.author.email", 0, 320).lower()
+            if not _EMAIL.fullmatch(email):
+                raise _invalid_field("validation/invalid-format", f"{path}.author.email", email)
+        avatar_url = _check_http_url(author["avatarUrl"], f"{path}.author.avatarUrl") if "avatarUrl" in author else None
+        body = line.get("body", _ABSENT)
+        if not isinstance(body, str):
+            raise _invalid_field("validation/invalid-type", f"{path}.body", body)
+        if _js_length(body) > _COMMENT_BODY_MAX_LENGTH:
+            raise _invalid_field("validation/too-big", f"{path}.body", body)
+        created_at = line.get("createdAt", _ABSENT)
+        if not _is_whole_number(created_at):
+            raise _invalid_field("validation/invalid-type", f"{path}.createdAt", created_at)
+        status = line.get("status")
+        status = "published" if status is None else status
+        _check_enum(status, f"{path}.status", ("published", "removed", "deleted"))
+        checked.append({"id": line_id, "parentId": parent_id, "thread": {"key": key, "url": url, "title": title},
+                        "author": {"id": author_id, "name": name, "email": email, "avatarUrl": avatar_url},
+                        "body": body, "createdAt": int(created_at), "status": status})
+    return checked
+
+
 class MockCalmLensServerClient(CalmLensServerClient):
     """Stateful offline client accepting the real client's configuration (without
     ``transport``). Retries are off by default (``max_retries=0``) so enqueued failures
@@ -1568,6 +1821,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._settings_revision = 1
         self._project_settings_values: dict[str, Any] = {}
         self._metadata_field_list: list[dict[str, Any]] = []
+        # Sites, comment threads, comments and commenters by ID, as the API keeps them: a stored
+        # comment adds ``importId`` and ``updatedAt``, a commenter its ``subject``.
+        self._sites: dict[str, dict[str, Any]] = {}
+        self._comment_threads: dict[str, dict[str, Any]] = {}
+        self._comments: dict[str, dict[str, Any]] = {}
+        self._commenters: dict[str, dict[str, Any]] = {}
         self.database_storage = options.get("database_storage") or InMemoryMockDatabaseStorage()
         if not hasattr(self.database_storage, "events"):
             self.database_storage.events = []
@@ -2185,6 +2444,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return [f"{kind}.list", f"{kind}.iterate"] if method == "GET" else [f"{kind}.create"]
             if route == "authors":
                 return ["authors.list"]
+            if route == "sites":
+                return ["sites.list", "sites.iterate"] if method == "GET" else ["sites.create"]
             if len(parts) == 4 and parts[2] == "authors":
                 return ["authors." + {"GET": "retrieve", "PATCH": "update", "DELETE": "delete"}.get(method, "")]
             if route == "policy":
@@ -2236,6 +2497,20 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return ["hashLists." + by_method.get(method, "")]
         if resource == "hash-list-entries":
             return ["hashLists.removeEntry"]
+        if resource == "sites":
+            lists = {"comment-threads": "commentThreads", "comments": "comments", "commenters": "commenters"}
+            if suffix in lists:
+                return [f"{lists[suffix]}.list", f"{lists[suffix]}.iterate"]
+            if suffix == "comment-imports":
+                return ["sites.importComments"]
+            return [] if suffix else ["sites." + by_method.get(method, "")]
+        if resource in ("comment-threads", "comments"):
+            kind = "commentThreads" if resource == "comment-threads" else "comments"
+            return [] if suffix else [f"{kind}." + by_method.get(method, "")]
+        if resource == "commenters":
+            if suffix:
+                return ["commenters.export"] if suffix == "export" else []
+            return ["commenters." + by_method.get(method, "")]
         if resource != "assets":
             return []
         if not suffix:
@@ -2371,7 +2646,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._failure_response(failure_response.for_operation(operation))
             # Like the API: a new folder or hash list is 201 Created, a queued batch 202 Accepted,
             # and deletes answer 200 with an empty object.
-            status = {"folders.create": 201, "hashLists.create": 201, "policies.create": 201, "lenses.create": 201,
+            status = {"folders.create": 201, "hashLists.create": 201, "sites.create": 201, "policies.create": 201, "lenses.create": 201,
                       "assets.batch": 202}.get(operation, 200)
             if isinstance(result, _Answer):
                 status, result = result.status, result.body
@@ -2425,6 +2700,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._dispatch_asset(method, identifier, suffix, query, body, raw)
         if resource == "hash-lists":
             return self._dispatch_hash_list(method, identifier, suffix, query, body)
+        if resource in ("sites", "comment-threads", "comments", "commenters"):
+            return self._dispatch_comments(method, parts, query, body)
         if resource == "lenses" and not suffix:
             return self._dispatch_lens(method, identifier, body)
         if resource == "upload-presets":
@@ -2498,6 +2775,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._author(parts[1])
             del self._project_authors()[parts[1]]
             return None
+        if resource == "sites" and len(parts) == 1:
+            return self._list_sites(query) if method == "GET" else self._create_site(body)
         if resource == "hash-lists":
             if method == "GET":
                 lists = [h for h in self.database_storage.hash_lists.values()
@@ -3310,6 +3589,334 @@ class MockCalmLensServerClient(CalmLensServerClient):
             folder["name"] = name
         folder["updatedAt"] = self.now()
         return folder
+
+    # Sites and comments: sites, threads, comments and commenters live in memory, as the API keeps
+    # them. Comments come only from imports: the mock has no comments widget. Counts
+    # (``commentCount``, ``replyCount``, ``publishedComments``) are counted when read; a comment
+    # counts when readers can see it (``published`` or ``limited``). Imports ignore ``classify``,
+    # keep each line's status and record no likes.
+
+    def _site(self, site_id: str) -> dict[str, Any]:
+        site = self._sites.get(site_id)
+        if site is None:
+            raise _Failure(error_codes.SITE_NOT_FOUND)
+        return site
+
+    def _comment_thread(self, thread_id: str) -> dict[str, Any]:
+        thread = self._comment_threads.get(thread_id)
+        if thread is None:
+            raise _Failure(error_codes.COMMENT_THREAD_NOT_FOUND)
+        return thread
+
+    def _comment(self, comment_id: str) -> dict[str, Any]:
+        comment = self._comments.get(comment_id)
+        if comment is None:
+            raise _Failure(error_codes.COMMENT_NOT_FOUND)
+        return comment
+
+    def _commenter(self, commenter_id: str) -> dict[str, Any]:
+        commenter = self._commenters.get(commenter_id)
+        if commenter is None:
+            raise _Failure(error_codes.COMMENTER_NOT_FOUND)
+        return commenter
+
+    @staticmethod
+    def _cursor_page_query(query: Mapping[str, Any], filters: tuple[str, ...] = ()) -> None:
+        """Refuse a list query the schema refuses: keys other than ``cursor``, ``pageSize`` and
+        ``filters``, then ``pageSize``. The page itself checks the cursor."""
+        unknown = next((key for key in query if key not in ("cursor", "pageSize", *filters)), None)
+        if unknown is not None:
+            raise _invalid_field("validation/unknown-field", "", {}, unknown)
+        _bounded_int(query.get("pageSize", _DEFAULT_PAGE_SIZE), "pageSize", _MAX_PAGE_SIZE)
+
+    def _dispatch_comments(self, method: str, parts: list[str], query: dict[str, Any], body: dict[str, Any]) -> Any:
+        """The routes under ``/sites/:siteId``, ``/comment-threads``, ``/comments`` and ``/commenters``."""
+        resource, identifier, rest = parts[0], parts[1], parts[2:]
+        route = f"{method} {resource}/{'/'.join(rest)}"
+        if route == "GET sites/":
+            return self._site(identifier)
+        if route == "PATCH sites/":
+            return self._update_site(identifier, body)
+        if route == "DELETE sites/":
+            return self._delete_site(identifier)
+        if route == "POST sites/comment-imports":
+            return self._import_comments(identifier, body)
+        if route == "GET sites/comment-threads":
+            return self._list_comment_threads(identifier, query)
+        if route == "GET sites/comments":
+            return self._list_comments(identifier, query)
+        if route == "GET sites/commenters":
+            return self._list_commenters(identifier, query)
+        if route == "GET comment-threads/":
+            return self._comment_thread_view(self._comment_thread(identifier))
+        if route == "PATCH comment-threads/":
+            return self._update_comment_thread(identifier, body)
+        if route == "GET comments/":
+            return self._comment_view(self._comment(identifier))
+        if route == "PATCH comments/":
+            return self._update_comment(identifier, body)
+        if route == "GET commenters/":
+            return self._commenter_view(self._commenter(identifier))
+        if route == "GET commenters/export":
+            return self._export_commenter(identifier)
+        if route == "DELETE commenters/":
+            return self._delete_commenter(identifier)
+        raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+
+    def _list_sites(self, query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /projects/:projectId/sites``: newest first."""
+        self._cursor_page_query(query)
+        return self._page(list(self._sites.values()), query, f"sites:{self.project_id}")
+
+    def _create_site(self, body: dict[str, Any]) -> dict[str, Any]:
+        """``POST /projects/:projectId/sites``: the 51st site is ``site/limit-reached``."""
+        _reject_unknown_keys(body, "", _SITE_CREATE_KEYS)
+        name = _sane_name(body.get("name", _ABSENT), "name")
+        origins = _check_site_origins(body.get("origins", _ABSENT))
+        comments = _check_comment_settings(body.get("comments", _ABSENT), "comments")
+        if len(self._sites) >= _SITES_MAX_PER_PROJECT:
+            raise _Failure(error_codes.SITE_LIMIT_REACHED)
+        now = self.now()
+        site: dict[str, Any] = {"id": self.create_id("site"), "projectId": self.project_id, "name": name, "origins": origins,
+                                "comments": _resolve_comment_settings(comments), "createdAt": now, "updatedAt": now,
+                                "revision": 1}
+        self._sites[site["id"]] = site
+        return site
+
+    def _update_site(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """``PATCH /sites/:siteId``: a ``revision`` other than the site's is ``site/changed``;
+        ``comments`` changes only the settings it holds, ``signIn`` and ``theme`` included."""
+        _reject_unknown_keys(body, "", _SITE_UPDATE_KEYS)
+        name = _sane_name(body["name"], "name") if "name" in body else None
+        origins = _check_site_origins(body["origins"]) if "origins" in body else None
+        comments = _check_comment_settings(body.get("comments", _ABSENT), "comments")
+        revision = body.get("revision", _ABSENT)
+        if revision is not _ABSENT and not _is_whole_number(revision):
+            raise _invalid_field("validation/invalid-type", "revision", revision)
+        site = self._site(site_id)
+        if revision is not _ABSENT and revision != site["revision"]:
+            raise _Failure(error_codes.SITE_CHANGED)
+        if name is not None:
+            site["name"] = name
+        if origins is not None:
+            site["origins"] = origins
+        site.update(comments=_resolve_comment_settings(comments, site["comments"]), updatedAt=self.now(),
+                    revision=site["revision"] + 1)
+        return site
+
+    def _delete_site(self, site_id: str) -> None:
+        """``DELETE /sites/:siteId``: its threads, comments and commenters go with it."""
+        self._site(site_id)
+        del self._sites[site_id]
+        for records in (self._comment_threads, self._comments, self._commenters):
+            for record_id in [key for key, record in records.items() if record["siteId"] == site_id]:
+                del records[record_id]
+
+    def _import_comments(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """``POST /sites/:siteId/comment-imports``, line by line in order, like CommentServerApi.ts:
+        a line imported before is skipped; otherwise its thread is found by key (or created), and a
+        reply whose parent isn't imported in that thread fails with ``comment/parent-not-found``.
+        Each source author is the site's commenter for their ID, as if they had signed in with it."""
+        _reject_unknown_keys(body, "", ("comments", "classify"))
+        lines = _check_import_lines(body.get("comments", _ABSENT))
+        if "classify" in body and not isinstance(body["classify"], bool):
+            raise _invalid_field("validation/invalid-type", "classify", body["classify"])
+        self._site(site_id)
+        result: dict[str, Any] = {"imported": 0, "skipped": 0, "failed": []}
+        for line in lines:
+            if self._imported_comment(site_id, line["id"]) is not None:
+                result["skipped"] += 1
+                continue
+            thread = self._import_thread(site_id, line["thread"], line["createdAt"])
+            parent = self._imported_comment(site_id, cast(str, line["parentId"])) if line["parentId"] else None
+            if line["parentId"] and (parent is None or parent["threadId"] != thread["id"]):
+                result["failed"].append({"id": line["id"], "code": error_codes.COMMENT_PARENT_NOT_FOUND})
+                continue
+            commenter = self._import_commenter(site_id, line["author"], line["createdAt"])
+            comment = {"id": self.create_id("cmt"), "siteId": site_id, "threadId": thread["id"],
+                       "parentId": parent["id"] if parent else None, "depth": parent["depth"] + 1 if parent else 0,
+                       "commenterId": commenter["id"], "body": "" if line["status"] == "deleted" else line["body"],
+                       "status": line["status"], "removedBy": "moderator" if line["status"] == "removed" else None,
+                       "featured": False, "likes": 0, "source": "imported", "importId": line["id"],
+                       "createdAt": line["createdAt"], "editedAt": None, "updatedAt": self.now()}
+            self._comments[comment["id"]] = comment
+            if _is_visible_comment(comment):
+                thread["lastCommentAt"] = max(thread["lastCommentAt"] or 0, comment["createdAt"])
+            result["imported"] += 1
+        return result
+
+    def _imported_comment(self, site_id: str, import_id: str) -> dict[str, Any] | None:
+        return next((comment for comment in self._comments.values()
+                     if comment["siteId"] == site_id and comment["importId"] == import_id), None)
+
+    def _import_thread(self, site_id: str, line_thread: Mapping[str, Any], created_at: int) -> dict[str, Any]:
+        """The site's thread for the line's key, created at ``created_at`` on first use; the line's
+        URL and title, when it has them, replace the thread's."""
+        thread = next((candidate for candidate in self._comment_threads.values()
+                       if candidate["siteId"] == site_id and candidate["key"] == line_thread["key"]), None)
+        if thread is None:
+            thread = {"id": self.create_id("cthr"), "projectId": self.project_id, "siteId": site_id,
+                      "key": line_thread["key"], "url": None, "title": None, "status": "open", "premoderation": None,
+                      "createdAt": created_at, "lastCommentAt": None, "revision": 1}
+            self._comment_threads[thread["id"]] = thread
+        if line_thread["url"]:
+            thread["url"] = line_thread["url"]
+        if line_thread["title"]:
+            thread["title"] = line_thread["title"]
+        return thread
+
+    def _import_commenter(self, site_id: str, author: Mapping[str, Any], seen_at: int) -> dict[str, Any]:
+        """The site's commenter for an imported author, by ``sso:<author ID>``: created on first
+        use, else their name and avatar are replaced, their email when the line has one, and
+        ``lastSeenAt`` rises."""
+        subject = f"sso:{author['id']}"
+        name = author["name"] or "Reader"
+        existing = next((candidate for candidate in self._commenters.values()
+                         if candidate["siteId"] == site_id and candidate["subject"] == subject), None)
+        if existing is not None:
+            existing.update(name=name, avatarUrl=author["avatarUrl"], lastSeenAt=max(existing["lastSeenAt"], seen_at))
+            if author["email"]:
+                existing["email"] = author["email"]
+            return existing
+        commenter = {"id": self.create_id("cmtr"), "siteId": site_id, "subject": subject, "name": name,
+                     "avatarUrl": author["avatarUrl"], "email": author["email"], "replyEmails": True,
+                     "createdAt": seen_at, "lastSeenAt": seen_at}
+        self._commenters[commenter["id"]] = commenter
+        return commenter
+
+    def _comment_thread_view(self, thread: Mapping[str, Any]) -> dict[str, Any]:
+        count = sum(1 for comment in self._comments.values()
+                    if comment["threadId"] == thread["id"] and _is_visible_comment(comment))
+        return {**thread, "commentCount": count}
+
+    def _list_comment_threads(self, site_id: str, query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /sites/:siteId/comment-threads``: newest first, by ``status`` and ``key``."""
+        self._cursor_page_query(query, ("status", "key"))
+        status = query.get("status")
+        if status is not None and status not in ("open", "closed"):
+            raise _invalid_field("validation/invalid-value", "status", status)
+        key = str(query["key"]).strip() if "key" in query else None
+        if key is not None and not key:
+            raise _invalid_field("validation/too-small", "key", key)
+        self._site(site_id)
+        threads = [thread for thread in self._comment_threads.values() if thread["siteId"] == site_id
+                   and (status is None or thread["status"] == status) and (key is None or thread["key"] == key)]
+        page = self._page(threads, query, f"comment-threads:{site_id}:{status or ''}:{key or ''}")
+        page["items"] = [self._comment_thread_view(thread) for thread in page["items"]]
+        return page
+
+    def _update_comment_thread(self, thread_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """``PATCH /comment-threads/:threadId``: each field given changes, and the revision moves on."""
+        _reject_unknown_keys(body, "", ("status", "premoderation", "title", "url"))
+        if "status" in body and body["status"] not in ("open", "closed"):
+            raise _invalid_field("validation/invalid-value", "status", body["status"])
+        if body.get("premoderation") is not None:
+            _check_enum(body["premoderation"], "premoderation", _COMMENT_PREMODERATIONS)
+        changes: dict[str, Any] = {key: body[key] for key in ("status", "premoderation") if key in body}
+        if "title" in body:
+            changes["title"] = _check_thread_title(body["title"], "title")
+        if "url" in body:
+            changes["url"] = _check_http_url(body["url"], "url")
+        thread = self._comment_thread(thread_id)
+        thread.update(changes, revision=thread["revision"] + 1)
+        return self._comment_thread_view(thread)
+
+    def _comment_view(self, comment: Mapping[str, Any]) -> dict[str, Any]:
+        commenter = self._commenters.get(comment["commenterId"])
+        replies = sum(1 for reply in self._comments.values()
+                      if reply["parentId"] == comment["id"] and _is_visible_comment(reply))
+        return {"id": comment["id"], "siteId": comment["siteId"], "threadId": comment["threadId"],
+                "parentId": comment["parentId"], "depth": comment["depth"],
+                "author": {"id": comment["commenterId"], "name": commenter["name"] if commenter else "",
+                           "avatarUrl": commenter["avatarUrl"] if commenter else None},
+                "body": comment["body"], "status": comment["status"], "removedBy": comment["removedBy"],
+                "assetId": None, "featured": comment["featured"], "likes": comment["likes"], "replyCount": replies,
+                "source": comment["source"], "createdAt": comment["createdAt"], "editedAt": comment["editedAt"]}
+
+    def _list_comments(self, site_id: str, query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /sites/:siteId/comments``: newest first, in any status, by thread, commenter or status."""
+        self._cursor_page_query(query, ("threadId", "commenterId", "status"))
+        thread_id, commenter_id, status = query.get("threadId"), query.get("commenterId"), query.get("status")
+        if thread_id is not None and not _THREAD_ID.fullmatch(str(thread_id)):
+            raise _invalid_field("validation/invalid-format", "threadId", thread_id)
+        if commenter_id is not None and not _COMMENTER_ID.fullmatch(str(commenter_id)):
+            raise _invalid_field("validation/invalid-format", "commenterId", commenter_id)
+        if status is not None:
+            _check_enum(status, "status", _COMMENT_STATUSES)
+        self._site(site_id)
+        comments = [comment for comment in self._comments.values() if comment["siteId"] == site_id
+                    and (thread_id is None or comment["threadId"] == thread_id)
+                    and (commenter_id is None or comment["commenterId"] == commenter_id)
+                    and (status is None or comment["status"] == status)]
+        page = self._page(comments, query,
+                          f"comments:{site_id}:{thread_id or ''}:{commenter_id or ''}:{status or ''}")
+        page["items"] = [self._comment_view(comment) for comment in page["items"]]
+        return page
+
+    def _update_comment(self, comment_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """``PATCH /comments/:commentId``: ``featured`` features it; ``removed`` takes it down as a
+        moderator, and ``published`` restores only a comment a moderator took down."""
+        _reject_unknown_keys(body, "", ("featured", "status"))
+        if "featured" in body and not isinstance(body["featured"], bool):
+            raise _invalid_field("validation/invalid-type", "featured", body["featured"])
+        status = body.get("status", _ABSENT)
+        if status is not _ABSENT:
+            _check_enum(status, "status", ("removed", "published"))
+        comment = self._comment(comment_id)
+        if "featured" in body:
+            comment["featured"] = body["featured"]
+        if status == "removed" and comment["status"] != "deleted":
+            comment.update(status="removed", removedBy="moderator")
+        elif status == "published" and comment["removedBy"] == "moderator":
+            comment.update(status="published", removedBy=None)
+        comment["updatedAt"] = self.now()
+        return self._comment_view(comment)
+
+    def _commenter_view(self, commenter: Mapping[str, Any]) -> dict[str, Any]:
+        published = sum(1 for comment in self._comments.values()
+                        if comment["commenterId"] == commenter["id"] and _is_visible_comment(comment))
+        subject = commenter["subject"]
+        return {"id": commenter["id"], "siteId": commenter["siteId"],
+                "externalId": subject[4:] if subject.startswith("sso:") else None, "name": commenter["name"],
+                "avatarUrl": commenter["avatarUrl"], "email": commenter["email"],
+                "replyEmails": commenter["replyEmails"], "publishedComments": published,
+                "createdAt": commenter["createdAt"], "lastSeenAt": commenter["lastSeenAt"]}
+
+    def _list_commenters(self, site_id: str, query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /sites/:siteId/commenters``: newest first."""
+        self._cursor_page_query(query)
+        self._site(site_id)
+        commenters = [commenter for commenter in self._commenters.values() if commenter["siteId"] == site_id]
+        page = self._page(commenters, query, f"commenters:{site_id}")
+        page["items"] = [self._commenter_view(commenter) for commenter in page["items"]]
+        return page
+
+    def _export_commenter(self, commenter_id: str) -> dict[str, Any]:
+        """``GET /commenters/:commenterId/export``: their profile and comments (but deleted ones),
+        oldest first."""
+        commenter = self._commenter(commenter_id)
+        comments = sorted((comment for comment in self._comments.values()
+                           if comment["commenterId"] == commenter_id and comment["status"] != "deleted"),
+                          key=lambda comment: (comment["createdAt"], comment["id"]))
+        exported = []
+        for comment in comments:
+            thread = self._comment_threads.get(comment["threadId"])
+            exported.append({"id": comment["id"], "threadKey": thread["key"] if thread else "",
+                             "threadUrl": thread["url"] if thread else None, "parentId": comment["parentId"],
+                             "body": comment["body"], "status": comment["status"],
+                             "createdAt": comment["createdAt"], "editedAt": comment["editedAt"]})
+        return {"commenter": self._commenter_view(commenter), "comments": exported, "likes": []}
+
+    def _delete_commenter(self, commenter_id: str) -> None:
+        """``DELETE /commenters/:commenterId``: the commenter and their author record go, and their
+        comments become deleted placeholders with no text."""
+        self._commenter(commenter_id)
+        del self._commenters[commenter_id]
+        self._project_authors().pop(commenter_id, None)
+        now = self.now()
+        for comment in self._comments.values():
+            if comment["commenterId"] == commenter_id and comment["status"] != "deleted":
+                comment.update(status="deleted", body="", removedBy=None, updatedAt=now)
 
     # Hash lists: kept in memory for the mock's lifetime. Uploads aren't matched against them.
 

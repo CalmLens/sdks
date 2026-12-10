@@ -713,6 +713,23 @@ impl ServerClient {
     pub fn authors(&self) -> AuthorsClient<'_> {
         AuthorsClient(self)
     }
+    /// Site operations: the websites and apps the project serves, with their origins and
+    /// CalmLens Comments settings.
+    pub fn sites(&self) -> SitesClient<'_> {
+        SitesClient(self)
+    }
+    /// A site's comment threads: one per page that shows comments.
+    pub fn comment_threads(&self) -> CommentThreadsClient<'_> {
+        CommentThreadsClient(self)
+    }
+    /// A site's comments, in any status, for moderators.
+    pub fn comments(&self) -> CommentsClient<'_> {
+        CommentsClient(self)
+    }
+    /// The people who comment on a site.
+    pub fn commenters(&self) -> CommentersClient<'_> {
+        CommentersClient(self)
+    }
     /// Hash list operations.
     pub fn hash_lists(&self) -> HashListsClient<'_> {
         HashListsClient(self)
@@ -752,6 +769,10 @@ impl ServerClient {
     /// Upload tokens for upload presets, signed locally.
     pub fn upload_tokens(&self) -> UploadTokensClient<'_> {
         UploadTokensClient(self)
+    }
+    /// Commenter tokens for CalmLens Comments, signed locally.
+    pub fn commenter_tokens(&self) -> CommenterTokensClient<'_> {
+        CommenterTokensClient(self)
     }
 
     /// Creates a named lens, or changes it to this definition, and returns it. See
@@ -2356,6 +2377,329 @@ impl AuthorsClient<'_> {
     }
 }
 
+/// Site operations. Get it from [`ServerClient::sites`].
+///
+/// Sites are the websites and apps the project serves to its visitors, each with the origins its
+/// pages load from and its CalmLens Comments settings.
+#[derive(Debug, Clone, Copy)]
+pub struct SitesClient<'a>(&'a ServerClient);
+impl SitesClient<'_> {
+    fn path(site_id: &str) -> Result<String> {
+        Ok(format!("/sites/{}", id(site_id)?))
+    }
+    /// One page of the project's sites, newest first. Pass the page's `next_cursor` as `cursor`
+    /// for the next page.
+    pub async fn list(&self, options: ListSites) -> Result<SitePage> {
+        let mut query = Query::default();
+        query.opt("cursor", options.cursor.as_ref());
+        query.opt("pageSize", options.page_size);
+        let request = self.0.prepare_for(
+            "sites.list",
+            Method::GET,
+            &self.0.project_path("sites")?,
+            &query.0,
+        )?;
+        self.0.call(request).await
+    }
+    /// Every site of the project from `options.cursor` on, ending and failing like
+    /// [`AssetsClient::iterate`].
+    pub fn iterate(&self, options: ListSites) -> BoxStream<'static, Result<Site>> {
+        let client = self.0.clone();
+        paginate(
+            options,
+            |options| options.cursor.clone(),
+            move |options| {
+                let client = client.clone();
+                async move {
+                    let page = client.sites().list(options.clone()).await?;
+                    let next =
+                        next_cursor(&page.items, page.has_more, &page.next_cursor).map(|cursor| {
+                            ListSites {
+                                cursor: Some(cursor),
+                                ..options
+                            }
+                        });
+                    Ok((page.items, next))
+                }
+            },
+        )
+    }
+    /// Adds a website or app the project serves, with the origins its pages load from. A
+    /// project has at most 50 sites (`site/limit-reached`).
+    pub async fn create(&self, options: CreateSite) -> Result<Site> {
+        let request = self
+            .0
+            .prepare_for(
+                "sites.create",
+                Method::POST,
+                &self.0.project_path("sites")?,
+                &[],
+            )?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+    /// Retrieves a site.
+    pub async fn retrieve(&self, options: SiteId) -> Result<Site> {
+        let path = Self::path(&options.site_id)?;
+        self.0
+            .call(
+                self.0
+                    .prepare_for("sites.retrieve", Method::GET, &path, &[])?,
+            )
+            .await
+    }
+    /// Changes a site's name, origins or comments settings; comments settings left out stay.
+    pub async fn update(&self, options: UpdateSite) -> Result<Site> {
+        let path = Self::path(&options.site_id)?;
+        let request = self
+            .0
+            .prepare_for("sites.update", Method::PATCH, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+    /// Deletes a site with its comment threads, comments and commenters. The comments' uploads
+    /// stay in the project.
+    pub async fn delete(&self, options: SiteId) -> Result<()> {
+        let path = Self::path(&options.site_id)?;
+        self.0
+            .call_empty(
+                self.0
+                    .prepare_for("sites.delete", Method::DELETE, &path, &[])?,
+            )
+            .await
+    }
+    /// Imports up to 1,000 comments from another comment system, with their threads, replies
+    /// and authors, parents before their replies. Comments imported before are skipped, so a
+    /// failed import can be sent again.
+    pub async fn import_comments(&self, options: ImportComments) -> Result<CommentImportResult> {
+        let path = format!("{}/comment-imports", Self::path(&options.site_id)?);
+        let request = self
+            .0
+            .prepare_for("sites.importComments", Method::POST, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+}
+
+/// Comment thread operations. Get it from [`ServerClient::comment_threads`].
+///
+/// A site's comment threads: one per page that shows comments, found by its `key`.
+#[derive(Debug, Clone, Copy)]
+pub struct CommentThreadsClient<'a>(&'a ServerClient);
+impl CommentThreadsClient<'_> {
+    fn path(thread_id: &str) -> Result<String> {
+        Ok(format!("/comment-threads/{}", id(thread_id)?))
+    }
+    /// One page of a site's threads, newest first. Pass the page's `next_cursor` as `cursor`
+    /// for the next page.
+    pub async fn list(&self, options: ListCommentThreads) -> Result<CommentThreadPage> {
+        let path = format!("{}/comment-threads", SitesClient::path(&options.site_id)?);
+        let mut query = Query::default();
+        query.opt("cursor", options.cursor.as_ref());
+        query.opt("pageSize", options.page_size);
+        query.opt("status", options.status.as_ref());
+        query.opt("key", options.key.as_ref());
+        let request = self
+            .0
+            .prepare_for("commentThreads.list", Method::GET, &path, &query.0)?;
+        self.0.call(request).await
+    }
+    /// Every thread of a site from `options.cursor` on, ending and failing like
+    /// [`AssetsClient::iterate`].
+    pub fn iterate(
+        &self,
+        options: ListCommentThreads,
+    ) -> BoxStream<'static, Result<CommentThread>> {
+        let client = self.0.clone();
+        paginate(
+            options,
+            |options| options.cursor.clone(),
+            move |options| {
+                let client = client.clone();
+                async move {
+                    let page = client.comment_threads().list(options.clone()).await?;
+                    let next =
+                        next_cursor(&page.items, page.has_more, &page.next_cursor).map(|cursor| {
+                            ListCommentThreads {
+                                cursor: Some(cursor),
+                                ..options
+                            }
+                        });
+                    Ok((page.items, next))
+                }
+            },
+        )
+    }
+    /// Retrieves a thread.
+    pub async fn retrieve(&self, options: CommentThreadId) -> Result<CommentThread> {
+        let path = Self::path(&options.thread_id)?;
+        self.0
+            .call(
+                self.0
+                    .prepare_for("commentThreads.retrieve", Method::GET, &path, &[])?,
+            )
+            .await
+    }
+    /// Closes or reopens a thread, or changes its pre-moderation, title or URL.
+    pub async fn update(&self, options: UpdateCommentThread) -> Result<CommentThread> {
+        let path = Self::path(&options.thread_id)?;
+        let request = self
+            .0
+            .prepare_for("commentThreads.update", Method::PATCH, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+}
+
+/// Comment operations. Get it from [`ServerClient::comments`].
+///
+/// A site's comments, in any status, for moderators.
+#[derive(Debug, Clone, Copy)]
+pub struct CommentsClient<'a>(&'a ServerClient);
+impl CommentsClient<'_> {
+    fn path(comment_id: &str) -> Result<String> {
+        Ok(format!("/comments/{}", id(comment_id)?))
+    }
+    /// One page of a site's comments in any status, newest first. Pass the page's
+    /// `next_cursor` as `cursor` for the next page.
+    pub async fn list(&self, options: ListComments) -> Result<CommentPage> {
+        let path = format!("{}/comments", SitesClient::path(&options.site_id)?);
+        let mut query = Query::default();
+        query.opt("cursor", options.cursor.as_ref());
+        query.opt("pageSize", options.page_size);
+        query.opt("threadId", options.thread_id.as_ref());
+        query.opt("commenterId", options.commenter_id.as_ref());
+        query.opt("status", options.status.as_ref());
+        let request = self
+            .0
+            .prepare_for("comments.list", Method::GET, &path, &query.0)?;
+        self.0.call(request).await
+    }
+    /// Every comment of a site from `options.cursor` on, ending and failing like
+    /// [`AssetsClient::iterate`].
+    pub fn iterate(&self, options: ListComments) -> BoxStream<'static, Result<Comment>> {
+        let client = self.0.clone();
+        paginate(
+            options,
+            |options| options.cursor.clone(),
+            move |options| {
+                let client = client.clone();
+                async move {
+                    let page = client.comments().list(options.clone()).await?;
+                    let next =
+                        next_cursor(&page.items, page.has_more, &page.next_cursor).map(|cursor| {
+                            ListComments {
+                                cursor: Some(cursor),
+                                ..options
+                            }
+                        });
+                    Ok((page.items, next))
+                }
+            },
+        )
+    }
+    /// Retrieves a comment.
+    pub async fn retrieve(&self, options: CommentId) -> Result<Comment> {
+        let path = Self::path(&options.comment_id)?;
+        self.0
+            .call(
+                self.0
+                    .prepare_for("comments.retrieve", Method::GET, &path, &[])?,
+            )
+            .await
+    }
+    /// Features a comment, takes it down (`Removed`) or restores one a moderator took down
+    /// (`Published`). Taking it down doesn't change its upload's decision or give its author a
+    /// strike.
+    pub async fn update(&self, options: UpdateComment) -> Result<Comment> {
+        let path = Self::path(&options.comment_id)?;
+        let request = self
+            .0
+            .prepare_for("comments.update", Method::PATCH, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+}
+
+/// Commenter operations. Get it from [`ServerClient::commenters`].
+///
+/// The people who comment on a site. A commenter's ID is also their `author_id` in
+/// [`AuthorsClient`], which holds their strikes and status.
+#[derive(Debug, Clone, Copy)]
+pub struct CommentersClient<'a>(&'a ServerClient);
+impl CommentersClient<'_> {
+    fn path(commenter_id: &str) -> Result<String> {
+        Ok(format!("/commenters/{}", id(commenter_id)?))
+    }
+    /// One page of a site's commenters, newest first. Pass the page's `next_cursor` as
+    /// `cursor` for the next page.
+    pub async fn list(&self, options: ListCommenters) -> Result<CommenterPage> {
+        let path = format!("{}/commenters", SitesClient::path(&options.site_id)?);
+        let mut query = Query::default();
+        query.opt("cursor", options.cursor.as_ref());
+        query.opt("pageSize", options.page_size);
+        let request = self
+            .0
+            .prepare_for("commenters.list", Method::GET, &path, &query.0)?;
+        self.0.call(request).await
+    }
+    /// Every commenter of a site from `options.cursor` on, ending and failing like
+    /// [`AssetsClient::iterate`].
+    pub fn iterate(&self, options: ListCommenters) -> BoxStream<'static, Result<Commenter>> {
+        let client = self.0.clone();
+        paginate(
+            options,
+            |options| options.cursor.clone(),
+            move |options| {
+                let client = client.clone();
+                async move {
+                    let page = client.commenters().list(options.clone()).await?;
+                    let next =
+                        next_cursor(&page.items, page.has_more, &page.next_cursor).map(|cursor| {
+                            ListCommenters {
+                                cursor: Some(cursor),
+                                ..options
+                            }
+                        });
+                    Ok((page.items, next))
+                }
+            },
+        )
+    }
+    /// Retrieves a commenter.
+    pub async fn retrieve(&self, options: CommenterId) -> Result<Commenter> {
+        let path = Self::path(&options.commenter_id)?;
+        self.0
+            .call(
+                self.0
+                    .prepare_for("commenters.retrieve", Method::GET, &path, &[])?,
+            )
+            .await
+    }
+    /// Everything CalmLens Comments holds about a commenter: their profile, comments and
+    /// likes, such as for a data access request.
+    pub async fn export(&self, options: CommenterId) -> Result<CommenterExport> {
+        let path = format!("{}/export", Self::path(&options.commenter_id)?);
+        self.0
+            .call(
+                self.0
+                    .prepare_for("commenters.export", Method::GET, &path, &[])?,
+            )
+            .await
+    }
+    /// Erases a commenter: their profile, likes and author record are deleted, and their
+    /// comments become deleted placeholders, so replies keep their place.
+    pub async fn delete(&self, options: CommenterId) -> Result<()> {
+        let path = Self::path(&options.commenter_id)?;
+        self.0
+            .call_empty(
+                self.0
+                    .prepare_for("commenters.delete", Method::DELETE, &path, &[])?,
+            )
+            .await
+    }
+}
+
 /// Hash list operations. Get it from [`ServerClient::hash_lists`].
 ///
 /// Hash lists hold PDQ hashes of images the project never wants again. Image uploads are
@@ -3111,6 +3455,105 @@ pub(crate) fn sign_upload_token(
         .collect();
     Ok(SignedUploadToken {
         token: format!("clut_{body}.{signature}"),
+        expires_at,
+    })
+}
+
+/// Signs commenter tokens, which sign your signed-in user in to CalmLens Comments without a
+/// second account. Get it from [`ServerClient::commenter_tokens`]. Signing happens locally with
+/// the API key; no request is made.
+#[derive(Debug, Clone, Copy)]
+pub struct CommenterTokensClient<'a>(&'a ServerClient);
+impl CommenterTokensClient<'_> {
+    /// Signs a token for `options.user` on `options.site_id`. Give its `token` to the comments
+    /// widget on your page.
+    pub fn sign(&self, options: SignCommenterToken) -> Result<SignedCommenterToken> {
+        let api_key = String::from_utf8_lossy(self.0.inner.config.api_key.as_bytes()).into_owned();
+        let now = self.0.inner.transport.epoch_millis();
+        sign_commenter_token(&api_key, options, now)
+    }
+}
+
+/// A commenter token's lifetime when the options give none, in seconds.
+const DEFAULT_COMMENTER_TOKEN_SECONDS: u32 = 10 * 60;
+/// The longest lifetime a commenter token signs for, in seconds; longer ones sign for this.
+const MAX_COMMENTER_TOKEN_SECONDS: u32 = 60 * 60;
+/// The longest user ID a commenter token takes, in UTF-16 code units as the API counts them.
+const COMMENTER_TOKEN_USER_ID_MAX_LENGTH: usize = 256;
+
+/// Signs a commenter token for `api_key` at `now` (epoch milliseconds).
+pub(crate) fn sign_commenter_token(
+    api_key: &str,
+    options: SignCommenterToken,
+    now: u64,
+) -> Result<SignedCommenterToken> {
+    use base64::Engine;
+    use hmac::{Hmac, Mac};
+    use sha2::{Digest, Sha256};
+
+    if options.site_id.is_empty() {
+        return Err(invalid_argument("site_id is required"));
+    }
+    let user = &options.user;
+    let id_length = user.id.encode_utf16().count();
+    if id_length == 0 || id_length > COMMENTER_TOKEN_USER_ID_MAX_LENGTH {
+        return Err(invalid_argument(
+            "user.id must be a string of 1 to 256 characters",
+        ));
+    }
+    let ttl = options
+        .expires_in_seconds
+        .unwrap_or(DEFAULT_COMMENTER_TOKEN_SECONDS);
+    if ttl < 1 {
+        return Err(invalid_argument(
+            "expires_in_seconds must be a whole number of seconds, at least 1",
+        ));
+    }
+    let prefix_length = if api_key.starts_with("clsk_") { 13 } else { 8 };
+    let prefix: String = api_key.chars().take(prefix_length).collect();
+    let expires_at = now + u64::from(ttl.min(MAX_COMMENTER_TOKEN_SECONDS)) * 1000;
+    // Field order and escaping as JavaScript's JSON.stringify writes them, which serde_json
+    // matches, as for upload tokens.
+    #[derive(Serialize)]
+    struct Claims<'a> {
+        v: u8,
+        s: &'a str,
+        k: &'a str,
+        e: u64,
+        u: &'a str,
+        n: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        a: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        m: Option<&'a str>,
+    }
+    let claims = Claims {
+        v: 1,
+        s: &options.site_id,
+        k: &prefix,
+        e: expires_at,
+        u: &user.id,
+        n: &user.name,
+        a: user.avatar_url.as_deref().filter(|url| !url.is_empty()),
+        m: user.email.as_deref().filter(|email| !email.is_empty()),
+    };
+    let body = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .encode(serde_json::to_vec(&claims).map_err(|e| invalid_argument(e.to_string()))?);
+    let secret: String = Sha256::digest(api_key.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes())
+        .map_err(|e| invalid_argument(e.to_string()))?;
+    mac.update(format!("calmlens-commenter-token:v1:{body}").as_bytes());
+    let signature: String = mac
+        .finalize()
+        .into_bytes()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    Ok(SignedCommenterToken {
+        token: format!("clct_{body}.{signature}"),
         expires_at,
     })
 }

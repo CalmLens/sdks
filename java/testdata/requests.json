@@ -3387,6 +3387,889 @@
     "response": {}
   },
   {
+    "operation": "sites.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "site-1",
+          "projectId": "proj-1",
+          "name": "Daily Bugle",
+          "origins": [
+            "https://dailybugle.example"
+          ],
+          "comments": {
+            "enabled": true,
+            "signIn": {
+              "sso": true,
+              "email": false
+            },
+            "premoderation": "new-commenters",
+            "newCommenterComments": 3,
+            "sort": "newest",
+            "reactions": true,
+            "replyEmails": true,
+            "closeAfterDays": 30,
+            "theme": {
+              "colorScheme": "auto",
+              "primary": "#5b4cf5",
+              "background": null,
+              "surface": null,
+              "text": null,
+              "border": null,
+              "radius": 8,
+              "fontFamily": null
+            }
+          },
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000,
+          "revision": 2
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "sites.list",
+    "options": {
+      "cursor": "opaque+/cursor=",
+      "pageSize": 20
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/sites",
+      "query": {
+        "cursor": "opaque+/cursor=",
+        "pageSize": "20"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "site-1",
+          "projectId": "proj-1",
+          "name": "Daily Bugle",
+          "origins": [
+            "https://dailybugle.example"
+          ],
+          "comments": {
+            "enabled": true,
+            "signIn": {
+              "sso": true,
+              "email": false
+            },
+            "premoderation": "new-commenters",
+            "newCommenterComments": 3,
+            "sort": "newest",
+            "reactions": true,
+            "replyEmails": true,
+            "closeAfterDays": 30,
+            "theme": {
+              "colorScheme": "auto",
+              "primary": "#5b4cf5",
+              "background": null,
+              "surface": null,
+              "text": null,
+              "border": null,
+              "radius": 8,
+              "fontFamily": null
+            }
+          },
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000,
+          "revision": 2
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "sites.create",
+    "options": {
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": {
+        "name": "Daily Bugle",
+        "origins": [
+          "https://dailybugle.example"
+        ]
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    }
+  },
+  {
+    "operation": "sites.create",
+    "options": {
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example",
+        "http://localhost:3000"
+      ],
+      "comments": {
+        "premoderation": "new-commenters",
+        "signIn": {
+          "sso": true,
+          "email": false
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": {
+        "name": "Daily Bugle",
+        "origins": [
+          "https://dailybugle.example",
+          "http://localhost:3000"
+        ],
+        "comments": {
+          "premoderation": "new-commenters",
+          "signIn": {
+            "sso": true,
+            "email": false
+          }
+        }
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    }
+  },
+  {
+    "operation": "sites.retrieve",
+    "options": {
+      "siteId": "site/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site%2F1%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    }
+  },
+  {
+    "operation": "sites.update",
+    "options": {
+      "siteId": "site-1",
+      "name": "Bugle",
+      "comments": {
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "closeAfterDays": null
+      },
+      "revision": 2
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/sites/site-1",
+      "query": {},
+      "body": {
+        "name": "Bugle",
+        "comments": {
+          "signIn": {
+            "sso": true,
+            "email": false
+          },
+          "closeAfterDays": null
+        },
+        "revision": 2
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    }
+  },
+  {
+    "operation": "sites.delete",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/sites/site-1",
+      "query": {},
+      "body": null
+    },
+    "response": {}
+  },
+  {
+    "operation": "sites.importComments",
+    "options": {
+      "siteId": "site-1",
+      "comments": [
+        {
+          "id": "c-1",
+          "thread": {
+            "key": "article-1842",
+            "url": "https://dailybugle.example/1842",
+            "title": "News"
+          },
+          "author": {
+            "id": "u-7",
+            "name": "Priya",
+            "email": "priya@example.com"
+          },
+          "body": "Great piece.",
+          "createdAt": 1765000000000
+        },
+        {
+          "id": "c-2",
+          "parentId": "c-1",
+          "thread": {
+            "key": "article-1842"
+          },
+          "author": {
+            "id": "u-8",
+            "name": "Sam",
+            "avatarUrl": null
+          },
+          "body": "Agreed.",
+          "createdAt": 1765000100000,
+          "status": "removed"
+        }
+      ],
+      "classify": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site-1/comment-imports",
+      "query": {},
+      "body": {
+        "comments": [
+          {
+            "id": "c-1",
+            "thread": {
+              "key": "article-1842",
+              "url": "https://dailybugle.example/1842",
+              "title": "News"
+            },
+            "author": {
+              "id": "u-7",
+              "name": "Priya",
+              "email": "priya@example.com"
+            },
+            "body": "Great piece.",
+            "createdAt": 1765000000000
+          },
+          {
+            "id": "c-2",
+            "parentId": "c-1",
+            "thread": {
+              "key": "article-1842"
+            },
+            "author": {
+              "id": "u-8",
+              "name": "Sam",
+              "avatarUrl": null
+            },
+            "body": "Agreed.",
+            "createdAt": 1765000100000,
+            "status": "removed"
+          }
+        ],
+        "classify": true
+      }
+    },
+    "response": {
+      "imported": 1,
+      "skipped": 0,
+      "failed": [
+        {
+          "id": "c-2",
+          "code": "comment/parent-not-found"
+        }
+      ]
+    }
+  },
+  {
+    "operation": "commentThreads.list",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/comment-threads",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cthr-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "premoderation": null,
+          "commentCount": 12,
+          "createdAt": 1760000000000,
+          "lastCommentAt": 1760000900000,
+          "revision": 3
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "commentThreads.list",
+    "options": {
+      "siteId": "site-1",
+      "cursor": "opaque+/cursor=",
+      "pageSize": 20,
+      "status": "open",
+      "key": "a/b c"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/comment-threads",
+      "query": {
+        "cursor": "opaque+/cursor=",
+        "pageSize": "20",
+        "status": "open",
+        "key": "a/b c"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cthr-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "premoderation": null,
+          "commentCount": 12,
+          "createdAt": 1760000000000,
+          "lastCommentAt": 1760000900000,
+          "revision": 3
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "commentThreads.retrieve",
+    "options": {
+      "threadId": "thread/1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comment-threads/thread%2F1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cthr-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "commentCount": 12,
+      "createdAt": 1760000000000,
+      "lastCommentAt": 1760000900000,
+      "revision": 3
+    }
+  },
+  {
+    "operation": "commentThreads.update",
+    "options": {
+      "threadId": "thread-1",
+      "status": "closed",
+      "premoderation": null,
+      "title": null
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comment-threads/thread-1",
+      "query": {},
+      "body": {
+        "status": "closed",
+        "premoderation": null,
+        "title": null
+      }
+    },
+    "response": {
+      "id": "cthr-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "commentCount": 12,
+      "createdAt": 1760000000000,
+      "lastCommentAt": 1760000900000,
+      "revision": 3
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/comments",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site-1",
+      "threadId": "thread-1",
+      "commenterId": "cmtr-1",
+      "status": "pending",
+      "pageSize": 20
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/comments",
+      "query": {
+        "threadId": "thread-1",
+        "commenterId": "cmtr-1",
+        "status": "pending",
+        "pageSize": "20"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "comments.retrieve",
+    "options": {
+      "commentId": "comment-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comments/comment-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cmt-2",
+      "siteId": "site-1",
+      "threadId": "cthr-1",
+      "parentId": "cmt-1",
+      "depth": 1,
+      "author": {
+        "id": "cmtr-1",
+        "name": "Priya",
+        "avatarUrl": null
+      },
+      "body": "Great piece.",
+      "status": "published",
+      "removedBy": null,
+      "assetId": "asset-1",
+      "featured": true,
+      "likes": 4,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1760000100000,
+      "editedAt": null
+    }
+  },
+  {
+    "operation": "comments.update",
+    "options": {
+      "commentId": "comment-1",
+      "featured": true,
+      "status": "removed"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comments/comment-1",
+      "query": {},
+      "body": {
+        "featured": true,
+        "status": "removed"
+      }
+    },
+    "response": {
+      "id": "cmt-2",
+      "siteId": "site-1",
+      "threadId": "cthr-1",
+      "parentId": "cmt-1",
+      "depth": 1,
+      "author": {
+        "id": "cmtr-1",
+        "name": "Priya",
+        "avatarUrl": null
+      },
+      "body": "Great piece.",
+      "status": "published",
+      "removedBy": null,
+      "assetId": "asset-1",
+      "featured": true,
+      "likes": 4,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1760000100000,
+      "editedAt": null
+    }
+  },
+  {
+    "operation": "commenters.list",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/commenters",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmtr-1",
+          "siteId": "site-1",
+          "externalId": "user-42",
+          "name": "Priya",
+          "avatarUrl": "https://dailybugle.example/avatars/42.png",
+          "email": "priya@example.com",
+          "replyEmails": true,
+          "publishedComments": 5,
+          "createdAt": 1750000000000,
+          "lastSeenAt": 1760000000000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "commenters.list",
+    "options": {
+      "siteId": "site-1",
+      "cursor": "opaque+/cursor=",
+      "pageSize": 20
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/commenters",
+      "query": {
+        "cursor": "opaque+/cursor=",
+        "pageSize": "20"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmtr-1",
+          "siteId": "site-1",
+          "externalId": "user-42",
+          "name": "Priya",
+          "avatarUrl": "https://dailybugle.example/avatars/42.png",
+          "email": "priya@example.com",
+          "replyEmails": true,
+          "publishedComments": 5,
+          "createdAt": 1750000000000,
+          "lastSeenAt": 1760000000000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "commenters.retrieve",
+    "options": {
+      "commenterId": "commenter-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/commenters/commenter-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cmtr-1",
+      "siteId": "site-1",
+      "externalId": "user-42",
+      "name": "Priya",
+      "avatarUrl": "https://dailybugle.example/avatars/42.png",
+      "email": "priya@example.com",
+      "replyEmails": true,
+      "publishedComments": 5,
+      "createdAt": 1750000000000,
+      "lastSeenAt": 1760000000000
+    }
+  },
+  {
+    "operation": "commenters.export",
+    "options": {
+      "commenterId": "commenter-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/commenters/commenter-1/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "commenter": {
+        "id": "cmtr-1",
+        "siteId": "site-1",
+        "externalId": "user-42",
+        "name": "Priya",
+        "avatarUrl": "https://dailybugle.example/avatars/42.png",
+        "email": "priya@example.com",
+        "replyEmails": true,
+        "publishedComments": 5,
+        "createdAt": 1750000000000,
+        "lastSeenAt": 1760000000000
+      },
+      "comments": [
+        {
+          "id": "cmt-2",
+          "threadKey": "article-1842",
+          "threadUrl": "https://dailybugle.example/1842",
+          "parentId": "cmt-1",
+          "body": "Great piece.",
+          "status": "published",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt-1",
+          "createdAt": 1760000200000
+        }
+      ]
+    }
+  },
+  {
+    "operation": "commenters.delete",
+    "options": {
+      "commenterId": "commenter-1"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/commenters/commenter-1",
+      "query": {},
+      "body": null
+    },
+    "response": {}
+  },
+  {
     "operation": "hashLists.list",
     "options": {},
     "request": {
@@ -91847,6 +92730,1896 @@
     "fullModel": true
   },
   {
+    "operation": "sites.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "name": "example",
+          "origins": [
+            "https://example.com"
+          ],
+          "comments": {
+            "enabled": true,
+            "signIn": {
+              "sso": true,
+              "email": true
+            },
+            "premoderation": "off",
+            "newCommenterComments": 1,
+            "sort": "newest",
+            "reactions": true,
+            "replyEmails": true,
+            "closeAfterDays": 1,
+            "theme": {
+              "colorScheme": "auto",
+              "primary": "#2563eb",
+              "background": "#2563eb",
+              "surface": "#2563eb",
+              "text": "#2563eb",
+              "border": "#2563eb",
+              "radius": 1,
+              "fontFamily": "example"
+            }
+          },
+          "createdAt": 1767225600000,
+          "updatedAt": 1767225900000,
+          "revision": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "sites.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "name": "example",
+          "origins": [
+            "https://example.com"
+          ],
+          "comments": {
+            "enabled": true,
+            "signIn": {
+              "sso": true,
+              "email": true
+            },
+            "premoderation": "new-commenters",
+            "newCommenterComments": 1,
+            "sort": "oldest",
+            "reactions": true,
+            "replyEmails": true,
+            "closeAfterDays": 1,
+            "theme": {
+              "colorScheme": "light",
+              "primary": "#2563eb",
+              "background": "#2563eb",
+              "surface": "#2563eb",
+              "text": "#2563eb",
+              "border": "#2563eb",
+              "radius": 1,
+              "fontFamily": "example"
+            }
+          },
+          "createdAt": 1767225600000,
+          "updatedAt": 1767225900000,
+          "revision": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "sites.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "name": "example",
+          "origins": [
+            "https://example.com"
+          ],
+          "comments": {
+            "enabled": true,
+            "signIn": {
+              "sso": true,
+              "email": true
+            },
+            "premoderation": "all",
+            "newCommenterComments": 1,
+            "sort": "top",
+            "reactions": true,
+            "replyEmails": true,
+            "closeAfterDays": 1,
+            "theme": {
+              "colorScheme": "dark",
+              "primary": "#2563eb",
+              "background": "#2563eb",
+              "surface": "#2563eb",
+              "text": "#2563eb",
+              "border": "#2563eb",
+              "radius": 1,
+              "fontFamily": "example"
+            }
+          },
+          "createdAt": 1767225600000,
+          "updatedAt": 1767225900000,
+          "revision": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "sites.create",
+    "options": {
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": {
+        "name": "Daily Bugle",
+        "origins": [
+          "https://dailybugle.example"
+        ]
+      }
+    },
+    "response": {
+      "id": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "name": "example",
+      "origins": [
+        "https://example.com"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "off",
+        "newCommenterComments": 1,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      },
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "sites.create",
+    "options": {
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": {
+        "name": "Daily Bugle",
+        "origins": [
+          "https://dailybugle.example"
+        ]
+      }
+    },
+    "response": {
+      "id": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "name": "example",
+      "origins": [
+        "https://example.com"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 1,
+        "sort": "oldest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "light",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      },
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "sites.create",
+    "options": {
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": {
+        "name": "Daily Bugle",
+        "origins": [
+          "https://dailybugle.example"
+        ]
+      }
+    },
+    "response": {
+      "id": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "name": "example",
+      "origins": [
+        "https://example.com"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "all",
+        "newCommenterComments": 1,
+        "sort": "top",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "dark",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      },
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "sites.retrieve",
+    "options": {
+      "siteId": "site/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site%2F1%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "name": "example",
+      "origins": [
+        "https://example.com"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "off",
+        "newCommenterComments": 1,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      },
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "sites.retrieve",
+    "options": {
+      "siteId": "site/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site%2F1%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "name": "example",
+      "origins": [
+        "https://example.com"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 1,
+        "sort": "oldest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "light",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      },
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "sites.retrieve",
+    "options": {
+      "siteId": "site/1 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site%2F1%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "name": "example",
+      "origins": [
+        "https://example.com"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "all",
+        "newCommenterComments": 1,
+        "sort": "top",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "dark",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      },
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "sites.update",
+    "options": {
+      "siteId": "site-1",
+      "name": "Bugle",
+      "comments": {
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "closeAfterDays": null
+      },
+      "revision": 2
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/sites/site-1",
+      "query": {},
+      "body": {
+        "name": "Bugle",
+        "comments": {
+          "signIn": {
+            "sso": true,
+            "email": false
+          },
+          "closeAfterDays": null
+        },
+        "revision": 2
+      }
+    },
+    "response": {
+      "id": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "name": "example",
+      "origins": [
+        "https://example.com"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "off",
+        "newCommenterComments": 1,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      },
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "sites.update",
+    "options": {
+      "siteId": "site-1",
+      "name": "Bugle",
+      "comments": {
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "closeAfterDays": null
+      },
+      "revision": 2
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/sites/site-1",
+      "query": {},
+      "body": {
+        "name": "Bugle",
+        "comments": {
+          "signIn": {
+            "sso": true,
+            "email": false
+          },
+          "closeAfterDays": null
+        },
+        "revision": 2
+      }
+    },
+    "response": {
+      "id": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "name": "example",
+      "origins": [
+        "https://example.com"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 1,
+        "sort": "oldest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "light",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      },
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "sites.update",
+    "options": {
+      "siteId": "site-1",
+      "name": "Bugle",
+      "comments": {
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "closeAfterDays": null
+      },
+      "revision": 2
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/sites/site-1",
+      "query": {},
+      "body": {
+        "name": "Bugle",
+        "comments": {
+          "signIn": {
+            "sso": true,
+            "email": false
+          },
+          "closeAfterDays": null
+        },
+        "revision": 2
+      }
+    },
+    "response": {
+      "id": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "name": "example",
+      "origins": [
+        "https://example.com"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "all",
+        "newCommenterComments": 1,
+        "sort": "top",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "dark",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      },
+      "createdAt": 1767225600000,
+      "updatedAt": 1767225900000,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "sites.importComments",
+    "options": {
+      "siteId": "site-1",
+      "comments": [
+        {
+          "id": "c-1",
+          "thread": {
+            "key": "article-1842",
+            "url": "https://dailybugle.example/1842",
+            "title": "News"
+          },
+          "author": {
+            "id": "u-7",
+            "name": "Priya",
+            "email": "priya@example.com"
+          },
+          "body": "Great piece.",
+          "createdAt": 1765000000000
+        },
+        {
+          "id": "c-2",
+          "parentId": "c-1",
+          "thread": {
+            "key": "article-1842"
+          },
+          "author": {
+            "id": "u-8",
+            "name": "Sam",
+            "avatarUrl": null
+          },
+          "body": "Agreed.",
+          "createdAt": 1765000100000,
+          "status": "removed"
+        }
+      ],
+      "classify": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site-1/comment-imports",
+      "query": {},
+      "body": {
+        "comments": [
+          {
+            "id": "c-1",
+            "thread": {
+              "key": "article-1842",
+              "url": "https://dailybugle.example/1842",
+              "title": "News"
+            },
+            "author": {
+              "id": "u-7",
+              "name": "Priya",
+              "email": "priya@example.com"
+            },
+            "body": "Great piece.",
+            "createdAt": 1765000000000
+          },
+          {
+            "id": "c-2",
+            "parentId": "c-1",
+            "thread": {
+              "key": "article-1842"
+            },
+            "author": {
+              "id": "u-8",
+              "name": "Sam",
+              "avatarUrl": null
+            },
+            "body": "Agreed.",
+            "createdAt": 1765000100000,
+            "status": "removed"
+          }
+        ],
+        "classify": true
+      }
+    },
+    "response": {
+      "imported": 1,
+      "skipped": 1,
+      "failed": [
+        {
+          "id": "example",
+          "code": "example"
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commentThreads.list",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/comment-threads",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "key": "example",
+          "url": "https://example.com",
+          "title": "example",
+          "status": "open",
+          "premoderation": "off",
+          "commentCount": 1,
+          "createdAt": 1,
+          "lastCommentAt": 1,
+          "revision": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commentThreads.list",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/comment-threads",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "key": "example",
+          "url": "https://example.com",
+          "title": "example",
+          "status": "closed",
+          "premoderation": "new-commenters",
+          "commentCount": 1,
+          "createdAt": 1,
+          "lastCommentAt": 1,
+          "revision": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commentThreads.list",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/comment-threads",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "key": "example",
+          "url": "https://example.com",
+          "title": "example",
+          "status": "open",
+          "premoderation": "all",
+          "commentCount": 1,
+          "createdAt": 1,
+          "lastCommentAt": 1,
+          "revision": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commentThreads.retrieve",
+    "options": {
+      "threadId": "thread/1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comment-threads/thread%2F1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "key": "example",
+      "url": "https://example.com",
+      "title": "example",
+      "status": "open",
+      "premoderation": "off",
+      "commentCount": 1,
+      "createdAt": 1,
+      "lastCommentAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commentThreads.retrieve",
+    "options": {
+      "threadId": "thread/1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comment-threads/thread%2F1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "key": "example",
+      "url": "https://example.com",
+      "title": "example",
+      "status": "closed",
+      "premoderation": "new-commenters",
+      "commentCount": 1,
+      "createdAt": 1,
+      "lastCommentAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commentThreads.retrieve",
+    "options": {
+      "threadId": "thread/1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comment-threads/thread%2F1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "key": "example",
+      "url": "https://example.com",
+      "title": "example",
+      "status": "open",
+      "premoderation": "all",
+      "commentCount": 1,
+      "createdAt": 1,
+      "lastCommentAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commentThreads.update",
+    "options": {
+      "threadId": "thread-1",
+      "status": "closed",
+      "premoderation": null,
+      "title": null
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comment-threads/thread-1",
+      "query": {},
+      "body": {
+        "status": "closed",
+        "premoderation": null,
+        "title": null
+      }
+    },
+    "response": {
+      "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "key": "example",
+      "url": "https://example.com",
+      "title": "example",
+      "status": "open",
+      "premoderation": "off",
+      "commentCount": 1,
+      "createdAt": 1,
+      "lastCommentAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commentThreads.update",
+    "options": {
+      "threadId": "thread-1",
+      "status": "closed",
+      "premoderation": null,
+      "title": null
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comment-threads/thread-1",
+      "query": {},
+      "body": {
+        "status": "closed",
+        "premoderation": null,
+        "title": null
+      }
+    },
+    "response": {
+      "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "key": "example",
+      "url": "https://example.com",
+      "title": "example",
+      "status": "closed",
+      "premoderation": "new-commenters",
+      "commentCount": 1,
+      "createdAt": 1,
+      "lastCommentAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commentThreads.update",
+    "options": {
+      "threadId": "thread-1",
+      "status": "closed",
+      "premoderation": null,
+      "title": null
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comment-threads/thread-1",
+      "query": {},
+      "body": {
+        "status": "closed",
+        "premoderation": null,
+        "title": null
+      }
+    },
+    "response": {
+      "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "key": "example",
+      "url": "https://example.com",
+      "title": "example",
+      "status": "open",
+      "premoderation": "all",
+      "commentCount": 1,
+      "createdAt": 1,
+      "lastCommentAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/comments",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "depth": 1,
+          "author": {
+            "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+            "name": "example",
+            "avatarUrl": "example"
+          },
+          "body": "example",
+          "status": "published",
+          "removedBy": "moderation",
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "featured": true,
+          "likes": 1,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/comments",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "depth": 1,
+          "author": {
+            "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+            "name": "example",
+            "avatarUrl": "example"
+          },
+          "body": "example",
+          "status": "limited",
+          "removedBy": "moderator",
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "featured": true,
+          "likes": 1,
+          "replyCount": 1,
+          "source": "imported",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/comments",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "depth": 1,
+          "author": {
+            "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+            "name": "example",
+            "avatarUrl": "example"
+          },
+          "body": "example",
+          "status": "pending",
+          "removedBy": "moderation",
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "featured": true,
+          "likes": 1,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/comments",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "depth": 1,
+          "author": {
+            "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+            "name": "example",
+            "avatarUrl": "example"
+          },
+          "body": "example",
+          "status": "removed",
+          "removedBy": "moderator",
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "featured": true,
+          "likes": 1,
+          "replyCount": 1,
+          "source": "imported",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/comments",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "depth": 1,
+          "author": {
+            "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+            "name": "example",
+            "avatarUrl": "example"
+          },
+          "body": "example",
+          "status": "deleted",
+          "removedBy": "moderation",
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "featured": true,
+          "likes": 1,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.retrieve",
+    "options": {
+      "commentId": "comment-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comments/comment-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "depth": 1,
+      "author": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "name": "example",
+        "avatarUrl": "example"
+      },
+      "body": "example",
+      "status": "published",
+      "removedBy": "moderation",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "featured": true,
+      "likes": 1,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1,
+      "editedAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.retrieve",
+    "options": {
+      "commentId": "comment-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comments/comment-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "depth": 1,
+      "author": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "name": "example",
+        "avatarUrl": "example"
+      },
+      "body": "example",
+      "status": "limited",
+      "removedBy": "moderator",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "featured": true,
+      "likes": 1,
+      "replyCount": 1,
+      "source": "imported",
+      "createdAt": 1,
+      "editedAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.retrieve",
+    "options": {
+      "commentId": "comment-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comments/comment-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "depth": 1,
+      "author": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "name": "example",
+        "avatarUrl": "example"
+      },
+      "body": "example",
+      "status": "pending",
+      "removedBy": "moderation",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "featured": true,
+      "likes": 1,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1,
+      "editedAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.retrieve",
+    "options": {
+      "commentId": "comment-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comments/comment-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "depth": 1,
+      "author": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "name": "example",
+        "avatarUrl": "example"
+      },
+      "body": "example",
+      "status": "removed",
+      "removedBy": "moderator",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "featured": true,
+      "likes": 1,
+      "replyCount": 1,
+      "source": "imported",
+      "createdAt": 1,
+      "editedAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.retrieve",
+    "options": {
+      "commentId": "comment-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comments/comment-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "depth": 1,
+      "author": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "name": "example",
+        "avatarUrl": "example"
+      },
+      "body": "example",
+      "status": "deleted",
+      "removedBy": "moderation",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "featured": true,
+      "likes": 1,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1,
+      "editedAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.update",
+    "options": {
+      "commentId": "comment-1",
+      "featured": true,
+      "status": "removed"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comments/comment-1",
+      "query": {},
+      "body": {
+        "featured": true,
+        "status": "removed"
+      }
+    },
+    "response": {
+      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "depth": 1,
+      "author": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "name": "example",
+        "avatarUrl": "example"
+      },
+      "body": "example",
+      "status": "published",
+      "removedBy": "moderation",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "featured": true,
+      "likes": 1,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1,
+      "editedAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.update",
+    "options": {
+      "commentId": "comment-1",
+      "featured": true,
+      "status": "removed"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comments/comment-1",
+      "query": {},
+      "body": {
+        "featured": true,
+        "status": "removed"
+      }
+    },
+    "response": {
+      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "depth": 1,
+      "author": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "name": "example",
+        "avatarUrl": "example"
+      },
+      "body": "example",
+      "status": "limited",
+      "removedBy": "moderator",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "featured": true,
+      "likes": 1,
+      "replyCount": 1,
+      "source": "imported",
+      "createdAt": 1,
+      "editedAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.update",
+    "options": {
+      "commentId": "comment-1",
+      "featured": true,
+      "status": "removed"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comments/comment-1",
+      "query": {},
+      "body": {
+        "featured": true,
+        "status": "removed"
+      }
+    },
+    "response": {
+      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "depth": 1,
+      "author": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "name": "example",
+        "avatarUrl": "example"
+      },
+      "body": "example",
+      "status": "pending",
+      "removedBy": "moderation",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "featured": true,
+      "likes": 1,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1,
+      "editedAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.update",
+    "options": {
+      "commentId": "comment-1",
+      "featured": true,
+      "status": "removed"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comments/comment-1",
+      "query": {},
+      "body": {
+        "featured": true,
+        "status": "removed"
+      }
+    },
+    "response": {
+      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "depth": 1,
+      "author": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "name": "example",
+        "avatarUrl": "example"
+      },
+      "body": "example",
+      "status": "removed",
+      "removedBy": "moderator",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "featured": true,
+      "likes": 1,
+      "replyCount": 1,
+      "source": "imported",
+      "createdAt": 1,
+      "editedAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "comments.update",
+    "options": {
+      "commentId": "comment-1",
+      "featured": true,
+      "status": "removed"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comments/comment-1",
+      "query": {},
+      "body": {
+        "featured": true,
+        "status": "removed"
+      }
+    },
+    "response": {
+      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "depth": 1,
+      "author": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "name": "example",
+        "avatarUrl": "example"
+      },
+      "body": "example",
+      "status": "deleted",
+      "removedBy": "moderation",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "featured": true,
+      "likes": 1,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1,
+      "editedAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commenters.list",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site-1/commenters",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "externalId": "example",
+          "name": "example",
+          "avatarUrl": "example",
+          "email": "example",
+          "replyEmails": true,
+          "publishedComments": 1,
+          "createdAt": 1,
+          "lastSeenAt": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commenters.retrieve",
+    "options": {
+      "commenterId": "commenter-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/commenters/commenter-1",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "externalId": "example",
+      "name": "example",
+      "avatarUrl": "example",
+      "email": "example",
+      "replyEmails": true,
+      "publishedComments": 1,
+      "createdAt": 1,
+      "lastSeenAt": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commenters.export",
+    "options": {
+      "commenterId": "commenter-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/commenters/commenter-1/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "commenter": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatarUrl": "example",
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1,
+        "lastSeenAt": 1
+      },
+      "comments": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadKey": "example",
+          "threadUrl": "example",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "body": "example",
+          "status": "published",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "createdAt": 1
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commenters.export",
+    "options": {
+      "commenterId": "commenter-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/commenters/commenter-1/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "commenter": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatarUrl": "example",
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1,
+        "lastSeenAt": 1
+      },
+      "comments": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadKey": "example",
+          "threadUrl": "example",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "body": "example",
+          "status": "limited",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "createdAt": 1
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commenters.export",
+    "options": {
+      "commenterId": "commenter-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/commenters/commenter-1/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "commenter": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatarUrl": "example",
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1,
+        "lastSeenAt": 1
+      },
+      "comments": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadKey": "example",
+          "threadUrl": "example",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "body": "example",
+          "status": "pending",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "createdAt": 1
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commenters.export",
+    "options": {
+      "commenterId": "commenter-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/commenters/commenter-1/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "commenter": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatarUrl": "example",
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1,
+        "lastSeenAt": 1
+      },
+      "comments": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadKey": "example",
+          "threadUrl": "example",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "body": "example",
+          "status": "removed",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "createdAt": 1
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "commenters.export",
+    "options": {
+      "commenterId": "commenter-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/commenters/commenter-1/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "commenter": {
+        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatarUrl": "example",
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1,
+        "lastSeenAt": 1
+      },
+      "comments": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadKey": "example",
+          "threadUrl": "example",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "body": "example",
+          "status": "deleted",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "createdAt": 1
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
     "operation": "hashLists.list",
     "options": {},
     "request": {
@@ -118410,6 +121183,3688 @@
     "response": {},
     "inputContract": {
       "field": "authorId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "sites.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "site-1",
+          "projectId": "proj-1",
+          "name": "Daily Bugle",
+          "origins": [
+            "https://dailybugle.example"
+          ],
+          "comments": {
+            "enabled": true,
+            "signIn": {
+              "sso": true,
+              "email": false
+            },
+            "premoderation": "new-commenters",
+            "newCommenterComments": 3,
+            "sort": "newest",
+            "reactions": true,
+            "replyEmails": true,
+            "closeAfterDays": 30,
+            "theme": {
+              "colorScheme": "auto",
+              "primary": "#5b4cf5",
+              "background": null,
+              "surface": null,
+              "text": null,
+              "border": null,
+              "radius": 8,
+              "fontFamily": null
+            }
+          },
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000,
+          "revision": 2
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": []
+    }
+  },
+  {
+    "operation": "sites.list",
+    "options": {
+      "cursor": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/sites",
+      "query": {
+        "cursor": "example"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "site-1",
+          "projectId": "proj-1",
+          "name": "Daily Bugle",
+          "origins": [
+            "https://dailybugle.example"
+          ],
+          "comments": {
+            "enabled": true,
+            "signIn": {
+              "sso": true,
+              "email": false
+            },
+            "premoderation": "new-commenters",
+            "newCommenterComments": 3,
+            "sort": "newest",
+            "reactions": true,
+            "replyEmails": true,
+            "closeAfterDays": 30,
+            "theme": {
+              "colorScheme": "auto",
+              "primary": "#5b4cf5",
+              "background": null,
+              "surface": null,
+              "text": null,
+              "border": null,
+              "radius": 8,
+              "fontFamily": null
+            }
+          },
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000,
+          "revision": 2
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "cursor",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "sites.list",
+    "options": {
+      "pageSize": 1
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/sites",
+      "query": {
+        "pageSize": "1"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "site-1",
+          "projectId": "proj-1",
+          "name": "Daily Bugle",
+          "origins": [
+            "https://dailybugle.example"
+          ],
+          "comments": {
+            "enabled": true,
+            "signIn": {
+              "sso": true,
+              "email": false
+            },
+            "premoderation": "new-commenters",
+            "newCommenterComments": 3,
+            "sort": "newest",
+            "reactions": true,
+            "replyEmails": true,
+            "closeAfterDays": 30,
+            "theme": {
+              "colorScheme": "auto",
+              "primary": "#5b4cf5",
+              "background": null,
+              "surface": null,
+              "text": null,
+              "border": null,
+              "radius": 8,
+              "fontFamily": null
+            }
+          },
+          "createdAt": 1760000000000,
+          "updatedAt": 1760000500000,
+          "revision": 2
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "pageSize",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "sites.create",
+    "options": {
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": {
+        "name": "Daily Bugle",
+        "origins": [
+          "https://dailybugle.example"
+        ]
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "name",
+        "origins"
+      ]
+    }
+  },
+  {
+    "operation": "sites.create",
+    "options": {
+      "name": "example",
+      "origins": [
+        "https://dailybugle.example"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": {
+        "name": "example",
+        "origins": [
+          "https://dailybugle.example"
+        ]
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "name",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.create",
+    "options": {
+      "name": "Daily Bugle",
+      "origins": [
+        "https://example.com"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": {
+        "name": "Daily Bugle",
+        "origins": [
+          "https://example.com"
+        ]
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "origins",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.create",
+    "options": {
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "off",
+        "newCommenterComments": 1,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": {
+        "name": "Daily Bugle",
+        "origins": [
+          "https://dailybugle.example"
+        ],
+        "comments": {
+          "enabled": true,
+          "signIn": {
+            "sso": true,
+            "email": true
+          },
+          "premoderation": "off",
+          "newCommenterComments": 1,
+          "sort": "newest",
+          "reactions": true,
+          "replyEmails": true,
+          "closeAfterDays": 1,
+          "theme": {
+            "colorScheme": "auto",
+            "primary": "#2563eb",
+            "background": "#2563eb",
+            "surface": "#2563eb",
+            "text": "#2563eb",
+            "border": "#2563eb",
+            "radius": 1,
+            "fontFamily": "example"
+          }
+        }
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "comments",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.create",
+    "options": {
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 1,
+        "sort": "oldest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "light",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": {
+        "name": "Daily Bugle",
+        "origins": [
+          "https://dailybugle.example"
+        ],
+        "comments": {
+          "enabled": true,
+          "signIn": {
+            "sso": true,
+            "email": true
+          },
+          "premoderation": "new-commenters",
+          "newCommenterComments": 1,
+          "sort": "oldest",
+          "reactions": true,
+          "replyEmails": true,
+          "closeAfterDays": 1,
+          "theme": {
+            "colorScheme": "light",
+            "primary": "#2563eb",
+            "background": "#2563eb",
+            "surface": "#2563eb",
+            "text": "#2563eb",
+            "border": "#2563eb",
+            "radius": 1,
+            "fontFamily": "example"
+          }
+        }
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "comments",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.create",
+    "options": {
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "all",
+        "newCommenterComments": 1,
+        "sort": "top",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "dark",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/sites",
+      "query": {},
+      "body": {
+        "name": "Daily Bugle",
+        "origins": [
+          "https://dailybugle.example"
+        ],
+        "comments": {
+          "enabled": true,
+          "signIn": {
+            "sso": true,
+            "email": true
+          },
+          "premoderation": "all",
+          "newCommenterComments": 1,
+          "sort": "top",
+          "reactions": true,
+          "replyEmails": true,
+          "closeAfterDays": 1,
+          "theme": {
+            "colorScheme": "dark",
+            "primary": "#2563eb",
+            "background": "#2563eb",
+            "surface": "#2563eb",
+            "text": "#2563eb",
+            "border": "#2563eb",
+            "radius": 1,
+            "fontFamily": "example"
+          }
+        }
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "comments",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.retrieve",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "siteId"
+      ]
+    }
+  },
+  {
+    "operation": "sites.retrieve",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "siteId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "sites.update",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "query": {},
+      "body": {}
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "siteId"
+      ]
+    }
+  },
+  {
+    "operation": "sites.update",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "name": "Bugle",
+      "comments": {
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "closeAfterDays": null
+      },
+      "revision": 2
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "query": {},
+      "body": {
+        "name": "Bugle",
+        "comments": {
+          "signIn": {
+            "sso": true,
+            "email": false
+          },
+          "closeAfterDays": null
+        },
+        "revision": 2
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "siteId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "sites.update",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "name": "example",
+      "comments": {
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "closeAfterDays": null
+      },
+      "revision": 2
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "query": {},
+      "body": {
+        "name": "example",
+        "comments": {
+          "signIn": {
+            "sso": true,
+            "email": false
+          },
+          "closeAfterDays": null
+        },
+        "revision": 2
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "name",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.update",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "name": "Bugle",
+      "comments": {
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "closeAfterDays": null
+      },
+      "revision": 2,
+      "origins": [
+        "https://example.com"
+      ]
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "query": {},
+      "body": {
+        "name": "Bugle",
+        "comments": {
+          "signIn": {
+            "sso": true,
+            "email": false
+          },
+          "closeAfterDays": null
+        },
+        "revision": 2,
+        "origins": [
+          "https://example.com"
+        ]
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "origins",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.update",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "name": "Bugle",
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "off",
+        "newCommenterComments": 1,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      },
+      "revision": 2
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "query": {},
+      "body": {
+        "name": "Bugle",
+        "comments": {
+          "enabled": true,
+          "signIn": {
+            "sso": true,
+            "email": true
+          },
+          "premoderation": "off",
+          "newCommenterComments": 1,
+          "sort": "newest",
+          "reactions": true,
+          "replyEmails": true,
+          "closeAfterDays": 1,
+          "theme": {
+            "colorScheme": "auto",
+            "primary": "#2563eb",
+            "background": "#2563eb",
+            "surface": "#2563eb",
+            "text": "#2563eb",
+            "border": "#2563eb",
+            "radius": 1,
+            "fontFamily": "example"
+          }
+        },
+        "revision": 2
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "comments",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.update",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "name": "Bugle",
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 1,
+        "sort": "oldest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "light",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      },
+      "revision": 2
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "query": {},
+      "body": {
+        "name": "Bugle",
+        "comments": {
+          "enabled": true,
+          "signIn": {
+            "sso": true,
+            "email": true
+          },
+          "premoderation": "new-commenters",
+          "newCommenterComments": 1,
+          "sort": "oldest",
+          "reactions": true,
+          "replyEmails": true,
+          "closeAfterDays": 1,
+          "theme": {
+            "colorScheme": "light",
+            "primary": "#2563eb",
+            "background": "#2563eb",
+            "surface": "#2563eb",
+            "text": "#2563eb",
+            "border": "#2563eb",
+            "radius": 1,
+            "fontFamily": "example"
+          }
+        },
+        "revision": 2
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "comments",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.update",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "name": "Bugle",
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": true
+        },
+        "premoderation": "all",
+        "newCommenterComments": 1,
+        "sort": "top",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 1,
+        "theme": {
+          "colorScheme": "dark",
+          "primary": "#2563eb",
+          "background": "#2563eb",
+          "surface": "#2563eb",
+          "text": "#2563eb",
+          "border": "#2563eb",
+          "radius": 1,
+          "fontFamily": "example"
+        }
+      },
+      "revision": 2
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "query": {},
+      "body": {
+        "name": "Bugle",
+        "comments": {
+          "enabled": true,
+          "signIn": {
+            "sso": true,
+            "email": true
+          },
+          "premoderation": "all",
+          "newCommenterComments": 1,
+          "sort": "top",
+          "reactions": true,
+          "replyEmails": true,
+          "closeAfterDays": 1,
+          "theme": {
+            "colorScheme": "dark",
+            "primary": "#2563eb",
+            "background": "#2563eb",
+            "surface": "#2563eb",
+            "text": "#2563eb",
+            "border": "#2563eb",
+            "radius": 1,
+            "fontFamily": "example"
+          }
+        },
+        "revision": 2
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "comments",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.update",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "name": "Bugle",
+      "comments": {
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "closeAfterDays": null
+      },
+      "revision": 1
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "query": {},
+      "body": {
+        "name": "Bugle",
+        "comments": {
+          "signIn": {
+            "sso": true,
+            "email": false
+          },
+          "closeAfterDays": null
+        },
+        "revision": 1
+      }
+    },
+    "response": {
+      "id": "site-1",
+      "projectId": "proj-1",
+      "name": "Daily Bugle",
+      "origins": [
+        "https://dailybugle.example"
+      ],
+      "comments": {
+        "enabled": true,
+        "signIn": {
+          "sso": true,
+          "email": false
+        },
+        "premoderation": "new-commenters",
+        "newCommenterComments": 3,
+        "sort": "newest",
+        "reactions": true,
+        "replyEmails": true,
+        "closeAfterDays": 30,
+        "theme": {
+          "colorScheme": "auto",
+          "primary": "#5b4cf5",
+          "background": null,
+          "surface": null,
+          "text": null,
+          "border": null,
+          "radius": 8,
+          "fontFamily": null
+        }
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000,
+      "revision": 2
+    },
+    "inputContract": {
+      "field": "revision",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.delete",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "siteId"
+      ]
+    }
+  },
+  {
+    "operation": "sites.delete",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "field": "siteId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "sites.importComments",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "comments": [
+        {
+          "id": "c-1",
+          "thread": {
+            "key": "article-1842",
+            "url": "https://dailybugle.example/1842",
+            "title": "News"
+          },
+          "author": {
+            "id": "u-7",
+            "name": "Priya",
+            "email": "priya@example.com"
+          },
+          "body": "Great piece.",
+          "createdAt": 1765000000000
+        },
+        {
+          "id": "c-2",
+          "parentId": "c-1",
+          "thread": {
+            "key": "article-1842"
+          },
+          "author": {
+            "id": "u-8",
+            "name": "Sam",
+            "avatarUrl": null
+          },
+          "body": "Agreed.",
+          "createdAt": 1765000100000,
+          "status": "removed"
+        }
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-imports",
+      "query": {},
+      "body": {
+        "comments": [
+          {
+            "id": "c-1",
+            "thread": {
+              "key": "article-1842",
+              "url": "https://dailybugle.example/1842",
+              "title": "News"
+            },
+            "author": {
+              "id": "u-7",
+              "name": "Priya",
+              "email": "priya@example.com"
+            },
+            "body": "Great piece.",
+            "createdAt": 1765000000000
+          },
+          {
+            "id": "c-2",
+            "parentId": "c-1",
+            "thread": {
+              "key": "article-1842"
+            },
+            "author": {
+              "id": "u-8",
+              "name": "Sam",
+              "avatarUrl": null
+            },
+            "body": "Agreed.",
+            "createdAt": 1765000100000,
+            "status": "removed"
+          }
+        ]
+      }
+    },
+    "response": {
+      "imported": 1,
+      "skipped": 0,
+      "failed": [
+        {
+          "id": "c-2",
+          "code": "comment/parent-not-found"
+        }
+      ]
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "siteId",
+        "comments"
+      ]
+    }
+  },
+  {
+    "operation": "sites.importComments",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "comments": [
+        {
+          "id": "c-1",
+          "thread": {
+            "key": "article-1842",
+            "url": "https://dailybugle.example/1842",
+            "title": "News"
+          },
+          "author": {
+            "id": "u-7",
+            "name": "Priya",
+            "email": "priya@example.com"
+          },
+          "body": "Great piece.",
+          "createdAt": 1765000000000
+        },
+        {
+          "id": "c-2",
+          "parentId": "c-1",
+          "thread": {
+            "key": "article-1842"
+          },
+          "author": {
+            "id": "u-8",
+            "name": "Sam",
+            "avatarUrl": null
+          },
+          "body": "Agreed.",
+          "createdAt": 1765000100000,
+          "status": "removed"
+        }
+      ],
+      "classify": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-imports",
+      "query": {},
+      "body": {
+        "comments": [
+          {
+            "id": "c-1",
+            "thread": {
+              "key": "article-1842",
+              "url": "https://dailybugle.example/1842",
+              "title": "News"
+            },
+            "author": {
+              "id": "u-7",
+              "name": "Priya",
+              "email": "priya@example.com"
+            },
+            "body": "Great piece.",
+            "createdAt": 1765000000000
+          },
+          {
+            "id": "c-2",
+            "parentId": "c-1",
+            "thread": {
+              "key": "article-1842"
+            },
+            "author": {
+              "id": "u-8",
+              "name": "Sam",
+              "avatarUrl": null
+            },
+            "body": "Agreed.",
+            "createdAt": 1765000100000,
+            "status": "removed"
+          }
+        ],
+        "classify": true
+      }
+    },
+    "response": {
+      "imported": 1,
+      "skipped": 0,
+      "failed": [
+        {
+          "id": "c-2",
+          "code": "comment/parent-not-found"
+        }
+      ]
+    },
+    "inputContract": {
+      "field": "siteId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "sites.importComments",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "comments": [
+        {
+          "id": "example",
+          "parentId": "example",
+          "thread": {
+            "key": "example",
+            "url": "https://example.com",
+            "title": "example"
+          },
+          "author": {
+            "id": "example",
+            "name": "example",
+            "email": "person@example.com",
+            "avatarUrl": "https://example.com"
+          },
+          "body": "example",
+          "createdAt": 1,
+          "status": "published"
+        }
+      ],
+      "classify": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-imports",
+      "query": {},
+      "body": {
+        "comments": [
+          {
+            "id": "example",
+            "parentId": "example",
+            "thread": {
+              "key": "example",
+              "url": "https://example.com",
+              "title": "example"
+            },
+            "author": {
+              "id": "example",
+              "name": "example",
+              "email": "person@example.com",
+              "avatarUrl": "https://example.com"
+            },
+            "body": "example",
+            "createdAt": 1,
+            "status": "published"
+          }
+        ],
+        "classify": true
+      }
+    },
+    "response": {
+      "imported": 1,
+      "skipped": 0,
+      "failed": [
+        {
+          "id": "c-2",
+          "code": "comment/parent-not-found"
+        }
+      ]
+    },
+    "inputContract": {
+      "field": "comments",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.importComments",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "comments": [
+        {
+          "id": "example",
+          "parentId": "example",
+          "thread": {
+            "key": "example",
+            "url": "https://example.com",
+            "title": "example"
+          },
+          "author": {
+            "id": "example",
+            "name": "example",
+            "email": "person@example.com",
+            "avatarUrl": "https://example.com"
+          },
+          "body": "example",
+          "createdAt": 1,
+          "status": "removed"
+        }
+      ],
+      "classify": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-imports",
+      "query": {},
+      "body": {
+        "comments": [
+          {
+            "id": "example",
+            "parentId": "example",
+            "thread": {
+              "key": "example",
+              "url": "https://example.com",
+              "title": "example"
+            },
+            "author": {
+              "id": "example",
+              "name": "example",
+              "email": "person@example.com",
+              "avatarUrl": "https://example.com"
+            },
+            "body": "example",
+            "createdAt": 1,
+            "status": "removed"
+          }
+        ],
+        "classify": true
+      }
+    },
+    "response": {
+      "imported": 1,
+      "skipped": 0,
+      "failed": [
+        {
+          "id": "c-2",
+          "code": "comment/parent-not-found"
+        }
+      ]
+    },
+    "inputContract": {
+      "field": "comments",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.importComments",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "comments": [
+        {
+          "id": "example",
+          "parentId": "example",
+          "thread": {
+            "key": "example",
+            "url": "https://example.com",
+            "title": "example"
+          },
+          "author": {
+            "id": "example",
+            "name": "example",
+            "email": "person@example.com",
+            "avatarUrl": "https://example.com"
+          },
+          "body": "example",
+          "createdAt": 1,
+          "status": "deleted"
+        }
+      ],
+      "classify": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-imports",
+      "query": {},
+      "body": {
+        "comments": [
+          {
+            "id": "example",
+            "parentId": "example",
+            "thread": {
+              "key": "example",
+              "url": "https://example.com",
+              "title": "example"
+            },
+            "author": {
+              "id": "example",
+              "name": "example",
+              "email": "person@example.com",
+              "avatarUrl": "https://example.com"
+            },
+            "body": "example",
+            "createdAt": 1,
+            "status": "deleted"
+          }
+        ],
+        "classify": true
+      }
+    },
+    "response": {
+      "imported": 1,
+      "skipped": 0,
+      "failed": [
+        {
+          "id": "c-2",
+          "code": "comment/parent-not-found"
+        }
+      ]
+    },
+    "inputContract": {
+      "field": "comments",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.importComments",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "comments": [
+        {
+          "id": "c-1",
+          "thread": {
+            "key": "article-1842",
+            "url": "https://dailybugle.example/1842",
+            "title": "News"
+          },
+          "author": {
+            "id": "u-7",
+            "name": "Priya",
+            "email": "priya@example.com"
+          },
+          "body": "Great piece.",
+          "createdAt": 1765000000000
+        },
+        {
+          "id": "c-2",
+          "parentId": "c-1",
+          "thread": {
+            "key": "article-1842"
+          },
+          "author": {
+            "id": "u-8",
+            "name": "Sam",
+            "avatarUrl": null
+          },
+          "body": "Agreed.",
+          "createdAt": 1765000100000,
+          "status": "removed"
+        }
+      ],
+      "classify": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-imports",
+      "query": {},
+      "body": {
+        "comments": [
+          {
+            "id": "c-1",
+            "thread": {
+              "key": "article-1842",
+              "url": "https://dailybugle.example/1842",
+              "title": "News"
+            },
+            "author": {
+              "id": "u-7",
+              "name": "Priya",
+              "email": "priya@example.com"
+            },
+            "body": "Great piece.",
+            "createdAt": 1765000000000
+          },
+          {
+            "id": "c-2",
+            "parentId": "c-1",
+            "thread": {
+              "key": "article-1842"
+            },
+            "author": {
+              "id": "u-8",
+              "name": "Sam",
+              "avatarUrl": null
+            },
+            "body": "Agreed.",
+            "createdAt": 1765000100000,
+            "status": "removed"
+          }
+        ],
+        "classify": true
+      }
+    },
+    "response": {
+      "imported": 1,
+      "skipped": 0,
+      "failed": [
+        {
+          "id": "c-2",
+          "code": "comment/parent-not-found"
+        }
+      ]
+    },
+    "inputContract": {
+      "field": "classify",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "commentThreads.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-threads",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cthr-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "premoderation": null,
+          "commentCount": 12,
+          "createdAt": 1760000000000,
+          "lastCommentAt": 1760000900000,
+          "revision": 3
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "siteId"
+      ]
+    }
+  },
+  {
+    "operation": "commentThreads.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-threads",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cthr-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "premoderation": null,
+          "commentCount": 12,
+          "createdAt": 1760000000000,
+          "lastCommentAt": 1760000900000,
+          "revision": 3
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "siteId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "commentThreads.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "cursor": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-threads",
+      "query": {
+        "cursor": "example"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cthr-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "premoderation": null,
+          "commentCount": 12,
+          "createdAt": 1760000000000,
+          "lastCommentAt": 1760000900000,
+          "revision": 3
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "cursor",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "commentThreads.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "pageSize": 1
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-threads",
+      "query": {
+        "pageSize": "1"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cthr-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "premoderation": null,
+          "commentCount": 12,
+          "createdAt": 1760000000000,
+          "lastCommentAt": 1760000900000,
+          "revision": 3
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "pageSize",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "commentThreads.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "status": "open"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-threads",
+      "query": {
+        "status": "open"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cthr-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "premoderation": null,
+          "commentCount": 12,
+          "createdAt": 1760000000000,
+          "lastCommentAt": 1760000900000,
+          "revision": 3
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "commentThreads.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "status": "closed"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-threads",
+      "query": {
+        "status": "closed"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cthr-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "premoderation": null,
+          "commentCount": 12,
+          "createdAt": 1760000000000,
+          "lastCommentAt": 1760000900000,
+          "revision": 3
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "commentThreads.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "key": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-threads",
+      "query": {
+        "key": "example"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cthr-1",
+          "projectId": "proj-1",
+          "siteId": "site-1",
+          "key": "article-1842",
+          "url": "https://dailybugle.example/1842",
+          "title": "City council votes",
+          "status": "open",
+          "premoderation": null,
+          "commentCount": 12,
+          "createdAt": 1760000000000,
+          "lastCommentAt": 1760000900000,
+          "revision": 3
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "key",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "commentThreads.retrieve",
+    "options": {
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cthr-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "commentCount": 12,
+      "createdAt": 1760000000000,
+      "lastCommentAt": 1760000900000,
+      "revision": 3
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "threadId"
+      ]
+    }
+  },
+  {
+    "operation": "commentThreads.retrieve",
+    "options": {
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cthr-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "commentCount": 12,
+      "createdAt": 1760000000000,
+      "lastCommentAt": 1760000900000,
+      "revision": 3
+    },
+    "inputContract": {
+      "field": "threadId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "commentThreads.update",
+    "options": {
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": {}
+    },
+    "response": {
+      "id": "cthr-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "commentCount": 12,
+      "createdAt": 1760000000000,
+      "lastCommentAt": 1760000900000,
+      "revision": 3
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "threadId"
+      ]
+    }
+  },
+  {
+    "operation": "commentThreads.update",
+    "options": {
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "status": "closed",
+      "premoderation": null,
+      "title": null
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": {
+        "status": "closed",
+        "premoderation": null,
+        "title": null
+      }
+    },
+    "response": {
+      "id": "cthr-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "commentCount": 12,
+      "createdAt": 1760000000000,
+      "lastCommentAt": 1760000900000,
+      "revision": 3
+    },
+    "inputContract": {
+      "field": "threadId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "commentThreads.update",
+    "options": {
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "status": "open",
+      "premoderation": null,
+      "title": null
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": {
+        "status": "open",
+        "premoderation": null,
+        "title": null
+      }
+    },
+    "response": {
+      "id": "cthr-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "commentCount": 12,
+      "createdAt": 1760000000000,
+      "lastCommentAt": 1760000900000,
+      "revision": 3
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "commentThreads.update",
+    "options": {
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "status": "closed",
+      "premoderation": null,
+      "title": null
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": {
+        "status": "closed",
+        "premoderation": null,
+        "title": null
+      }
+    },
+    "response": {
+      "id": "cthr-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "commentCount": 12,
+      "createdAt": 1760000000000,
+      "lastCommentAt": 1760000900000,
+      "revision": 3
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "commentThreads.update",
+    "options": {
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "status": "closed",
+      "premoderation": "off",
+      "title": null
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": {
+        "status": "closed",
+        "premoderation": "off",
+        "title": null
+      }
+    },
+    "response": {
+      "id": "cthr-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "commentCount": 12,
+      "createdAt": 1760000000000,
+      "lastCommentAt": 1760000900000,
+      "revision": 3
+    },
+    "inputContract": {
+      "field": "premoderation",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "commentThreads.update",
+    "options": {
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "status": "closed",
+      "premoderation": "new-commenters",
+      "title": null
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": {
+        "status": "closed",
+        "premoderation": "new-commenters",
+        "title": null
+      }
+    },
+    "response": {
+      "id": "cthr-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "commentCount": 12,
+      "createdAt": 1760000000000,
+      "lastCommentAt": 1760000900000,
+      "revision": 3
+    },
+    "inputContract": {
+      "field": "premoderation",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "commentThreads.update",
+    "options": {
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "status": "closed",
+      "premoderation": "all",
+      "title": null
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": {
+        "status": "closed",
+        "premoderation": "all",
+        "title": null
+      }
+    },
+    "response": {
+      "id": "cthr-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "commentCount": 12,
+      "createdAt": 1760000000000,
+      "lastCommentAt": 1760000900000,
+      "revision": 3
+    },
+    "inputContract": {
+      "field": "premoderation",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "commentThreads.update",
+    "options": {
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "status": "closed",
+      "premoderation": null,
+      "title": "example"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "query": {},
+      "body": {
+        "status": "closed",
+        "premoderation": null,
+        "title": "example"
+      }
+    },
+    "response": {
+      "id": "cthr-1",
+      "projectId": "proj-1",
+      "siteId": "site-1",
+      "key": "article-1842",
+      "url": "https://dailybugle.example/1842",
+      "title": "City council votes",
+      "status": "open",
+      "premoderation": null,
+      "commentCount": 12,
+      "createdAt": 1760000000000,
+      "lastCommentAt": 1760000900000,
+      "revision": 3
+    },
+    "inputContract": {
+      "field": "title",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comments",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "siteId"
+      ]
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comments",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "siteId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "cursor": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comments",
+      "query": {
+        "cursor": "example"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "cursor",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "pageSize": 1
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comments",
+      "query": {
+        "pageSize": "1"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "pageSize",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comments",
+      "query": {
+        "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "threadId",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comments",
+      "query": {
+        "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "commenterId",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "status": "published"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comments",
+      "query": {
+        "status": "published"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "status": "limited"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comments",
+      "query": {
+        "status": "limited"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "status": "pending"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comments",
+      "query": {
+        "status": "pending"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "status": "removed"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comments",
+      "query": {
+        "status": "removed"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "comments.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "status": "deleted"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comments",
+      "query": {
+        "status": "deleted"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmt-2",
+          "siteId": "site-1",
+          "threadId": "cthr-1",
+          "parentId": "cmt-1",
+          "depth": 1,
+          "author": {
+            "id": "cmtr-1",
+            "name": "Priya",
+            "avatarUrl": null
+          },
+          "body": "Great piece.",
+          "status": "published",
+          "removedBy": null,
+          "assetId": "asset-1",
+          "featured": true,
+          "likes": 4,
+          "replyCount": 1,
+          "source": "posted",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "comments.retrieve",
+    "options": {
+      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cmt-2",
+      "siteId": "site-1",
+      "threadId": "cthr-1",
+      "parentId": "cmt-1",
+      "depth": 1,
+      "author": {
+        "id": "cmtr-1",
+        "name": "Priya",
+        "avatarUrl": null
+      },
+      "body": "Great piece.",
+      "status": "published",
+      "removedBy": null,
+      "assetId": "asset-1",
+      "featured": true,
+      "likes": 4,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1760000100000,
+      "editedAt": null
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "commentId"
+      ]
+    }
+  },
+  {
+    "operation": "comments.retrieve",
+    "options": {
+      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cmt-2",
+      "siteId": "site-1",
+      "threadId": "cthr-1",
+      "parentId": "cmt-1",
+      "depth": 1,
+      "author": {
+        "id": "cmtr-1",
+        "name": "Priya",
+        "avatarUrl": null
+      },
+      "body": "Great piece.",
+      "status": "published",
+      "removedBy": null,
+      "assetId": "asset-1",
+      "featured": true,
+      "likes": 4,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1760000100000,
+      "editedAt": null
+    },
+    "inputContract": {
+      "field": "commentId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "comments.update",
+    "options": {
+      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "query": {},
+      "body": {}
+    },
+    "response": {
+      "id": "cmt-2",
+      "siteId": "site-1",
+      "threadId": "cthr-1",
+      "parentId": "cmt-1",
+      "depth": 1,
+      "author": {
+        "id": "cmtr-1",
+        "name": "Priya",
+        "avatarUrl": null
+      },
+      "body": "Great piece.",
+      "status": "published",
+      "removedBy": null,
+      "assetId": "asset-1",
+      "featured": true,
+      "likes": 4,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1760000100000,
+      "editedAt": null
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "commentId"
+      ]
+    }
+  },
+  {
+    "operation": "comments.update",
+    "options": {
+      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "featured": true,
+      "status": "removed"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "query": {},
+      "body": {
+        "featured": true,
+        "status": "removed"
+      }
+    },
+    "response": {
+      "id": "cmt-2",
+      "siteId": "site-1",
+      "threadId": "cthr-1",
+      "parentId": "cmt-1",
+      "depth": 1,
+      "author": {
+        "id": "cmtr-1",
+        "name": "Priya",
+        "avatarUrl": null
+      },
+      "body": "Great piece.",
+      "status": "published",
+      "removedBy": null,
+      "assetId": "asset-1",
+      "featured": true,
+      "likes": 4,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1760000100000,
+      "editedAt": null
+    },
+    "inputContract": {
+      "field": "commentId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "comments.update",
+    "options": {
+      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "featured": true,
+      "status": "removed"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "query": {},
+      "body": {
+        "featured": true,
+        "status": "removed"
+      }
+    },
+    "response": {
+      "id": "cmt-2",
+      "siteId": "site-1",
+      "threadId": "cthr-1",
+      "parentId": "cmt-1",
+      "depth": 1,
+      "author": {
+        "id": "cmtr-1",
+        "name": "Priya",
+        "avatarUrl": null
+      },
+      "body": "Great piece.",
+      "status": "published",
+      "removedBy": null,
+      "assetId": "asset-1",
+      "featured": true,
+      "likes": 4,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1760000100000,
+      "editedAt": null
+    },
+    "inputContract": {
+      "field": "featured",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "comments.update",
+    "options": {
+      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "featured": true,
+      "status": "removed"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "query": {},
+      "body": {
+        "featured": true,
+        "status": "removed"
+      }
+    },
+    "response": {
+      "id": "cmt-2",
+      "siteId": "site-1",
+      "threadId": "cthr-1",
+      "parentId": "cmt-1",
+      "depth": 1,
+      "author": {
+        "id": "cmtr-1",
+        "name": "Priya",
+        "avatarUrl": null
+      },
+      "body": "Great piece.",
+      "status": "published",
+      "removedBy": null,
+      "assetId": "asset-1",
+      "featured": true,
+      "likes": 4,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1760000100000,
+      "editedAt": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "comments.update",
+    "options": {
+      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "featured": true,
+      "status": "published"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "query": {},
+      "body": {
+        "featured": true,
+        "status": "published"
+      }
+    },
+    "response": {
+      "id": "cmt-2",
+      "siteId": "site-1",
+      "threadId": "cthr-1",
+      "parentId": "cmt-1",
+      "depth": 1,
+      "author": {
+        "id": "cmtr-1",
+        "name": "Priya",
+        "avatarUrl": null
+      },
+      "body": "Great piece.",
+      "status": "published",
+      "removedBy": null,
+      "assetId": "asset-1",
+      "featured": true,
+      "likes": 4,
+      "replyCount": 1,
+      "source": "posted",
+      "createdAt": 1760000100000,
+      "editedAt": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "commenters.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/commenters",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmtr-1",
+          "siteId": "site-1",
+          "externalId": "user-42",
+          "name": "Priya",
+          "avatarUrl": "https://dailybugle.example/avatars/42.png",
+          "email": "priya@example.com",
+          "replyEmails": true,
+          "publishedComments": 5,
+          "createdAt": 1750000000000,
+          "lastSeenAt": 1760000000000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "siteId"
+      ]
+    }
+  },
+  {
+    "operation": "commenters.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/commenters",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmtr-1",
+          "siteId": "site-1",
+          "externalId": "user-42",
+          "name": "Priya",
+          "avatarUrl": "https://dailybugle.example/avatars/42.png",
+          "email": "priya@example.com",
+          "replyEmails": true,
+          "publishedComments": 5,
+          "createdAt": 1750000000000,
+          "lastSeenAt": 1760000000000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "siteId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "commenters.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "cursor": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/commenters",
+      "query": {
+        "cursor": "example"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmtr-1",
+          "siteId": "site-1",
+          "externalId": "user-42",
+          "name": "Priya",
+          "avatarUrl": "https://dailybugle.example/avatars/42.png",
+          "email": "priya@example.com",
+          "replyEmails": true,
+          "publishedComments": 5,
+          "createdAt": 1750000000000,
+          "lastSeenAt": 1760000000000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "cursor",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "commenters.list",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "pageSize": 1
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/commenters",
+      "query": {
+        "pageSize": "1"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "cmtr-1",
+          "siteId": "site-1",
+          "externalId": "user-42",
+          "name": "Priya",
+          "avatarUrl": "https://dailybugle.example/avatars/42.png",
+          "email": "priya@example.com",
+          "replyEmails": true,
+          "publishedComments": 5,
+          "createdAt": 1750000000000,
+          "lastSeenAt": 1760000000000
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "pageSize",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "commenters.retrieve",
+    "options": {
+      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cmtr-1",
+      "siteId": "site-1",
+      "externalId": "user-42",
+      "name": "Priya",
+      "avatarUrl": "https://dailybugle.example/avatars/42.png",
+      "email": "priya@example.com",
+      "replyEmails": true,
+      "publishedComments": 5,
+      "createdAt": 1750000000000,
+      "lastSeenAt": 1760000000000
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "commenterId"
+      ]
+    }
+  },
+  {
+    "operation": "commenters.retrieve",
+    "options": {
+      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "id": "cmtr-1",
+      "siteId": "site-1",
+      "externalId": "user-42",
+      "name": "Priya",
+      "avatarUrl": "https://dailybugle.example/avatars/42.png",
+      "email": "priya@example.com",
+      "replyEmails": true,
+      "publishedComments": 5,
+      "createdAt": 1750000000000,
+      "lastSeenAt": 1760000000000
+    },
+    "inputContract": {
+      "field": "commenterId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "commenters.export",
+    "options": {
+      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "commenter": {
+        "id": "cmtr-1",
+        "siteId": "site-1",
+        "externalId": "user-42",
+        "name": "Priya",
+        "avatarUrl": "https://dailybugle.example/avatars/42.png",
+        "email": "priya@example.com",
+        "replyEmails": true,
+        "publishedComments": 5,
+        "createdAt": 1750000000000,
+        "lastSeenAt": 1760000000000
+      },
+      "comments": [
+        {
+          "id": "cmt-2",
+          "threadKey": "article-1842",
+          "threadUrl": "https://dailybugle.example/1842",
+          "parentId": "cmt-1",
+          "body": "Great piece.",
+          "status": "published",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt-1",
+          "createdAt": 1760000200000
+        }
+      ]
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "commenterId"
+      ]
+    }
+  },
+  {
+    "operation": "commenters.export",
+    "options": {
+      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "commenter": {
+        "id": "cmtr-1",
+        "siteId": "site-1",
+        "externalId": "user-42",
+        "name": "Priya",
+        "avatarUrl": "https://dailybugle.example/avatars/42.png",
+        "email": "priya@example.com",
+        "replyEmails": true,
+        "publishedComments": 5,
+        "createdAt": 1750000000000,
+        "lastSeenAt": 1760000000000
+      },
+      "comments": [
+        {
+          "id": "cmt-2",
+          "threadKey": "article-1842",
+          "threadUrl": "https://dailybugle.example/1842",
+          "parentId": "cmt-1",
+          "body": "Great piece.",
+          "status": "published",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt-1",
+          "createdAt": 1760000200000
+        }
+      ]
+    },
+    "inputContract": {
+      "field": "commenterId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "commenters.delete",
+    "options": {
+      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "commenterId"
+      ]
+    }
+  },
+  {
+    "operation": "commenters.delete",
+    "options": {
+      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "field": "commenterId",
       "location": "params"
     }
   },

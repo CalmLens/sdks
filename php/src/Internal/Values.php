@@ -16,6 +16,7 @@ final class Values
         'cdn.getAssetInfo' => ['viewerClaims'],
         'cdn.getAssetUrl' => ['assetId', 'externalId', 'lens', 'projectId', 'resource', 'transform', 'viewerClaims'],
         'cdn.serve' => ['assetId', 'externalId', 'init', 'lens', 'projectId', 'resource', 'transform', 'viewerClaims'],
+        'commenterTokens.sign' => ['expiresInSeconds', 'siteId', 'user'],
         'uploadTokens.sign' => ['expiresIn', 'externalId', 'uploadPresetId'],
     ];
 

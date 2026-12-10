@@ -2,6 +2,7 @@ import type { AssetInfo } from "../contract/AssetInfo.js";
 import type { Folder } from "../contract/Folder.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
 import { buildAssetUrl, getAssetInfo, signAssetUrlWithApiKey } from "./CalmLensCdn";
+import { signCommenterTokenWithApiKey } from "./CalmLensCommenterTokens";
 import {
   CalmLensConnection,
   expectAsset,
@@ -43,10 +44,22 @@ import type {
   CdnAssetUrlOptions,
   CdnServeOptions,
   ClassifyTextOptions,
+  Comment,
+  Commenter,
+  CommenterExport,
+  CommenterIdOptions,
+  CommenterPage,
+  CommentIdOptions,
+  CommentImportResult,
+  CommentPage,
+  CommentThread,
+  CommentThreadIdOptions,
+  CommentThreadPage,
   CreateFolderOptions,
   CreateHashListOptions,
   CreateLensOptions,
   CreatePolicyOptions,
+  CreateSiteOptions,
   DecideAssetOptions,
   DeleteAssetOptions,
   DeleteMetadataFieldOptions,
@@ -65,6 +78,7 @@ import type {
   HashListEntryPage,
   HashListIdOptions,
   HashListPage,
+  ImportCommentsOptions,
   Lens,
   LensIdOptions,
   LensPage,
@@ -72,12 +86,16 @@ import type {
   ListAssetsOptions,
   ListAssetTimelineOptions,
   ListAuthorsOptions,
+  ListCommentersOptions,
+  ListCommentsOptions,
+  ListCommentThreadsOptions,
   ListEventsOptions,
   ListFoldersOptions,
   ListHashListEntriesOptions,
   ListHashListsOptions,
   ListLensesOptions,
   ListPoliciesOptions,
+  ListSitesOptions,
   ListUploadPresetsOptions,
   MetadataFieldsResource,
   MoveAssetOptions,
@@ -96,17 +114,25 @@ import type {
   RetryAssetOptions,
   SetPolicyAutomaticUpdatesOptions,
   SignAssetUrlOptions,
+  SignCommenterTokenOptions,
   SignedAssetUrl,
+  SignedCommenterToken,
   SignedUploadToken,
   SignUploadTokenOptions,
+  Site,
+  SiteIdOptions,
+  SitePage,
   SubmitAssetOptions,
   UpdateAssetOptions,
   UpdateAuthorOptions,
+  UpdateCommentOptions,
+  UpdateCommentThreadOptions,
   UpdateFolderOptions,
   UpdateHashListOptions,
   UpdateLensOptions,
   UpdatePolicyOptions,
   UpdateProjectSettingsOptions,
+  UpdateSiteOptions,
   UpgradePolicyOptions,
   UploadAssetPartOptions,
   UploadPresetIdOptions,
@@ -557,6 +583,18 @@ export default class CalmLensServerClient {
           this.#connection.hooks?.uploadTokenTime(),
         );
       },
+    };
+  }
+
+  /**
+   * Signs commenter tokens on your server, so CalmLens Comments signs your signed-in user in
+   * without a second account. Signing happens locally with your API key: it makes no request.
+   */
+  get commenterTokens() {
+    return {
+      /** Signs a token for `user` on `siteId`. Give `token` to the comments widget on your page. */
+      sign: async (options: SignCommenterTokenOptions): Promise<SignedCommenterToken> =>
+        signCommenterTokenWithApiKey(this.#apiKey, checked("commenterTokens.sign", options)),
     };
   }
 
@@ -1021,6 +1059,210 @@ export default class CalmLensServerClient {
             body: { parentId },
           },
         );
+      },
+    };
+  }
+
+  /**
+   * Sites are the websites and apps the project serves to its visitors, each with the origins its
+   * pages load from and its CalmLens Comments settings.
+   */
+  get sites() {
+    const sitePath = (siteId: unknown) => `/sites/${requireId(siteId, "Site ID")}`;
+    return {
+      /** Lists the project's sites, newest first. */
+      list: (
+        options: ListSitesOptions = {},
+        requestOptions?: RequestOptions,
+      ): ListPromise<SitePage> =>
+        this.#paginate("sites.list", options, requestOptions, (query) =>
+          this.#send("sites.list", requestOptions, "GET", `${this.#projectPath}/sites`, { query }),
+        ),
+
+      create: async (
+        options: CreateSiteOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Site>> =>
+        this.#send("sites.create", requestOptions, "POST", `${this.#projectPath}/sites`, {
+          body: checked("sites.create", options),
+        }),
+
+      retrieve: async (
+        options: SiteIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Site>> => {
+        const { siteId } = checked("sites.retrieve", options);
+        return this.#send("sites.retrieve", requestOptions, "GET", sitePath(siteId));
+      },
+
+      /** Changes a site's name, origins or comments settings; comments settings left out stay. */
+      update: async (
+        options: UpdateSiteOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Site>> => {
+        const { siteId, ...body } = checked("sites.update", options);
+        return this.#send("sites.update", requestOptions, "PATCH", sitePath(siteId), { body });
+      },
+
+      /** Deletes a site with its threads, comments and commenters. Their uploads stay. */
+      delete: async (options: SiteIdOptions, requestOptions?: RequestOptions): Promise<void> => {
+        const { siteId } = checked("sites.delete", options);
+        await this.#send("sites.delete", requestOptions, "DELETE", sitePath(siteId));
+      },
+
+      /**
+       * Imports up to 1,000 comments from another comment system, parents before their replies.
+       * Comments imported before are skipped, so a failed import can be sent again.
+       */
+      importComments: async (
+        options: ImportCommentsOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<CommentImportResult>> => {
+        const { siteId, ...body } = checked("sites.importComments", options);
+        return this.#send(
+          "sites.importComments",
+          requestOptions,
+          "POST",
+          `${sitePath(siteId)}/comment-imports`,
+          { body },
+        );
+      },
+    };
+  }
+
+  /** A site's comment threads: one per page that shows comments, found by its `key`. */
+  get commentThreads() {
+    const threadPath = (threadId: unknown) =>
+      `/comment-threads/${requireId(threadId, "Comment thread ID")}`;
+    return {
+      /** Lists a site's threads, newest first. */
+      list: (
+        options: ListCommentThreadsOptions,
+        requestOptions?: RequestOptions,
+      ): ListPromise<CommentThreadPage> =>
+        this.#paginate("commentThreads.list", options, requestOptions, ({ siteId, ...query }) =>
+          this.#send(
+            "commentThreads.list",
+            requestOptions,
+            "GET",
+            `/sites/${requireId(siteId, "Site ID")}/comment-threads`,
+            { query },
+          ),
+        ),
+
+      retrieve: async (
+        options: CommentThreadIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<CommentThread>> => {
+        const { threadId } = checked("commentThreads.retrieve", options);
+        return this.#send("commentThreads.retrieve", requestOptions, "GET", threadPath(threadId));
+      },
+
+      /** Closes or reopens a thread, or changes its pre-moderation, title or URL. */
+      update: async (
+        options: UpdateCommentThreadOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<CommentThread>> => {
+        const { threadId, ...body } = checked("commentThreads.update", options);
+        return this.#send("commentThreads.update", requestOptions, "PATCH", threadPath(threadId), {
+          body,
+        });
+      },
+    };
+  }
+
+  /** A site's comments, in any status, for moderators. */
+  get comments() {
+    const commentPath = (commentId: unknown) => `/comments/${requireId(commentId, "Comment ID")}`;
+    return {
+      /** Lists a site's comments, newest first. */
+      list: (
+        options: ListCommentsOptions,
+        requestOptions?: RequestOptions,
+      ): ListPromise<CommentPage> =>
+        this.#paginate("comments.list", options, requestOptions, ({ siteId, ...query }) =>
+          this.#send(
+            "comments.list",
+            requestOptions,
+            "GET",
+            `/sites/${requireId(siteId, "Site ID")}/comments`,
+            { query },
+          ),
+        ),
+
+      retrieve: async (
+        options: CommentIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Comment>> => {
+        const { commentId } = checked("comments.retrieve", options);
+        return this.#send("comments.retrieve", requestOptions, "GET", commentPath(commentId));
+      },
+
+      /**
+       * Features a comment, takes it down (`status: "removed"`) or restores one a moderator removed
+       * (`status: "published"`).
+       */
+      update: async (
+        options: UpdateCommentOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Comment>> => {
+        const { commentId, ...body } = checked("comments.update", options);
+        return this.#send("comments.update", requestOptions, "PATCH", commentPath(commentId), {
+          body,
+        });
+      },
+    };
+  }
+
+  /** The people who comment on a site; a commenter's ID is also their `authorId` in Authors. */
+  get commenters() {
+    const commenterPath = (commenterId: unknown) =>
+      `/commenters/${requireId(commenterId, "Commenter ID")}`;
+    return {
+      /** Lists a site's commenters, newest first. */
+      list: (
+        options: ListCommentersOptions,
+        requestOptions?: RequestOptions,
+      ): ListPromise<CommenterPage> =>
+        this.#paginate("commenters.list", options, requestOptions, ({ siteId, ...query }) =>
+          this.#send(
+            "commenters.list",
+            requestOptions,
+            "GET",
+            `/sites/${requireId(siteId, "Site ID")}/commenters`,
+            { query },
+          ),
+        ),
+
+      retrieve: async (
+        options: CommenterIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Commenter>> => {
+        const { commenterId } = checked("commenters.retrieve", options);
+        return this.#send("commenters.retrieve", requestOptions, "GET", commenterPath(commenterId));
+      },
+
+      /** Everything CalmLens holds about a commenter: their details, comments and likes. */
+      export: async (
+        options: CommenterIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<CommenterExport>> => {
+        const { commenterId } = checked("commenters.export", options);
+        return this.#send(
+          "commenters.export",
+          requestOptions,
+          "GET",
+          `${commenterPath(commenterId)}/export`,
+        );
+      },
+
+      /** Erases a commenter: their details go, and their comments read as deleted. */
+      delete: async (
+        options: CommenterIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<void> => {
+        const { commenterId } = checked("commenters.delete", options);
+        await this.#send("commenters.delete", requestOptions, "DELETE", commenterPath(commenterId));
       },
     };
   }

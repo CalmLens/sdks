@@ -464,6 +464,46 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Authors.Update(ctx, into[UpdateAuthorOptions](t, args)))
 	case "authors.delete":
 		return fixtureCall{}, c.Authors.Delete(ctx, into[AuthorIDOptions](t, args))
+	case "sites.list":
+		return one(c.Sites.List(ctx, into[ListSitesOptions](t, args)))
+	case "sites.iterate":
+		return collect(ctx, c.Sites.ListAll(into[ListSitesOptions](t, args)))
+	case "sites.create":
+		return one(c.Sites.Create(ctx, into[CreateSiteOptions](t, args)))
+	case "sites.retrieve":
+		return one(c.Sites.Retrieve(ctx, into[SiteIDOptions](t, args)))
+	case "sites.update":
+		return one(c.Sites.Update(ctx, into[UpdateSiteOptions](t, args)))
+	case "sites.delete":
+		return fixtureCall{}, c.Sites.Delete(ctx, into[SiteIDOptions](t, args))
+	case "sites.importComments":
+		return one(c.Sites.ImportComments(ctx, into[ImportCommentsOptions](t, args)))
+	case "commentThreads.list":
+		return one(c.CommentThreads.List(ctx, into[ListCommentThreadsOptions](t, args)))
+	case "commentThreads.iterate":
+		return collect(ctx, c.CommentThreads.ListAll(into[ListCommentThreadsOptions](t, args)))
+	case "commentThreads.retrieve":
+		return one(c.CommentThreads.Retrieve(ctx, into[CommentThreadIDOptions](t, args)))
+	case "commentThreads.update":
+		return one(c.CommentThreads.Update(ctx, into[UpdateCommentThreadOptions](t, args)))
+	case "comments.list":
+		return one(c.Comments.List(ctx, into[ListCommentsOptions](t, args)))
+	case "comments.iterate":
+		return collect(ctx, c.Comments.ListAll(into[ListCommentsOptions](t, args)))
+	case "comments.retrieve":
+		return one(c.Comments.Retrieve(ctx, into[CommentIDOptions](t, args)))
+	case "comments.update":
+		return one(c.Comments.Update(ctx, into[UpdateCommentOptions](t, args)))
+	case "commenters.list":
+		return one(c.Commenters.List(ctx, into[ListCommentersOptions](t, args)))
+	case "commenters.iterate":
+		return collect(ctx, c.Commenters.ListAll(into[ListCommentersOptions](t, args)))
+	case "commenters.retrieve":
+		return one(c.Commenters.Retrieve(ctx, into[CommenterIDOptions](t, args)))
+	case "commenters.export":
+		return one(c.Commenters.Export(ctx, into[CommenterIDOptions](t, args)))
+	case "commenters.delete":
+		return fixtureCall{}, c.Commenters.Delete(ctx, into[CommenterIDOptions](t, args))
 	case "hashLists.list":
 		return one(c.HashLists.List(ctx, into[ListHashListsOptions](t, args)))
 	case "hashLists.retrieve":

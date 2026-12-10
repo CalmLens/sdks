@@ -203,10 +203,15 @@ module CalmLens
     attr_reader assets: Assets
     attr_reader folders: Folders
     attr_reader authors: Authors
+    attr_reader sites: Sites
+    attr_reader comment_threads: CommentThreads
+    attr_reader comments: Comments
+    attr_reader commenters: Commenters
     attr_reader hash_lists: HashLists
     attr_reader policies: Policies
     attr_reader text: Text
     attr_reader upload_tokens: UploadTokens
+    attr_reader commenter_tokens: CommenterTokens
     attr_reader events: Events
     attr_reader cdn: CDN
     attr_reader lenses: Lenses
@@ -298,6 +303,34 @@ module CalmLens
     def delete: (String author_id, ?request_options: request_options) -> nil
   end
 
+  class Sites < Resource
+    def list: (?cursor: String, ?page_size: Integer, ?request_options: request_options) -> SitePage
+    def create: (name: String, origins: Array[String], ?comments: comment_settings_input, ?request_options: request_options) -> Site
+    def retrieve: (String site_id, ?request_options: request_options) -> Site
+    def update: (String site_id, ?name: String, ?origins: Array[String], ?comments: comment_settings_input, ?revision: Integer, ?request_options: request_options) -> Site
+    def delete: (String site_id, ?request_options: request_options) -> nil
+    def import_comments: (String site_id, comments: Array[comment_import_line], ?classify: bool, ?request_options: request_options) -> CommentImportResult
+  end
+
+  class CommentThreads < Resource
+    def list: (String site_id, ?cursor: String, ?page_size: Integer, ?status: comment_thread_status, ?key: String, ?request_options: request_options) -> CommentThreadPage
+    def retrieve: (String thread_id, ?request_options: request_options) -> CommentThread
+    def update: (String thread_id, ?status: comment_thread_status, ?premoderation: comment_premoderation?, ?title: String?, ?url: String?, ?request_options: request_options) -> CommentThread
+  end
+
+  class Comments < Resource
+    def list: (String site_id, ?cursor: String, ?page_size: Integer, ?thread_id: String, ?commenter_id: String, ?status: comment_status, ?request_options: request_options) -> CommentPage
+    def retrieve: (String comment_id, ?request_options: request_options) -> Comment
+    def update: (String comment_id, ?featured: bool, ?status: "removed" | "published", ?request_options: request_options) -> Comment
+  end
+
+  class Commenters < Resource
+    def list: (String site_id, ?cursor: String, ?page_size: Integer, ?request_options: request_options) -> CommenterPage
+    def retrieve: (String commenter_id, ?request_options: request_options) -> Commenter
+    def export: (String commenter_id, ?request_options: request_options) -> CommenterExport
+    def delete: (String commenter_id, ?request_options: request_options) -> nil
+  end
+
   class HashLists < Resource
     def list: (?cursor: String, ?page_size: Integer, ?sort: sort, ?request_options: request_options) -> HashListPage
     def retrieve: (String hash_list_id, ?request_options: request_options) -> HashList
@@ -358,6 +391,16 @@ module CalmLens
     DEFAULT_TTL_SECONDS: Integer
     private def initialize: (untyped session, String api_key) -> void
     def sign: (upload_preset_id: String, ?external_id: String, ?expires_in: Integer, ?request_options: request_options) -> SignedUploadToken
+  end
+
+  class CommenterTokens < Resource
+    TOKEN_PREFIX: String
+    SIGNING_CONTEXT: String
+    DEFAULT_TTL_SECONDS: Integer
+    MAX_TTL_SECONDS: Integer
+    MAX_USER_ID_LENGTH: Integer
+    private def initialize: (untyped session, String api_key) -> void
+    def sign: (site_id: String, user: commenter_token_user, ?expires_in_seconds: Integer, ?request_options: request_options) -> SignedCommenterToken
   end
 
   class Text < Resource
@@ -424,6 +467,12 @@ module CalmLens
     def expires_at: () -> Integer
   end
 
+  class SignedCommenterToken < Model
+    def token: () -> String
+    # Milliseconds since the Unix epoch.
+    def expires_at: () -> Integer
+  end
+
   # Request headers to read webhook headers from: names in any case, repeated values as an Array
   # (`Net::HTTPHeader#to_hash`), or a Rack env.
   type webhook_headers = Hash[String | Symbol, String | Array[String]] | _ToHash
@@ -485,6 +534,10 @@ module CalmLens
       attr_accessor authors: Hash[String, Hash[String, untyped]]
       attr_accessor hash_lists: Hash[String, Hash[String, untyped]]
       attr_accessor hash_list_entries: Hash[String, Hash[String, untyped]]
+      attr_accessor sites: Hash[String, Hash[String, untyped]]
+      attr_accessor comment_threads: Hash[String, Hash[String, untyped]]
+      attr_accessor comments: Hash[String, Hash[String, untyped]]
+      attr_accessor commenters: Hash[String, Hash[String, untyped]]
     end
   end
 
@@ -525,6 +578,8 @@ module CalmLens
     def self.create_api_key: (?Array[Hash[Symbol | String, untyped]] grants) -> String
     # Signs an upload token like UploadTokens#sign at `now` (epoch milliseconds) with `nonce`.
     def self.sign_upload_token: (String api_key, sign_upload_token_options options, now: Integer, nonce: String) -> SignedUploadToken
+    # Signs a commenter token like CommenterTokens#sign at `now` (epoch milliseconds).
+    def self.sign_commenter_token: (String api_key, sign_commenter_token_options options, now: Integer) -> SignedCommenterToken
 
     REQUEST_FAILURES: Array[String]
 

@@ -28,6 +28,10 @@ public final class CalmLensServerClientAsync {
   private final TextServiceAsync text = new TextServiceAsync();
   private final FolderServiceAsync folders = new FolderServiceAsync();
   private final AuthorServiceAsync authors = new AuthorServiceAsync();
+  private final SiteServiceAsync sites = new SiteServiceAsync();
+  private final CommentThreadServiceAsync commentThreads = new CommentThreadServiceAsync();
+  private final CommentServiceAsync comments = new CommentServiceAsync();
+  private final CommenterServiceAsync commenters = new CommenterServiceAsync();
   private final HashListServiceAsync hashLists = new HashListServiceAsync();
   private final PolicyServiceAsync policies = new PolicyServiceAsync();
   private final LensServiceAsync lenses = new LensServiceAsync();
@@ -56,6 +60,18 @@ public final class CalmLensServerClientAsync {
 
   /** @return {@link CalmLensServerClient#authors()}, asynchronous */
   public AuthorServiceAsync authors() { return authors; }
+
+  /** @return {@link CalmLensServerClient#sites()}, asynchronous */
+  public SiteServiceAsync sites() { return sites; }
+
+  /** @return {@link CalmLensServerClient#commentThreads()}, asynchronous */
+  public CommentThreadServiceAsync commentThreads() { return commentThreads; }
+
+  /** @return {@link CalmLensServerClient#comments()}, asynchronous */
+  public CommentServiceAsync comments() { return comments; }
+
+  /** @return {@link CalmLensServerClient#commenters()}, asynchronous */
+  public CommenterServiceAsync commenters() { return commenters; }
 
   /** @return {@link CalmLensServerClient#hashLists()}, asynchronous */
   public HashListServiceAsync hashLists() { return hashLists; }
@@ -631,6 +647,278 @@ public final class CalmLensServerClientAsync {
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<Void> delete(String authorId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.authors().delete(authorId, requestOptions); return null; }); }
+  }
+
+  /** {@link CalmLensServerClient.SiteService}, asynchronous. */
+  public final class SiteServiceAsync {
+    private SiteServiceAsync() {}
+
+    /**
+     * {@link CalmLensServerClient.SiteService#list()}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<SitePage> list() { return run(() -> sync.sites().list()); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#list(SiteListParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<SitePage> list(@Nullable SiteListParams params) { return run(() -> sync.sites().list(params)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#list(SiteListParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<SitePage> list(@Nullable SiteListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sites().list(params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#retrieve(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Site> retrieve(String siteId) { return run(() -> sync.sites().retrieve(siteId)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#retrieve(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Site> retrieve(String siteId, @Nullable RequestOptions requestOptions) { return run(() -> sync.sites().retrieve(siteId, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#create(SiteCreateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Site> create(SiteCreateParams params) { return run(() -> sync.sites().create(params)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#create(SiteCreateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Site> create(SiteCreateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sites().create(params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#update(String, SiteUpdateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Site> update(String siteId, SiteUpdateParams params) { return run(() -> sync.sites().update(siteId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#update(String, SiteUpdateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Site> update(String siteId, SiteUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sites().update(siteId, params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#delete(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Void> delete(String siteId) { return run(() -> { sync.sites().delete(siteId); return null; }); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#delete(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Void> delete(String siteId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.sites().delete(siteId, requestOptions); return null; }); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#importComments(String, CommentImportParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommentImportResult> importComments(String siteId, CommentImportParams params) { return run(() -> sync.sites().importComments(siteId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#importComments(String, CommentImportParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommentImportResult> importComments(String siteId, CommentImportParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sites().importComments(siteId, params, requestOptions)); }
+  }
+
+  /** {@link CalmLensServerClient.CommentThreadService}, asynchronous. */
+  public final class CommentThreadServiceAsync {
+    private CommentThreadServiceAsync() {}
+
+    /**
+     * {@link CalmLensServerClient.CommentThreadService#list(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommentThreadPage> list(String siteId) { return run(() -> sync.commentThreads().list(siteId)); }
+
+    /**
+     * {@link CalmLensServerClient.CommentThreadService#list(String, CommentThreadListParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommentThreadPage> list(String siteId, @Nullable CommentThreadListParams params) { return run(() -> sync.commentThreads().list(siteId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.CommentThreadService#list(String, CommentThreadListParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommentThreadPage> list(String siteId, @Nullable CommentThreadListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.commentThreads().list(siteId, params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.CommentThreadService#retrieve(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommentThread> retrieve(String threadId) { return run(() -> sync.commentThreads().retrieve(threadId)); }
+
+    /**
+     * {@link CalmLensServerClient.CommentThreadService#retrieve(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommentThread> retrieve(String threadId, @Nullable RequestOptions requestOptions) { return run(() -> sync.commentThreads().retrieve(threadId, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.CommentThreadService#update(String, CommentThreadUpdateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommentThread> update(String threadId, CommentThreadUpdateParams params) { return run(() -> sync.commentThreads().update(threadId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.CommentThreadService#update(String, CommentThreadUpdateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommentThread> update(String threadId, CommentThreadUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.commentThreads().update(threadId, params, requestOptions)); }
+  }
+
+  /** {@link CalmLensServerClient.CommentService}, asynchronous. */
+  public final class CommentServiceAsync {
+    private CommentServiceAsync() {}
+
+    /**
+     * {@link CalmLensServerClient.CommentService#list(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommentPage> list(String siteId) { return run(() -> sync.comments().list(siteId)); }
+
+    /**
+     * {@link CalmLensServerClient.CommentService#list(String, CommentListParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommentPage> list(String siteId, @Nullable CommentListParams params) { return run(() -> sync.comments().list(siteId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.CommentService#list(String, CommentListParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommentPage> list(String siteId, @Nullable CommentListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.comments().list(siteId, params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.CommentService#retrieve(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Comment> retrieve(String commentId) { return run(() -> sync.comments().retrieve(commentId)); }
+
+    /**
+     * {@link CalmLensServerClient.CommentService#retrieve(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Comment> retrieve(String commentId, @Nullable RequestOptions requestOptions) { return run(() -> sync.comments().retrieve(commentId, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.CommentService#update(String, CommentUpdateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Comment> update(String commentId, CommentUpdateParams params) { return run(() -> sync.comments().update(commentId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.CommentService#update(String, CommentUpdateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Comment> update(String commentId, CommentUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.comments().update(commentId, params, requestOptions)); }
+  }
+
+  /** {@link CalmLensServerClient.CommenterService}, asynchronous. */
+  public final class CommenterServiceAsync {
+    private CommenterServiceAsync() {}
+
+    /**
+     * {@link CalmLensServerClient.CommenterService#list(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommenterPage> list(String siteId) { return run(() -> sync.commenters().list(siteId)); }
+
+    /**
+     * {@link CalmLensServerClient.CommenterService#list(String, CommenterListParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommenterPage> list(String siteId, @Nullable CommenterListParams params) { return run(() -> sync.commenters().list(siteId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.CommenterService#list(String, CommenterListParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommenterPage> list(String siteId, @Nullable CommenterListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.commenters().list(siteId, params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.CommenterService#retrieve(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Commenter> retrieve(String commenterId) { return run(() -> sync.commenters().retrieve(commenterId)); }
+
+    /**
+     * {@link CalmLensServerClient.CommenterService#retrieve(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Commenter> retrieve(String commenterId, @Nullable RequestOptions requestOptions) { return run(() -> sync.commenters().retrieve(commenterId, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.CommenterService#export(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommenterExport> export(String commenterId) { return run(() -> sync.commenters().export(commenterId)); }
+
+    /**
+     * {@link CalmLensServerClient.CommenterService#export(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<CommenterExport> export(String commenterId, @Nullable RequestOptions requestOptions) { return run(() -> sync.commenters().export(commenterId, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.CommenterService#delete(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Void> delete(String commenterId) { return run(() -> { sync.commenters().delete(commenterId); return null; }); }
+
+    /**
+     * {@link CalmLensServerClient.CommenterService#delete(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Void> delete(String commenterId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.commenters().delete(commenterId, requestOptions); return null; }); }
   }
 
   /** {@link CalmLensServerClient.HashListService}, asynchronous. */

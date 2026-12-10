@@ -39,6 +39,16 @@ module CalmLens
       'cdn.signAssetUrl' => %w[
         assetId expiresIn externalId lens projectId resource resource transform viewerClaims
       ].freeze,
+      'commenters.delete' => %w[commenterId].freeze,
+      'commenters.export' => %w[commenterId].freeze,
+      'commenters.list' => %w[cursor pageSize siteId].freeze,
+      'commenters.retrieve' => %w[commenterId].freeze,
+      'comments.list' => %w[commenterId cursor pageSize siteId status threadId].freeze,
+      'comments.retrieve' => %w[commentId].freeze,
+      'comments.update' => %w[commentId featured status].freeze,
+      'commentThreads.list' => %w[cursor key pageSize siteId status].freeze,
+      'commentThreads.retrieve' => %w[threadId].freeze,
+      'commentThreads.update' => %w[premoderation status threadId title url].freeze,
       'ensureLens' => %w[active description identifier name transform type].freeze,
       'ensureLenses' => %w[lenses].freeze,
       'events.each' => %w[assetId cursor pageSize since types].freeze,
@@ -84,6 +94,12 @@ module CalmLens
       'projectSettings.get' => %w[].freeze,
       'projectSettings.patch' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'projectSettings.update' => %w[revision searchIndexingBudgetUnits settings].freeze,
+      'sites.create' => %w[comments name origins].freeze,
+      'sites.delete' => %w[siteId].freeze,
+      'sites.importComments' => %w[classify comments siteId].freeze,
+      'sites.list' => %w[cursor pageSize].freeze,
+      'sites.retrieve' => %w[siteId].freeze,
+      'sites.update' => %w[comments name origins revision siteId].freeze,
       'text.classify' => %w[
         authorId context externalId externalUrl folderId metadata name processingOptions tags text
         uploadPresetId visibility
@@ -108,6 +124,7 @@ module CalmLens
       'assets.move' => %w[folderId].freeze,
       'assets.update' => %w[externalId externalUrl metadata tags visibility].freeze,
       'authors.update' => %w[reason statusUntil].freeze,
+      'commentThreads.update' => %w[premoderation title url].freeze,
       'folders.create' => %w[parentId].freeze,
       'folders.move' => %w[parentId].freeze,
       'hashLists.addEntry' => %w[label quality].freeze,

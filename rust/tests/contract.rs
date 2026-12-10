@@ -13,9 +13,10 @@ use calmlens::testing::{
     MockResponse, MockServerClient,
 };
 use calmlens::{
-    AssetsClient, AuthorsClient, CdnClient, ErrorCode, EventsClient, FoldersClient,
-    HashListsClient, LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient,
-    ServerClient, TextClient, UploadPresetsClient, UploadTokensClient,
+    AssetsClient, AuthorsClient, CdnClient, CommentThreadsClient, CommenterTokensClient,
+    CommentersClient, CommentsClient, ErrorCode, EventsClient, FoldersClient, HashListsClient,
+    LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient, ServerClient,
+    SitesClient, TextClient, UploadPresetsClient, UploadTokensClient,
 };
 use common::{compare_typed, fixture, input, invoke, iterator, typed, whole_numbers};
 use futures_util::FutureExt;
@@ -953,6 +954,129 @@ async fn upload_token_rejection_contracts() {
     .await;
 }
 
+fn commenter_token_options(options: &Value) -> Result<SignCommenterToken, serde_json::Error> {
+    serde_json::from_value(options.clone())
+}
+
+/// Commenter tokens are signed locally exactly as the shared reference signs them: the same
+/// token at the same time, and from the real client the same claims, body encoding, key hash
+/// and signature with the real clock.
+#[tokio::test]
+async fn commenter_token_signing_contracts() {
+    use base64::Engine;
+    use sha2::Digest;
+    let file = &fixture("commenter-tokens");
+    let (prefix, context) = (
+        file["prefix"].as_str().unwrap(),
+        file["signingContext"].as_str().unwrap(),
+    );
+    each_case(
+        "commenter token signing",
+        named(&file["signing"], "name"),
+        |c| async move {
+            let api_key = c["apiKey"].as_str().unwrap();
+            let expected = &c["expected"];
+            let signed = testing::sign_commenter_token(
+                api_key,
+                commenter_token_options(&c["options"]).unwrap(),
+                c["now"].as_u64().unwrap(),
+            )
+            .unwrap();
+            assert_eq!(signed.token, expected["token"].as_str().unwrap());
+            assert_eq!(signed.expires_at, expected["expiresAt"].as_u64().unwrap());
+            let (claims, body, signature) = decode_token(&signed.token, prefix).unwrap();
+            assert_eq!(&Value::Object(claims), &expected["claims"]);
+            assert_eq!(body, expected["body"].as_str().unwrap());
+            let body_json = base64::engine::general_purpose::URL_SAFE_NO_PAD
+                .decode(&body)
+                .unwrap();
+            assert_eq!(
+                String::from_utf8(body_json).unwrap(),
+                expected["bodyJson"].as_str().unwrap()
+            );
+            assert_eq!(signature, expected["signature"].as_str().unwrap());
+
+            // The real client: the same claims at the real clock.
+            let before = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as u64;
+            let client = ServerClient::new(api_key, "project-1").unwrap();
+            let live = client
+                .commenter_tokens()
+                .sign(commenter_token_options(&c["options"]).unwrap())
+                .unwrap();
+            let (claims, body, signature) = decode_token(&live.token, prefix).unwrap();
+            let mut wanted = expected["claims"].as_object().unwrap().clone();
+            wanted.remove("e");
+            let mut compared = claims.clone();
+            compared.remove("e");
+            assert_eq!(compared, wanted);
+            let lifetime = c["options"]["expiresInSeconds"]
+                .as_u64()
+                .unwrap_or(file["defaultExpiresInSeconds"].as_u64().unwrap())
+                .min(file["maxExpiresInSeconds"].as_u64().unwrap())
+                * 1000;
+            let expiry = claims["e"].as_u64().unwrap();
+            assert_eq!(live.expires_at, expiry);
+            assert!((before + lifetime..before + lifetime + 5_000).contains(&expiry));
+            let secret = hex(&sha2::Sha256::digest(api_key.as_bytes()));
+            assert_eq!(secret, expected["signingSecret"].as_str().unwrap());
+            assert_eq!(signature, hmac_hex(&secret, &format!("{context}{body}")));
+        },
+    )
+    .await;
+}
+
+/// Lifetimes a `u32` cannot hold, so `SignCommenterToken` cannot express them.
+const COMMENTER_TOKEN_OPTIONS_REFUSED_BY_TYPE: [(&str, &str); 2] = [
+    (
+        "negative lifetime",
+        "SignCommenterToken::expires_in_seconds is a u32",
+    ),
+    (
+        "fractional lifetime",
+        "SignCommenterToken::expires_in_seconds is a u32",
+    ),
+];
+
+/// Options the reference refuses are `sdk/invalid-argument` from the client and the testing
+/// signer alike, or can't be expressed in the options' types.
+#[tokio::test]
+async fn commenter_token_rejection_contracts() {
+    let file = &fixture("commenter-tokens");
+    each_case(
+        "commenter token rejections",
+        named(&file["rejections"], "name"),
+        |c| async move {
+            let name = c["name"].as_str().unwrap();
+            let options = commenter_token_options(&c["options"]);
+            if let Some((_, reason)) = COMMENTER_TOKEN_OPTIONS_REFUSED_BY_TYPE
+                .iter()
+                .find(|(case, _)| *case == name)
+            {
+                assert!(options.is_err(), "{name}: {reason}, yet it decoded");
+                return;
+            }
+            let api_key = c["apiKey"].as_str().unwrap();
+            let client = ServerClient::new(api_key, "project-1").unwrap();
+            let error = client
+                .commenter_tokens()
+                .sign(options.unwrap())
+                .unwrap_err();
+            assert_eq!(error.code().as_str(), c["error"], "{name}");
+            let error = testing::sign_commenter_token(
+                api_key,
+                commenter_token_options(&c["options"]).unwrap(),
+                0,
+            )
+            .unwrap_err();
+            assert_eq!(error.code().as_str(), c["error"], "{name}");
+        },
+    )
+    .await;
+}
+
 /// The server's check that a token is well formed and its signature verifies with the key's
 /// hash; the Rust SDK signs tokens but never decodes them, so this documents the rules the
 /// tokens it signs must meet.
@@ -1818,6 +1942,28 @@ fn references() -> BTreeSet<&'static str> {
         "authors().retrieve" => ServerClient::authors, AuthorsClient::retrieve;
         "authors().update" => ServerClient::authors, AuthorsClient::update;
         "authors().delete" => ServerClient::authors, AuthorsClient::delete;
+        "sites().list" => ServerClient::sites, SitesClient::list;
+        "sites().iterate" => ServerClient::sites, SitesClient::iterate;
+        "sites().create" => ServerClient::sites, SitesClient::create;
+        "sites().retrieve" => ServerClient::sites, SitesClient::retrieve;
+        "sites().update" => ServerClient::sites, SitesClient::update;
+        "sites().delete" => ServerClient::sites, SitesClient::delete;
+        "sites().import_comments" => ServerClient::sites, SitesClient::import_comments;
+        "comment_threads().list" => ServerClient::comment_threads, CommentThreadsClient::list;
+        "comment_threads().iterate" => ServerClient::comment_threads, CommentThreadsClient::iterate;
+        "comment_threads().retrieve" => ServerClient::comment_threads, CommentThreadsClient::retrieve;
+        "comment_threads().update" => ServerClient::comment_threads, CommentThreadsClient::update;
+        "comments().list" => ServerClient::comments, CommentsClient::list;
+        "comments().iterate" => ServerClient::comments, CommentsClient::iterate;
+        "comments().retrieve" => ServerClient::comments, CommentsClient::retrieve;
+        "comments().update" => ServerClient::comments, CommentsClient::update;
+        "commenters().list" => ServerClient::commenters, CommentersClient::list;
+        "commenters().iterate" => ServerClient::commenters, CommentersClient::iterate;
+        "commenters().retrieve" => ServerClient::commenters, CommentersClient::retrieve;
+        "commenters().export" => ServerClient::commenters, CommentersClient::export;
+        "commenters().delete" => ServerClient::commenters, CommentersClient::delete;
+        "commenter_tokens().sign" => ServerClient::commenter_tokens, CommenterTokensClient::sign;
+        "testing::sign_commenter_token" => testing::sign_commenter_token;
         "hash_lists().list" => ServerClient::hash_lists, HashListsClient::list;
         "hash_lists().retrieve" => ServerClient::hash_lists, HashListsClient::retrieve;
         "hash_lists().create" => ServerClient::hash_lists, HashListsClient::create;

@@ -249,6 +249,52 @@ module CalmLens
 
   type author_status = "active" | "watched" | "suspended" | "banned"
 
+  # ---- Sites and comments (Site.ts, Comments.ts) ------------------------------------------------
+
+  type comment_premoderation = "off" | "new-commenters" | "all"
+  type comment_sort = "newest" | "oldest" | "top"
+  type comment_status = "published" | "limited" | "pending" | "removed" | "deleted"
+  type comment_thread_status = "open" | "closed"
+  # A site's comments settings to set: those left out take their defaults (create) or keep their
+  # values (update). `sign_in` and `theme` are whole objects of their own.
+  type comment_settings_input = {
+    ?enabled: bool,
+    ?sign_in: { sso: bool, email: bool },
+    ?premoderation: comment_premoderation,
+    # Comments a new commenter's first comments are held for, 1 to 50.
+    ?new_commenter_comments: Integer,
+    ?sort: comment_sort,
+    ?reactions: bool,
+    ?reply_emails: bool,
+    # Days after a thread's first comment that it closes, 1 to 3650; nil never closes it.
+    ?close_after_days: Integer?,
+    ?theme: comment_theme_input
+  }
+  # Colours are `#rrggbb`; nil follows the widget's defaults.
+  type comment_theme_input = {
+    color_scheme: "auto" | "light" | "dark",
+    primary: String?,
+    background: String?,
+    surface: String?,
+    text: String?,
+    border: String?,
+    radius: Integer?,
+    font_family: String?
+  }
+  # A comment to import from another comment system; its `status` defaults to `published`.
+  type comment_import_line = {
+    id: String,
+    ?parent_id: String?,
+    thread: { key: String, ?url: String?, ?title: String? },
+    author: { id: String, name: String, ?email: String?, ?avatar_url: String? },
+    body: String,
+    # When it was posted, in milliseconds since the Unix epoch.
+    created_at: Integer,
+    ?status: "published" | "removed" | "deleted"
+  }
+  # The signed-in user a commenter token signs in.
+  type commenter_token_user = { id: String, name: String, ?avatar_url: String, ?email: String }
+
   # ---- Hash lists (HashList.ts) ----------------------------------------------------------------
 
   type hash_list_action = "flag" | "block"
@@ -314,6 +360,15 @@ module CalmLens
     ?external_id: String,
     # Seconds the token can start an upload, 1 to 3600; 600 by default.
     ?expires_in: Integer,
+    ?request_options: request_options
+  }
+
+  # Options of {CommenterTokens#sign}.
+  type sign_commenter_token_options = {
+    site_id: String,
+    user: commenter_token_user,
+    # Seconds the token can sign in, 1 or more; 600 by default, and at most 3600 is signed.
+    ?expires_in_seconds: Integer,
     ?request_options: request_options
   }
 

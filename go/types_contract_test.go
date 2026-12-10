@@ -57,6 +57,10 @@ var sharedEnums = map[string][]string{
 	"PersonDetectionResult.Status": {"partial"},
 	// A regional decision only ever restricts.
 	"RegionalDecision.Status": {"allowed"},
+	// A moderator only removes or restores a comment, and an import brings in published, removed
+	// or deleted comments.
+	"UpdateCommentOptions.Status": {"limited", "pending", "deleted"},
+	"CommentImportLine.Status":    {"limited", "pending"},
 }
 
 // enumExtras lists constants Go keeps although types.json lacks them, keyed by the enum type's

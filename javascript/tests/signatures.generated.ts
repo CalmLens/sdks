@@ -210,6 +210,112 @@ export function checkSignatures(client: CalmLensServerClient): void {
   // @ts-expect-error authors.delete requires authorId
   void client.authors.delete({});
   void client.authors.delete({"authorId":"example"});
+  void client.sites.list({});
+  void client.sites.list({"cursor":"example"});
+  void client.sites.list({"pageSize":1});
+  void client.sites.create({"name":"Daily Bugle","origins":["https://dailybugle.example"]});
+  // @ts-expect-error sites.create requires name
+  void client.sites.create({"origins":["https://dailybugle.example"]});
+  // @ts-expect-error sites.create requires origins
+  void client.sites.create({"name":"Daily Bugle"});
+  void client.sites.create({"name":"example","origins":["https://dailybugle.example"]});
+  void client.sites.create({"name":"Daily Bugle","origins":["https://example.com"]});
+  void client.sites.create({"name":"Daily Bugle","origins":["https://dailybugle.example"],"comments":{"enabled":true,"signIn":{"sso":true,"email":true},"premoderation":"off","newCommenterComments":1,"sort":"newest","reactions":true,"replyEmails":true,"closeAfterDays":1,"theme":{"colorScheme":"auto","primary":"#2563eb","background":"#2563eb","surface":"#2563eb","text":"#2563eb","border":"#2563eb","radius":1,"fontFamily":"example"}}});
+  void client.sites.create({"name":"Daily Bugle","origins":["https://dailybugle.example"],"comments":{"enabled":true,"signIn":{"sso":true,"email":true},"premoderation":"new-commenters","newCommenterComments":1,"sort":"oldest","reactions":true,"replyEmails":true,"closeAfterDays":1,"theme":{"colorScheme":"light","primary":"#2563eb","background":"#2563eb","surface":"#2563eb","text":"#2563eb","border":"#2563eb","radius":1,"fontFamily":"example"}}});
+  void client.sites.create({"name":"Daily Bugle","origins":["https://dailybugle.example"],"comments":{"enabled":true,"signIn":{"sso":true,"email":true},"premoderation":"all","newCommenterComments":1,"sort":"top","reactions":true,"replyEmails":true,"closeAfterDays":1,"theme":{"colorScheme":"dark","primary":"#2563eb","background":"#2563eb","surface":"#2563eb","text":"#2563eb","border":"#2563eb","radius":1,"fontFamily":"example"}}});
+  void client.sites.retrieve({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  // @ts-expect-error sites.retrieve requires siteId
+  void client.sites.retrieve({});
+  void client.sites.retrieve({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  void client.sites.update({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  // @ts-expect-error sites.update requires siteId
+  void client.sites.update({});
+  void client.sites.update({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","name":"Bugle","comments":{"signIn":{"sso":true,"email":false},"closeAfterDays":null},"revision":2});
+  void client.sites.update({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","name":"example","comments":{"signIn":{"sso":true,"email":false},"closeAfterDays":null},"revision":2});
+  void client.sites.update({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","name":"Bugle","comments":{"signIn":{"sso":true,"email":false},"closeAfterDays":null},"revision":2,"origins":["https://example.com"]});
+  void client.sites.update({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","name":"Bugle","comments":{"enabled":true,"signIn":{"sso":true,"email":true},"premoderation":"off","newCommenterComments":1,"sort":"newest","reactions":true,"replyEmails":true,"closeAfterDays":1,"theme":{"colorScheme":"auto","primary":"#2563eb","background":"#2563eb","surface":"#2563eb","text":"#2563eb","border":"#2563eb","radius":1,"fontFamily":"example"}},"revision":2});
+  void client.sites.update({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","name":"Bugle","comments":{"enabled":true,"signIn":{"sso":true,"email":true},"premoderation":"new-commenters","newCommenterComments":1,"sort":"oldest","reactions":true,"replyEmails":true,"closeAfterDays":1,"theme":{"colorScheme":"light","primary":"#2563eb","background":"#2563eb","surface":"#2563eb","text":"#2563eb","border":"#2563eb","radius":1,"fontFamily":"example"}},"revision":2});
+  void client.sites.update({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","name":"Bugle","comments":{"enabled":true,"signIn":{"sso":true,"email":true},"premoderation":"all","newCommenterComments":1,"sort":"top","reactions":true,"replyEmails":true,"closeAfterDays":1,"theme":{"colorScheme":"dark","primary":"#2563eb","background":"#2563eb","surface":"#2563eb","text":"#2563eb","border":"#2563eb","radius":1,"fontFamily":"example"}},"revision":2});
+  void client.sites.update({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","name":"Bugle","comments":{"signIn":{"sso":true,"email":false},"closeAfterDays":null},"revision":1});
+  void client.sites.delete({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  // @ts-expect-error sites.delete requires siteId
+  void client.sites.delete({});
+  void client.sites.delete({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"c-1","thread":{"key":"article-1842","url":"https://dailybugle.example/1842","title":"News"},"author":{"id":"u-7","name":"Priya","email":"priya@example.com"},"body":"Great piece.","createdAt":1765000000000},{"id":"c-2","parentId":"c-1","thread":{"key":"article-1842"},"author":{"id":"u-8","name":"Sam","avatarUrl":null},"body":"Agreed.","createdAt":1765000100000,"status":"removed"}]});
+  // @ts-expect-error sites.importComments requires siteId
+  void client.sites.importComments({"comments":[{"id":"c-1","thread":{"key":"article-1842","url":"https://dailybugle.example/1842","title":"News"},"author":{"id":"u-7","name":"Priya","email":"priya@example.com"},"body":"Great piece.","createdAt":1765000000000},{"id":"c-2","parentId":"c-1","thread":{"key":"article-1842"},"author":{"id":"u-8","name":"Sam","avatarUrl":null},"body":"Agreed.","createdAt":1765000100000,"status":"removed"}]});
+  // @ts-expect-error sites.importComments requires comments
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"c-1","thread":{"key":"article-1842","url":"https://dailybugle.example/1842","title":"News"},"author":{"id":"u-7","name":"Priya","email":"priya@example.com"},"body":"Great piece.","createdAt":1765000000000},{"id":"c-2","parentId":"c-1","thread":{"key":"article-1842"},"author":{"id":"u-8","name":"Sam","avatarUrl":null},"body":"Agreed.","createdAt":1765000100000,"status":"removed"}],"classify":true});
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"example","parentId":"example","thread":{"key":"example","url":"https://example.com","title":"example"},"author":{"id":"example","name":"example","email":"person@example.com","avatarUrl":"https://example.com"},"body":"example","createdAt":1,"status":"published"}],"classify":true});
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"example","parentId":"example","thread":{"key":"example","url":"https://example.com","title":"example"},"author":{"id":"example","name":"example","email":"person@example.com","avatarUrl":"https://example.com"},"body":"example","createdAt":1,"status":"removed"}],"classify":true});
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"example","parentId":"example","thread":{"key":"example","url":"https://example.com","title":"example"},"author":{"id":"example","name":"example","email":"person@example.com","avatarUrl":"https://example.com"},"body":"example","createdAt":1,"status":"deleted"}],"classify":true});
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"c-1","thread":{"key":"article-1842","url":"https://dailybugle.example/1842","title":"News"},"author":{"id":"u-7","name":"Priya","email":"priya@example.com"},"body":"Great piece.","createdAt":1765000000000},{"id":"c-2","parentId":"c-1","thread":{"key":"article-1842"},"author":{"id":"u-8","name":"Sam","avatarUrl":null},"body":"Agreed.","createdAt":1765000100000,"status":"removed"}],"classify":true});
+  void client.commentThreads.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  // @ts-expect-error commentThreads.list requires siteId
+  void client.commentThreads.list({});
+  void client.commentThreads.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  void client.commentThreads.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","cursor":"example"});
+  void client.commentThreads.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","pageSize":1});
+  void client.commentThreads.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"open"});
+  void client.commentThreads.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"closed"});
+  void client.commentThreads.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","key":"example"});
+  void client.commentThreads.retrieve({"threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"});
+  // @ts-expect-error commentThreads.retrieve requires threadId
+  void client.commentThreads.retrieve({});
+  void client.commentThreads.retrieve({"threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"});
+  void client.commentThreads.update({"threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"});
+  // @ts-expect-error commentThreads.update requires threadId
+  void client.commentThreads.update({});
+  void client.commentThreads.update({"threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":null});
+  void client.commentThreads.update({"threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"open","premoderation":null,"title":null});
+  void client.commentThreads.update({"threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":null});
+  void client.commentThreads.update({"threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":"off","title":null});
+  void client.commentThreads.update({"threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":"new-commenters","title":null});
+  void client.commentThreads.update({"threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":"all","title":null});
+  void client.commentThreads.update({"threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C","status":"closed","premoderation":null,"title":"example"});
+  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  // @ts-expect-error comments.list requires siteId
+  void client.comments.list({});
+  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","cursor":"example"});
+  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","pageSize":1});
+  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"});
+  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
+  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"published"});
+  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"limited"});
+  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"pending"});
+  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"removed"});
+  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"deleted"});
+  void client.comments.retrieve({"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"});
+  // @ts-expect-error comments.retrieve requires commentId
+  void client.comments.retrieve({});
+  void client.comments.retrieve({"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"});
+  void client.comments.update({"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"});
+  // @ts-expect-error comments.update requires commentId
+  void client.comments.update({});
+  void client.comments.update({"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed"});
+  void client.comments.update({"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed"});
+  void client.comments.update({"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed"});
+  void client.comments.update({"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"published"});
+  void client.commenters.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  // @ts-expect-error commenters.list requires siteId
+  void client.commenters.list({});
+  void client.commenters.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  void client.commenters.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","cursor":"example"});
+  void client.commenters.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","pageSize":1});
+  void client.commenters.retrieve({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
+  // @ts-expect-error commenters.retrieve requires commenterId
+  void client.commenters.retrieve({});
+  void client.commenters.retrieve({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
+  void client.commenters.export({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
+  // @ts-expect-error commenters.export requires commenterId
+  void client.commenters.export({});
+  void client.commenters.export({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
+  void client.commenters.delete({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
+  // @ts-expect-error commenters.delete requires commenterId
+  void client.commenters.delete({});
+  void client.commenters.delete({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
   void client.hashLists.list({});
   void client.hashLists.list({"cursor":"example"});
   void client.hashLists.list({"pageSize":1});

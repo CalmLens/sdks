@@ -82,6 +82,25 @@ export const API_ERROR_CODES = {
   AUTHOR_NOT_FOUND: "author/not-found",
   AUTHOR_CHANGED: "author/changed",
   AUTHOR_STATUS_UNTIL_INVALID: "author/status-until-invalid",
+  SITE_NOT_FOUND: "site/not-found",
+  SITE_CHANGED: "site/changed",
+  SITE_LIMIT_REACHED: "site/limit-reached",
+  SITE_ORIGIN_NOT_ALLOWED: "site/origin-not-allowed",
+  COMMENTS_DISABLED: "comments/disabled",
+  COMMENT_THREAD_NOT_FOUND: "comment-thread/not-found",
+  COMMENT_THREAD_CLOSED: "comment-thread/closed",
+  COMMENT_NOT_FOUND: "comment/not-found",
+  COMMENT_NOT_OWN: "comment/not-own",
+  COMMENT_PARENT_NOT_FOUND: "comment/parent-not-found",
+  COMMENT_RATE_LIMITED: "comment/rate-limited",
+  COMMENTER_SESSION_REQUIRED: "commenter/session-required",
+  COMMENTER_SESSION_INVALID: "commenter/session-invalid",
+  COMMENTER_TOKEN_INVALID: "commenter/token-invalid",
+  COMMENTER_TOKEN_EXPIRED: "commenter/token-expired",
+  COMMENTER_SIGN_IN_DISABLED: "commenter/sign-in-disabled",
+  COMMENTER_EMAIL_CODE_INVALID: "commenter/email-code-invalid",
+  COMMENTER_RESTRICTED: "commenter/restricted",
+  COMMENTER_NOT_FOUND: "commenter/not-found",
   HASH_LIST_NOT_FOUND: "hash-list/not-found",
   HASH_LIST_ENTRY_NOT_FOUND: "hash-list-entry/not-found",
   HASH_LIST_LIMIT_REACHED: "hash-list/limit-reached",
@@ -457,6 +476,82 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "author/status-until-invalid": {
     status: 422,
     message: "Give `statusUntil` as a future time for a suspended author, optionally for a watched one, and not for an active or banned one.",
+  },
+  "site/not-found": {
+    status: 404,
+    message: "Site not found. Check the site ID in the portal.",
+  },
+  "site/changed": {
+    status: 409,
+    message: "The site changed after you read it. Read it again and retry with its new `revision`.",
+  },
+  "site/limit-reached": {
+    status: 409,
+    message: "This project has the most sites it can have. Delete one you no longer use.",
+  },
+  "site/origin-not-allowed": {
+    status: 403,
+    message: "This page's origin isn't one of the site's origins. Add it to the site in the portal.",
+  },
+  "comments/disabled": {
+    status: 403,
+    message: "Comments are switched off for this site.",
+  },
+  "comment-thread/not-found": {
+    status: 404,
+    message: "Comment thread not found.",
+  },
+  "comment-thread/closed": {
+    status: 409,
+    message: "This thread is closed to new comments.",
+  },
+  "comment/not-found": {
+    status: 404,
+    message: "Comment not found.",
+  },
+  "comment/not-own": {
+    status: 403,
+    message: "Only a comment's author can edit or delete it.",
+  },
+  "comment/parent-not-found": {
+    status: 422,
+    message: "The comment you're replying to isn't in this thread, or can't be replied to.",
+  },
+  "comment/rate-limited": {
+    status: 429,
+    message: "You're commenting too quickly. Wait a minute and try again.",
+  },
+  "commenter/session-required": {
+    status: 401,
+    message: "Sign in to comment.",
+  },
+  "commenter/session-invalid": {
+    status: 401,
+    message: "Your session has ended. Sign in again.",
+  },
+  "commenter/token-invalid": {
+    status: 401,
+    message: "The commenter token isn't valid for this site. Sign it with an active API key of the site's project.",
+  },
+  "commenter/token-expired": {
+    status: 401,
+    message: "The commenter token has expired. Sign a new one.",
+  },
+  "commenter/sign-in-disabled": {
+    status: 403,
+    message: "This site doesn't let readers sign in this way.",
+  },
+  "commenter/email-code-invalid": {
+    status: 400,
+    message: "That code isn't right or has expired. Ask for a new one.",
+  },
+  "commenter/restricted": {
+    status: 403,
+    message: "You can't comment on this site right now.",
+  },
+  "commenter/not-found": {
+    status: 404,
+    message: "Commenter not found.",
   },
   "hash-list/not-found": {
     status: 404,

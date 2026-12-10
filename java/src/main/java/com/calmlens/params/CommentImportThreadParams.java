@@ -1,0 +1,87 @@
+package com.calmlens.params;
+
+import com.calmlens.internal.Patch;
+import com.calmlens.internal.Required;
+import org.jspecify.annotations.Nullable;
+
+/** The thread of a comment to import, found by its key or created. */
+public final class CommentImportThreadParams extends ApiParams {
+  @Required private final @Nullable String key;
+  private final @Nullable Patch<String> url;
+  private final @Nullable Patch<String> title;
+
+  private CommentImportThreadParams(Builder builder) {
+    super(builder);
+    this.key = builder.key;
+    this.url = builder.url;
+    this.title = builder.title;
+  }
+
+  /** @return a builder with nothing set */
+  public static Builder builder() { return new Builder(); }
+
+  /** @return the page's key, unique on the site; empty when unset */
+  public java.util.Optional<String> getKey() { return java.util.Optional.ofNullable(key); }
+
+  /** @return the page's URL, kept when the thread has none: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<String> getUrl() { return java.util.Optional.ofNullable(url == null ? null : url.get()); }
+
+  /** @return the page's title, kept when the thread has none: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<String> getTitle() { return java.util.Optional.ofNullable(title == null ? null : title.get()); }
+
+  /**
+   * @param name an option's API name
+   * @return whether the option is cleared: sent as null
+   */
+  public boolean isCleared(String name) {
+    return (name.equals("url") && url != null && url.isClear())
+        || (name.equals("title") && title != null && title.isClear());
+  }
+
+  /** Builds {@link CommentImportThreadParams}. */
+  public static final class Builder extends ApiParams.Builder<Builder> {
+    private @Nullable String key;
+    private @Nullable Patch<String> url;
+    private @Nullable Patch<String> title;
+
+    private Builder() {}
+
+    /**
+     * @param value the page's key, unique on the site
+     * @return this builder
+     */
+    public Builder setKey(@Nullable String value) { this.key = value; return this; }
+
+    /**
+     * @param value the page's URL, kept when the thread has none; null unsets it
+     * @return this builder
+     */
+    public Builder setUrl(@Nullable String value) { this.url = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for url: no URL.
+     *
+     * @return this builder
+     */
+    public Builder clearUrl() { this.url = Patch.clear(); return this; }
+
+    /**
+     * @param value the page's title, kept when the thread has none; null unsets it
+     * @return this builder
+     */
+    public Builder setTitle(@Nullable String value) { this.title = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for title: no title.
+     *
+     * @return this builder
+     */
+    public Builder clearTitle() { this.title = Patch.clear(); return this; }
+
+    /**
+     * @return the params
+     * @throws com.calmlens.exception.InvalidArgumentException when a required option is unset
+     */
+    public CommentImportThreadParams build() { return checkRequired(new CommentImportThreadParams(this)); }
+  }
+}

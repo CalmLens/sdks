@@ -63,8 +63,8 @@ type StoredContent struct {
 	Parts map[int][]byte
 }
 
-// InMemoryDatabaseStorage holds assets, folders, authors, hash lists and hash list entries as
-// API-shaped JSON maps. An asset's
+// InMemoryDatabaseStorage holds assets, folders, authors, hash lists, hash list entries, sites,
+// comment threads, comments and commenters as API-shaped JSON maps. An asset's
 // processing, moderation and content objects are nested calmlens.JSON maps, so a test can change
 // them in place, such as
 // db.Assets[id]["classification"].(calmlens.JSON)["moderation"].(calmlens.JSON)["decision"] = "blocked".
@@ -77,6 +77,14 @@ type InMemoryDatabaseStorage struct {
 	Authors         map[string]calmlens.JSON
 	HashLists       map[string]calmlens.JSON
 	HashListEntries map[string]calmlens.JSON
+	// Sites, CommentThreads, Comments and Commenters are keyed by ID. A thread's commentCount, a
+	// comment's author and replyCount and a commenter's publishedComments and externalId are
+	// derived when the mock reads them. A comment also holds commenterId, importId (its source ID
+	// in an import) and updatedAt; a commenter holds subject ("sso:<user ID>").
+	Sites          map[string]calmlens.JSON
+	CommentThreads map[string]calmlens.JSON
+	Comments       map[string]calmlens.JSON
+	Commenters     map[string]calmlens.JSON
 }
 
 // InMemoryImageStorage holds uploaded content by asset ID.
@@ -112,7 +120,7 @@ type Options struct {
 	DatabaseStorage *InMemoryDatabaseStorage
 	ImageStorage    *InMemoryImageStorage
 	// CreateID returns a new ID for an object of the kind prefix names ("asset", "fldr", "hl",
-	// "hle", "lens", "evt" or "rev"). The default is like the API's: the prefix, "_" and 20
+	// "hle", "lens", "evt", "rev", "site", "cthr", "cmt" or "cmtr"). The default is like the API's: the prefix, "_" and 20
 	// random base62 characters, such as asset_e5Gm2Rk8XqT3wLp9VbN4.
 	CreateID func(prefix string) string
 	// Now returns the current time in unix milliseconds. The default clock is the wall clock,
@@ -1241,6 +1249,11 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	if db.HashListEntries == nil {
 		db.HashListEntries = map[string]calmlens.JSON{}
 	}
+	for _, records := range []*map[string]calmlens.JSON{&db.Sites, &db.CommentThreads, &db.Comments, &db.Commenters} {
+		if *records == nil {
+			*records = map[string]calmlens.JSON{}
+		}
+	}
 	images := options.ImageStorage
 	if images == nil {
 		images = &InMemoryImageStorage{}
@@ -1291,6 +1304,16 @@ func SignUploadToken(apiKey string, options calmlens.SignUploadTokenOptions, now
 		return nil, err
 	}
 	return signed.(*calmlens.SignedUploadToken), nil
+}
+
+// SignCommenterToken signs a commenter token with apiKey as CommenterTokens.Sign does (with the
+// same checks), but at now, so a test can compare exact tokens.
+func SignCommenterToken(apiKey string, options calmlens.SignCommenterTokenOptions, now time.Time) (*calmlens.SignedCommenterToken, error) {
+	signed, err := clock.SignCommenterToken(apiKey, options, now)
+	if err != nil {
+		return nil, err
+	}
+	return signed.(*calmlens.SignedCommenterToken), nil
 }
 
 // SignAssetURL signs an asset URL with apiKey as CDN.SignAssetURL does (with the same checks),
@@ -1572,6 +1595,10 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"hashLists.list", "hashLists.iterate"}
 		case route == "hash-lists":
 			return []string{"hashLists.create"}
+		case route == "sites" && method == "GET":
+			return []string{"sites.list", "sites.iterate"}
+		case route == "sites":
+			return []string{"sites.create"}
 		case route == "upload-presets" && method == "GET":
 			return []string{"uploadPresets.list", "uploadPresets.iterate"}
 		case route == "upload-presets":
@@ -1657,6 +1684,38 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 	case parts[0] == "hash-lists":
 		return []string{"hashLists.delete"}
 	}
+	switch {
+	case parts[0] == "sites" && suffix == "" && method == "GET":
+		return []string{"sites.retrieve"}
+	case parts[0] == "sites" && suffix == "" && method == "PATCH":
+		return []string{"sites.update"}
+	case parts[0] == "sites" && suffix == "":
+		return []string{"sites.delete"}
+	case parts[0] == "sites" && suffix == "comment-imports":
+		return []string{"sites.importComments"}
+	case parts[0] == "sites" && suffix == "comment-threads":
+		return []string{"commentThreads.list", "commentThreads.iterate"}
+	case parts[0] == "sites" && suffix == "comments":
+		return []string{"comments.list", "comments.iterate"}
+	case parts[0] == "sites" && suffix == "commenters":
+		return []string{"commenters.list", "commenters.iterate"}
+	case parts[0] == "sites":
+		return nil
+	case parts[0] == "comment-threads" && method == "GET":
+		return []string{"commentThreads.retrieve"}
+	case parts[0] == "comment-threads":
+		return []string{"commentThreads.update"}
+	case parts[0] == "comments" && method == "GET":
+		return []string{"comments.retrieve"}
+	case parts[0] == "comments":
+		return []string{"comments.update"}
+	case parts[0] == "commenters" && suffix == "export":
+		return []string{"commenters.export"}
+	case parts[0] == "commenters" && method == "GET":
+		return []string{"commenters.retrieve"}
+	case parts[0] == "commenters":
+		return []string{"commenters.delete"}
+	}
 	if parts[0] == "folders" {
 		switch {
 		case suffix == "move":
@@ -1708,7 +1767,11 @@ var mockOperations = []string{
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
-	"authors.retrieve", "authors.update", "authors.delete", "hashLists.list",
+	"authors.retrieve", "authors.update", "authors.delete", "sites.list", "sites.iterate",
+	"sites.create", "sites.retrieve", "sites.update", "sites.delete", "sites.importComments",
+	"commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
+	"comments.list", "comments.iterate", "comments.retrieve", "comments.update", "commenters.list",
+	"commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete", "hashLists.list",
 	"hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update",
 	"hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
 	"hashLists.removeEntry", "policies.list", "policies.iterate", "policies.retrieve",
@@ -1743,11 +1806,11 @@ func (m *MockServerClient) jsonResponse(req *http.Request, header http.Header, r
 }
 
 // successStatus is the status the API answers a successful request with: 201 Created for a new
-// folder, hash list or policy, 202 Accepted for a queued batch, otherwise 200 OK. Adding a hash list
+// folder, hash list, policy, lens or site, 202 Accepted for a queued batch, otherwise 200 OK. Adding a hash list
 // entry sets its own status.
 func successStatus(operations []string) int {
 	switch {
-	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"):
+	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "sites.create"):
 		return http.StatusCreated
 	case contains(operations, "assets.batch"):
 		return http.StatusAccepted
@@ -1996,6 +2059,10 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.listHashLists(q)
 		case route == "hash-lists" && method == "POST":
 			return m.createHashList(body, now)
+		case route == "sites" && method == "GET":
+			return m.listSites(q)
+		case route == "sites" && method == "POST":
+			return m.createSite(body, now)
 		case route == "assets" && method == "GET":
 			return m.page(func(calmlens.JSON) bool { return true }, q, "assets:"+q.Get("filter"))
 		case route == "assets/search" && method == "GET":
@@ -2030,6 +2097,14 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		return m.lensRoute(method, id, suffix, body, now)
 	case "upload-presets":
 		return m.uploadPresetRoute(method, id, suffix)
+	case "sites":
+		return m.siteRoute(method, id, suffix, body, q, now)
+	case "comment-threads":
+		return m.commentThreadRoute(method, id, suffix, body)
+	case "comments":
+		return m.commentRoute(method, id, suffix, body, now)
+	case "commenters":
+		return m.commenterRoute(method, id, suffix, now)
 	case "hash-list-entries":
 		entry := m.DatabaseStorage.HashListEntries[id]
 		if method != "DELETE" || suffix != "" {
