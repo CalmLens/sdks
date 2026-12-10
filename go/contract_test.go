@@ -60,6 +60,11 @@ func TestTransformOptionsContract(t *testing.T) {
 			if selector != c.Selector {
 				t.Errorf("%s: got %q, want %q", c.Options, selector, c.Selector)
 			}
+			// The mock CDN reads the selector back to options that write the same selector.
+			_, parsed, ok := parseTransformSelector(c.Selector)
+			if again, err := serializeTransform(parsed); !ok || err != nil || again != c.Selector {
+				t.Errorf("read back %q as %v: %q (%v)", c.Selector, parsed, again, err)
+			}
 		})
 	}
 	// Options the CDN refuses are still sent: the URL carries them as given and the CDN answers.
@@ -793,5 +798,21 @@ func TestCommenterTokenContract(t *testing.T) {
 				t.Fatalf("signing at a fixed time: %v, want %s", err, c.Error)
 			}
 		})
+	}
+}
+
+// The mock CDN reads list items (overlays.0.asset) into a list in index order, and refuses the
+// lists the CDN refuses.
+func TestParseTransformSelectorLists(t *testing.T) {
+	_, options, ok := parseTransformSelector("overlays.1.text=Hi,overlays.0.asset=a,overlays.1.color=FFF")
+	want := map[string]any{"overlays": []any{map[string]any{"asset": "a"}, map[string]any{"color": "#fff", "text": "Hi"}}}
+	if !ok || !reflect.DeepEqual(options, want) {
+		t.Errorf("got %v (%v), want %v", options, ok, want)
+	}
+	for _, selector := range []string{"overlays.1.asset=a", "overlays.0.asset=a,overlays.2.asset=b", "overlays.00.asset=a",
+		"overlays.0.asset=a,overlays.name=b", "overlays.0=a", "0.asset=a"} {
+		if _, _, ok := parseTransformSelector(selector); ok {
+			t.Errorf("%s: read, want refused", selector)
+		}
 	}
 }

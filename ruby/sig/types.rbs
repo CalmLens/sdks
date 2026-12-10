@@ -134,6 +134,8 @@ module CalmLens
   type image_segment = "foreground"
   type image_gravity_side = "face" | "left" | "right" | "top" | "bottom" | "center" | "auto" | "entropy"
   type image_gravity_mode = "remainder" | "box-center"
+  type image_overlay_font = "sans" | "serif" | "mono"
+  type image_overlay_gravity = "center" | "top" | "bottom" | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
 
   # IMAGE_TRANSFORM_OPTIONS_SCHEMA, as options to send.
   type image_transform_options_input = {
@@ -175,7 +177,22 @@ module CalmLens
         ?tolerance: number,
         ?keep: number
       }
-    }
+    },
+    ?overlays: Array[{
+      ?asset: String,
+      ?text: String,
+      ?font: image_overlay_font,
+      ?bold: bool,
+      ?size: Integer,
+      ?color: String,
+      ?background: String,
+      ?gravity: image_overlay_gravity,
+      ?x: Integer,
+      ?y: Integer,
+      ?scale: number,
+      ?opacity: number,
+      ?tile: bool
+    }]
   }
   # IMAGE_TRANSFORM_OPTIONS_SCHEMA, as the API returns it in a lens.
   type image_transform_options = {
@@ -217,7 +234,22 @@ module CalmLens
         ?"tolerance" => number,
         ?"keep" => number
       }
-    }
+    },
+    ?"overlays" => Array[{
+      ?"asset" => String,
+      ?"text" => String,
+      ?"font" => image_overlay_font,
+      ?"bold" => bool,
+      ?"size" => Integer,
+      ?"color" => String,
+      ?"background" => String,
+      ?"gravity" => image_overlay_gravity,
+      ?"x" => Integer,
+      ?"y" => Integer,
+      ?"scale" => number,
+      ?"opacity" => number,
+      ?"tile" => bool
+    }]
   }
   # </generated: image-transform-options>
 

@@ -618,23 +618,39 @@ class ContractTest {
     return cases(array("transform-options.json", "cases"), c -> c.get("selector").getAsString(), testCase -> {
       ImageTransformOptions options = Json.GSON.fromJson(testCase.get("options"), ImageTransformOptions.class);
       assertEquals(testCase.get("selector").getAsString(), CalmLensServerClient.serializeTransform(options));
+      // The mock CDN reads the selector back to options that write the same selector.
+      JsonObject read = ClientAccess.Holder.get().parseTransformSelector(testCase.get("selector").getAsString()).options();
+      assertEquals(testCase.get("selector").getAsString(),
+          CalmLensServerClient.serializeTransform(Json.GSON.fromJson(read, ImageTransformOptions.class)));
     });
+  }
+
+  /** The mock CDN reads list items into a list in index order, and refuses the lists the CDN refuses. */
+  @Test void mockCdnReadsListItemsIntoAList() {
+    ClientAccess access = ClientAccess.Holder.get();
+    assertEquals(JsonParser.parseString("{\"overlays\":[{\"asset\":\"a\"},{\"text\":\"Hi\",\"color\":\"#fff\"}]}"),
+        access.parseTransformSelector("overlays.1.text=Hi,overlays.0.asset=a,overlays.1.color=FFF").options());
+    for (String selector : List.of("overlays.1.asset=a", "overlays.0.asset=a,overlays.2.asset=b", "overlays.00.asset=a",
+        "overlays.0.asset=a,overlays.name=b", "overlays.0=a", "0.asset=a"))
+      assertThrows(IllegalArgumentException.class, () -> access.parseTransformSelector(selector), selector);
   }
 
   /**
    * Invalid cases {@link ImageTransformOptions} cannot hold: unknown options and values of
    * another type do not survive decoding, so no Java caller can pass them.
    */
-  private static final Map<String, String> TRANSFORM_OPTIONS_REJECTED_BY_TYPE = Map.of(
-      "{\"type\":\"imageTransform\",\"options\":{\"format\":\"webp\",\"width\":640}}", "ImageTransformOptions has no type or options option",
-      "{\"bogus\":1}", "ImageTransformOptions has no bogus option",
-      "{\"width\":640,\"border\":{\"colour\":\"#ffffff\"}}", "ImageBorder has color, not colour",
-      "{\"trim\":{\"border\":{\"keep\":1,\"size\":2}}}", "TrimBorder has no size",
-      "{\"gravity\":{\"x\":0.5,\"y\":0.5}}", "Gravity.point requires a mode",
-      "{\"width\":10.5}", "width is an Integer",
-      "{\"quality\":1.5}", "a numeric Quality is an int",
-      "{\"anim\":\"false\"}", "anim is a Boolean",
-      "{\"fit\":\"cover\",\"trim\":{\"border\":{\"keep\":\"x\"}}}", "TrimBorder.keep is a Double");
+  private static final Map<String, String> TRANSFORM_OPTIONS_REJECTED_BY_TYPE = Map.ofEntries(
+      Map.entry("{\"type\":\"imageTransform\",\"options\":{\"format\":\"webp\",\"width\":640}}", "ImageTransformOptions has no type or options option"),
+      Map.entry("{\"bogus\":1}", "ImageTransformOptions has no bogus option"),
+      Map.entry("{\"width\":640,\"border\":{\"colour\":\"#ffffff\"}}", "ImageBorder has color, not colour"),
+      Map.entry("{\"trim\":{\"border\":{\"keep\":1,\"size\":2}}}", "TrimBorder has no size"),
+      Map.entry("{\"gravity\":{\"x\":0.5,\"y\":0.5}}", "Gravity.point requires a mode"),
+      Map.entry("{\"width\":10.5}", "width is an Integer"),
+      Map.entry("{\"quality\":1.5}", "a numeric Quality is an int"),
+      Map.entry("{\"anim\":\"false\"}", "anim is a Boolean"),
+      Map.entry("{\"fit\":\"cover\",\"trim\":{\"border\":{\"keep\":\"x\"}}}", "TrimBorder.keep is a Double"),
+      Map.entry("{\"overlays\":{\"asset\":\"asset_logo\"}}", "overlays is a List"),
+      Map.entry("{\"overlays\":[{\"asset\":\"asset_logo\",\"colour\":\"#ffffff\"}]}", "Overlay has color, not colour"));
 
   /** Structured options as decoded and encoded again, or null when they do not decode. */
   private static JsonElement transformRoundTrip(JsonElement options) {

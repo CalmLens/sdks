@@ -7,6 +7,7 @@ import { Buffer } from "node:buffer";
 import {
   checkTransformOptions,
   isAcceptedUploadMimeType,
+  parseTransformSelector,
   serializeTransform,
 } from "../src/client/CalmLensUtils";
 import * as server from "../src/server";
@@ -49,6 +50,27 @@ describe("transform options", () => {
   for (const { options, selector } of cases) {
     test(`serializes ${JSON.stringify(options)} to ${selector}`, () => {
       expect(serializeTransform(options)).toBe(selector);
+    });
+    test(`the mock CDN reads ${selector} back`, () => {
+      const { options: parsed } = parseTransformSelector(selector);
+      expect(serializeTransform(parsed!)).toBe(selector);
+    });
+  }
+  test("the mock CDN reads list items into a list, in index order", () => {
+    expect(
+      parseTransformSelector("overlays.0.asset=a,overlays.1.color=FFF,overlays.1.text=Hi").options,
+    ).toEqual({ overlays: [{ asset: "a" }, { color: "#fff", text: "Hi" }] });
+  });
+  for (const selector of [
+    "overlays.1.asset=a",
+    "overlays.0.asset=a,overlays.2.asset=b",
+    "overlays.00.asset=a",
+    "overlays.0.asset=a,overlays.name=b",
+    "overlays.0=a",
+    "0.asset=a",
+  ]) {
+    test(`the mock CDN refuses ${selector}`, () => {
+      expect(() => parseTransformSelector(selector)).toThrow("Invalid transform selector");
     });
   }
   const {

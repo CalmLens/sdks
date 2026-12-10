@@ -11,6 +11,7 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonWriter;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -38,6 +39,7 @@ public final class ImageTransformOptions {
   private Double saturation;
   private Double sharpen;
   private Trim trim;
+  private List<Overlay> overlays;
 
   /** No options set. */
   public ImageTransformOptions() {}
@@ -122,6 +124,10 @@ public final class ImageTransformOptions {
   public ImageTransformOptions trim(Trim value) { trim = value; return this; }
   /** @return Trims the edges: border trims a detected border, or give edges and sizes. */
   public Trim trim() { return trim; }
+  /** @param value Layers drawn over the image after every other option, in order, each over the last: images of the same project, such as a watermark, and text. At most 5. @return these options */
+  public ImageTransformOptions overlays(List<Overlay> value) { overlays = value; return this; }
+  /** @return Layers drawn over the image after every other option, in order, each over the last: images of the same project, such as a watermark, and text. At most 5. */
+  public List<Overlay> overlays() { return overlays; }
 
   @Override public boolean equals(Object other) {
     return other instanceof ImageTransformOptions o && Json.GSON.toJsonTree(o).equals(Json.GSON.toJsonTree(this));

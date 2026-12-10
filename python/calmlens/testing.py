@@ -45,7 +45,8 @@ from ._mock_validation_messages import MOCK_VALIDATION_COERCED, MOCK_VALIDATION_
 from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_TIMEOUT, DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_PART_SIZE_BYTES,
                      DEFAULT_TIMEOUT, MAX_SIGNED_URL_EXPIRES_IN, USER_AGENT,
                      CalmLensServerClient, CDNResponse, _CDN_RESOURCE_PATHS,
-                     _HEX_COLOUR, _UNSET, _check_transform_options, _invalid, _invalid_upload_mime_type,
+                     _HEX_COLOUR, _TRANSFORM_INDEX_PART, _UNSET, _check_transform_options, _invalid, _invalid_upload_mime_type,
+                     _transform_colour_key,
                      _is_accepted_upload_mime_type, _json, _merge, _normalize_upload_mime_type,
                      _sign_asset_grant, _sign_commenter_token, _sign_upload_token)
 from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_INPUT_QUALIFIER_ERRORS, TEXT_TEST_SIGNALS,
@@ -1470,7 +1471,8 @@ def _decode_selector_text(text: str) -> str:
 def _parse_transform_selector(selector: str) -> tuple[str | None, dict[str, Any] | None]:
     """Read a CDN selector, the path after the resource as sent (still percent-encoded), as the CDN
     does: an optional first ``@lens``, then ``key=value`` options with dotted keys for nested ones
-    (a bare key is ``True``). Values are numbers, ``true``, ``false``, hex colours (``#`` added)
+    and a list item's index for an item of a list (``overlays.0.asset``, numbered from 0 with none
+    missing; a bare key is ``True``). Values are numbers, ``true``, ``false``, hex colours (``#`` added)
     for colour options, or text. Raises ``_InvalidSelector`` on anything the CDN refuses as
     ``transform/invalid``. Returns the lens and the options (each None when absent)."""
     if not selector:
@@ -1491,14 +1493,15 @@ def _parse_transform_selector(selector: str) -> tuple[str | None, dict[str, Any]
             raise _InvalidSelector(selector)
         key, separator, text = entry.partition("=")
         parts = key.split(".")
-        if not all(_SELECTOR_NAME.fullmatch(part) for part in parts):
+        if not _SELECTOR_NAME.fullmatch(parts[0]) or not all(
+                _SELECTOR_NAME.fullmatch(part) or _TRANSFORM_INDEX_PART.fullmatch(part) for part in parts):
             raise _InvalidSelector(selector)
         value: Any = True
         if separator:
             text = _decode_selector_text(text)
             if text == "":
                 raise _InvalidSelector(selector)
-            if key in IMAGE_TRANSFORM_COLOUR_KEYS and _HEX_COLOUR.fullmatch("#" + text):
+            if _transform_colour_key(key) in IMAGE_TRANSFORM_COLOUR_KEYS and _HEX_COLOUR.fullmatch("#" + text):
                 value = "#" + text.lower()
             elif _SELECTOR_NUMBER.fullmatch(text):
                 value = float(text) if "." in text else int(text)
@@ -1515,7 +1518,27 @@ def _parse_transform_selector(selector: str) -> tuple[str | None, dict[str, Any]
         if parts[-1] in target:
             raise _InvalidSelector(selector)
         target[parts[-1]] = value
+    _selector_lists(options, selector)
     return lens, options
+
+
+def _selector_lists(options: dict[str, Any], selector: str) -> None:
+    """Makes each object keyed by indexes a list: indexes only, numbered from 0, each item an object."""
+    for name, value in list(options.items()):
+        if not isinstance(value, dict):
+            continue
+        _selector_lists(value, selector)
+        if not any(_TRANSFORM_INDEX_PART.fullmatch(child) for child in value):
+            continue
+        if not all(_TRANSFORM_INDEX_PART.fullmatch(child) for child in value):
+            raise _InvalidSelector(selector)
+        indexes = sorted(int(child) for child in value)
+        if indexes != list(range(len(indexes))):
+            raise _InvalidSelector(selector)
+        items = [value[str(index)] for index in indexes]
+        if not all(isinstance(item, dict) for item in items):
+            raise _InvalidSelector(selector)
+        options[name] = items
 
 
 def _bounded_int(value: Any, path: str, maximum: int | None, coerce: bool = False, minimum: int = 1) -> int:

@@ -476,6 +476,13 @@ def _id(value: object, name: str = "Identifier") -> str:
 
 _TRANSFORM_OPTION_NAME = re.compile(r"[a-z][a-zA-Z0-9]*")
 _HEX_COLOUR = re.compile(r"#((?:[0-9a-fA-F]{3}){1,2}|(?:[0-9a-fA-F]{4}){1,2})")
+# A list item's index in a selector key (``overlays.0.asset``): no leading zeros.
+_TRANSFORM_INDEX_PART = re.compile(r"0|[1-9][0-9]{0,2}")
+
+
+def _transform_colour_key(key: str) -> str:
+    """The key as ``IMAGE_TRANSFORM_COLOUR_KEYS`` writes it: a list item's index as ``*``."""
+    return ".".join("*" if _TRANSFORM_INDEX_PART.fullmatch(part) else part for part in key.split("."))
 
 
 def _transform_component(value: str) -> str:
@@ -508,12 +515,22 @@ def _js_number(value: float) -> str:
 def _transform_options(pairs: list[str], key: str, value: Any) -> None:
     if value is None:
         return
+    if isinstance(value, (list, tuple)):
+        # A list's items keep their order, each under its index.
+        for index, item in enumerate(value):
+            if not isinstance(item, Mapping):
+                raise _invalid(f'Item {index} of transform option "{key}" must be a mapping')
+            count = len(pairs)
+            _transform_options(pairs, f"{key}.{index}", item)
+            if len(pairs) == count:
+                raise _invalid(f'Item {index} of transform option "{key}" has no options')
+        return
     if isinstance(value, Mapping):
         for child in _sorted_keys(value, f"{key}."):
             _transform_options(pairs, f"{key}.{child}", value[child])
         return
     if isinstance(value, str):
-        hex_colour = _HEX_COLOUR.fullmatch(value) if key in IMAGE_TRANSFORM_COLOUR_KEYS else None
+        hex_colour = _HEX_COLOUR.fullmatch(value) if _transform_colour_key(key) in IMAGE_TRANSFORM_COLOUR_KEYS else None
         text = hex_colour.group(1).lower() if hex_colour else value
     elif isinstance(value, bool):
         text = "true" if value else "false"
@@ -528,7 +545,7 @@ def _transform_options(pairs: list[str], key: str, value: Any) -> None:
             raise _invalid(f'Transform option "{key}" must be a finite number')
         text = _js_number(number)
     else:
-        raise _invalid(f'Transform option "{key}" must be a string, number, boolean or mapping')
+        raise _invalid(f'Transform option "{key}" must be a string, number, boolean, mapping or list')
     pairs.append(key + "=" + _transform_component(text))
 
 
@@ -542,6 +559,8 @@ def _sorted_keys(options: Mapping[Any, Any], prefix: str = "") -> list[str]:
 def _has_rule_type(type: Any, value: Any) -> bool:
     if type == "object":
         return isinstance(value, Mapping)
+    if type == "array":
+        return isinstance(value, (list, tuple))
     if type == "string":
         return isinstance(value, str)
     if type == "boolean":
@@ -574,8 +593,13 @@ def _check_transform_options(options: Mapping[str, Any]) -> tuple[list[str], lis
         if (rule is None or not _has_rule_type(rule.get("type"), value)
                 or ("enum" in rule and not any(type(value) is type(item) and value == item for item in rule["enum"]))
                 or ("minimum" in rule and value < rule["minimum"])
-                or ("maximum" in rule and value > rule["maximum"])):
+                or ("maximum" in rule and value > rule["maximum"])
+                or ("maxItems" in rule and len(value) > rule["maxItems"])):
             invalid_keys.append(key)
+            return
+        if rule.get("type") == "array":
+            for index, item in enumerate(value):
+                check(rule["items"], item, f"{key}.{index}")
             return
         if rule.get("type") != "object":
             return
@@ -602,7 +626,8 @@ def _serialize_transform(transform: Any) -> str:
     """Serialize structured transform options as a CDN selector, such as ``fit=cover,width=640``.
 
     Option keys are sorted so equal transforms share a URL, nested keys are dotted
-    (``border.color``), hex colours are written without ``#`` and values are percent-encoded, so
+    (``border.color``), a list's items are written in order under their index
+    (``overlays.0.asset``), hex colours are written without ``#`` and values are percent-encoded, so
     the result is already path-safe.
     """
     if not isinstance(transform, Mapping):

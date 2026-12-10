@@ -43,6 +43,7 @@ from calmlens._mock_text_links import text_links
 from calmlens._option_keys import NULLABLE_OPTION_KEYS
 from calmlens.client import _check_transform_options, _is_accepted_upload_mime_type, _serialize_transform
 from calmlens.testing import MockCalmLensServerClient, create_mock_api_key, sign_commenter_token, sign_upload_token
+from calmlens.testing import _InvalidSelector, _parse_transform_selector
 from calmlens.types import IMAGE_TRANSFORM_COLOUR_KEYS, ImageTransformOptions
 from calmlens.webhooks import create_webhook_headers, create_webhook_signature_header
 from upload_form import read_upload_form
@@ -506,6 +507,21 @@ class TransformTests(unittest.TestCase):
         for case in self.fixture["cases"]:
             with self.subTest(options=case["options"]):
                 self.assertEqual(_serialize_transform(case["options"]), case["selector"])
+
+    def test_mock_cdn_reads_selectors_back(self) -> None:
+        """The mock CDN reads each selector back to options that write the same selector."""
+        for case in self.fixture["cases"]:
+            with self.subTest(selector=case["selector"]):
+                _, options = _parse_transform_selector(case["selector"])
+                self.assertEqual(_serialize_transform(options), case["selector"])
+        self.assertEqual(_parse_transform_selector("overlays.0.asset=a,overlays.1.color=FFF,overlays.1.text=Hi"),
+                         (None, {"overlays": [{"asset": "a"}, {"color": "#fff", "text": "Hi"}]}))
+
+    def test_mock_cdn_refuses_malformed_list_items(self) -> None:
+        for selector in ("overlays.1.asset=a", "overlays.0.asset=a,overlays.2.asset=b", "overlays.00.asset=a",
+                         "overlays.0.asset=a,overlays.name=b", "overlays.0=a", "0.asset=a"):
+            with self.subTest(selector=selector), self.assertRaises(_InvalidSelector):
+                _parse_transform_selector(selector)
 
     def test_sends_invalid_options_leaving_the_keys_they_name_to_the_cdn(self) -> None:
         """The client builds a URL with options the CDN refuses; the mock CDN's check names every

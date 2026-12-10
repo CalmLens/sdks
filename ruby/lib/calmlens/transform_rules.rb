@@ -22,6 +22,7 @@ module CalmLens
     def check_rule(schema, value, key, unknown, invalid)
       rule = schema.key?('oneOf') ? schema['oneOf'].find { |branch| rule_type?(branch['type'], value) } : schema
       return invalid << key unless rule && rule_allows?(rule, value)
+      return check_items(rule, value, key, unknown, invalid) if rule['type'] == 'array'
       return unless rule['type'] == 'object'
 
       path = ->(name) { key.empty? ? name : "#{key}.#{name}" }
@@ -35,16 +36,23 @@ module CalmLens
       end
     end
 
+    # Checks each item of a list under its index (`overlays.0.asset`).
+    def check_items(rule, items, key, unknown, invalid)
+      items.each_with_index { |item, index| check_rule(rule['items'], item, "#{key}.#{index}", unknown, invalid) }
+    end
+
     def rule_allows?(rule, value)
       rule_type?(rule['type'], value) &&
         (!rule.key?('enum') || rule['enum'].include?(value)) &&
         (!rule.key?('minimum') || value >= rule['minimum']) &&
-        (!rule.key?('maximum') || value <= rule['maximum'])
+        (!rule.key?('maximum') || value <= rule['maximum']) &&
+        (!rule.key?('maxItems') || value.length <= rule['maxItems'])
     end
 
     def rule_type?(type, value)
       case type
       when 'object' then value.is_a?(Hash)
+      when 'array' then value.is_a?(Array)
       when 'string' then value.is_a?(String)
       when 'boolean' then [true, false].include?(value)
       when 'number' then value.is_a?(Integer) || (value.is_a?(Float) && value.finite?)
@@ -57,8 +65,9 @@ module CalmLens
     LENS = /\A[a-z0-9-]{1,50}\z/
 
     # Reads a CDN selector, the path text after the resource as sent (still percent-encoded), as the
-    # CDN does: an optional first `@lens`, then `key=value` options with dotted keys for nested ones (a
-    # bare key is `true`). Values are numbers, `true`, `false`, hex colours (`#` added) for colour
+    # CDN does: an optional first `@lens`, then `key=value` options with dotted keys for nested ones
+    # and a list item's index for an item of a list (`overlays.0.asset`, numbered from 0 with none
+    # missing; a bare key is `true`). Values are numbers, `true`, `false`, hex colours (`#` added) for colour
     # options, or text. Raises ArgumentError on anything the CDN refuses as `transform/invalid`.
     # Used by the mock CDN.
     # @return [Array(String, Hash)] the lens and the options, each nil when absent
@@ -76,7 +85,24 @@ module CalmLens
 
       options = {}
       entries.each { |entry| add_selector_entry(options, entry, selector) }
-      [lens, options]
+      [lens, selector_lists(options, selector)]
+    end
+
+    # Makes each Hash keyed by indexes a list: indexes only, numbered from 0, each item a Hash.
+    def selector_lists(options, selector)
+      options.each do |name, value|
+        next unless value.is_a?(Hash)
+
+        selector_lists(value, selector)
+        names = value.keys
+        next unless names.any? { |child| child.match?(Transforms::INDEX_PART) }
+
+        indexes = names.map { |child| child.match?(Transforms::INDEX_PART) ? Integer(child, 10) : -1 }.sort
+        items = indexes.each_with_index.map { |index, position| index == position && value[index.to_s] }
+        raise ArgumentError, "Invalid transform selector #{selector.inspect}" unless items.all?(Hash)
+
+        options[name] = items
+      end
     end
 
     def add_selector_entry(options, entry, selector)
@@ -85,7 +111,8 @@ module CalmLens
 
       key, separator, text = entry.partition('=')
       parts = key.split('.', -1)
-      raise fail.call unless parts.all? { |part| part.match?(Transforms::OPTION_NAME) }
+      raise fail.call unless parts.first.match?(Transforms::OPTION_NAME) &&
+                             parts.all? { |part| part.match?(Transforms::OPTION_NAME) || part.match?(Transforms::INDEX_PART) }
 
       value = separator.empty? || selector_value(key, selector_text(text, selector))
       raise fail.call if value == ''
@@ -102,7 +129,9 @@ module CalmLens
 
     def selector_value(key, text)
       return text if text.empty?
-      return "##{text.downcase}" if Transforms::COLOUR_KEYS.include?(key) && Transforms::HEX_COLOUR.match?("##{text}")
+      if Transforms::COLOUR_KEYS.include?(Transforms.colour_key(key)) && Transforms::HEX_COLOUR.match?("##{text}")
+        return "##{text.downcase}"
+      end
       return text.include?('.') ? Float(text) : Integer(text, 10) if text.match?(NUMBER)
       return text == 'true' if %w[true false].include?(text)
 

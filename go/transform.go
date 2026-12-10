@@ -101,6 +101,38 @@ const (
 	ImageGravityModeBoxCenter = "box-center"
 )
 
+// ImageOverlayFont values: untyped string constants for ImageTransformOptions.
+const (
+	// ImageOverlayFontSans: A sans-serif font.
+	ImageOverlayFontSans = "sans"
+	// ImageOverlayFontSerif: A serif font.
+	ImageOverlayFontSerif = "serif"
+	// ImageOverlayFontMono: A monospaced font.
+	ImageOverlayFontMono = "mono"
+)
+
+// ImageOverlayGravity values: untyped string constants for ImageTransformOptions.
+const (
+	// ImageOverlayGravityCenter: The centre.
+	ImageOverlayGravityCenter = "center"
+	// ImageOverlayGravityTop: The top edge, centred.
+	ImageOverlayGravityTop = "top"
+	// ImageOverlayGravityBottom: The bottom edge, centred.
+	ImageOverlayGravityBottom = "bottom"
+	// ImageOverlayGravityLeft: The left edge, centred.
+	ImageOverlayGravityLeft = "left"
+	// ImageOverlayGravityRight: The right edge, centred.
+	ImageOverlayGravityRight = "right"
+	// ImageOverlayGravityTopLeft: The top left corner.
+	ImageOverlayGravityTopLeft = "top-left"
+	// ImageOverlayGravityTopRight: The top right corner.
+	ImageOverlayGravityTopRight = "top-right"
+	// ImageOverlayGravityBottomLeft: The bottom left corner.
+	ImageOverlayGravityBottomLeft = "bottom-left"
+	// ImageOverlayGravityBottomRight: The bottom right corner.
+	ImageOverlayGravityBottomRight = "bottom-right"
+)
+
 // ImageTransformOptions are image transform options, applied in one pass. Unset (nil or
 // empty) fields are omitted.
 type ImageTransformOptions struct {
@@ -144,10 +176,12 @@ type ImageTransformOptions struct {
 	Sharpen *float64 `json:"sharpen,omitempty"`
 	// Trim: Trims the edges: border trims a detected border, or give edges and sizes.
 	Trim *ImageTrim `json:"trim,omitempty"`
+	// Overlays: Layers drawn over the image after every other option, in order, each over the last: images of the same project, such as a watermark, and text. At most 5.
+	Overlays []ImageOverlay `json:"overlays,omitempty"`
 }
 
 // transformColourKeys are the options that hold colours, written as hex without "#".
-var transformColourKeys = map[string]bool{"background": true, "border.color": true, "trim.border.color": true}
+var transformColourKeys = map[string]bool{"background": true, "border.color": true, "trim.border.color": true, "overlays.*.color": true, "overlays.*.background": true}
 
 // </generated: image-transform-options>
 
@@ -179,6 +213,26 @@ func (q *ImageQuality) UnmarshalJSON(data []byte) error {
 type ImageBorder struct {
 	Color string   `json:"color,omitempty"`
 	Width *float64 `json:"width,omitempty"`
+}
+
+// ImageOverlay is one layer drawn over an image: an image of the same project (Asset), such as a
+// watermark, or Text. Gravity places it (ImageOverlayGravity* values), X and Y offset it in pixels,
+// Scale sizes an image against the base image's width, and Tile repeats it across the image. Text
+// takes Font (ImageOverlayFont* values), Bold, Size in pixels, Color and Background.
+type ImageOverlay struct {
+	Asset      string   `json:"asset,omitempty"`
+	Text       string   `json:"text,omitempty"`
+	Font       string   `json:"font,omitempty"`
+	Bold       *bool    `json:"bold,omitempty"`
+	Size       *int     `json:"size,omitempty"`
+	Color      string   `json:"color,omitempty"`
+	Background string   `json:"background,omitempty"`
+	Gravity    string   `json:"gravity,omitempty"`
+	X          *int     `json:"x,omitempty"`
+	Y          *int     `json:"y,omitempty"`
+	Scale      *float64 `json:"scale,omitempty"`
+	Opacity    *float64 `json:"opacity,omitempty"`
+	Tile       *bool    `json:"tile,omitempty"`
 }
 
 // ImageGravity chooses the focal point when cropping. Set Side for a named position ("face",
@@ -298,7 +352,20 @@ func (t *ImageTrim) UnmarshalJSON(data []byte) error {
 var (
 	transformOptionName = regexp.MustCompile(`^[a-z][a-zA-Z0-9]*$`)
 	hexColour           = regexp.MustCompile(`^#((?:[0-9a-fA-F]{3}){1,2}|(?:[0-9a-fA-F]{4}){1,2})$`)
+	// transformIndexPart is a list item's index in a selector key (overlays.0.asset): no leading zeros.
+	transformIndexPart = regexp.MustCompile(`^(?:0|[1-9][0-9]{0,2})$`)
 )
+
+// transformColourKey is the key as transformColourKeys writes it: a list item's index as "*".
+func transformColourKey(key string) string {
+	parts := strings.Split(key, ".")
+	for i, part := range parts {
+		if transformIndexPart.MatchString(part) {
+			parts[i] = "*"
+		}
+	}
+	return strings.Join(parts, ".")
+}
 
 // transformSelector returns the selector string sent to the API for a string or structured
 // transform, and whether the transform is set at all. A non-nil options value, even one that
@@ -320,7 +387,8 @@ func transformSelector(transform string, options any) (string, bool, error) {
 
 // serializeTransform turns structured transform options into a CDN selector such as
 // fit=cover,width=640. Option keys are sorted at every level so equal transforms share a URL,
-// nested keys are dotted (border.color), hex colours lose their "#", and values are
+// nested keys are dotted (border.color), a list's items are written in order under their index
+// (overlays.0.asset), hex colours lose their "#", and values are
 // percent-encoded, so the result is already path-safe.
 func serializeTransform(transform any) (string, error) {
 	options, err := transformOptions(transform)
@@ -383,9 +451,26 @@ func appendTransformOption(pairs []string, key string, value any) ([]string, err
 			}
 		}
 		return pairs, nil
+	case []any:
+		// A list's items keep their order, each under its index.
+		for index, item := range v {
+			object, isObject := item.(map[string]any)
+			if !isObject {
+				return nil, invalid(CodeSDKInvalidArgument, fmt.Sprintf("item %d of transform option %q must be an object", index, key))
+			}
+			count := len(pairs)
+			var err error
+			if pairs, err = appendTransformOption(pairs, key+"."+strconv.Itoa(index), object); err != nil {
+				return nil, err
+			}
+			if len(pairs) == count {
+				return nil, invalid(CodeSDKInvalidArgument, fmt.Sprintf("item %d of transform option %q has no options", index, key))
+			}
+		}
+		return pairs, nil
 	case string:
 		text = v
-		if transformColourKeys[key] {
+		if transformColourKeys[transformColourKey(key)] {
 			if match := hexColour.FindStringSubmatch(v); match != nil {
 				text = strings.ToLower(match[1])
 			}
@@ -399,7 +484,7 @@ func appendTransformOption(pairs []string, key string, value any) ([]string, err
 		}
 		text = jsNumber(f)
 	default:
-		return nil, invalid(CodeSDKInvalidArgument, fmt.Sprintf("transform option %q must be a string, number, boolean or object", key))
+		return nil, invalid(CodeSDKInvalidArgument, fmt.Sprintf("transform option %q must be a string, number, boolean, object or list", key))
 	}
 	return append(pairs, key+"="+transformComponent(text)), nil
 }
@@ -463,6 +548,8 @@ type transformRule struct {
 	OneOf      []transformRule          `json:"oneOf"`
 	Properties map[string]transformRule `json:"properties"`
 	Required   []string                 `json:"required"`
+	Items      *transformRule           `json:"items"`
+	MaxItems   *int                     `json:"maxItems"`
 }
 
 var transformSchema = func() transformRule {
@@ -489,6 +576,9 @@ func hasRuleType(kind string, value any) bool {
 	switch kind {
 	case "object":
 		_, ok := value.(map[string]any)
+		return ok
+	case "array":
+		_, ok := value.([]any)
 		return ok
 	case "string":
 		_, ok := value.(string)
@@ -539,8 +629,16 @@ func checkTransformOptions(options map[string]any) (unknownKeys, invalidKeys []s
 		if rule == nil || !hasRuleType(rule.Type, value) ||
 			rule.Enum != nil && !inEnum(rule.Enum, value) ||
 			rule.Minimum != nil && isNumber && number < *rule.Minimum ||
-			rule.Maximum != nil && isNumber && number > *rule.Maximum {
+			rule.Maximum != nil && isNumber && number > *rule.Maximum ||
+			rule.MaxItems != nil && rule.Type == "array" && len(value.([]any)) > *rule.MaxItems {
 			invalidKeys = append(invalidKeys, key)
+			return
+		}
+		if rule.Type == "array" {
+			// Each item is checked under its index (overlays.0.asset).
+			for index, item := range value.([]any) {
+				check(*rule.Items, item, key+"."+strconv.Itoa(index))
+			}
 			return
 		}
 		if rule.Type != "object" {
@@ -580,7 +678,8 @@ var (
 
 // parseTransformSelector reads a CDN selector, the path after the resource as sent (still
 // percent-encoded), as the CDN does (packages/shared/src/TransformSelector.ts): an optional first
-// @lens, then key=value options with dotted keys for nested ones (a bare key is true). Values are
+// @lens, then key=value options with dotted keys for nested ones and a list item's index for an
+// item of a list (overlays.0.asset, numbered from 0 with none missing; a bare key is true). Values are
 // numbers (json.Number), true, false, hex colours ("#" added) for colour options, or text. ok is
 // false for anything the CDN refuses as transform/invalid. Used by calmlenstest's CDN.
 func parseTransformSelector(selector string) (lens string, options map[string]any, ok bool) {
@@ -612,8 +711,11 @@ func parseTransformSelector(selector string) (lens string, options map[string]an
 		}
 		key, text, hasValue := strings.Cut(entry, "=")
 		parts := strings.Split(key, ".")
+		if !transformOptionName.MatchString(parts[0]) {
+			return "", nil, false
+		}
 		for _, part := range parts {
-			if !transformOptionName.MatchString(part) {
+			if !transformOptionName.MatchString(part) && !transformIndexPart.MatchString(part) {
 				return "", nil, false
 			}
 		}
@@ -624,7 +726,7 @@ func parseTransformSelector(selector string) (lens string, options map[string]an
 				return "", nil, false
 			}
 			switch {
-			case transformColourKeys[key] && hexColour.MatchString("#"+decoded):
+			case transformColourKeys[transformColourKey(key)] && hexColour.MatchString("#"+decoded):
 				value = "#" + strings.ToLower(decoded)
 			case transformNumberText.MatchString(decoded):
 				value = json.Number(decoded)
@@ -655,7 +757,46 @@ func parseTransformSelector(selector string) (lens string, options map[string]an
 		}
 		target[last] = value
 	}
+	if !selectorLists(options) {
+		return "", nil, false
+	}
 	return lens, options, true
+}
+
+// selectorLists makes each object keyed by indexes a list: indexes only, numbered from 0, each
+// item an object. It reports false when an object breaks those rules.
+func selectorLists(options map[string]any) bool {
+	for name, value := range options {
+		object, isObject := value.(map[string]any)
+		if !isObject {
+			continue
+		}
+		if !selectorLists(object) {
+			return false
+		}
+		indexes := 0
+		for child := range object {
+			if transformIndexPart.MatchString(child) {
+				indexes++
+			}
+		}
+		if indexes == 0 {
+			continue
+		}
+		if indexes != len(object) {
+			return false
+		}
+		items := make([]any, len(object))
+		for index := range items {
+			item, isItem := object[strconv.Itoa(index)].(map[string]any)
+			if !isItem {
+				return false
+			}
+			items[index] = item
+		}
+		options[name] = items
+	}
+	return true
 }
 
 func init() {

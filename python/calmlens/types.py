@@ -47,7 +47,7 @@ __all__ = [
     "ExtractedText", "FaceDetectionFeatureOptions", "FaceDetectionResult", "FileMetadata", "FileMetadataLocation", "Folder",
     "FolderPage", "AssetRendered", "AssetRenderedKind", "AssetHls", "AssetHlsRendition", "StreamingFeatureOptions",
     "AssetPreview", "AssetModerationTimeline", "AssetInfo", "AssetInfoContent", "AssetAvailability", "ImageTransformBorder",
-    "ImageTransformGravityPoint", "ImageTransformOptions", "ImageTransformTrim", "ImageTransformTrimBorder", "InlineExtractedText", "Lens",
+    "ImageTransformGravityPoint", "ImageTransformOptions", "ImageTransformOverlay", "ImageTransformTrim", "ImageTransformTrimBorder", "InlineExtractedText", "Lens",
     "LensDefinition", "LensType", "Likelihood", "MediaClassificationSegment", "MediaSegmentSource", "MetadataItem",
     "ModerationAction", "NotEvaluatedCategoryResult", "FeatureNotEvaluatedReason", "NotEvaluatedFeatureResult", "NotEvaluatedQualifierResult", "NotEvaluatedReason",
     "OcrFeatureOptions", "PartContent", "PartialCategoryResult", "PersonDetectionFeatureOptions", "PersonDetectionResult", "ProcessingFeatures",
@@ -1390,6 +1390,36 @@ class ImageTransformTrim(TypedDict, total=False):
     border: Union[bool, ImageTransformTrimBorder]
 
 
+class ImageTransformOverlay(TypedDict, total=False):
+    """A layer drawn over the image: an image asset (`asset`) or text (`text`)."""
+    #: The ID of an image asset of the same project to draw, such as a logo. It must be public and allowed by moderation. Give `asset` or `text`.
+    asset: str
+    #: Text to draw, on one line, up to 100 characters: Latin letters, digits, spaces and common punctuation and symbols.
+    text: str
+    #: The text's font: `sans` if unset.
+    font: Literal["sans", "serif", "mono"]
+    #: Draws the text in bold.
+    bold: bool
+    #: The text's size in pixels, 4 to 400, before `dpr`: 32 if unset.
+    size: int
+    #: The text colour: white if unset.
+    color: str
+    #: Draws a box of this colour behind the text.
+    background: str
+    #: Where the layer is placed: `center` if unset.
+    gravity: Literal["center", "top", "bottom", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right"]
+    #: Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre, to the right.
+    x: int
+    #: Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre, down.
+    y: int
+    #: An image layer's width as a fraction of the image's width, 0.01 to 1: 0.25 if unset.
+    scale: float
+    #: The layer's opacity, 0 to 1: 1 if unset.
+    opacity: float
+    #: Repeats the layer across the whole image, from its position.
+    tile: bool
+
+
 class ImageTransformOptions(TypedDict, total=False):
     """Image transform options, applied in one pass."""
     #: The output format. Leave it out to serve the best format the browser accepts.
@@ -1432,10 +1462,12 @@ class ImageTransformOptions(TypedDict, total=False):
     sharpen: float
     #: Trims the edges: `border` trims a detected border, or give edges and sizes.
     trim: Union[Literal["border"], ImageTransformTrim]
+    #: Layers drawn over the image after every other option, in order, each over the last: images of the same project, such as a watermark, and text. At most 5.
+    overlays: List[ImageTransformOverlay]
 
 
 #: Options that hold colours, written as hex without ``#`` in a selector.
-IMAGE_TRANSFORM_COLOUR_KEYS = frozenset({"background", "border.color", "trim.border.color"})
+IMAGE_TRANSFORM_COLOUR_KEYS = frozenset({"background", "border.color", "trim.border.color", "overlays.*.color", "overlays.*.background"})
 # </generated: image-transform-options>
 
 

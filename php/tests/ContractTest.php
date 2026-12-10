@@ -1022,6 +1022,37 @@ final class ContractTest extends TestCase
         self::assertSame($case['selector'], explode('/rendered/', $url, 2)[1]);
     }
 
+    /** The mock CDN reads each selector back to options that write the same selector. */
+    #[DataProvider('transformOptions')]
+    public function testMockCdnReadsTheSelectorBack(array $case): void
+    {
+        $parsed = \CalmLens\Internal\Transforms::parse($case['selector']);
+        self::assertNotNull($parsed);
+        self::assertSame($case['selector'], \CalmLens\Internal\Transforms::selector($parsed['options']));
+    }
+
+    public function testMockCdnReadsListItemsIntoAListInIndexOrder(): void
+    {
+        self::assertSame(
+            ['lens' => null, 'options' => ['overlays' => [['asset' => 'a'], ['text' => 'Hi', 'color' => '#fff']]]],
+            \CalmLens\Internal\Transforms::parse('overlays.1.text=Hi,overlays.0.asset=a,overlays.1.color=FFF'),
+        );
+    }
+
+    public static function malformedListSelectors(): iterable
+    {
+        foreach (['overlays.1.asset=a', 'overlays.0.asset=a,overlays.2.asset=b', 'overlays.00.asset=a',
+            'overlays.0.asset=a,overlays.name=b', 'overlays.0=a', '0.asset=a'] as $selector) {
+            yield $selector => [$selector];
+        }
+    }
+
+    #[DataProvider('malformedListSelectors')]
+    public function testMockCdnRefusesMalformedListItems(string $selector): void
+    {
+        self::assertNull(\CalmLens\Internal\Transforms::parse($selector));
+    }
+
     public static function transformOptionNames(): iterable
     {
         foreach (self::fixtures('transform-options')['options'] as $name) {

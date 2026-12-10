@@ -2,7 +2,9 @@
   "colourKeys": [
     "background",
     "border.color",
-    "trim.border.color"
+    "trim.border.color",
+    "overlays.*.color",
+    "overlays.*.background"
   ],
   "options": [
     "format",
@@ -24,7 +26,8 @@
     "rotate",
     "saturation",
     "sharpen",
-    "trim"
+    "trim",
+    "overlays"
   ],
   "cases": [
     {
@@ -51,9 +54,26 @@
         "rotate": 0,
         "saturation": 1.5,
         "sharpen": 1.5,
-        "trim": "border"
+        "trim": "border",
+        "overlays": [
+          {
+            "asset": "value",
+            "text": "value",
+            "font": "sans",
+            "bold": false,
+            "size": 5,
+            "color": "#FF0000",
+            "background": "#FF0000",
+            "gravity": "center",
+            "x": -9999,
+            "y": -9999,
+            "scale": 0.51,
+            "opacity": 0.5,
+            "tile": false
+          }
+        ]
       },
-      "selector": "anim=false,background=ff0000,blur=1.5,border.color=ff0000,border.width=1.5,brightness=1.5,contrast=1.5,dpr=1.5,fit=scale-down,flip=h,format=jpg,gamma=1.5,gravity=face,height=2,quality=2,rotate=0,saturation=1.5,segment=foreground,sharpen=1.5,trim=border,width=2"
+      "selector": "anim=false,background=ff0000,blur=1.5,border.color=ff0000,border.width=1.5,brightness=1.5,contrast=1.5,dpr=1.5,fit=scale-down,flip=h,format=jpg,gamma=1.5,gravity=face,height=2,overlays.0.asset=value,overlays.0.background=ff0000,overlays.0.bold=false,overlays.0.color=ff0000,overlays.0.font=sans,overlays.0.gravity=center,overlays.0.opacity=0.5,overlays.0.scale=0.51,overlays.0.size=5,overlays.0.text=value,overlays.0.tile=false,overlays.0.x=-9999,overlays.0.y=-9999,quality=2,rotate=0,saturation=1.5,segment=foreground,sharpen=1.5,trim=border,width=2"
     },
     {
       "options": {
@@ -226,6 +246,27 @@
         }
       },
       "selector": "trim.border.color=ff0000,trim.border.keep=1.5,trim.border.tolerance=1.5,trim.bottom=1.5,trim.height=1.5,trim.left=1.5,trim.right=1.5,trim.top=1.5,trim.width=1.5"
+    },
+    {
+      "options": {
+        "overlays": [
+          {
+            "asset": "asset_logo",
+            "gravity": "bottom-right",
+            "x": 16,
+            "y": 16,
+            "scale": 0.2
+          },
+          {
+            "text": "© CalmLens",
+            "font": "serif",
+            "color": "#FFFFFF",
+            "background": "#00000080",
+            "tile": true
+          }
+        ]
+      },
+      "selector": "overlays.0.asset=asset_logo,overlays.0.gravity=bottom-right,overlays.0.scale=0.2,overlays.0.x=16,overlays.0.y=16,overlays.1.background=00000080,overlays.1.color=ffffff,overlays.1.font=serif,overlays.1.text=%C2%A9%20CalmLens,overlays.1.tile=true"
     }
   ],
   "invalid": [
@@ -383,6 +424,75 @@
       "unknownKeys": [],
       "invalidKeys": [
         "trim.border.keep"
+      ]
+    },
+    {
+      "options": {
+        "overlays": {
+          "asset": "asset_logo"
+        }
+      },
+      "unknownKeys": [],
+      "invalidKeys": [
+        "overlays"
+      ]
+    },
+    {
+      "options": {
+        "overlays": [
+          {
+            "asset": "asset_logo"
+          },
+          {
+            "gravity": "middle"
+          }
+        ]
+      },
+      "unknownKeys": [],
+      "invalidKeys": [
+        "overlays.1.gravity"
+      ]
+    },
+    {
+      "options": {
+        "overlays": [
+          {
+            "asset": "asset_logo",
+            "colour": "#ffffff"
+          }
+        ]
+      },
+      "unknownKeys": [
+        "overlays.0.colour"
+      ],
+      "invalidKeys": []
+    },
+    {
+      "options": {
+        "overlays": [
+          {
+            "asset": "asset_logo"
+          },
+          {
+            "asset": "asset_logo"
+          },
+          {
+            "asset": "asset_logo"
+          },
+          {
+            "asset": "asset_logo"
+          },
+          {
+            "asset": "asset_logo"
+          },
+          {
+            "asset": "asset_logo"
+          }
+        ]
+      },
+      "unknownKeys": [],
+      "invalidKeys": [
+        "overlays"
       ]
     }
   ]

@@ -164,5 +164,75 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
         },
       ],
     },
+    overlays: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          asset: {
+            type: "string",
+          },
+          text: {
+            type: "string",
+          },
+          font: {
+            type: "string",
+            enum: ["sans", "serif", "mono"],
+          },
+          bold: {
+            type: "boolean",
+          },
+          size: {
+            type: "integer",
+            minimum: 4,
+            maximum: 400,
+          },
+          color: {
+            type: "string",
+          },
+          background: {
+            type: "string",
+          },
+          gravity: {
+            type: "string",
+            enum: [
+              "center",
+              "top",
+              "bottom",
+              "left",
+              "right",
+              "top-left",
+              "top-right",
+              "bottom-left",
+              "bottom-right",
+            ],
+          },
+          x: {
+            type: "integer",
+            minimum: -10000,
+            maximum: 10000,
+          },
+          y: {
+            type: "integer",
+            minimum: -10000,
+            maximum: 10000,
+          },
+          scale: {
+            type: "number",
+            minimum: 0.01,
+            maximum: 1,
+          },
+          opacity: {
+            type: "number",
+            minimum: 0,
+            maximum: 1,
+          },
+          tile: {
+            type: "boolean",
+          },
+        },
+      },
+      maxItems: 5,
+    },
   },
 } as const;

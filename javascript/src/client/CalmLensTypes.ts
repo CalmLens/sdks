@@ -331,6 +331,44 @@ export interface ImageTransformOptions {
               keep?: number;
             };
       };
+  /** Layers drawn over the image after every other option, in order, each over the last: images of the same project, such as a watermark, and text. At most 5. */
+  overlays?: Array<{
+    /** The ID of an image asset of the same project to draw, such as a logo. It must be public and allowed by moderation. Give `asset` or `text`. */
+    asset?: string;
+    /** Text to draw, on one line, up to 100 characters: Latin letters, digits, spaces and common punctuation and symbols. */
+    text?: string;
+    /** The text's font: `sans` if unset. */
+    font?: "sans" | "serif" | "mono";
+    /** Draws the text in bold. */
+    bold?: boolean;
+    /** The text's size in pixels, 4 to 400, before `dpr`: 32 if unset. */
+    size?: number;
+    /** The text colour: white if unset. */
+    color?: string;
+    /** Draws a box of this colour behind the text. */
+    background?: string;
+    /** Where the layer is placed: `center` if unset. */
+    gravity?:
+      | "center"
+      | "top"
+      | "bottom"
+      | "left"
+      | "right"
+      | "top-left"
+      | "top-right"
+      | "bottom-left"
+      | "bottom-right";
+    /** Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre, to the right. */
+    x?: number;
+    /** Pixels to move the layer from its edge towards the middle, before `dpr`; from the centre, down. */
+    y?: number;
+    /** An image layer's width as a fraction of the image's width, 0.01 to 1: 0.25 if unset. */
+    scale?: number;
+    /** The layer's opacity, 0 to 1: 1 if unset. */
+    opacity?: number;
+    /** Repeats the layer across the whole image, from its position. */
+    tile?: boolean;
+  }>;
 }
 // </generated: image-transform-options>
 

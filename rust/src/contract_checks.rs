@@ -5,6 +5,7 @@
 use serde_json::{Map, Value};
 use std::sync::OnceLock;
 
+use crate::models::{is_transform_colour_key, is_transform_index};
 use crate::transform_schema::TRANSFORM_OPTIONS_SCHEMA;
 
 fn schema() -> &'static Value {
@@ -23,6 +24,7 @@ fn rule_type(rule: &Value) -> Option<&str> {
 fn has_rule_type(kind: Option<&str>, value: &Value) -> bool {
     match kind {
         Some("object") => value.is_object(),
+        Some("array") => value.is_array(),
         Some("string") => value.is_string(),
         Some("boolean") => value.is_boolean(),
         Some("number") => value.as_f64().is_some_and(f64::is_finite),
@@ -72,10 +74,22 @@ pub(crate) fn check_transform_options(options: &Value) -> (Vec<String>, Vec<Stri
                     .is_none_or(|allowed| allowed.iter().any(|item| same(item, value)))
                 && bound("minimum").is_none_or(|low| number.is_some_and(|n| n >= low))
                 && bound("maximum").is_none_or(|high| number.is_some_and(|n| n <= high))
+                && bound("maxItems").is_none_or(|most| {
+                    value
+                        .as_array()
+                        .is_some_and(|items| items.len() as f64 <= most)
+                })
         }) else {
             invalid.push(key.to_owned());
             return;
         };
+        if let (Some(items), Some(item_rule)) = (value.as_array(), rule.get("items")) {
+            // Each item is checked under its index (`overlays.0.asset`).
+            for (index, item) in items.iter().enumerate() {
+                check(item_rule, item, &format!("{key}.{index}"), unknown, invalid);
+            }
+            return;
+        }
         let Some(object) = value
             .as_object()
             .filter(|_| rule_type(rule) == Some("object"))
@@ -178,7 +192,8 @@ pub(crate) struct TransformSelector {
 
 /// Reads a CDN selector, the path after the resource as sent (still percent-encoded), as the
 /// CDN does: an optional first `@lens`, then `key=value` options with dotted keys for nested
-/// ones (a bare key is `true`). Values are numbers, `true`, `false`, hex colours (`#` added)
+/// ones and a list item's index for an item of a list (`overlays.0.asset`, numbered from 0 with
+/// none missing; a bare key is `true`). Values are numbers, `true`, `false`, hex colours (`#` added)
 /// for colour options, or text. `None` for anything the CDN refuses as
 /// `transform/invalid`.
 pub(crate) fn parse_transform_selector(selector: &str) -> Option<TransformSelector> {
@@ -219,7 +234,11 @@ pub(crate) fn parse_transform_selector(selector: &str) -> Option<TransformSelect
             None => (entry, None),
         };
         let parts: Vec<&str> = key.split('.').collect();
-        if !parts.iter().all(|part| is_option_name(part)) {
+        if !is_option_name(parts[0])
+            || !parts
+                .iter()
+                .all(|part| is_option_name(part) || is_transform_index(part))
+        {
             return None;
         }
         let value = match text {
@@ -245,8 +264,31 @@ pub(crate) fn parse_transform_selector(selector: &str) -> Option<TransformSelect
         }
         target.insert(last.to_string(), value);
     }
-    parsed.options = Some(options);
+    parsed.options = Some(selector_lists(options)?);
     Some(parsed)
+}
+
+/// The options with each object keyed by indexes made a list: indexes only, numbered from 0,
+/// each item an object. `None` when an object breaks those rules.
+fn selector_lists(options: Map<String, Value>) -> Option<Map<String, Value>> {
+    options
+        .into_iter()
+        .map(|(name, value)| {
+            let Value::Object(object) = value else {
+                return Some((name, value));
+            };
+            let object = selector_lists(object)?;
+            if !object.keys().any(|child| is_transform_index(child)) {
+                return Some((name, Value::Object(object)));
+            }
+            let mut object = object;
+            let count = object.len();
+            let items = (0..count)
+                .map(|index| object.remove(&index.to_string()).filter(Value::is_object))
+                .collect::<Option<Vec<Value>>>()?;
+            Some((name, Value::Array(items)))
+        })
+        .collect()
 }
 
 fn is_option_name(name: &str) -> bool {
@@ -256,9 +298,8 @@ fn is_option_name(name: &str) -> bool {
 
 /// A selector value as the CDN reads it.
 fn selector_value(key: &str, text: String) -> Value {
-    const COLOUR_KEYS: &[&str] = &["background", "border.color", "trim.border.color"];
     let hex = matches!(text.len(), 3 | 4 | 6 | 8) && text.bytes().all(|b| b.is_ascii_hexdigit());
-    if COLOUR_KEYS.contains(&key) && hex {
+    if is_transform_colour_key(key) && hex {
         return Value::String(format!("#{}", text.to_ascii_lowercase()));
     }
     if is_selector_number(&text) {
@@ -304,4 +345,52 @@ fn decode_component(text: &str) -> Option<String> {
         }
     }
     String::from_utf8(out).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_transform_selector;
+    use crate::models::{CdnTransform, ImageTransformOptions};
+    use serde_json::{json, Value};
+
+    /// The mock CDN reads each selector of `testdata/transform-options.json` back to options
+    /// that write the same selector.
+    #[test]
+    fn reads_every_selector_back() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/testdata/transform-options.json"
+        );
+        let fixture: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for case in fixture["cases"].as_array().unwrap() {
+            let selector = case["selector"].as_str().unwrap();
+            let options = parse_transform_selector(selector).unwrap().options.unwrap();
+            let options: ImageTransformOptions =
+                serde_json::from_value(Value::Object(options)).unwrap();
+            assert_eq!(CdnTransform::from(options).selector().unwrap(), selector);
+        }
+    }
+
+    /// List items (`overlays.0.asset`) become a list in index order; gaps, leading zeros, an
+    /// index mixed with names, an item that isn't an object and an index first are refused.
+    #[test]
+    fn reads_list_items_into_a_list() {
+        let parsed =
+            parse_transform_selector("overlays.1.text=Hi,overlays.0.asset=a,overlays.1.color=FFF")
+                .unwrap();
+        assert_eq!(
+            Value::Object(parsed.options.unwrap()),
+            json!({"overlays": [{"asset": "a"}, {"color": "#fff", "text": "Hi"}]})
+        );
+        for selector in [
+            "overlays.1.asset=a",
+            "overlays.0.asset=a,overlays.2.asset=b",
+            "overlays.00.asset=a",
+            "overlays.0.asset=a,overlays.name=b",
+            "overlays.0=a",
+            "0.asset=a",
+        ] {
+            assert!(parse_transform_selector(selector).is_none(), "{selector}");
+        }
+    }
 }
