@@ -85,6 +85,7 @@ import {
   SITE_ORIGINS_MAX,
   SITES_MAX_PER_PROJECT,
 } from "../contract/Site.js";
+import { DEFAULT_SITE_THEME, resolveSiteTheme, type SiteTheme } from "../contract/SiteTheme.js";
 import { decodeUploadToken, UPLOAD_TOKEN_MAX_TTL_SECONDS } from "../contract/UploadToken.js";
 import { isFileAccepted } from "../ui/UploadController";
 import { MOCK_API_KEY_ID } from "./MockApiKey";
@@ -1165,6 +1166,7 @@ const SITE_CREATE_KEYS: readonly string[] = [
   "defaultFolderId",
   "humanCheck",
   "comments",
+  "theme",
 ];
 const DOMAIN_CREATE_KEYS: readonly string[] = ["hostname", "siteId", "cloudinaryPaths"];
 const DOMAIN_UPDATE_KEYS: readonly string[] = ["siteId", "cloudinaryPaths"];
@@ -1179,13 +1181,14 @@ const SITE_UPDATE_KEYS: readonly string[] = [
   "defaultFolderId",
   "humanCheck",
   "comments",
+  "theme",
   "revision",
 ];
 const COMMENT_PREMODERATIONS = ["off", "new-commenters", "all"] as const;
 /** How a site checks visitors are people (HumanCheck.ts); `invisible` when a new site leaves it out. */
 const HUMAN_CHECK_MODES = ["off", "invisible", "always"] as const;
 const COMMENT_SETTING_BOOLEANS = ["enabled", "reactions", "replyEmails", "avatarUploads"] as const;
-const COMMENT_THEME_COLORS = ["primary", "background", "surface"] as const;
+const SITE_THEME_COLORS = ["primary", "background", "surface"] as const;
 /** The longest site origin, page URL and thread title the API takes (Site.ts, Comments.ts). */
 const SITE_ORIGIN_MAX_LENGTH = 253;
 const HTTP_URL_MAX_LENGTH = 2048;
@@ -1300,7 +1303,7 @@ const checkThreadTitle = (title: unknown, path: string): string | null =>
 
 /**
  * Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
- * `signIn` and `theme` whole objects of their own. `undefined` when left out.
+ * `signIn` a whole object of its own. `undefined` when left out.
  */
 const checkCommentSettings = (
   value: unknown,
@@ -1328,27 +1331,32 @@ const checkCommentSettings = (
   if (settings.sort !== undefined) checkEnum(settings.sort, `${path}.sort`, COMMENT_SORTS);
   if (settings.closeAfterDays !== undefined && settings.closeAfterDays !== null)
     checkInteger(settings.closeAfterDays, `${path}.closeAfterDays`, 1, 3650);
-  if (settings.theme !== undefined) {
-    const themePath = `${path}.theme`;
-    const theme = checkObject(settings.theme, themePath);
-    rejectUnknownKeys(theme, themePath, Object.keys(DEFAULT_COMMENT_SETTINGS.theme));
-    checkEnum(theme.colorScheme, `${themePath}.colorScheme`, ["auto", "light", "dark"]);
-    for (const key of COMMENT_THEME_COLORS) {
-      const color = theme[key];
-      if (color === null) continue;
-      if (typeof color !== "string")
-        throw invalidField("validation/invalid-type", `${themePath}.${key}`, color);
-      if (!/^#[0-9a-fA-F]{6}$/.test(color.trim()))
-        throw invalidField("validation/invalid-format", `${themePath}.${key}`, color.trim());
-      theme[key] = color.trim();
-    }
-    if (theme.radius !== null) checkInteger(theme.radius, `${themePath}.radius`, 0, 24);
-    if (theme.fontFamily !== null) {
-      // The API also refuses a family missing from Google Fonts; the mock takes any name.
-      theme.fontFamily = checkString(theme.fontFamily, `${themePath}.fontFamily`, 1, 100);
-    }
-  }
   return settings as Partial<CommentSettings>;
+};
+
+/** Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them; `undefined` when left out. */
+const checkSiteTheme = (value: unknown, path: string): Partial<SiteTheme> | undefined => {
+  if (value === undefined) return undefined;
+  const theme = checkObject(value, path);
+  rejectUnknownKeys(theme, path, Object.keys(DEFAULT_SITE_THEME));
+  if (theme.colorScheme !== undefined)
+    checkEnum(theme.colorScheme, `${path}.colorScheme`, ["auto", "light", "dark"]);
+  for (const key of SITE_THEME_COLORS) {
+    const color = theme[key];
+    if (color === undefined || color === null) continue;
+    if (typeof color !== "string")
+      throw invalidField("validation/invalid-type", `${path}.${key}`, color);
+    if (!/^#[0-9a-fA-F]{6}$/.test(color.trim()))
+      throw invalidField("validation/invalid-format", `${path}.${key}`, color.trim());
+    theme[key] = color.trim();
+  }
+  if (theme.radius !== undefined && theme.radius !== null)
+    checkInteger(theme.radius, `${path}.radius`, 0, 24);
+  if (theme.fontFamily !== undefined && theme.fontFamily !== null) {
+    // The API also refuses a family missing from Google Fonts; the mock takes any name.
+    theme.fontFamily = checkString(theme.fontFamily, `${path}.fontFamily`, 1, 100);
+  }
+  return theme as Partial<SiteTheme>;
 };
 
 /** An optional source ID: a string of 1 to 256 characters, or `null` or left out. */
@@ -1525,7 +1533,9 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
   }
   if (root === "uploaders" && segments.length === 2) return ["uploaders.delete"];
   if (root === "uploaders") {
-    // App clients: `/uploaders/:id/assets[/:assetId[/part]]`.
+    // App clients: `/uploaders/:id/theme`, which anyone may read, and
+    // `/uploaders/:id/assets[/:assetId[/part]]`.
+    if (segments[2] === "theme") return [];
     if (segments[3] === undefined) {
       return [query.get("wait") === "false" ? "assets.create" : "assets.classify"];
     }
@@ -2692,6 +2702,9 @@ export class MockCalmLensApi {
           return [200, await this.findOwnAsset(id)];
         case "PATCH ":
           return [200, await this.updateAsset(id, this.json(request))];
+    if (root === "uploaders" && id !== undefined && action === "theme" && method === "GET") {
+      return [200, this.uploaderTheme(id)];
+    }
         case "DELETE ":
           return [200, await this.deleteAsset(id)];
         case "GET children":
@@ -3284,6 +3297,7 @@ export class MockCalmLensApi {
       origins,
       defaultFolderId,
       humanCheck: (body.humanCheck as Site["humanCheck"] | undefined) ?? "invisible",
+    const theme = checkSiteTheme(body.theme, "theme");
       // The mock makes no avatar uploader: its commenters never have pictures.
       avatarUploaderId: null,
       comments: resolveCommentSettings(comments),
@@ -3297,7 +3311,8 @@ export class MockCalmLensApi {
 
   /**
    * `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
-   * changes only the settings it holds, `signIn` and `theme` included.
+   * and `theme` change only the values they hold, `signIn` included.
+      theme: resolveSiteTheme(theme),
    */
   private async updateSite(siteId: string, body: Record<string, unknown>): Promise<Site> {
     rejectUnknownKeys(body, "", SITE_UPDATE_KEYS);
@@ -3315,6 +3330,7 @@ export class MockCalmLensApi {
     const defaultFolderId = await this.checkSiteFolderId(body.defaultFolderId);
     const updated: Site = {
       ...site,
+    const theme = checkSiteTheme(body.theme, "theme");
       ...(name !== undefined && { name }),
       ...(origins !== undefined && { origins }),
       ...(defaultFolderId !== undefined && { defaultFolderId }),
@@ -3331,6 +3347,7 @@ export class MockCalmLensApi {
   private deleteSite(siteId: string): Record<string, never> {
     this.findSite(siteId);
     this.sites.delete(siteId);
+      ...(theme !== undefined && { theme: resolveSiteTheme(theme, site.theme) }),
     for (const [key, uploader] of this.configuredUploaders)
       if (uploader.siteId === siteId) this.configuredUploaders.delete(key);
     for (const records of [this.commentThreads, this.comments, this.commenters] as const) {
@@ -5767,6 +5784,16 @@ export class MockCalmLensApi {
     session: MockAppSession | undefined,
   ) {
     if (!session) throw fail(API_ERROR_CODES.UPLOADER_NOT_FOUND);
+  /**
+   * `GET /uploaders/:id/theme`: the theme of the uploader's site. An uploader the mock wasn't
+   * given has no site, so the default theme; the mock loads no fonts.
+   */
+  private uploaderTheme(uploaderId: string): { theme: SiteTheme; font: null } {
+    const configured = [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
+    const site = configured ? this.sites.get(configured.siteId) : undefined;
+    return { theme: site?.theme ?? DEFAULT_SITE_THEME, font: null };
+  }
+
     const configured = [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
     const uploader: MockUploader = configured
       ? {

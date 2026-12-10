@@ -32,24 +32,26 @@ const COMMENT_IMPORT_MAX_LINES: usize = 1_000;
 /// The name an imported author without one gets, as the API gives it.
 const DEFAULT_COMMENTER_NAME: &str = "Reader";
 
-const SITE_CREATE_KEYS: [&str; 5] = [
+const SITE_CREATE_KEYS: [&str; 6] = [
     "name",
     "origins",
     "defaultFolderId",
     "humanCheck",
     "comments",
+    "theme",
 ];
-const SITE_UPDATE_KEYS: [&str; 6] = [
+const SITE_UPDATE_KEYS: [&str; 7] = [
     "name",
     "origins",
     "defaultFolderId",
     "humanCheck",
     "comments",
+    "theme",
     "revision",
 ];
 /// How a site can check visitors are people (`humanCheck`).
 const HUMAN_CHECK_MODES: [&str; 3] = ["off", "invisible", "always"];
-const COMMENT_SETTING_KEYS: [&str; 10] = [
+const COMMENT_SETTING_KEYS: [&str; 9] = [
     "enabled",
     "signIn",
     "premoderation",
@@ -59,9 +61,8 @@ const COMMENT_SETTING_KEYS: [&str; 10] = [
     "replyEmails",
     "avatarUploads",
     "closeAfterDays",
-    "theme",
 ];
-const COMMENT_THEME_KEYS: [&str; 6] = [
+const SITE_THEME_KEYS: [&str; 6] = [
     "colorScheme",
     "primary",
     "background",
@@ -69,7 +70,7 @@ const COMMENT_THEME_KEYS: [&str; 6] = [
     "radius",
     "fontFamily",
 ];
-const COMMENT_THEME_COLORS: [&str; 3] = ["primary", "background", "surface"];
+const SITE_THEME_COLORS: [&str; 3] = ["primary", "background", "surface"];
 const COMMENT_SETTING_BOOLEANS: [&str; 4] =
     ["enabled", "reactions", "replyEmails", "avatarUploads"];
 const COMMENT_PREMODERATIONS: [&str; 3] = ["off", "new-commenters", "all"];
@@ -100,19 +101,32 @@ fn default_comment_settings() -> Value {
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": null,
-        "theme": {
-            "colorScheme": "auto", "primary": null, "background": null, "surface": null,
-            "radius": null, "fontFamily": null,
-        },
     })
 }
 
-/// `settings` over `base` (`resolveCommentSettings`): `signIn` and `theme` merge one level.
+/// The theme a new site starts with (`DEFAULT_SITE_THEME`).
+fn default_site_theme() -> Value {
+    json!({
+        "colorScheme": "auto", "primary": null, "background": null, "surface": null,
+        "radius": null, "fontFamily": null,
+    })
+}
+
+/// `theme` over `base` (`resolveSiteTheme`).
+fn resolve_site_theme(theme: Option<&Map<String, Value>>, base: &Value) -> Value {
+    let mut resolved = base.clone();
+    for (key, value) in theme.into_iter().flatten() {
+        resolved[key] = value.clone();
+    }
+    resolved
+}
+
+/// `settings` over `base` (`resolveCommentSettings`): `signIn` merges one level.
 fn resolve_comment_settings(settings: Option<&Map<String, Value>>, base: &Value) -> Value {
     let mut resolved = base.clone();
     for (key, value) in settings.into_iter().flatten() {
         match (key.as_str(), value) {
-            ("signIn" | "theme", Value::Object(members)) => {
+            ("signIn", Value::Object(members)) => {
                 for (member, value) in members {
                     resolved[key][member] = value.clone();
                 }
@@ -273,7 +287,7 @@ fn check_thread_title(title: &Value, path: &str) -> Outcome<Value> {
 }
 
 /// Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key
-/// optional, `signIn` and `theme` whole objects of their own. `None` when left out.
+/// optional, `signIn` a whole object of its own. `None` when left out.
 fn check_comment_settings(
     value: Option<&Value>,
     path: &str,
@@ -323,50 +337,48 @@ fn check_comment_settings(
     {
         check_integer(Some(days), &at("closeAfterDays"), 1.0, 3650.0)?;
     }
-    if let Some(theme) = settings.get_mut("theme") {
-        let theme_path = at("theme");
-        let Some(theme) = theme.as_object_mut() else {
-            return Err(validation(IssueCode::InvalidType, &theme_path, Some(theme)));
-        };
-        reject_unknown_keys(theme, &theme_path, &COMMENT_THEME_KEYS)?;
-        check_enum(
-            theme.get("colorScheme"),
-            &format!("{theme_path}.colorScheme"),
-            &["auto", "light", "dark"],
-        )?;
-        for key in COMMENT_THEME_COLORS {
-            let color_path = format!("{theme_path}.{key}");
-            let color = match theme.get(key) {
-                Some(Value::Null) => continue,
-                Some(Value::String(color)) => color.trim().to_owned(),
-                other => return Err(validation(IssueCode::InvalidType, &color_path, other)),
-            };
-            if !regex(&COLOR, r"^#[0-9a-fA-F]{6}$").is_match(&color) {
-                let sent = Value::from(color);
-                return Err(validation(
-                    IssueCode::InvalidFormat,
-                    &color_path,
-                    Some(&sent),
-                ));
-            }
-            theme.insert(key.to_owned(), color.into());
-        }
-        if !theme.get("radius").is_some_and(Value::is_null) {
-            check_integer(
-                theme.get("radius"),
-                &format!("{theme_path}.radius"),
-                0.0,
-                24.0,
-            )?;
-        }
-        if !theme.get("fontFamily").is_some_and(Value::is_null) {
-            let font_path = format!("{theme_path}.fontFamily");
-            // The API also refuses a family missing from Google Fonts; the mock takes any name.
-            let font = check_string(theme.get("fontFamily"), &font_path, 1, 100)?;
-            theme.insert("fontFamily".into(), font.into());
-        }
-    }
     Ok(Some(settings))
+}
+
+/// Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional. `None`
+/// when left out.
+fn check_site_theme(value: Option<&Value>, path: &str) -> Outcome<Option<Map<String, Value>>> {
+    static COLOR: OnceLock<Regex> = OnceLock::new();
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    let mut theme = check_object(Some(value), path)?.clone();
+    reject_unknown_keys(&theme, path, &SITE_THEME_KEYS)?;
+    let at = |key: &str| format!("{path}.{key}");
+    if let Some(scheme) = theme.get("colorScheme") {
+        check_enum(Some(scheme), &at("colorScheme"), &["auto", "light", "dark"])?;
+    }
+    for key in SITE_THEME_COLORS {
+        let color_path = at(key);
+        let color = match theme.get(key) {
+            None | Some(Value::Null) => continue,
+            Some(Value::String(color)) => color.trim().to_owned(),
+            other => return Err(validation(IssueCode::InvalidType, &color_path, other)),
+        };
+        if !regex(&COLOR, r"^#[0-9a-fA-F]{6}$").is_match(&color) {
+            let sent = Value::from(color);
+            return Err(validation(
+                IssueCode::InvalidFormat,
+                &color_path,
+                Some(&sent),
+            ));
+        }
+        theme.insert(key.to_owned(), color.into());
+    }
+    if let Some(radius) = theme.get("radius").filter(|radius| !radius.is_null()) {
+        check_integer(Some(radius), &at("radius"), 0.0, 24.0)?;
+    }
+    if let Some(font) = theme.get("fontFamily").filter(|font| !font.is_null()) {
+        // The API also refuses a family missing from Google Fonts; the mock takes any name.
+        let font = check_string(Some(font), &at("fontFamily"), 1, 100)?;
+        theme.insert("fontFamily".into(), font.into());
+    }
+    Ok(Some(theme))
 }
 
 /// A source ID: a string of 1 to 256 characters.
@@ -634,6 +646,7 @@ impl Backend {
         let human_check =
             check_human_check(body.get("humanCheck"))?.unwrap_or_else(|| "invisible".into());
         let settings = check_comment_settings(body.get("comments"), "comments")?;
+        let theme = check_site_theme(body.get("theme"), "theme")?;
         let project = self.options.project_id.clone();
         let count = self
             .comments
@@ -655,6 +668,7 @@ impl Backend {
             "defaultFolderId": default_folder_id,
             "humanCheck": human_check,
             "comments": resolve_comment_settings(settings.as_ref(), &default_comment_settings()),
+            "theme": resolve_site_theme(theme.as_ref(), &default_site_theme()),
             // The mock makes no avatar uploader: its commenters never have pictures.
             "avatarUploaderId": null,
             "createdAt": now,
@@ -702,7 +716,7 @@ impl Backend {
     }
 
     /// `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
-    /// changes only the settings it holds, `signIn` and `theme` included.
+    /// and `theme` change only the values they hold, `signIn` included.
     fn update_site(&mut self, site_id: &str, body: Map<String, Value>, now: u64) -> Outcome<Value> {
         reject_unknown_keys(&body, "", &SITE_UPDATE_KEYS)?;
         let name = match body.get("name") {
@@ -716,6 +730,7 @@ impl Backend {
         let default_folder_id = self.check_site_folder_id(body.get("defaultFolderId"))?;
         let human_check = check_human_check(body.get("humanCheck"))?;
         let settings = check_comment_settings(body.get("comments"), "comments")?;
+        let theme = check_site_theme(body.get("theme"), "theme")?;
         let revision = body.get("revision");
         if revision.is_some() && !is_integer(revision) {
             return Err(validation(IssueCode::InvalidType, "revision", revision));
@@ -741,6 +756,7 @@ impl Backend {
             site["humanCheck"] = human_check;
         }
         site["comments"] = resolve_comment_settings(settings.as_ref(), &site["comments"]);
+        site["theme"] = resolve_site_theme(theme.as_ref(), &site["theme"]);
         site["updatedAt"] = now.into();
         site["revision"] = (site["revision"].as_u64().unwrap_or_default() + 1).into();
         Ok(site.clone())

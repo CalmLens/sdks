@@ -11,6 +11,7 @@ public final class SiteCreateParams extends ApiParams {
   @Required private final @Nullable String name;
   @Required private final @Nullable List<String> origins;
   private final @Nullable CommentSettingsParams comments;
+  private final @Nullable SiteThemeParams theme;
   private final @Nullable SiteHumanCheck humanCheck;
   private final @Nullable Patch<String> defaultFolderId;
 
@@ -19,6 +20,7 @@ public final class SiteCreateParams extends ApiParams {
     this.name = builder.name;
     this.origins = builder.origins;
     this.comments = builder.comments;
+    this.theme = builder.theme;
     this.humanCheck = builder.humanCheck;
     this.defaultFolderId = builder.defaultFolderId;
   }
@@ -34,6 +36,9 @@ public final class SiteCreateParams extends ApiParams {
 
   /** @return comments settings; anything left out takes its default; empty when unset */
   public java.util.Optional<CommentSettingsParams> getComments() { return java.util.Optional.ofNullable(comments); }
+
+  /** @return how the site's comments and uploaders look; anything left out takes its default; empty when unset */
+  public java.util.Optional<SiteThemeParams> getTheme() { return java.util.Optional.ofNullable(theme); }
 
   /** @return how the site checks visitors are people before they post a comment or start an upload through one of its uploaders: {@code off}, {@code invisible} (runs in the background and asks for a click only when needed) or {@code always}; server uploads with an API key are never checked; defaults to {@code invisible}; empty when unset */
   public java.util.Optional<SiteHumanCheck> getHumanCheck() { return java.util.Optional.ofNullable(humanCheck); }
@@ -52,6 +57,7 @@ public final class SiteCreateParams extends ApiParams {
     private @Nullable String name;
     private @Nullable List<String> origins;
     private @Nullable CommentSettingsParams comments;
+    private @Nullable SiteThemeParams theme;
     private @Nullable SiteHumanCheck humanCheck;
     private @Nullable Patch<String> defaultFolderId;
 
@@ -74,6 +80,12 @@ public final class SiteCreateParams extends ApiParams {
      * @return this builder
      */
     public Builder setComments(@Nullable CommentSettingsParams value) { this.comments = value; return this; }
+
+    /**
+     * @param value how the site's comments and uploaders look; anything left out takes its default; null unsets it
+     * @return this builder
+     */
+    public Builder setTheme(@Nullable SiteThemeParams value) { this.theme = value; return this; }
 
     /**
      * @param value how the site checks visitors are people before they post a comment or start an upload through one of its uploaders: {@code off}, {@code invisible} (runs in the background and asks for a click only when needed) or {@code always}; server uploads with an API key are never checked; defaults to {@code invisible}; null unsets it

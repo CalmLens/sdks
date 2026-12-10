@@ -3737,18 +3737,18 @@ final class MockApi {
   private static final Pattern HTTP_URL = Pattern.compile("^https?://.*", Pattern.DOTALL);
   private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
   private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
-  private static final List<String> SITE_CREATE_KEYS = List.of("name", "origins", "defaultFolderId", "humanCheck", "comments");
-  private static final List<String> SITE_UPDATE_KEYS = List.of("name", "origins", "defaultFolderId", "humanCheck", "comments", "revision");
+  private static final List<String> SITE_CREATE_KEYS = List.of("name", "origins", "defaultFolderId", "humanCheck", "comments", "theme");
+  private static final List<String> SITE_UPDATE_KEYS = List.of("name", "origins", "defaultFolderId", "humanCheck", "comments", "theme", "revision");
   /** How a site checks visitors are people (Site.ts, HUMAN_CHECK_MODES). */
   private static final List<String> HUMAN_CHECK_MODES = List.of("off", "invisible", "always");
   private static final List<String> COMMENT_PREMODERATIONS = List.of("off", "new-commenters", "all");
   private static final List<String> COMMENT_SORTS = List.of("newest", "oldest", "top");
   private static final List<String> COMMENT_STATUSES = List.of("published", "limited", "pending", "removed", "deleted");
   private static final List<String> COMMENT_SETTING_BOOLEANS = List.of("enabled", "reactions", "replyEmails", "avatarUploads");
-  private static final List<String> COMMENT_THEME_COLORS = List.of("primary", "background", "surface");
+  private static final List<String> SITE_THEME_COLORS = List.of("primary", "background", "surface");
   private static final List<String> COMMENT_SETTINGS_KEYS = List.of("enabled", "signIn", "premoderation", "newCommenterComments",
-      "sort", "reactions", "replyEmails", "avatarUploads", "closeAfterDays", "theme");
-  private static final List<String> COMMENT_THEME_KEYS = List.of("colorScheme", "primary", "background", "surface", "radius",
+      "sort", "reactions", "replyEmails", "avatarUploads", "closeAfterDays");
+  private static final List<String> SITE_THEME_KEYS = List.of("colorScheme", "primary", "background", "surface", "radius",
       "fontFamily");
 
   /** DEFAULT_COMMENT_SETTINGS (Comments.ts). */
@@ -3769,10 +3769,14 @@ final class MockApi {
     JsonObject theme = new JsonObject();
     theme.addProperty("colorScheme", "auto");
     for (String key : List.of("primary", "background", "surface", "radius", "fontFamily")) theme.add(key, JsonNull.INSTANCE);
-    settings.add("theme", theme);
+    return theme;
+  }
+
     return settings;
   }
 
+  /** DEFAULT_SITE_THEME (SiteTheme.ts). */
+  private static JsonObject defaultSiteTheme() {
   /** Whether readers can see a comment with this status, so it counts. */
   private static boolean isVisibleStatus(String status) { return "published".equals(status) || "limited".equals(status); }
 
@@ -3858,8 +3862,7 @@ final class MockApi {
 
   /**
    * Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
-   * {@code signIn} and {@code theme} whole objects of their own. Null when left out; a theme's
-   * colours and font come back trimmed.
+   * {@code signIn} a whole object of its own. Null when left out.
    */
   private static JsonObject checkCommentSettings(JsonElement value, String path) throws Failure {
     if (value == null) return null;
@@ -3884,37 +3887,49 @@ final class MockApi {
     if (settings.has("sort")) checkEnum(settings.get("sort"), path + ".sort", COMMENT_SORTS);
     if (settings.has("closeAfterDays") && !settings.get("closeAfterDays").isJsonNull())
       checkInteger(settings.get("closeAfterDays"), path + ".closeAfterDays", 1, 3650);
-    if (settings.has("theme")) {
-      String themePath = path + ".theme";
-      JsonObject theme = checkObject(settings.get("theme"), themePath);
-      rejectUnknownKeys(theme, themePath, COMMENT_THEME_KEYS);
-      checkEnum(theme.get("colorScheme"), themePath + ".colorScheme", List.of("auto", "light", "dark"));
-      for (String key : COMMENT_THEME_COLORS) {
-        JsonElement color = theme.get(key);
-        if (color != null && color.isJsonNull()) continue;
-        if (!isString(color)) throw Failure.validation("validation/invalid-type", themePath + "." + key, color);
-        String trimmed = color.getAsString().strip();
-        if (!HEX_COLOR.matcher(trimmed).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, themePath + "." + key, new JsonPrimitive(trimmed));
-        theme.addProperty(key, trimmed);
-      }
-      JsonElement radius = theme.get("radius");
-      if (radius == null || !radius.isJsonNull()) checkInteger(radius, themePath + ".radius", 0, 24);
-      JsonElement font = theme.get("fontFamily");
-      if (font == null || !font.isJsonNull()) {
-        // The API also refuses a family missing from Google Fonts; the mock takes any name.
-        String trimmed = checkString(font, themePath + ".fontFamily", 1, 100);
-        theme.addProperty("fontFamily", trimmed);
-      }
-    }
     return settings;
   }
 
-  /** resolveCommentSettings (Site.ts): {@code settings} over {@code base}, {@code signIn} and {@code theme} merged a level down. */
+  /**
+   * Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional. Null when
+   * left out; colours and the font come back trimmed.
+   */
+  private static JsonObject checkSiteTheme(JsonElement value, String path) throws Failure {
+    if (value == null) return null;
+    JsonObject theme = checkObject(value, path).deepCopy();
+    rejectUnknownKeys(theme, path, SITE_THEME_KEYS);
+    if (theme.has("colorScheme")) checkEnum(theme.get("colorScheme"), path + ".colorScheme", List.of("auto", "light", "dark"));
+    for (String key : SITE_THEME_COLORS) {
+      JsonElement color = theme.get(key);
+      if (color == null || color.isJsonNull()) continue;
+      if (!isString(color)) throw Failure.validation("validation/invalid-type", path + "." + key, color);
+      String trimmed = color.getAsString().strip();
+      if (!HEX_COLOR.matcher(trimmed).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, path + "." + key, new JsonPrimitive(trimmed));
+      theme.addProperty(key, trimmed);
+    }
+    JsonElement radius = theme.get("radius");
+    if (radius != null && !radius.isJsonNull()) checkInteger(radius, path + ".radius", 0, 24);
+    JsonElement font = theme.get("fontFamily");
+    if (font != null && !font.isJsonNull()) {
+      // The API also refuses a family missing from Google Fonts; the mock takes any name.
+      theme.addProperty("fontFamily", checkString(font, path + ".fontFamily", 1, 100));
+    }
+    return theme;
+  }
+
+  /** resolveSiteTheme (SiteTheme.ts): {@code theme} over {@code base}, key by key. */
+  private static JsonObject resolveSiteTheme(JsonObject theme, JsonObject base) {
+    JsonObject resolved = base.deepCopy();
+    if (theme != null) theme.entrySet().forEach(entry -> resolved.add(entry.getKey(), entry.getValue().deepCopy()));
+    return resolved;
+  }
+
+  /** resolveCommentSettings (Site.ts): {@code settings} over {@code base}, {@code signIn} merged a level down. */
   private static JsonObject resolveCommentSettings(JsonObject settings, JsonObject base) {
     JsonObject resolved = base.deepCopy();
     if (settings == null) return resolved;
     for (var entry : settings.entrySet()) {
-      if ((entry.getKey().equals("signIn") || entry.getKey().equals("theme")) && entry.getValue().isJsonObject()) {
+      if (entry.getKey().equals("signIn") && entry.getValue().isJsonObject()) {
         JsonObject merged = resolved.getAsJsonObject(entry.getKey());
         entry.getValue().getAsJsonObject().entrySet().forEach(inner -> merged.add(inner.getKey(), inner.getValue().deepCopy()));
       } else {
@@ -4041,6 +4056,7 @@ final class MockApi {
     site.addProperty("id", createId("site"));
     site.addProperty("projectId", projectId);
     site.addProperty("name", name);
+    JsonObject theme = checkSiteTheme(body.get("theme"), "theme");
     site.add("origins", origins);
     site.add("defaultFolderId", defaultFolderId);
     site.addProperty("humanCheck", body.has("humanCheck") ? body.get("humanCheck").getAsString() : "invisible");
@@ -4052,12 +4068,13 @@ final class MockApi {
     site.addProperty("revision", 1);
     storage.sites.put(str(site, "id"), site);
     created = true;
+    site.add("theme", resolveSiteTheme(theme, defaultSiteTheme()));
     return site;
   }
 
   /**
    * PATCH /sites/:siteId: a {@code revision} other than the site's is {@code site/changed};
-   * {@code comments} changes only the settings it holds, {@code signIn} and {@code theme} included.
+   * {@code comments} and {@code theme} change only the values they hold, {@code signIn} included.
    */
   private JsonObject updateSite(String siteId, JsonObject body, long now) throws Failure {
     rejectUnknownKeys(body, "", SITE_UPDATE_KEYS);
@@ -4073,6 +4090,7 @@ final class MockApi {
     JsonObject site = site(siteId);
     if (revision != null && revision.getAsLong() != site.get("revision").getAsLong()) throw new Failure(ErrorCodes.SITE_CHANGED);
     if (name != null) site.addProperty("name", name);
+    JsonObject theme = checkSiteTheme(body.get("theme"), "theme");
     if (origins != null) site.add("origins", origins);
     if (body.has("defaultFolderId")) site.add("defaultFolderId", checkSiteFolder(body.get("defaultFolderId")));
     if (body.has("humanCheck")) site.add("humanCheck", body.get("humanCheck"));
@@ -4084,6 +4102,7 @@ final class MockApi {
 
   /** DELETE /sites/:siteId: its threads, comments and commenters go with it. */
   private void deleteSite(String siteId) throws Failure {
+    site.add("theme", resolveSiteTheme(theme, site.getAsJsonObject("theme")));
     site(siteId);
     storage.sites.remove(siteId);
     for (Map<String, JsonObject> records : List.of(storage.commentThreads, storage.comments, storage.commenters))

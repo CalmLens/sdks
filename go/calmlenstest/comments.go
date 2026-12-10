@@ -49,9 +49,9 @@ var (
 	siteHumanChecks       = []string{"off", "invisible", "always"}
 	commentSorts          = []string{"newest", "oldest", "top"}
 	commentStatuses       = []string{"published", "limited", "pending", "removed", "deleted"}
-	commentThemeColors    = []string{"primary", "background", "surface"}
-	commentSettingKeys    = []string{"enabled", "signIn", "premoderation", "newCommenterComments", "sort", "reactions", "replyEmails", "avatarUploads", "closeAfterDays", "theme"}
-	commentThemeKeys      = []string{"colorScheme", "primary", "background", "surface", "radius", "fontFamily"}
+	siteThemeColors       = []string{"primary", "background", "surface"}
+	commentSettingKeys    = []string{"enabled", "signIn", "premoderation", "newCommenterComments", "sort", "reactions", "replyEmails", "avatarUploads", "closeAfterDays"}
+	siteThemeKeys         = []string{"colorScheme", "primary", "background", "surface", "radius", "fontFamily"}
 	// newestFirstOrdering is every comments list's order: createdAt, then ID, newest first.
 	newestFirstOrdering = []sortRule{{Field: "createdAt", Direction: sortDescending}, {Field: "id", Direction: sortDescending}}
 )
@@ -61,20 +61,29 @@ func defaultCommentSettings() calmlens.JSON {
 	return calmlens.JSON{
 		"enabled": true, "signIn": calmlens.JSON{"sso": true, "email": true}, "premoderation": "off",
 		"newCommenterComments": 3, "sort": "newest", "reactions": true, "replyEmails": true, "avatarUploads": true, "closeAfterDays": nil,
-		"theme": calmlens.JSON{"colorScheme": "auto", "primary": nil, "background": nil, "surface": nil, "radius": nil, "fontFamily": nil},
 	}
 }
 
 // resolveCommentSettings merges settings over base (resolveCommentSettings in Site.ts): signIn
-// and theme merge key by key.
+// merges key by key.
 func resolveCommentSettings(settings, base calmlens.JSON) calmlens.JSON {
 	resolved := maps.Clone(base)
 	maps.Copy(resolved, settings)
-	for _, nested := range []string{"signIn", "theme"} {
-		merged := maps.Clone(asJSON(base[nested]))
-		maps.Copy(merged, asJSON(settings[nested]))
-		resolved[nested] = merged
-	}
+	merged := maps.Clone(asJSON(base["signIn"]))
+	maps.Copy(merged, asJSON(settings["signIn"]))
+	resolved["signIn"] = merged
+	return resolved
+}
+
+// defaultSiteTheme is a new site's theme (DEFAULT_SITE_THEME).
+func defaultSiteTheme() calmlens.JSON {
+	return calmlens.JSON{"colorScheme": "auto", "primary": nil, "background": nil, "surface": nil, "radius": nil, "fontFamily": nil}
+}
+
+// resolveSiteTheme merges theme values over base (resolveSiteTheme in SiteTheme.ts).
+func resolveSiteTheme(theme, base calmlens.JSON) calmlens.JSON {
+	resolved := maps.Clone(base)
+	maps.Copy(resolved, theme)
 	return resolved
 }
 
@@ -199,7 +208,7 @@ func checkThreadTitle(value any, path string) (any, error) {
 }
 
 // checkCommentSettings checks comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA
-// reads them: every key optional, signIn and theme whole objects of their own. It returns the
+// reads them: every key optional, signIn a whole object of its own. It returns the
 // settings as the API reads them (colors and the font trimmed), nil when left out.
 func checkCommentSettings(value any, path string) (calmlens.JSON, error) {
 	if value == absent {
@@ -254,32 +263,32 @@ func checkCommentSettings(value any, path string) (calmlens.JSON, error) {
 			return nil, err
 		}
 	}
-	if value, ok := settings["theme"]; ok {
-		theme, err := checkTheme(value, path+".theme")
-		if err != nil {
-			return nil, err
-		}
-		checked["theme"] = theme
-	}
 	return checked, nil
 }
 
-// checkTheme checks a whole comments theme (COMMENT_THEME_SCHEMA).
-func checkTheme(value any, path string) (calmlens.JSON, error) {
+// checkSiteTheme checks theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every
+// key optional. It returns them as the API reads them (colors and the font trimmed), nil when
+// left out.
+func checkSiteTheme(value any, path string) (calmlens.JSON, error) {
+	if value == absent {
+		return nil, nil
+	}
 	theme, err := checkObject(value, path)
 	if err != nil {
 		return nil, err
 	}
-	if err = rejectUnknownKeys(theme, path, commentThemeKeys); err != nil {
+	if err = rejectUnknownKeys(theme, path, siteThemeKeys); err != nil {
 		return nil, err
 	}
-	if err = checkEnum(field(theme, "colorScheme"), path+".colorScheme", []string{"auto", "light", "dark"}); err != nil {
-		return nil, err
+	if scheme, ok := theme["colorScheme"]; ok {
+		if err = checkEnum(scheme, path+".colorScheme", []string{"auto", "light", "dark"}); err != nil {
+			return nil, err
+		}
 	}
 	checked := maps.Clone(theme)
-	for _, key := range commentThemeColors {
+	for _, key := range siteThemeColors {
 		color := field(theme, key)
-		if color == nil {
+		if color == nil || color == absent {
 			continue
 		}
 		text, ok := color.(string)
@@ -291,12 +300,12 @@ func checkTheme(value any, path string) (calmlens.JSON, error) {
 		}
 		checked[key] = strings.TrimSpace(text)
 	}
-	if radius := field(theme, "radius"); radius != nil {
+	if radius := field(theme, "radius"); radius != nil && radius != absent {
 		if err = checkInteger(radius, path+".radius", 0, 24); err != nil {
 			return nil, err
 		}
 	}
-	if font := field(theme, "fontFamily"); font != nil {
+	if font := field(theme, "fontFamily"); font != nil && font != absent {
 		// The API also refuses a family missing from Google Fonts; the mock takes any name.
 		trimmed, err := checkString(font, path+".fontFamily", 1, themeFontMaxLength)
 		if err != nil {
@@ -485,7 +494,7 @@ func (m *MockServerClient) listSites(q url.Values) (any, error) {
 
 // createSite creates a site like the API: the 51st site is site/limit-reached.
 func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "humanCheck"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "theme", "humanCheck"}); err != nil {
 		return nil, err
 	}
 	name, err := saneName("name", field(body, "name"))
@@ -501,6 +510,10 @@ func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error
 		return nil, err
 	}
 	comments, err := checkCommentSettings(field(body, "comments"), "comments")
+	if err != nil {
+		return nil, err
+	}
+	theme, err := checkSiteTheme(field(body, "theme"), "theme")
 	if err != nil {
 		return nil, err
 	}
@@ -524,6 +537,7 @@ func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error
 	site := calmlens.JSON{
 		"id": m.options.CreateID("site"), "projectId": m.options.ProjectID, "name": name, "origins": origins,
 		"defaultFolderId": defaultFolderID, "humanCheck": humanCheck, "comments": resolveCommentSettings(comments, defaultCommentSettings()),
+		"theme": resolveSiteTheme(theme, defaultSiteTheme()),
 		// The mock makes no avatar uploader: its commenters never have pictures.
 		"avatarUploaderId": nil, "createdAt": now, "updatedAt": now, "revision": int64(1),
 	}
@@ -568,9 +582,9 @@ func (m *MockServerClient) siteRoute(method, id, suffix string, body calmlens.JS
 }
 
 // updateSite changes a site like the API: a revision other than the site's is site/changed, and
-// comments changes only the settings it holds, signIn and theme included.
+// comments and theme change only the values they hold, signIn included.
 func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "humanCheck", "revision"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "theme", "humanCheck", "revision"}); err != nil {
 		return nil, err
 	}
 	var name string
@@ -591,6 +605,10 @@ func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) 
 		return nil, err
 	}
 	comments, err := checkCommentSettings(field(body, "comments"), "comments")
+	if err != nil {
+		return nil, err
+	}
+	theme, err := checkSiteTheme(field(body, "theme"), "theme")
 	if err != nil {
 		return nil, err
 	}
@@ -624,6 +642,7 @@ func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) 
 		site["humanCheck"] = humanCheck
 	}
 	site["comments"] = resolveCommentSettings(comments, asJSON(site["comments"]))
+	site["theme"] = resolveSiteTheme(theme, asJSON(site["theme"]))
 	site["updatedAt"] = now
 	site["revision"] = int64(number(site["revision"])) + 1
 	return site, nil

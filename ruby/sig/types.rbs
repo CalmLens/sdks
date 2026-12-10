@@ -295,7 +295,7 @@ module CalmLens
   type comment_status = "published" | "limited" | "pending" | "removed" | "deleted"
   type comment_thread_status = "open" | "closed"
   # A site's comments settings to set: those left out take their defaults (create) or keep their
-  # values (update). `sign_in` and `theme` are whole objects of their own.
+  # values (update). `sign_in` is a whole object of its own.
   type comment_settings_input = {
     ?enabled: bool,
     ?sign_in: { sso: bool, email: bool },
@@ -307,17 +307,17 @@ module CalmLens
     ?reply_emails: bool,
     ?avatar_uploads: bool,
     # Days after a thread's first comment that it closes, 1 to 3650; nil never closes it.
-    ?close_after_days: Integer?,
-    ?theme: comment_theme_input
+    ?close_after_days: Integer?
   }
-  # Colours are `#rrggbb`; nil follows the widget's defaults.
-  type comment_theme_input = {
-    color_scheme: "auto" | "light" | "dark",
-    primary: String?,
-    background: String?,
-    surface: String?,
-    radius: Integer?,
-    font_family: String?
+  # How a site's comments and uploaders look: values left out take their defaults (create) or keep
+  # their values (update). Colours are `#rrggbb`; nil follows the defaults.
+  type site_theme_input = {
+    ?color_scheme: "auto" | "light" | "dark",
+    ?primary: String?,
+    ?background: String?,
+    ?surface: String?,
+    ?radius: Integer?,
+    ?font_family: String?
   }
   # A comment to import from another comment system; its `status` defaults to `published`.
   type comment_import_line = {

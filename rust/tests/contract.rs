@@ -1890,8 +1890,25 @@ async fn check_step(
     }
 }
 
-#[tokio::test]
-async fn mock_scenarios() {
+/// Runs every scenario in one future, whose frame outgrows a test thread's default 2 MB stack, so
+/// it runs on a thread of its own with room to spare.
+#[test]
+fn mock_scenarios() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("runtime")
+                .block_on(run_mock_scenarios())
+        })
+        .expect("scenario thread")
+        .join()
+        .unwrap();
+}
+
+async fn run_mock_scenarios() {
     let file = fixture("mock-scenarios");
     each_case(
         "mock scenarios",

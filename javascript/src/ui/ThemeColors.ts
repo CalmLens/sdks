@@ -1,13 +1,13 @@
-// The comments widget's colours, worked out from a site's saved theme so every pair it draws is
+// A site theme's colours, worked out so every pair the comments widget and the uploader draw is
 // readable. A theme sets only the primary, background and surface colours; text, muted text and
 // borders always come from them. Text, muted text and links reach WCAG AA's 4.5:1 on the
-// background and on comment surfaces, borders and focus rings 3:1, and text on the primary colour
-// is black or white, whichever has more contrast. A colour that falls short is moved towards
-// black or white until it reaches the ratio. No dependencies and no DOM, so the portal's theme
-// preview draws with exactly these values (`@calmlens/sdk/comment-theme`).
+// background and on surfaces, borders and focus rings 3:1, and text on the primary colour is
+// black or white, whichever has more contrast. A colour that falls short is moved towards black
+// or white until it reaches the ratio. No dependencies and no DOM, so the portal's theme preview
+// draws with exactly these values (`@calmlens/sdk/theme`).
 
 /** The theme fields the colours come from; `null` keeps the scheme's default. */
-export interface CommentThemeInput {
+export interface ThemeInput {
   colorScheme: "auto" | "light" | "dark";
   primary: string | null;
   background: string | null;
@@ -15,13 +15,13 @@ export interface CommentThemeInput {
   radius: number | null;
 }
 
-/** A theme's font as the widget draws it: its CSS `font-family`, with fallbacks of its kind. */
-export interface CommentThemeFont {
+/** A theme's font as the widgets draw it: its CSS `font-family`, with fallbacks of its kind. */
+export interface ThemeFont {
   stack: string;
 }
 
-/** A colour scheme the widget is drawn in; `auto` themes take the reader's. */
-export type CommentColorScheme = "light" | "dark";
+/** A colour scheme the widgets are drawn in; `auto` themes take the visitor's. */
+export type ColorScheme = "light" | "dark";
 
 /** WCAG AA's minimum contrast for text. */
 export const WCAG_TEXT_CONTRAST = 4.5;
@@ -36,13 +36,13 @@ const BLACK = "#000000";
 const WHITE = "#ffffff";
 
 /** The colours each scheme uses where a theme leaves its value `null`. */
-export const COMMENT_SCHEME_COLORS = {
+export const SCHEME_COLORS = {
   light: { primary: "#635bff", background: WHITE, text: "#1f2328", danger: "#e5484d" },
   dark: { primary: "#8f88ff", background: "#16171a", text: "#ececef", danger: "#ff6369" },
-} as const satisfies Record<CommentColorScheme, Record<string, string>>;
+} as const satisfies Record<ColorScheme, Record<string, string>>;
 
 /** The default corner radius, in pixels. */
-export const COMMENT_DEFAULT_RADIUS = 12;
+export const DEFAULT_RADIUS = 12;
 
 const parseHex = (color: string): Rgb | null => {
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim())?.[1];
@@ -117,11 +117,11 @@ export const ensureContrast = (
   return target;
 };
 
-/** Every colour the widget draws with, worked out for one scheme. */
-export interface CommentThemeColors {
-  scheme: CommentColorScheme;
+/** Every colour the widgets draw with, worked out for one scheme. */
+export interface ThemeColors {
+  scheme: ColorScheme;
   background: string;
-  /** Behind each comment and the comment box. */
+  /** Behind each comment, the comment box and the uploader's files. */
   surface: string;
   text: string;
   muted: string;
@@ -136,9 +136,9 @@ export interface CommentThemeColors {
   danger: string;
 }
 
-/** The schemes a theme is drawn in: `auto` follows the reader, so both. */
-export const commentThemeSchemes = (theme: Pick<CommentThemeInput, "colorScheme">) =>
-  (theme.colorScheme === "auto" ? ["light", "dark"] : [theme.colorScheme]) as CommentColorScheme[];
+/** The schemes a theme is drawn in: `auto` follows the visitor, so both. */
+export const themeSchemes = (theme: Pick<ThemeInput, "colorScheme">) =>
+  (theme.colorScheme === "auto" ? ["light", "dark"] : [theme.colorScheme]) as ColorScheme[];
 
 /**
  * Body text for `background`: the scheme's own text colour where it reads well there, otherwise
@@ -152,12 +152,9 @@ const bodyTextOn = (background: string, schemeText: string) => {
   return ensureContrast(plain, [background], WCAG_TEXT_CONTRAST);
 };
 
-/** The colours the widget draws `theme` with in `scheme`. */
-export const resolveCommentThemeColors = (
-  theme: CommentThemeInput,
-  scheme: CommentColorScheme,
-): CommentThemeColors => {
-  const defaults = COMMENT_SCHEME_COLORS[scheme];
+/** The colours the widgets draw `theme` with in `scheme`. */
+export const resolveThemeColors = (theme: ThemeInput, scheme: ColorScheme): ThemeColors => {
+  const defaults = SCHEME_COLORS[scheme];
   const pick = (value: string | null, fallback: string) =>
     value && parseHex(value) ? formatHex(parseHex(value)!) : fallback;
   const background = pick(theme.background, defaults.background);
@@ -165,7 +162,7 @@ export const resolveCommentThemeColors = (
   let surface = pick(theme.surface, mixColors(firstText, background, 0.04));
   let text = ensureContrast(firstText, [background, surface], WCAG_TEXT_CONTRAST);
   if (lowestContrast(text, [background, surface]) < WCAG_TEXT_CONTRAST) {
-    // No text colour reads on both (a mid-grey background, say): comments sit on the background.
+    // No text colour reads on both (a mid-grey background, say): surfaces are the background.
     surface = background;
     text = firstText;
   }
@@ -187,16 +184,16 @@ export const resolveCommentThemeColors = (
 };
 
 /**
- * The `--calmlens-site-*` custom properties the widget sets for `theme` in `scheme`, which its
- * stylesheet reads; the portal's preview sets the same ones.
+ * The `--calmlens-site-*` custom properties the widgets set for `theme` in `scheme`, which their
+ * stylesheets read; the portal's preview sets the same ones.
  */
-export const commentThemeProperties = (
-  theme: CommentThemeInput,
-  scheme: CommentColorScheme,
+export const themeProperties = (
+  theme: ThemeInput,
+  scheme: ColorScheme,
   /** The theme's font; `null` keeps the page's. */
-  font: CommentThemeFont | null = null,
+  font: ThemeFont | null = null,
 ): Record<string, string> => {
-  const colors = resolveCommentThemeColors(theme, scheme);
+  const colors = resolveThemeColors(theme, scheme);
   return {
     "--calmlens-site-background": colors.background,
     "--calmlens-site-surface": colors.surface,
@@ -208,13 +205,13 @@ export const commentThemeProperties = (
     "--calmlens-site-link": colors.link,
     "--calmlens-site-focus": colors.focusRing,
     "--calmlens-site-danger": colors.danger,
-    "--calmlens-site-radius": `${theme.radius ?? COMMENT_DEFAULT_RADIUS}px`,
+    "--calmlens-site-radius": `${theme.radius ?? DEFAULT_RADIUS}px`,
     ...(font ? { "--calmlens-site-font": font.stack } : {}),
   };
 };
 
-/** Every property `commentThemeProperties` can set, to clear a theme. */
-export const COMMENT_THEME_PROPERTY_NAMES = [
+/** Every property `themeProperties` can set, to clear a theme. */
+export const THEME_PROPERTY_NAMES = [
   "--calmlens-site-background",
   "--calmlens-site-surface",
   "--calmlens-site-text",

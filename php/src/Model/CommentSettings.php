@@ -19,7 +19,6 @@ use CalmLens\CalmLensObject;
  * @property-read bool $replyEmails
  * @property-read bool $avatarUploads whether commenters can upload their own profile picture
  * @property-read null|int $closeAfterDays
- * @property-read CommentTheme $theme
  */
 final class CommentSettings extends CalmLensObject
 {
@@ -32,6 +31,5 @@ final class CommentSettings extends CalmLensObject
 
     protected const FIELDS = [
         'signIn' => CommentSignIn::class,
-        'theme' => CommentTheme::class,
     ];
 }

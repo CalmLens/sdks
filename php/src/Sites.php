@@ -16,6 +16,7 @@ use CalmLens\Model\Uploader;
  *
  * @phpstan-import-type RequestOptions from Types
  * @phpstan-import-type CommentSettingsParams from Types
+ * @phpstan-import-type SiteThemeParams from Types
  * @phpstan-import-type CommentImportLineParams from Types
  */
 final class Sites extends Resource
@@ -51,7 +52,7 @@ final class Sites extends Resource
 
     /**
      * Adds a site from its `name` and the `origins` its pages load from (such as
-     * `https://example.com`, without a path), with optional `comments` settings; settings left out
+     * `https://example.com`, without a path), with optional `comments` settings and `theme`; values left out
      * take their defaults. `defaultFolderId` is the folder uploads from the site go into when neither
      * the uploader nor the upload names one. `humanCheck` is how the site checks visitors are people
      * before they post a comment or start an upload through one of its uploaders: `off`, `invisible`
@@ -60,7 +61,7 @@ final class Sites extends Resource
      *
      * @param array{
      *     name: string, origins: list<string>, defaultFolderId?: ?string, comments?: CommentSettingsParams,
-     *     humanCheck?: 'off'|'invisible'|'always',
+     *     theme?: SiteThemeParams, humanCheck?: 'off'|'invisible'|'always',
      * } $params
      * @param RequestOptions $requestOptions
      * @return Site
@@ -83,12 +84,13 @@ final class Sites extends Resource
     }
 
     /**
-     * Changes a site's name, origins or comments settings; comments settings left out stay. Send
-     * the `revision` you last read to refuse the update if the site changed since.
+     * Changes a site's name, origins, human check, comments settings or theme; comments settings and
+     * theme values left out stay. Send the `revision` you last read to refuse the update if the site changed since.
      *
      * @param array{
      *     siteId: string, name?: string, origins?: list<string>, defaultFolderId?: ?string,
-     *     comments?: CommentSettingsParams, humanCheck?: 'off'|'invisible'|'always', revision?: int,
+     *     comments?: CommentSettingsParams, theme?: SiteThemeParams, humanCheck?: 'off'|'invisible'|'always',
+     *     revision?: int,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Site

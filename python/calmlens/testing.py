@@ -889,8 +889,8 @@ _SITES_MAX_PER_PROJECT = 50
 _SITE_ORIGINS_MAX = 20
 #: An origin as the API accepts it once trimmed and lowercased: a scheme and host, with no path.
 _SITE_ORIGIN = re.compile(r"https?://[a-z0-9.-]+(:[0-9]{1,5})?")
-_SITE_CREATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "comments")
-_SITE_UPDATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "comments", "revision")
+_SITE_CREATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "comments", "theme")
+_SITE_UPDATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "comments", "theme", "revision")
 #: How a site checks visitors are people (HumanCheck.ts); ``invisible`` when a new site leaves it out.
 _HUMAN_CHECK_MODES = ("off", "invisible", "always")
 _SITE_ID = re.compile(r"site_[0-9A-Za-z]{20}")
@@ -908,13 +908,14 @@ _COMMENT_PREMODERATIONS = ("off", "new-commenters", "all")
 _COMMENT_SORTS = ("newest", "oldest", "top")
 _COMMENT_STATUSES = ("published", "limited", "pending", "removed", "deleted")
 _COMMENT_SETTING_BOOLEANS = ("enabled", "reactions", "replyEmails", "avatarUploads")
-_COMMENT_THEME_COLORS = ("primary", "background", "surface")
+_SITE_THEME_COLORS = ("primary", "background", "surface")
 #: A new site's comments settings (Comments.ts, DEFAULT_COMMENT_SETTINGS).
 _DEFAULT_COMMENT_SETTINGS: dict[str, Any] = {
     "enabled": True, "signIn": {"sso": True, "email": True}, "premoderation": "off", "newCommenterComments": 3,
-    "sort": "newest", "reactions": True, "replyEmails": True, "avatarUploads": True, "closeAfterDays": None,
-    "theme": {"colorScheme": "auto", "primary": None, "background": None, "surface": None,
-              "radius": None, "fontFamily": None}}
+    "sort": "newest", "reactions": True, "replyEmails": True, "avatarUploads": True, "closeAfterDays": None}
+#: A new site's theme (SiteTheme.ts, DEFAULT_SITE_THEME).
+_DEFAULT_SITE_THEME: dict[str, Any] = {"colorScheme": "auto", "primary": None, "background": None, "surface": None,
+                                       "radius": None, "fontFamily": None}
 #: The longest site origin, page URL, thread title and key, source ID, commenter name and comment
 #: the API takes (Site.ts, Comments.ts), and the most lines an import takes.
 _SITE_ORIGIN_MAX_LENGTH = 253
@@ -1764,7 +1765,7 @@ def _check_thread_title(title: Any, path: str) -> str | None:
 
 def _check_comment_settings(value: Any, path: str) -> dict[str, Any] | None:
     """Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key
-    optional, ``signIn`` and ``theme`` whole objects of their own. ``None`` when left out."""
+    optional, ``signIn`` a whole object of its own. ``None`` when left out."""
     if value is _ABSENT:
         return None
     settings = dict(_check_object(value, path))
@@ -1786,37 +1787,40 @@ def _check_comment_settings(value: Any, path: str) -> dict[str, Any] | None:
         _check_enum(settings["sort"], f"{path}.sort", _COMMENT_SORTS)
     if settings.get("closeAfterDays") is not None:
         _check_integer(settings["closeAfterDays"], f"{path}.closeAfterDays", 1, 3650)
-    if "theme" in settings:
-        theme_path = f"{path}.theme"
-        theme = dict(_check_object(settings["theme"], theme_path))
-        _reject_unknown_keys(theme, theme_path, _DEFAULT_COMMENT_SETTINGS["theme"])
-        _check_enum(theme.get("colorScheme", _ABSENT), f"{theme_path}.colorScheme", ("auto", "light", "dark"))
-        for key in _COMMENT_THEME_COLORS:
-            color = theme.get(key, _ABSENT)
-            if color is None:
-                continue
-            if not isinstance(color, str):
-                raise _invalid_field("validation/invalid-type", f"{theme_path}.{key}", color)
-            if not _HEX_COLOR.fullmatch(color.strip()):
-                raise _invalid_field("validation/invalid-format", f"{theme_path}.{key}", color.strip())
-            theme[key] = color.strip()
-        if theme.get("radius", _ABSENT) is not None:
-            _check_integer(theme.get("radius", _ABSENT), f"{theme_path}.radius", 0, 24)
-        if theme.get("fontFamily", _ABSENT) is not None:
-            # The API also refuses a family missing from Google Fonts; the mock takes any name.
-            theme["fontFamily"] = _check_string(
-                theme.get("fontFamily", _ABSENT), f"{theme_path}.fontFamily", 1, 100
-            )
-        settings["theme"] = theme
     return settings
 
 
 def _resolve_comment_settings(settings: Mapping[str, Any] | None,
                               base: Mapping[str, Any] = _DEFAULT_COMMENT_SETTINGS) -> dict[str, Any]:
-    """``settings`` merged over ``base``, ``signIn`` and ``theme`` key by key (Site.ts)."""
+    """``settings`` merged over ``base``, ``signIn`` key by key (Site.ts)."""
     given = settings or {}
-    return copy.deepcopy({**base, **given, "signIn": {**base["signIn"], **given.get("signIn", {})},
-                          "theme": {**base["theme"], **given.get("theme", {})}})
+    return copy.deepcopy({**base, **given, "signIn": {**base["signIn"], **given.get("signIn", {})}})
+
+
+def _check_site_theme(value: Any, path: str) -> dict[str, Any] | None:
+    """Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional.
+    ``None`` when left out."""
+    if value is _ABSENT:
+        return None
+    theme = dict(_check_object(value, path))
+    _reject_unknown_keys(theme, path, _DEFAULT_SITE_THEME)
+    if "colorScheme" in theme:
+        _check_enum(theme["colorScheme"], f"{path}.colorScheme", ("auto", "light", "dark"))
+    for key in _SITE_THEME_COLORS:
+        color = theme.get(key)
+        if color is None:
+            continue
+        if not isinstance(color, str):
+            raise _invalid_field("validation/invalid-type", f"{path}.{key}", color)
+        if not _HEX_COLOR.fullmatch(color.strip()):
+            raise _invalid_field("validation/invalid-format", f"{path}.{key}", color.strip())
+        theme[key] = color.strip()
+    if theme.get("radius") is not None:
+        _check_integer(theme["radius"], f"{path}.radius", 0, 24)
+    if theme.get("fontFamily") is not None:
+        # The API also refuses a family missing from Google Fonts; the mock takes any name.
+        theme["fontFamily"] = _check_string(theme["fontFamily"], f"{path}.fontFamily", 1, 100)
+    return theme
 
 
 def _check_source_id(value: Any, path: str) -> str:
@@ -4041,6 +4045,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         _check_enum(human_check, "humanCheck", _HUMAN_CHECK_MODES)
         if len(self._sites) >= _SITES_MAX_PER_PROJECT:
             raise _Failure(error_codes.SITE_LIMIT_REACHED)
+        theme = _check_site_theme(body.get("theme", _ABSENT), "theme")
         default_folder_id = self._site_folder_id(body.get("defaultFolderId"))
         now = self.now()
         site: dict[str, Any] = {"id": self.create_id("site"), "projectId": self.project_id, "name": name, "origins": origins,
@@ -4050,11 +4055,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                 "avatarUploaderId": None, "createdAt": now, "updatedAt": now,
                                 "revision": 1}
         self._sites[site["id"]] = site
+                                "theme": {**_DEFAULT_SITE_THEME, **(theme or {})},
         return site
 
     def _update_site(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``PATCH /sites/:siteId``: a ``revision`` other than the site's is ``site/changed``;
-        ``comments`` changes only the settings it holds, ``signIn`` and ``theme`` included."""
+        ``comments`` and ``theme`` change only the values they hold, ``signIn`` included."""
         _reject_unknown_keys(body, "", _SITE_UPDATE_KEYS)
         name = _sane_name(body["name"], "name") if "name" in body else None
         origins = _check_site_origins(body["origins"]) if "origins" in body else None
@@ -4063,6 +4069,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             _check_enum(body["humanCheck"], "humanCheck", _HUMAN_CHECK_MODES)
         revision = body.get("revision", _ABSENT)
         if revision is not _ABSENT and not _is_whole_number(revision):
+        theme = _check_site_theme(body.get("theme", _ABSENT), "theme")
             raise _invalid_field("validation/invalid-type", "revision", revision)
         site = self._site(site_id)
         if revision is not _ABSENT and revision != site["revision"]:
@@ -4079,6 +4086,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     revision=site["revision"] + 1)
         return site
 
+        if theme is not None:
+            site["theme"] = {**site["theme"], **theme}
     def _site_folder_id(self, folder_id: Any) -> str | None:
         """A site's default folder: ``None`` (the project's root) or one of the project's folders."""
         if folder_id is None:

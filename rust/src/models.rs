@@ -8151,9 +8151,9 @@ string_enum! {
 }
 
 string_enum! {
-    /// The comments widget's color scheme.
-    CommentColorScheme {
-        /// Follows the reader's system setting.
+    /// The color scheme of a site's comments and uploaders.
+    SiteColorScheme {
+        /// Follows the visitor's system setting.
         Auto = "auto",
         /// Light.
         Light = "light",
@@ -8183,7 +8183,7 @@ impl CommentSignIn {
     }
 }
 
-/// How the comments widget looks. Colors are `#rrggbb`; `None` uses the widget's own.
+/// How a site's comments and uploaders look. Colors are `#rrggbb`; `None` uses the default.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -8191,58 +8191,120 @@ impl CommentSignIn {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct CommentTheme {
+pub struct SiteTheme {
     /// The color scheme.
-    pub color_scheme: CommentColorScheme,
+    pub color_scheme: SiteColorScheme,
     /// The accent color.
     #[serde(default)]
     pub primary: Option<String>,
     /// The background color.
     #[serde(default)]
     pub background: Option<String>,
-    /// The color of comment cards and inputs.
+    /// The color of comment cards, inputs and the uploader's files.
     #[serde(default)]
     pub surface: Option<String>,
     /// The corner radius in pixels, 0 to 24.
     #[serde(default)]
     pub radius: Option<u32>,
-    /// A Google Fonts family name, such as `Lora`, which readers' browsers load from Google
+    /// A Google Fonts family name, such as `Lora`, which visitors' browsers load from Google
     /// Fonts; `None` uses the page's font.
     #[serde(default)]
     pub font_family: Option<String>,
 }
-impl CommentTheme {
-    /// A theme with `color_scheme` and the widget's own colors, radius and font.
-    pub fn new(color_scheme: impl Into<CommentColorScheme>) -> Self {
-        Self {
-            color_scheme: color_scheme.into(),
-            ..Self::default()
-        }
+
+/// Theme values to change: each one set changes, the rest stay (on a new site, the defaults).
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SiteThemeUpdate {
+    /// The color scheme.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_scheme: Option<SiteColorScheme>,
+    /// The accent color, `#rrggbb`; `Patch::Null` uses the default.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub primary: Patch<String>,
+    /// The background color, `#rrggbb`; `Patch::Null` uses the default.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub background: Patch<String>,
+    /// The color of comment cards, inputs and the uploader's files, `#rrggbb`; `Patch::Null`
+    /// uses the default.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub surface: Patch<String>,
+    /// The corner radius in pixels, 0 to 24; `Patch::Null` uses the default.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub radius: Patch<u32>,
+    /// A Google Fonts family name, such as `Lora`; `Patch::Null` uses the page's font.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub font_family: Patch<String>,
+}
+impl SiteThemeUpdate {
+    /// No changes; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// The color scheme.
+    pub fn color_scheme(mut self, value: impl Into<SiteColorScheme>) -> Self {
+        self.color_scheme = Some(value.into());
+        self
     }
     /// The accent color, `#rrggbb`.
     pub fn primary(mut self, value: impl Into<String>) -> Self {
-        self.primary = Some(value.into());
+        self.primary = Patch::Value(value.into());
+        self
+    }
+    /// Clears `primary`, back to the default: sends `null`, where leaving it out keeps the
+    /// current value.
+    pub fn clear_primary(mut self) -> Self {
+        self.primary = Patch::Null;
         self
     }
     /// The background color, `#rrggbb`.
     pub fn background(mut self, value: impl Into<String>) -> Self {
-        self.background = Some(value.into());
+        self.background = Patch::Value(value.into());
         self
     }
-    /// The color of comment cards and inputs, `#rrggbb`.
+    /// Clears `background`, back to the default: sends `null`, where leaving it out keeps the
+    /// current value.
+    pub fn clear_background(mut self) -> Self {
+        self.background = Patch::Null;
+        self
+    }
+    /// The color of comment cards, inputs and the uploader's files, `#rrggbb`.
     pub fn surface(mut self, value: impl Into<String>) -> Self {
-        self.surface = Some(value.into());
+        self.surface = Patch::Value(value.into());
+        self
+    }
+    /// Clears `surface`, back to the default: sends `null`, where leaving it out keeps the
+    /// current value.
+    pub fn clear_surface(mut self) -> Self {
+        self.surface = Patch::Null;
         self
     }
     /// The corner radius in pixels, 0 to 24.
     pub fn radius(mut self, value: u32) -> Self {
-        self.radius = Some(value);
+        self.radius = Patch::Value(value);
         self
     }
-    /// A Google Fonts family name, such as `Lora`, which readers' browsers load from Google
-    /// Fonts. Left unset, the widget uses the page's font.
+    /// Clears `radius`, back to the default: sends `null`, where leaving it out keeps the
+    /// current value.
+    pub fn clear_radius(mut self) -> Self {
+        self.radius = Patch::Null;
+        self
+    }
+    /// A Google Fonts family name, such as `Lora`, which visitors' browsers load from Google
+    /// Fonts.
     pub fn font_family(mut self, value: impl Into<String>) -> Self {
-        self.font_family = Some(value.into());
+        self.font_family = Patch::Value(value.into());
+        self
+    }
+    /// Clears `font_family`, back to the default: sends `null`, where leaving it out keeps the
+    /// current value.
+    pub fn clear_font_family(mut self) -> Self {
+        self.font_family = Patch::Null;
         self
     }
 }
@@ -8276,12 +8338,10 @@ pub struct CommentSettings {
     /// Days after a thread's creation when it closes to new comments, or None to keep it open.
     #[serde(default)]
     pub close_after_days: Option<u32>,
-    /// How the widget looks.
-    pub theme: CommentTheme,
 }
 
 /// Comments settings to change: each one set changes, the rest stay (on a new site, the
-/// defaults). `sign_in` and `theme` are replaced whole.
+/// defaults). `sign_in` is replaced whole.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -8318,9 +8378,6 @@ pub struct CommentSettingsUpdate {
     /// open.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub close_after_days: Patch<u32>,
-    /// How the widget looks.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub theme: Option<CommentTheme>,
 }
 impl CommentSettingsUpdate {
     /// No changes; set them with the methods below.
@@ -8372,11 +8429,6 @@ impl CommentSettingsUpdate {
         self.close_after_days = Patch::Value(value);
         self
     }
-    /// How the widget looks.
-    pub fn theme(mut self, value: CommentTheme) -> Self {
-        self.theme = Some(value);
-        self
-    }
 }
 
 string_enum! {
@@ -8426,6 +8478,8 @@ pub struct Site {
     /// Milliseconds since the Unix epoch.
     pub created_at: u64,
     /// Milliseconds since the Unix epoch.
+    /// How the site's comments and uploaders look.
+    pub theme: SiteTheme,
     #[serde(default)]
     pub updated_at: Option<u64>,
     /// The site's revision; send it with an update to refuse it if the site changed since.
@@ -8538,6 +8592,9 @@ impl CreateSite {
     pub fn new<I, S>(name: impl Into<String>, origins: I) -> Self
     where
         I: IntoIterator<Item = S>,
+    /// Theme values that differ from the defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<SiteThemeUpdate>,
         S: Into<String>,
     {
         Self {
@@ -8552,6 +8609,7 @@ impl CreateSite {
     /// through one of its uploaders; `Invisible` unless set.
     pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
         self.human_check = Some(value.into());
+            theme: None,
         self
     }
     /// The folder new uploads from the site's visitors go into, unless an uploader names its
@@ -8571,6 +8629,11 @@ impl CreateSite {
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
+    /// Theme values that differ from the defaults.
+    pub fn theme(mut self, value: SiteThemeUpdate) -> Self {
+        self.theme = Some(value);
+        self
+    }
 )]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -8603,7 +8666,8 @@ impl From<&String> for SiteId {
     }
 }
 
-/// Changes to a site: its name, origins or comments settings. Comments settings left out stay.
+/// Changes to a site: its name, origins, comments settings or theme. Comments settings and theme
+/// values left out stay.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -8638,6 +8702,9 @@ pub struct UpdateSite {
     pub revision: Option<u64>,
 }
 impl UpdateSite {
+    /// Theme values to change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<SiteThemeUpdate>,
     /// Options with `site_id`; set the changes with the methods below.
     pub fn new(site_id: impl Into<String>) -> Self {
         Self {
@@ -8653,6 +8720,7 @@ impl UpdateSite {
     /// How the site checks visitors are people before they post a comment or start an upload
     /// through one of its uploaders.
     pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
+            theme: None,
         self.human_check = Some(value.into());
         self
     }
@@ -8692,6 +8760,11 @@ impl UpdateSite {
         self
     }
 }
+    /// Theme values to change.
+    pub fn theme(mut self, value: SiteThemeUpdate) -> Self {
+        self.theme = Some(value);
+        self
+    }
 
 string_enum! {
     /// Where a custom domain is in its setup.

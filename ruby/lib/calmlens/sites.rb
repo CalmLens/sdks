@@ -27,6 +27,8 @@ module CalmLens
     #   background and asks for a click only when needed) or `always`, by default `invisible`. Server uploads with an API
     #   key are never checked.
     # @option options [Hash] :comments CalmLens Comments settings; those left out take their defaults
+    # @option options [Hash] :theme how the site's comments and uploaders look; values left out take
+    #   their defaults
     # @return [Site]
     def create(**options)
       call(options, __method__) do |api, request|
@@ -42,8 +44,8 @@ module CalmLens
       end
     end
 
-    # Changes a site's name, origins, default folder or comments settings; comments settings left
-    # out stay.
+    # Changes a site's name, origins, default folder, comments settings or theme; comments settings
+    # and theme values left out stay.
     # @param site_id [String]
     # @option options [String] :name
     # @option options [Array<String>] :origins
@@ -53,6 +55,7 @@ module CalmLens
     #   background and asks for a click only when needed) or `always`. Server uploads with an API
     #   key are never checked.
     # @option options [Hash] :comments the comments settings to change
+    # @option options [Hash] :theme the theme values to change
     # @option options [Integer] :revision the `revision` you last read, to refuse the update if the
     #   site changed since
     # @return [Site]

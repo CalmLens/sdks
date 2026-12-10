@@ -1,19 +1,19 @@
 import { describe, expect, it } from "bun:test";
 import {
-  type CommentColorScheme,
-  type CommentThemeInput,
-  commentThemeProperties,
-  commentThemeSchemes,
+  type ColorScheme,
+  type ThemeInput,
+  themeProperties,
+  themeSchemes,
   contrastRatio,
   ensureContrast,
   relativeLuminance,
-  resolveCommentThemeColors,
+  resolveThemeColors,
   textOnColor,
   WCAG_NON_TEXT_CONTRAST,
   WCAG_TEXT_CONTRAST,
-} from "../src/comment-theme";
+} from "../src/theme";
 
-const theme = (overrides: Partial<CommentThemeInput> = {}): CommentThemeInput => ({
+const theme = (overrides: Partial<ThemeInput> = {}): ThemeInput => ({
   colorScheme: "auto",
   primary: null,
   background: null,
@@ -25,7 +25,7 @@ const theme = (overrides: Partial<CommentThemeInput> = {}): CommentThemeInput =>
 const ratio = (first: string, second: string) => contrastRatio(first, second) ?? 0;
 
 /** Themes a publisher might save, including colours that read badly together. */
-const THEMES: [string, CommentThemeInput][] = [
+const THEMES: [string, ThemeInput][] = [
   ["the defaults", theme()],
   ["a readable custom theme", theme({ primary: "#0b5fff", background: "#fafafa" })],
   ["a saturated background", theme({ background: "#336699" })],
@@ -38,7 +38,7 @@ const THEMES: [string, CommentThemeInput][] = [
   ["a surface close to the background", theme({ background: "#ffffff", surface: "#f4f4f4" })],
 ];
 
-const schemesOf = (input: CommentThemeInput): CommentColorScheme[] => commentThemeSchemes(input);
+const schemesOf = (input: ThemeInput): ColorScheme[] => themeSchemes(input);
 
 describe("contrastRatio", () => {
   it("runs from 1 for the same colour to 21 for black on white, either way round", () => {
@@ -85,11 +85,11 @@ describe("ensureContrast", () => {
   });
 });
 
-describe("resolveCommentThemeColors", () => {
+describe("resolveThemeColors", () => {
   for (const [name, input] of THEMES) {
     for (const scheme of schemesOf(input)) {
       it(`makes every pair readable for ${name} (${scheme})`, () => {
-        const colors = resolveCommentThemeColors(input, scheme);
+        const colors = resolveThemeColors(input, scheme);
         for (const ground of [colors.background, colors.surface]) {
           expect(ratio(colors.text, ground)).toBeGreaterThanOrEqual(WCAG_TEXT_CONTRAST);
           expect(ratio(colors.muted, ground)).toBeGreaterThanOrEqual(WCAG_TEXT_CONTRAST);
@@ -113,7 +113,7 @@ describe("resolveCommentThemeColors", () => {
       surface: "#ffffff",
       primary: "#0b5fff",
     });
-    const colors = resolveCommentThemeColors(input, "light");
+    const colors = resolveThemeColors(input, "light");
     expect(colors).toMatchObject({
       background: "#fafafa",
       surface: "#ffffff",
@@ -123,7 +123,7 @@ describe("resolveCommentThemeColors", () => {
   });
 
   it("keeps a primary colour that reads badly as a button background, with black or white on it", () => {
-    const colors = resolveCommentThemeColors(theme({ primary: "#ffee58" }), "light");
+    const colors = resolveThemeColors(theme({ primary: "#ffee58" }), "light");
     expect(colors.primary).toBe("#ffee58");
     expect(colors.link).not.toBe("#ffee58");
   });
@@ -135,25 +135,25 @@ describe("resolveCommentThemeColors", () => {
       ["#f0f0f0", "dark"],
       ["#2b2b2b", "light"],
     ] as const) {
-      const colors = resolveCommentThemeColors(theme({ background }), scheme);
+      const colors = resolveThemeColors(theme({ background }), scheme);
       expect(ratio(colors.text, background)).toBeGreaterThanOrEqual(7);
     }
   });
 
   it("draws light text on the dark scheme's own background", () => {
-    const colors = resolveCommentThemeColors(theme(), "dark");
+    const colors = resolveThemeColors(theme(), "dark");
     expect(relativeLuminance(colors.text)!).toBeGreaterThan(relativeLuminance(colors.background)!);
   });
 });
 
-describe("commentThemeSchemes", () => {
+describe("themeSchemes", () => {
   it("draws an auto theme in both schemes and a fixed one in its own", () => {
-    expect(commentThemeSchemes(theme())).toEqual(["light", "dark"]);
-    expect(commentThemeSchemes(theme({ colorScheme: "dark" }))).toEqual(["dark"]);
+    expect(themeSchemes(theme())).toEqual(["light", "dark"]);
+    expect(themeSchemes(theme({ colorScheme: "dark" }))).toEqual(["dark"]);
   });
 });
 
-describe("commentThemeProperties", () => {
+describe("themeProperties", () => {
   it("sets readable colours, the radius and the font on the widget's properties", () => {
     const input = theme({
       background: "#0b1d3a",
@@ -161,7 +161,7 @@ describe("commentThemeProperties", () => {
       radius: 4,
     });
     const stack = '"Lora", ui-serif, Georgia, serif';
-    const properties = commentThemeProperties(input, "light", { stack });
+    const properties = themeProperties(input, "light", { stack });
     const background = properties["--calmlens-site-background"]!;
     expect(background).toBe("#0b1d3a");
     expect(ratio(properties["--calmlens-site-text"]!, background)).toBeGreaterThanOrEqual(
@@ -175,6 +175,6 @@ describe("commentThemeProperties", () => {
     ).toBeGreaterThanOrEqual(WCAG_TEXT_CONTRAST);
     expect(properties["--calmlens-site-radius"]).toBe("4px");
     expect(properties["--calmlens-site-font"]).toBe(stack);
-    expect(commentThemeProperties(theme(), "light")).not.toHaveProperty("--calmlens-site-font");
+    expect(themeProperties(theme(), "light")).not.toHaveProperty("--calmlens-site-font");
   });
 });

@@ -10,6 +10,7 @@ public final class SiteUpdateParams extends ApiParams {
   private final @Nullable String name;
   private final @Nullable List<String> origins;
   private final @Nullable CommentSettingsParams comments;
+  private final @Nullable SiteThemeParams theme;
   private final @Nullable SiteHumanCheck humanCheck;
   private final @Nullable Integer revision;
   private final @Nullable Patch<String> defaultFolderId;
@@ -19,6 +20,7 @@ public final class SiteUpdateParams extends ApiParams {
     this.name = builder.name;
     this.origins = builder.origins;
     this.comments = builder.comments;
+    this.theme = builder.theme;
     this.humanCheck = builder.humanCheck;
     this.revision = builder.revision;
     this.defaultFolderId = builder.defaultFolderId;
@@ -35,6 +37,9 @@ public final class SiteUpdateParams extends ApiParams {
 
   /** @return comments settings to change; anything left out stays as it is; empty when unset */
   public java.util.Optional<CommentSettingsParams> getComments() { return java.util.Optional.ofNullable(comments); }
+
+  /** @return theme values to change; anything left out stays as it is; empty when unset */
+  public java.util.Optional<SiteThemeParams> getTheme() { return java.util.Optional.ofNullable(theme); }
 
   /** @return how the site checks visitors are people before they post a comment or start an upload through one of its uploaders: {@code off}, {@code invisible} (runs in the background and asks for a click only when needed) or {@code always}; server uploads with an API key are never checked; empty when unset */
   public java.util.Optional<SiteHumanCheck> getHumanCheck() { return java.util.Optional.ofNullable(humanCheck); }
@@ -56,6 +61,7 @@ public final class SiteUpdateParams extends ApiParams {
     private @Nullable String name;
     private @Nullable List<String> origins;
     private @Nullable CommentSettingsParams comments;
+    private @Nullable SiteThemeParams theme;
     private @Nullable SiteHumanCheck humanCheck;
     private @Nullable Integer revision;
     private @Nullable Patch<String> defaultFolderId;
@@ -79,6 +85,12 @@ public final class SiteUpdateParams extends ApiParams {
      * @return this builder
      */
     public Builder setComments(@Nullable CommentSettingsParams value) { this.comments = value; return this; }
+
+    /**
+     * @param value theme values to change; anything left out stays as it is; null unsets it
+     * @return this builder
+     */
+    public Builder setTheme(@Nullable SiteThemeParams value) { this.theme = value; return this; }
 
     /**
      * @param value how the site checks visitors are people before they post a comment or start an upload through one of its uploaders: {@code off}, {@code invisible} (runs in the background and asks for a click only when needed) or {@code always}; server uploads with an API key are never checked; null unsets it

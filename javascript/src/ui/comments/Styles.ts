@@ -1,5 +1,5 @@
 import { CALMLENS_THEME } from "../Theme";
-import { COMMENT_SCHEME_COLORS } from "./ThemeColors";
+import { SCHEME_COLORS } from "../ThemeColors";
 
 /**
  * The comments widget's styles, part of the components' stylesheet (`calmlens/styles.css`). The
@@ -30,13 +30,13 @@ export const COMMENTS_STYLES = `
 /* A fixed scheme gives the widget its own colours when the site's theme leaves them unset. */
 :where(.calmlens-comments[data-color-scheme="light"]) {
   color-scheme: light;
-  --calmlens-comments-background: var(--calmlens-site-background, ${COMMENT_SCHEME_COLORS.light.background});
-  --calmlens-comments-text: var(--calmlens-site-text, ${COMMENT_SCHEME_COLORS.light.text});
+  --calmlens-comments-background: var(--calmlens-site-background, ${SCHEME_COLORS.light.background});
+  --calmlens-comments-text: var(--calmlens-site-text, ${SCHEME_COLORS.light.text});
 }
 :where(.calmlens-comments[data-color-scheme="dark"]) {
   color-scheme: dark;
-  --calmlens-comments-background: var(--calmlens-site-background, ${COMMENT_SCHEME_COLORS.dark.background});
-  --calmlens-comments-text: var(--calmlens-site-text, ${COMMENT_SCHEME_COLORS.dark.text});
+  --calmlens-comments-background: var(--calmlens-site-background, ${SCHEME_COLORS.dark.background});
+  --calmlens-comments-text: var(--calmlens-site-text, ${SCHEME_COLORS.dark.text});
 }
 .calmlens-comments *, .calmlens-comments *::before, .calmlens-comments *::after { box-sizing: border-box; }
 .calmlens-comments [hidden] { display: none; }

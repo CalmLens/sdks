@@ -3910,13 +3910,14 @@ final class MockServerClient
     /** How a site checks its visitors are people, like the API's. */
     private const HUMAN_CHECK_MODES = ['off', 'invisible', 'always'];
     private const COMMENT_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails', 'avatarUploads'];
-    private const COMMENT_THEME_COLORS = ['primary', 'background', 'surface'];
+    private const SITE_THEME_COLORS = ['primary', 'background', 'surface'];
     /** A new site's comments settings, like the API's. */
     private const DEFAULT_COMMENT_SETTINGS = ['enabled' => true, 'signIn' => ['sso' => true, 'email' => true], 'premoderation' => 'off',
         'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
-        'closeAfterDays' => null,
-        'theme' => ['colorScheme' => 'auto', 'primary' => null, 'background' => null, 'surface' => null,
-            'radius' => null, 'fontFamily' => null]];
+        'closeAfterDays' => null];
+    /** A new site's theme, like the API's. */
+    private const DEFAULT_SITE_THEME = ['colorScheme' => 'auto', 'primary' => null, 'background' => null, 'surface' => null,
+        'radius' => null, 'fontFamily' => null];
 
     /** Stands for a field the request left out, so a refusal reports no value for it. */
     private static function absent(): \stdClass
@@ -4052,8 +4053,8 @@ final class MockServerClient
     }
 
     /**
-     * Comments settings to change, as the API's schema reads them: every key optional, `signIn`
-     * and `theme` whole objects of their own, colours and the font trimmed. Null when left out.
+     * Comments settings to change, as the API's schema reads them: every key optional, `signIn` a
+     * whole object of its own. Null when left out.
      */
     private static function checkCommentSettings(array $body): ?array
     {
@@ -4089,43 +4090,53 @@ final class MockServerClient
         if (($settings['closeAfterDays'] ?? null) !== null) {
             self::checkInteger($settings['closeAfterDays'], "$path.closeAfterDays", 1, 3650);
         }
-        if (array_key_exists('theme', $settings)) {
-            $themePath = "$path.theme";
-            $theme = self::checkObject($settings['theme'], $themePath);
-            self::rejectUnknownKeys($theme, $themePath, array_keys(self::DEFAULT_COMMENT_SETTINGS['theme']));
-            self::checkEnum(self::member($theme, 'colorScheme'), "$themePath.colorScheme", ['auto', 'light', 'dark']);
-            foreach (self::COMMENT_THEME_COLORS as $key) {
-                $color = self::member($theme, $key);
-                if ($color === null) {
-                    continue;
-                }
-                if (!is_string($color)) {
-                    self::refuse('validation/invalid-type', "$themePath.$key", $color);
-                }
-                if (!preg_match('/^#[0-9a-fA-F]{6}$/D', trim($color))) {
-                    self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, "$themePath.$key", trim($color));
-                }
-                $theme[$key] = trim($color);
-            }
-            if (self::member($theme, 'radius') !== null) {
-                self::checkInteger(self::member($theme, 'radius'), "$themePath.radius", 0, 24);
-            }
-            if (self::member($theme, 'fontFamily') !== null) {
-                // The API also refuses a family missing from Google Fonts; the mock takes any name.
-                $theme['fontFamily'] = self::checkString(self::member($theme, 'fontFamily'), "$themePath.fontFamily", 1, 100);
-            }
-            $settings['theme'] = $theme;
-        }
         return $settings;
     }
 
-    /** `$settings` over `$base`, `signIn` and `theme` merged key by key, as the API keeps them. */
+    /** `$settings` over `$base`, `signIn` merged key by key, as the API keeps them. */
     private static function resolveCommentSettings(?array $settings, array $base = self::DEFAULT_COMMENT_SETTINGS): array
     {
         $resolved = array_replace($base, $settings ?? []);
         $resolved['signIn'] = array_replace($base['signIn'], $settings['signIn'] ?? []);
-        $resolved['theme'] = array_replace($base['theme'], $settings['theme'] ?? []);
         return $resolved;
+    }
+
+    /**
+     * Theme values to change, as the API's schema reads them: every key optional, colours and the
+     * font trimmed. Null when left out.
+     */
+    private static function checkSiteTheme(array $body): ?array
+    {
+        if (!array_key_exists('theme', $body)) {
+            return null;
+        }
+        $path = 'theme';
+        $theme = self::checkObject($body['theme'], $path);
+        self::rejectUnknownKeys($theme, $path, array_keys(self::DEFAULT_SITE_THEME));
+        if (array_key_exists('colorScheme', $theme)) {
+            self::checkEnum($theme['colorScheme'], "$path.colorScheme", ['auto', 'light', 'dark']);
+        }
+        foreach (self::SITE_THEME_COLORS as $key) {
+            $color = $theme[$key] ?? null;
+            if ($color === null) {
+                continue;
+            }
+            if (!is_string($color)) {
+                self::refuse('validation/invalid-type', "$path.$key", $color);
+            }
+            if (!preg_match('/^#[0-9a-fA-F]{6}$/D', trim($color))) {
+                self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, "$path.$key", trim($color));
+            }
+            $theme[$key] = trim($color);
+        }
+        if (($theme['radius'] ?? null) !== null) {
+            self::checkInteger($theme['radius'], "$path.radius", 0, 24);
+        }
+        if (($theme['fontFamily'] ?? null) !== null) {
+            // The API also refuses a family missing from Google Fonts; the mock takes any name.
+            $theme['fontFamily'] = self::checkString($theme['fontFamily'], "$path.fontFamily", 1, 100);
+        }
+        return $theme;
     }
 
     private static function checkSourceId(mixed $value, string $path): string
@@ -4245,11 +4256,12 @@ final class MockServerClient
     /** `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`. */
     private function createSite(array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'humanCheck']);
+        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'theme', 'humanCheck']);
         $name = self::saneName($json['name'] ?? null, '', $json);
         $origins = self::checkSiteOrigins(self::member($json, 'origins'));
         $folderId = $this->siteFolderId($json) ?? null;
         $comments = self::checkCommentSettings($json);
+        $theme = self::checkSiteTheme($json);
         $humanCheck = self::siteHumanCheck($json) ?? 'invisible';
         if (count($this->sites) >= self::SITES_MAX_PER_PROJECT) {
             self::fail(ErrorCodes::SITE_LIMIT_REACHED, null, 'The project has the most sites it can have.');
@@ -4257,6 +4269,7 @@ final class MockServerClient
         $now = ($this->now)();
         $site = ['id' => ($this->createId)('site'), 'projectId' => $this->projectId, 'name' => $name, 'origins' => $origins,
             'defaultFolderId' => $folderId, 'humanCheck' => $humanCheck, 'comments' => self::resolveCommentSettings($comments),
+            'theme' => array_replace(self::DEFAULT_SITE_THEME, $theme ?? []),
             // The mock makes no avatar uploader: its commenters never have pictures.
             'avatarUploaderId' => null, 'createdAt' => $now, 'updatedAt' => $now, 'revision' => 1];
         // Like the API, a new site is 201 Created.
@@ -4323,15 +4336,16 @@ final class MockServerClient
 
     /**
      * `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
-     * changes only the settings it holds, `signIn` and `theme` included.
+     * and `theme` change only the values they hold, `signIn` included.
      */
     private function updateSite(string $siteId, array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'humanCheck', 'revision']);
+        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'theme', 'humanCheck', 'revision']);
         $name = array_key_exists('name', $json) ? self::saneName($json['name'], '', $json) : null;
         $origins = array_key_exists('origins', $json) ? self::checkSiteOrigins($json['origins']) : null;
         $folderId = $this->siteFolderId($json);
         $comments = self::checkCommentSettings($json);
+        $theme = self::checkSiteTheme($json);
         $humanCheck = self::siteHumanCheck($json);
         if (array_key_exists('revision', $json) && !is_int($json['revision'])) {
             self::invalid('validation/invalid-type', 'revision', $json['revision']);
@@ -4343,7 +4357,8 @@ final class MockServerClient
         $site = ['name' => $name ?? $site['name'], 'origins' => $origins ?? $site['origins'],
             'defaultFolderId' => array_key_exists('defaultFolderId', $json) ? $folderId : ($site['defaultFolderId'] ?? null),
             'humanCheck' => $humanCheck ?? $site['humanCheck'],
-            'comments' => self::resolveCommentSettings($comments, $site['comments']), 'updatedAt' => ($this->now)(),
+            'comments' => self::resolveCommentSettings($comments, $site['comments']),
+            'theme' => array_replace($site['theme'], $theme ?? []), 'updatedAt' => ($this->now)(),
             'revision' => $site['revision'] + 1] + $site;
         return $this->sites[$siteId] = $site;
     }

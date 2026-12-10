@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * A website or app the project serves to its visitors, with the origins its pages load from and its CalmLens Comments settings.
+ * A website or app the project serves to its visitors, with the origins its pages load from, its CalmLens Comments settings and its theme.
  */
 public final class Site extends CalmLensObject {
   @Required private String id;
@@ -17,6 +17,7 @@ public final class Site extends CalmLensObject {
   @Required private List<String> origins;
   private String defaultFolderId;
   @Required private CommentSettings comments;
+  @Required private SiteTheme theme;
   @Required private SiteHumanCheck humanCheck;
   private String avatarUploaderId;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
@@ -42,6 +43,9 @@ public final class Site extends CalmLensObject {
 
   /** @return how CalmLens Comments works on the site */
   public CommentSettings getComments() { return required(comments, "comments"); }
+
+  /** @return how the site's comments and uploaders look */
+  public SiteTheme getTheme() { return required(theme, "theme"); }
 
   /**
    * @return how the site checks visitors are people before they post a comment or start an upload

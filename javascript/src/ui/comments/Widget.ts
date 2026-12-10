@@ -12,6 +12,7 @@ import {
 } from "../../contract/Comments";
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
 import type { CalmLensUploaderElement } from "../../elements";
+import { applySiteTheme } from "../SiteTheme";
 import {
   type Commenter,
   type CommenterSession,
@@ -32,7 +33,6 @@ import {
   resolveCommentsMessages,
 } from "./Messages";
 import { readCommenterSession, writeCommenterSession } from "./Session";
-import { applyCommentTheme } from "./Theme";
 
 export type CommentsThread = WidgetCommentPage["thread"];
 
@@ -253,7 +253,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#root.classList.remove("calmlens-comments");
     this.#root.removeAttribute("role");
     this.#root.removeAttribute("aria-labelledby");
-    applyCommentTheme(this.#root, undefined);
+    applySiteTheme(this.#root, undefined);
   }
 
   // ------ Loading
@@ -280,7 +280,7 @@ class CommentsWidgetView implements CommentsWidget {
       this.#comments = page.comments;
       this.#nextCursor = page.nextCursor;
       this.#state = "loaded";
-      applyCommentTheme(this.#root, page.thread.settings.theme, page.thread.settings.font);
+      applySiteTheme(this.#root, page.thread.settings.theme, page.thread.settings.font);
       this.#options.onCountChange?.(page.thread.commentCount);
       this.#connect();
     } catch (error) {

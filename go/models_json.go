@@ -237,8 +237,8 @@ func (m *CommentSignIn) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *CommentTheme) UnmarshalJSON(data []byte) error {
-	type plain CommentTheme
+func (m *SiteTheme) UnmarshalJSON(data []byte) error {
+	type plain SiteTheme
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -713,7 +713,7 @@ func (m CommentSettings) String() string { return showModel(m) }
 
 func (m CommentSignIn) String() string { return showModel(m) }
 
-func (m CommentTheme) String() string { return showModel(m) }
+func (m SiteTheme) String() string { return showModel(m) }
 
 func (m CommentThread) String() string { return showModel(m) }
 

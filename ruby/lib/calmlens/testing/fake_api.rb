@@ -117,14 +117,17 @@ module CalmLens
       HUMAN_CHECK_MODES = %w[off invisible always].freeze
       COMMENT_SORTS = %w[newest oldest top].freeze
       COMMENT_SETTING_BOOLEANS = %w[enabled reactions replyEmails avatarUploads].freeze
-      COMMENT_THEME_COLORS = %w[primary background surface].freeze
+      SITE_THEME_COLORS = %w[primary background surface].freeze
       # A new site's comments settings (DEFAULT_COMMENT_SETTINGS).
       DEFAULT_COMMENT_SETTINGS = {
         'enabled' => true, 'signIn' => { 'sso' => true, 'email' => true }.freeze, 'premoderation' => 'off',
         'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
-        'closeAfterDays' => nil,
-        'theme' => { 'colorScheme' => 'auto', 'primary' => nil, 'background' => nil, 'surface' => nil, 'radius' => nil,
-                     'fontFamily' => nil }.freeze
+        'closeAfterDays' => nil
+      }.freeze
+      # A new site's theme (DEFAULT_SITE_THEME).
+      DEFAULT_SITE_THEME = {
+        'colorScheme' => 'auto', 'primary' => nil, 'background' => nil, 'surface' => nil, 'radius' => nil,
+        'fontFamily' => nil
       }.freeze
       # The actions a policy category takes.
       POLICY_ACTIONS = %w[allow limit age-restrict block purge].freeze
@@ -2897,7 +2900,7 @@ module CalmLens
       def check_thread_title(title, path) = title.nil? ? nil : check_text(title, path, 0, THREAD_TITLE_MAX_LENGTH)
 
       # Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
-      # `signIn` and `theme` whole objects of their own. nil when left out.
+      # `signIn` a whole object of its own. nil when left out.
       def check_comment_settings(json, path)
         return nil unless json.key?(path)
 
@@ -2912,7 +2915,6 @@ module CalmLens
         check_integer(settings['newCommenterComments'], "#{path}.newCommenterComments", 1, 50) if settings.key?('newCommenterComments')
         check_enum(settings['sort'], "#{path}.sort", COMMENT_SORTS) if settings.key?('sort')
         check_integer(settings['closeAfterDays'], "#{path}.closeAfterDays", 1, 3650) unless settings['closeAfterDays'].nil?
-        settings['theme'] = check_theme(settings['theme'], "#{path}.theme") if settings.key?('theme')
         settings
       end
 
@@ -2924,12 +2926,15 @@ module CalmLens
         end
       end
 
-      # A widget theme: every key, colours `#rrggbb` or nil, trimmed.
-      def check_theme(value, path)
-        theme = check_object(value, path).dup
-        reject_unknown_keys(theme, path, DEFAULT_COMMENT_SETTINGS['theme'].keys)
-        check_enum(MockValidation.at(theme, 'colorScheme'), "#{path}.colorScheme", %w[auto light dark])
-        COMMENT_THEME_COLORS.each do |key|
+      # Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional, colours
+      # `#rrggbb` or nil, trimmed. nil when left out.
+      def check_site_theme(json, path)
+        return nil unless json.key?(path)
+
+        theme = check_object(json[path], path).dup
+        reject_unknown_keys(theme, path, DEFAULT_SITE_THEME.keys)
+        check_enum(theme['colorScheme'], "#{path}.colorScheme", %w[auto light dark]) if theme.key?('colorScheme')
+        SITE_THEME_COLORS.each do |key|
           color = theme[key]
           next if color.nil?
 
@@ -2945,11 +2950,10 @@ module CalmLens
         theme
       end
 
-      # Settings merged over `base`, `signIn` and `theme` included (resolveCommentSettings).
+      # Settings merged over `base`, `signIn` included (resolveCommentSettings).
       def resolve_comment_settings(settings, base = DEFAULT_COMMENT_SETTINGS)
         settings ||= {}
-        deep_copy(base.merge(settings).merge('signIn' => base['signIn'].merge(settings['signIn'] || {}),
-                                             'theme' => base['theme'].merge(settings['theme'] || {})))
+        deep_copy(base.merge(settings).merge('signIn' => base['signIn'].merge(settings['signIn'] || {})))
       end
 
       # A cursor list that takes only `cursor`, `pageSize` and `filters` in its query.
@@ -2967,10 +2971,11 @@ module CalmLens
       # `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`.
       def create_site(json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck comments])
+        reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck comments theme])
         name = check_site_name(MockValidation.at(json, 'name'))
         origins = check_site_origins(MockValidation.at(json, 'origins'))
         comments = check_comment_settings(json, 'comments')
+        theme = check_site_theme(json, 'theme')
         check_enum(json['humanCheck'], 'humanCheck', HUMAN_CHECK_MODES) if json.key?('humanCheck')
         fail!(ErrorCodes::SITE_LIMIT_REACHED) if @state.sites.values.count do |site|
           site['projectId'] == @project_id
@@ -2980,6 +2985,7 @@ module CalmLens
         site = { 'id' => @create_id.call('site'), 'projectId' => @project_id, 'name' => name, 'origins' => origins,
                  'defaultFolderId' => default_folder, 'humanCheck' => json.fetch('humanCheck', 'invisible'),
                  'comments' => resolve_comment_settings(comments),
+                 'theme' => DEFAULT_SITE_THEME.merge(theme || {}),
                  # The mock makes no avatar uploader: its commenters never have pictures.
                  'avatarUploaderId' => nil,
                  'createdAt' => now, 'updatedAt' => now, 'revision' => 1 }
@@ -3002,13 +3008,14 @@ module CalmLens
       end
 
       # `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
-      # changes only the settings it holds, `signIn` and `theme` included.
+      # and `theme` change only the values they hold, `signIn` included.
       def update_site(site_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck comments revision])
+        reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck comments theme revision])
         name = json.key?('name') ? check_site_name(json['name']) : nil
         origins = json.key?('origins') ? check_site_origins(json['origins']) : nil
         comments = check_comment_settings(json, 'comments')
+        theme = check_site_theme(json, 'theme')
         check_enum(json['humanCheck'], 'humanCheck', HUMAN_CHECK_MODES) if json.key?('humanCheck')
         revision = json['revision']
         invalid!('validation/invalid-type', 'revision', revision) if json.key?('revision') && !whole_number?(revision)
@@ -3018,6 +3025,7 @@ module CalmLens
         site['name'] = name if name
         site['origins'] = origins if origins
         site['humanCheck'] = json['humanCheck'] if json.key?('humanCheck')
+        site['theme'] = site['theme'].merge(theme) if theme
         site.merge!('comments' => resolve_comment_settings(comments, site['comments']), 'updatedAt' => @now.call,
                     'revision' => site['revision'] + 1)
       end

@@ -134,16 +134,16 @@
       },
       "default": "./esm/file-icons.js"
     },
-    "./comment-theme": {
+    "./theme": {
       "import": {
-        "types": "./esm/comment-theme.d.ts",
-        "default": "./esm/comment-theme.js"
+        "types": "./esm/theme.d.ts",
+        "default": "./esm/theme.js"
       },
       "require": {
-        "types": "./cjs/comment-theme.d.ts",
-        "default": "./cjs/comment-theme.js"
+        "types": "./cjs/theme.d.ts",
+        "default": "./cjs/theme.js"
       },
-      "default": "./esm/comment-theme.js"
+      "default": "./esm/theme.js"
     },
     "./react": {
       "import": {

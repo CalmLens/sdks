@@ -16,7 +16,6 @@ public final class CommentSettings extends CalmLensObject {
   @Required private Boolean replyEmails;
   @Required private Boolean avatarUploads;
   private Integer closeAfterDays;
-  @Required private CommentTheme theme;
 
   private CommentSettings() {}
 
@@ -46,7 +45,4 @@ public final class CommentSettings extends CalmLensObject {
 
   /** @return threads close to new comments this many days after their first; empty when they never close */
   public Optional<Integer> getCloseAfterDays() { return Optional.ofNullable(closeAfterDays); }
-
-  /** @return how the comments widget looks */
-  public CommentTheme getTheme() { return required(theme, "theme"); }
 }

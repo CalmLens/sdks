@@ -1,20 +1,19 @@
 package com.calmlens.params;
 
 import com.calmlens.internal.Patch;
-import com.calmlens.internal.Required;
-import com.calmlens.models.CommentColorScheme;
+import com.calmlens.models.SiteColorScheme;
 import org.jspecify.annotations.Nullable;
 
-/** How the comments widget looks: a whole theme. Each value left unset is sent as null, which keeps the widget's default. */
-public final class CommentThemeParams extends ApiParams {
-  @Required private final @Nullable CommentColorScheme colorScheme;
+/** Theme values to set; anything left unset stays as it is, or takes its default on a new site. A cleared value keeps the default. */
+public final class SiteThemeParams extends ApiParams {
+  private final @Nullable SiteColorScheme colorScheme;
   private final @Nullable Patch<String> primary;
   private final @Nullable Patch<String> background;
   private final @Nullable Patch<String> surface;
   private final @Nullable Patch<Integer> radius;
   private final @Nullable Patch<String> fontFamily;
 
-  private CommentThemeParams(Builder builder) {
+  private SiteThemeParams(Builder builder) {
     super(builder);
     this.colorScheme = builder.colorScheme;
     this.primary = builder.primary;
@@ -27,16 +26,16 @@ public final class CommentThemeParams extends ApiParams {
   /** @return a builder with nothing set */
   public static Builder builder() { return new Builder(); }
 
-  /** @return light, dark, or {@code auto} to follow the reader's system setting; empty when unset */
-  public java.util.Optional<CommentColorScheme> getColorScheme() { return java.util.Optional.ofNullable(colorScheme); }
+  /** @return light, dark, or {@code auto} to follow the visitor's system setting; empty when unset */
+  public java.util.Optional<SiteColorScheme> getColorScheme() { return java.util.Optional.ofNullable(colorScheme); }
 
   /** @return the colour of buttons, links and highlights, such as {@code #5b4cf5}: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getPrimary() { return java.util.Optional.ofNullable(primary == null ? null : primary.get()); }
 
-  /** @return the colour behind the comments, such as {@code #ffffff}: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  /** @return the colour behind the comments and the uploader, such as {@code #ffffff}: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getBackground() { return java.util.Optional.ofNullable(background == null ? null : background.get()); }
 
-  /** @return the colour behind each comment and the comment box: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  /** @return the colour behind each comment, the comment box and the uploader's files: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getSurface() { return java.util.Optional.ofNullable(surface == null ? null : surface.get()); }
 
   /** @return the corner radius in pixels, 0 to 24: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
@@ -57,25 +56,25 @@ public final class CommentThemeParams extends ApiParams {
         || (name.equals("fontFamily") && fontFamily != null && fontFamily.isClear());
   }
 
-  /** Builds {@link CommentThemeParams}. */
+  /** Builds {@link SiteThemeParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
-    private @Nullable CommentColorScheme colorScheme;
-    private @Nullable Patch<String> primary = Patch.clear();
-    private @Nullable Patch<String> background = Patch.clear();
-    private @Nullable Patch<String> surface = Patch.clear();
-    private @Nullable Patch<Integer> radius = Patch.clear();
-    private @Nullable Patch<String> fontFamily = Patch.clear();
+    private @Nullable SiteColorScheme colorScheme;
+    private @Nullable Patch<String> primary;
+    private @Nullable Patch<String> background;
+    private @Nullable Patch<String> surface;
+    private @Nullable Patch<Integer> radius;
+    private @Nullable Patch<String> fontFamily;
 
     private Builder() {}
 
     /**
-     * @param value light, dark, or {@code auto} to follow the reader's system setting
+     * @param value light, dark, or {@code auto} to follow the visitor's system setting
      * @return this builder
      */
-    public Builder setColorScheme(@Nullable CommentColorScheme value) { this.colorScheme = value; return this; }
+    public Builder setColorScheme(@Nullable SiteColorScheme value) { this.colorScheme = value; return this; }
 
     /**
-     * @param value the colour of buttons, links and highlights, such as {@code #5b4cf5}; null sends null, as {@link #clearPrimary()} does
+     * @param value the colour of buttons, links and highlights, such as {@code #5b4cf5}; null clears it, as {@link #clearPrimary()} does
      * @return this builder
      */
     public Builder setPrimary(@Nullable String value) { this.primary = value == null ? Patch.clear() : Patch.value(value); return this; }
@@ -88,7 +87,7 @@ public final class CommentThemeParams extends ApiParams {
     public Builder clearPrimary() { this.primary = Patch.clear(); return this; }
 
     /**
-     * @param value the colour behind the comments, such as {@code #ffffff}; null sends null, as {@link #clearBackground()} does
+     * @param value the colour behind the comments and the uploader, such as {@code #ffffff}; null clears it, as {@link #clearBackground()} does
      * @return this builder
      */
     public Builder setBackground(@Nullable String value) { this.background = value == null ? Patch.clear() : Patch.value(value); return this; }
@@ -101,7 +100,7 @@ public final class CommentThemeParams extends ApiParams {
     public Builder clearBackground() { this.background = Patch.clear(); return this; }
 
     /**
-     * @param value the colour behind each comment and the comment box; null sends null, as {@link #clearSurface()} does
+     * @param value the colour behind each comment, the comment box and the uploader's files; null clears it, as {@link #clearSurface()} does
      * @return this builder
      */
     public Builder setSurface(@Nullable String value) { this.surface = value == null ? Patch.clear() : Patch.value(value); return this; }
@@ -114,7 +113,7 @@ public final class CommentThemeParams extends ApiParams {
     public Builder clearSurface() { this.surface = Patch.clear(); return this; }
 
     /**
-     * @param value the corner radius in pixels, 0 to 24; null sends null, as {@link #clearRadius()} does
+     * @param value the corner radius in pixels, 0 to 24; null clears it, as {@link #clearRadius()} does
      * @return this builder
      */
     public Builder setRadius(@Nullable Integer value) { this.radius = value == null ? Patch.clear() : Patch.value(value); return this; }
@@ -127,7 +126,7 @@ public final class CommentThemeParams extends ApiParams {
     public Builder clearRadius() { this.radius = Patch.clear(); return this; }
 
     /**
-     * @param value a Google Fonts family name, such as {@code Lora}; null sends null, as {@link #clearFontFamily()} does
+     * @param value a Google Fonts family name, such as {@code Lora}; null clears it, as {@link #clearFontFamily()} does
      * @return this builder
      */
     public Builder setFontFamily(@Nullable String value) { this.fontFamily = value == null ? Patch.clear() : Patch.value(value); return this; }
@@ -139,10 +138,7 @@ public final class CommentThemeParams extends ApiParams {
      */
     public Builder clearFontFamily() { this.fontFamily = Patch.clear(); return this; }
 
-    /**
-     * @return the params
-     * @throws com.calmlens.exception.InvalidArgumentException when a required option is unset
-     */
-    public CommentThemeParams build() { return checkRequired(new CommentThemeParams(this)); }
+    /** @return the params */
+    public SiteThemeParams build() { return new SiteThemeParams(this); }
   }
 }

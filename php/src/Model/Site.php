@@ -21,6 +21,7 @@ use CalmLens\CalmLensObject;
  *   background and asks for a click only when needed) or `always`. Server uploads with an API key are
  *   never checked.
  * @property-read CommentSettings $comments
+ * @property-read SiteTheme $theme how the site's comments and uploaders look
  * @property-read null|string $avatarUploaderId the uploader commenters' profile pictures go through;
  *   null until the site has one
  * @property-read int $createdAt
@@ -35,5 +36,6 @@ final class Site extends CalmLensObject
 
     protected const FIELDS = [
         'comments' => CommentSettings::class,
+        'theme' => SiteTheme::class,
     ];
 }

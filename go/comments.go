@@ -30,15 +30,15 @@ const (
 	CommentSortTop    CommentSort = "top"
 )
 
-// CommentColorScheme is the comments widget's light or dark look.
-type CommentColorScheme string
+// SiteColorScheme is the light or dark look of a site's comments and uploaders.
+type SiteColorScheme string
 
 // Color schemes.
 const (
-	// CommentColorSchemeAuto follows the reader's system setting.
-	CommentColorSchemeAuto  CommentColorScheme = "auto"
-	CommentColorSchemeLight CommentColorScheme = "light"
-	CommentColorSchemeDark  CommentColorScheme = "dark"
+	// SiteColorSchemeAuto follows the visitor's system setting.
+	SiteColorSchemeAuto  SiteColorScheme = "auto"
+	SiteColorSchemeLight SiteColorScheme = "light"
+	SiteColorSchemeDark  SiteColorScheme = "dark"
 )
 
 // CommentSignIn is how readers sign in to comment.
@@ -51,21 +51,46 @@ type CommentSignIn struct {
 	Email bool `json:"email"`
 }
 
-// CommentTheme is how the comments widget looks. A nil color, Radius or FontFamily uses the
-// widget's default or the page's font.
-type CommentTheme struct {
+// SiteTheme is how a site's comments and uploaders look. A nil color, Radius or FontFamily uses
+// the default or the page's font.
+type SiteTheme struct {
 	responseJSON
-	ColorScheme CommentColorScheme `json:"colorScheme"`
-	// Primary, Background and Surface are hex colors such as "#2563eb". The widget works out
+	ColorScheme SiteColorScheme `json:"colorScheme"`
+	// Primary, Background and Surface are hex colors such as "#2563eb". The widgets work out
 	// text and border colors from them.
 	Primary    *string `json:"primary"`
 	Background *string `json:"background"`
 	Surface    *string `json:"surface"`
 	// Radius is the corner radius in pixels, 0 to 24.
 	Radius *int `json:"radius"`
-	// FontFamily is a Google Fonts family name, such as "Lora", which readers' browsers load
+	// FontFamily is a Google Fonts family name, such as "Lora", which visitors' browsers load
 	// from Google Fonts. Nil uses the page's font and loads nothing.
 	FontFamily *string `json:"fontFamily"`
+}
+
+// SiteThemeUpdate is the theme values to change; fields left unset stay as they are (or take
+// their default on a new site). calmlens.Null clears a color, Radius or FontFamily.
+type SiteThemeUpdate struct {
+	ColorScheme SiteColorScheme `json:"colorScheme"`
+	Primary     Patch[string]   `json:"primary"`
+	Background  Patch[string]   `json:"background"`
+	Surface     Patch[string]   `json:"surface"`
+	Radius      Patch[int]      `json:"radius"`
+	FontFamily  Patch[string]   `json:"fontFamily"`
+}
+
+// MarshalJSON encodes only the values that are set.
+func (o SiteThemeUpdate) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	if o.ColorScheme != "" {
+		body["colorScheme"] = o.ColorScheme
+	}
+	o.Primary.put(body, "primary")
+	o.Background.put(body, "background")
+	o.Surface.put(body, "surface")
+	o.Radius.put(body, "radius")
+	o.FontFamily.put(body, "fontFamily")
+	return json.Marshal(body)
 }
 
 // CommentSettings is how CalmLens Comments works on a site.
@@ -85,12 +110,11 @@ type CommentSettings struct {
 	// AvatarUploads is whether commenters can upload their own profile picture.
 	AvatarUploads bool `json:"avatarUploads"`
 	// CloseAfterDays closes threads this many days after they start, nil to keep them open.
-	CloseAfterDays *int         `json:"closeAfterDays"`
-	Theme          CommentTheme `json:"theme"`
+	CloseAfterDays *int `json:"closeAfterDays"`
 }
 
 // CommentSettingsUpdate is the comments settings to change; fields left unset stay as they are
-// (or take their default on a new site). SignIn and Theme replace the whole object.
+// (or take their default on a new site). SignIn replaces the whole object.
 // CloseAfterDays: calmlens.Null[int]() keeps threads open.
 type CommentSettingsUpdate struct {
 	Enabled              *bool                `json:"enabled"`
@@ -102,7 +126,6 @@ type CommentSettingsUpdate struct {
 	ReplyEmails          *bool                `json:"replyEmails"`
 	AvatarUploads        *bool                `json:"avatarUploads"`
 	CloseAfterDays       Patch[int]           `json:"closeAfterDays"`
-	Theme                *CommentTheme        `json:"theme"`
 }
 
 // MarshalJSON encodes only the settings that are set.
@@ -133,9 +156,6 @@ func (o CommentSettingsUpdate) MarshalJSON() ([]byte, error) {
 		body["avatarUploads"] = *o.AvatarUploads
 	}
 	o.CloseAfterDays.put(body, "closeAfterDays")
-	if o.Theme != nil {
-		body["theme"] = o.Theme
-	}
 	return json.Marshal(body)
 }
 
@@ -167,6 +187,8 @@ type Site struct {
 	// project's root.
 	DefaultFolderID *string         `json:"defaultFolderId"`
 	Comments        CommentSettings `json:"comments"`
+	// Theme is how the site's comments and uploaders look.
+	Theme SiteTheme `json:"theme"`
 	// HumanCheck is how the site checks visitors are people before they post a comment or start
 	// an upload through one of its uploaders.
 	HumanCheck SiteHumanCheck `json:"humanCheck"`
@@ -199,8 +221,8 @@ type ListSitesOptions struct {
 }
 
 // CreateSiteOptions creates a site. Origins are up to 20 origins such as
-// "https://dailybugle.example", without a path. Comments settings left unset take their
-// defaults.
+// "https://dailybugle.example", without a path. Comments settings and theme values left unset
+// take their defaults.
 type CreateSiteOptions struct {
 	Name    string   `json:"name"`
 	Origins []string `json:"origins"`
@@ -208,6 +230,7 @@ type CreateSiteOptions struct {
 	// in the project's root.
 	DefaultFolderID *string                `json:"defaultFolderId,omitempty"`
 	Comments        *CommentSettingsUpdate `json:"comments,omitempty"`
+	Theme           *SiteThemeUpdate       `json:"theme,omitempty"`
 	// HumanCheck is how the site checks visitors are people; empty takes the default,
 	// SiteHumanCheckInvisible.
 	HumanCheck SiteHumanCheck `json:"humanCheck,omitempty"`
@@ -220,8 +243,8 @@ type SiteIDOptions struct {
 	Params `json:"-"`
 }
 
-// UpdateSiteOptions changes a site. Fields left unset (nil) are unchanged, and Comments changes
-// only the settings it sets. Send the Revision you last read to refuse the update with
+// UpdateSiteOptions changes a site. Fields left unset (nil) are unchanged, and Comments and Theme
+// change only the values they set. Send the Revision you last read to refuse the update with
 // site/changed if the site changed since.
 type UpdateSiteOptions struct {
 	SiteID  string   `json:"siteId"`
@@ -231,6 +254,7 @@ type UpdateSiteOptions struct {
 	// Set(folderID), or Null to put them in the project's root.
 	DefaultFolderID Patch[string]          `json:"defaultFolderId"`
 	Comments        *CommentSettingsUpdate `json:"comments"`
+	Theme           *SiteThemeUpdate       `json:"theme"`
 	// HumanCheck changes how the site checks visitors are people; empty leaves it unchanged.
 	HumanCheck SiteHumanCheck `json:"humanCheck"`
 	Revision   *int           `json:"revision"`
@@ -250,6 +274,9 @@ func (o UpdateSiteOptions) MarshalJSON() ([]byte, error) {
 	o.DefaultFolderID.put(body, "defaultFolderId")
 	if o.Comments != nil {
 		body["comments"] = o.Comments
+	}
+	if o.Theme != nil {
+		body["theme"] = o.Theme
 	}
 	if o.HumanCheck != "" {
 		body["humanCheck"] = o.HumanCheck

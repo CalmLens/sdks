@@ -11,4 +11,7 @@ export {
 export * from "./ui/Core";
 export * from "./ui/comments";
 export { MediaStreamPlayer } from "./ui/MediaStream";
+export * from "./ui/picker";
+export * from "./ui/SiteTheme";
+export * from "./ui/ThemeColors";
 export * from "./ui/viewers";

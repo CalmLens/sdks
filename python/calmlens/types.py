@@ -58,7 +58,7 @@ __all__ = [
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorSiteActivity", "Author", "AuthorPage", "UploadAuthor",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
-    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentColorScheme", "CommentTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "CommentThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "CommenterAvatar", "Commenter", "CommenterPage", "CommenterExportComment", "CommenterExportLike", "CommenterExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "SiteColorScheme", "SiteTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "SiteThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "CommenterAvatar", "Commenter", "CommenterPage", "CommenterExportComment", "CommenterExportLike", "CommenterExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -237,7 +237,7 @@ CommentStatus = Literal["published", "limited", "pending", "removed", "deleted"]
 CommentImportStatus = Literal["published", "removed", "deleted"]
 
 #: The comments widget's colour scheme (request values): ``auto`` follows the reader's system.
-CommentColorScheme = Literal["auto", "light", "dark"]
+SiteColorScheme = Literal["auto", "light", "dark"]
 
 #: Raw bytes accepted by ``Content.data``: bytes-like objects or a binary file object.
 BinaryData = Union[bytes, bytearray, memoryview, BinaryIO]
@@ -1748,16 +1748,16 @@ class AuthorSignalList(CalmLensObject):
 # ---- Sites and comments -----------------------------------------------------------------------
 
 
-class CommentTheme(CalmLensObject):
-    """How the comments widget looks. Each value left ``None`` keeps the widget's default; the
-    widget works out text and border colours from these so they always read clearly."""
-    color_scheme: Union[CommentColorScheme, str]
+class SiteTheme(CalmLensObject):
+    """How the site's comments and uploaders look. Each value left ``None`` keeps the default; the
+    widgets work out text and border colours from these so they always read clearly."""
+    color_scheme: Union[SiteColorScheme, str]
     primary: Optional[str]
     background: Optional[str]
     surface: Optional[str]
     #: Corner radius, in pixels.
     radius: Optional[int]
-    #: A Google Fonts family name, such as ``Lora``, which readers' browsers load from Google
+    #: A Google Fonts family name, such as ``Lora``, which visitors' browsers load from Google
     #: Fonts; ``None`` uses the page's font.
     font_family: Optional[str]
 
@@ -1784,7 +1784,6 @@ class CommentSettings(CalmLensObject):
     avatar_uploads: bool
     #: Threads close to new comments this many days after their first; ``None`` never.
     close_after_days: Optional[int]
-    theme: CommentTheme
 
 
 class Site(CalmLensObject):
@@ -1801,6 +1800,8 @@ class Site(CalmLensObject):
     #: through one of its uploaders.
     human_check: Union[HumanCheckMode, str]
     comments: CommentSettings
+    #: How the site's comments and uploaders look.
+    theme: SiteTheme
     #: The uploader commenters' profile pictures go through; ``None`` until the site has one.
     avatar_uploader_id: Optional[str]
     created_at: int
@@ -1866,9 +1867,10 @@ class CommentSignInParams(TypedDict):
     email: bool
 
 
-class CommentThemeParams(TypedDict):
-    """The whole widget theme; ``None`` keeps a value's default."""
-    color_scheme: CommentColorScheme
+class SiteThemeParams(TypedDict, total=False):
+    """Theme values to set: those left out take their default on a new site, and stay as they are
+    on an update; ``None`` keeps a value's default."""
+    color_scheme: SiteColorScheme
     primary: Optional[str]
     background: Optional[str]
     surface: Optional[str]
@@ -1888,7 +1890,6 @@ class CommentSettingsParams(TypedDict, total=False):
     reply_emails: bool
     avatar_uploads: bool
     close_after_days: Optional[int]
-    theme: CommentThemeParams
 
 
 class _CommentImportThreadRequired(TypedDict):
