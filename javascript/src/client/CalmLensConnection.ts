@@ -26,7 +26,7 @@ import type {
   SubmitAssetOptions,
   UploadAssetPartOptions,
   UploadedAsset,
-  UploadPresetSubmitAssetOptions,
+  UploaderSubmitAssetOptions,
 } from "./CalmLensTypes";
 import { randomUuid, stringifyQuery } from "./CalmLensUtils";
 
@@ -208,7 +208,8 @@ const UPLOAD_OPTION_KEYS = [
   "externalId",
   "externalUrl",
   "folderId",
-  "uploadPresetId",
+  "siteId",
+  "uploaderId",
 ] as const;
 
 const setOptionalQueryValue = (params: URLSearchParams, key: string, value: unknown) => {
@@ -298,7 +299,7 @@ export const withContentObject = <T extends object>(options: T): T => {
 };
 
 export const prepareSubmitAssetOptions = (
-  input: SubmitAssetOptions | UploadPresetSubmitAssetOptions,
+  input: SubmitAssetOptions | UploaderSubmitAssetOptions,
   { partSizeBytes = DEFAULT_PART_SIZE_BYTES }: { partSizeBytes?: number } = {},
 ): PreparedSubmitAssetOptions => {
   const options = withContentObject(input) as PreparedSubmitAssetOptions;
@@ -779,7 +780,7 @@ export class CalmLensConnection {
       onStarted?: (assetId: string) => void;
       /**
        * Whether a key the caller chose can find an upload an earlier call started: true for API
-       * keys. A preset upload's keys belong to its new upload token, so none can.
+       * keys. An uploader upload's keys belong to its new upload token, so none can.
        */
       resumes?: boolean;
       /** Reads the asset back with `read`, this call's connection for a plain read. */

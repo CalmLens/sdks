@@ -245,7 +245,7 @@ impl Backend {
                 if self.policies.stored[index].id == self.policies.project_policy {
                     return Err(fail(
                         ErrorCode::PolicyInUse,
-                        "Projects or upload presets still use this policy",
+                        "Projects or uploaders still use this policy",
                     ));
                 }
                 self.policies.stored.remove(index);

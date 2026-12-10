@@ -82,7 +82,7 @@ export default function App() {
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Not set up yet</Text>
               <Text style={styles.body}>
-                Set EXPO_PUBLIC_CALMLENS_UPLOAD_PRESET_ID in .env.local, then restart Expo.
+                Set EXPO_PUBLIC_CALMLENS_UPLOADER_ID in .env.local, then restart Expo.
               </Text>
             </View>
           ) : selected ? (

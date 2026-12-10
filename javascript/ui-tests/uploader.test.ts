@@ -9,7 +9,7 @@ import {
 } from "../src/ui/BrowserUpload";
 import { BINDINGS, type Mounted } from "./bindings";
 
-const PRESET_ID = "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P";
+const PRESET_ID = "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
 
 // Messages named after their keys, so the tests check which message shows without pinning copy.
 const messages = {
@@ -48,17 +48,17 @@ const statuses = (container: HTMLElement) =>
     .queryAllByRole("status")
     .map((status) => status.textContent);
 
-/** A preset client on the SDK's mock, deciding every upload as `outcome`. */
+/** An uploader client on the SDK's mock, deciding every upload as `outcome`. */
 const mockPreset = (
   outcome: "allowed" | "blocked",
-  preset: ConstructorParameters<typeof MockCalmLensAppClient>[0]["mockOptions"] = {},
-): Pick<UploaderProps, "uploadPresetId" | "token" | "createClient"> => ({
-  uploadPresetId: PRESET_ID,
+  mockOptions: ConstructorParameters<typeof MockCalmLensAppClient>[0]["mockOptions"] = {},
+): Pick<UploaderProps, "uploaderId" | "token" | "createClient"> => ({
+  uploaderId: PRESET_ID,
   token: "clut_test",
   createClient: (options) =>
     new MockCalmLensAppClient({
       ...options,
-      mockOptions: { moderate: () => outcome, preset: { access: "token" }, ...preset },
+      mockOptions: { moderate: () => outcome, uploader: { access: "token" }, ...mockOptions },
     }),
 });
 
@@ -94,7 +94,7 @@ it("keeps Web Component upload controls focused through progress and moves focus
 
 for (const binding of BINDINGS) {
   describe.skipIf(!binding.mountProvidedUploader)(`${binding.name} provider`, () => {
-    it("gives the uploader beneath it the upload preset and client", async () => {
+    it("gives the uploader beneath it the uploader and client", async () => {
       const uploaded: CalmLensUpload[] = [];
       mounted = binding.mountProvidedUploader!(mockPreset("allowed"), {
         messages,
@@ -118,7 +118,7 @@ for (const binding of BINDINGS) {
   });
 
   describe(`${binding.name} uploader`, () => {
-    it("uploads a picked file through the upload preset and reports the decision", async () => {
+    it("uploads a picked file through the uploader and reports the decision", async () => {
       const uploaded: CalmLensUpload[] = [];
       mounted = binding.mountUploader({
         ...mockPreset("allowed"),

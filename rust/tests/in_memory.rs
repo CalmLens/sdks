@@ -23,6 +23,14 @@ fn kept(name: &str, bytes: &'static [u8]) -> SubmitAsset {
 fn named(name: &str) -> SubmitAsset {
     SubmitAsset::new(name, Content::text(name))
 }
+/// A new site of the mock's project, open to uploads from any origin.
+async fn site(mock: &MockServerClient) -> String {
+    mock.sites()
+        .create(CreateSite::new("Shop", Vec::<String>::new()))
+        .await
+        .unwrap()
+        .id
+}
 /// The mock client takes the real client's upload timeout and response size limit, and the
 /// limit applies to the mock's answers as to the API's.
 #[tokio::test]
@@ -931,13 +939,14 @@ async fn an_undecodable_stored_asset_never_reaches_moderate() {
 /// The shared scenario covers ensuring by key; this is what a replace does to fields left out,
 /// and what a refused revision reports.
 #[tokio::test]
-async fn ensuring_a_preset_replaces_it_and_reports_the_revision_it_conflicts_with() {
+async fn ensuring_an_uploader_replaces_it_and_reports_the_revision_it_conflicts_with() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    let ensure = |definition: UploadPresetDefinition| EnsureUploadPresets::new(vec![definition]);
+    let site = site(&mock).await;
+    let ensure = |definition: UploaderDefinition| EnsureUploaders::new(vec![definition]);
     let created = mock
-        .upload_presets()
+        .uploaders()
         .ensure(ensure(
-            UploadPresetDefinition::new("avatars", "Avatars")
+            UploaderDefinition::new("avatars", "Avatars", &site)
                 .enabled(false)
                 .visibility(Visibility::Public)
                 .folder_id("fldr_1")
@@ -945,16 +954,16 @@ async fn ensuring_a_preset_replaces_it_and_reports_the_revision_it_conflicts_wit
         ))
         .await
         .unwrap()
-        .upload_presets
+        .uploaders
         .remove(0);
     assert_eq!(created.allowed_content_types, Some(vec!["image/*".into()]));
 
     let replaced = mock
-        .upload_presets()
-        .ensure(ensure(UploadPresetDefinition::new("avatars", "Avatars")))
+        .uploaders()
+        .ensure(ensure(UploaderDefinition::new("avatars", "Avatars", &site)))
         .await
         .unwrap()
-        .upload_presets
+        .uploaders
         .remove(0);
     assert_eq!(replaced.id, created.id);
     assert_eq!(replaced.revision, 2);
@@ -964,38 +973,39 @@ async fn ensuring_a_preset_replaces_it_and_reports_the_revision_it_conflicts_wit
     assert_eq!(replaced.allowed_content_types, None);
 
     let error = mock
-        .upload_presets()
+        .uploaders()
         .ensure(ensure(
-            UploadPresetDefinition::new("avatars", "Avatars").revision(1),
+            UploaderDefinition::new("avatars", "Avatars", &site).revision(1),
         ))
         .await
         .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::UploadPresetRevisionConflict);
+    assert_eq!(error.code(), &ErrorCode::UploaderRevisionConflict);
     assert_eq!(error.details()["key"], "avatars");
     assert_eq!(error.details()["revision"], 2);
 }
 
 #[tokio::test]
-async fn iterating_presets_pages_oldest_first_and_fails_with_the_listing() {
+async fn iterating_uploaders_pages_oldest_first_and_fails_with_the_listing() {
     let mock = MockServerClient::in_memory(options()).unwrap();
+    let site = site(&mock).await;
     let keys = ["first", "second", "third"];
     for key in keys {
-        mock.upload_presets()
-            .ensure(EnsureUploadPresets::new(vec![UploadPresetDefinition::new(
-                key, key,
+        mock.uploaders()
+            .ensure(EnsureUploaders::new(vec![UploaderDefinition::new(
+                key, key, &site,
             )]))
             .await
             .unwrap();
     }
-    let by_one = || ListUploadPresets::new().page_size(1);
-    let presets: Vec<UploadPreset> = mock
-        .upload_presets()
+    let by_one = || ListUploaders::new().page_size(1);
+    let uploaders: Vec<Uploader> = mock
+        .uploaders()
         .iterate(by_one())
         .try_collect()
         .await
         .unwrap();
     assert_eq!(
-        presets.iter().map(|p| p.key.as_str()).collect::<Vec<_>>(),
+        uploaders.iter().map(|u| u.key.as_str()).collect::<Vec<_>>(),
         keys
     );
     assert_eq!(
@@ -1005,11 +1015,11 @@ async fn iterating_presets_pages_oldest_first_and_fails_with_the_listing() {
 
     mock.fail_next_request(
         MockFailure::Api(ErrorCode::ServerInternalError),
-        MockFailureOptions::new().operation("uploadPresets.iterate"),
+        MockFailureOptions::new().operation("uploaders.iterate"),
     )
     .unwrap();
     let error = mock
-        .upload_presets()
+        .uploaders()
         .iterate(by_one())
         .try_collect::<Vec<_>>()
         .await
@@ -2085,22 +2095,24 @@ async fn an_upload_error_names_its_key_and_external_id() {
     );
 }
 
-/// A browser upload through a preset arrives as CalmLens receives it: a token preset needs a
-/// token for it, the token's external ID is the asset's, and a token uploads one asset.
+/// A browser upload through an uploader arrives as CalmLens receives it: a token uploader needs
+/// a token for it, the token's external ID is the asset's, the asset records the uploader's site,
+/// and a token uploads one asset.
 #[tokio::test]
-async fn receives_browser_uploads_through_a_preset() {
+async fn receives_browser_uploads_through_an_uploader() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    let presets = mock
-        .upload_presets()
-        .ensure(EnsureUploadPresets::new(vec![UploadPresetDefinition::new(
-            "avatar", "Avatar",
+    let site = site(&mock).await;
+    let uploaders = mock
+        .uploaders()
+        .ensure(EnsureUploaders::new(vec![UploaderDefinition::new(
+            "avatar", "Avatar", &site,
         )
         .visibility(Visibility::Public)]))
         .await
         .unwrap();
-    let avatar = presets.upload_presets[0].id.clone();
-    let png = MockPresetUpload::new(&avatar, "me.png", "image/png", b"png".to_vec());
-    let error = mock.receive_preset_upload(png.clone()).await.unwrap_err();
+    let avatar = uploaders.uploaders[0].id.clone();
+    let png = MockUploaderUpload::new(&avatar, "me.png", "image/png", b"png".to_vec());
+    let error = mock.receive_uploader_upload(png.clone()).await.unwrap_err();
     assert_eq!(error.code(), &ErrorCode::UploadTokenInvalid);
     let token = mock
         .upload_tokens()
@@ -2108,17 +2120,173 @@ async fn receives_browser_uploads_through_a_preset() {
         .unwrap();
     let with_token = png.upload_token(token.token);
     let asset = mock
-        .receive_preset_upload(with_token.clone())
+        .receive_uploader_upload(with_token.clone())
         .await
         .unwrap();
     assert_eq!(
         (
             asset.external_id.as_deref(),
             &asset.visibility,
-            asset.upload_preset_id.as_deref()
+            asset.uploader_id.as_deref(),
+            asset.site_id.as_deref()
         ),
-        (Some("user-42"), &Visibility::Public, Some(avatar.as_str()))
+        (
+            Some("user-42"),
+            &Visibility::Public,
+            Some(avatar.as_str()),
+            Some(site.as_str())
+        )
     );
-    let error = mock.receive_preset_upload(with_token).await.unwrap_err();
+    let error = mock.receive_uploader_upload(with_token).await.unwrap_err();
     assert_eq!(error.code(), &ErrorCode::UploadTokenUsed);
+}
+
+/// A site gathers what its visitors upload: uploads through its uploaders and server uploads
+/// naming it are listed under the site, its authors carry their counts there, and uploaders
+/// without a folder of their own use the site's default folder.
+#[tokio::test]
+async fn site_lists_hold_the_site_uploads_authors_and_uploaders() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let folder = mock
+        .folders()
+        .create(CreateFolder::new("Visitors"))
+        .await
+        .unwrap()
+        .id;
+    let shop = mock
+        .sites()
+        .create(CreateSite::new("Shop", Vec::<String>::new()).default_folder_id(&folder))
+        .await
+        .unwrap();
+    assert_eq!(shop.default_folder_id.as_deref(), Some(folder.as_str()));
+    let blog = site(&mock).await;
+    let uploaders = mock
+        .uploaders()
+        .ensure(EnsureUploaders::new(vec![
+            UploaderDefinition::new("photos", "Photos", &shop.id),
+            UploaderDefinition::new("posts", "Posts", &blog),
+        ]))
+        .await
+        .unwrap()
+        .uploaders;
+    let photos = &uploaders[0];
+    assert_eq!(photos.site_id, shop.id);
+
+    let through_uploader = mock
+        .assets()
+        .classify(named("a.txt").uploader_id(&photos.id).author_id("ann"))
+        .await
+        .unwrap();
+    assert_eq!(through_uploader.site_id.as_deref(), Some(shop.id.as_str()));
+    assert_eq!(through_uploader.folder_id.as_deref(), Some(folder.as_str()));
+    let named_site = mock
+        .assets()
+        .classify(named("b.txt").site_id(&shop.id).author_id("bob"))
+        .await
+        .unwrap();
+    mock.assets()
+        .classify(named("c.txt").site_id(&blog).author_id("cat"))
+        .await
+        .unwrap();
+    mock.assets().classify(named("d.txt")).await.unwrap();
+
+    let ids = |page: AssetPage| {
+        let mut ids: Vec<String> = page.items.into_iter().map(|asset| asset.id).collect();
+        ids.sort();
+        ids
+    };
+    let mut expected = vec![through_uploader.id.clone(), named_site.id.clone()];
+    expected.sort();
+    let site_assets = mock
+        .sites()
+        .list_assets(ListSiteAssets::new(&shop.id))
+        .await
+        .unwrap();
+    assert_eq!(ids(site_assets), expected);
+    let filtered = mock
+        .assets()
+        .list(ListAssets::new().site_id(&shop.id))
+        .await
+        .unwrap();
+    assert_eq!(ids(filtered), expected);
+    let by_uploader = mock
+        .assets()
+        .list(ListAssets::new().uploader_id(&photos.id))
+        .await
+        .unwrap();
+    assert_eq!(ids(by_uploader), vec![through_uploader.id.clone()]);
+
+    let authors = mock
+        .sites()
+        .list_authors(ListSiteAuthors::new(&shop.id))
+        .await
+        .unwrap();
+    let mut names: Vec<(String, String)> = authors
+        .items
+        .iter()
+        .map(|author| {
+            let site = author.site.as_ref().expect("site counts");
+            (author.author_id.clone(), site.site_id.clone())
+        })
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        vec![
+            ("ann".into(), shop.id.clone()),
+            ("bob".into(), shop.id.clone())
+        ]
+    );
+    let everyone = mock.authors().list(ListAuthors::new()).await.unwrap();
+    assert_eq!(everyone.items.len(), 3);
+    assert!(everyone.items.iter().all(|author| author.site.is_none()));
+
+    let site_uploaders = mock
+        .sites()
+        .list_uploaders(ListSiteUploaders::new(&blog))
+        .await
+        .unwrap();
+    assert_eq!(
+        site_uploaders
+            .items
+            .iter()
+            .map(|uploader| uploader.key.as_str())
+            .collect::<Vec<_>>(),
+        ["posts"]
+    );
+    let filtered = mock
+        .uploaders()
+        .list(ListUploaders::new().site_id(&shop.id))
+        .await
+        .unwrap();
+    assert_eq!(filtered.items.len(), 1);
+    assert_eq!(filtered.items[0].key, "photos");
+
+    let error = mock
+        .uploaders()
+        .ensure(EnsureUploaders::new(vec![UploaderDefinition::new(
+            "lost",
+            "Lost",
+            "site_00000000000000000999",
+        )]))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::UploaderInvalidSite);
+    let error = mock
+        .sites()
+        .list_assets(ListSiteAssets::new("site_00000000000000000999"))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::SiteNotFound);
+
+    mock.sites().delete(SiteId::new(&blog)).await.unwrap();
+    let remaining = mock.uploaders().list(ListUploaders::new()).await.unwrap();
+    assert_eq!(
+        remaining
+            .items
+            .iter()
+            .map(|uploader| uploader.key.as_str())
+            .collect::<Vec<_>>(),
+        ["photos"]
+    );
 }

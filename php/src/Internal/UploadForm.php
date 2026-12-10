@@ -19,7 +19,7 @@ final class UploadForm
 {
     /** The asset fields an upload carries in its body (the form's options, or the JSON of plain text): the API refuses them in the query. */
     public const FIELDS = ['name', 'processingOptions', 'visibility', 'metadata', 'tags', 'authorId',
-        'context', 'externalId', 'externalUrl', 'folderId', 'uploadPresetId'];
+        'context', 'externalId', 'externalUrl', 'folderId', 'uploaderId', 'siteId'];
 
     /**
      * The form around `$file`, which is still read as the form is sent: seekable (and so retried)

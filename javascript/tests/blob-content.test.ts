@@ -6,7 +6,7 @@ import { readUploadForm } from "./upload-form";
 
 const MiB = 1024 * 1024;
 const projectId = "project-1";
-const PRESET_ID = "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P";
+const PRESET_ID = "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
 
 interface Sent {
   path: string;
@@ -40,7 +40,7 @@ const recording = () => {
     return Response.json({
       id: "asset-1",
       name: "asset",
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       createdAt: 1,
       classification: { status: "queued", moderation: { decision: null } },
       upload: {
@@ -155,10 +155,10 @@ describe("content given as a Blob or File", () => {
     expect(Buffer.concat(sent.map((request) => request.body))).toEqual(Buffer.from(bytes));
   });
 
-  test("an upload preset takes a File, named after it", async () => {
+  test("an uploader takes a File, named after it", async () => {
     const { sent, fetch } = recording();
     const client = new CalmLensAppClient({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       token: () => "clut_token",
       fetch,
       uploadFetch: fetch,
@@ -168,7 +168,7 @@ describe("content given as a Blob or File", () => {
       content: new File([bytes], "avatar.webp", { type: "image/webp" }),
     });
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.path).toBe(`/v1/upload-presets/${PRESET_ID}/assets`);
+    expect(sent[0]!.path).toBe(`/v1/uploaders/${PRESET_ID}/assets`);
     expect(sent[0]!.authorization).toBe("Bearer clut_token");
     expect(sent[0]!.query.get("contentType")).toBe("image/webp");
     expect(sent[0]!.options?.name).toBe("avatar.webp");

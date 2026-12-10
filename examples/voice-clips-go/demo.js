@@ -1,4 +1,4 @@
-// Calmclips demo upload. The demo has no upload preset: the clip is posted to this server, which
+// Calmclips demo upload. The demo has no uploader: the clip is posted to this server, which
 // uploads it with the Go SDK (in 5 MiB parts above 8 MiB). This script only adds drag and drop
 // and a progress row; without JavaScript the form posts normally.
 const form = document.getElementById("upload-form");

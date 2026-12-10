@@ -17,7 +17,7 @@ import {
 } from "../src/ui";
 
 const PROJECT_ID = "proj_8fK2mQx7Lp4NvB3tRz9Y";
-const PRESET_ID = "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P";
+const PRESET_ID = "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
 const CDN = "https://cdn.calmlens.com/v1";
 const SRC = `${CDN}/assets/${PROJECT_ID}/sig_grant`;
 
@@ -396,13 +396,13 @@ describe("UploadController", () => {
   });
 
   /**
-   * An upload as the preset's routes return it: `pending` is still processing, `failed` failed
+   * An upload as the uploader's routes return it: `pending` is still processing, `failed` failed
    * processing, and any other status is a decision.
    */
   const uploadedAsset = (status: string) => ({
     id: "asset-1",
     name: "photo.png",
-    uploadPresetId: PRESET_ID,
+    uploaderId: PRESET_ID,
     createdAt: 1,
     upload: { status: "completed", partsReceived: null },
     classification:
@@ -415,7 +415,7 @@ describe("UploadController", () => {
           },
   });
 
-  /** Answers the token endpoint and the preset's upload routes, recording each request. */
+  /** Answers the token endpoint and the uploader's upload routes, recording each request. */
   const serve = (statuses: string[]) => {
     const requests: {
       method: string;
@@ -451,7 +451,7 @@ describe("UploadController", () => {
     const requests = serve(["allowed"]);
     const uploaded: CalmLensUpload[] = [];
     const controller = createUploadController({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       tokenUrl: "/api/upload-token",
       onUploaded: (upload) => uploaded.push(upload),
     });
@@ -466,7 +466,7 @@ describe("UploadController", () => {
     });
     expect(requests[1]).toMatchObject({
       method: "POST",
-      path: `/v1/upload-presets/${PRESET_ID}/assets`,
+      path: `/v1/uploaders/${PRESET_ID}/assets`,
       authorization: "Bearer clut_signed",
     });
     expect(uploaded.map(({ assetId, status }) => ({ assetId, status }))).toEqual([
@@ -480,7 +480,7 @@ describe("UploadController", () => {
 
   it("checks a pending upload again until it has a decision", async () => {
     const requests = serve(["pending", "age-restricted"]);
-    const controller = createUploadController({ uploadPresetId: PRESET_ID });
+    const controller = createUploadController({ uploaderId: PRESET_ID });
     controller.addFiles([photo()]);
     await settle(controller);
 
@@ -496,7 +496,7 @@ describe("UploadController", () => {
     const uploaded: CalmLensUpload[] = [];
     const failed: UploadItem[] = [];
     const controller = createUploadController({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       onUploaded: (upload) => uploaded.push(upload),
       onFailed: (item) => failed.push(item),
     });
@@ -526,7 +526,7 @@ describe("UploadController", () => {
     const uploaded: CalmLensUpload[] = [];
     const rejected: UploadItem[] = [];
     const controller = createUploadController({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       onUploaded: (upload) => uploaded.push(upload),
       onRejected: (item) => rejected.push(item),
     });
@@ -540,7 +540,7 @@ describe("UploadController", () => {
   it("refuses files over the size limit or of the wrong type without sending them", async () => {
     const requests = serve(["allowed"]);
     const controller = createUploadController({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       multiple: true,
       accept: "image/*",
       maxFileSize: 2,
@@ -559,7 +559,7 @@ describe("UploadController", () => {
     serve(["allowed"]);
     const removed: string[] = [];
     const controller = createUploadController({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       maxFileSize: 0,
       onRemoved: (item) => removed.push(item.file.name),
     });
@@ -583,7 +583,7 @@ describe("UploadController", () => {
     }) as typeof fetch;
     const uploaded: CalmLensUpload[] = [];
     const controller = createUploadController({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       onUploaded: (upload) => uploaded.push(upload),
     });
     controller.addFiles([photo()]);
@@ -613,7 +613,7 @@ describe("UploadController", () => {
       return served(input, init);
     }) as typeof fetch;
     const controller = createUploadController({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       multiple: true,
       concurrency: 1,
     });
@@ -641,13 +641,13 @@ describe("UploadController", () => {
     const served = globalThis.fetch;
     globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
       failing
-        ? Promise.resolve(Response.json({ code: "upload-preset/disabled" }, { status: 403 }))
+        ? Promise.resolve(Response.json({ code: "uploader/disabled" }, { status: 403 }))
         : served(input, init)) as typeof fetch;
-    const controller = createUploadController({ uploadPresetId: PRESET_ID });
+    const controller = createUploadController({ uploaderId: PRESET_ID });
     controller.addFiles([photo()]);
     await settle(controller);
     const [failed] = controller.getSnapshot().items;
-    expect(failed).toMatchObject({ stage: "failed", errorCode: "upload-preset/disabled" });
+    expect(failed).toMatchObject({ stage: "failed", errorCode: "uploader/disabled" });
 
     failing = false;
     controller.retry(failed?.key ?? "");
@@ -658,16 +658,16 @@ describe("UploadController", () => {
     });
   });
 
-  it("runs on a mock app client and shows the preset's refusal", async () => {
+  it("runs on a mock app client and shows the uploader's refusal", async () => {
     const created: MockCalmLensAppClient[] = [];
     const failed: UploadItem[] = [];
     const controller = createUploadController({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       multiple: true,
       createClient: (options) => {
         const client = new MockCalmLensAppClient({
           ...options,
-          mockOptions: { moderate: () => "allowed", preset: { maxSizeInBytes: 3 } },
+          mockOptions: { moderate: () => "allowed", uploader: { maxSizeInBytes: 3 } },
         });
         created.push(client);
         return client;
@@ -702,7 +702,7 @@ describe("UploadController", () => {
     const created: MockCalmLensAppClient[] = [];
     const uploaded: CalmLensUpload[] = [];
     const controller = createUploadController({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       createClient: (options) => {
         const client = new MockCalmLensAppClient({
           ...options,
@@ -811,7 +811,7 @@ describe("UploadController", () => {
     });
   });
 
-  it("fails an upload with neither a preset nor an upload function", async () => {
+  it("fails an upload with neither an uploader nor an upload function", async () => {
     const controller = createUploadController({});
     controller.addFiles([photo()]);
     await settle(controller);

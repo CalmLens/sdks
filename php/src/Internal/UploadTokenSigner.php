@@ -17,8 +17,8 @@ final class UploadTokenSigner
     public static function sign(#[\SensitiveParameter] string $apiKey, array $options, int $now, string $nonce): UploadToken
     {
         Values::knownOptions($options, 'uploadTokens.sign');
-        $preset = $options['uploadPresetId'] ?? null;
-        Values::segment($preset);
+        $uploaderId = $options['uploaderId'] ?? null;
+        Values::segment($uploaderId);
         $ttl = $options['expiresIn'] ?? UploadTokens::DEFAULT_EXPIRES_IN;
         if (!is_int($ttl) || $ttl < 1) {
             Values::invalid('expiresIn must be a whole number of seconds, at least 1');
@@ -27,7 +27,7 @@ final class UploadTokenSigner
             Values::invalid('externalId must be non-empty');
         }
         $expiresAt = $now + $ttl * 1000;
-        $claims = ['v' => 1, 'u' => $preset, 'k' => substr($apiKey, 0, str_starts_with($apiKey, 'clsk_') ? 13 : 8), 'e' => $expiresAt, 'n' => $nonce];
+        $claims = ['v' => 1, 'u' => $uploaderId, 'k' => substr($apiKey, 0, str_starts_with($apiKey, 'clsk_') ? 13 : 8), 'e' => $expiresAt, 'n' => $nonce];
         if (isset($options['externalId'])) {
             $claims['x'] = $options['externalId'];
         }

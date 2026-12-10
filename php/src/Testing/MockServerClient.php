@@ -35,7 +35,7 @@ use Psr\Log\LoggerInterface;
  * error handling, then reach an in-memory stand-in for the API and CDN instead of the network.
  *
  * The stand-in is stateful: uploads (including multipart uploads) create assets you can
- * retrieve, list, search, update, move and delete; folders, authors, hash lists, policies, lenses, upload presets,
+ * retrieve, list, search, update, move and delete; folders, authors, hash lists, policies, lenses, uploaders,
  * project settings, metadata fields, idempotency keys
  * the human review queue and the events feed behave like the API's (a decided image matches hash list entries
  * taken from the same bytes: see `matchHashLists`); URL uploads fetch only what `serveUrl` registered; the
@@ -45,7 +45,7 @@ use Psr\Log\LoggerInterface;
  * `validation/too-big`, in `details.issues`, with the API's wording for the operation). It does not classify content: the
  * `moderate` callable decides each asset the mock moderates (see the constructor), and
  * `completeProcessing` finishes a queued one. A decided asset gets the decision's full report.
- * Content retention follows upload, preset and project settings; when disabled, content is removed once
+ * Content retention follows upload, uploader and project settings; when disabled, content is removed once
  * classification completes, as in the API. A `purged` decision removes the content with reason
  * `policy`; a reviewer's purge (`decide`) with reason `requested`. Like the API, an asset whose
  * content is held reports its `content.rendered` file and `content.preview` (see `rendering`), a
@@ -79,9 +79,10 @@ use Psr\Log\LoggerInterface;
  * key has no download grant, like a real key without `assets:download`; pass an `apiKey` from
  * `createApiKey()`, or call `setApiKeyGrants()`, to grant downloads or limit sharing.
  *
- * An API-key upload naming an `uploadPresetId` applies the preset from `uploadPresets->ensure`, as
- * the API does: it gives the folder and visibility, which the upload can't change, and the
+ * An API-key upload naming an `uploaderId` applies the uploader from `uploaders->ensure`, as
+ * the API does: it gives the site, folder and visibility, which the upload can't change, and the
  * processing options unless the upload sets its own, and refuses types and sizes it doesn't accept.
+ * An upload from a site without a folder of its own goes into the site's `defaultFolderId`.
  *
  * Waits (retry backoff and `assets->waitForDecision`) take no real time: they advance a virtual
  * clock, so a decision that never comes times out at once.
@@ -168,7 +169,7 @@ final class MockServerClient
         'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
         'authors.retrieve', 'authors.update', 'authors.delete', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
-        'sites.update', 'sites.delete', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
+        'sites.update', 'sites.delete', 'sites.listAssets', 'sites.listAuthors', 'sites.listUploaders', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
         'domains.update', 'domains.delete', 'commentThreads.list', 'commentThreads.each', 'commentThreads.retrieve',
         'commentThreads.update', 'comments.list', 'comments.each', 'comments.retrieve', 'comments.update', 'commenters.list',
         'commenters.each', 'commenters.retrieve', 'commenters.export', 'commenters.delete', 'hashLists.list', 'hashLists.each',
@@ -176,8 +177,8 @@ final class MockServerClient
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
         'policies.update', 'policies.reset', 'policies.upgrade', 'policies.setAutomaticUpdates', 'policies.delete',
         'policies.retrieveAssigned', 'policies.assign', 'lenses.list', 'lenses.each', 'lenses.create', 'lenses.retrieve',
-        'lenses.update', 'lenses.delete', 'ensureLens', 'ensureLenses', 'uploadPresets.list', 'uploadPresets.each',
-        'uploadPresets.ensure', 'uploadPresets.delete', 'projectSettings.get', 'projectSettings.update', 'projectSettings.patch', 'metadataFields.list',
+        'lenses.update', 'lenses.delete', 'ensureLens', 'ensureLenses', 'uploaders.list', 'uploaders.each',
+        'uploaders.ensure', 'uploaders.delete', 'projectSettings.get', 'projectSettings.update', 'projectSettings.patch', 'metadataFields.list',
         'metadataFields.ensure', 'metadataFields.delete'];
     private const ACTIVE_CONTENT_TYPES = ['image/svg+xml', 'application/xhtml+xml', 'text/html', 'application/xml', 'text/xml'];
     /** Content types a URL upload stores nothing for: the URL is a web page, a `website` asset. */
@@ -241,8 +242,8 @@ final class MockServerClient
     private array $assetEventSequences = [];
     /** @var array<string, array> Lenses by identifier. */
     public array $lenses = [];
-    /** @var array<string, array> Upload presets by key, oldest first. */
-    public array $uploadPresets = [];
+    /** @var array<string, array> Uploaders by key, oldest first. */
+    public array $uploaders = [];
     /** The revision the project settings and metadata fields share. */
     private int $settingsRevision = 1;
     /** The settings last saved, without the defaults `toProjectSettings` fills in. */
@@ -308,7 +309,7 @@ final class MockServerClient
      * @param ?string $apiKey the client's API key. Its grants, from `createApiKey()`, decide CDN
      *   downloads of private and age-restricted content; the default key has none.
      * @param ?callable $createId receives the prefix of the new object's ID (`asset`, `fldr`, `hl`,
-     *   `hle`, `pol`, `lens`, `preset`, `site`, `cthr`, `cmt`, `cmtr`, `evt`, `rev`, `batch` or `dlv` for a webhook delivery) and returns the ID; by default, like the API, the prefix, `_`
+     *   `hle`, `pol`, `lens`, `upl`, `site`, `cthr`, `cmt`, `cmtr`, `evt`, `rev`, `batch` or `dlv` for a webhook delivery) and returns the ID; by default, like the API, the prefix, `_`
      *   and 20 random base62 characters, such as `asset_e5Gm2Rk8XqT3wLp9VbN4`.
      * @param int $maxRetries retries for the mock's client; 0 by default so enqueued failures surface.
      * @param int $maxResponseBytes the largest response body the mock's client reads, as for `ServerClient`.
@@ -408,50 +409,42 @@ final class MockServerClient
     }
 
     /**
-     * Simulates a browser uploading through an upload preset, as CalmLens receives it at `POST
-     * /upload-presets/:id/assets`: the preset (made with `uploadPresets->ensure`) must be on and
-     * allow the page's `origin`, its `token` must be one this client's API key signed for the
-     * preset (`uploadTokens->sign`) and still good, and a preset that needs a token refuses an
-     * upload without one. Each token uploads one asset, under the external ID it was signed for.
-     * The asset then goes through the preset (its folder, visibility, content types, size and
+     * Simulates a browser uploading through an uploader, as CalmLens receives it at `POST
+     * /uploaders/:id/assets`: the uploader (made with `uploaders->ensure`) must be on, its site
+     * must accept the page's `origin` (a site without origins accepts any), its `token` must be one
+     * this client's API key signed for the uploader (`uploadTokens->sign`) and still good, and an
+     * uploader that needs a token refuses an upload without one. Each token uploads one asset,
+     * under the external ID it was signed for. The asset then goes through the uploader (its
+     * site, folder, visibility, content types, size and
      * processing options) and is processed like any upload, with its `asset.uploaded` event. It
      * isn't one of `requests()`. A refused upload throws the API's error, such as
-     * `upload-preset/token-required`, `upload-token/invalid`, `upload-token/expired`,
-     * `upload-token/used` or `upload-preset/origin-not-allowed`. Like CalmLens, the upload waits
+     * `uploader/token-required`, `upload-token/invalid`, `upload-token/expired`,
+     * `upload-token/used` or `uploader/origin-not-allowed`. Like CalmLens, the upload waits
      * for its decision unless `queue` is true, which returns as soon as it is stored, with its
      * decision pending, as an upload sent with `?wait=false` does.
      *
      * @param array{name: string, data: string, type: string, token?: ?string, origin?: ?string, queue?: bool} $upload
      *     the file's name, bytes and content type, and, as the page sends them, the upload token and the page's origin
      */
-    public function receiveBrowserUpload(string $uploadPresetId, array $upload): Asset
+    public function receiveBrowserUpload(string $uploaderId, array $upload): Asset
     {
-        $preset = null;
-        foreach ($this->uploadPresets as $candidate) {
-            if ($candidate['id'] === $uploadPresetId) {
-                $preset = $candidate;
-            }
-        }
-        if ($preset === null) {
-            self::fail(ErrorCodes::UPLOAD_PRESET_NOT_FOUND, null, 'Upload preset not found.');
-        }
-        if (!$preset['enabled']) {
-            self::fail(ErrorCodes::UPLOAD_PRESET_DISABLED, null, 'This upload preset is disabled.');
-        }
+        $uploader = $this->uploader($uploaderId);
+        // Like the API, a site with no origins accepts uploads from anywhere.
+        $origins = ($this->sites[$uploader['siteId']] ?? null)['origins'] ?? [];
         $origin = $upload['origin'] ?? null;
-        if ($preset['allowedOrigins'] && ($origin === null || !in_array(strtolower($origin), $preset['allowedOrigins'], true))) {
-            self::fail(ErrorCodes::UPLOAD_PRESET_ORIGIN_NOT_ALLOWED, null, 'This page may not upload through this upload preset.');
+        if ($origins !== [] && ($origin === null || !in_array(strtolower($origin), $origins, true))) {
+            self::fail(ErrorCodes::UPLOADER_ORIGIN_NOT_ALLOWED, null, 'This page may not upload through this uploader.');
         }
         $token = $upload['token'] ?? null;
-        $claims = $token === null ? null : $this->verifyUploadToken($token, $uploadPresetId);
-        if ($preset['access'] === 'token' && $claims === null) {
-            self::fail(ErrorCodes::UPLOAD_PRESET_TOKEN_REQUIRED, null, 'This upload preset needs an upload token.');
+        $claims = $token === null ? null : $this->verifyUploadToken($token, $uploaderId);
+        if ($uploader['access'] === 'token' && $claims === null) {
+            self::fail(ErrorCodes::UPLOADER_TOKEN_REQUIRED, null, 'This uploader needs an upload token.');
         }
         $nonce = is_string($claims['n'] ?? null) ? $claims['n'] : null;
         if ($nonce !== null && isset($this->usedUploadTokens[$nonce])) {
             self::fail(ErrorCodes::UPLOAD_TOKEN_USED, null, 'This upload token was already used.');
         }
-        $options = ['name' => $upload['name'], 'uploadPresetId' => $uploadPresetId, 'contentType' => $upload['type']];
+        $options = ['name' => $upload['name'], 'uploaderId' => $uploaderId, 'contentType' => $upload['type']];
         if (is_string($claims['x'] ?? null)) {
             $options['externalId'] = $claims['x'];
         }
@@ -468,8 +461,8 @@ final class MockServerClient
         return Asset::constructFrom($this->published($asset));
     }
 
-    /** An upload token's claims, when the client's API key signed it for `$presetId` and it is still good. */
-    private function verifyUploadToken(string $token, string $presetId): array
+    /** An upload token's claims, when the client's API key signed it for `$uploaderId` and it is still good. */
+    private function verifyUploadToken(string $token, string $uploaderId): array
     {
         $dot = strrpos($token, '.');
         if (!str_starts_with($token, UploadTokens::PREFIX) || $dot === false || $dot < strlen(UploadTokens::PREFIX)) {
@@ -478,7 +471,7 @@ final class MockServerClient
         $body = substr($token, strlen(UploadTokens::PREFIX), $dot - strlen(UploadTokens::PREFIX));
         $decoded = base64_decode(strtr($body, '-_', '+/'), true);
         $claims = $decoded === false ? null : json_decode($decoded, true);
-        if (!is_array($claims) || ($claims['u'] ?? null) !== $presetId || !is_int($claims['e'] ?? null)) {
+        if (!is_array($claims) || ($claims['u'] ?? null) !== $uploaderId || !is_int($claims['e'] ?? null)) {
             self::fail(ErrorCodes::UPLOAD_TOKEN_INVALID, null, 'This upload token is not valid.');
         }
         $now = ($this->now)();
@@ -944,6 +937,9 @@ final class MockServerClient
             if (self::isExternalIdRoute($method, $parts)) {
                 return ['assets.retrieveByExternalId'];
             }
+            if (self::isSiteListRoute($method, $parts)) {
+                return ['sites.list' . ucfirst($parts[4])];
+            }
             $route = $method . ' ' . implode('/', array_slice($parts, 2));
             return match ($route) {
                 'GET events' => ['events.list'],
@@ -961,8 +957,8 @@ final class MockServerClient
                 'POST hash-lists' => ['hashLists.create'],
                 'GET policy' => ['policies.retrieveAssigned'],
                 'PUT policy' => ['policies.assign'],
-                'GET upload-presets' => ['uploadPresets.list', 'uploadPresets.each'],
-                'PUT upload-presets' => ['uploadPresets.ensure'],
+                'GET uploaders' => ['uploaders.list', 'uploaders.each'],
+                'PUT uploaders' => ['uploaders.ensure'],
                 'GET settings' => ['projectSettings.get'],
                 'PUT settings' => ['projectSettings.update'],
                 'PATCH settings' => ['projectSettings.patch'],
@@ -985,8 +981,8 @@ final class MockServerClient
                 : ['GET' => 'list', 'POST' => 'create'][$method] ?? null;
             return $name === null ? [] : ($name === 'list' ? ['policies.list', 'policies.each'] : ["policies.$name"]);
         }
-        if ($resource === 'upload-presets' && isset($parts[1]) && !isset($parts[2])) {
-            return $method === 'DELETE' ? ['uploadPresets.delete'] : [];
+        if ($resource === 'uploaders' && isset($parts[1]) && !isset($parts[2])) {
+            return $method === 'DELETE' ? ['uploaders.delete'] : [];
         }
         if ($resource === 'lenses' && isset($parts[1]) && !isset($parts[2])) {
             $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
@@ -1343,12 +1339,14 @@ final class MockServerClient
             if (self::isExternalIdRoute($method, $parts)) {
                 return $this->assetByExternalId($parts[4]);
             }
+            if (self::isSiteListRoute($method, $parts)) {
+                return $this->listSiteResource($parts[3], $parts[4], $query);
+            }
             $route = $method . ' ' . implode('/', array_slice($parts, 2));
             return match (true) {
                 $route === 'GET events' => $this->listEvents($query),
-                $route === 'GET upload-presets' => $this->page($this->uploadPresets, $query, Values::json(['upload-presets', $this->projectId]),
-                    [['field' => 'createdAt', 'direction' => 'asc']]),
-                $route === 'PUT upload-presets' => $this->ensureUploadPresets($json),
+                $route === 'GET uploaders' => $this->listUploaders($query),
+                $route === 'PUT uploaders' => $this->ensureUploaders($json),
                 $route === 'GET settings' => $this->toProjectSettings(),
                 $route === 'PUT settings' => $this->updateProjectSettings($json),
                 $route === 'PATCH settings' => $this->patchProjectSettings($json),
@@ -1391,8 +1389,8 @@ final class MockServerClient
         if (($parts[0] ?? null) === 'lenses' && isset($parts[1]) && !isset($parts[2])) {
             return $this->lensRoute($method, $parts[1], $json);
         }
-        if (($parts[0] ?? null) === 'upload-presets' && isset($parts[1]) && !isset($parts[2]) && $method === 'DELETE') {
-            return $this->deleteUploadPreset($parts[1]);
+        if (($parts[0] ?? null) === 'uploaders' && isset($parts[1]) && !isset($parts[2]) && $method === 'DELETE') {
+            return $this->deleteUploader($parts[1]);
         }
         if (($parts[0] ?? null) === 'folders' && isset($parts[1])) {
             return $this->folderRoute($method, $parts[1], $parts[2] ?? '', $json);
@@ -1497,6 +1495,12 @@ final class MockServerClient
     }
 
     /** `GET /projects/:projectId/assets/by-external-id/:externalId`. */
+    /** Whether the request lists one of a site's assets, authors or uploaders. */
+    private static function isSiteListRoute(string $method, array $parts): bool
+    {
+        return $method === 'GET' && count($parts) === 5 && $parts[2] === 'sites' && in_array($parts[4], ['assets', 'authors', 'uploaders'], true);
+    }
+
     private static function isExternalIdRoute(string $method, array $parts): bool
     {
         return $method === 'GET' && count($parts) === 5 && $parts[2] === 'assets' && $parts[3] === 'by-external-id';
@@ -1705,7 +1709,7 @@ final class MockServerClient
         };
         if ($size > $limit) {
             self::fail(ErrorCodes::UPLOAD_TOO_LARGE, null, $multipart && $type === 'image' ? 'Multipart image uploads cannot exceed 20 MiB.'
-                : 'The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan\'s (`plan`) or the upload preset\'s (`preset`).',
+                : 'The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan\'s (`plan`) or the uploader\'s (`preset`).',
                 ['limitBytes' => $limit, 'source' => 'plan']);
         }
     }
@@ -1861,7 +1865,7 @@ final class MockServerClient
      */
     private function createAsset(array $options, bool $queue, ?string $bytes, bool $multipart, ?string $fetchedFrom = null, ?string $type = null): array
     {
-        $options = $this->applyUploadPreset($options, $bytes);
+        $options = $this->applyUploader($options, $bytes);
         $mime = (string) ($options['contentType'] ?? '');
         self::checkMetadata($options['metadata'] ?? null);
         // Like the API: content and a first part must be of a type CalmLens moderates; a URL is exempt.
@@ -1909,9 +1913,9 @@ final class MockServerClient
         // Fields the API returns as null when they are not set.
         $asset = [
             'id' => ($this->createId)('asset'), 'projectId' => $this->projectId, 'parentId' => null, 'parentPages' => [],
-            'folderId' => $options['folderId'] ?? null, 'uploadPresetId' => $options['uploadPresetId'] ?? null,
-            'createdAt' => $now, 'updatedAt' => $now, 'name' => $options['name'] ?? null,
-            'externalId' => $options['externalId'] ?? null,
+            'folderId' => $options['folderId'] ?? null, 'uploaderId' => $options['uploaderId'] ?? null,
+            'siteId' => $options['siteId'] ?? null, 'createdAt' => $now, 'updatedAt' => $now, 'name' => $options['name'] ?? null,
+            'externalId' => $externalId,
             'externalUrl' => $url ?? ($multipart ? null : ($options['externalUrl'] ?? null)),
             'type' => $type, 'metadata' => $options['metadata'] ?? [],
             'authorId' => $options['authorId'] ?? null, 'context' => $context, 'tags' => $options['tags'] ?? [],
@@ -2041,54 +2045,80 @@ final class MockServerClient
         return mb_substr(trim($text), 0, self::CONTEXT_MAX_ITEM_CHARACTERS, 'UTF-8');
     }
 
-    /**
-     * An API-key upload through a preset, as the API applies it: the preset gives the folder and
-     * visibility, which the upload can't change, and the processing options unless the upload sets
-     * its own, and refuses types and sizes it doesn't accept.
-     */
-    private function applyUploadPreset(array $options, ?string $bytes): array
+    /** The uploader `$id`, which must be on. */
+    private function uploader(string $id): array
     {
-        $id = $options['uploadPresetId'] ?? null;
-        if ($id === null) {
-            return $options;
-        }
-        $preset = null;
-        foreach ($this->uploadPresets as $candidate) {
+        $found = null;
+        foreach ($this->uploaders as $candidate) {
             if ($candidate['id'] === $id) {
-                $preset = $candidate;
+                $found = $candidate;
             }
         }
-        if ($preset === null) {
-            self::fail(ErrorCodes::UPLOAD_PRESET_NOT_FOUND, null, 'Upload preset not found.');
+        if ($found === null) {
+            self::fail(ErrorCodes::UPLOADER_NOT_FOUND, null, 'Uploader not found.');
         }
-        if (!$preset['enabled']) {
-            self::fail(ErrorCodes::UPLOAD_PRESET_DISABLED, null, 'This upload preset is disabled.');
+        if (!$found['enabled']) {
+            self::fail(ErrorCodes::UPLOADER_DISABLED, null, 'This uploader is disabled.');
         }
-        if ($preset['folderId'] !== null && isset($options['folderId']) && $options['folderId'] !== $preset['folderId']) {
-            self::fail(ErrorCodes::UPLOAD_PRESET_FIELD_NOT_ALLOWED, null, 'The upload preset sets the folder.', ['field' => 'folderId']);
+        return $found;
+    }
+
+    /**
+     * An upload's site and uploader, as the API applies them: a named `siteId` must be one of the
+     * project's sites, and an uploader gives its site, folder and visibility, which the upload
+     * can't change, and the processing options unless the upload sets its own, and refuses types
+     * and sizes it doesn't accept. An upload from a site goes into the site's `defaultFolderId`
+     * when neither the uploader nor the upload names a folder.
+     */
+    private function applyUploader(array $options, ?string $bytes): array
+    {
+        $siteId = $options['siteId'] ?? null;
+        if ($siteId !== null) {
+            $this->site($siteId);
         }
-        if (isset($options['visibility']) && $options['visibility'] !== $preset['visibility']) {
-            self::fail(ErrorCodes::UPLOAD_PRESET_FIELD_NOT_ALLOWED, null, 'The upload preset sets the visibility.', ['field' => 'visibility']);
+        $id = $options['uploaderId'] ?? null;
+        if ($id === null) {
+            return $siteId === null ? $options : self::withSiteFolder($options, $this->sites[$siteId]);
         }
-        $allowed = $preset['allowedContentTypes'];
-        if ($allowed !== null && isset($options['contentType']) && !self::acceptedByPreset((string) ($options['name'] ?? ''), $options['contentType'], $allowed)) {
-            self::fail(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, null, 'This upload preset does not accept this type.',
-                ['source' => 'preset', 'contentType' => $options['contentType'], 'allowedContentTypes' => $allowed]);
+        $uploader = $this->uploader($id);
+        if ($siteId !== null && $siteId !== $uploader['siteId']) {
+            self::fail(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, null, 'The uploader sets the site.', ['field' => 'siteId']);
+        }
+        if ($uploader['folderId'] !== null && isset($options['folderId']) && $options['folderId'] !== $uploader['folderId']) {
+            self::fail(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, null, 'The uploader sets the folder.', ['field' => 'folderId']);
+        }
+        if (isset($options['visibility']) && $options['visibility'] !== $uploader['visibility']) {
+            self::fail(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, null, 'The uploader sets the visibility.', ['field' => 'visibility']);
+        }
+        $allowed = $uploader['allowedContentTypes'];
+        if ($allowed !== null && isset($options['contentType']) && !self::acceptedByUploader((string) ($options['name'] ?? ''), $options['contentType'], $allowed)) {
+            self::fail(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE, null, 'This uploader does not accept this type.',
+                ['source' => 'uploader', 'contentType' => $options['contentType'], 'allowedContentTypes' => $allowed]);
         }
         $size = isset($options['totalSizeInBytes']) ? (int) $options['totalSizeInBytes'] : ($bytes === null ? null : strlen($bytes));
-        if ($preset['maxSizeInBytes'] && $size !== null && $size > $preset['maxSizeInBytes']) {
-            self::fail(ErrorCodes::UPLOAD_TOO_LARGE, null, 'This upload is larger than the upload preset allows.',
-                ['limitBytes' => $preset['maxSizeInBytes'], 'source' => 'preset']);
+        if ($uploader['maxSizeInBytes'] && $size !== null && $size > $uploader['maxSizeInBytes']) {
+            self::fail(ErrorCodes::UPLOAD_TOO_LARGE, null, 'This upload is larger than the uploader allows.',
+                ['limitBytes' => $uploader['maxSizeInBytes'], 'source' => 'uploader']);
         }
-        $options['folderId'] = $preset['folderId'] ?? $options['folderId'] ?? null;
-        $options['visibility'] = $preset['visibility'];
-        $options['processingOptions'] = $options['processingOptions'] ?? $preset['processingOptions'] ?? [];
-        $options['processingOptions']['retainContent'] = $options['processingOptions']['retainContent'] ?? $preset['processingOptions']['retainContent'] ?? null;
+        $options['folderId'] = $uploader['folderId'] ?? $options['folderId'] ?? null;
+        $options['siteId'] = $uploader['siteId'];
+        $site = $this->sites[$uploader['siteId']] ?? null;
+        $options = $site === null ? $options : self::withSiteFolder($options, $site);
+        $options['visibility'] = $uploader['visibility'];
+        $options['processingOptions'] = $options['processingOptions'] ?? $uploader['processingOptions'] ?? [];
+        $options['processingOptions']['retainContent'] = $options['processingOptions']['retainContent'] ?? $uploader['processingOptions']['retainContent'] ?? null;
         return $options;
     }
 
-    /** Whether a preset's `allowedContentTypes`, such as `image/*` or `.pdf`, accept a file. */
-    private static function acceptedByPreset(string $name, string $contentType, array $allowed): bool
+    /** Upload options going into `$site`'s default folder when they name no folder. */
+    private static function withSiteFolder(array $options, array $site): array
+    {
+        $options['folderId'] ??= $site['defaultFolderId'] ?? null;
+        return $options;
+    }
+
+    /** Whether an uploader's `allowedContentTypes`, such as `image/*` or `.pdf`, accept a file. */
+    private static function acceptedByUploader(string $name, string $contentType, array $allowed): bool
     {
         $type = strtolower($contentType);
         $name = strtolower($name);
@@ -2726,7 +2756,48 @@ final class MockServerClient
 
     private function listAssets(array $query): array
     {
-        return $this->page($this->assets, $query, Values::json([$this->projectId, $query['filter'] ?? null]));
+        $siteId = $query['siteId'] ?? null;
+        $uploaderId = $query['uploaderId'] ?? null;
+        if ($siteId !== null) {
+            $this->site((string) $siteId);
+        }
+        $listed = array_filter($this->assets, fn (array $asset): bool => self::fromSiteAndUploader($asset, $query));
+        return $this->page($listed, $query, Values::json([$this->projectId, $query['filter'] ?? null, $siteId, $uploaderId]));
+    }
+
+    /** Whether an asset came from the query's `siteId` and through its `uploaderId`, when it names them. */
+    private static function fromSiteAndUploader(array $asset, array $query): bool
+    {
+        return (!isset($query['siteId']) || ($asset['siteId'] ?? null) === $query['siteId'])
+            && (!isset($query['uploaderId']) || ($asset['uploaderId'] ?? null) === $query['uploaderId']);
+    }
+
+    /**
+     * `GET /projects/:projectId/sites/:siteId/{assets,authors,uploaders}`: the project-wide list,
+     * kept to the site. The site comes from the path, so the query can't name one.
+     */
+    private function listSiteResource(string $siteId, string $list, array $query): array
+    {
+        if (array_key_exists('siteId', $query)) {
+            self::unknownField('', 'siteId');
+        }
+        $this->site($siteId);
+        $query['siteId'] = $siteId;
+        return match ($list) {
+            'assets' => $this->listAssets($query),
+            'authors' => $this->listAuthors($query),
+            default => $this->listUploaders($query),
+        };
+    }
+
+    /** `GET /projects/:projectId/uploaders`: oldest first, the `siteId`'s alone when the query names one. */
+    private function listUploaders(array $query): array
+    {
+        $siteId = $query['siteId'] ?? null;
+        unset($query['siteId']);
+        $uploaders = array_filter($this->uploaders, fn (array $uploader) => $siteId === null || $uploader['siteId'] === $siteId);
+        return $this->page($uploaders, $query, Values::json(['uploaders', $this->projectId, $siteId]),
+            [['field' => 'createdAt', 'direction' => 'asc']]);
     }
 
     /**
@@ -3111,6 +3182,9 @@ final class MockServerClient
         $tokens = array_slice(array_values(array_unique(preg_split('/\s+/', $normalized))), 0, 8);
         $items = [];
         foreach ($this->assets as $asset) {
+            if (!self::fromSiteAndUploader($asset, $query)) {
+                continue;
+            }
             $values = [];
             foreach (self::SEARCH_FIELDS as $field => $path) {
                 $value = $asset;
@@ -3353,7 +3427,9 @@ final class MockServerClient
 
     /**
      * `GET /projects/:projectId/authors`: most recently seen first unless `sort` (`lastSeenAt`,
-     * `createdAt`, `strikes` and `id`) says otherwise, filtered by stored `status`.
+     * `createdAt`, `strikes` and `id`) says otherwise, filtered by stored `status`. With `siteId`,
+     * only the authors with uploads from the site, each with its `site` counts: like the API, those
+     * counts order the page, while each author's status and strikes stay project-wide.
      */
     private function listAuthors(array $query): array
     {
@@ -3361,13 +3437,53 @@ final class MockServerClient
         if ($status !== null && !in_array($status, self::AUTHOR_STATUSES, true)) {
             self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'status', $status);
         }
-        $authors = array_filter($this->authors, fn (array $author) => $status === null || $author['status'] === $status);
+        $siteId = isset($query['siteId']) ? (string) $query['siteId'] : null;
+        unset($query['siteId']);
+        if ($siteId !== null) {
+            $this->site($siteId);
+        }
+        $activity = $siteId === null ? [] : $this->siteAuthorActivity($siteId);
+        $authors = array_filter($this->authors, fn (array $author) => ($status === null || $author['status'] === $status)
+            && ($siteId === null || isset($activity[$author['authorId']])));
         $authors = array_map(fn (array $author) => $this->strikes($author) + $author, $authors);
-        $page = $this->page($authors, $query, Values::json(['authors', $this->projectId, $status ?? '']),
+        // The site's own counts order its list.
+        $rows = array_map(fn (array $author) => $siteId === null ? $author : ['strikes' => $activity[$author['authorId']]['strikes'],
+            'createdAt' => $activity[$author['authorId']]['firstSeenAt'], 'lastSeenAt' => $activity[$author['authorId']]['lastSeenAt']] + $author,
+            $authors);
+        $page = $this->page($rows, $query, Values::json(['authors', $this->projectId, $status ?? '', $siteId ?? '']),
             [['field' => 'lastSeenAt', 'direction' => 'desc']], ['lastSeenAt', 'createdAt', 'strikes', 'id']);
-        $page['items'] = array_map(fn (array $author) => $this->toAuthor($author), $page['items']);
+        $page['items'] = array_map(fn (array $row) => $this->toAuthor($this->authors[$row['authorId']])
+            + ($siteId === null ? [] : ['site' => $activity[$row['authorId']]]), $page['items']);
         return $page;
     }
+
+    /**
+     * Each author's uploads from a site since the author's record began: when they were first and
+     * last seen there, and their strikes there.
+     *
+     * @return array<string, array{siteId: string, strikes: int, firstSeenAt: int, lastSeenAt: int}>
+     */
+    private function siteAuthorActivity(string $siteId): array
+    {
+        $activity = [];
+        foreach ($this->assets as $asset) {
+            $author = $this->authors[$asset['authorId'] ?? ''] ?? null;
+            if ($author === null || ($asset['parentId'] ?? null) !== null || ($asset['siteId'] ?? null) !== $siteId
+                || $asset['createdAt'] < $author['createdAt']) {
+                continue;
+            }
+            $seen = $activity[$author['authorId']] ?? ['siteId' => $siteId, 'strikes' => 0, 'firstSeenAt' => $asset['createdAt'],
+                'lastSeenAt' => $asset['createdAt']];
+            $seen['firstSeenAt'] = min($seen['firstSeenAt'], $asset['createdAt']);
+            $seen['lastSeenAt'] = max($seen['lastSeenAt'], $asset['createdAt']);
+            if (in_array($asset['classification']['moderation']['decision'] ?? null, ['blocked', 'purged'], true)) {
+                $seen['strikes']++;
+            }
+            $activity[$author['authorId']] = $seen;
+        }
+        return $activity;
+    }
+
 
     /** GET, PATCH and DELETE /projects/:projectId/authors/:authorId, like the API. */
     private function authorRoute(string $method, string $authorId, array $json): ?array
@@ -3803,19 +3919,35 @@ final class MockServerClient
     /** `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`. */
     private function createSite(array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['name', 'origins', 'comments']);
+        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments']);
         $name = self::saneName($json['name'] ?? null, '', $json);
         $origins = self::checkSiteOrigins(self::member($json, 'origins'));
+        $folderId = $this->siteFolderId($json) ?? null;
         $comments = self::checkCommentSettings($json);
         if (count($this->sites) >= self::SITES_MAX_PER_PROJECT) {
             self::fail(ErrorCodes::SITE_LIMIT_REACHED, null, 'The project has the most sites it can have.');
         }
         $now = ($this->now)();
         $site = ['id' => ($this->createId)('site'), 'projectId' => $this->projectId, 'name' => $name, 'origins' => $origins,
-            'comments' => self::resolveCommentSettings($comments), 'createdAt' => $now, 'updatedAt' => $now, 'revision' => 1];
+            'defaultFolderId' => $folderId, 'comments' => self::resolveCommentSettings($comments),
+            'createdAt' => $now, 'updatedAt' => $now, 'revision' => 1];
         // Like the API, a new site is 201 Created.
         $this->status = 201;
         return $this->sites[$site['id']] = $site;
+    }
+
+    /** A site body's `defaultFolderId`: one of the project's folders, or null for none. */
+    private function siteFolderId(array $json): ?string
+    {
+        $folderId = $json['defaultFolderId'] ?? null;
+        if ($folderId === null) {
+            return null;
+        }
+        if (!is_string($folderId)) {
+            self::invalid('validation/invalid-type', 'defaultFolderId', $folderId);
+        }
+        $this->folder($folderId);
+        return $folderId;
     }
 
     /** GET, PATCH and DELETE /sites/:siteId, its import and its lists, like the API. */
@@ -3857,9 +3989,10 @@ final class MockServerClient
      */
     private function updateSite(string $siteId, array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['name', 'origins', 'comments', 'revision']);
+        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'revision']);
         $name = array_key_exists('name', $json) ? self::saneName($json['name'], '', $json) : null;
         $origins = array_key_exists('origins', $json) ? self::checkSiteOrigins($json['origins']) : null;
+        $folderId = $this->siteFolderId($json);
         $comments = self::checkCommentSettings($json);
         if (array_key_exists('revision', $json) && !is_int($json['revision'])) {
             self::invalid('validation/invalid-type', 'revision', $json['revision']);
@@ -3869,6 +4002,7 @@ final class MockServerClient
             self::fail(ErrorCodes::SITE_CHANGED, null, 'The site changed after you read it.');
         }
         $site = ['name' => $name ?? $site['name'], 'origins' => $origins ?? $site['origins'],
+            'defaultFolderId' => array_key_exists('defaultFolderId', $json) ? $folderId : ($site['defaultFolderId'] ?? null),
             'comments' => self::resolveCommentSettings($comments, $site['comments']), 'updatedAt' => ($this->now)(),
             'revision' => $site['revision'] + 1] + $site;
         return $this->sites[$siteId] = $site;
@@ -4740,7 +4874,7 @@ final class MockServerClient
         throw new \LogicException("MockServerClient does not emulate $method /lenses/$id; enqueue a response for it");
     }
 
-    // Configuration: upload presets, project settings and metadata fields, like the API's.
+    // Configuration: uploaders, project settings and metadata fields, like the API's.
 
     /** The API's defaults for the project settings. */
     private const DEFAULT_PROJECT_SETTINGS = ['retainContent' => true, 'blockUnmoderatedAssets' => true, 'storeSensitiveMetadata' => false,
@@ -4754,39 +4888,43 @@ final class MockServerClient
     }
 
     /**
-     * Creates or replaces each preset by key, like the API: every preset's revision (0 for one that
-     * must not exist) and settings are checked before any is saved, fields left out return to their
-     * defaults, and an unchanged preset keeps its revision.
+     * Creates or replaces each uploader by key, like the API: every uploader's revision (0 for one
+     * that must not exist), site and settings are checked before any is saved, fields left out
+     * return to their defaults, and an unchanged uploader keeps its revision.
      */
-    private function ensureUploadPresets(array $json): array
+    private function ensureUploaders(array $json): array
     {
-        $definitions = $json['uploadPresets'] ?? null;
+        $definitions = $json['uploaders'] ?? null;
         if (!is_array($definitions) || !array_is_list($definitions)) {
-            self::invalidMember('validation/invalid-type', '', $json, 'uploadPresets');
+            self::invalidMember('validation/invalid-type', '', $json, 'uploaders');
         }
         if ($definitions === []) {
-            self::invalid('validation/too-small', 'uploadPresets', []);
+            self::invalid('validation/too-small', 'uploaders', []);
         }
         $list = fn (mixed $value): ?array => is_array($value) && $value !== [] ? array_values(array_unique($value)) : null;
         $plans = [];
         foreach ($definitions as $index => $definition) {
             if (!is_array($definition) || ($definition !== [] && array_is_list($definition))) {
-                self::invalid('validation/invalid-type', "uploadPresets.$index", $definition);
+                self::invalid('validation/invalid-type', "uploaders.$index", $definition);
             }
             if (!is_string($definition['key'] ?? null)) {
-                self::invalidMember('validation/invalid-type', "uploadPresets.$index", $definition, 'key');
+                self::invalidMember('validation/invalid-type', "uploaders.$index", $definition, 'key');
             }
             if ($definition['key'] === '') {
-                self::invalid('validation/too-small', "uploadPresets.$index.key", '');
+                self::invalid('validation/too-small', "uploaders.$index.key", '');
             }
-            self::saneName($definition['name'] ?? null, "uploadPresets.$index", $definition);
-            $existing = $this->uploadPresets[$definition['key']] ?? null;
+            if (!is_string($definition['siteId'] ?? null)) {
+                self::invalidMember('validation/invalid-type', "uploaders.$index", $definition, 'siteId');
+            }
+            self::saneName($definition['name'] ?? null, "uploaders.$index", $definition);
+            $existing = $this->uploaders[$definition['key']] ?? null;
             if (array_key_exists('revision', $definition) && $definition['revision'] !== ($existing['revision'] ?? 0)) {
-                self::fail(ErrorCodes::UPLOAD_PRESET_REVISION_CONFLICT, null, 'The upload preset changed since you read it.',
+                self::fail(ErrorCodes::UPLOADER_REVISION_CONFLICT, null, 'The uploader changed since you read it.',
                     ['key' => $definition['key'], 'revision' => $existing['revision'] ?? 0]);
             }
             $values = [
                 'key' => $definition['key'],
+                'siteId' => $definition['siteId'],
                 'name' => $definition['name'],
                 'access' => $definition['access'] ?? 'token',
                 'enabled' => $definition['enabled'] ?? true,
@@ -4798,10 +4936,12 @@ final class MockServerClient
                 'processingOptions' => $definition['processingOptions'] ?? null,
                 'revealDecision' => $definition['revealDecision'] ?? false,
                 'dailyUploadLimit' => $definition['dailyUploadLimit'] ?? null,
-                'allowedOrigins' => $list($definition['allowedOrigins'] ?? null),
             ];
             if ($values['access'] === 'anyone' && !$values['dailyUploadLimit']) {
-                self::fail(ErrorCodes::UPLOAD_PRESET_DAILY_LIMIT_REQUIRED, null, 'A preset anyone can upload through needs a daily upload limit.');
+                self::fail(ErrorCodes::UPLOADER_DAILY_LIMIT_REQUIRED, null, 'An uploader anyone can upload through needs a daily upload limit.');
+            }
+            if (!isset($this->sites[$values['siteId']])) {
+                self::fail(ErrorCodes::UPLOADER_INVALID_SITE, null, "The uploader's site is not one of the project's sites.");
             }
             $plans[] = [$existing, $values];
         }
@@ -4812,22 +4952,22 @@ final class MockServerClient
                 continue;
             }
             $now = ($this->now)();
-            $saved[] = $this->uploadPresets[$values['key']] = ['id' => $existing['id'] ?? ($this->createId)('preset'), 'projectId' => $this->projectId,
+            $saved[] = $this->uploaders[$values['key']] = ['id' => $existing['id'] ?? ($this->createId)('upl'), 'projectId' => $this->projectId,
                 'createdByUserId' => null] + $values + ['revision' => ($existing['revision'] ?? 0) + 1, 'createdAt' => $existing['createdAt'] ?? $now,
                 'updatedAt' => $now];
         }
-        return ['uploadPresets' => $saved];
+        return ['uploaders' => $saved];
     }
 
-    private function deleteUploadPreset(string $id): null
+    private function deleteUploader(string $id): null
     {
-        foreach ($this->uploadPresets as $key => $preset) {
-            if ($preset['id'] === $id) {
-                unset($this->uploadPresets[$key]);
+        foreach ($this->uploaders as $key => $uploader) {
+            if ($uploader['id'] === $id) {
+                unset($this->uploaders[$key]);
                 return null;
             }
         }
-        self::fail(ErrorCodes::UPLOAD_PRESET_NOT_FOUND, null, 'Upload preset not found.');
+        self::fail(ErrorCodes::UPLOADER_NOT_FOUND, null, 'Uploader not found.');
     }
 
     /** The project settings with the API's defaults filled in. */

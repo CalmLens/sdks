@@ -248,7 +248,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
 
     /**
      * @param value returns a new ID for an object of the kind the prefix names ({@code asset},
-     *     {@code fldr}, {@code hl}, {@code hle}, {@code pol}, {@code lens}, {@code preset}, {@code evt}, {@code rev} or
+     *     {@code fldr}, {@code hl}, {@code hle}, {@code pol}, {@code lens}, {@code upl}, {@code evt}, {@code rev} or
      *     {@code batch}); by
      *     default, like the API, the prefix, {@code _} and 20 random base62 characters, such as
      *     {@code asset_e5Gm2Rk8XqT3wLp9VbN4}
@@ -384,7 +384,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * fixed time and nonce, so a test can compare exact tokens.
    *
    * @param apiKey the API key that signs it
-   * @param options the preset, optional external ID and lifetime
+   * @param options the uploader, optional external ID and lifetime
    * @param now the signing time, in milliseconds since the Unix epoch
    * @param nonce the token's nonce
    * @return the token and when it expires
@@ -823,13 +823,13 @@ public final class MockCalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * What a browser sends when it uploads through an upload preset: the file and, as the page sends
+   * What a browser sends when it uploads through an uploader: the file and, as the page sends
    * them, the upload token your server signed ({@code uploadTokens().sign}) and the page's origin.
    *
    * @param name the file's name
    * @param content the file's bytes
    * @param contentType the file's content type, such as {@code image/png}
-   * @param token the upload token, or null for a preset anyone may upload through
+   * @param token the upload token, or null for an uploader anyone may upload through
    * @param origin the page's origin, such as {@code https://app.example.com}, or null
    * @param queue whether the upload returns as soon as it is stored, with its decision pending, as
    *     an upload sent with {@code ?wait=false} does; otherwise it waits for its decision, as in CalmLens
@@ -859,28 +859,29 @@ public final class MockCalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * Simulates a browser uploading through an upload preset, as CalmLens receives it at {@code POST
-   * /upload-presets/:id/assets}: the preset (made with {@code uploadPresets().ensure}) must be on and
-   * allow the page's origin, its upload token must be one this client's API key signed for the
-   * preset and still good, and a preset that needs a token refuses an upload without one. Each token
-   * uploads one asset, under the external ID it was signed for. The asset then goes through the
-   * preset (its folder, visibility, content types, size and processing options) and is processed
+   * Simulates a browser uploading through an uploader, as CalmLens receives it at {@code POST
+   * /uploaders/:id/assets}: the uploader (made with {@code uploaders().ensure}) must be on and its
+   * site must list the page's origin (a site with no origins accepts any), its upload token must be
+   * one this client's API key signed for the uploader and still good, and an uploader that needs a
+   * token refuses an upload without one. Each token uploads one asset, under the external ID it was
+   * signed for. The asset then goes through the uploader (its site, folder, visibility, content
+   * types, size and processing options) and is processed
    * like any upload, with its {@code asset.uploaded} event, and waits for its decision unless the upload
    * is {@linkplain BrowserUpload#withQueue queued}. It isn't one of {@link #requests()}.
    *
-   * @param uploadPresetId the preset's ID
+   * @param uploaderId the uploader's ID
    * @param upload the file, token and origin
    * @return the stored asset, as your server sees it
    * @throws ApiException the API's code for a refused upload, such as {@link
-   *     ErrorCodes#UPLOAD_PRESET_TOKEN_REQUIRED}, {@link ErrorCodes#UPLOAD_TOKEN_INVALID}, {@link
+   *     ErrorCodes#UPLOADER_TOKEN_REQUIRED}, {@link ErrorCodes#UPLOAD_TOKEN_INVALID}, {@link
    *     ErrorCodes#UPLOAD_TOKEN_EXPIRED}, {@link ErrorCodes#UPLOAD_TOKEN_USED} or {@link
-   *     ErrorCodes#UPLOAD_PRESET_ORIGIN_NOT_ALLOWED}
+   *     ErrorCodes#UPLOADER_ORIGIN_NOT_ALLOWED}
    */
-  public synchronized Asset receiveBrowserUpload(String uploadPresetId, BrowserUpload upload) {
-    Objects.requireNonNull(uploadPresetId, "uploadPresetId");
+  public synchronized Asset receiveBrowserUpload(String uploaderId, BrowserUpload upload) {
+    Objects.requireNonNull(uploaderId, "uploaderId");
     Objects.requireNonNull(upload, "upload");
     try {
-      JsonObject asset = api.presetUpload(uploadPresetId, upload.token(), upload.origin(), upload.name(), upload.content().clone(), upload.contentType(), upload.queue());
+      JsonObject asset = api.uploaderUpload(uploaderId, upload.token(), upload.origin(), upload.name(), upload.content().clone(), upload.contentType(), upload.queue());
       return Json.GSON.fromJson(api.publish(asset), Asset.class);
     } catch (MockApi.Failure refused) {
       Transport.Response response = MockApi.error(refused);

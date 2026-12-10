@@ -14,22 +14,34 @@ import { EXAMPLE_IDS } from "../../src/contract/Ids.js";
 import { CalmLensError } from "../../src/server";
 import { createMockApiKey, MockCalmLensServerClient } from "../../src/testing";
 
-const newClient = () =>
-  new MockCalmLensServerClient({ apiKey: createMockApiKey(), projectId: EXAMPLE_IDS.proj });
+/** A mock project with the site its uploaders belong to. */
+const newClient = async () => {
+  const client = new MockCalmLensServerClient({
+    apiKey: createMockApiKey(),
+    projectId: EXAMPLE_IDS.proj,
+  });
+  const site = await client.sites.create({ name: "App", origins: [] });
+  return { client, siteId: site.id };
+};
 
-const config: ConfigurationFile = {
+const configFor = (siteId: string): ConfigurationFile => ({
   policies: { "Kids section": { presetId: "children-platform" } },
   policy: "Kids section",
-  uploadPresets: {
-    avatars: { name: "Avatars", allowedContentTypes: ["image/*"], policy: "Kids section" },
-    feedback: { name: "Feedback", access: "anyone", dailyUploadLimit: 20 },
+  uploaders: {
+    avatars: {
+      siteId,
+      name: "Avatars",
+      allowedContentTypes: ["image/*"],
+      policy: "Kids section",
+    },
+    feedback: { siteId, name: "Feedback", access: "anyone", dailyUploadLimit: 20 },
   },
   lenses: { card: { name: "Card", transform: { width: 640, format: "webp" } } },
   metadataFields: {
     userId: { title: "User", type: "string", icon: "user", color: "#2563eb" },
   },
   settings: { blockUnmoderatedAssets: false },
-};
+});
 
 const apply = async (client: MockCalmLensServerClient, file: ConfigurationFile, prune = false) => {
   const state = await readConfigurationState(client, file);
@@ -39,7 +51,8 @@ const apply = async (client: MockCalmLensServerClient, file: ConfigurationFile, 
 };
 
 test("apply makes what the file lists, then plan finds nothing to change", async () => {
-  const client = newClient();
+  const { client, siteId } = await newClient();
+  const config = configFor(siteId);
   const first = planConfiguration(config, await readConfigurationState(client, config));
   expect(first.changes.map(({ kind, action, name }) => `${action} ${kind} ${name}`)).toEqual([
     "create policy Kids section",
@@ -47,15 +60,15 @@ test("apply makes what the file lists, then plan finds nothing to change", async
     "create metadataField userId",
     "update settings settings",
     "create lens card",
-    "create uploadPreset avatars",
-    "create uploadPreset feedback",
+    "create uploader avatars",
+    "create uploader feedback",
   ]);
 
   await apply(client, config);
 
   const kids = (await client.policies.retrieveAssigned()).id;
   expect((await client.policies.retrieveAssigned()).name).toBe("Kids section");
-  const presets = (await client.uploadPresets.list()).items;
+  const presets = (await client.uploaders.list()).items;
   expect(presets.map(({ key, policyId }) => [key, policyId])).toEqual([
     ["avatars", kids],
     ["feedback", null],
@@ -70,60 +83,63 @@ test("apply makes what the file lists, then plan finds nothing to change", async
 });
 
 test("a changed file updates only what differs, and prune deletes only when asked", async () => {
-  const client = newClient();
+  const { client, siteId } = await newClient();
+  const config = configFor(siteId);
   await apply(client, config);
   const changed: ConfigurationFile = {
     ...config,
-    uploadPresets: { avatars: { ...config.uploadPresets!.avatars!, name: "Profile pictures" } },
+    uploaders: { avatars: { ...config.uploaders!.avatars!, name: "Profile pictures" } },
     lenses: {},
   };
 
   const kept = await apply(client, changed);
   expect(
     kept.changes.map(({ action, kind, name, fields }) => [action, kind, name, fields]),
-  ).toEqual([["update", "uploadPreset", "avatars", ["name"]]]);
-  expect((await client.uploadPresets.list()).items.map(({ key }) => key)).toEqual([
+  ).toEqual([["update", "uploader", "avatars", ["name"]]]);
+  expect((await client.uploaders.list()).items.map(({ key }) => key)).toEqual([
     "avatars",
     "feedback",
   ]);
-  expect((await client.uploadPresets.list()).items[0]).toMatchObject({
+  expect((await client.uploaders.list()).items[0]).toMatchObject({
     name: "Profile pictures",
     revision: 2,
   });
 
   await apply(client, changed, true);
-  expect((await client.uploadPresets.list()).items.map(({ key }) => key)).toEqual(["avatars"]);
+  expect((await client.uploaders.list()).items.map(({ key }) => key)).toEqual(["avatars"]);
   expect((await client.lenses.list()).items).toEqual([]);
   // Policies are never pruned: other projects may use them.
   expect((await client.policies.list()).items.map(({ name }) => name)).toContain("Kids section");
 });
 
 test("apply refuses a change made after the project was read", async () => {
-  const client = newClient();
-  await apply(client, config);
+  const { client, siteId } = await newClient();
+  await apply(client, configFor(siteId));
   const changed: ConfigurationFile = {
-    uploadPresets: { avatars: { name: "From the file" } },
+    uploaders: { avatars: { siteId, name: "From the file" } },
     settings: { blockUnmoderatedAssets: true },
   };
   const state = await readConfigurationState(client, changed);
   const plan = planConfiguration(changed, state);
   // Someone saves in the meantime.
-  await client.uploadPresets.ensure({
-    uploadPresets: [{ key: "avatars", name: "From the portal" }],
+  await client.uploaders.ensure({
+    uploaders: [{ key: "avatars", siteId, name: "From the portal" }],
   });
 
   const error = await applyConfiguration(client, changed, state, plan).catch((caught) => caught);
   expect(error).toBeInstanceOf(CalmLensError);
-  expect((error as CalmLensError).code).toBe("upload-preset/revision-conflict");
-  expect((await client.uploadPresets.list()).items[0]?.name).toBe("From the portal");
+  expect((error as CalmLensError).code).toBe("uploader/revision-conflict");
+  expect((await client.uploaders.list()).items[0]?.name).toBe("From the portal");
 });
 
 test("the file must name known sections and policies", async () => {
   expect(() => parseConfiguration('{"presets": {}}')).toThrow(ConfigurationError);
   expect(() => parseConfiguration("[]")).toThrow(ConfigurationError);
   expect(() => parseConfiguration('{"policies": {"Empty": {}}}')).toThrow(ConfigurationError);
-  const file = { uploadPresets: { avatars: { name: "A", policy: "Missing" } } };
-  const state = await readConfigurationState(newClient(), file);
+  const file = {
+    uploaders: { avatars: { siteId: EXAMPLE_IDS.site, name: "A", policy: "Missing" } },
+  };
+  const state = await readConfigurationState((await newClient()).client, file);
   expect(() => planConfiguration(file, state)).toThrow(ConfigurationError);
 });
 

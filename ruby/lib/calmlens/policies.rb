@@ -37,7 +37,7 @@ module CalmLens
 
     # Creates a policy from `settings` (defining every category) with a `name`, or a copy of the
     # latest release of a built-in preset with `preset_id`. It moderates nothing until it is
-    # assigned to a project or named on an upload preset.
+    # assigned to a project or named on an uploader.
     # @option options [String] :name required with `settings`; a preset copy defaults to its name
     # @option options [String] :description
     # @option options [Hash, PolicySettings] :settings `category_settings` with every category, each
@@ -101,7 +101,7 @@ module CalmLens
       end
     end
 
-    # Deletes a policy that no project or upload preset uses.
+    # Deletes a policy that no project or uploader uses.
     # @param policy_id [String]
     # @return [nil]
     def delete(policy_id, **options)
@@ -112,7 +112,7 @@ module CalmLens
     end
 
     # Chooses the policy the project moderates with. Later uploads use it, except those through an
-    # upload preset that names its own policy.
+    # uploader that names its own policy.
     # @option options [String] :policy_id
     # @return [Policy]
     def assign(**options)

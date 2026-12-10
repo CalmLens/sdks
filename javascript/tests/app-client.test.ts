@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { CalmLensAppClient, type CalmLensError } from "../src/app";
 
-const PRESET_ID = "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P";
+const PRESET_ID = "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
 const API_KEY = "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef";
 
 interface Sent {
@@ -28,14 +28,14 @@ const createPresetClient = (token?: string | (() => string | Promise<string>)) =
     return Response.json({
       id: assetId ?? "asset-1",
       name: "photo.png",
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       createdAt: 1,
       upload: { status: "completed", partsReceived: null },
       classification: { status: "processing", failureReason: null },
     });
   };
   const client = new CalmLensAppClient({
-    uploadPresetId: PRESET_ID,
+    uploaderId: PRESET_ID,
     token,
     fetch: fetchImpl,
     uploadFetch: fetchImpl,
@@ -64,8 +64,8 @@ describe("CalmLensAppClient", () => {
     await client.assets.classify({ name: "b.png", content: image });
 
     expect(sent.map(({ method, path, upload }) => `${method} ${path} ${upload}`)).toEqual([
-      `POST /v1/upload-presets/${PRESET_ID}/assets content`,
-      `POST /v1/upload-presets/${PRESET_ID}/assets content`,
+      `POST /v1/uploaders/${PRESET_ID}/assets content`,
+      `POST /v1/uploaders/${PRESET_ID}/assets content`,
     ]);
     expect(sent.map(({ authorization }) => authorization)).toEqual([
       "Bearer clut_token-1",
@@ -98,9 +98,9 @@ describe("CalmLensAppClient", () => {
     await client.assets.retrieve({ assetId: started.id });
 
     expect(sent.map(({ method, path, upload }) => `${method} ${path} ${upload}`)).toEqual([
-      `POST /v1/upload-presets/${PRESET_ID}/assets part`,
-      `POST /v1/upload-presets/${PRESET_ID}/assets/${started.id}/part part`,
-      `GET /v1/upload-presets/${PRESET_ID}/assets/${started.id} null`,
+      `POST /v1/uploaders/${PRESET_ID}/assets part`,
+      `POST /v1/uploaders/${PRESET_ID}/assets/${started.id}/part part`,
+      `GET /v1/uploaders/${PRESET_ID}/assets/${started.id} null`,
     ]);
     expect(new Set(sent.map(({ authorization }) => authorization))).toEqual(
       new Set(["Bearer clut_token-1"]),
@@ -125,7 +125,7 @@ describe("CalmLensAppClient", () => {
     expect(inspect(client)).not.toContain("clut_secret-token");
     expect(JSON.stringify(client)).not.toContain("clut_secret-token");
     expect(client.toJSON()).toEqual({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       baseUrl: "https://api.calmlens.com/v1",
     });
   });
@@ -135,12 +135,12 @@ describe("CalmLensAppClient", () => {
       () =>
         new CalmLensAppClient({
           apiKey: API_KEY,
-          uploadPresetId: PRESET_ID,
+          uploaderId: PRESET_ID,
         } as never),
     ).toThrow(expect.objectContaining({ code: "sdk/invalid-config" }));
   });
 
-  it("requires an upload preset", () => {
+  it("requires an uploader", () => {
     expect(() => new CalmLensAppClient({} as never)).toThrow(
       expect.objectContaining({ code: "sdk/invalid-config" }),
     );

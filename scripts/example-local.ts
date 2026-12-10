@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
  * Local mode needs a CalmLens development instance on localhost:6110 (API) and localhost:6130
  * (CDN) with dev sign-in, which only the CalmLens team runs. It signs in to that instance, finds or
  * creates a "<Example> (local)" project, keeps an API key with only the example's grants in
- * `.local/<example>/state.json` (and an upload preset when the example needs one), then starts the
+ * `.local/<example>/state.json` (and an uploader when the example needs one), then starts the
  * example's dev command with its environment variables. Secrets are passed through the child's
  * environment (or an ignored mode-600 file for Wrangler), never through argv or tracked files.
  * To try an example against your own CalmLens project instead, follow its README.
@@ -50,7 +50,7 @@ type Action =
   | "comments:read"
   | "comments:write";
 
-/** The fields this launcher sets on an upload preset, as the private API accepts them. */
+/** The fields this launcher sets on an uploader, as the private API accepts them. */
 type PresetSettings = {
   access: "token" | "anyone";
   allowedContentTypes: string[];
@@ -66,7 +66,7 @@ type Provisioned = {
   keyId: string;
   key: string;
   testInputKey: string;
-  uploadPresetId?: string;
+  uploaderId?: string;
 };
 
 type Run = {
@@ -271,7 +271,7 @@ export const examples: Record<string, Example> = {
       command: ["go", "run", "."],
       env: {
         ...calmlensEnv(credentials),
-        CALMLENS_UPLOAD_PRESET_ID: credentials.uploadPresetId ?? "",
+        CALMLENS_UPLOADER_ID: credentials.uploaderId ?? "",
       },
     }),
   },
@@ -295,7 +295,7 @@ export const examples: Record<string, Example> = {
       command: ["bun", "run", "dev", "--port", "6410", "--strictPort", ...args],
       env: {
         ...calmlensEnv(credentials),
-        CALMLENS_UPLOAD_PRESET_ID: credentials.uploadPresetId ?? "",
+        CALMLENS_UPLOADER_ID: credentials.uploaderId ?? "",
       },
     }),
   },
@@ -361,10 +361,10 @@ export const examples: Record<string, Example> = {
         env: {
           CALMLENS_API_KEY: credentials.key,
           CALMLENS_PROJECT_ID: credentials.projectId,
-          CALMLENS_UPLOAD_PRESET_ID: credentials.uploadPresetId ?? "",
+          CALMLENS_UPLOADER_ID: credentials.uploaderId ?? "",
           // The iOS Simulator reaches the Mac at 127.0.0.1.
           EXPO_PUBLIC_CALMLENS_BASE_URL: "http://127.0.0.1:6110/v1",
-          EXPO_PUBLIC_CALMLENS_UPLOAD_PRESET_ID: credentials.uploadPresetId ?? "",
+          EXPO_PUBLIC_CALMLENS_UPLOADER_ID: credentials.uploaderId ?? "",
           EXPO_PUBLIC_TOKEN_SERVER_URL: "http://127.0.0.1:6411/upload-token",
         },
         // The token server on 127.0.0.1:6411.
@@ -395,7 +395,7 @@ const waitForApi = async () => {
 
 type SavedState = { projectId: string; keyId: string; key: string; grants?: Action[] };
 
-/** Finds or creates the example's local project, key and upload preset. */
+/** Finds or creates the example's local project, key and uploader. */
 export async function provisionLocalExample(id: string): Promise<Provisioned> {
   const example = examples[id];
   if (!example) throw new Error(`Unknown example ${id}.`);
@@ -448,18 +448,18 @@ export async function provisionLocalExample(id: string): Promise<Provisioned> {
       })
     ).project;
 
-  let uploadPresetId: string | undefined;
+  let uploaderId: string | undefined;
   if (example.preset) {
     const presetName = `${example.name} local uploads`;
     const settings = { name: presetName, enabled: true, folderId: null, ...example.preset };
     const existing = await find<{ id: string; name: string }>(
-      `/projects/${project.id}/upload-presets/page`,
+      `/projects/${project.id}/uploaders/page`,
       (item) => item.name === presetName,
     );
     // Updating an existing preset keeps it in line with the settings above.
-    uploadPresetId = existing
-      ? (await request<{ id: string }>(`/upload-presets/${existing.id}`, settings, "PATCH")).id
-      : (await request<{ id: string }>(`/projects/${project.id}/upload-presets`, settings)).id;
+    uploaderId = existing
+      ? (await request<{ id: string }>(`/uploaders/${existing.id}`, settings, "PATCH")).id
+      : (await request<{ id: string }>(`/projects/${project.id}/uploaders`, settings)).id;
   }
 
   let saved: SavedState | undefined;
@@ -504,7 +504,7 @@ export async function provisionLocalExample(id: string): Promise<Provisioned> {
     keyId: credentials.keyId,
     key: credentials.key,
     testInputKey: project.testInputKey ?? "",
-    uploadPresetId,
+    uploaderId,
   };
 }
 
@@ -535,7 +535,7 @@ if (import.meta.main) {
           keyId: "<key-id>",
           key: "<api-key>",
           testInputKey: "<test-input-key>",
-          uploadPresetId: example.preset ? "<upload-preset-id>" : undefined,
+          uploaderId: example.preset ? "<uploader-id>" : undefined,
         }
       : await provisionLocalExample(id);
   const livePlan = example.run(credentials, args, stateDirectory);
@@ -575,8 +575,8 @@ if (import.meta.main) {
     process.stdout.write(
       `${example.name} is using the ${example.name} (local) project on ${api}.\n`,
     );
-    if (credentials.uploadPresetId)
-      process.stdout.write(`Upload preset: ${credentials.uploadPresetId}\n`);
+    if (credentials.uploaderId)
+      process.stdout.write(`Uploader: ${credentials.uploaderId}\n`);
   }
   const children = [
     ...(plan.companions ?? []).map((command) =>

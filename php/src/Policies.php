@@ -65,7 +65,7 @@ final class Policies extends Resource
      * Creates a policy from `settings` and a `name`, or a copy of a built-in preset with `presetId`,
      * with an optional `description`. `settings.categorySettings` names every category, each with
      * its `action`, `allowances` and `restrictions`. The policy moderates nothing until it is
-     * assigned to a project or named on an upload preset.
+     * assigned to a project or named on an uploader.
      *
      * @param array{
      *     name?: string, description?: string, settings?: PolicySettingsParams, presetId?: PresetId,
@@ -147,7 +147,7 @@ final class Policies extends Resource
     }
 
     /**
-     * Deletes a policy that no project or upload preset uses.
+     * Deletes a policy that no project or uploader uses.
      *
      * @param array{policyId: string} $params
      * @param RequestOptions $requestOptions
@@ -159,7 +159,7 @@ final class Policies extends Resource
     }
 
     /**
-     * The policy the project moderates with. Uploads through an upload preset that names its own
+     * The policy the project moderates with. Uploads through an uploader that names its own
      * policy use that one instead.
      *
      * @param array{} $params

@@ -18,7 +18,7 @@ export const RETRY_AFTER_MAX_MS = 60_000;
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 
 export interface TransportSettings {
-  /** Absent for clients that upload through an upload preset. */
+  /** Absent for clients that upload through an uploader. */
   apiKey?: string;
   fetch: typeof fetch;
   signal?: AbortSignal;

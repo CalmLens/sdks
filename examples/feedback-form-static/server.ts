@@ -1,7 +1,7 @@
 // Serves the static files for local development. Nothing here talks to CalmLens: the browser
 // uploads straight to the API.
 //
-// With CALMLENS_UPLOAD_PRESET_ID set (and CALMLENS_API_URL for a local CalmLens instance), it
+// With CALMLENS_UPLOADER_ID set (and CALMLENS_API_URL for a local CalmLens instance), it
 // serves config.js from those instead of the file, so you can try a preset without editing it.
 const files: Record<string, string> = {
   "/": "index.html",
@@ -10,10 +10,10 @@ const files: Record<string, string> = {
   "/config.js": "config.js",
 };
 
-const presetId = process.env.CALMLENS_UPLOAD_PRESET_ID;
+const presetId = process.env.CALMLENS_UPLOADER_ID;
 const configFromEnv = presetId
   ? [
-      `export const UPLOAD_PRESET_ID = ${JSON.stringify(presetId)};`,
+      `export const UPLOADER_ID = ${JSON.stringify(presetId)};`,
       `export const API_BASE_URL = ${JSON.stringify(process.env.CALMLENS_API_URL) ?? "undefined"};`,
     ].join("\n")
   : undefined;

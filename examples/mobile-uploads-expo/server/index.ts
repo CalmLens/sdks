@@ -2,10 +2,10 @@ import { CalmLensServerClient } from "calmlens/server";
 
 const apiKey = process.env.CALMLENS_API_KEY;
 const projectId = process.env.CALMLENS_PROJECT_ID;
-const uploadPresetId = process.env.CALMLENS_UPLOAD_PRESET_ID;
-if (!apiKey || !projectId || !uploadPresetId) {
+const uploaderId = process.env.CALMLENS_UPLOADER_ID;
+if (!apiKey || !projectId || !uploaderId) {
   throw new Error(
-    "Set CALMLENS_API_KEY, CALMLENS_PROJECT_ID and CALMLENS_UPLOAD_PRESET_ID (see the README)",
+    "Set CALMLENS_API_KEY, CALMLENS_PROJECT_ID and CALMLENS_UPLOADER_ID (see the README)",
   );
 }
 
@@ -24,7 +24,7 @@ const server = Bun.serve({
     // A real app checks who is signed in here and only signs tokens for them, for example
     // with an externalId that ties the upload to the user or post it belongs to.
     const { token, expiresAt } = await client.uploadTokens.sign({
-      uploadPresetId,
+      uploaderId,
       externalId: `mobile-${crypto.randomUUID()}`,
       expiresIn: 300,
     });

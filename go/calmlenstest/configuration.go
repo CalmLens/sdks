@@ -11,17 +11,17 @@ import (
 	"calmlens.com/go/calmlens"
 )
 
-// configurationStore holds the project's upload presets by key, its settings as last sent and its
+// configurationStore holds the project's uploaders by key, its settings as last sent and its
 // metadata fields in display order. Settings and metadata fields share one revision.
 type configurationStore struct {
-	presets  map[string]calmlens.JSON
-	revision int
-	settings calmlens.JSON
-	fields   []calmlens.JSON
+	uploaders map[string]calmlens.JSON
+	revision  int
+	settings  calmlens.JSON
+	fields    []calmlens.JSON
 }
 
 func newConfigurationStore() configurationStore {
-	return configurationStore{presets: map[string]calmlens.JSON{}, revision: 1, settings: calmlens.JSON{}, fields: []calmlens.JSON{}}
+	return configurationStore{uploaders: map[string]calmlens.JSON{}, revision: 1, settings: calmlens.JSON{}, fields: []calmlens.JSON{}}
 }
 
 // sameJSON reports whether two values encode alike; maps encode with sorted keys.
@@ -56,8 +56,15 @@ func uniqueList(value any) any {
 	return unique
 }
 
-// listUploadPresets pages the project's upload presets, oldest first unless sort says otherwise.
-func (m *MockServerClient) listUploadPresets(q url.Values) (any, error) {
+// listUploaders pages the project's uploaders, or with siteId one site's, oldest first unless
+// sort says otherwise.
+func (m *MockServerClient) listUploaders(q url.Values) (any, error) {
+	siteID := q.Get("siteId")
+	if siteID != "" {
+		if _, err := m.findSite(siteID); err != nil {
+			return nil, err
+		}
+	}
 	size, err := intRange(q, "pageSize", defaultPageSize, 1, maxPageSize)
 	if err != nil {
 		return nil, err
@@ -67,21 +74,23 @@ func (m *MockServerClient) listUploadPresets(q url.Values) (any, error) {
 		return nil, err
 	}
 	items := []calmlens.JSON{}
-	for _, preset := range m.config.presets {
-		items = append(items, preset)
+	for _, uploader := range m.config.uploaders {
+		if siteID == "" || uploader["siteId"] == siteID {
+			items = append(items, uploader)
+		}
 	}
-	return keysetPage(items, ordering, q.Get("cursor"), "upload-presets:"+m.options.ProjectID, size)
+	return keysetPage(items, ordering, q.Get("cursor"), "uploaders:"+m.options.ProjectID+":"+siteID, size)
 }
 
-// ensureUploadPresets creates or replaces presets by key. Like the API, every preset's revision and
-// settings are checked before any is saved, and an unchanged preset keeps its revision.
-func (m *MockServerClient) ensureUploadPresets(body calmlens.JSON, now int64) (any, error) {
-	definitions, isList := body["uploadPresets"].([]any)
+// ensureUploaders creates or replaces uploaders by key. Like the API, every uploader's revision and
+// settings are checked before any is saved, and an unchanged uploader keeps its revision.
+func (m *MockServerClient) ensureUploaders(body calmlens.JSON, now int64) (any, error) {
+	definitions, isList := body["uploaders"].([]any)
 	if !isList {
-		return nil, validation("validation/invalid-type", "uploadPresets", field(body, "uploadPresets"))
+		return nil, validation("validation/invalid-type", "uploaders", field(body, "uploaders"))
 	}
 	if len(definitions) == 0 {
-		return nil, validation("validation/too-small", "uploadPresets", definitions)
+		return nil, validation("validation/too-small", "uploaders", definitions)
 	}
 	type plan struct {
 		existing, values calmlens.JSON
@@ -90,32 +99,39 @@ func (m *MockServerClient) ensureUploadPresets(body calmlens.JSON, now int64) (a
 	for index, value := range definitions {
 		definition, isObject := value.(map[string]any)
 		if !isObject {
-			return nil, validation("validation/invalid-type", fmt.Sprintf("uploadPresets.%d", index), value)
+			return nil, validation("validation/invalid-type", fmt.Sprintf("uploaders.%d", index), value)
 		}
 		key, isKey := definition["key"].(string)
 		switch {
 		case !isKey:
-			return nil, validation("validation/invalid-type", fmt.Sprintf("uploadPresets.%d.key", index), field(definition, "key"))
+			return nil, validation("validation/invalid-type", fmt.Sprintf("uploaders.%d.key", index), field(definition, "key"))
 		case key == "":
-			return nil, validation("validation/too-small", fmt.Sprintf("uploadPresets.%d.key", index), key)
+			return nil, validation("validation/too-small", fmt.Sprintf("uploaders.%d.key", index), key)
 		}
-		name, err := saneName(fmt.Sprintf("uploadPresets.%d.name", index), field(definition, "name"))
+		name, err := saneName(fmt.Sprintf("uploaders.%d.name", index), field(definition, "name"))
 		if err != nil {
 			return nil, err
 		}
-		existing := m.config.presets[key]
+		siteID, isSiteID := definition["siteId"].(string)
+		if !isSiteID {
+			return nil, validation("validation/invalid-type", fmt.Sprintf("uploaders.%d.siteId", index), field(definition, "siteId"))
+		}
+		if _, err := m.findSite(siteID); err != nil {
+			return nil, fail(calmlens.CodeUploaderInvalidSite)
+		}
+		existing := m.config.uploaders[key]
 		current := 0.0
 		if existing != nil {
 			current = number(existing["revision"])
 		}
 		if revision, sent := definition["revision"]; sent && number(revision) != current {
-			failure := fail(calmlens.CodeUploadPresetRevisionConflict).(*apiError)
+			failure := fail(calmlens.CodeUploaderRevisionConflict).(*apiError)
 			failure.details = calmlens.JSON{"key": key, "revision": current}
 			return nil, failure
 		}
 		values := calmlens.JSON{
-			"key": key, "name": name,
-			"access":              orDefault(definition["access"], string(calmlens.UploadPresetAccessToken)),
+			"key": key, "siteId": siteID, "name": name,
+			"access":              orDefault(definition["access"], string(calmlens.UploaderAccessToken)),
 			"enabled":             orDefault(definition["enabled"], true),
 			"allowedContentTypes": uniqueList(definition["allowedContentTypes"]),
 			"maxSizeInBytes":      definition["maxSizeInBytes"],
@@ -125,10 +141,9 @@ func (m *MockServerClient) ensureUploadPresets(body calmlens.JSON, now int64) (a
 			"processingOptions":   definition["processingOptions"],
 			"revealDecision":      orDefault(definition["revealDecision"], false),
 			"dailyUploadLimit":    definition["dailyUploadLimit"],
-			"allowedOrigins":      uniqueList(definition["allowedOrigins"]),
 		}
-		if text(values["access"]) == string(calmlens.UploadPresetAccessAnyone) && number(values["dailyUploadLimit"]) == 0 {
-			return nil, fail(calmlens.CodeUploadPresetDailyLimitRequired)
+		if text(values["access"]) == string(calmlens.UploaderAccessAnyone) && number(values["dailyUploadLimit"]) == 0 {
+			return nil, fail(calmlens.CodeUploaderDailyLimitRequired)
 		}
 		plans = append(plans, plan{existing, values})
 	}
@@ -145,88 +160,106 @@ func (m *MockServerClient) ensureUploadPresets(body calmlens.JSON, now int64) (a
 				continue
 			}
 		}
-		preset := calmlens.JSON{"projectId": m.options.ProjectID, "createdByUserId": nil, "updatedAt": now}
+		uploader := calmlens.JSON{"projectId": m.options.ProjectID, "createdByUserId": nil, "updatedAt": now}
 		for key, value := range planned.values {
-			preset[key] = value
+			uploader[key] = value
 		}
 		if existing != nil {
-			preset["id"], preset["createdAt"], preset["revision"] = existing["id"], existing["createdAt"], number(existing["revision"])+1
+			uploader["id"], uploader["createdAt"], uploader["revision"] = existing["id"], existing["createdAt"], number(existing["revision"])+1
 		} else {
-			preset["id"], preset["createdAt"], preset["revision"] = m.options.CreateID("preset"), now, 1
+			uploader["id"], uploader["createdAt"], uploader["revision"] = m.options.CreateID("upl"), now, 1
 		}
-		m.config.presets[text(preset["key"])] = preset
-		result = append(result, preset)
+		m.config.uploaders[text(uploader["key"])] = uploader
+		result = append(result, uploader)
 	}
-	return calmlens.JSON{"uploadPresets": result}, nil
+	return calmlens.JSON{"uploaders": result}, nil
 }
 
-// applyUploadPreset is an API-key upload through a preset, as the API applies it: the preset gives
+// applyUploader is an API-key upload through an uploader, as the API applies it: the uploader gives
 // the folder and visibility, which the upload can't change, and the processing options unless the
 // upload sets its own, and refuses types and sizes it doesn't accept. mime and size describe the
-// upload's content, when hasContent. options is returned as it is without a preset.
-func (m *MockServerClient) applyUploadPreset(options calmlens.JSON, hasContent bool, mime string, size int64) (calmlens.JSON, error) {
-	id := text(options["uploadPresetId"])
+// upload's content, when hasContent. options is returned as it is without an uploader.
+func (m *MockServerClient) applyUploader(options calmlens.JSON, hasContent bool, mime string, size int64) (calmlens.JSON, error) {
+	id := text(options["uploaderId"])
 	if id == "" {
+		// A server upload may name one of the project's sites.
+		if siteID := text(options["siteId"]); siteID != "" {
+			if _, err := m.findSite(siteID); err != nil {
+				return nil, err
+			}
+		}
 		return options, nil
 	}
-	var preset calmlens.JSON
-	for _, candidate := range m.config.presets {
+	var uploader calmlens.JSON
+	for _, candidate := range m.config.uploaders {
 		if candidate["id"] == id {
-			preset = candidate
+			uploader = candidate
 		}
 	}
-	if preset == nil {
-		return nil, fail(calmlens.CodeUploadPresetNotFound)
+	if uploader == nil {
+		return nil, fail(calmlens.CodeUploaderNotFound)
 	}
-	if preset["enabled"] != true {
-		return nil, fail(calmlens.CodeUploadPresetDisabled)
+	if uploader["enabled"] != true {
+		return nil, fail(calmlens.CodeUploaderDisabled)
 	}
 	notAllowed := func(field string) error {
-		failure := fail(calmlens.CodeUploadPresetFieldNotAllowed).(*apiError)
+		failure := fail(calmlens.CodeUploaderFieldNotAllowed).(*apiError)
 		failure.details = calmlens.JSON{"field": field}
 		return failure
 	}
-	if folder := text(preset["folderId"]); folder != "" && text(options["folderId"]) != "" && options["folderId"] != folder {
+	// The upload takes the uploader's site, which must still be in the project.
+	site, err := m.findSite(text(uploader["siteId"]))
+	if err != nil {
+		return nil, err
+	}
+	if siteID := text(options["siteId"]); siteID != "" && siteID != site["id"] {
+		return nil, notAllowed("siteId")
+	}
+	if folder := text(uploader["folderId"]); folder != "" && text(options["folderId"]) != "" && options["folderId"] != folder {
 		return nil, notAllowed("folderId")
 	}
-	if text(options["visibility"]) != "" && options["visibility"] != preset["visibility"] {
+	if text(options["visibility"]) != "" && options["visibility"] != uploader["visibility"] {
 		return nil, notAllowed("visibility")
 	}
 	if hasContent {
-		allowed, _ := preset["allowedContentTypes"].([]any)
-		if len(allowed) > 0 && !acceptedByPreset(text(options["name"]), mime, allowed) {
+		allowed, _ := uploader["allowedContentTypes"].([]any)
+		if len(allowed) > 0 && !acceptedByUploader(text(options["name"]), mime, allowed) {
 			failure := fail(calmlens.CodeUploadUnsupportedType).(*apiError)
-			failure.details = calmlens.JSON{"source": "preset", "contentType": mime, "allowedContentTypes": allowed}
+			failure.details = calmlens.JSON{"source": "uploader", "contentType": mime, "allowedContentTypes": allowed}
 			return nil, failure
 		}
-		if limit := number(preset["maxSizeInBytes"]); limit > 0 && float64(size) > limit {
+		if limit := number(uploader["maxSizeInBytes"]); limit > 0 && float64(size) > limit {
 			failure := fail(calmlens.CodeUploadTooLarge).(*apiError)
-			failure.details = calmlens.JSON{"limitBytes": limit, "source": "preset"}
+			failure.details = calmlens.JSON{"limitBytes": limit, "source": "uploader"}
 			return nil, failure
 		}
 	}
 	applied := maps.Clone(options)
-	applied["visibility"] = preset["visibility"]
-	if preset["folderId"] != nil {
-		applied["folderId"] = preset["folderId"]
+	applied["visibility"] = uploader["visibility"]
+	applied["siteId"] = site["id"]
+	// The uploader's folder, else the one the upload names, else the site's default folder.
+	if uploader["folderId"] != nil {
+		applied["folderId"] = uploader["folderId"]
+	} else if text(options["folderId"]) == "" {
+		applied["folderId"] = site["defaultFolderId"]
 	}
-	if applied["processingOptions"] == nil && preset["processingOptions"] != nil {
-		applied["processingOptions"] = preset["processingOptions"]
+	if applied["processingOptions"] == nil && uploader["processingOptions"] != nil {
+		applied["processingOptions"] = uploader["processingOptions"]
 	}
 	processing := maps.Clone(asJSON(applied["processingOptions"]))
 	if processing == nil {
 		processing = calmlens.JSON{}
 	}
 	if processing["retainContent"] == nil {
-		processing["retainContent"] = asJSON(preset["processingOptions"])["retainContent"]
+		processing["retainContent"] = asJSON(uploader["processingOptions"])["retainContent"]
 	}
 	applied["processingOptions"] = processing
 	return applied, nil
 }
 
-// acceptedByPreset reads a preset's allowed types as the browser's file accept patterns: a
+// acceptedByUploader reads an uploader's allowed types as the browser's file accept patterns: a
 // wildcard, a type family such as image/*, a file extension or an exact type.
-func acceptedByPreset(name, mime string, allowed []any) bool {
+func acceptedByUploader(name, mime string, allowed []any) bool {
 	name, mime = strings.ToLower(name), strings.ToLower(mime)
 	return slices.ContainsFunc(allowed, func(value any) bool {
 		pattern := strings.ToLower(strings.TrimSpace(text(value)))
@@ -242,18 +275,18 @@ func acceptedByPreset(name, mime string, allowed []any) bool {
 	})
 }
 
-// uploadPresetRoute answers /upload-presets/:id, of which the mock serves only delete.
-func (m *MockServerClient) uploadPresetRoute(method, id, suffix string) (any, error) {
+// uploaderRoute answers /uploaders/:id, of which the mock serves only delete.
+func (m *MockServerClient) uploaderRoute(method, id, suffix string) (any, error) {
 	if method != "DELETE" || suffix != "" {
 		return nil, errUnknownRoute
 	}
-	for key, preset := range m.config.presets {
-		if preset["id"] == id {
-			delete(m.config.presets, key)
+	for key, uploader := range m.config.uploaders {
+		if uploader["id"] == id {
+			delete(m.config.uploaders, key)
 			return calmlens.JSON{}, nil
 		}
 	}
-	return nil, fail(calmlens.CodeUploadPresetNotFound)
+	return nil, fail(calmlens.CodeUploaderNotFound)
 }
 
 // projectSettings is the settings resource, with defaults filled in.

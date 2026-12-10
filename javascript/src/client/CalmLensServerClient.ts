@@ -75,8 +75,8 @@ import type {
   EnsureLensesOptions,
   EnsureLensOptions,
   EnsureMetadataFieldsOptions,
-  EnsureUploadPresetsOptions,
-  EnsureUploadPresetsResponse,
+  EnsureUploadersOptions,
+  EnsureUploadersResponse,
   EventsPage,
   FindSimilarAssetsOptions,
   FolderIdOptions,
@@ -106,8 +106,11 @@ import type {
   ListHashListsOptions,
   ListLensesOptions,
   ListPoliciesOptions,
+  ListSiteAssetsOptions,
+  ListSiteAuthorsOptions,
   ListSitesOptions,
-  ListUploadPresetsOptions,
+  ListSiteUploadersOptions,
+  ListUploadersOptions,
   MetadataFieldsResource,
   MoveAssetOptions,
   MoveFolderOptions,
@@ -148,8 +151,8 @@ import type {
   UpdateSiteOptions,
   UpgradePolicyOptions,
   UploadAssetPartOptions,
-  UploadPresetIdOptions,
-  UploadPresetPage,
+  UploaderIdOptions,
+  UploaderPage,
   VerifyWebhookSignatureOptions,
   WaitForAssetDecisionOptions,
 } from "./CalmLensTypes";
@@ -596,13 +599,13 @@ export default class CalmLensServerClient {
   }
 
   /**
-   * Signs upload tokens on your server, so a browser or app can upload through an upload preset
+   * Signs upload tokens on your server, so a browser or app can upload through an uploader
    * that requires one. Signing happens locally with your API key: it makes no request.
    */
   get uploadTokens() {
     return {
       /**
-       * Signs a single-use token for one upload through `uploadPresetId`. Give `token` to the
+       * Signs a single-use token for one upload through `uploaderId`. Give `token` to the
        * browser or app, which passes it to `CalmLensAppClient` as `token`.
        */
       sign: async (options: SignUploadTokenOptions): Promise<SignedUploadToken> => {
@@ -1120,6 +1123,7 @@ export default class CalmLensServerClient {
    */
   get sites() {
     const sitePath = (siteId: unknown) => `/sites/${requireId(siteId, "Site ID")}`;
+    const projectSitePath = (siteId: unknown) => `${this.#projectPath}${sitePath(siteId)}`;
     return {
       /** Lists the project's sites, newest first. */
       list: (
@@ -1146,7 +1150,10 @@ export default class CalmLensServerClient {
         return this.#send("sites.retrieve", requestOptions, "GET", sitePath(siteId));
       },
 
-      /** Changes a site's name, origins or comments settings; comments settings left out stay. */
+      /**
+       * Changes a site's name, origins, default folder or comments settings; comments settings
+       * left out stay.
+       */
       update: async (
         options: UpdateSiteOptions,
         requestOptions?: RequestOptions,
@@ -1178,6 +1185,58 @@ export default class CalmLensServerClient {
           { body },
         );
       },
+
+      /**
+       * Lists the assets that came from a site: uploaded through its uploaders, attached to its
+       * comments, or named with the site on a server upload. Takes the same filters as
+       * `assets.list`; `for await` over it for every matching asset.
+       */
+      listAssets: (
+        options: ListSiteAssetsOptions,
+        requestOptions?: RequestOptions,
+      ): ListPromise<AssetPage> =>
+        this.#paginate("sites.listAssets", options, requestOptions, ({ siteId, ...query }) =>
+          this.#send(
+            "sites.listAssets",
+            requestOptions,
+            "GET",
+            `${projectSitePath(siteId)}/assets`,
+            { query },
+          ),
+        ),
+
+      /**
+       * Lists the authors with uploads on a site, each with its `site` counts. An author's status
+       * and strikes stay project-wide, so a ban applies on every site.
+       */
+      listAuthors: (
+        options: ListSiteAuthorsOptions,
+        requestOptions?: RequestOptions,
+      ): ListPromise<AuthorPage> =>
+        this.#paginate("sites.listAuthors", options, requestOptions, ({ siteId, ...query }) =>
+          this.#send(
+            "sites.listAuthors",
+            requestOptions,
+            "GET",
+            `${projectSitePath(siteId)}/authors`,
+            { query },
+          ),
+        ),
+
+      /** Lists a site's uploaders, oldest first unless `sort` says otherwise. */
+      listUploaders: (
+        options: ListSiteUploadersOptions,
+        requestOptions?: RequestOptions,
+      ): ListPromise<UploaderPage> =>
+        this.#paginate("sites.listUploaders", options, requestOptions, ({ siteId, ...query }) =>
+          this.#send(
+            "sites.listUploaders",
+            requestOptions,
+            "GET",
+            `${projectSitePath(siteId)}/uploaders`,
+            { query },
+          ),
+        ),
     };
   }
 
@@ -1641,7 +1700,7 @@ export default class CalmLensServerClient {
         );
       },
 
-      /** Deletes a policy that no project or upload preset uses. */
+      /** Deletes a policy that no project or uploader uses. */
       delete: async (options: PolicyIdOptions, requestOptions?: RequestOptions): Promise<void> => {
         await this.#send(
           "policies.delete",
@@ -1674,56 +1733,50 @@ export default class CalmLensServerClient {
   }
 
   /**
-   * The project's upload presets: the rules for uploads from browsers and apps. `ensure` creates or
-   * replaces presets by key, for deploys that declare them in code; send each preset's `revision`
-   * to refuse a change made since you read it.
+   * The project's uploaders: the rules for uploads from browsers and apps, each belonging to one
+   * of the project's sites, whose origins browser uploads must come from. `ensure` creates or
+   * replaces uploaders by key, for deploys that declare them in code; send each uploader's
+   * `revision` to refuse a change made since you read it.
    */
-  get uploadPresets() {
+  get uploaders() {
     return {
-      /** Lists the project's upload presets, oldest first unless `sort` says otherwise. */
+      /**
+       * Lists the project's uploaders, oldest first unless `sort` says otherwise, or only a site's
+       * with `siteId`.
+       */
       list: (
-        options: ListUploadPresetsOptions = {},
+        options: ListUploadersOptions = {},
         requestOptions?: RequestOptions,
-      ): ListPromise<UploadPresetPage> =>
-        this.#paginate("uploadPresets.list", options, requestOptions, (query) =>
-          this.#send(
-            "uploadPresets.list",
-            requestOptions,
-            "GET",
-            `${this.#projectPath}/upload-presets`,
-            { query },
-          ),
+      ): ListPromise<UploaderPage> =>
+        this.#paginate("uploaders.list", options, requestOptions, (query) =>
+          this.#send("uploaders.list", requestOptions, "GET", `${this.#projectPath}/uploaders`, {
+            query,
+          }),
         ),
 
       /**
-       * Creates each preset, or replaces it with the definition sent, by key. Every preset is
-       * checked before any is saved. Returns the stored presets in the order sent.
+       * Creates each uploader, or replaces it with the definition sent, by key. Every uploader is
+       * checked before any is saved. Returns the stored uploaders in the order sent.
        */
       ensure: async (
-        options: EnsureUploadPresetsOptions,
+        options: EnsureUploadersOptions,
         requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<EnsureUploadPresetsResponse>> =>
-        this.#send(
-          "uploadPresets.ensure",
-          requestOptions,
-          "PUT",
-          `${this.#projectPath}/upload-presets`,
-          {
-            body: checked("uploadPresets.ensure", options),
-          },
-        ),
+      ): Promise<CalmLensResponse<EnsureUploadersResponse>> =>
+        this.#send("uploaders.ensure", requestOptions, "PUT", `${this.#projectPath}/uploaders`, {
+          body: checked("uploaders.ensure", options),
+        }),
 
-      /** Deletes an upload preset; assets already uploaded through it stay. */
+      /** Deletes an uploader; assets already uploaded through it stay. */
       delete: async (
-        options: UploadPresetIdOptions,
+        options: UploaderIdOptions,
         requestOptions?: RequestOptions,
       ): Promise<void> => {
-        const { uploadPresetId } = checked("uploadPresets.delete", options);
+        const { uploaderId } = checked("uploaders.delete", options);
         await this.#send(
-          "uploadPresets.delete",
+          "uploaders.delete",
           requestOptions,
           "DELETE",
-          `/upload-presets/${requireId(uploadPresetId, "Upload preset ID")}`,
+          `/uploaders/${requireId(uploaderId, "Uploader ID")}`,
         );
       },
     };

@@ -7,116 +7,120 @@ import (
 	"strconv"
 )
 
-// UploadPresetAccess is who can upload with an upload preset.
-type UploadPresetAccess string
+// UploaderAccess is who can upload with an uploader.
+type UploaderAccess string
 
-// Values of UploadPreset.Access.
+// Values of Uploader.Access.
 const (
-	// UploadPresetAccessToken needs an upload token signed by your server.
-	UploadPresetAccessToken UploadPresetAccess = "token"
-	// UploadPresetAccessAnyone accepts the preset ID alone, and needs a DailyUploadLimit.
-	UploadPresetAccessAnyone UploadPresetAccess = "anyone"
+	// UploaderAccessToken needs an upload token signed by your server.
+	UploaderAccessToken UploaderAccess = "token"
+	// UploaderAccessAnyone accepts the uploader ID alone, and needs a DailyUploadLimit.
+	UploaderAccessAnyone UploaderAccess = "anyone"
 )
 
-// UploadPreset holds the rules for uploads made from browsers and apps. Key identifies it within
+// Uploader holds the rules for uploads made from browsers and apps. Key identifies it within
 // the project, and Revision changes with every saved change.
-type UploadPreset struct {
+type Uploader struct {
 	responseJSON
-	ID              string  `json:"id"`
-	ProjectID       string  `json:"projectId"`
+	ID        string `json:"id"`
+	ProjectID string `json:"projectId"`
+	// SiteID is the site the uploader belongs to. Browser uploads are accepted only from the
+	// site's origins, and their assets record the site.
+	SiteID          string  `json:"siteId"`
 	CreatedByUserID *string `json:"createdByUserId"`
 	Key             string  `json:"key"`
 	Revision        int     `json:"revision"`
 	Name            string  `json:"name"`
-	// Access is UploadPresetAccessToken or UploadPresetAccessAnyone.
-	Access UploadPresetAccess `json:"access"`
-	// Enabled is whether the preset accepts uploads.
+	// Access is UploaderAccessToken or UploaderAccessAnyone.
+	Access UploaderAccess `json:"access"`
+	// Enabled is whether the uploader accepts uploads.
 	Enabled bool `json:"enabled"`
-	// AllowedContentTypes are the MIME types the preset accepts, such as "image/*"; nil accepts
+	// AllowedContentTypes are the MIME types the uploader accepts, such as "image/*"; nil accepts
 	// any supported type.
 	AllowedContentTypes []string `json:"allowedContentTypes"`
-	// MaxSizeInBytes is the largest upload the preset accepts; nil uses the standard limits.
+	// MaxSizeInBytes is the largest upload the uploader accepts; nil uses the standard limits.
 	MaxSizeInBytes *int64 `json:"maxSizeInBytes"`
 	// FolderID is the folder uploads go into; nil uses the project's root.
 	FolderID *string `json:"folderId"`
-	// PolicyID is the moderation policy for uploads through the preset; nil uses the project's.
+	// PolicyID is the moderation policy for uploads through the uploader; nil uses the project's.
 	PolicyID *string `json:"policyId"`
 	// Visibility of uploaded assets: VisibilityPrivate or VisibilityPublic.
 	Visibility Visibility `json:"visibility"`
-	// ProcessingOptions apply to every upload through the preset.
+	// ProcessingOptions apply to every upload through the uploader.
 	ProcessingOptions *ProcessingOptions `json:"processingOptions"`
 	// RevealDecision is whether browser uploads see the moderation decision for their own upload.
 	RevealDecision bool `json:"revealDecision"`
-	// DailyUploadLimit is the most uploads the preset accepts from each client (IP address) per
+	// DailyUploadLimit is the most uploads the uploader accepts from each client (IP address) per
 	// UTC day.
-	DailyUploadLimit *int `json:"dailyUploadLimit"`
-	// AllowedOrigins are the sites allowed to upload from the browser; nil allows any site.
-	AllowedOrigins []string `json:"allowedOrigins"`
-	CreatedAt      int64    `json:"createdAt"`
+	DailyUploadLimit *int  `json:"dailyUploadLimit"`
+	CreatedAt        int64 `json:"createdAt"`
 	// UpdatedAt is when it last changed; nil when the API leaves it out.
 	UpdatedAt *int64 `json:"updatedAt,omitempty"`
 }
 
-// ListUploadPresetsOptions selects a page of the project's upload presets. Cursor is the previous
+// ListUploadersOptions selects a page of the project's uploaders. Cursor is the previous
 // page's NextCursor; PageSize is 1 to 100 (0 for the API's default). Sort works as in
-// ListAssetsOptions, except that upload presets list oldest first by default.
-type ListUploadPresetsOptions struct {
+// ListAssetsOptions, except that uploaders list oldest first by default.
+type ListUploadersOptions struct {
 	Cursor   string `json:"cursor,omitempty"`
 	PageSize int    `json:"pageSize,omitempty"`
 	Sort     string `json:"sort,omitempty"`
-	Params   `json:"-"`
+	// SiteID lists only the site's uploaders.
+	SiteID string `json:"siteId,omitempty"`
+	Params `json:"-"`
 }
 
-// UploadPresetPage is one page of the project's upload presets.
-type UploadPresetPage struct {
+// UploaderPage is one page of the project's uploaders.
+type UploaderPage struct {
 	responseJSON
-	Items      []UploadPreset `json:"items"`
-	HasMore    bool           `json:"hasMore"`
-	NextCursor *string        `json:"nextCursor"`
+	Items      []Uploader `json:"items"`
+	HasMore    bool       `json:"hasMore"`
+	NextCursor *string    `json:"nextCursor"`
 	APIResource
 }
 
-// UploadPresetDefinition is one preset's whole definition, addressed by Key. Key and Name are
-// required; fields left unset take their defaults, so the stored preset matches what was sent.
-type UploadPresetDefinition struct {
+// UploaderDefinition is one uploader's whole definition, addressed by Key. Key and Name are
+// required; fields left unset take their defaults, so the stored uploader matches what was sent.
+type UploaderDefinition struct {
 	Key string `json:"key"`
-	// Revision is the revision you last read. A preset changed since is refused with
-	// CodeUploadPresetRevisionConflict; Ptr(0) creates it only if no preset has this key. Nil
-	// creates or replaces the preset whatever its revision.
+	// SiteID is the site the uploader belongs to (required): browser uploads are accepted only
+	// from its origins.
+	SiteID string `json:"siteId"`
+	// Revision is the revision you last read. An uploader changed since is refused with
+	// CodeUploaderRevisionConflict; Ptr(0) creates it only if no uploader has this key. Nil
+	// creates or replaces the uploader whatever its revision.
 	Revision *int   `json:"revision"`
 	Name     string `json:"name"`
-	// Access is UploadPresetAccessToken (the default) or UploadPresetAccessAnyone, which needs a
+	// Access is UploaderAccessToken (the default) or UploaderAccessAnyone, which needs a
 	// DailyUploadLimit.
-	Access UploadPresetAccess `json:"access"`
-	// Enabled is whether the preset accepts uploads (default true).
+	Access UploaderAccess `json:"access"`
+	// Enabled is whether the uploader accepts uploads (default true).
 	Enabled *bool `json:"enabled"`
-	// AllowedContentTypes are the MIME types the preset accepts, such as "image/*". Empty accepts
+	// AllowedContentTypes are the MIME types the uploader accepts, such as "image/*". Empty accepts
 	// any supported type.
 	AllowedContentTypes []string `json:"allowedContentTypes"`
-	// MaxSizeInBytes is the largest upload the preset accepts; nil uses the standard limits.
+	// MaxSizeInBytes is the largest upload the uploader accepts; nil uses the standard limits.
 	MaxSizeInBytes *int64 `json:"maxSizeInBytes"`
 	// FolderID is the folder uploads go into; unset or null uses the project's root.
 	FolderID Patch[string] `json:"folderId"`
-	// PolicyID is the moderation policy for uploads through the preset; unset or null uses the
+	// PolicyID is the moderation policy for uploads through the uploader; unset or null uses the
 	// project's.
 	PolicyID Patch[string] `json:"policyId"`
 	// Visibility of uploaded assets: VisibilityPrivate (the default) or VisibilityPublic.
 	Visibility Visibility `json:"visibility"`
-	// ProcessingOptions apply to every upload through the preset.
+	// ProcessingOptions apply to every upload through the uploader.
 	ProcessingOptions *ProcessingOptions `json:"processingOptions"`
 	// RevealDecision is whether browser uploads see the moderation decision for their own upload
 	// (default false).
 	RevealDecision *bool `json:"revealDecision"`
-	// DailyUploadLimit is the most uploads the preset accepts from each client (IP address) per
+	// DailyUploadLimit is the most uploads the uploader accepts from each client (IP address) per
 	// UTC day.
 	DailyUploadLimit *int `json:"dailyUploadLimit"`
-	// AllowedOrigins are the sites allowed to upload from the browser. Empty allows any site.
-	AllowedOrigins []string `json:"allowedOrigins"`
 }
 
 // MarshalJSON encodes the definition with only the fields that are set.
-func (d UploadPresetDefinition) MarshalJSON() ([]byte, error) {
-	body := map[string]any{"key": d.Key, "name": d.Name}
+func (d UploaderDefinition) MarshalJSON() ([]byte, error) {
+	body := map[string]any{"key": d.Key, "siteId": d.SiteID, "name": d.Name}
 	if d.Revision != nil {
 		body["revision"] = *d.Revision
 	}
@@ -146,39 +150,36 @@ func (d UploadPresetDefinition) MarshalJSON() ([]byte, error) {
 	if d.DailyUploadLimit != nil {
 		body["dailyUploadLimit"] = *d.DailyUploadLimit
 	}
-	if d.AllowedOrigins != nil {
-		body["allowedOrigins"] = d.AllowedOrigins
-	}
 	return json.Marshal(body)
 }
 
-// EnsureUploadPresetsOptions are the presets to create or replace, at most 50 per request.
-type EnsureUploadPresetsOptions struct {
-	UploadPresets []UploadPresetDefinition `json:"uploadPresets"`
-	Params        `json:"-"`
+// EnsureUploadersOptions are the uploaders to create or replace, at most 50 per request.
+type EnsureUploadersOptions struct {
+	Uploaders []UploaderDefinition `json:"uploaders"`
+	Params    `json:"-"`
 }
 
-// EnsureUploadPresetsResponse holds the stored presets, in the order they were sent.
-type EnsureUploadPresetsResponse struct {
+// EnsureUploadersResponse holds the stored uploaders, in the order they were sent.
+type EnsureUploadersResponse struct {
 	responseJSON
-	UploadPresets []UploadPreset `json:"uploadPresets"`
+	Uploaders []Uploader `json:"uploaders"`
 	APIResource
 }
 
-// UploadPresetIDOptions identifies an upload preset.
-type UploadPresetIDOptions struct {
-	UploadPresetID string
-	Params         `json:"-"`
+// UploaderIDOptions identifies an uploader.
+type UploaderIDOptions struct {
+	UploaderID string
+	Params     `json:"-"`
 }
 
-// UploadPresetsService manages the project's upload presets: the rules for uploads from browsers
-// and apps. Ensure creates or replaces presets by key, for deploys that declare them in code.
-type UploadPresetsService struct{ c *ServerClient }
+// UploadersService manages the project's uploaders: the rules for uploads from browsers
+// and apps. Ensure creates or replaces uploaders by key, for deploys that declare them in code.
+type UploadersService struct{ c *ServerClient }
 
-// List returns one page of the project's upload presets, oldest first unless options.Sort says
+// List returns one page of the project's uploaders, oldest first unless options.Sort says
 // otherwise. Use ListAll to iterate over every page.
-func (s *UploadPresetsService) List(ctx context.Context, options ListUploadPresetsOptions) (*UploadPresetPage, error) {
-	ctx, paramsErr := withCall(ctx, "uploadPresets.list", options.Params)
+func (s *UploadersService) List(ctx context.Context, options ListUploadersOptions) (*UploaderPage, error) {
+	ctx, paramsErr := withCall(ctx, "uploaders.list", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
@@ -186,16 +187,16 @@ func (s *UploadPresetsService) List(ctx context.Context, options ListUploadPrese
 	if err != nil {
 		return nil, err
 	}
-	var result UploadPresetPage
-	if err = s.c.request(ctx, "GET", s.c.project("upload-presets"), params, nil, &result); err != nil {
+	var result UploaderPage
+	if err = s.c.request(ctx, "GET", s.c.project("uploaders"), params, nil, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
-// ListAll iterates over every upload preset of the project, starting at options.Cursor.
-func (s *UploadPresetsService) ListAll(options ListUploadPresetsOptions) *Iterator[UploadPreset] {
-	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]UploadPreset, string, bool, error) {
+// ListAll iterates over every uploader of the project, starting at options.Cursor.
+func (s *UploadersService) ListAll(options ListUploadersOptions) *Iterator[Uploader] {
+	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]Uploader, string, bool, error) {
 		options.Cursor = cursor
 		page, err := s.List(ctx, options)
 		if err != nil {
@@ -205,29 +206,29 @@ func (s *UploadPresetsService) ListAll(options ListUploadPresetsOptions) *Iterat
 	})
 }
 
-// Ensure creates each preset, or replaces it with the definition sent, by key. An unchanged preset
-// keeps its revision, so deploys can send their presets every time. Every preset is checked before
+// Ensure creates each uploader, or replaces it with the definition sent, by key. An unchanged uploader
+// keeps its revision, so deploys can send their uploaders every time. Every uploader is checked before
 // any is saved.
-func (s *UploadPresetsService) Ensure(ctx context.Context, options EnsureUploadPresetsOptions) (*EnsureUploadPresetsResponse, error) {
-	ctx, paramsErr := withCall(ctx, "uploadPresets.ensure", options.Params)
+func (s *UploadersService) Ensure(ctx context.Context, options EnsureUploadersOptions) (*EnsureUploadersResponse, error) {
+	ctx, paramsErr := withCall(ctx, "uploaders.ensure", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
-	var result EnsureUploadPresetsResponse
-	if err := s.c.request(ctx, "PUT", s.c.project("upload-presets"), nil, options, &result); err != nil {
+	var result EnsureUploadersResponse
+	if err := s.c.request(ctx, "PUT", s.c.project("uploaders"), nil, options, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
-// Delete deletes an upload preset. Browsers can no longer upload through it; assets already
+// Delete deletes an uploader. Browsers can no longer upload through it; assets already
 // uploaded stay.
-func (s *UploadPresetsService) Delete(ctx context.Context, options UploadPresetIDOptions) error {
-	ctx, paramsErr := withCall(ctx, "uploadPresets.delete", options.Params)
+func (s *UploadersService) Delete(ctx context.Context, options UploaderIDOptions) error {
+	ctx, paramsErr := withCall(ctx, "uploaders.delete", options.Params)
 	if paramsErr != nil {
 		return paramsErr
 	}
-	path, err := resourcePath("upload-presets", options.UploadPresetID, "")
+	path, err := resourcePath("uploaders", options.UploaderID, "")
 	if err != nil {
 		return err
 	}

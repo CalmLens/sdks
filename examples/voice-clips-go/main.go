@@ -1,6 +1,6 @@
 // Calmclips: a local voice-note and video-clip app demonstrating audio/video moderation
 // with the CalmLens Go SDK. In live mode clips go straight from the browser to CalmLens
-// through an upload preset; this server only signs a single-use upload token per clip.
+// through an uploader; this server only signs a single-use upload token per clip.
 package main
 
 import (
@@ -279,8 +279,8 @@ type activity struct {
 // config is read from the environment by main.
 type config struct {
 	APIKey, ProjectID, BaseURL, CDNBaseURL, WebhookSecret string
-	// UploadPresetID is the token-only upload preset browsers upload through (live mode).
-	UploadPresetID string
+	// UploaderID is the token-only uploader browsers upload through (live mode).
+	UploaderID string
 	// SDKDir holds the JavaScript SDK's ESM build, served to the page at /sdk/.
 	SDKDir string
 	// Demo runs without a CalmLens project (CALMLENS_DEMO=1).
@@ -313,11 +313,11 @@ func newApp(cfg config) (*app, error) {
 	if !cfg.Demo && (cfg.APIKey == "" || cfg.ProjectID == "") {
 		return nil, errors.New("set CALMLENS_API_KEY and CALMLENS_PROJECT_ID, or CALMLENS_DEMO=1 to try the simulated demo")
 	}
-	if cfg.Demo && cfg.UploadPresetID != "" {
-		return nil, errors.New("CALMLENS_UPLOAD_PRESET_ID needs a live project; the demo uploads through its simulated server path")
+	if cfg.Demo && cfg.UploaderID != "" {
+		return nil, errors.New("CALMLENS_UPLOADER_ID needs a live project; the demo uploads through its simulated server path")
 	}
-	if !cfg.Demo && cfg.UploadPresetID == "" {
-		return nil, errors.New("set CALMLENS_UPLOAD_PRESET_ID to a token-only upload preset; browsers upload clips through it")
+	if !cfg.Demo && cfg.UploaderID == "" {
+		return nil, errors.New("set CALMLENS_UPLOADER_ID to a token-only uploader; browsers upload clips through it")
 	}
 	token := make([]byte, 32)
 	if _, err := rand.Read(token); err != nil {
@@ -331,7 +331,7 @@ func newApp(cfg config) (*app, error) {
 		}
 		return a, err
 	}
-	a.preset, a.apiURL, a.sdkDir = cfg.UploadPresetID, cfg.BaseURL, cfg.SDKDir
+	a.preset, a.apiURL, a.sdkDir = cfg.UploaderID, cfg.BaseURL, cfg.SDKDir
 	if a.apiURL == "" {
 		a.apiURL = defaultAPIURL
 	}
@@ -349,7 +349,7 @@ func (a *app) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", a.home)
 	if a.demo != nil {
-		// The demo has no upload preset: the browser posts the clip to this server.
+		// The demo has no uploader: the browser posts the clip to this server.
 		mux.HandleFunc("POST /upload", a.upload)
 		mux.HandleFunc("GET /demo.js", a.script)
 	} else {
@@ -757,7 +757,7 @@ func (a *app) startUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := newKey()
-	signed, err := a.client.UploadTokens.Sign(r.Context(), calmlens.SignUploadTokenOptions{UploadPresetID: a.preset, ExternalID: &key, ExpiresIn: uploadTokenSeconds})
+	signed, err := a.client.UploadTokens.Sign(r.Context(), calmlens.SignUploadTokenOptions{UploaderID: a.preset, ExternalID: &key, ExpiresIn: uploadTokenSeconds})
 	if err != nil {
 		log.Printf("Signing an upload token failed: %v", err)
 		http.Error(w, "Could not prepare the upload.", 500)
@@ -1187,7 +1187,7 @@ func main() {
 	cfg := config{
 		APIKey: os.Getenv("CALMLENS_API_KEY"), ProjectID: os.Getenv("CALMLENS_PROJECT_ID"),
 		BaseURL: os.Getenv("CALMLENS_API_URL"), CDNBaseURL: os.Getenv("CALMLENS_CDN_URL"), WebhookSecret: os.Getenv("CALMLENS_WEBHOOK_SECRET"),
-		UploadPresetID: os.Getenv("CALMLENS_UPLOAD_PRESET_ID"), SDKDir: os.Getenv("CALMLENS_JS_SDK_DIR"),
+		UploaderID: os.Getenv("CALMLENS_UPLOADER_ID"), SDKDir: os.Getenv("CALMLENS_JS_SDK_DIR"),
 		Demo: os.Getenv("CALMLENS_DEMO") == "1",
 	}
 	a, err := newApp(cfg)

@@ -1277,7 +1277,7 @@ describe("MockCalmLensServerClient", () => {
 });
 
 describe("MockCalmLensAppClient", () => {
-  const PRESET = "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P";
+  const PRESET = "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
   const photo = { data: new Blob([new Uint8Array([1, 2, 3])]), type: "image/png" };
   const codeOf = async (run: () => Promise<unknown>) =>
     run().then(
@@ -1286,7 +1286,7 @@ describe("MockCalmLensAppClient", () => {
     );
 
   it("keeps maxRetries at 0 when it is passed as undefined", async () => {
-    const app = new MockCalmLensAppClient({ uploadPresetId: PRESET, maxRetries: undefined });
+    const app = new MockCalmLensAppClient({ uploaderId: PRESET, maxRetries: undefined });
     const upload = await app.assets.create({ name: "photo.png", content: photo });
     app.server.failNextRequest("timeout");
     await expect(app.assets.retrieve({ assetId: upload.id })).rejects.toMatchObject({
@@ -1296,7 +1296,7 @@ describe("MockCalmLensAppClient", () => {
 
   it("stores uploads in its server mock, which serves them from the CDN", async () => {
     const app = new MockCalmLensAppClient({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       mockOptions: {
         moderate: ({ asset }) => (asset.name.includes("bad") ? "blocked" : "allowed"),
       },
@@ -1324,9 +1324,9 @@ describe("MockCalmLensAppClient", () => {
     });
   });
 
-  it("refuses preset keys an upload preset definition doesn't take, naming them", () => {
-    const create = (preset: Record<string, unknown>) => () =>
-      new MockCalmLensAppClient({ uploadPresetId: PRESET, mockOptions: { preset } });
+  it("refuses mock uploader keys an uploader definition doesn't take, naming them", () => {
+    const create = (uploader: Record<string, unknown>) => () =>
+      new MockCalmLensAppClient({ uploaderId: PRESET, mockOptions: { uploader } });
     // 0.28.1's names, which the mock would otherwise ignore.
     expect(create({ requireToken: true, access: "token", showDecisions: false })).toThrow(
       expect.objectContaining({
@@ -1343,22 +1343,22 @@ describe("MockCalmLensAppClient", () => {
     expect(create({ access: "token", processingOptions: { retainContent: false } })).not.toThrow();
   });
 
-  it("applies the preset's token, type and size rules with the API's error codes", async () => {
+  it("applies the uploader's token, type and size rules with the API's error codes", async () => {
     const app = new MockCalmLensAppClient({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       mockOptions: {
-        preset: { access: "token", allowedContentTypes: ["image/*"], maxSizeInBytes: 2 },
+        uploader: { access: "token", allowedContentTypes: ["image/*"], maxSizeInBytes: 2 },
       },
     });
     expect(await codeOf(() => app.assets.create({ name: "a.png", content: photo }))).toBe(
-      "upload-preset/token-required",
+      "uploader/token-required",
     );
     const withToken = new MockCalmLensAppClient({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       token: "clut_test",
       mockOptions: {
         server: app.server,
-        preset: { allowedContentTypes: ["image/*"], maxSizeInBytes: 2 },
+        uploader: { allowedContentTypes: ["image/*"], maxSizeInBytes: 2 },
       },
     });
     expect(await codeOf(() => withToken.assets.create({ name: "a.png", content: photo }))).toBe(
@@ -1375,22 +1375,22 @@ describe("MockCalmLensAppClient", () => {
   });
 
   it("gives an upload the external ID its token was signed for, as the API does", async () => {
-    const server = new MockCalmLensAppClient({ uploadPresetId: PRESET }).server;
+    const server = new MockCalmLensAppClient({ uploaderId: PRESET }).server;
     const { token } = await server.uploadTokens.sign({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       externalId: "post-1",
     });
     const app = new MockCalmLensAppClient({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       token,
       mockOptions: { server },
     });
     const upload = await app.assets.create({ name: "a.png", content: photo });
     expect((await server.assets.retrieve({ assetId: upload.id })).externalId).toBe("post-1");
     // A token without one leaves the upload without an external ID.
-    const { token: plain } = await server.uploadTokens.sign({ uploadPresetId: PRESET });
+    const { token: plain } = await server.uploadTokens.sign({ uploaderId: PRESET });
     const unnamed = await new MockCalmLensAppClient({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       token: plain,
       mockOptions: { server },
     }).assets.create({ name: "b.png", content: photo });
@@ -1398,12 +1398,12 @@ describe("MockCalmLensAppClient", () => {
   });
 
   it("lets a signed token upload one asset, as the API does", async () => {
-    const server = new MockCalmLensAppClient({ uploadPresetId: PRESET }).server;
-    const { token } = await server.uploadTokens.sign({ uploadPresetId: PRESET });
+    const server = new MockCalmLensAppClient({ uploaderId: PRESET }).server;
+    const { token } = await server.uploadTokens.sign({ uploaderId: PRESET });
     const app = new MockCalmLensAppClient({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       token,
-      mockOptions: { server, preset: { access: "token", allowedContentTypes: ["image/*"] } },
+      mockOptions: { server, uploader: { access: "token", allowedContentTypes: ["image/*"] } },
     });
     // A failed upload leaves the token unused.
     expect(
@@ -1418,11 +1418,11 @@ describe("MockCalmLensAppClient", () => {
     );
     // The token signed for an external ID is used up too, rather than refused as a duplicate.
     const { token: named } = await server.uploadTokens.sign({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       externalId: "post-2",
     });
     const namedApp = new MockCalmLensAppClient({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       token: named,
       mockOptions: { server },
     });
@@ -1432,11 +1432,11 @@ describe("MockCalmLensAppClient", () => {
     );
     // The server signs any lifetime; the API refuses a token over an hour, naming the maximum.
     const { token: tooLong } = await server.uploadTokens.sign({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       expiresIn: 7200,
     });
     const refused = await new MockCalmLensAppClient({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       token: tooLong,
       mockOptions: { server },
     }).assets
@@ -1448,13 +1448,13 @@ describe("MockCalmLensAppClient", () => {
     });
   });
 
-  it("runs the features the preset's processing options turn on", async () => {
+  it("runs the features the uploader's processing options turn on", async () => {
     const face = { box: { left: 0.2, top: 0.2, width: 0.3, height: 0.3 }, confidence: 0.9 };
     const app = new MockCalmLensAppClient({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       mockOptions: {
         moderate: () => mockDecision("allowed").withFaceDetection([face]),
-        preset: { processingOptions: { features: { faceDetection: { enabled: true } } } },
+        uploader: { processingOptions: { features: { faceDetection: { enabled: true } } } },
       },
     });
     const upload = await app.assets.create({ name: "a.png", content: photo });
@@ -1462,16 +1462,16 @@ describe("MockCalmLensAppClient", () => {
     expect(asset.classification.faceDetection).toEqual({ status: "evaluated", faces: [face] });
   });
 
-  it("hides decisions when the preset doesn't show them, and checks only its own uploads", async () => {
+  it("hides decisions when the uploader doesn't reveal them, and checks only its own uploads", async () => {
     const app = new MockCalmLensAppClient({
-      uploadPresetId: PRESET,
-      mockOptions: { moderate: () => "allowed", preset: { revealDecision: false } },
+      uploaderId: PRESET,
+      mockOptions: { moderate: () => "allowed", uploader: { revealDecision: false } },
     });
     const upload = await app.assets.create({ name: "a.png", content: photo });
     // Its processing state shows, without the moderation decision.
     expect(upload.classification).toEqual({ status: "completed", failureReason: null });
     const other = new MockCalmLensAppClient({
-      uploadPresetId: PRESET,
+      uploaderId: PRESET,
       mockOptions: { server: app.server },
     });
     expect(await codeOf(() => other.assets.retrieve({ assetId: upload.id }))).toBe(
@@ -1479,24 +1479,26 @@ describe("MockCalmLensAppClient", () => {
     );
   });
 
-  it("applies an upload preset ensured on mockOptions.server automatically", async () => {
+  it("applies an uploader ensured on mockOptions.server automatically", async () => {
     const face = { box: { left: 0.2, top: 0.2, width: 0.3, height: 0.3 }, confidence: 0.9 };
     const server = createClient(
       { moderate: () => mockDecision("allowed").withFaceDetection([face]) },
       createMockApiKey([
         {
-          actions: ["upload-presets:write", "assets:read"],
+          actions: ["uploaders:write", "assets:read"],
           folderId: null,
           includeSubfolders: true,
         },
       ]),
     );
+    const site = await server.sites.create({ name: "Bugle", origins: [] });
     const {
-      uploadPresets: [ensured],
-    } = await server.uploadPresets.ensure({
-      uploadPresets: [
+      uploaders: [ensured],
+    } = await server.uploaders.ensure({
+      uploaders: [
         {
           key: "profile-photos",
+          siteId: site.id,
           name: "Profile photos",
           access: "token",
           visibility: "private",
@@ -1506,19 +1508,19 @@ describe("MockCalmLensAppClient", () => {
     });
 
     const withoutToken = new MockCalmLensAppClient({
-      uploadPresetId: ensured!.id,
+      uploaderId: ensured!.id,
       mockOptions: { server },
     });
     expect(await codeOf(() => withoutToken.assets.create({ name: "a.png", content: photo }))).toBe(
-      "upload-preset/token-required",
+      "uploader/token-required",
     );
 
     const { token } = await server.uploadTokens.sign({
-      uploadPresetId: ensured!.id,
+      uploaderId: ensured!.id,
       externalId: "profile-1",
     });
     const withToken = new MockCalmLensAppClient({
-      uploadPresetId: ensured!.id,
+      uploaderId: ensured!.id,
       token,
       mockOptions: { server },
     });
@@ -1526,6 +1528,90 @@ describe("MockCalmLensAppClient", () => {
     const stored = await server.assets.retrieve({ assetId: upload.id });
     expect(stored.visibility).toBe("private");
     expect(stored.classification.faceDetection).toEqual({ status: "evaluated", faces: [face] });
+  });
+
+  it("files uploads under their site, in its default folder, and lists them by site", async () => {
+    const server = createClient({
+      createId: undefined,
+      moderate: ({ asset }) => (asset.name.startsWith("blocked") ? "blocked" : "allowed"),
+    });
+    const folder = await server.folders.create({ name: "Visitors" });
+    const site = await server.sites.create({
+      name: "Bugle",
+      origins: [],
+      defaultFolderId: folder.id,
+    });
+    const other = await server.sites.create({ name: "Other", origins: [] });
+    const {
+      uploaders: [uploader],
+    } = await server.uploaders.ensure({
+      uploaders: [
+        { key: "photos", siteId: site.id, name: "Photos", access: "anyone", dailyUploadLimit: 10 },
+      ],
+    });
+    const app = new MockCalmLensAppClient({ uploaderId: uploader!.id, mockOptions: { server } });
+    const upload = await app.assets.create({ name: "a.png", content: photo });
+    expect(await server.assets.retrieve({ assetId: upload.id })).toMatchObject({
+      siteId: site.id,
+      uploaderId: uploader!.id,
+      folderId: folder.id,
+    });
+    const named = await server.assets.classify({
+      name: "blocked.png",
+      content: photo,
+      siteId: other.id,
+      authorId: "user-1",
+    });
+    const unsited = await server.assets.create({ name: "c.png", content: photo });
+    expect(unsited.siteId).toBeNull();
+
+    const ids = (page: { items: { id: string }[] }) => page.items.map(({ id }) => id);
+    expect(ids(await server.sites.listAssets({ siteId: site.id }))).toEqual([upload.id]);
+    expect(ids(await server.assets.list({ siteId: other.id }))).toEqual([named.id]);
+    expect(ids(await server.assets.list({ uploaderId: uploader!.id }))).toEqual([upload.id]);
+    expect(ids(await server.sites.listUploaders({ siteId: site.id }))).toEqual([uploader!.id]);
+    expect(ids(await server.sites.listUploaders({ siteId: other.id }))).toEqual([]);
+    expect(ids(await server.uploaders.list({ siteId: other.id }))).toEqual([]);
+
+    const [author] = (await server.sites.listAuthors({ siteId: other.id })).items;
+    expect(author).toMatchObject({
+      authorId: "user-1",
+      site: { siteId: other.id, strikes: 1, firstSeenAt: named.createdAt },
+    });
+    expect((await server.sites.listAuthors({ siteId: site.id })).items).toEqual([]);
+    expect((await server.authors.list()).items[0]!.site).toBeUndefined();
+
+    // An upload through an uploader takes its site; a server upload's site must be the project's.
+    expect(
+      await codeOf(() =>
+        server.assets.create({
+          name: "d.png",
+          content: photo,
+          uploaderId: uploader!.id,
+          siteId: other.id,
+        }),
+      ),
+    ).toBe("uploader/field-not-allowed");
+    expect(
+      await codeOf(() =>
+        server.assets.create({
+          name: "e.png",
+          content: photo,
+          siteId: "site_00000000000000000000",
+        }),
+      ),
+    ).toBe("site/not-found");
+    expect(
+      await codeOf(() =>
+        server.uploaders.ensure({
+          uploaders: [{ key: "x", siteId: "site_00000000000000000000", name: "X" }],
+        }),
+      ),
+    ).toBe("uploader/invalid-site");
+
+    // Deleting a site deletes its uploaders.
+    await server.sites.delete({ siteId: site.id });
+    expect(ids(await server.uploaders.list())).toEqual([]);
   });
 });
 

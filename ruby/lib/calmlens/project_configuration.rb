@@ -1,44 +1,45 @@
 # frozen_string_literal: true
 
 module CalmLens
-  # The project's upload presets: the rules for uploads made from browsers and apps. {#ensure}
-  # creates or replaces presets by `key`, for applications that declare theirs in code or
-  # configuration. Reach it through {ServerClient#upload_presets}.
-  class UploadPresets < Resource
+  # The project's uploaders: the rules for uploads made from browsers and apps, each belonging to
+  # one of the project's sites. {#ensure} creates or replaces uploaders by `key`, for applications
+  # that declare theirs in code or configuration. Reach it through {ServerClient#uploaders}.
+  class Uploaders < Resource
     # The prefix of this resource's operations in Internal::OPTION_KEYS.
-    OPERATIONS = 'uploadPresets'
+    OPERATIONS = 'uploaders'
 
-    # Lists one page of the project's upload presets, oldest first unless `sort` says otherwise.
+    # Lists one page of the project's uploaders, oldest first unless `sort` says otherwise.
     # @option options [String] :cursor the previous page's `next_cursor`
     # @option options [Integer] :page_size 1 to 100, default 50
     # @option options [String] :sort `createdAt` and `id`, comma-separated, descending when prefixed
     #   with `-`; `createdAt` by default
-    # @return [UploadPresetPage] {Page#auto_paging_each} fetches the rest.
+    # @option options [String] :site_id only the site's uploaders
+    # @return [UploaderPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
       call(options, __method__) do |api, request|
-        page(UploadPresetPage, request('GET', project('upload-presets'), query: api, request_options: request), options) { list(**_1) }
+        page(UploaderPage, request('GET', project('uploaders'), query: api, request_options: request), options) { list(**_1) }
       end
     end
 
-    # Creates each preset, or replaces it with the definition sent, by `key`. Fields left out take
-    # their defaults; an unchanged preset keeps its revision. Every preset is checked before any is
-    # saved. Send each preset's `revision` (0 for one that must not exist yet) to refuse a change
-    # made since with `upload-preset/revision-conflict`.
-    # @option options [Array<Hash>] :upload_presets `[{key:, name:, revision:, access:, enabled:, ...}]`,
-    #   at most 50
-    # @return [UploadPresetsEnsured] `upload_presets`: the stored presets, in the order sent.
+    # Creates each uploader, or replaces it with the definition sent, by `key`. Fields left out take
+    # their defaults; an unchanged uploader keeps its revision. Every uploader is checked before any
+    # is saved. Send each uploader's `revision` (0 for one that must not exist yet) to refuse a change
+    # made since with `uploader/revision-conflict`.
+    # @option options [Array<Hash>] :uploaders `[{key:, site_id:, name:, revision:, access:, enabled:, ...}]`,
+    #   at most 50; `site_id` is the project's site the uploader belongs to
+    # @return [UploadersEnsured] `uploaders`: the stored uploaders, in the order sent.
     def ensure(**options)
       call(options, __method__) do |api, request|
-        build(UploadPresetsEnsured, request('PUT', project('upload-presets'), body: api, request_options: request))
+        build(UploadersEnsured, request('PUT', project('uploaders'), body: api, request_options: request))
       end
     end
 
-    # Deletes an upload preset. Browsers can no longer upload through it; assets already uploaded stay.
-    # @param upload_preset_id [String]
+    # Deletes an uploader. Browsers can no longer upload through it; assets already uploaded stay.
+    # @param uploader_id [String]
     # @return [nil]
-    def delete(upload_preset_id, **options)
-      call(with_ids(options, upload_preset_id: upload_preset_id), __method__) do |api, request|
-        request('DELETE', "/upload-presets/#{Internal.segment(api['uploadPresetId'])}", request_options: request)
+    def delete(uploader_id, **options)
+      call(with_ids(options, uploader_id: uploader_id), __method__) do |api, request|
+        request('DELETE', "/uploaders/#{Internal.segment(api['uploaderId'])}", request_options: request)
         nil
       end
     end

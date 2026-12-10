@@ -126,11 +126,11 @@ export const validateAppClientOptions = (options: CalmLensAppClientOptions) => {
   if (!options || typeof options !== "object") throw invalidConfig("Client options are required");
   if ("apiKey" in options && options.apiKey !== undefined) {
     throw invalidConfig(
-      "CalmLensAppClient never takes an API key, which anyone using the browser or app could read. Upload through uploadPresetId, and keep the API key in CalmLensServerClient on your server.",
+      "CalmLensAppClient never takes an API key, which anyone using the browser or app could read. Upload through uploaderId, and keep the API key in CalmLensServerClient on your server.",
     );
   }
-  if (!options.uploadPresetId) throw invalidConfig("Upload preset ID is required");
-  configPathSegment(options.uploadPresetId, "Upload preset ID");
+  if (!options.uploaderId) throw invalidConfig("Uploader ID is required");
+  configPathSegment(options.uploaderId, "Uploader ID");
   if (options.projectId !== undefined) configPathSegment(options.projectId, "Project ID");
   assertHttpUrl("cdnBaseUrl", options.cdnBaseUrl);
   if (
@@ -175,7 +175,7 @@ const LOCAL_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "cdn.signTransformUrl": CDN_LOCATION_KEYS,
   "cdn.serve": [...CDN_LOCATION_KEYS, "init"],
   "commenterTokens.sign": ["expiresInSeconds", "siteId", "user"],
-  "uploadTokens.sign": ["expiresIn", "externalId", "uploadPresetId"],
+  "uploadTokens.sign": ["expiresIn", "externalId", "uploaderId"],
 };
 /** Uploads also take an `idempotencyKey`, which the SDK sends as a header. */
 const IDEMPOTENT_OPERATIONS = [

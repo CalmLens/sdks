@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 104] = [
+pub(super) const OPERATIONS: [&str; 107] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -206,6 +206,9 @@ pub(super) const OPERATIONS: [&str; 104] = [
     "sites.update",
     "sites.delete",
     "sites.importComments",
+    "sites.listAssets",
+    "sites.listAuthors",
+    "sites.listUploaders",
     "domains.list",
     "domains.iterate",
     "domains.create",
@@ -252,10 +255,10 @@ pub(super) const OPERATIONS: [&str; 104] = [
     "lenses.retrieve",
     "lenses.update",
     "lenses.delete",
-    "uploadPresets.list",
-    "uploadPresets.iterate",
-    "uploadPresets.ensure",
-    "uploadPresets.delete",
+    "uploaders.list",
+    "uploaders.iterate",
+    "uploaders.ensure",
+    "uploaders.delete",
     "projectSettings.get",
     "projectSettings.update",
     "projectSettings.patch",
@@ -1138,7 +1141,7 @@ pub(super) struct Backend {
     /// Each image's perceptual hash and quality
     /// [`set_perceptual_hash`](super::MockServerClient::set_perceptual_hash) declared, by its bytes.
     perceptual_hashes: HashMap<Vec<u8>, (String, u8)>,
-    /// The nonces of the upload tokens that have uploaded an asset through a preset: each
+    /// The nonces of the upload tokens that have uploaded an asset through an uploader: each
     /// uploads one.
     pub(super) used_upload_tokens: std::collections::HashSet<String>,
 }
@@ -1179,7 +1182,7 @@ pub(super) fn under<'a>(url: &'a reqwest::Url, base: &str) -> Option<&'a str> {
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 /// The asset fields an upload carries in its body: the API refuses them in the query string.
-const UPLOAD_OPTION_KEYS: [&str; 11] = [
+const UPLOAD_OPTION_KEYS: [&str; 12] = [
     "name",
     "processingOptions",
     "visibility",
@@ -1190,7 +1193,8 @@ const UPLOAD_OPTION_KEYS: [&str; 11] = [
     "externalId",
     "externalUrl",
     "folderId",
-    "uploadPresetId",
+    "uploaderId",
+    "siteId",
 ];
 
 /// Refuses a create that names asset fields in its query, like the API.
@@ -2492,7 +2496,7 @@ impl Backend {
                         keyset_page(lists, &ordering, q.get("cursor"), &scope, size)
                     }
                     ("POST", "hash-lists") => self.create_hash_list(body, now),
-                    ("GET", "authors") => self.list_authors(q),
+                    ("GET", "authors") => self.list_authors(q, None),
                     ("GET", "sites") => self.list_sites(q),
                     ("POST", "sites") => self.create_site(body, now),
                     ("GET", "domains") => self.list_domains(q),
@@ -2500,9 +2504,21 @@ impl Backend {
                     (_, _) if matches!(route, [authors, _] if authors == "authors") => {
                         self.author_route(method, &route[1], body, now)
                     }
-                    ("GET", "assets") => {
-                        let scope = json!([self.options.project_id, q.get("filter")]).to_string();
-                        self.page(q, &scope, |_| true)
+                    ("GET", "assets") => self.list_assets(q, None),
+                    ("GET", _) if matches!(route, [sites, _, list] if sites == "sites" && list == "assets") =>
+                    {
+                        self.site_index(&route[1])?;
+                        self.list_assets(q, Some(&route[1]))
+                    }
+                    ("GET", _) if matches!(route, [sites, _, list] if sites == "sites" && list == "authors") =>
+                    {
+                        self.site_index(&route[1])?;
+                        self.list_authors(q, Some(&route[1]))
+                    }
+                    ("GET", _) if matches!(route, [sites, _, list] if sites == "sites" && list == "uploaders") =>
+                    {
+                        self.site_index(&route[1])?;
+                        self.list_uploaders(q, Some(&route[1]))
                     }
                     ("GET", "assets/search") => self.search(q),
                     ("GET", _) if matches!(route, [assets, by, _] if assets == "assets" && by == "by-external-id") => {
@@ -2517,8 +2533,8 @@ impl Backend {
                     }
                     ("POST", "assets/batch") => self.batch(body, now),
                     (_, "policy") => self.project_policy_route(method, body),
-                    ("GET", "upload-presets") => self.list_upload_presets(q),
-                    ("PUT", "upload-presets") => self.ensure_upload_presets(&body, now),
+                    ("GET", "uploaders") => self.list_uploaders(q, None),
+                    ("PUT", "uploaders") => self.ensure_uploaders(&body, now),
                     ("GET", "settings") => Ok(self.project_settings_json()),
                     ("PUT", "settings") => self.update_project_settings(&body),
                     ("PATCH", "settings") => self.patch_project_settings(&body),
@@ -2567,9 +2583,7 @@ impl Backend {
             [scope, id, suffix @ ..] if scope == "commenters" => {
                 self.commenter_route(method, id, &suffix.join("/"), now)
             }
-            [scope, id] if scope == "upload-presets" && method == "DELETE" => {
-                self.delete_upload_preset(id)
-            }
+            [scope, id] if scope == "uploaders" && method == "DELETE" => self.delete_uploader(id),
             [scope, id, suffix @ ..] if scope == "hash-lists" => {
                 self.hash_list_route(method, id, &suffix.join("/"), body, q, now)
             }
@@ -3599,13 +3613,87 @@ impl Backend {
             "revision": author["revision"],
         })
     }
+    /// An author's uploads on site `site_id`, as the API keeps them: their current strikes there
+    /// and when their uploads there were first and last seen; `None` without any.
+    fn author_site_activity(&self, author: &Value, site_id: &str) -> Option<Value> {
+        let mut activity: Option<(u64, u64, u64)> = None;
+        for asset in self.storage.assets.values() {
+            if asset["projectId"] != self.options.project_id.as_str()
+                || asset["siteId"] != site_id
+                || asset["authorId"] != author["authorId"]
+                || !asset["parentId"].is_null()
+            {
+                continue;
+            }
+            let at = asset["createdAt"].as_u64().unwrap_or_default();
+            let decision = &asset["classification"]["moderation"]["decision"];
+            let strike = u64::from(decision == "blocked" || decision == "purged");
+            let (strikes, first, last) = activity.unwrap_or((0, at, at));
+            activity = Some((strikes + strike, first.min(at), last.max(at)));
+        }
+        activity.map(|(strikes, first, last)| {
+            json!({
+                "siteId": site_id, "strikes": strikes, "firstSeenAt": first, "lastSeenAt": last,
+            })
+        })
+    }
+    /// The `siteId` query value of a list: refused unless a site ID, and `site/not-found` unless
+    /// one of the project's sites. A site route's site (`site`) wins.
+    fn site_filter<'a>(
+        &self,
+        q: &'a HashMap<String, String>,
+        site: Option<&'a String>,
+    ) -> Outcome<Option<&'a String>> {
+        if site.is_some() {
+            return Ok(site);
+        }
+        let Some(site_id) = q.get("siteId") else {
+            return Ok(None);
+        };
+        if !comments::is_id(site_id, "site") {
+            return Err(query_validation(
+                IssueCode::InvalidFormat,
+                "siteId",
+                Some(site_id),
+            ));
+        }
+        self.site_index(site_id)?;
+        Ok(Some(site_id))
+    }
+    /// `GET /projects/:projectId/assets`, or a site's with `site`: newest first, keeping the
+    /// assets of `siteId` and `uploaderId` when they are sent.
+    fn list_assets(&self, q: &HashMap<String, String>, site: Option<&String>) -> Outcome<Value> {
+        let site_id = self.site_filter(q, site)?;
+        let uploader_id = q.get("uploaderId");
+        if uploader_id.is_some_and(|id| !comments::is_id(id, "upl")) {
+            return Err(query_validation(
+                IssueCode::InvalidFormat,
+                "uploaderId",
+                uploader_id,
+            ));
+        }
+        let scope = json!([
+            self.options.project_id,
+            site_id,
+            uploader_id,
+            q.get("filter")
+        ])
+        .to_string();
+        self.page(q, &scope, |asset| {
+            site_id.is_none_or(|site| asset["siteId"] == site.as_str())
+                && uploader_id.is_none_or(|uploader| asset["uploaderId"] == uploader.as_str())
+        })
+    }
     /// `GET /projects/:projectId/authors`: most recently seen first unless `sort` says
-    /// otherwise, filtered by stored `status`, 50 to a page.
-    fn list_authors(&self, q: &HashMap<String, String>) -> Outcome<Value> {
+    /// otherwise, filtered by stored `status`, 50 to a page. With `siteId` (or a site route's
+    /// `site`), only the authors with uploads on the site, ordered by and with their `site`
+    /// activity there.
+    fn list_authors(&self, q: &HashMap<String, String>, site: Option<&String>) -> Outcome<Value> {
         let status = q.get("status");
         if status.is_some_and(|status| !AUTHOR_STATUSES.contains(&status.as_str())) {
             return Err(query_validation(IssueCode::InvalidValue, "status", status));
         }
+        let site_id = self.site_filter(q, site)?;
         let size = bounded(q.get("pageSize"), 50, 1, 100, "pageSize")?;
         let mut ordering = parse_sort(q, &["lastSeenAt", "createdAt", "strikes", "id"], 2)?
             .filter(|sort| !sort.is_empty())
@@ -3623,15 +3711,23 @@ impl Backend {
                 author["projectId"] == project
                     && status.is_none_or(|status| author["status"] == status.as_str())
             })
-            .map(|author| {
+            .filter_map(|author| {
                 let mut sortable = author.clone();
                 sortable["strikes"] = self.author_strikes(author).0.into();
                 sortable["public"] = self.author_json(author);
-                sortable
+                if let Some(site_id) = site_id {
+                    let activity = self.author_site_activity(author, site_id)?;
+                    sortable["createdAt"] = activity["firstSeenAt"].clone();
+                    sortable["lastSeenAt"] = activity["lastSeenAt"].clone();
+                    sortable["strikes"] = activity["strikes"].clone();
+                    sortable["public"]["site"] = activity;
+                }
+                Some(sortable)
             })
             .collect();
         let scope = format!(
-            "authors:{project}:{}",
+            "authors:{project}:{}:{}",
+            site_id.map(String::as_str).unwrap_or_default(),
             status.map(String::as_str).unwrap_or_default()
         );
         let mut page = keyset_page(
@@ -3948,7 +4044,7 @@ impl Backend {
     /// `POST /projects/:id/assets`. `x-calmlens-upload` is empty for a JSON body (plain text in
     /// `content` or `part`, or a URL), `content` for an upload form with the whole file and
     /// `part` for one with the first part of a multipart upload. Like the API, asset fields in
-    /// the query are refused. An upload naming a preset takes its settings and keeps to its limits.
+    /// the query are refused. An upload naming an uploader takes its settings and keeps to its limits.
     fn create_asset(
         &mut self,
         (mode, content_type): (&str, &str),
@@ -4083,7 +4179,7 @@ impl Backend {
         }
         // A URL upload without fetched content stores nothing.
         let website = url.is_some() && fetched.is_none();
-        self.apply_upload_preset(
+        self.apply_uploader(
             &mut options,
             (!website && !mime.is_empty()).then_some(mime),
             (!website).then(|| total.unwrap_or(raw.len() as u64)),
@@ -4179,7 +4275,7 @@ impl Backend {
         // Fields the API returns as `null` when they are not set.
         let mut asset = json!({
             "id": id, "projectId": self.options.project_id, "parentId": null, "parentPages": [],
-            "folderId": null, "uploadPresetId": null, "createdAt": now, "updatedAt": now,
+            "folderId": null, "siteId": null, "uploaderId": null, "createdAt": now, "updatedAt": now,
             "name": null, "externalId": null, "externalUrl": null,
             "type": kind, "metadata": [], "authorId": null, "context": null, "tags": [],
             "autoTags": [], "altText": null, "visibility": "private",
@@ -4231,7 +4327,8 @@ impl Backend {
             "externalUrl",
             "folderId",
             "visibility",
-            "uploadPresetId",
+            "uploaderId",
+            "siteId",
         ] {
             if let Some(value) = options.get(key) {
                 asset[key] = value.clone();
@@ -5143,6 +5240,9 @@ impl Backend {
             ("PATCH", ["sites", _]) => "sites.update",
             ("DELETE", ["sites", _]) => "sites.delete",
             ("POST", ["sites", _, "comment-imports"]) => "sites.importComments",
+            ("GET", ["projects", _, "sites", _, "assets"]) => "sites.listAssets",
+            ("GET", ["projects", _, "sites", _, "authors"]) => "sites.listAuthors",
+            ("GET", ["projects", _, "sites", _, "uploaders"]) => "sites.listUploaders",
             ("GET", ["projects", _, "domains"]) => "domains.list",
             ("POST", ["projects", _, "domains"]) => "domains.create",
             ("GET", ["domains", _]) => "domains.retrieve",
@@ -5176,9 +5276,9 @@ impl Backend {
             ("PUT", ["policies", _, "automatic-updates"]) => "policies.setAutomaticUpdates",
             ("GET", ["projects", _, "policy"]) => "policies.retrieveAssigned",
             ("PUT", ["projects", _, "policy"]) => "policies.assign",
-            ("GET", ["projects", _, "upload-presets"]) => "uploadPresets.list",
-            ("PUT", ["projects", _, "upload-presets"]) => "uploadPresets.ensure",
-            ("DELETE", ["upload-presets", _]) => "uploadPresets.delete",
+            ("GET", ["projects", _, "uploaders"]) => "uploaders.list",
+            ("PUT", ["projects", _, "uploaders"]) => "uploaders.ensure",
+            ("DELETE", ["uploaders", _]) => "uploaders.delete",
             ("GET", ["projects", _, "settings"]) => "projectSettings.get",
             ("PUT", ["projects", _, "settings"]) => "projectSettings.update",
             ("PATCH", ["projects", _, "settings"]) => "projectSettings.patch",
@@ -5220,7 +5320,7 @@ fn covers(target: &str, operation: &str) -> bool {
                 | ("hashLists.iterateEntries", "hashLists.listEntries")
                 | ("policies.iterate", "policies.list")
                 | ("lenses.iterate", "lenses.list")
-                | ("uploadPresets.iterate", "uploadPresets.list")
+                | ("uploaders.iterate", "uploaders.list")
                 | ("events.pages", "events.list")
                 | ("ensureLens", "ensureLenses")
         )

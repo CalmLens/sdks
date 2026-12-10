@@ -68,7 +68,7 @@ export { CalmLensProvider, type CalmLensProviderProps } from "./ui/ReactUpload";
 export * from "./viewers/React";
 
 /**
- * Uploads files through an upload preset and re-renders as each one uploads and is checked. Use
+ * Uploads files through an uploader and re-renders as each one uploads and is checked. Use
  * it to build your own upload UI; `CalmLensUploader` is built on it. Uploads still running when
  * the component unmounts are cancelled.
  */
@@ -121,7 +121,7 @@ export type CalmLensUploaderProps = UploaderProps &
   };
 
 /**
- * A drop zone and file list that uploads through an upload preset, shows each file's progress
+ * A drop zone and file list that uploads through an uploader, shows each file's progress
  * and moderation decision, and reports finished uploads to `onUploaded`.
  */
 export function CalmLensUploader({

@@ -222,9 +222,9 @@ impl ServerClient {
     pub fn policies(&self) -> PoliciesClient<'_> {
         PoliciesClient(self)
     }
-    /// The project's upload presets: the rules for uploads from browsers and apps.
-    pub fn upload_presets(&self) -> UploadPresetsClient<'_> {
-        UploadPresetsClient(self)
+    /// The project's uploaders: the rules for uploads from browsers and apps.
+    pub fn uploaders(&self) -> UploadersClient<'_> {
+        UploadersClient(self)
     }
     /// The project's settings.
     pub fn project_settings(&self) -> ProjectSettingsClient<'_> {
@@ -250,7 +250,7 @@ impl ServerClient {
     pub fn text(&self) -> TextClient<'_> {
         TextClient(self)
     }
-    /// Upload tokens for upload presets, signed locally.
+    /// Upload tokens for uploaders, signed locally.
     pub fn upload_tokens(&self) -> UploadTokensClient<'_> {
         UploadTokensClient(self)
     }
@@ -416,6 +416,12 @@ blocking_methods!(SitesClient => sites {
     fn delete(options: SiteId) -> Result<()>;
     /// See [`crate::SitesClient::import_comments`].
     fn import_comments(options: ImportComments) -> Result<CommentImportResult>;
+    /// See [`crate::SitesClient::list_assets`].
+    fn list_assets(options: ListSiteAssets) -> Result<AssetPage>;
+    /// See [`crate::SitesClient::list_authors`].
+    fn list_authors(options: ListSiteAuthors) -> Result<AuthorPage>;
+    /// See [`crate::SitesClient::list_uploaders`].
+    fn list_uploaders(options: ListSiteUploaders) -> Result<UploaderPage>;
 });
 impl SitesClient<'_> {
     /// Every site of the project from `options.cursor` on, fetching pages as the iterator is
@@ -571,21 +577,21 @@ impl PoliciesClient<'_> {
     }
 }
 
-/// Upload preset operations. See [`crate::UploadPresetsClient`].
+/// Uploader operations. See [`crate::UploadersClient`].
 #[derive(Debug, Clone, Copy)]
-pub struct UploadPresetsClient<'a>(&'a ServerClient);
-blocking_methods!(UploadPresetsClient => upload_presets {
-    /// See [`crate::UploadPresetsClient::list`].
-    fn list(options: ListUploadPresets) -> Result<UploadPresetPage>;
-    /// See [`crate::UploadPresetsClient::ensure`].
-    fn ensure(options: EnsureUploadPresets) -> Result<EnsureUploadPresetsResponse>;
-    /// See [`crate::UploadPresetsClient::delete`].
-    fn delete(options: UploadPresetId) -> Result<()>;
+pub struct UploadersClient<'a>(&'a ServerClient);
+blocking_methods!(UploadersClient => uploaders {
+    /// See [`crate::UploadersClient::list`].
+    fn list(options: ListUploaders) -> Result<UploaderPage>;
+    /// See [`crate::UploadersClient::ensure`].
+    fn ensure(options: EnsureUploaders) -> Result<EnsureUploadersResponse>;
+    /// See [`crate::UploadersClient::delete`].
+    fn delete(options: UploaderId) -> Result<()>;
 });
-impl UploadPresetsClient<'_> {
-    /// Every upload preset of the project from `options.cursor` on.
-    pub fn iterate(&self, options: ListUploadPresets) -> Iter<Result<UploadPreset>> {
-        self.0.iter(self.0.client.upload_presets().iterate(options))
+impl UploadersClient<'_> {
+    /// Every uploader of the project from `options.cursor` on.
+    pub fn iterate(&self, options: ListUploaders) -> Iter<Result<Uploader>> {
+        self.0.iter(self.0.client.uploaders().iterate(options))
     }
 }
 

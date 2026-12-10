@@ -287,7 +287,7 @@ describe("automatic multipart uploads", () => {
     const { sent, fetch } = scripted(uploadResponse);
     let tokens = 0;
     const client = new CalmLensAppClient({
-      uploadPresetId: "preset-1",
+      uploaderId: "preset-1",
       token: async () => `token-${++tokens}`,
       fetch,
     });
@@ -296,9 +296,9 @@ describe("automatic multipart uploads", () => {
       content: { uint8Array: fileOf(17 * MiB), type: "audio/wav" },
     });
     expect(sent.map(({ path }) => path)).toEqual([
-      "/v1/upload-presets/preset-1/assets",
-      "/v1/upload-presets/preset-1/assets/asset-1/part",
-      "/v1/upload-presets/preset-1/assets/asset-1/part",
+      "/v1/uploaders/preset-1/assets",
+      "/v1/uploaders/preset-1/assets/asset-1/part",
+      "/v1/uploaders/preset-1/assets/asset-1/part",
     ]);
     expect(sent.map(({ authorization }) => authorization)).toEqual([
       "Bearer token-1",

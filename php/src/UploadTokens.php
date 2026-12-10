@@ -21,10 +21,10 @@ final class UploadTokens
     public function __debugInfo(): array { return ['apiKey' => '[REDACTED]']; }
 
     /**
-     * Signs a token locally for `uploadPresetId`, optionally with an `externalId` and an
+     * Signs a token locally for `uploaderId`, optionally with an `externalId` and an
      * `expiresIn` lifetime in seconds (1 to 3600, default 600). `expiresAt` is Unix milliseconds.
      *
-     * @param array{uploadPresetId: string, externalId?: string, expiresIn?: int} $params
+     * @param array{uploaderId: string, externalId?: string, expiresIn?: int} $params
      */
     public function sign(array $params): UploadToken
     {

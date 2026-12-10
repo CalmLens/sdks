@@ -119,7 +119,7 @@ const CALMLENS_PROVIDED_KEY: InjectionKey<CalmLensProvidedOptions<any>> = Symbol
 
 /**
  * Gives every `CalmLensUploader` and `useCalmLensUpload` in this component's descendants these
- * upload options, such as `uploadPresetId` and `tokenUrl`, so they needn't be passed to each one.
+ * upload options, such as `uploaderId` and `tokenUrl`, so they needn't be passed to each one.
  * Call it in `setup`, or pass the app to provide them app-wide. An option a component sets itself
  * wins, and a nested call adds to the outer one's options.
  */
@@ -138,7 +138,7 @@ export const provideCalmLens = <F extends UploadFile = File>(
 };
 
 /**
- * Uploads files through an upload preset and keeps `snapshot` up to date as each one uploads and
+ * Uploads files through an uploader and keeps `snapshot` up to date as each one uploads and
  * is checked. Use it to build your own upload UI; `CalmLensUploader` is built on it. Uploads
  * still running when the component unmounts are cancelled.
  */
@@ -167,13 +167,13 @@ const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 const messagesProp = optional(Object as PropType<Partial<CalmLensMessages>>);
 
 /**
- * A drop zone and file list that uploads through an upload preset, shows each file's progress
+ * A drop zone and file list that uploads through an uploader, shows each file's progress
  * and moderation decision, and emits `uploaded` for finished uploads.
  */
 export const CalmLensUploader = defineComponent({
   name: "CalmLensUploader",
   props: {
-    uploadPresetId: optional(String),
+    uploaderId: optional(String),
     upload: optional(Function as PropType<UploadControllerOptions["upload"]>),
     checkStatus: optional(Function as PropType<UploadControllerOptions["checkStatus"]>),
     createClient: optional(Function as PropType<UploadControllerOptions["createClient"]>),
@@ -200,7 +200,7 @@ export const CalmLensUploader = defineComponent({
   },
   setup(props, { emit }) {
     const own = useCalmLensUpload<File>(() => ({
-      uploadPresetId: props.uploadPresetId,
+      uploaderId: props.uploaderId,
       upload: props.upload,
       checkStatus: props.checkStatus,
       createClient: props.createClient,

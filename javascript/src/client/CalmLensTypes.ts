@@ -66,7 +66,7 @@ import type {
 import type { ProcessingFeatures } from "../contract/ProcessingFeatures.js";
 import type {
   EnsureMetadataFieldsBody,
-  EnsureUploadPresetInput,
+  EnsureUploaderInput,
   MetadataFieldsResource,
   PatchProjectSettingsBody,
   ProjectSettingsResource,
@@ -95,8 +95,8 @@ import type {
   GetHashListsResponse,
   GetLensesQuery,
   GetSitesResponse,
-  GetUploadPresetsQuery,
-  GetUploadPresetsResponse,
+  GetUploadersQuery,
+  GetUploadersResponse,
   PatchAssetBody,
   PatchFolderBody,
   PatchHashListBody,
@@ -115,7 +115,7 @@ import type {
   SimilarAssetsMode,
 } from "../contract/SimilarAssets.js";
 import type { Site, SiteCreateBody, SiteUpdateBody } from "../contract/Site.js";
-import type { UploadPreset } from "../contract/UploadPreset.js";
+import type { Uploader } from "../contract/Uploader.js";
 import type { ServerTiming } from "./CalmLensServerTiming";
 
 // ---- Models -------------------------------------------------------------------------------
@@ -556,14 +556,14 @@ export interface CalmLensServerClientOptions extends ConnectionOptions {
 }
 
 /**
- * Options for `CalmLensAppClient`, which runs in browsers and apps and uploads through an upload
- * preset, without an API key.
+ * Options for `CalmLensAppClient`, which runs in browsers and apps and uploads through an
+ * uploader, without an API key.
  */
 export interface CalmLensAppClientOptions extends ConnectionOptions {
-  /** The upload preset to upload through, from the portal. */
-  uploadPresetId: string;
+  /** The uploader to upload through, from the portal. */
+  uploaderId: string;
   /**
-   * An upload token from your server (`uploadTokens.sign`), required when the preset only
+   * An upload token from your server (`uploadTokens.sign`), required when the uploader only
    * accepts uploads with one. Pass a function to fetch a new token for each upload.
    */
   token?: string | (() => string | Promise<string>);
@@ -576,8 +576,8 @@ export interface CalmLensAppClientOptions extends ConnectionOptions {
 }
 
 export interface SignUploadTokenOptions {
-  /** The upload preset the token uploads through. */
-  uploadPresetId: string;
+  /** The uploader the token uploads through. */
+  uploaderId: string;
   /** Your ID for the upload, such as the draft post it belongs to. The asset gets it. */
   externalId?: string;
   /** How long the token can start an upload, from 1 second to 1 hour. Defaults to 10 minutes. */
@@ -591,8 +591,8 @@ export interface SignedUploadToken {
   expiresAt: number;
 }
 
-/** What an upload through a preset can set: everything else comes from the preset or token. */
-export type UploadPresetSubmitAssetOptions = IdempotencyOptions & {
+/** What an upload through an uploader can set: everything else comes from the uploader or token. */
+export type UploaderSubmitAssetOptions = IdempotencyOptions & {
   /** Required, except with a `File`, whose name it defaults to. */
   name?: string;
 } & (
@@ -605,13 +605,13 @@ export type UploadPresetSubmitAssetOptions = IdempotencyOptions & {
   );
 
 /**
- * An upload made through an upload preset, as the uploader sees it: the same nesting as `Asset`,
+ * An upload made through an uploader, as the uploader sees it: the same nesting as `Asset`,
  * holding only its upload and processing state.
  */
 export interface UploadedAsset {
   id: string;
   name: string;
-  uploadPresetId: string | null;
+  uploaderId: string | null;
   createdAt: number;
   upload: Pick<AssetUpload, "status" | "partsReceived">;
   classification: {
@@ -619,7 +619,7 @@ export interface UploadedAsset {
     status: AssetClassificationStatus;
     /** Why processing failed; `null` unless `status` is `failed`. */
     failureReason: AssetClassificationFailureReason | null;
-    /** The moderation decision, present only when the preset shows decisions to uploaders. */
+    /** The moderation decision, present only when the uploader reveals decisions to uploaders. */
     moderation?: { decision: AssetModerationDecision | null };
   };
 }
@@ -872,6 +872,12 @@ export interface SiteIdOptions {
 }
 /** Send the site's `revision` you last read to refuse the update if it changed since. */
 export type UpdateSiteOptions = SiteUpdateBody & SiteIdOptions;
+/** `sites.listAssets` options: the site and the same filters as `assets.list`. */
+export type ListSiteAssetsOptions = Omit<ListAssetsOptions, "siteId"> & SiteIdOptions;
+/** `sites.listAuthors` options: the site and the same filters as `authors.list`. */
+export type ListSiteAuthorsOptions = Omit<ListAuthorsOptions, "siteId"> & SiteIdOptions;
+/** `sites.listUploaders` options: the site and the same options as `uploaders.list`. */
+export type ListSiteUploadersOptions = Omit<ListUploadersOptions, "siteId"> & SiteIdOptions;
 export type { CustomDomain, CustomDomainStatus };
 /** `domains.list` options: a page of the project's custom domains, newest first. */
 export type ListCustomDomainsOptions = CursorListOptions & { siteId?: string };
@@ -985,24 +991,25 @@ export type UpgradePolicyOptions = UpgradePolicyBody & PolicyIdOptions;
 export type SetPolicyAutomaticUpdatesOptions = PutPolicyAutomaticUpdatesBody & PolicyIdOptions;
 export type AssignPolicyOptions = PutProjectPolicyBody;
 
-export type { UploadPreset };
-/** `uploadPresets.list` options: a page of the project's upload presets, oldest first unless `sort` says otherwise. */
-export type ListUploadPresetsOptions = Partial<GetUploadPresetsQuery>;
-export type UploadPresetPage = GetUploadPresetsResponse;
+export type { Uploader };
+/** `uploaders.list` options: a page of the project's uploaders, oldest first unless `sort` says otherwise. */
+export type ListUploadersOptions = Partial<GetUploadersQuery>;
+export type UploaderPage = GetUploadersResponse;
 /**
- * One preset's whole definition, by `key`; fields left out take their defaults. Send the
- * `revision` you read (0 for a preset that must not exist yet) to refuse a change made since.
+ * One uploader's whole definition, by `key`, with the site it belongs to; fields left out take
+ * their defaults. Send the `revision` you read (0 for an uploader that must not exist yet) to
+ * refuse a change made since.
  */
-export type UploadPresetDefinition = EnsureUploadPresetInput;
-export interface EnsureUploadPresetsOptions {
-  uploadPresets: UploadPresetDefinition[];
+export type UploaderDefinition = EnsureUploaderInput;
+export interface EnsureUploadersOptions {
+  uploaders: UploaderDefinition[];
 }
-/** The stored presets, in the order they were sent. */
-export interface EnsureUploadPresetsResponse {
-  uploadPresets: UploadPreset[];
+/** The stored uploaders, in the order they were sent. */
+export interface EnsureUploadersResponse {
+  uploaders: Uploader[];
 }
-export interface UploadPresetIdOptions {
-  uploadPresetId: string;
+export interface UploaderIdOptions {
+  uploaderId: string;
 }
 export type { MetadataFieldsResource };
 /** A project's settings, with defaults filled in. */
@@ -1120,10 +1127,15 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
   externalUrl?: string;
   folderId?: string | null;
   /**
-   * An upload preset whose folder, visibility, file types, size limit, moderation policy and
-   * processing options apply. `processingOptions`, when set, replace the preset's.
+   * The site the content came from, one of the project's sites, so the site's lists include it.
+   * Uploads through an uploader take its site.
    */
-  uploadPresetId?: string;
+  siteId?: string | null;
+  /**
+   * An uploader whose folder, visibility, file types, size limit, moderation policy and
+   * processing options apply. `processingOptions`, when set, replace the uploader's.
+   */
+  uploaderId?: string;
   isFinal?: never;
 }
 

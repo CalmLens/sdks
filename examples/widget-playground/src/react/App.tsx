@@ -19,7 +19,7 @@ export function App() {
       <section className="panel">
         <h2>Upload</h2>
         <CalmLensUploader
-          uploadPresetId={config.uploadPresetId}
+          uploaderId={config.uploaderId}
           tokenUrl="/api/upload-token"
           baseUrl={config.baseUrl}
           accept={ACCEPT}

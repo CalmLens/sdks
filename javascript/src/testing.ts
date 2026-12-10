@@ -6,7 +6,7 @@ export { generateMediaTestCode, MEDIA_TEST_SIGNALS } from "./test-inputs";
 export { createMockApiKey, MOCK_API_KEY_ID, MOCK_API_KEY_PREFIX } from "./testing/MockApiKey";
 export type {
   MockCalmLensAppClientOptions,
-  MockUploadPreset,
+  MockUploader,
 } from "./testing/MockCalmLensAppClient";
 export { MockCalmLensAppClient } from "./testing/MockCalmLensAppClient";
 export type {

@@ -259,10 +259,10 @@ module CalmLens
         # reset `baseline`) and the one the project moderates with.
         @policies = {}
         @project_policy_id = nil
-        # The project's configuration: upload presets by key, the settings it has set, its metadata
+        # The project's configuration: uploaders by key, the settings it has set, its metadata
         # fields in display order and the revision the settings and fields share.
-        @upload_presets = {}
-        # The nonces of the upload tokens {#receive_preset_upload} used.
+        @uploaders = {}
+        # The nonces of the upload tokens {#receive_uploader_upload} used.
         @used_upload_tokens = Set.new
         @project_settings = {}
         @metadata_fields = []
@@ -379,18 +379,18 @@ module CalmLens
         deep_copy(item)
       end
 
-      # An upload through a preset as a browser sends it, like the API's preset upload route: the
-      # preset, then the token, then the upload, which arrives as a file. A token is used once its
-      # upload is stored, and the asset takes the token's external ID.
-      def receive_preset_upload(preset_id, data, name, type, token, queue)
-        preset = @upload_presets.values.find { |item| item['id'] == preset_id }
-        fail!(ErrorCodes::UPLOAD_PRESET_NOT_FOUND) unless preset
-        fail!(ErrorCodes::UPLOAD_PRESET_DISABLED) unless preset['enabled']
-        claims = token.nil? ? nil : upload_token_claims(token, preset_id)
-        fail!(ErrorCodes::UPLOAD_PRESET_TOKEN_REQUIRED) if preset['access'] == 'token' && claims.nil?
-        fields = { 'name' => name, 'uploadPresetId' => preset_id, 'contentType' => type }
+      # An upload through an uploader as a browser sends it, like the API's uploader upload route:
+      # the uploader, then the token, then the upload, which arrives as a file. A token is used once
+      # its upload is stored, and the asset takes the token's external ID.
+      def receive_uploader_upload(uploader_id, data, name, type, token, queue)
+        uploader = @uploaders.values.find { |item| item['id'] == uploader_id }
+        fail!(ErrorCodes::UPLOADER_NOT_FOUND) unless uploader
+        fail!(ErrorCodes::UPLOADER_DISABLED) unless uploader['enabled']
+        claims = token.nil? ? nil : upload_token_claims(token, uploader_id)
+        fail!(ErrorCodes::UPLOADER_TOKEN_REQUIRED) if uploader['access'] == 'token' && claims.nil?
+        fields = { 'name' => name, 'uploaderId' => uploader_id, 'contentType' => type }
         fields['externalId'] = claims['x'] if claims&.key?('x')
-        asset = create_whole(apply_upload_preset(fields, data), data, queue)
+        asset = create_whole(apply_uploader(fields, data), data, queue)
         @used_upload_tokens << claims['n'] if claims
         deep_copy(asset)
       end
@@ -428,8 +428,8 @@ module CalmLens
       def request_id = "mock-request-#{@request_count += 1}"
 
       # An upload token's claims, checked as the API checks them: signed with the mock's key for
-      # this preset, unexpired and unused.
-      def upload_token_claims(token, preset_id)
+      # this uploader, unexpired and unused.
+      def upload_token_claims(token, uploader_id)
         match = /\Aclut_([A-Za-z0-9_-]+)\.([0-9a-f]{64})\z/.match(token.to_s)
         fail!(ErrorCodes::UPLOAD_TOKEN_INVALID) unless match
         body, signature = match.captures
@@ -439,7 +439,7 @@ module CalmLens
         rescue ArgumentError, JSON::ParserError
           nil
         end
-        unless OpenSSL.fixed_length_secure_compare(signature, expected) && claims.is_a?(Hash) && claims['u'] == preset_id
+        unless OpenSSL.fixed_length_secure_compare(signature, expected) && claims.is_a?(Hash) && claims['u'] == uploader_id
           fail!(ErrorCodes::UPLOAD_TOKEN_INVALID)
         end
         fail!(ErrorCodes::UPLOAD_TOKEN_EXPIRED) unless claims['e'].is_a?(Integer) && claims['e'] > @now.call
@@ -918,7 +918,7 @@ module CalmLens
                when 'commenters' then commenter(method, parts)
                when 'policies' then policies(method, parts, query, json)
                when 'lenses' then lens(method, parts, json)
-               when 'upload-presets' then upload_preset(method, parts)
+               when 'uploaders' then uploader(method, parts)
                else route_not_found!(method, parts)
                end
         data.is_a?(Response) ? data : respond(200, deep_copy(data))
@@ -937,6 +937,7 @@ module CalmLens
         in ['GET', ['folders']] then folder_page(query)
         in ['POST', ['folders']] then create_folder(json)
         in [_, ['authors', *] | ['sites'] | ['domains']] then project_people(method, parts, query, json)
+        in ['GET', ['sites', String => site_id, 'assets' | 'authors' | 'uploaders' => list]] then site_list(site_id, list, query)
         in ['GET', ['hash-lists']] then page(project_hash_lists, query, JSON.generate([@project_id]))
         in ['POST', ['hash-lists']] then create_hash_list(json)
         in ['GET', ['policy']] then show_policy(find_policy(ensure_policies))
@@ -964,16 +965,29 @@ module CalmLens
         end
       end
 
+      # `GET /projects/:projectId/sites/:siteId/{assets,authors,uploaders}`: the project's list,
+      # kept to the site. The site's lists take no `siteId` of their own.
+      def site_list(site_id, list, query)
+        invalid!('validation/unknown-field', '', query, key: 'siteId') if query.key?('siteId')
+        find_site(site_id)
+        scoped = query.merge('siteId' => site_id)
+        case list
+        when 'assets' then list(scoped)
+        when 'authors' then list_authors(scoped)
+        else uploader_page(scoped)
+        end
+      end
+
       # `GET /projects/:projectId/assets/by-external-id/:externalId`: the asset with that external ID.
       def by_external_id(external_id)
         project_assets.find { |item| item['externalId'] == external_id } || fail!(ErrorCodes::ASSET_NOT_FOUND)
       end
 
-      # A project's upload presets, settings and metadata fields.
+      # A project's uploaders, settings and metadata fields.
       def configuration(method, parts, query, json)
         case [method, parts[2..]]
-        in ['GET', ['upload-presets']] then upload_preset_page(query)
-        in ['PUT', ['upload-presets']] then ensure_upload_presets(json)
+        in ['GET', ['uploaders']] then uploader_page(query)
+        in ['PUT', ['uploaders']] then ensure_uploaders(json)
         in ['GET', ['settings']] then show_project_settings
         in ['PUT', ['settings']] then update_project_settings(json)
         in ['GET', ['metadata-fields']] then show_metadata_fields
@@ -1045,7 +1059,19 @@ module CalmLens
       def list(query)
         # Like the API: the query schema is checked before the filter.
         page_query(query)
-        page(RSQL.filter(project_assets, query['filter']), query, JSON.generate([@project_id, query['filter']]))
+        site_id, uploader_id = query.values_at('siteId', 'uploaderId')
+        find_site(site_id) if site_id
+        listed = project_assets.select do |item|
+          from_site_and_uploader?(item, query)
+        end
+        scope = JSON.generate([@project_id, query['filter'], site_id, uploader_id])
+        page(RSQL.filter(listed, query['filter']), query, scope)
+      end
+
+      # Whether an asset came from the query's `siteId` and through its `uploaderId`, when it names them.
+      def from_site_and_uploader?(item, query)
+        site_id, uploader_id = query.values_at('siteId', 'uploaderId')
+        (site_id.nil? || item['siteId'] == site_id) && (uploader_id.nil? || item['uploaderId'] == uploader_id)
       end
 
       # Like the API: one keyset page of a parent's child folders, optionally matching `search`, by
@@ -1189,41 +1215,48 @@ module CalmLens
         end
       end
 
-      # A page of the project's upload presets, oldest first unless `sort` says otherwise.
-      def upload_preset_page(query)
-        page(@upload_presets.values, query, JSON.generate(['upload-presets', @project_id]),
+      # A page of the project's uploaders, oldest first unless `sort` says otherwise, kept to one
+      # site's with `siteId`.
+      def uploader_page(query)
+        site_id = query['siteId']
+        find_site(site_id) if site_id
+        items = @uploaders.values.select { |item| site_id.nil? || item['siteId'] == site_id }
+        page(items, query, JSON.generate(['uploaders', @project_id, site_id]),
              default: { 'field' => 'createdAt', 'direction' => 'asc' })
       end
 
-      # Like the API: every preset's revision and settings are checked before any is saved, and the
-      # stored presets come back in the order sent.
-      def ensure_upload_presets(json)
-        definitions = json['uploadPresets']
-        invalid!('validation/invalid-type', 'uploadPresets', MockValidation.at(json, 'uploadPresets')) unless definitions.is_a?(Array)
-        invalid!('validation/too-small', 'uploadPresets', definitions) if definitions.empty?
+      # Like the API: every uploader's revision and settings are checked before any is saved, and the
+      # stored uploaders come back in the order sent.
+      def ensure_uploaders(json)
+        definitions = json['uploaders']
+        invalid!('validation/invalid-type', 'uploaders', MockValidation.at(json, 'uploaders')) unless definitions.is_a?(Array)
+        invalid!('validation/too-small', 'uploaders', definitions) if definitions.empty?
 
         plans = definitions.each_with_index.map do |definition, index|
-          invalid!('validation/invalid-type', "uploadPresets.#{index}", definition) unless definition.is_a?(Hash)
-          check_preset_names(definition, index)
-          existing = @upload_presets[definition['key']]
+          invalid!('validation/invalid-type', "uploaders.#{index}", definition) unless definition.is_a?(Hash)
+          check_uploader_names(definition, index)
+          existing = @uploaders[definition['key']]
           stored = existing ? existing['revision'] : 0
           if definition.key?('revision') && definition['revision'] != stored
-            fail!(ErrorCodes::UPLOAD_PRESET_REVISION_CONFLICT, details: { 'key' => definition['key'], 'revision' => stored })
+            fail!(ErrorCodes::UPLOADER_REVISION_CONFLICT, details: { 'key' => definition['key'], 'revision' => stored })
           end
-          values = upload_preset_values(definition)
+          values = uploader_values(definition)
           limited = ![nil, 0].include?(values['dailyUploadLimit'])
-          fail!(ErrorCodes::UPLOAD_PRESET_DAILY_LIMIT_REQUIRED) if values['access'] == 'anyone' && !limited
+          fail!(ErrorCodes::UPLOADER_DAILY_LIMIT_REQUIRED) if values['access'] == 'anyone' && !limited
+          # Like the API, an uploader belongs to one of the project's sites.
+          fail!(ErrorCodes::UPLOADER_INVALID_SITE) unless @state.sites.dig(values['siteId'], 'projectId') == @project_id
 
           [existing, values]
         end
-        { 'uploadPresets' => plans.map { |existing, values| save_upload_preset(existing, values) } }
+        { 'uploaders' => plans.map { |existing, values| save_uploader(existing, values) } }
       end
 
       # The stored values a definition sets: fields left out take their defaults.
-      def upload_preset_values(definition)
+      def uploader_values(definition)
         given = ->(field, default = nil) { definition[field].nil? ? default : definition[field] }
         list = ->(field) { definition[field].is_a?(Array) && !definition[field].empty? ? definition[field].uniq : nil }
-        { 'key' => definition['key'], 'name' => definition['name'], 'access' => given.call('access', 'token'),
+        { 'key' => definition['key'], 'siteId' => definition['siteId'], 'name' => definition['name'],
+          'access' => given.call('access', 'token'),
           'enabled' => given.call('enabled', true), 'allowedContentTypes' => list.call('allowedContentTypes'),
           'maxSizeInBytes' => given.call('maxSizeInBytes'), 'folderId' => given.call('folderId'),
           'policyId' => given.call('policyId'), 'visibility' => given.call('visibility', 'private'),
@@ -1231,23 +1264,23 @@ module CalmLens
           'dailyUploadLimit' => given.call('dailyUploadLimit'), 'allowedOrigins' => list.call('allowedOrigins') }
       end
 
-      # Saves a preset's values under its key; an unchanged preset keeps its revision.
-      def save_upload_preset(existing, values)
+      # Saves an uploader's values under its key; an unchanged uploader keeps its revision.
+      def save_uploader(existing, values)
         return existing if existing && existing.slice(*values.keys) == values
 
         now = @now.call
-        @upload_presets[values['key']] =
-          { 'id' => existing ? existing['id'] : @create_id.call('preset'), 'projectId' => @project_id, 'createdByUserId' => nil,
+        @uploaders[values['key']] =
+          { 'id' => existing ? existing['id'] : @create_id.call('upl'), 'projectId' => @project_id, 'createdByUserId' => nil,
             **values, 'revision' => (existing ? existing['revision'] : 0) + 1,
             'createdAt' => existing ? existing['createdAt'] : now, 'updatedAt' => now }
       end
 
-      # DELETE /upload-presets/:id.
-      def upload_preset(method, parts)
+      # DELETE /uploaders/:id.
+      def uploader(method, parts)
         route_not_found!(method, parts) unless method == 'DELETE' && parts.size == 2
-        preset = @upload_presets.values.find { |item| item['id'] == parts[1] }
-        fail!(ErrorCodes::UPLOAD_PRESET_NOT_FOUND) unless preset
-        @upload_presets.delete(preset['key'])
+        uploader = @uploaders.values.find { |item| item['id'] == parts[1] }
+        fail!(ErrorCodes::UPLOADER_NOT_FOUND) unless uploader
+        @uploaders.delete(uploader['key'])
         {}
       end
 
@@ -1268,12 +1301,15 @@ module CalmLens
         fail!(ErrorCodes::PROJECT_SETTINGS_REVISION_CONFLICT)
       end
 
-      # Like the API's schema: a preset's `key` is 1 or more characters and its `name` isn't empty.
-      def check_preset_names(definition, index)
+      # Like the API's schema: an uploader's `key` is 1 or more characters, it names a `siteId` and
+      # its `name` isn't empty.
+      def check_uploader_names(definition, index)
         key = MockValidation.at(definition, 'key')
-        invalid!('validation/invalid-type', "uploadPresets.#{index}.key", key) unless key.is_a?(String)
-        invalid!('validation/too-small', "uploadPresets.#{index}.key", key) if key.empty?
-        check_sane_name("uploadPresets.#{index}.name", MockValidation.at(definition, 'name'))
+        invalid!('validation/invalid-type', "uploaders.#{index}.key", key) unless key.is_a?(String)
+        invalid!('validation/too-small', "uploaders.#{index}.key", key) if key.empty?
+        site_id = MockValidation.at(definition, 'siteId')
+        invalid!('validation/invalid-type', "uploaders.#{index}.siteId", site_id) unless site_id.is_a?(String)
+        check_sane_name("uploaders.#{index}.name", MockValidation.at(definition, 'name'))
       end
 
       # Replaces the settings: those left out return to their defaults. A real change bumps the revision.
@@ -1337,6 +1373,8 @@ module CalmLens
         normalized = text.downcase
         tokens = normalized.split(/\s+/).uniq.first(MAX_SEARCH_TOKENS)
         items = project_assets.filter_map do |item|
+          next unless from_site_and_uploader?(item, query)
+
           # An undecided asset's decision is searched as `pending`, as the API does.
           values = SEARCH_FIELDS.to_h do |field, path|
             value = item.dig(*path)
@@ -1411,7 +1449,7 @@ module CalmLens
         context = options['context'].is_a?(Hash) ? select_context(options['context'].fetch('items', [])) : nil
         # Fields the API returns as null when they are not set.
         asset = { 'id' => @create_id.call('asset'), 'projectId' => @project_id, 'parentId' => nil, 'parentPages' => [],
-                  'folderId' => options['folderId'], 'uploadPresetId' => options['uploadPresetId'],
+                  'folderId' => options['folderId'], 'siteId' => options['siteId'], 'uploaderId' => options['uploaderId'],
                   'createdAt' => now, 'updatedAt' => now, 'name' => options['name'],
                   'externalId' => options['externalId'], 'externalUrl' => url || options['externalUrl'],
                   'type' => type || kind(mime, url), 'metadata' => options['metadata'] || [], 'authorId' => options['authorId'],
@@ -1504,55 +1542,65 @@ module CalmLens
         fields = options.merge('contentType' => query['contentType'])
         if upload == 'content'
           check_declared_size(query['sizeInBytes'], bytes)
-          return create_whole(apply_upload_preset(fields, bytes), bytes, queue)
+          return create_whole(apply_uploader(fields, bytes), bytes, queue)
         end
 
-        start_multipart(apply_upload_preset(fields.merge(query.slice('isFinal', 'totalSizeInBytes')), bytes), bytes, queue,
+        start_multipart(apply_uploader(fields.merge(query.slice('isFinal', 'totalSizeInBytes')), bytes), bytes, queue,
                         number: query.fetch('partNumber', 1), declared: query['sizeInBytes'])
       end
 
-      # An API-key upload through a preset, as the API applies it: the preset gives the folder and
-      # visibility, which the upload can't change, and the processing options unless the upload sets
-      # its own, and refuses types and sizes it doesn't accept.
-      def apply_upload_preset(fields, data = nil)
-        return fields unless fields['uploadPresetId']
+      # An API-key upload through an uploader, as the API applies it: the uploader gives the site,
+      # folder (else the one the upload names, else the site's default) and visibility, which the
+      # upload can't change, and the processing options unless the upload sets its own, and refuses
+      # types and sizes it doesn't accept. A server upload without one may name one of the
+      # project's sites.
+      def apply_uploader(fields, data = nil)
+        unless fields['uploaderId']
+          find_site(fields['siteId']) if fields['siteId']
+          return fields
+        end
 
-        preset = @upload_presets.values.find { |item| item['id'] == fields['uploadPresetId'] }
-        fail!(ErrorCodes::UPLOAD_PRESET_NOT_FOUND) unless preset
-        fail!(ErrorCodes::UPLOAD_PRESET_DISABLED) unless preset['enabled']
-        check_preset_fields(preset, fields)
-        check_preset_limits(preset, fields, data)
+        uploader = @uploaders.values.find { |item| item['id'] == fields['uploaderId'] }
+        fail!(ErrorCodes::UPLOADER_NOT_FOUND) unless uploader
+        fail!(ErrorCodes::UPLOADER_DISABLED) unless uploader['enabled']
+        check_uploader_fields(uploader, fields)
+        check_uploader_limits(uploader, fields, data)
         retain = fields.dig('processingOptions', 'retainContent')
-        retain = preset.dig('processingOptions', 'retainContent') if retain.nil?
-        fields.merge('folderId' => preset['folderId'] || fields['folderId'], 'visibility' => preset['visibility'],
-                     'processingOptions' => (fields['processingOptions'] || deep_copy(preset['processingOptions']) || {}).merge(
+        retain = uploader.dig('processingOptions', 'retainContent') if retain.nil?
+        default_folder = @state.sites.dig(uploader['siteId'], 'defaultFolderId')
+        fields.merge('siteId' => uploader['siteId'], 'folderId' => uploader['folderId'] || fields['folderId'] || default_folder,
+                     'visibility' => uploader['visibility'],
+                     'processingOptions' => (fields['processingOptions'] || deep_copy(uploader['processingOptions']) || {}).merge(
                        'retainContent' => retain
                      ))
       end
 
-      def check_preset_fields(preset, fields)
-        if preset['folderId'] && fields['folderId'] && fields['folderId'] != preset['folderId']
-          fail!(ErrorCodes::UPLOAD_PRESET_FIELD_NOT_ALLOWED, details: { 'field' => 'folderId' })
+      def check_uploader_fields(uploader, fields)
+        if fields['siteId'] && fields['siteId'] != uploader['siteId']
+          fail!(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, details: { 'field' => 'siteId' })
         end
-        return unless fields['visibility'] && fields['visibility'] != preset['visibility']
+        if uploader['folderId'] && fields['folderId'] && fields['folderId'] != uploader['folderId']
+          fail!(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, details: { 'field' => 'folderId' })
+        end
+        return unless fields['visibility'] && fields['visibility'] != uploader['visibility']
 
-        fail!(ErrorCodes::UPLOAD_PRESET_FIELD_NOT_ALLOWED, details: { 'field' => 'visibility' })
+        fail!(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, details: { 'field' => 'visibility' })
       end
 
-      def check_preset_limits(preset, fields, data)
-        allowed = preset['allowedContentTypes']
+      def check_uploader_limits(uploader, fields, data)
+        allowed = uploader['allowedContentTypes']
         type = fields['contentType']
-        if allowed && type && allowed.none? { |pattern| preset_accepts?(pattern, fields['name'], type) }
+        if allowed && type && allowed.none? { |pattern| uploader_accepts?(pattern, fields['name'], type) }
           fail!(ErrorCodes::UPLOAD_UNSUPPORTED_TYPE,
-                details: { 'source' => 'preset', 'contentType' => type, 'allowedContentTypes' => allowed })
+                details: { 'source' => 'uploader', 'contentType' => type, 'allowedContentTypes' => allowed })
         end
-        limit = preset['maxSizeInBytes']
+        limit = uploader['maxSizeInBytes']
         size = fields['totalSizeInBytes'] || data&.bytesize
-        fail!(ErrorCodes::UPLOAD_TOO_LARGE, details: { 'limitBytes' => limit, 'source' => 'preset' }) if limit && size && size > limit
+        fail!(ErrorCodes::UPLOAD_TOO_LARGE, details: { 'limitBytes' => limit, 'source' => 'uploader' }) if limit && size && size > limit
       end
 
-      # Whether an upload matches one entry of a preset's list, such as `image/*`, `text/plain` or `.pdf`.
-      def preset_accepts?(pattern, name, type)
+      # Whether an upload matches one entry of an uploader's list, such as `image/*`, `text/plain` or `.pdf`.
+      def uploader_accepts?(pattern, name, type)
         pattern = pattern.strip.downcase
         return true if ['*', '*/*'].include?(pattern)
         return type.downcase.start_with?(pattern.delete_suffix('*')) if pattern.end_with?('/*')
@@ -1565,7 +1613,7 @@ module CalmLens
       def create_from_json(json, queue)
         invalid!('validation/invalid-type', 'name', MockValidation.at(json, 'name')) unless json['name'].is_a?(String)
         key = %w[content part].find { |name| json.key?(name) }
-        return create_from_url(apply_upload_preset(json), queue) unless key
+        return create_from_url(apply_uploader(json), queue) unless key
 
         text = json[key]
         # As the API does, `content` text without a type is `text/plain`; a part needs its type.
@@ -1573,12 +1621,12 @@ module CalmLens
         check_plain_text(key, text)
         fields = json.except('content', 'part', 'sizeInBytes', 'totalSizeInBytes').merge('contentType' => text['type'])
         data = text['plainText'].encode(Encoding::UTF_8).b
-        return create_whole(apply_upload_preset(fields, data), data, queue) if key == 'content'
+        return create_whole(apply_uploader(fields, data), data, queue) if key == 'content'
 
         number = text.key?('partNumber') ? check_count('part.partNumber', text['partNumber']) : 1
         sizes = %w[sizeInBytes totalSizeInBytes].to_h { |name| [name, json.key?(name) ? check_count(name, json[name]) : nil] }
         part = fields.merge('isFinal' => text['isFinal'] == true, 'totalSizeInBytes' => sizes['totalSizeInBytes'])
-        start_multipart(apply_upload_preset(part, data), data, queue, number: number, declared: sizes['sizeInBytes'])
+        start_multipart(apply_uploader(part, data), data, queue, number: number, declared: sizes['sizeInBytes'])
       end
 
       # Like the API's schema: JSON content is `{ plainText, type }`, and `content` text must hold
@@ -2434,15 +2482,44 @@ module CalmLens
       end
 
       # `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
-      # filtered by stored `status`.
+      # filtered by stored `status`. With `siteId`, only authors with uploads on the site, each with
+      # its `site` counts: like the API, those counts order the page, while each author's status and
+      # strikes stay project-wide.
       def list_authors(query)
         status = query['status']
         invalid!('validation/invalid-value', 'status', status) unless status.nil? || AUTHOR_STATUSES.include?(status)
+        site_id = query['siteId']
+        find_site(site_id) if site_id
         count_strikes
+        activity = site_id ? site_author_activity(site_id) : {}
         items = @state.authors.values.select { |stored| status.nil? || stored['status'] == status }
-        result = page(items, query, "authors:#{@project_id}:#{status}",
+        if site_id
+          items = items.filter_map do |stored|
+            site = activity[stored['authorId']]
+            site && stored.merge('strikes' => site['strikes'], 'createdAt' => site['firstSeenAt'], 'lastSeenAt' => site['lastSeenAt'])
+          end
+        end
+        result = page(items, query, "authors:#{@project_id}:#{status}:#{site_id}",
                       fields: %w[lastSeenAt createdAt strikes id], default: { 'field' => 'lastSeenAt', 'direction' => 'desc' })
-        result.merge('items' => result['items'].map { |stored| show_author(stored, counted: true) })
+        result.merge('items' => result['items'].map do |row|
+          shown = show_author(@state.authors[row['authorId']], counted: true)
+          site_id ? shown.merge('site' => activity[row['authorId']]) : shown
+        end)
+      end
+
+      # Each author's uploads on a site, counted from the project's uploads since the author's record
+      # began: `siteId`, `strikes` (decided blocked or purged), `firstSeenAt` and `lastSeenAt`.
+      def site_author_activity(site_id)
+        project_assets.each_with_object({}) do |item, activity|
+          stored = item['authorId'] && @state.authors[item['authorId']]
+          next unless stored && item['parentId'].nil? && item['siteId'] == site_id && item['createdAt'] >= stored['createdAt']
+
+          site = activity[stored['authorId']] ||=
+            { 'siteId' => site_id, 'strikes' => 0, 'firstSeenAt' => item['createdAt'], 'lastSeenAt' => item['createdAt'] }
+          site['firstSeenAt'] = [site['firstSeenAt'], item['createdAt']].min
+          site['lastSeenAt'] = [site['lastSeenAt'], item['createdAt']].max
+          site['strikes'] += 1 if %w[blocked purged].include?(item.dig('classification', 'moderation', 'decision'))
+        end
       end
 
       def author(method, author_id, json)
@@ -2668,16 +2745,18 @@ module CalmLens
       # `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`.
       def create_site(json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[name origins comments])
+        reject_unknown_keys(json, '', %w[name origins defaultFolderId comments])
         name = check_site_name(MockValidation.at(json, 'name'))
         origins = check_site_origins(MockValidation.at(json, 'origins'))
         comments = check_comment_settings(json, 'comments')
         fail!(ErrorCodes::SITE_LIMIT_REACHED) if @state.sites.values.count do |site|
           site['projectId'] == @project_id
         end >= SITES_MAX_PER_PROJECT
+        default_folder = site_folder_id(json['defaultFolderId'])
         now = @now.call
         site = { 'id' => @create_id.call('site'), 'projectId' => @project_id, 'name' => name, 'origins' => origins,
-                 'comments' => resolve_comment_settings(comments), 'createdAt' => now, 'updatedAt' => now, 'revision' => 1 }
+                 'defaultFolderId' => default_folder, 'comments' => resolve_comment_settings(comments),
+                 'createdAt' => now, 'updatedAt' => now, 'revision' => 1 }
         @state.sites[site['id']] = site
         respond(201, deep_copy(site))
       end
@@ -2700,7 +2779,7 @@ module CalmLens
       # changes only the settings it holds, `signIn` and `theme` included.
       def update_site(site_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[name origins comments revision])
+        reject_unknown_keys(json, '', %w[name origins defaultFolderId comments revision])
         name = json.key?('name') ? check_site_name(json['name']) : nil
         origins = json.key?('origins') ? check_site_origins(json['origins']) : nil
         comments = check_comment_settings(json, 'comments')
@@ -2708,10 +2787,19 @@ module CalmLens
         invalid!('validation/invalid-type', 'revision', revision) if json.key?('revision') && !whole_number?(revision)
         site = find_site(site_id)
         fail!(ErrorCodes::SITE_CHANGED) if json.key?('revision') && revision != site['revision']
+        site['defaultFolderId'] = site_folder_id(json['defaultFolderId']) if json.key?('defaultFolderId')
         site['name'] = name if name
         site['origins'] = origins if origins
         site.merge!('comments' => resolve_comment_settings(comments, site['comments']), 'updatedAt' => @now.call,
                     'revision' => site['revision'] + 1)
+      end
+
+      # A site's default folder: nil (the project's root) or one of the project's folders.
+      def site_folder_id(folder_id)
+        return nil if folder_id.nil?
+
+        invalid!('validation/invalid-type', 'defaultFolderId', folder_id) unless folder_id.is_a?(String)
+        check_folder(folder_id)['id']
       end
 
       # `DELETE /sites/:siteId`: its threads, comments and commenters go with it.

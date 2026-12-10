@@ -2,7 +2,7 @@
   "name": "calmform",
   "version": "0.1.0",
   "private": true,
-  "description": "A static feedback form that uploads screenshots to CalmLens through an upload preset, with no backend.",
+  "description": "A static feedback form that uploads screenshots to CalmLens through an uploader, with no backend.",
   "license": "MIT",
   "type": "module",
   "scripts": {

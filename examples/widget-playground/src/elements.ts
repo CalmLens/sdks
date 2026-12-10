@@ -26,7 +26,7 @@ export const mount = (target: HTMLElement) => {
   const gallery = target.querySelector(".gallery");
   const empty = target.querySelector<HTMLElement>(".empty");
   if (!uploader || !gallery || !empty) throw new Error("The playground markup is missing");
-  uploader.setAttribute("upload-preset-id", config.uploadPresetId);
+  uploader.setAttribute("uploader-id", config.uploaderId);
   if (config.baseUrl) uploader.setAttribute("base-url", config.baseUrl);
   uploader.addEventListener("calmlens-uploaded", (event) =>
     playground.addUpload(event.detail, "Web components"),

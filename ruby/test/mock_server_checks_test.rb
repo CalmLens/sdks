@@ -63,9 +63,10 @@ class MockServerChecksTest < Minitest::Test
 
   def test_an_upload_token_lasting_over_an_hour_is_refused
     mock = CalmLens::MockServerClient.new
-    preset = mock.upload_presets.ensure(upload_presets: [{ key: 'avatars', name: 'Avatars', access: 'token' }])['uploadPresets'][0]
-    token = mock.upload_tokens.sign(upload_preset_id: preset['id'], expires_in: 2 * 60 * 60)['token']
-    refused = refusal { mock.receive_preset_upload(preset['id'], 'hi', name: 'a.txt', upload_token: token) }
+    site = mock.sites.create(name: 'Site', origins: [])['id']
+    uploader = mock.uploaders.ensure(uploaders: [{ key: 'avatars', site_id: site, name: 'Avatars', access: 'token' }])['uploaders'][0]
+    token = mock.upload_tokens.sign(uploader_id: uploader['id'], expires_in: 2 * 60 * 60)['token']
+    refused = refusal { mock.receive_uploader_upload(uploader['id'], 'hi', name: 'a.txt', upload_token: token) }
     assert_equal ['upload-token/invalid', { 'maxExpiresInSeconds' => 3600 }], refused.values_at(0, 2)
     assert_empty mock.state.assets
   end

@@ -132,31 +132,35 @@ func TestDecisionPendingReviewIsRequestedWhenApplied(t *testing.T) {
 	}
 }
 
-// The shared scenarios upload through a preset whole; a multipart upload's first part is checked
-// against its declared total and takes the preset's fields too.
-func TestUploadPresetAppliesToAMultipartFirstPart(t *testing.T) {
+// The shared scenarios upload through an uploader whole; a multipart upload's first part is checked
+// against its declared total and takes the uploader's fields too.
+func TestUploaderAppliesToAMultipartFirstPart(t *testing.T) {
 	c, err := NewServerClient(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
 	limit := int64(10)
-	presets, err := c.UploadPresets.Ensure(ctx, calmlens.EnsureUploadPresetsOptions{UploadPresets: []calmlens.UploadPresetDefinition{
-		{Key: "small", Name: "Small", Visibility: calmlens.VisibilityPublic, MaxSizeInBytes: &limit, AllowedContentTypes: []string{"image/*"}},
+	site, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Shop", Origins: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uploaders, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
+		{Key: "small", SiteID: site.ID, Name: "Small", Visibility: calmlens.VisibilityPublic, MaxSizeInBytes: &limit, AllowedContentTypes: []string{"image/*"}},
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := &presets.UploadPresets[0].ID
+	id := &uploaders.Uploaders[0].ID
 	first := func(total int64, kind string) calmlens.SubmitAssetOptions {
-		return calmlens.SubmitAssetOptions{Name: "a", UploadPresetID: id, TotalSizeInBytes: &total, Part: &calmlens.Content{Type: kind, Base64: calmlens.Ptr("aGVsbG8="), PartNumber: 1, IsFinal: total == 5}}
+		return calmlens.SubmitAssetOptions{Name: "a", UploaderID: id, TotalSizeInBytes: &total, Part: &calmlens.Content{Type: kind, Base64: calmlens.Ptr("aGVsbG8="), PartNumber: 1, IsFinal: total == 5}}
 	}
 	var tooLarge *calmlens.Error
-	if _, err = c.Assets.Create(ctx, first(11, "image/png")); !errors.As(err, &tooLarge) || tooLarge.Code != calmlens.CodeUploadTooLarge || tooLarge.Details["source"] != "preset" {
+	if _, err = c.Assets.Create(ctx, first(11, "image/png")); !errors.As(err, &tooLarge) || tooLarge.Code != calmlens.CodeUploadTooLarge || tooLarge.Details["source"] != "uploader" {
 		t.Fatal(err)
 	}
 	var refused *calmlens.Error
-	if _, err = c.Assets.Create(ctx, first(5, "application/pdf")); !errors.As(err, &refused) || refused.Code != calmlens.CodeUploadUnsupportedType || refused.Details["source"] != "preset" {
+	if _, err = c.Assets.Create(ctx, first(5, "application/pdf")); !errors.As(err, &refused) || refused.Code != calmlens.CodeUploadUnsupportedType || refused.Details["source"] != "uploader" {
 		t.Fatal(err)
 	}
 	asset, err := c.Assets.Create(ctx, first(5, "image/png"))
@@ -816,7 +820,7 @@ func TestMockSignsUploadTokensWithItsKeyWithoutARequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signed, err := c.UploadTokens.Sign(context.Background(), calmlens.SignUploadTokenOptions{UploadPresetID: "preset-1"})
+	signed, err := c.UploadTokens.Sign(context.Background(), calmlens.SignUploadTokenOptions{UploaderID: "upl-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1749,10 +1753,10 @@ func TestMockAssetHistory(t *testing.T) {
 	}
 }
 
-// A browser upload through a preset arrives as CalmLens receives it: the preset's rules apply,
-// a token preset needs a token for it signed with the project's key, the token's external ID is
+// A browser upload through an uploader arrives as CalmLens receives it: the uploader's rules apply,
+// a token uploader needs a token for it signed with the project's key, the token's external ID is
 // the asset's, and a token uploads one asset; a failed upload leaves it unused.
-func TestMockReceivesPresetUploads(t *testing.T) {
+func TestMockReceivesUploaderUploads(t *testing.T) {
 	now := time.Now().UnixMilli()
 	c, err := NewServerClient(Options{Now: func() int64 { return now }})
 	if err != nil {
@@ -1760,14 +1764,18 @@ func TestMockReceivesPresetUploads(t *testing.T) {
 	}
 	ctx := context.Background()
 	limit := int64(10)
-	presets, err := c.UploadPresets.Ensure(ctx, calmlens.EnsureUploadPresetsOptions{UploadPresets: []calmlens.UploadPresetDefinition{
-		{Key: "avatar", Name: "Avatar", Visibility: calmlens.VisibilityPublic, MaxSizeInBytes: &limit, AllowedContentTypes: []string{"image/*"}},
-		{Key: "open", Name: "Open", Access: calmlens.UploadPresetAccessAnyone, DailyUploadLimit: calmlens.Ptr(5)},
+	site, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Shop", Origins: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uploaders, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
+		{Key: "avatar", SiteID: site.ID, Name: "Avatar", Visibility: calmlens.VisibilityPublic, MaxSizeInBytes: &limit, AllowedContentTypes: []string{"image/*"}},
+		{Key: "open", SiteID: site.ID, Name: "Open", Access: calmlens.UploaderAccessAnyone, DailyUploadLimit: calmlens.Ptr(5)},
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	avatar, open := presets.UploadPresets[0].ID, presets.UploadPresets[1].ID
+	avatar, open := uploaders.Uploaders[0].ID, uploaders.Uploaders[1].ID
 	code := func(err error) calmlens.ErrorCode {
 		var sdkErr *calmlens.Error
 		if !errors.As(err, &sdkErr) {
@@ -1775,51 +1783,51 @@ func TestMockReceivesPresetUploads(t *testing.T) {
 		}
 		return sdkErr.Code
 	}
-	token, err := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploadPresetID: avatar, ExternalID: calmlens.Ptr("user-42")})
+	token, err := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploaderID: avatar, ExternalID: calmlens.Ptr("user-42")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	png := PresetUpload{UploadPresetID: avatar, UploadToken: token.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}
-	if _, err = c.ReceivePresetUpload(ctx, PresetUpload{UploadPresetID: avatar, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenInvalid {
+	png := UploaderUpload{UploaderID: avatar, UploadToken: token.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}
+	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: avatar, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenInvalid {
 		t.Fatalf("no token: %v", err)
 	}
-	other, _ := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploadPresetID: open})
-	if _, err = c.ReceivePresetUpload(ctx, PresetUpload{UploadPresetID: avatar, UploadToken: other.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenInvalid {
-		t.Fatalf("another preset's token: %v", err)
+	other, _ := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploaderID: open})
+	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: avatar, UploadToken: other.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenInvalid {
+		t.Fatalf("another uploader's token: %v", err)
 	}
 	// Like the API, a token that would outlive an hour (and a minute for clock skew) is refused
 	// with the longest a token may last.
-	long, err := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploadPresetID: avatar, ExpiresIn: 3600 + 120})
+	long, err := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploaderID: avatar, ExpiresIn: 3600 + 120})
 	if err != nil {
 		t.Fatal(err)
 	}
 	lasting := png
 	lasting.UploadToken = long.Token
 	var lifetime *calmlens.Error
-	if _, err = c.ReceivePresetUpload(ctx, lasting); !errors.As(err, &lifetime) || lifetime.Code != calmlens.CodeUploadTokenInvalid || lifetime.Details["maxExpiresInSeconds"] != 3600 {
+	if _, err = c.ReceiveUploaderUpload(ctx, lasting); !errors.As(err, &lifetime) || lifetime.Code != calmlens.CodeUploadTokenInvalid || lifetime.Details["maxExpiresInSeconds"] != 3600 {
 		t.Fatalf("a token lasting over an hour: %v", err)
 	}
 	tooBig := png
 	tooBig.Bytes = []byte("more than ten bytes")
-	if _, err = c.ReceivePresetUpload(ctx, tooBig); code(err) != calmlens.CodeUploadTooLarge {
-		t.Fatalf("over the preset's limit: %v", err)
+	if _, err = c.ReceiveUploaderUpload(ctx, tooBig); code(err) != calmlens.CodeUploadTooLarge {
+		t.Fatalf("over the uploader's limit: %v", err)
 	}
-	asset, err := c.ReceivePresetUpload(ctx, png)
+	asset, err := c.ReceiveUploaderUpload(ctx, png)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if asset.ExternalID == nil || *asset.ExternalID != "user-42" || asset.Visibility != calmlens.VisibilityPublic || asset.UploadPresetID == nil || *asset.UploadPresetID != avatar {
+	if asset.ExternalID == nil || *asset.ExternalID != "user-42" || asset.Visibility != calmlens.VisibilityPublic || asset.UploaderID == nil || *asset.UploaderID != avatar {
 		t.Fatalf("uploaded %+v", asset)
 	}
-	if _, err = c.ReceivePresetUpload(ctx, png); code(err) != calmlens.CodeUploadTokenUsed {
+	if _, err = c.ReceiveUploaderUpload(ctx, png); code(err) != calmlens.CodeUploadTokenUsed {
 		t.Fatalf("reused token: %v", err)
 	}
-	if _, err = c.ReceivePresetUpload(ctx, PresetUpload{UploadPresetID: open, Name: "a.txt", ContentType: "text/plain", Bytes: []byte("hi")}); err != nil {
-		t.Fatalf("a preset open to anyone needs no token: %v", err)
+	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: open, Name: "a.txt", ContentType: "text/plain", Bytes: []byte("hi")}); err != nil {
+		t.Fatalf("an uploader open to anyone needs no token: %v", err)
 	}
-	late, _ := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploadPresetID: avatar})
+	late, _ := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploaderID: avatar})
 	now += 2 * time.Hour.Milliseconds()
-	if _, err = c.ReceivePresetUpload(ctx, PresetUpload{UploadPresetID: avatar, UploadToken: late.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenExpired {
+	if _, err = c.ReceiveUploaderUpload(ctx, UploaderUpload{UploaderID: avatar, UploadToken: late.Token, Name: "me.png", ContentType: "image/png", Bytes: []byte("png")}); code(err) != calmlens.CodeUploadTokenExpired {
 		t.Fatalf("expired token: %v", err)
 	}
 }
@@ -1894,4 +1902,133 @@ func fixtureValue(t *testing.T, cases []map[string]any, operation, variant strin
 	}
 	t.Fatalf("mock-validation.json has no %s %s case", operation, variant)
 	return ""
+}
+
+// Uploads record their site, from the uploader or named on a server upload; the site's lists and
+// the project's lists filtered by site or uploader hold them, and an uploader without a folder of
+// its own uses its site's default folder.
+func TestMockSiteListsHoldTheSitesUploads(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	folder, err := c.Folders.Create(ctx, calmlens.CreateFolderOptions{Name: "Visitors"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shop, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Shop", Origins: []string{}, DefaultFolderID: &folder.ID})
+	if err != nil || shop.DefaultFolderID == nil || *shop.DefaultFolderID != folder.ID {
+		t.Fatalf("site %+v %v", shop, err)
+	}
+	blog, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Blog", Origins: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ensured, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
+		{Key: "shop", SiteID: shop.ID, Name: "Shop"},
+		{Key: "blog", SiteID: blog.ID, Name: "Blog"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shopUploader, blogUploader := ensured.Uploaders[0], ensured.Uploaders[1]
+	if shopUploader.SiteID != shop.ID || blogUploader.SiteID != blog.ID {
+		t.Fatalf("uploader sites %q %q", shopUploader.SiteID, blogUploader.SiteID)
+	}
+	code := func(err error) calmlens.ErrorCode {
+		var sdkErr *calmlens.Error
+		if !errors.As(err, &sdkErr) {
+			return ""
+		}
+		return sdkErr.Code
+	}
+	if _, err = c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{{Key: "lost", SiteID: "site_missing", Name: "Lost"}}}); code(err) != calmlens.CodeUploaderInvalidSite {
+		t.Fatalf("an uploader of an unknown site: %v", err)
+	}
+	classify := func(options calmlens.ClassifyTextOptions) *calmlens.Asset {
+		t.Helper()
+		options.Text = "hello"
+		asset, err := c.Text.Classify(ctx, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return asset
+	}
+	throughShop := classify(calmlens.ClassifyTextOptions{UploaderID: &shopUploader.ID, AuthorID: calmlens.Ptr("alice")})
+	throughBlog := classify(calmlens.ClassifyTextOptions{UploaderID: &blogUploader.ID, AuthorID: calmlens.Ptr("bob")})
+	namedShop := classify(calmlens.ClassifyTextOptions{SiteID: &shop.ID, AuthorID: calmlens.Ptr("carol")})
+	if throughShop.SiteID == nil || *throughShop.SiteID != shop.ID || throughShop.FolderID == nil || *throughShop.FolderID != folder.ID {
+		t.Fatalf("an upload through the shop's uploader: site %v folder %v", throughShop.SiteID, throughShop.FolderID)
+	}
+	if namedShop.SiteID == nil || *namedShop.SiteID != shop.ID || namedShop.UploaderID != nil || namedShop.FolderID != nil {
+		t.Fatalf("a server upload naming the shop: site %v uploader %v folder %v", namedShop.SiteID, namedShop.UploaderID, namedShop.FolderID)
+	}
+	if _, err = c.Text.Classify(ctx, calmlens.ClassifyTextOptions{Text: "x", UploaderID: &shopUploader.ID, SiteID: &blog.ID}); code(err) != calmlens.CodeUploaderFieldNotAllowed {
+		t.Fatalf("another site than the uploader's: %v", err)
+	}
+	if _, err = c.Text.Classify(ctx, calmlens.ClassifyTextOptions{Text: "x", SiteID: calmlens.Ptr("site_missing")}); code(err) != calmlens.CodeSiteNotFound {
+		t.Fatalf("an unknown site: %v", err)
+	}
+	ids := func(assets []calmlens.Asset) []string {
+		listed := []string{}
+		for _, asset := range assets {
+			listed = append(listed, asset.ID)
+		}
+		slices.Sort(listed)
+		return listed
+	}
+	sorted := func(values ...string) []string {
+		slices.Sort(values)
+		return values
+	}
+	shopAssets, err := c.Sites.ListAssets(ctx, calmlens.ListSiteAssetsOptions{SiteID: shop.ID})
+	if err != nil || !slices.Equal(ids(shopAssets.Items), sorted(throughShop.ID, namedShop.ID)) {
+		t.Fatalf("the shop's assets %v %v", shopAssets, err)
+	}
+	byUploader, err := c.Sites.ListAssets(ctx, calmlens.ListSiteAssetsOptions{SiteID: shop.ID, UploaderID: shopUploader.ID})
+	if err != nil || !slices.Equal(ids(byUploader.Items), []string{throughShop.ID}) {
+		t.Fatalf("the shop's assets through its uploader %v %v", byUploader, err)
+	}
+	blogAssets, err := c.Assets.List(ctx, calmlens.ListAssetsOptions{SiteID: blog.ID})
+	if err != nil || !slices.Equal(ids(blogAssets.Items), []string{throughBlog.ID}) {
+		t.Fatalf("assets filtered by the blog %v %v", blogAssets, err)
+	}
+	blogUploads, err := c.Assets.List(ctx, calmlens.ListAssetsOptions{UploaderID: blogUploader.ID})
+	if err != nil || !slices.Equal(ids(blogUploads.Items), []string{throughBlog.ID}) {
+		t.Fatalf("assets filtered by the blog's uploader %v %v", blogUploads, err)
+	}
+	if _, err = c.Sites.ListAssets(ctx, calmlens.ListSiteAssetsOptions{SiteID: "site_missing"}); code(err) != calmlens.CodeSiteNotFound {
+		t.Fatalf("assets of an unknown site: %v", err)
+	}
+	authors, err := c.Sites.ListAuthors(ctx, calmlens.ListSiteAuthorsOptions{SiteID: shop.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shopAuthors := []string{}
+	for _, author := range authors.Items {
+		if author.Site == nil || author.Site.SiteID != shop.ID || author.Site.FirstSeenAt == 0 || author.Site.LastSeenAt < author.Site.FirstSeenAt {
+			t.Fatalf("author %s site activity %+v", author.AuthorID, author.Site)
+		}
+		shopAuthors = append(shopAuthors, author.AuthorID)
+	}
+	if !slices.Equal(sorted(shopAuthors...), []string{"alice", "carol"}) {
+		t.Fatalf("the shop's authors %v", shopAuthors)
+	}
+	everyone, err := c.Authors.List(ctx, calmlens.ListAuthorsOptions{})
+	if err != nil || len(everyone.Items) != 3 || everyone.Items[0].Site != nil {
+		t.Fatalf("the project's authors %v %v", everyone, err)
+	}
+	shopUploaders, err := c.Sites.ListUploaders(ctx, calmlens.ListSiteUploadersOptions{SiteID: shop.ID})
+	if err != nil || len(shopUploaders.Items) != 1 || shopUploaders.Items[0].ID != shopUploader.ID {
+		t.Fatalf("the shop's uploaders %v %v", shopUploaders, err)
+	}
+	blogUploaders, err := c.Uploaders.List(ctx, calmlens.ListUploadersOptions{SiteID: blog.ID})
+	if err != nil || len(blogUploaders.Items) != 1 || blogUploaders.Items[0].ID != blogUploader.ID {
+		t.Fatalf("uploaders filtered by the blog %v %v", blogUploaders, err)
+	}
+	cleared, err := c.Sites.Update(ctx, calmlens.UpdateSiteOptions{SiteID: shop.ID, DefaultFolderID: calmlens.Null[string]()})
+	if err != nil || cleared.DefaultFolderID != nil {
+		t.Fatalf("clearing the default folder %+v %v", cleared, err)
+	}
 }

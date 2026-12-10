@@ -12,10 +12,10 @@ The same package is also published as `@calmlens/sdk`, at the same version. Impo
 
 The package has two clients, each with its own import:
 
-| Import            | Client                 | Runs                                                               | Authenticates with                                               |
-| ----------------- | ---------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `calmlens/server` | `CalmLensServerClient` | On your server: Node.js 22 or later, Bun, Deno, Cloudflare Workers | A project API key                                                |
-| `calmlens/app`    | `CalmLensAppClient`    | In browsers and React Native apps                                  | An upload preset, with an optional upload token from your server |
+| Import            | Client                 | Runs                                                               | Authenticates with                                          |
+| ----------------- | ---------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------- |
+| `calmlens/server` | `CalmLensServerClient` | On your server: Node.js 22 or later, Bun, Deno, Cloudflare Workers | A project API key                                           |
+| `calmlens/app`    | `CalmLensAppClient`    | In browsers and React Native apps                                  | An uploader, with an optional upload token from your server |
 
 API keys are secret, so `CalmLensServerClient` refuses to start in a web page or app. Upload from browsers and apps with `CalmLensAppClient`, and serve private content to them with signed URLs. The package ships ES modules and CommonJS with type declarations. The main, `/server` and `/app` entry points load no other packages at runtime. The package depends only on `zod`, which its type declarations and testing helpers use. The browser UI also needs `hls.js` and `pdfjs-dist` (`npm install calmlens hls.js pdfjs-dist`), optional peer dependencies it loads only when it plays a stream or shows a document, so a server install leaves them out.
 
@@ -71,13 +71,13 @@ A reviewer's applied decision takes precedence over the automated one: `classifi
 - [Moderate text](https://calmlens.com/docs/sdk/javascript#text-moderation), including [replies in a conversation](https://calmlens.com/docs/guides/threaded-moderation), and [classify images, documents, audio, video and websites](https://calmlens.com/docs/guides/classifying-assets).
 - [Read classification results](https://calmlens.com/docs/guides/classification-results) by category and qualifier, and [ask for the complete policy evidence](https://calmlens.com/docs/guides/classification-results#complete-policy-evidence) behind a decision.
 - Send [multipart uploads](https://calmlens.com/docs/sdk/javascript/reference#multipart-uploads) for large files, from any [content payload](https://calmlens.com/docs/sdk/javascript/reference#content-payloads), with [safe retries and idempotency keys](https://calmlens.com/docs/sdk/javascript/reference#retries-and-idempotency).
-- [Upload from browsers and apps](https://calmlens.com/docs/sdk/javascript/reference#app-client) through [upload presets](https://calmlens.com/docs/guides/upload-presets) and locally signed [upload tokens](https://calmlens.com/docs/sdk/javascript/reference#upload-tokens).
+- [Upload from browsers and apps](https://calmlens.com/docs/sdk/javascript/reference#app-client) through [uploaders](https://calmlens.com/docs/guides/uploaders) and locally signed [upload tokens](https://calmlens.com/docs/sdk/javascript/reference#upload-tokens).
 - Drop in the [upload widget and media component](https://calmlens.com/docs/widgets) for React, React Native, Vue, Svelte or custom elements.
 - [Deliver assets from the CDN](https://calmlens.com/docs/guides/delivering-assets) with [lenses and transforms](https://calmlens.com/docs/guides/lenses), [signed URLs](https://calmlens.com/docs/guides/delivering-assets#signed-urls) and [viewer claims](https://calmlens.com/docs/api/cdn#viewer-claims).
 - Record [reviewer decisions](https://calmlens.com/docs/guides/human-review), [retry failed processing](https://calmlens.com/docs/guides/asset-lifecycle#recover-from-processing-failure), and [organise assets in folders](https://calmlens.com/docs/sdk/javascript/reference#folders).
 - [Verify and parse webhooks](https://calmlens.com/docs/sdk/javascript#webhooks), or poll the [events feed](https://calmlens.com/docs/sdk/javascript/reference#events-feed).
 - [Handle errors](https://calmlens.com/docs/sdk/javascript/reference#errors) by stable code, and set [timeouts and request budgets](https://calmlens.com/docs/sdk/javascript/reference#request-budgets).
-- [Manage configuration in code](https://calmlens.com/docs/guides/configuration-as-code): `uploadPresets.ensure`, `projectSettings.get`/`update` and `metadataFields.ensure`, each guarded by a revision, or declare the project in `calmlens.config.json` and run `calmlens plan` and `calmlens apply` in CI.
+- [Manage configuration in code](https://calmlens.com/docs/guides/configuration-as-code): `uploaders.ensure`, `projectSettings.get`/`update` and `metadataFields.ensure`, each guarded by a revision, or declare the project in `calmlens.config.json` and run `calmlens plan` and `calmlens apply` in CI.
 - Forward events to a local handler with the bundled [`calmlens` CLI](https://calmlens.com/docs/guides/local-development): `npx calmlens listen --forward-to http://localhost:3000/api/webhooks/calmlens`.
 
 Every public SDK operation accepts one options object, so call sites stay stable as optional fields are added. The [SDK reference](https://calmlens.com/docs/sdk/javascript/reference) lists every option and method.

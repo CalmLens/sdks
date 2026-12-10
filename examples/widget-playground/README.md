@@ -30,12 +30,12 @@ The sample buttons drop files on the current uploader, through the same handler 
 
 ### Live mode
 
-To use your own project, create an upload preset that requires a token, shows the decision to
+To use your own project, create an uploader that requires a token, shows the decision to
 the uploader and keeps content with public visibility, allow `http://localhost:5173` (or the
 port you use) as a site, then:
 
 ```bash
-CALMLENS_API_KEY=... CALMLENS_PROJECT_ID=... CALMLENS_UPLOAD_PRESET_ID=... bun run dev
+CALMLENS_API_KEY=... CALMLENS_PROJECT_ID=... CALMLENS_UPLOADER_ID=... bun run dev
 ```
 
 Set `CALMLENS_API_URL` and `CALMLENS_CDN_URL` too to use a CalmLens instance other than the hosted

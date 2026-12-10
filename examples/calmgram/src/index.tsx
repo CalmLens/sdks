@@ -357,9 +357,9 @@ app.get("/new", async (c) => {
         method="post"
         action="/posts"
         enctype="multipart/form-data"
-        // With an upload preset, /upload.js sends the photo straight to CalmLens. Without
+        // With an uploader, /upload.js sends the photo straight to CalmLens. Without
         // JavaScript (or a preset), the form posts the photo here instead.
-        data-upload-preset-id={moderation.uploadPresetId ?? undefined}
+        data-uploader-id={moderation.uploaderId ?? undefined}
         data-calmlens-api-url={c.env.CALMLENS_API_URL || undefined}
       >
         <label
@@ -406,7 +406,7 @@ app.get("/new", async (c) => {
           button.textContent = "Uploading…";
         });
       </script>`)}
-      {moderation.uploadPresetId && <script type="module" src="/upload.js" />}
+      {moderation.uploaderId && <script type="module" src="/upload.js" />}
       <details class="mt-5 border-t border-line pt-3.5">
         <summary class="cursor-pointer font-semibold">
           Want to see a post or comment get blocked?
@@ -469,7 +469,7 @@ const postLimitError = (sandbox: Sandbox) =>
 app.post("/api/uploads", async (c) => {
   const sandbox = await currentSandbox(c);
   if (!sandbox) return c.json({ error: "Reload the page and try again." }, 401);
-  if (!getModeration(c.env).uploadPresetId) return c.json({ error: "Not found" }, 404);
+  if (!getModeration(c.env).uploaderId) return c.json({ error: "Not found" }, 404);
   const limit = postLimitError(sandbox);
   if (limit) return c.json({ error: limit }, 409);
   try {
@@ -479,7 +479,7 @@ app.post("/api/uploads", async (c) => {
   }
 });
 
-// Creates a post. With JavaScript and an upload preset, the browser has already uploaded the
+// Creates a post. With JavaScript and an uploader, the browser has already uploaded the
 // photo to CalmLens and sends its asset ID (step 2); otherwise the photo itself is posted here.
 app.post("/posts", async (c) => {
   const sandbox = await currentSandbox(c);

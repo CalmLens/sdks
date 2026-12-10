@@ -15,7 +15,7 @@ import type {
   RetrieveAssetOptions,
   UploadAssetPartOptions,
   UploadedAsset,
-  UploadPresetSubmitAssetOptions,
+  UploaderSubmitAssetOptions,
 } from "./CalmLensTypes";
 import {
   checkOptionKeys,
@@ -33,13 +33,13 @@ const checked = <T>(operation: string, options: T): T => {
 };
 
 /**
- * The CalmLens client for browsers and React Native apps. It uploads through an upload preset,
- * with an upload token from your server when the preset requires one, and never holds an API
+ * The CalmLens client for browsers and React Native apps. It uploads through an uploader,
+ * with an upload token from your server when the uploader requires one, and never holds an API
  * key. It can upload (`assets.create`, `assets.classify`, `assets.uploadPart`) and check its own
  * uploads (`assets.retrieve`). Every method throws `CalmLensError` on failure.
  */
 export default class CalmLensAppClient {
-  readonly #uploadPresetId: string;
+  readonly #uploaderId: string;
   readonly #token: CalmLensAppClientOptions["token"];
   /** The token each upload started with, for its parts and status checks. */
   readonly #uploadTokens = new Map<string, string>();
@@ -49,8 +49,8 @@ export default class CalmLensAppClient {
 
   constructor(options: CalmLensAppClientOptions) {
     validateAppClientOptions(options);
-    const { token, uploadPresetId, projectId, cdnBaseUrl, ...rest } = options;
-    this.#uploadPresetId = uploadPresetId;
+    const { token, uploaderId, projectId, cdnBaseUrl, ...rest } = options;
+    this.#uploaderId = uploaderId;
     this.#token = token;
     this.#projectId = projectId;
     this.#cdnBaseUrl = (cdnBaseUrl ?? DEFAULT_CDN_BASE_URL).replace(/\/+$/, "");
@@ -59,15 +59,15 @@ export default class CalmLensAppClient {
 
   /** Keeps tokens out of `console.log`, `util.inspect` and `JSON.stringify`. */
   [inspectSymbol](): string {
-    return `CalmLensAppClient { uploadPresetId: ${JSON.stringify(this.#uploadPresetId)}, baseUrl: ${JSON.stringify(this.#connection.options.baseUrl)} }`;
+    return `CalmLensAppClient { uploaderId: ${JSON.stringify(this.#uploaderId)}, baseUrl: ${JSON.stringify(this.#connection.options.baseUrl)} }`;
   }
 
-  toJSON(): { uploadPresetId: string; baseUrl: string } {
-    return { uploadPresetId: this.#uploadPresetId, baseUrl: this.#connection.options.baseUrl };
+  toJSON(): { uploaderId: string; baseUrl: string } {
+    return { uploaderId: this.#uploaderId, baseUrl: this.#connection.options.baseUrl };
   }
 
   private get uploadsPath(): string {
-    return `/upload-presets/${encodeURIComponent(this.#uploadPresetId)}/assets`;
+    return `/uploaders/${encodeURIComponent(this.#uploaderId)}/assets`;
   }
 
   /** A fresh token for a new upload, when the client has one. */
@@ -88,7 +88,7 @@ export default class CalmLensAppClient {
   /** Uploads with a new token, kept for the upload's parts and status checks. */
   private async submit(
     operation: string,
-    options: UploadPresetSubmitAssetOptions,
+    options: UploaderSubmitAssetOptions,
     wait: boolean,
     requestOptions: RequestOptions | undefined,
   ): Promise<UploadedAsset> {
@@ -97,7 +97,7 @@ export default class CalmLensAppClient {
       throw invalidArgument("Upload options are required");
     }
     if (!("content" in options) && !("part" in options)) {
-      throw invalidArgument("Uploads through an upload preset need content or a part");
+      throw invalidArgument("Uploads through an uploader need content or a part");
     }
     // A Blob or File becomes `{ data, type }`, with a File's name as the default.
     const prepared = prepareSubmitAssetOptions(options, {
@@ -154,19 +154,19 @@ export default class CalmLensAppClient {
     };
   }
 
-  /** Uploads through the client's upload preset and checks those uploads. */
+  /** Uploads through the client's uploader and checks those uploads. */
   get assets() {
     return {
       /** Uploads a file and returns without waiting for its decision. */
       create: async (
-        options: UploadPresetSubmitAssetOptions,
+        options: UploaderSubmitAssetOptions,
         requestOptions?: RequestOptions,
       ): Promise<UploadedAsset> =>
         this.submit("assets.create", checked("assets.create", options), false, requestOptions),
 
       /** Uploads a file and waits for its moderation decision. */
       classify: async (
-        options: UploadPresetSubmitAssetOptions,
+        options: UploaderSubmitAssetOptions,
         requestOptions?: RequestOptions,
       ): Promise<UploadedAsset> =>
         this.submit("assets.classify", checked("assets.classify", options), true, requestOptions),
@@ -190,7 +190,7 @@ export default class CalmLensAppClient {
         return expectUploadedAsset(data);
       },
 
-      /** Checks an upload this client made. `classification.moderation.decision` is present when the preset shows decisions. */
+      /** Checks an upload this client made. `classification.moderation.decision` is present when the uploader reveals decisions. */
       retrieve: async (
         options: RetrieveAssetOptions,
         requestOptions?: RequestOptions,

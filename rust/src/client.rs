@@ -742,9 +742,9 @@ impl ServerClient {
     pub fn policies(&self) -> PoliciesClient<'_> {
         PoliciesClient(self)
     }
-    /// The project's upload presets: the rules for uploads from browsers and apps.
-    pub fn upload_presets(&self) -> UploadPresetsClient<'_> {
-        UploadPresetsClient(self)
+    /// The project's uploaders: the rules for uploads from browsers and apps.
+    pub fn uploaders(&self) -> UploadersClient<'_> {
+        UploadersClient(self)
     }
     /// The project's settings.
     pub fn project_settings(&self) -> ProjectSettingsClient<'_> {
@@ -770,7 +770,7 @@ impl ServerClient {
     pub fn text(&self) -> TextClient<'_> {
         TextClient(self)
     }
-    /// Upload tokens for upload presets, signed locally.
+    /// Upload tokens for uploaders, signed locally.
     pub fn upload_tokens(&self) -> UploadTokensClient<'_> {
         UploadTokensClient(self)
     }
@@ -1162,7 +1162,8 @@ impl ServerClient {
                 Patch::Value(folder) => Some(folder),
                 _ => None,
             },
-            upload_preset_id: options.upload_preset_id.as_ref(),
+            uploader_id: options.uploader_id.as_ref(),
+            site_id: options.site_id.as_ref(),
         })
         .map_err(|cause| invalid_argument(cause.to_string()).with_source(cause))?;
         let serde_json::Value::Object(fields) = fields else {
@@ -1196,7 +1197,9 @@ impl ServerClient {
                 #[serde(skip_serializing_if = "Patch::is_missing")]
                 folder_id: &'a Patch<String>,
                 #[serde(skip_serializing_if = "Option::is_none")]
-                upload_preset_id: Option<&'a String>,
+                uploader_id: Option<&'a String>,
+                #[serde(skip_serializing_if = "Option::is_none")]
+                site_id: Option<&'a String>,
             }
             let request = self
                 .prepare_for(
@@ -1218,7 +1221,8 @@ impl ServerClient {
                     external_id: options.external_id.as_ref(),
                     external_url: options.external_url.as_ref(),
                     folder_id: &options.folder_id,
-                    upload_preset_id: options.upload_preset_id.as_ref(),
+                    uploader_id: options.uploader_id.as_ref(),
+                    site_id: options.site_id.as_ref(),
                 })?;
             return self.call_upload(request).await;
         }
@@ -1540,6 +1544,8 @@ impl ServerClient {
         query.opt("pageSize", options.page_size);
         query.opt("filter", options.filter.as_ref());
         query.opt("sort", options.sort.as_ref());
+        query.opt("siteId", options.site_id.as_ref());
+        query.opt("uploaderId", options.uploader_id.as_ref());
         self.call(self.prepare_for(
             "assets.list",
             Method::GET,
@@ -1547,6 +1553,17 @@ impl ServerClient {
             &query.0,
         )?)
         .await
+    }
+    async fn site_assets_page(&self, options: &ListSiteAssets) -> Result<AssetPage> {
+        let path = self.project_path(&format!("sites/{}/assets", id(&options.site_id)?))?;
+        let mut query = Query::default();
+        query.opt("cursor", options.cursor.as_deref());
+        query.opt("pageSize", options.page_size);
+        query.opt("filter", options.filter.as_ref());
+        query.opt("sort", options.sort.as_ref());
+        query.opt("uploaderId", options.uploader_id.as_ref());
+        self.call(self.prepare_for("sites.listAssets", Method::GET, &path, &query.0)?)
+            .await
     }
     async fn children_page(&self, options: &ListChildren) -> Result<AssetPage> {
         let path = format!("/assets/{}/children", id(&options.asset_id)?);
@@ -1675,7 +1692,9 @@ struct UploadFields<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     folder_id: Option<&'a String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    upload_preset_id: Option<&'a String>,
+    uploader_id: Option<&'a String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    site_id: Option<&'a String>,
 }
 
 /// An upload form: `multipart/form-data` with the asset's `fields` as the JSON `options` part,
@@ -1791,6 +1810,8 @@ impl AssetsClient<'_> {
         query.push("query", &options.query);
         query.opt("mode", options.mode.as_ref());
         query.opt("pageSize", options.page_size);
+        query.opt("siteId", options.site_id.as_ref());
+        query.opt("uploaderId", options.uploader_id.as_ref());
         self.0
             .call(self.0.prepare_for(
                 "assets.search",
@@ -2347,7 +2368,8 @@ impl AuthorsClient<'_> {
         self.0.project_path(&format!("authors/{}", id(author_id)?))
     }
     /// One page of the project's authors, most recently seen first unless `sort` says
-    /// otherwise. `status` matches the stored status, so check each author's `status`. Pass the
+    /// otherwise. `status` matches the stored status, so check each author's `status`; `site_id`
+    /// keeps the authors with uploads on that site, each with its `site` counts. Pass the
     /// page's `next_cursor` as `cursor` for the next page.
     pub async fn list(&self, options: ListAuthors) -> Result<AuthorPage> {
         let mut query = Query::default();
@@ -2355,6 +2377,7 @@ impl AuthorsClient<'_> {
         query.opt("pageSize", options.page_size);
         query.opt("status", options.status.as_ref().map(AuthorStatus::as_str));
         query.opt("sort", options.sort.as_ref());
+        query.opt("siteId", options.site_id.as_ref());
         let request = self.0.prepare_for(
             "authors.list",
             Method::GET,
@@ -2468,7 +2491,8 @@ impl SitesClient<'_> {
             )
             .await
     }
-    /// Changes a site's name, origins or comments settings; comments settings left out stay.
+    /// Changes a site's name, origins, default folder or comments settings; comments settings
+    /// left out stay.
     pub async fn update(&self, options: UpdateSite) -> Result<Site> {
         let path = Self::path(&options.site_id)?;
         let request = self
@@ -2487,6 +2511,42 @@ impl SitesClient<'_> {
                     .prepare_for("sites.delete", Method::DELETE, &path, &[])?,
             )
             .await
+    }
+    /// One page of the assets that came from a site: uploaded through its uploaders, attached to
+    /// its comments, or named with the site on a server upload. Takes the same filters as
+    /// [`AssetsClient::list`].
+    pub async fn list_assets(&self, options: ListSiteAssets) -> Result<AssetPage> {
+        self.0.site_assets_page(&options).await
+    }
+    /// One page of the authors with uploads on a site, each with its `site` counts. An author's
+    /// status and strikes stay project-wide, so a ban applies on every site.
+    pub async fn list_authors(&self, options: ListSiteAuthors) -> Result<AuthorPage> {
+        let path = self
+            .0
+            .project_path(&format!("sites/{}/authors", id(&options.site_id)?))?;
+        let mut query = Query::default();
+        query.opt("cursor", options.cursor.as_ref());
+        query.opt("pageSize", options.page_size);
+        query.opt("status", options.status.as_ref().map(AuthorStatus::as_str));
+        query.opt("sort", options.sort.as_ref());
+        let request = self
+            .0
+            .prepare_for("sites.listAuthors", Method::GET, &path, &query.0)?;
+        self.0.call(request).await
+    }
+    /// One page of a site's uploaders, oldest first unless `sort` says otherwise.
+    pub async fn list_uploaders(&self, options: ListSiteUploaders) -> Result<UploaderPage> {
+        let path = self
+            .0
+            .project_path(&format!("sites/{}/uploaders", id(&options.site_id)?))?;
+        let mut query = Query::default();
+        query.opt("cursor", options.cursor.as_ref());
+        query.opt("pageSize", options.page_size);
+        query.opt("sort", options.sort.as_ref());
+        let request = self
+            .0
+            .prepare_for("sites.listUploaders", Method::GET, &path, &query.0)?;
+        self.0.call(request).await
     }
     /// Imports up to 1,000 comments from another comment system, with their threads, replies
     /// and authors, parents before their replies. Comments imported before are skipped, so a
@@ -3027,7 +3087,7 @@ impl PoliciesClient<'_> {
             .await
     }
     /// Creates a policy from settings, or a copy of a built-in preset. It moderates nothing until
-    /// you assign it to a project or name it on an upload preset.
+    /// you assign it to a project or name it on an uploader.
     pub async fn create(&self, options: CreatePolicy) -> Result<Policy> {
         let request = self
             .0
@@ -3081,7 +3141,7 @@ impl PoliciesClient<'_> {
             .json(&options)?;
         self.0.call(request).await
     }
-    /// Deletes a policy that no project or upload preset uses.
+    /// Deletes a policy that no project or uploader uses.
     pub async fn delete(&self, options: PolicyId) -> Result<()> {
         let path = Self::path(&options.policy_id, "")?;
         self.0
@@ -3091,7 +3151,7 @@ impl PoliciesClient<'_> {
             )
             .await
     }
-    /// The policy the project moderates with. Uploads through an upload preset that names its
+    /// The policy the project moderates with. Uploads through an uploader that names its
     /// own policy use that one instead.
     pub async fn retrieve_assigned(&self) -> Result<Policy> {
         let path = self.0.project_path("policy")?;
@@ -3113,31 +3173,33 @@ impl PoliciesClient<'_> {
     }
 }
 
-/// The project's upload presets: the rules for uploads from browsers and apps. Get it from
-/// [`ServerClient::upload_presets`]. [`UploadPresetsClient::ensure`] creates or replaces presets
-/// by key, for deploys that declare them in code; send each preset's `revision` to refuse a change
-/// made since you read it.
+/// The project's uploaders: the rules for uploads from browsers and apps. Get it from
+/// [`ServerClient::uploaders`]. Each uploader belongs to a site, and browser uploads through it are
+/// accepted only from the site's origins. [`UploadersClient::ensure`] creates or replaces
+/// uploaders by key, for deploys that declare them in code; send each uploader's `revision` to
+/// refuse a change made since you read it.
 #[derive(Debug, Clone, Copy)]
-pub struct UploadPresetsClient<'a>(&'a ServerClient);
-impl UploadPresetsClient<'_> {
-    /// One page of the project's upload presets, oldest first unless `sort` says otherwise. Pass
+pub struct UploadersClient<'a>(&'a ServerClient);
+impl UploadersClient<'_> {
+    /// One page of the project's uploaders, oldest first unless `sort` says otherwise. Pass
     /// the page's `next_cursor` as `cursor` for the next page.
-    pub async fn list(&self, options: ListUploadPresets) -> Result<UploadPresetPage> {
+    pub async fn list(&self, options: ListUploaders) -> Result<UploaderPage> {
         let mut query = Query::default();
         query.opt("cursor", options.cursor.as_ref());
         query.opt("pageSize", options.page_size);
         query.opt("sort", options.sort.as_ref());
-        let path = self.0.project_path("upload-presets")?;
+        query.opt("siteId", options.site_id.as_ref());
+        let path = self.0.project_path("uploaders")?;
         self.0
             .call(
                 self.0
-                    .prepare_for("uploadPresets.list", Method::GET, &path, &query.0)?,
+                    .prepare_for("uploaders.list", Method::GET, &path, &query.0)?,
             )
             .await
     }
-    /// Every upload preset of the project from `options.cursor` on, ending and failing like
+    /// Every uploader of the project from `options.cursor` on, ending and failing like
     /// [`AssetsClient::iterate`].
-    pub fn iterate(&self, options: ListUploadPresets) -> BoxStream<'static, Result<UploadPreset>> {
+    pub fn iterate(&self, options: ListUploaders) -> BoxStream<'static, Result<Uploader>> {
         let client = self.0.clone();
         paginate(
             options,
@@ -3145,10 +3207,10 @@ impl UploadPresetsClient<'_> {
             move |options| {
                 let client = client.clone();
                 async move {
-                    let page = client.upload_presets().list(options.clone()).await?;
+                    let page = client.uploaders().list(options.clone()).await?;
                     let next =
                         next_cursor(&page.items, page.has_more, &page.next_cursor).map(|cursor| {
-                            ListUploadPresets {
+                            ListUploaders {
                                 cursor: Some(cursor),
                                 ..options
                             }
@@ -3158,28 +3220,25 @@ impl UploadPresetsClient<'_> {
             },
         )
     }
-    /// Creates each preset, or replaces it with the definition sent, by key. Fields left out take
-    /// their defaults. An unchanged preset is returned as it is, with the same revision, so
-    /// deploys can send their presets every time. Every preset is checked before any is saved.
-    pub async fn ensure(
-        &self,
-        options: EnsureUploadPresets,
-    ) -> Result<EnsureUploadPresetsResponse> {
-        let path = self.0.project_path("upload-presets")?;
+    /// Creates each uploader, or replaces it with the definition sent, by key. Fields left out
+    /// take their defaults. An unchanged uploader is returned as it is, with the same revision, so
+    /// deploys can send their uploaders every time. Every uploader is checked before any is saved.
+    pub async fn ensure(&self, options: EnsureUploaders) -> Result<EnsureUploadersResponse> {
+        let path = self.0.project_path("uploaders")?;
         let request = self
             .0
-            .prepare_for("uploadPresets.ensure", Method::PUT, &path, &[])?
+            .prepare_for("uploaders.ensure", Method::PUT, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
     }
-    /// Deletes an upload preset. Browsers can no longer upload through it; assets already
+    /// Deletes an uploader. Browsers can no longer upload through it; assets already
     /// uploaded stay.
-    pub async fn delete(&self, options: UploadPresetId) -> Result<()> {
-        let path = format!("/upload-presets/{}", id(&options.upload_preset_id)?);
+    pub async fn delete(&self, options: UploaderId) -> Result<()> {
+        let path = format!("/uploaders/{}", id(&options.uploader_id)?);
         self.0
             .call_empty(
                 self.0
-                    .prepare_for("uploadPresets.delete", Method::DELETE, &path, &[])?,
+                    .prepare_for("uploaders.delete", Method::DELETE, &path, &[])?,
             )
             .await
     }
@@ -3447,7 +3506,7 @@ impl EventsClient<'_> {
     }
 }
 
-/// Signs upload tokens, which let a browser upload through an upload preset. Get it from
+/// Signs upload tokens, which let a browser upload through an uploader. Get it from
 /// [`ServerClient::upload_tokens`]. Signing happens locally with the API key; no request is made.
 #[derive(Debug, Clone, Copy)]
 pub struct UploadTokensClient<'a>(&'a ServerClient);
@@ -3527,7 +3586,7 @@ pub(crate) fn sign_upload_token(
     use hmac::{Hmac, Mac};
     use sha2::{Digest, Sha256};
 
-    id(&options.upload_preset_id).map_err(|_| invalid_argument("Upload preset ID is required"))?;
+    id(&options.uploader_id).map_err(|_| invalid_argument("Uploader ID is required"))?;
     let ttl = options.expires_in.unwrap_or(DEFAULT_UPLOAD_TOKEN_SECONDS);
     if ttl < 1 {
         return Err(invalid_argument(
@@ -3555,7 +3614,7 @@ pub(crate) fn sign_upload_token(
     }
     let claims = Claims {
         v: 1,
-        u: &options.upload_preset_id,
+        u: &options.uploader_id,
         k: &prefix,
         e: expires_at,
         n: nonce,
@@ -3704,7 +3763,8 @@ impl TextClient<'_> {
             external_id: options.external_id,
             external_url: options.external_url,
             folder_id: options.folder_id,
-            upload_preset_id: options.upload_preset_id,
+            uploader_id: options.uploader_id,
+            site_id: options.site_id,
             idempotency_key: options.idempotency_key,
             ..SubmitAsset::blank()
         };

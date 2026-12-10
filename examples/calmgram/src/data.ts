@@ -18,8 +18,8 @@ export interface Env {
   CALMLENS_API_KEY?: string;
   CALMLENS_PROJECT_ID?: string;
   CALMLENS_WEBHOOK_SECRET?: string;
-  /** Upload preset (requiring tokens) that browsers upload photos through. */
-  CALMLENS_UPLOAD_PRESET_ID?: string;
+  /** Uploader (requiring tokens) that browsers upload photos through. */
+  CALMLENS_UPLOADER_ID?: string;
   CALMLENS_API_URL?: string;
   CALMLENS_CDN_URL?: string;
   /** Turnstile widget keys. With both set, visitors pass a Turnstile check before any page. */

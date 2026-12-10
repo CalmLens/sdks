@@ -50,7 +50,7 @@ Without a kind, it triggers harassment.`,
   plan: {
     usage: "calmlens plan [--config <path>] [--prune] [--detailed-exitcode]",
     description: `Compare calmlens.config.json with the project: its policies (by name, with the
-project's policy), upload presets (by key), lenses (by identifier), metadata
+project's policy), uploaders (by key), lenses (by identifier), metadata
 fields (by ID) and settings. Prints what apply would change and changes nothing.`,
   },
   apply: {
@@ -186,7 +186,7 @@ const OPTIONS: CliOption[] = [
   {
     flag: "--prune",
     description:
-      "Also delete upload presets, lenses and metadata fields the file doesn't list (never policies)",
+      "Also delete uploaders, lenses and metadata fields the file doesn't list (never policies)",
     commands: ["plan", "apply"],
   },
   {

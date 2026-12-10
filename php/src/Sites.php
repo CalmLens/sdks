@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace CalmLens;
 
+use CalmLens\Model\Asset;
+use CalmLens\Model\Author;
 use CalmLens\Model\CommentImportResult;
 use CalmLens\Model\Site;
+use CalmLens\Model\Uploader;
 
 /**
  * Sites are the websites and apps the project serves to its visitors, each with the origins its
@@ -49,9 +52,12 @@ final class Sites extends Resource
     /**
      * Adds a site from its `name` and the `origins` its pages load from (such as
      * `https://example.com`, without a path), with optional `comments` settings; settings left out
-     * take their defaults.
+     * take their defaults. `defaultFolderId` is the folder uploads from the site go into when neither
+     * the uploader nor the upload names one.
      *
-     * @param array{name: string, origins: list<string>, comments?: CommentSettingsParams} $params
+     * @param array{
+     *     name: string, origins: list<string>, defaultFolderId?: ?string, comments?: CommentSettingsParams,
+     * } $params
      * @param RequestOptions $requestOptions
      * @return Site
      */
@@ -77,7 +83,8 @@ final class Sites extends Resource
      * the `revision` you last read to refuse the update if the site changed since.
      *
      * @param array{
-     *     siteId: string, name?: string, origins?: list<string>, comments?: CommentSettingsParams, revision?: int,
+     *     siteId: string, name?: string, origins?: list<string>, defaultFolderId?: ?string,
+     *     comments?: CommentSettingsParams, revision?: int,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Site
@@ -102,6 +109,59 @@ final class Sites extends Resource
     }
 
     /**
+     * One page of the assets that came from the site `siteId`: uploaded through its uploaders,
+     * attached to its comments or named with the site on a server upload. Takes `assets->list`'s
+     * `cursor`, `pageSize`, `sort`, `filter` and `uploaderId`.
+     *
+     * @param array{
+     *     siteId: string, cursor?: string, pageSize?: int, sort?: string, filter?: ?string,
+     *     uploaderId?: string,
+     * } $params
+     * @param RequestOptions $requestOptions
+     * @return Collection<Asset>
+     */
+    public function listAssets(array $params, array $requestOptions = []): Collection
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $page = $this->session->request('GET', $this->listPath($api, 'assets'), query: $api, options: $request);
+        return $this->collection(Collection::class, Asset::class, $page, fn (array $next) => $this->listAssets($next, $requestOptions), $params);
+    }
+
+    /**
+     * One page of the authors seen on the site `siteId`, with `authors->list`'s `cursor`,
+     * `pageSize`, `status` and `sort`. Each author's `site` gives their strikes there and when
+     * they were first and last seen on it, which `sort` orders by.
+     *
+     * @param array{
+     *     siteId: string, cursor?: string, pageSize?: int, status?: 'active'|'watched'|'suspended'|'banned',
+     *     sort?: string,
+     * } $params
+     * @param RequestOptions $requestOptions
+     * @return Collection<Author>
+     */
+    public function listAuthors(array $params, array $requestOptions = []): Collection
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $page = $this->session->request('GET', $this->listPath($api, 'authors'), query: $api, options: $request);
+        return $this->collection(Collection::class, Author::class, $page, fn (array $next) => $this->listAuthors($next, $requestOptions), $params);
+    }
+
+    /**
+     * One page of the site `siteId`'s uploaders, oldest first unless `sort` says otherwise, with
+     * `uploaders->list`'s `cursor`, `pageSize` and `sort`.
+     *
+     * @param array{siteId: string, cursor?: string, pageSize?: int, sort?: string} $params
+     * @param RequestOptions $requestOptions
+     * @return Collection<Uploader>
+     */
+    public function listUploaders(array $params, array $requestOptions = []): Collection
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $page = $this->session->request('GET', $this->listPath($api, 'uploaders'), query: $api, options: $request);
+        return $this->collection(Collection::class, Uploader::class, $page, fn (array $next) => $this->listUploaders($next, $requestOptions), $params);
+    }
+
+    /**
      * Imports up to 1,000 `comments` from another comment system, parents before their replies.
      * Comments imported before are skipped, so a failed import can be sent again.
      *
@@ -114,5 +174,11 @@ final class Sites extends Resource
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $path = $this->path($api, 'sites', 'siteId') . '/comment-imports';
         return $this->model(CommentImportResult::class, $this->session->request('POST', $path, body: (object) $api, options: $request));
+    }
+
+    /** The project path of one of the site `siteId`'s lists, taking `siteId` out of the query. */
+    private function listPath(array &$api, string $list): string
+    {
+        return $this->session->project(ltrim($this->path($api, 'sites', 'siteId'), '/') . '/' . $list);
     }
 }

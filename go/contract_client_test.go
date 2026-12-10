@@ -490,6 +490,12 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Domains.Update(ctx, into[UpdateDomainOptions](t, args)))
 	case "domains.delete":
 		return fixtureCall{}, c.Domains.Delete(ctx, into[DomainIDOptions](t, args))
+	case "sites.listAssets":
+		return one(c.Sites.ListAssets(ctx, into[ListSiteAssetsOptions](t, args)))
+	case "sites.listAuthors":
+		return one(c.Sites.ListAuthors(ctx, into[ListSiteAuthorsOptions](t, args)))
+	case "sites.listUploaders":
+		return one(c.Sites.ListUploaders(ctx, into[ListSiteUploadersOptions](t, args)))
 	case "sites.importComments":
 		return one(c.Sites.ImportComments(ctx, into[ImportCommentsOptions](t, args)))
 	case "commentThreads.list":
@@ -564,14 +570,14 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Lenses.Update(ctx, into[UpdateLensOptions](t, args)))
 	case "lenses.delete":
 		return fixtureCall{}, c.Lenses.Delete(ctx, into[LensIDOptions](t, args))
-	case "uploadPresets.list":
-		return one(c.UploadPresets.List(ctx, into[ListUploadPresetsOptions](t, args)))
-	case "uploadPresets.iterate":
-		return collect(ctx, c.UploadPresets.ListAll(into[ListUploadPresetsOptions](t, args)))
-	case "uploadPresets.ensure":
-		return one(c.UploadPresets.Ensure(ctx, into[EnsureUploadPresetsOptions](t, args)))
-	case "uploadPresets.delete":
-		return fixtureCall{}, c.UploadPresets.Delete(ctx, into[UploadPresetIDOptions](t, args))
+	case "uploaders.list":
+		return one(c.Uploaders.List(ctx, into[ListUploadersOptions](t, args)))
+	case "uploaders.iterate":
+		return collect(ctx, c.Uploaders.ListAll(into[ListUploadersOptions](t, args)))
+	case "uploaders.ensure":
+		return one(c.Uploaders.Ensure(ctx, into[EnsureUploadersOptions](t, args)))
+	case "uploaders.delete":
+		return fixtureCall{}, c.Uploaders.Delete(ctx, into[UploaderIDOptions](t, args))
 	case "projectSettings.get":
 		return one(c.ProjectSettings.Get(ctx, GetProjectSettingsOptions{}))
 	case "projectSettings.patch":

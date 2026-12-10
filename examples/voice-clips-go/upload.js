@@ -1,5 +1,5 @@
 // Calmclips browser upload (live mode), through the CalmLens upload widget. The clip goes
-// straight from this page to CalmLens through the upload preset, using a single-use token the Go
+// straight from this page to CalmLens through the uploader, using a single-use token the Go
 // server signed for it. The server then retrieves the asset itself before it shows a decision or
 // allows playback.
 //
@@ -110,7 +110,7 @@ uploader.upload = async (file, { signal, onProgress }) => {
     let part = 1;
     progress.update(0, part);
     const client = new CalmLensAppClient({
-      uploadPresetId: form.dataset.preset,
+      uploaderId: form.dataset.preset,
       token: started.token,
       baseUrl: form.dataset.api,
       signal,

@@ -36,7 +36,7 @@ public final class CalmLensServerClientAsync {
   private final HashListServiceAsync hashLists = new HashListServiceAsync();
   private final PolicyServiceAsync policies = new PolicyServiceAsync();
   private final LensServiceAsync lenses = new LensServiceAsync();
-  private final UploadPresetServiceAsync uploadPresets = new UploadPresetServiceAsync();
+  private final UploaderServiceAsync uploaders = new UploaderServiceAsync();
   private final ProjectSettingsServiceAsync projectSettings = new ProjectSettingsServiceAsync();
   private final MetadataFieldServiceAsync metadataFields = new MetadataFieldServiceAsync();
   private final EventServiceAsync events = new EventServiceAsync();
@@ -86,8 +86,8 @@ public final class CalmLensServerClientAsync {
   /** @return {@link CalmLensServerClient#lenses()}, asynchronous */
   public LensServiceAsync lenses() { return lenses; }
 
-  /** @return {@link CalmLensServerClient#uploadPresets()}, asynchronous */
-  public UploadPresetServiceAsync uploadPresets() { return uploadPresets; }
+  /** @return {@link CalmLensServerClient#uploaders()}, asynchronous */
+  public UploaderServiceAsync uploaders() { return uploaders; }
 
   /** @return {@link CalmLensServerClient#projectSettings()}, asynchronous */
   public ProjectSettingsServiceAsync projectSettings() { return projectSettings; }
@@ -698,6 +698,69 @@ public final class CalmLensServerClientAsync {
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<SitePage> list(@Nullable SiteListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sites().list(params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#listAssets(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AssetPage> listAssets(String siteId) { return run(() -> sync.sites().listAssets(siteId)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#listAssets(String, SiteAssetListParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AssetPage> listAssets(String siteId, @Nullable SiteAssetListParams params) { return run(() -> sync.sites().listAssets(siteId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#listAssets(String, SiteAssetListParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AssetPage> listAssets(String siteId, @Nullable SiteAssetListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sites().listAssets(siteId, params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#listAuthors(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AuthorPage> listAuthors(String siteId) { return run(() -> sync.sites().listAuthors(siteId)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#listAuthors(String, SiteAuthorListParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AuthorPage> listAuthors(String siteId, @Nullable SiteAuthorListParams params) { return run(() -> sync.sites().listAuthors(siteId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#listAuthors(String, SiteAuthorListParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AuthorPage> listAuthors(String siteId, @Nullable SiteAuthorListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sites().listAuthors(siteId, params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#listUploaders(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<UploaderPage> listUploaders(String siteId) { return run(() -> sync.sites().listUploaders(siteId)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#listUploaders(String, SiteUploaderListParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<UploaderPage> listUploaders(String siteId, @Nullable SiteUploaderListParams params) { return run(() -> sync.sites().listUploaders(siteId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#listUploaders(String, SiteUploaderListParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<UploaderPage> listUploaders(String siteId, @Nullable SiteUploaderListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sites().listUploaders(siteId, params, requestOptions)); }
 
     /**
      * {@link CalmLensServerClient.SiteService#retrieve(String)}, run on the async executor.
@@ -1386,58 +1449,58 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<Void> delete(String lensId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.lenses().delete(lensId, requestOptions); return null; }); }
   }
 
-  /** {@link CalmLensServerClient.UploadPresetService}, asynchronous. */
-  public final class UploadPresetServiceAsync {
-    private UploadPresetServiceAsync() {}
+  /** {@link CalmLensServerClient.UploaderService}, asynchronous. */
+  public final class UploaderServiceAsync {
+    private UploaderServiceAsync() {}
 
     /**
-     * {@link CalmLensServerClient.UploadPresetService#list()}, run on the async executor.
+     * {@link CalmLensServerClient.UploaderService#list()}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<UploadPresetPage> list() { return run(() -> sync.uploadPresets().list()); }
+    public CompletableFuture<UploaderPage> list() { return run(() -> sync.uploaders().list()); }
 
     /**
-     * {@link CalmLensServerClient.UploadPresetService#list(UploadPresetListParams)}, run on the async executor.
+     * {@link CalmLensServerClient.UploaderService#list(UploaderListParams)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<UploadPresetPage> list(@Nullable UploadPresetListParams params) { return run(() -> sync.uploadPresets().list(params)); }
+    public CompletableFuture<UploaderPage> list(@Nullable UploaderListParams params) { return run(() -> sync.uploaders().list(params)); }
 
     /**
-     * {@link CalmLensServerClient.UploadPresetService#list(UploadPresetListParams, RequestOptions)}, run on the async executor.
+     * {@link CalmLensServerClient.UploaderService#list(UploaderListParams, RequestOptions)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<UploadPresetPage> list(@Nullable UploadPresetListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.uploadPresets().list(params, requestOptions)); }
+    public CompletableFuture<UploaderPage> list(@Nullable UploaderListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.uploaders().list(params, requestOptions)); }
 
     /**
-     * {@link CalmLensServerClient.UploadPresetService#ensure(List)}, run on the async executor.
+     * {@link CalmLensServerClient.UploaderService#ensure(List)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<EnsureUploadPresetsResponse> ensure(List<UploadPresetParams> uploadPresets) { return run(() -> sync.uploadPresets().ensure(uploadPresets)); }
+    public CompletableFuture<EnsureUploadersResponse> ensure(List<UploaderParams> uploaders) { return run(() -> sync.uploaders().ensure(uploaders)); }
 
     /**
-     * {@link CalmLensServerClient.UploadPresetService#ensure(List, RequestOptions)}, run on the async executor.
+     * {@link CalmLensServerClient.UploaderService#ensure(List, RequestOptions)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<EnsureUploadPresetsResponse> ensure(List<UploadPresetParams> uploadPresets, @Nullable RequestOptions requestOptions) { return run(() -> sync.uploadPresets().ensure(uploadPresets, requestOptions)); }
+    public CompletableFuture<EnsureUploadersResponse> ensure(List<UploaderParams> uploaders, @Nullable RequestOptions requestOptions) { return run(() -> sync.uploaders().ensure(uploaders, requestOptions)); }
 
     /**
-     * {@link CalmLensServerClient.UploadPresetService#delete(String)}, run on the async executor.
+     * {@link CalmLensServerClient.UploaderService#delete(String)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<Void> delete(String uploadPresetId) { return run(() -> { sync.uploadPresets().delete(uploadPresetId); return null; }); }
+    public CompletableFuture<Void> delete(String uploaderId) { return run(() -> { sync.uploaders().delete(uploaderId); return null; }); }
 
     /**
-     * {@link CalmLensServerClient.UploadPresetService#delete(String, RequestOptions)}, run on the async executor.
+     * {@link CalmLensServerClient.UploaderService#delete(String, RequestOptions)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<Void> delete(String uploadPresetId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.uploadPresets().delete(uploadPresetId, requestOptions); return null; }); }
+    public CompletableFuture<Void> delete(String uploaderId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.uploaders().delete(uploaderId, requestOptions); return null; }); }
   }
 
   /** {@link CalmLensServerClient.ProjectSettingsService}, asynchronous. */

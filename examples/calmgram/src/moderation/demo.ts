@@ -107,11 +107,11 @@ export const createDemoProvider = (kv: KVNamespace): ModerationProvider => ({
     return { assetId, externalId, status: "pending", findings: [] };
   },
 
-  // No upload preset: the browser posts photos to the Worker, which simulates the decision.
-  uploadPresetId: null,
+  // No uploader: the browser posts photos to the Worker, which simulates the decision.
+  uploaderId: null,
 
   async signUploadToken() {
-    throw new Error("Demo mode has no upload preset");
+    throw new Error("Demo mode has no uploader");
   },
 
   async checkAsset(assetId) {

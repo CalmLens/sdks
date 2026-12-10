@@ -33,9 +33,9 @@ import type {
   Site,
   SitePage,
   UploadedAsset,
-  UploadPreset,
-  UploadPresetDefinition,
-  UploadPresetPage,
+  Uploader,
+  UploaderDefinition,
+  UploaderPage,
 } from "../client/CalmLensTypes";
 import {
   checkTransformOptions,
@@ -113,6 +113,10 @@ import { type MockValidationVariant, mockValidationMessage } from "./MockValidat
 
 export type { MockAssetOutcome } from "./MockDecision";
 
+/** The site an asset came from, as the `site-id` fact of its events; none for other assets. */
+const assetSiteFacts = (asset: Pick<Asset, "siteId">) =>
+  asset.siteId ? [{ key: "site-id", value: asset.siteId } as const] : [];
+
 /** A reviewer's decision for `decide`: the moderation status it gives the asset. */
 export type MockReviewDecision = "allowed" | "limited" | "age-restricted" | "blocked" | "purged";
 
@@ -167,6 +171,9 @@ const MOCK_OPERATIONS = [
   "sites.update",
   "sites.delete",
   "sites.importComments",
+  "sites.listAssets",
+  "sites.listAuthors",
+  "sites.listUploaders",
   "domains.list",
   "domains.create",
   "domains.retrieve",
@@ -210,9 +217,9 @@ const MOCK_OPERATIONS = [
   "lenses.delete",
   "ensureLens",
   "ensureLenses",
-  "uploadPresets.list",
-  "uploadPresets.ensure",
-  "uploadPresets.delete",
+  "uploaders.list",
+  "uploaders.ensure",
+  "uploaders.delete",
   "projectSettings.get",
   "projectSettings.update",
   "projectSettings.patch",
@@ -293,19 +300,17 @@ export type MockEventInput = Partial<Omit<TypedEvent, "type" | "resource">> & {
 };
 
 /**
- * The upload preset settings a `MockCalmLensAppClient` applies, as the API would, with the same
- * names as an `uploadPresets.ensure` definition. `access` defaults to `anyone` (`token` refuses
+ * The uploader settings a `MockCalmLensAppClient` applies, as the API would, with the same
+ * names as an `uploaders.ensure` definition. `access` defaults to `anyone` (`token` refuses
  * uploads without a token, like **Users your server approves**), `allowedContentTypes` to any
  * type, `revealDecision` to `true`, `visibility` to `public` and
  * `processingOptions.retainContent` to `true`, so the CDN can serve the upload.
- * `processingOptions.features` turns on features such as face detection for the preset's uploads.
+ * `processingOptions.features` turns on features such as face detection for its uploads.
  */
-export type MockUploadPreset = Partial<
-  Pick<UploadPresetDefinition, (typeof MOCK_UPLOAD_PRESET_KEYS)[number]>
->;
+export type MockUploader = Partial<Pick<UploaderDefinition, (typeof MOCK_UPLOADER_KEYS)[number]>>;
 
-/** The keys a `MockUploadPreset` takes; `checkMockUploadPreset` refuses any other. */
-const MOCK_UPLOAD_PRESET_KEYS = [
+/** The keys a `MockUploader` takes; `checkMockUploader` refuses any other. */
+const MOCK_UPLOADER_KEYS = [
   "access",
   "allowedContentTypes",
   "maxSizeInBytes",
@@ -313,19 +318,19 @@ const MOCK_UPLOAD_PRESET_KEYS = [
   "visibility",
   "folderId",
   "processingOptions",
-] as const satisfies readonly (keyof UploadPresetDefinition)[];
+] as const satisfies readonly (keyof UploaderDefinition)[];
 
 /**
- * Throws `sdk/invalid-argument` naming each key a mock upload preset doesn't take, such as a
+ * Throws `sdk/invalid-argument` naming each key a mock uploader doesn't take, such as a
  * misspelt or renamed one, instead of silently ignoring it.
  */
-export const checkMockUploadPreset = (preset: MockUploadPreset): void => {
-  const unknown = Object.keys(preset).filter(
-    (key) => !(MOCK_UPLOAD_PRESET_KEYS as readonly string[]).includes(key),
+export const checkMockUploader = (uploader: MockUploader): void => {
+  const unknown = Object.keys(uploader).filter(
+    (key) => !(MOCK_UPLOADER_KEYS as readonly string[]).includes(key),
   );
   if (unknown.length) {
     throw invalidArgument(
-      `Unknown mockOptions.preset key${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}`,
+      `Unknown mockOptions.uploader key${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}`,
       { options: unknown },
     );
   }
@@ -344,11 +349,11 @@ export interface MockCalmLensApiOptions {
 }
 
 /**
- * The upload preset an app client uploads through, and the uploads it made: like a browser
+ * The uploader an app client uploads through, and the uploads it made: like a browser
  * session, an app client can check and continue only its own uploads.
  */
 export interface MockAppSession {
-  preset: MockUploadPreset;
+  uploader: MockUploader;
   uploads: Set<string>;
 }
 
@@ -788,7 +793,8 @@ const UPLOAD_OPTION_KEYS = [
   "externalId",
   "externalUrl",
   "folderId",
-  "uploadPresetId",
+  "siteId",
+  "uploaderId",
 ] as const;
 
 const indexOfBytes = (haystack: Uint8Array, needle: Uint8Array, from = 0) => {
@@ -1065,8 +1071,7 @@ type MockImportLine = {
   status: "published" | "removed" | "deleted";
 };
 
-const SITE_CREATE_KEYS: readonly string[] = ["name", "origins", "comments"];
-const SITE_UPDATE_KEYS: readonly string[] = ["name", "origins", "comments", "revision"];
+const SITE_CREATE_KEYS: readonly string[] = ["name", "origins", "defaultFolderId", "comments"];
 const DOMAIN_CREATE_KEYS: readonly string[] = ["hostname", "siteId", "cloudinaryPaths"];
 const DOMAIN_UPDATE_KEYS: readonly string[] = ["siteId", "cloudinaryPaths"];
 /** A custom domain's hostname: a subdomain, ending in an alphabetic top-level domain (CustomDomain.ts). */
@@ -1074,6 +1079,13 @@ const DOMAIN_HOSTNAME_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}
 const DOMAIN_HOSTNAME_MAX_LENGTH = 253;
 /** What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget). */
 const DOMAIN_CNAME_TARGET = "domains.cdn.calmlens.com";
+const SITE_UPDATE_KEYS: readonly string[] = [
+  "name",
+  "origins",
+  "defaultFolderId",
+  "comments",
+  "revision",
+];
 const COMMENT_PREMODERATIONS = ["off", "new-commenters", "all"] as const;
 const COMMENT_SETTING_BOOLEANS = ["enabled", "reactions", "replyEmails"] as const;
 const COMMENT_THEME_COLORS = ["primary", "background", "surface"] as const;
@@ -1341,8 +1353,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         return method === "GET" ? ["hashLists.list"] : ["hashLists.create"];
       case "policy":
         return method === "GET" ? ["policies.retrieveAssigned"] : ["policies.assign"];
-      case "upload-presets":
-        return method === "GET" ? ["uploadPresets.list"] : ["uploadPresets.ensure"];
+      case "uploaders":
+        return method === "GET" ? ["uploaders.list"] : ["uploaders.ensure"];
       case "settings":
         return method === "GET"
           ? ["projectSettings.get"]
@@ -1370,6 +1382,16 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
     }
     if (segments[2] === "metadata-fields" && segments.length === 4)
       return ["metadataFields.delete"];
+    if (segments[2] === "sites" && segments.length === 5) {
+      switch (segments[4]) {
+        case "assets":
+          return ["sites.listAssets"];
+        case "authors":
+          return ["sites.listAuthors"];
+        case "uploaders":
+          return ["sites.listUploaders"];
+      }
+    }
     if (segments[2] === "authors" && segments.length === 4) {
       return method === "GET"
         ? ["authors.retrieve"]
@@ -1405,9 +1427,9 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         ? ["lenses.update"]
         : ["lenses.delete"];
   }
-  if (root === "upload-presets" && segments.length === 2) return ["uploadPresets.delete"];
-  if (root === "upload-presets") {
-    // App clients: `/upload-presets/:id/assets[/:assetId[/part]]`.
+  if (root === "uploaders" && segments.length === 2) return ["uploaders.delete"];
+  if (root === "uploaders") {
+    // App clients: `/uploaders/:id/assets[/:assetId[/part]]`.
     if (segments[3] === undefined) {
       return [query.get("wait") === "false" ? "assets.create" : "assets.classify"];
     }
@@ -1547,7 +1569,9 @@ interface UploadFields {
   externalId?: string;
   externalUrl?: string;
   folderId?: string;
-  uploadPresetId?: string;
+  /** The site the content came from: one of the project's, or an uploader's own. */
+  siteId?: string;
+  uploaderId?: string;
   /** The website to fetch, for URL submissions. */
   url?: string;
   contentType?: string;
@@ -1568,7 +1592,7 @@ export { createMonotonicClock };
 
 /**
  * The in-memory CalmLens API and CDN one or more mock clients share: storage, events, lenses,
- * idempotency keys, upload presets, the API key's grants, queued failures and recorded requests.
+ * idempotency keys, uploaders, the API key's grants, queued failures and recorded requests.
  */
 export class MockCalmLensApi {
   readonly projectId: string;
@@ -2014,6 +2038,7 @@ export class MockCalmLensApi {
         facts: [
           assetNameFact(asset),
           { key: "asset-type", value: asset.type },
+          ...assetSiteFacts(asset),
           { key: "review-id", value: reviewId },
           { key: "decision", value: review.decision },
           { key: "applied-to-asset", value: review.applied },
@@ -2100,6 +2125,7 @@ export class MockCalmLensApi {
         actor: review ? MOCK_API_KEY_ACTOR : MOCK_REVIEWER_ACTOR,
         facts: [
           { key: "asset-type", value: stored.type },
+          ...assetSiteFacts(stored),
           {
             key: "asset-name",
             value: stored.name,
@@ -2315,8 +2341,8 @@ export class MockCalmLensApi {
     session: MockAppSession | undefined,
   ): Promise<Response> {
     const { url, headers } = request;
-    const isPresetUpload = request.segments[0] === "upload-presets";
-    if (!isPresetUpload && headers.get("x-api-key") !== this.apiKey) {
+    const isUploaderUpload = request.segments[0] === "uploaders";
+    if (!isUploaderUpload && headers.get("x-api-key") !== this.apiKey) {
       return this.failureResponse(fail(API_ERROR_CODES.API_KEY_INVALID), url);
     }
     // HTTP stacks trim header values, so the API sees the key without surrounding whitespace.
@@ -2429,7 +2455,7 @@ export class MockCalmLensApi {
         case "GET sites":
           return [200, this.listSites(request.query)];
         case "POST sites":
-          return [201, this.createSite(this.json(request))];
+          return [201, await this.createSite(this.json(request))];
         case "GET domains":
           return [200, this.listDomains(request.query)];
         case "POST domains":
@@ -2448,10 +2474,10 @@ export class MockCalmLensApi {
           return [200, this.toPolicy(this.findPolicy(this.ensurePolicies()))];
         case "PUT policy":
           return [200, this.assignPolicy(this.json(request))];
-        case "GET upload-presets":
-          return [200, this.listUploadPresets(request.query)];
-        case "PUT upload-presets":
-          return [200, this.ensureUploadPresets(this.json(request))];
+        case "GET uploaders":
+          return [200, this.listUploaders(request.query)];
+        case "PUT uploaders":
+          return [200, this.ensureUploaders(this.json(request))];
         case "GET settings":
           return [200, this.toProjectSettings()];
         case "PUT settings":
@@ -2472,6 +2498,16 @@ export class MockCalmLensApi {
         method === "GET"
       ) {
         return [200, await this.findByExternalId(itemAction)];
+      }
+      if (collection === "sites" && itemId !== undefined && more.length === 0 && method === "GET") {
+        switch (itemAction) {
+          case "assets":
+            return [200, await this.listAssets(request.query, itemId)];
+          case "authors":
+            return [200, await this.listAuthors(request.query, itemId)];
+          case "uploaders":
+            return [200, this.listUploaders(request.query, itemId)];
+        }
       }
       if (collection === "metadata-fields" && itemId !== undefined && itemAction === undefined) {
         if (method === "DELETE") return [200, this.deleteMetadataField(itemId, request.query)];
@@ -2539,11 +2575,11 @@ export class MockCalmLensApi {
           return [200, this.deleteLens(id)];
       }
     }
-    if (root === "upload-presets" && id !== undefined && action === undefined) {
-      if (method === "DELETE") return [200, this.deleteUploadPreset(id)];
+    if (root === "uploaders" && id !== undefined && action === undefined) {
+      if (method === "DELETE") return [200, this.deleteUploader(id)];
     }
-    if (root === "upload-presets" && id !== undefined && action === "assets") {
-      return [200, await this.presetRoute(request, id, rest, session)];
+    if (root === "uploaders" && id !== undefined && action === "assets") {
+      return [200, await this.uploaderRoute(request, id, rest, session)];
     }
     if (root === "assets" && id !== undefined && rest.length === 0) {
       switch (`${method} ${action ?? ""}`) {
@@ -2604,7 +2640,7 @@ export class MockCalmLensApi {
         case "GET ":
           return [200, this.findSite(id)];
         case "PATCH ":
-          return [200, this.updateSite(id, this.json(request))];
+          return [200, await this.updateSite(id, this.json(request))];
         case "DELETE ":
           return [200, this.deleteSite(id)];
         case "POST comment-imports":
@@ -2906,17 +2942,77 @@ export class MockCalmLensApi {
   }
 
   /**
-   * `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
-   * filtered by stored `status`.
+   * An author's activity on a site, from the site's uploads that name them, as the API keeps it:
+   * their current strikes there and when their uploads there were first and last seen.
    */
-  private async listAuthors(query: URLSearchParams): Promise<AuthorPage> {
+  private async siteActivity(siteId: string): Promise<Map<string, NonNullable<Author["site"]>>> {
+    const activity = new Map<string, NonNullable<Author["site"]>>();
+    for (const asset of await this.databaseStorage.listAssets(this.projectId)) {
+      if (asset.siteId !== siteId || !asset.authorId || asset.parentId) continue;
+      if (!this.authors.has(asset.authorId)) continue;
+      const decision = asset.classification.moderation.decision;
+      const seen = activity.get(asset.authorId) ?? {
+        siteId,
+        strikes: 0,
+        firstSeenAt: asset.createdAt,
+        lastSeenAt: asset.createdAt,
+      };
+      seen.firstSeenAt = Math.min(seen.firstSeenAt, asset.createdAt);
+      seen.lastSeenAt = Math.max(seen.lastSeenAt, asset.createdAt);
+      if (decision === "blocked" || decision === "purged") seen.strikes += 1;
+      activity.set(asset.authorId, seen);
+    }
+    return activity;
+  }
+
+  /**
+   * `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
+   * filtered by stored `status`. With `siteId` (or the site of `/sites/:siteId/authors`), only
+   * the authors with uploads on the site, ordered by and with their `site` activity there.
+   */
+  private async listAuthors(query: URLSearchParams, siteParam?: string): Promise<AuthorPage> {
     const status = query.get("status");
     if (status !== null && !(AUTHOR_STATUSES as readonly string[]).includes(status))
       throw invalidField("validation/invalid-value", "status", status);
+    const siteId = siteParam ?? query.get("siteId");
+    if (siteParam === undefined && siteId !== null && !isId(siteId, "site"))
+      throw invalidField("validation/invalid-format", "siteId", siteId);
     const pageQuery = {
       ...this.pageQuery(query, ["lastSeenAt", "createdAt", "strikes", "id"]),
     };
     await this.countStrikes();
+    if (siteId !== null) {
+      this.findSite(siteId);
+      const activity = await this.siteActivity(siteId);
+      const rows = [...activity].flatMap(([authorId, site]) => {
+        const author = this.authors.get(authorId)!;
+        if (status !== null && author.status !== status) return [];
+        return [
+          {
+            id: authorId,
+            createdAt: site.firstSeenAt,
+            lastSeenAt: site.lastSeenAt,
+            strikes: site.strikes,
+            author,
+            site,
+          },
+        ];
+      });
+      const page = createPage(rows, pageQuery, {
+        scope: `authors:${this.projectId}:${siteId}:${status ?? ""}`,
+        fail: this.pageFailure,
+        defaultSort: [{ field: "lastSeenAt", direction: "desc" }],
+      });
+      return {
+        ...page,
+        items: await Promise.all(
+          page.items.map(async ({ author, site }) => ({
+            ...(await this.toAuthor(author, true)),
+            site,
+          })),
+        ),
+      };
+    }
     const page = createPage(
       [...this.authors.values()].filter((author) => status === null || author.status === status),
       pageQuery,
@@ -3048,19 +3144,35 @@ export class MockCalmLensApi {
     });
   }
 
+  /**
+   * A body's `defaultFolderId`: one of the project's folders (`folder/not-found` otherwise), or
+   * `null` for the project's root.
+   */
+  private async checkSiteFolderId(folderId: unknown): Promise<string | null | undefined> {
+    if (folderId === undefined || folderId === null) return folderId;
+    if (typeof folderId !== "string")
+      throw invalidField("validation/invalid-type", "defaultFolderId", folderId);
+    if (!isId(folderId, "fldr"))
+      throw invalidField("validation/invalid-format", "defaultFolderId", folderId);
+    await this.findOwnFolder(folderId);
+    return folderId;
+  }
+
   /** `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`. */
-  private createSite(body: Record<string, unknown>): Site {
+  private async createSite(body: Record<string, unknown>): Promise<Site> {
     rejectUnknownKeys(body, "", SITE_CREATE_KEYS);
     const name = checkSiteName(body.name);
     const origins = checkSiteOrigins(body.origins);
     const comments = checkCommentSettings(body.comments, "comments");
     if (this.sites.size >= SITES_MAX_PER_PROJECT) throw fail(API_ERROR_CODES.SITE_LIMIT_REACHED);
+    const defaultFolderId = (await this.checkSiteFolderId(body.defaultFolderId)) ?? null;
     const now = this.now();
     const site: Site = {
       id: this.createId("site"),
       projectId: this.projectId,
       name,
       origins,
+      defaultFolderId,
       comments: resolveCommentSettings(comments),
       createdAt: now,
       updatedAt: now,
@@ -3074,7 +3186,7 @@ export class MockCalmLensApi {
    * `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
    * changes only the settings it holds, `signIn` and `theme` included.
    */
-  private updateSite(siteId: string, body: Record<string, unknown>): Site {
+  private async updateSite(siteId: string, body: Record<string, unknown>): Promise<Site> {
     rejectUnknownKeys(body, "", SITE_UPDATE_KEYS);
     const name = body.name === undefined ? undefined : checkSiteName(body.name);
     const origins = body.origins === undefined ? undefined : checkSiteOrigins(body.origins);
@@ -3085,10 +3197,12 @@ export class MockCalmLensApi {
     const site = this.findSite(siteId);
     if (revision !== undefined && revision !== site.revision)
       throw fail(API_ERROR_CODES.SITE_CHANGED);
+    const defaultFolderId = await this.checkSiteFolderId(body.defaultFolderId);
     const updated: Site = {
       ...site,
       ...(name !== undefined && { name }),
       ...(origins !== undefined && { origins }),
+      ...(defaultFolderId !== undefined && { defaultFolderId }),
       comments: resolveCommentSettings(comments, site.comments),
       updatedAt: this.now(),
       revision: site.revision + 1,
@@ -3097,10 +3211,12 @@ export class MockCalmLensApi {
     return updated;
   }
 
-  /** `DELETE /sites/:siteId`: its threads, comments and commenters go with it. */
+  /** `DELETE /sites/:siteId`: its uploaders, threads, comments and commenters go with it. */
   private deleteSite(siteId: string): Record<string, never> {
     this.findSite(siteId);
     this.sites.delete(siteId);
+    for (const [key, uploader] of this.configuredUploaders)
+      if (uploader.siteId === siteId) this.configuredUploaders.delete(key);
     for (const records of [this.commentThreads, this.comments, this.commenters] as const) {
       for (const [id, record] of records) if (record.siteId === siteId) records.delete(id);
     }
@@ -3903,6 +4019,7 @@ export class MockCalmLensApi {
         facts: [
           assetNameFact(asset),
           { key: "asset-type", value: asset.type },
+          ...assetSiteFacts(asset),
           { key: "review-id", value: reviewId },
           { key: "automated-status", value: moderation.decision },
           { key: "review-reason", value: "reported" },
@@ -3938,6 +4055,7 @@ export class MockCalmLensApi {
         facts: [
           assetNameFact(asset),
           { key: "asset-type", value: asset.type },
+          ...assetSiteFacts(asset),
           { key: "review-id", value: entry.reviewId },
           { key: "note", value: entry.note },
           { key: "reporter-id", value: entry.reporterId },
@@ -3947,8 +4065,17 @@ export class MockCalmLensApi {
     );
   }
 
-  private async listAssets(query: URLSearchParams) {
-    let assets = await this.databaseStorage.listAssets(this.projectId);
+  /**
+   * `siteId` (or the site of `/sites/:siteId/assets`) and `uploaderId` keep only the assets that
+   * came from that site or uploader.
+   */
+  private async listAssets(query: URLSearchParams, siteParam?: string) {
+    const { siteId, uploaderId } = this.assetSourceFilters(query, siteParam);
+    let assets = (await this.databaseStorage.listAssets(this.projectId)).filter(
+      (asset) =>
+        (siteId === null || asset.siteId === siteId) &&
+        (uploaderId === null || asset.uploaderId === uploaderId),
+    );
     const page = this.pageQuery(query);
     const filter = query.get("filter") ?? undefined;
     try {
@@ -3958,9 +4085,24 @@ export class MockCalmLensApi {
       throw error;
     }
     return createPage(assets, page, {
-      scope: JSON.stringify([this.projectId, filter ?? null]),
+      scope: JSON.stringify([this.projectId, siteId, uploaderId, filter ?? null]),
       fail: this.pageFailure,
     });
+  }
+
+  /**
+   * The `siteId` and `uploaderId` an asset list or search keeps, like the API: IDs of their kind,
+   * and a site of the project's (`site/not-found` otherwise). A site route's site wins.
+   */
+  private assetSourceFilters(query: URLSearchParams, siteParam?: string) {
+    const siteId = siteParam ?? query.get("siteId");
+    const uploaderId = query.get("uploaderId");
+    if (siteParam === undefined && siteId !== null && !isId(siteId, "site"))
+      throw invalidField("validation/invalid-format", "siteId", siteId);
+    if (uploaderId !== null && !isId(uploaderId, "upl"))
+      throw invalidField("validation/invalid-format", "uploaderId", uploaderId);
+    if (siteId !== null) this.findSite(siteId);
+    return { siteId, uploaderId };
   }
 
   /**
@@ -3981,7 +4123,12 @@ export class MockCalmLensApi {
     if (pageSize < 1) throw invalidField("validation/too-small", "pageSize", pageSize);
     if (pageSize > MAX_SEARCH_PAGE_SIZE)
       throw invalidField("validation/too-big", "pageSize", pageSize);
-    const assets = await this.databaseStorage.listAssets(this.projectId);
+    const { siteId, uploaderId } = this.assetSourceFilters(params);
+    const assets = (await this.databaseStorage.listAssets(this.projectId)).filter(
+      (asset) =>
+        (siteId === null || asset.siteId === siteId) &&
+        (uploaderId === null || asset.uploaderId === uploaderId),
+    );
     const extractedTexts = new Map(
       await Promise.all(
         assets.map(async (asset) => [asset.id, await this.searchText(asset)] as const),
@@ -4286,68 +4433,86 @@ export class MockCalmLensApi {
 
   private async createAsset(request: MockRequest): Promise<Asset> {
     return this.storeAsset(
-      this.applyUploadPreset(this.uploadFields(request)),
+      this.applyUploader(this.uploadFields(request)),
       request.query.get("wait") === "false",
     );
   }
 
   /**
-   * An API-key upload through a preset, as the API applies it: the preset gives the folder and
-   * visibility, which the upload can't change, and the processing options unless the upload sets
-   * its own, and refuses types and sizes it doesn't accept.
+   * An API-key upload through an uploader, as the API applies it: the uploader gives the site,
+   * folder and visibility, which the upload can't change, and the processing options unless the
+   * upload sets its own, and refuses types and sizes it doesn't accept. Without an uploader, a
+   * `siteId` must name one of the project's sites.
    */
-  private applyUploadPreset(fields: UploadFields): UploadFields {
-    if (!fields.uploadPresetId) return fields;
-    const preset = [...this.configuredPresets.values()].find(
-      ({ id }) => id === fields.uploadPresetId,
+  private applyUploader(fields: UploadFields): UploadFields {
+    if (!fields.uploaderId) {
+      if (fields.siteId) this.findSite(fields.siteId);
+      return fields;
+    }
+    const uploader = [...this.configuredUploaders.values()].find(
+      ({ id }) => id === fields.uploaderId,
     );
-    if (!preset) throw fail(API_ERROR_CODES.UPLOAD_PRESET_NOT_FOUND);
-    if (!preset.enabled) throw fail(API_ERROR_CODES.UPLOAD_PRESET_DISABLED);
-    if (preset.folderId && fields.folderId && fields.folderId !== preset.folderId) {
-      throw fail(API_ERROR_CODES.UPLOAD_PRESET_FIELD_NOT_ALLOWED, {
+    if (!uploader) throw fail(API_ERROR_CODES.UPLOADER_NOT_FOUND);
+    if (!uploader.enabled) throw fail(API_ERROR_CODES.UPLOADER_DISABLED);
+    const site = this.uploaderSite(uploader);
+    if (fields.siteId && fields.siteId !== site.id) {
+      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, {
+        details: { field: "siteId" },
+      });
+    }
+    if (uploader.folderId && fields.folderId && fields.folderId !== uploader.folderId) {
+      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, {
         details: { field: "folderId" },
       });
     }
-    if (fields.visibility && fields.visibility !== preset.visibility) {
-      throw fail(API_ERROR_CODES.UPLOAD_PRESET_FIELD_NOT_ALLOWED, {
+    if (fields.visibility && fields.visibility !== uploader.visibility) {
+      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, {
         details: { field: "visibility" },
       });
     }
     const contentType = fields.contentType;
     if (
-      preset.allowedContentTypes?.length &&
+      uploader.allowedContentTypes?.length &&
       contentType !== undefined &&
       !isFileAccepted(
         { name: fields.name, type: contentType },
-        preset.allowedContentTypes.join(","),
+        uploader.allowedContentTypes.join(","),
       )
     ) {
       throw fail(API_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE, {
         details: {
-          source: "preset",
+          source: "uploader",
           contentType,
-          allowedContentTypes: preset.allowedContentTypes,
+          allowedContentTypes: uploader.allowedContentTypes,
         },
       });
     }
     const size = fields.part?.totalSizeInBytes ?? fields.bytes?.byteLength;
-    if (preset.maxSizeInBytes && size !== undefined && size > preset.maxSizeInBytes) {
+    if (uploader.maxSizeInBytes && size !== undefined && size > uploader.maxSizeInBytes) {
       throw fail(API_ERROR_CODES.UPLOAD_TOO_LARGE, {
-        details: { limitBytes: preset.maxSizeInBytes, source: "preset" },
+        details: { limitBytes: uploader.maxSizeInBytes, source: "uploader" },
       });
     }
     return {
       ...fields,
-      folderId: preset.folderId ?? fields.folderId,
-      visibility: preset.visibility,
+      siteId: site.id,
+      folderId: uploader.folderId ?? fields.folderId ?? site.defaultFolderId ?? undefined,
+      visibility: uploader.visibility,
       processingOptions: {
         ...(fields.processingOptions ??
-          (preset.processingOptions as UploadFields["processingOptions"])),
+          (uploader.processingOptions as UploadFields["processingOptions"])),
         retainContent:
           fields.processingOptions?.retainContent ??
-          (preset.processingOptions as UploadFields["processingOptions"])?.retainContent,
+          (uploader.processingOptions as UploadFields["processingOptions"])?.retainContent,
       },
     };
+  }
+
+  /** An uploader's site, which must still be the project's: uploads stop once it is deleted. */
+  private uploaderSite(uploader: Uploader): Site {
+    const site = this.sites.get(uploader.siteId);
+    if (!site) throw fail(API_ERROR_CODES.UPLOADER_NOT_FOUND);
+    return site;
   }
 
   private async storeAsset(fields: UploadFields, queue: boolean): Promise<Asset> {
@@ -4426,7 +4591,8 @@ export class MockCalmLensApi {
       parentId: null,
       parentPages: [],
       folderId: fields.folderId ?? null,
-      uploadPresetId: fields.uploadPresetId ?? null,
+      siteId: fields.siteId ?? null,
+      uploaderId: fields.uploaderId ?? null,
       createdAt: now,
       updatedAt: now,
       name: fields.name,
@@ -5014,6 +5180,7 @@ export class MockCalmLensApi {
         assetId: asset.id,
         facts: [
           { key: "asset-type", value: asset.type },
+          ...assetSiteFacts(asset),
           assetNameFact(asset),
           { key: "file-format", value: asset.content.format ?? null },
         ],
@@ -5039,6 +5206,7 @@ export class MockCalmLensApi {
           facts: [
             assetNameFact(asset),
             { key: "asset-type", value: asset.type },
+            ...assetSiteFacts(asset),
             { key: "previous-status", value: "processing" },
             {
               key: "failure-reason",
@@ -5070,6 +5238,7 @@ export class MockCalmLensApi {
           { key: "flagged-categories", value: flaggedCategories },
           { key: "moderation-status", value: status },
           { key: "asset-type", value: asset.type },
+          ...assetSiteFacts(asset),
           assetNameFact(asset),
         ],
       } as MockEventInput,
@@ -5084,6 +5253,7 @@ export class MockCalmLensApi {
         facts: [
           { key: "flagged-categories", value: flaggedCategories },
           { key: "asset-type", value: asset.type },
+          ...assetSiteFacts(asset),
           assetNameFact(asset),
         ],
       } as MockEventInput,
@@ -5107,6 +5277,7 @@ export class MockCalmLensApi {
             { key: "distance", value: match.distance },
             { key: "match-action", value: match.action },
             { key: "asset-type", value: asset.type },
+            ...assetSiteFacts(asset),
             assetNameFact(asset),
           ],
         } as MockEventInput,
@@ -5199,6 +5370,7 @@ export class MockCalmLensApi {
               : { url: `https://calmlens.com/go/asset/${asset.id}` }),
           },
           { key: "asset-type", value: asset.type },
+          ...assetSiteFacts(asset),
           ...(batchId ? [{ key: "batch-id", value: batchId }] : []),
         ],
       } as MockEventInput,
@@ -5206,21 +5378,21 @@ export class MockCalmLensApi {
     );
   }
 
-  // ---- Upload presets (app clients) --------------------------------------------------------
+  // ---- Uploaders (app clients) --------------------------------------------------------
 
   /**
-   * `/upload-presets/:id/assets[/:assetId[/part]]`: uploads through the preset, with its rules
+   * `/uploaders/:id/assets[/:assetId[/part]]`: uploads through the uploader, with its rules
    * applied in the API's order (token, content type, size), and checks of its uploads.
    */
-  private async presetRoute(
+  private async uploaderRoute(
     request: MockRequest,
-    uploadPresetId: string,
+    uploaderId: string,
     rest: string[],
     session: MockAppSession | undefined,
   ) {
-    if (!session) throw fail(API_ERROR_CODES.UPLOAD_PRESET_NOT_FOUND);
-    const configured = [...this.configuredPresets.values()].find(({ id }) => id === uploadPresetId);
-    const preset: MockUploadPreset = configured
+    if (!session) throw fail(API_ERROR_CODES.UPLOADER_NOT_FOUND);
+    const configured = [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
+    const uploader: MockUploader = configured
       ? {
           access: configured.access,
           allowedContentTypes: configured.allowedContentTypes,
@@ -5228,27 +5400,27 @@ export class MockCalmLensApi {
           folderId: configured.folderId,
           visibility: configured.visibility,
           revealDecision: configured.revealDecision,
-          ...session.preset,
-          ...((configured.processingOptions || session.preset.processingOptions) && {
+          ...session.uploader,
+          ...((configured.processingOptions || session.uploader.processingOptions) && {
             processingOptions: {
               ...configured.processingOptions,
-              ...session.preset.processingOptions,
+              ...session.uploader.processingOptions,
             },
           }),
         }
-      : session.preset;
+      : session.uploader;
     // Like toUploadedAsset in the API: the asset's upload and processing state, and its
-    // moderation status only when the preset shows decisions.
+    // moderation status only when the uploader reveals decisions.
     const toUploaded = (asset: Asset): UploadedAsset => ({
       id: asset.id,
       name: asset.name,
-      uploadPresetId,
+      uploaderId,
       createdAt: asset.createdAt,
       upload: { status: asset.upload.status, partsReceived: asset.upload.partsReceived },
       classification: {
         status: asset.classification.status,
         failureReason: asset.classification.failureReason,
-        ...(preset.revealDecision !== false && {
+        ...(uploader.revealDecision !== false && {
           moderation: { decision: asset.classification.moderation.decision },
         }),
       },
@@ -5265,11 +5437,16 @@ export class MockCalmLensApi {
       throw new ApiFailure(404, "not-found", "No such route");
     }
     if (request.method !== "POST") throw new ApiFailure(404, "not-found", "No such route");
-    if (configured && !configured.enabled) throw fail(API_ERROR_CODES.UPLOAD_PRESET_DISABLED);
+    if (configured && !configured.enabled) throw fail(API_ERROR_CODES.UPLOADER_DISABLED);
+    // A configured uploader's uploads come from its site, into its site's default folder unless
+    // the uploader has its own.
+    const site = configured ? this.uploaderSite(configured) : undefined;
     const fields = this.uploadFields(request);
+    if (fields.siteId && fields.siteId !== site?.id) {
+      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "siteId" } });
+    }
     const token = request.headers.get("authorization");
-    if (preset.access === "token" && !token)
-      throw fail(API_ERROR_CODES.UPLOAD_PRESET_TOKEN_REQUIRED);
+    if (uploader.access === "token" && !token) throw fail(API_ERROR_CODES.UPLOADER_TOKEN_REQUIRED);
     const claims = token ? decodeUploadToken(token.replace(/^Bearer /, ""))?.claims : undefined;
     // Like the API, a token that would outlive the longest a token may last is refused.
     if (claims && claims.e > this.now() + UPLOAD_TOKEN_MAX_TTL_SECONDS * 1000 + GRANT_CLOCK_SKEW_MS)
@@ -5284,35 +5461,35 @@ export class MockCalmLensApi {
     // Like the API, a browser upload's external ID is the one its token was signed for.
     const tokenExternalId = claims?.x;
     if (fields.externalId && fields.externalId !== tokenExternalId) {
-      throw fail(API_ERROR_CODES.UPLOAD_PRESET_FIELD_NOT_ALLOWED, {
+      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, {
         details: { field: "externalId" },
       });
     }
     // Like the API, a browser can't set the fields its server sets.
     for (const field of ["metadata", "tags", "authorId", "context", "processingOptions"] as const) {
       if (fields[field] !== undefined && fields[field] !== null) {
-        throw fail(API_ERROR_CODES.UPLOAD_PRESET_FIELD_NOT_ALLOWED, { details: { field } });
+        throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field } });
       }
     }
     if (
-      preset.allowedContentTypes &&
+      uploader.allowedContentTypes &&
       !isFileAccepted(
         { name: fields.name, type: fields.contentType ?? "" },
-        preset.allowedContentTypes.join(","),
+        uploader.allowedContentTypes.join(","),
       )
     ) {
       throw fail(API_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE, {
         details: {
-          source: "preset",
+          source: "uploader",
           contentType: fields.contentType ?? "",
-          allowedContentTypes: preset.allowedContentTypes,
+          allowedContentTypes: uploader.allowedContentTypes,
         },
       });
     }
     const size = fields.part?.totalSizeInBytes ?? fields.bytes?.byteLength;
-    if (preset.maxSizeInBytes != null && size !== undefined && size > preset.maxSizeInBytes) {
+    if (uploader.maxSizeInBytes != null && size !== undefined && size > uploader.maxSizeInBytes) {
       throw fail(API_ERROR_CODES.UPLOAD_TOO_LARGE, {
-        details: { limitBytes: preset.maxSizeInBytes, source: "preset" },
+        details: { limitBytes: uploader.maxSizeInBytes, source: "uploader" },
       });
     }
     // Claimed for this upload, and freed again if it fails, as the API does.
@@ -5321,14 +5498,15 @@ export class MockCalmLensApi {
       {
         ...fields,
         externalId: tokenExternalId,
-        uploadPresetId,
-        visibility: preset.visibility ?? "public",
-        folderId: preset.folderId ?? undefined,
+        uploaderId,
+        siteId: site?.id,
+        visibility: uploader.visibility ?? "public",
+        folderId: uploader.folderId ?? site?.defaultFolderId ?? undefined,
         processingOptions: {
-          ...(preset.processingOptions?.features && {
-            features: preset.processingOptions.features,
+          ...(uploader.processingOptions?.features && {
+            features: uploader.processingOptions.features,
           }),
-          retainContent: preset.processingOptions?.retainContent ?? true,
+          retainContent: uploader.processingOptions?.retainContent ?? true,
         },
       },
       request.query.get("wait") === "false",
@@ -5561,31 +5739,41 @@ export class MockCalmLensApi {
     }
   }
 
-  // ---- Configuration: upload presets, project settings, metadata fields ----------------------
+  // ---- Configuration: uploaders, project settings, metadata fields ----------------------
 
-  private readonly configuredPresets = new Map<string, UploadPreset>();
+  private readonly configuredUploaders = new Map<string, Uploader>();
   private settingsRevision = 1;
   private projectSettingsValues: Record<string, unknown> = {};
   private metadataFieldList: Record<string, unknown>[] = [];
 
-  /** A page of the project's upload presets, oldest first unless `sort` says otherwise. */
-  private listUploadPresets(query: URLSearchParams): UploadPresetPage {
-    return createPage([...this.configuredPresets.values()], this.pageQuery(query), {
-      scope: `upload-presets:${this.projectId}`,
+  /**
+   * A page of the project's uploaders, oldest first unless `sort` says otherwise; with `siteId`
+   * (or the site of `/sites/:siteId/uploaders`), only the site's.
+   */
+  private listUploaders(query: URLSearchParams, siteParam?: string): UploaderPage {
+    const siteId = siteParam ?? query.get("siteId");
+    if (siteParam === undefined && siteId !== null && !isId(siteId, "site"))
+      throw invalidField("validation/invalid-format", "siteId", siteId);
+    if (siteId !== null) this.findSite(siteId);
+    const uploaders = [...this.configuredUploaders.values()].filter(
+      (uploader) => siteId === null || uploader.siteId === siteId,
+    );
+    return createPage(uploaders, this.pageQuery(query), {
+      scope: `uploaders:${this.projectId}:${siteId ?? ""}`,
       fail: this.pageFailure,
       defaultSort: [{ field: "createdAt", direction: "asc" }],
     });
   }
 
-  /** Like the API: every preset's revision and settings are checked before any is saved. */
-  private ensureUploadPresets(body: Record<string, unknown>) {
-    if (!Array.isArray(body.uploadPresets))
-      throw invalidField("validation/invalid-type", "uploadPresets", body.uploadPresets);
-    const definitions = body.uploadPresets as Record<string, any>[];
+  /** Like the API: every uploader's revision and settings are checked before any is saved. */
+  private ensureUploaders(body: Record<string, unknown>) {
+    if (!Array.isArray(body.uploaders))
+      throw invalidField("validation/invalid-type", "uploaders", body.uploaders);
+    const definitions = body.uploaders as Record<string, any>[];
     if (definitions.length === 0)
-      throw invalidField("validation/too-small", "uploadPresets", definitions);
+      throw invalidField("validation/too-small", "uploaders", definitions);
     const plans = definitions.map((definition, index) => {
-      const path = `uploadPresets.${index}`;
+      const path = `uploaders.${index}`;
       if (!definition || typeof definition !== "object" || Array.isArray(definition))
         throw invalidField("validation/invalid-type", path, definition);
       if (typeof definition.key !== "string")
@@ -5604,15 +5792,20 @@ export class MockCalmLensApi {
           undefined,
           "too-long",
         );
-      const existing = this.configuredPresets.get(definition.key);
+      if (typeof definition.siteId !== "string")
+        throw invalidField("validation/invalid-type", `${path}.siteId`, definition.siteId);
+      if (!isId(definition.siteId, "site"))
+        throw invalidField("validation/invalid-format", `${path}.siteId`, definition.siteId);
+      const existing = this.configuredUploaders.get(definition.key);
       if (definition.revision !== undefined && definition.revision !== (existing?.revision ?? 0))
-        throw fail(API_ERROR_CODES.UPLOAD_PRESET_REVISION_CONFLICT, {
+        throw fail(API_ERROR_CODES.UPLOADER_REVISION_CONFLICT, {
           details: { key: definition.key, revision: existing?.revision ?? 0 },
         });
       const list = (value: unknown) =>
         Array.isArray(value) && value.length ? [...new Set(value as string[])] : null;
       const values = {
         key: definition.key,
+        siteId: definition.siteId as string,
         name: definition.name,
         access: definition.access ?? "token",
         enabled: definition.enabled ?? true,
@@ -5624,42 +5817,43 @@ export class MockCalmLensApi {
         processingOptions: definition.processingOptions ?? null,
         revealDecision: definition.revealDecision ?? false,
         dailyUploadLimit: definition.dailyUploadLimit ?? null,
-        allowedOrigins: list(definition.allowedOrigins),
       } as const;
       if (values.access === "anyone" && !values.dailyUploadLimit)
-        throw fail(API_ERROR_CODES.UPLOAD_PRESET_DAILY_LIMIT_REQUIRED);
+        throw fail(API_ERROR_CODES.UPLOADER_DAILY_LIMIT_REQUIRED);
+      // Like the API, an uploader belongs to one of the project's sites.
+      if (!this.sites.has(values.siteId)) throw fail(API_ERROR_CODES.UPLOADER_INVALID_SITE);
       return { existing, values };
     });
     return {
-      uploadPresets: plans.map(({ existing, values }) => {
+      uploaders: plans.map(({ existing, values }) => {
         if (existing) {
           const unchanged = Object.entries(values).every(
             ([key, value]) =>
               stringifyJsonCanonical(value) ===
-              stringifyJsonCanonical(existing[key as keyof UploadPreset] ?? null),
+              stringifyJsonCanonical(existing[key as keyof Uploader] ?? null),
           );
           if (unchanged) return existing;
         }
         const now = this.now();
-        const preset = {
-          id: existing?.id ?? this.createId("preset"),
+        const uploader = {
+          id: existing?.id ?? this.createId("upl"),
           projectId: this.projectId,
           createdByUserId: null,
           ...values,
           revision: (existing?.revision ?? 0) + 1,
           createdAt: existing?.createdAt ?? now,
           updatedAt: now,
-        } as UploadPreset;
-        this.configuredPresets.set(preset.key, preset);
-        return preset;
+        } as Uploader;
+        this.configuredUploaders.set(uploader.key, uploader);
+        return uploader;
       }),
     };
   }
 
-  private deleteUploadPreset(uploadPresetId: string) {
-    const preset = [...this.configuredPresets.values()].find(({ id }) => id === uploadPresetId);
-    if (!preset) throw fail(API_ERROR_CODES.UPLOAD_PRESET_NOT_FOUND);
-    this.configuredPresets.delete(preset.key);
+  private deleteUploader(uploaderId: string) {
+    const uploader = [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
+    if (!uploader) throw fail(API_ERROR_CODES.UPLOADER_NOT_FOUND);
+    this.configuredUploaders.delete(uploader.key);
     return {};
   }
 

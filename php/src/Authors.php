@@ -23,10 +23,12 @@ final class Authors extends Resource
      * One page of the project's authors, most recently seen first unless `sort` (`lastSeenAt`,
      * `createdAt`, `strikes` and `id`, descending when prefixed with `-`) says otherwise. `status`
      * matches the stored status, so check each author's `status`. Pass the page's `nextCursor` as
-     * `cursor` and a `pageSize` (1 to 100, 50 by default).
+     * `cursor` and a `pageSize` (1 to 100, 50 by default). `siteId` keeps the authors seen on that
+     * site.
      *
      * @param array{
      *     cursor?: string, pageSize?: int, status?: 'active'|'watched'|'suspended'|'banned', sort?: string,
+     *     siteId?: string,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Collection<Author>

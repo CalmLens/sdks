@@ -19,7 +19,7 @@ test("preserves pending and failed decisions without inventing safe scores", () 
     const outcome = toOutcome({
       id: "asset",
       externalId: "post-1",
-      uploadPresetId: "preset-1",
+      uploaderId: "preset-1",
       upload: { status: "completed" },
       classification: {
         status: processing,
@@ -37,7 +37,7 @@ test("preserves pending and failed decisions without inventing safe scores", () 
     } as any);
     expect(outcome.status).toBe(expected);
     expect(outcome.externalId).toBe("post-1");
-    expect(outcome.uploadPresetId).toBe("preset-1");
+    expect(outcome.uploaderId).toBe("preset-1");
     expect(outcome.findings).toEqual([
       { category: "harassment", score: 0.8 },
       { category: "sexual", score: 0.4 },

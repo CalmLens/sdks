@@ -4,8 +4,8 @@ import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import type { PickedPhoto } from "./uploads";
 
-const uploadPresetId = process.env.EXPO_PUBLIC_CALMLENS_UPLOAD_PRESET_ID;
-export const isConfigured = !!uploadPresetId;
+const uploaderId = process.env.EXPO_PUBLIC_CALMLENS_UPLOADER_ID;
+export const isConfigured = !!uploaderId;
 const tokenServerUrl =
   process.env.EXPO_PUBLIC_TOKEN_SERVER_URL ?? "http://127.0.0.1:6411/upload-token";
 
@@ -34,7 +34,7 @@ const fetchUploadToken = async (): Promise<string> => {
  * checks each one until CalmLens decides, for up to a minute.
  */
 export const uploadOptions: UploadControllerOptions<PickedPhoto> = {
-  uploadPresetId,
+  uploaderId,
   token: fetchUploadToken,
   // Only set for a local backend. Leave it unset to use https://api.calmlens.com/v1.
   baseUrl: process.env.EXPO_PUBLIC_CALMLENS_BASE_URL || undefined,
@@ -76,19 +76,19 @@ export const pickPhoto = async (): Promise<PickedPhoto | undefined> => {
 const MESSAGES: Record<string, string> = {
   [TOKEN_SERVER_UNREACHABLE]: `Couldn't reach the token server at ${tokenServerUrl}.`,
   [TOKEN_SERVER_REFUSED]: "The token server didn't return a token. Check its logs.",
-  [CALMLENS_ERROR_CODES.UPLOAD_PRESET_NOT_FOUND]:
-    "This app's upload preset doesn't exist. Check EXPO_PUBLIC_CALMLENS_UPLOAD_PRESET_ID.",
-  [CALMLENS_ERROR_CODES.UPLOAD_PRESET_DISABLED]: "Uploads are paused right now. Try again later.",
-  [CALMLENS_ERROR_CODES.UPLOAD_PRESET_TOKEN_REQUIRED]:
-    "The upload preset requires a token, and none was sent.",
+  [CALMLENS_ERROR_CODES.UPLOADER_NOT_FOUND]:
+    "This app's uploader doesn't exist. Check EXPO_PUBLIC_CALMLENS_UPLOADER_ID.",
+  [CALMLENS_ERROR_CODES.UPLOADER_DISABLED]: "Uploads are paused right now. Try again later.",
+  [CALMLENS_ERROR_CODES.UPLOADER_TOKEN_REQUIRED]:
+    "The uploader requires a token, and none was sent.",
   [CALMLENS_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE]:
     "This type of file can't be uploaded here. Choose a photo.",
   [CALMLENS_ERROR_CODES.UPLOAD_TOO_LARGE]: "This photo is too large. Choose a smaller one.",
-  [CALMLENS_ERROR_CODES.UPLOAD_PRESET_DAILY_LIMIT_REACHED]:
+  [CALMLENS_ERROR_CODES.UPLOADER_DAILY_LIMIT_REACHED]:
     "Today's upload limit has been reached. Try again tomorrow.",
-  [CALMLENS_ERROR_CODES.UPLOAD_PRESET_ORIGIN_NOT_ALLOWED]:
-    "The upload preset only accepts uploads from listed websites. Apps send no website, so remove the preset's allowed sites.",
-  [CALMLENS_ERROR_CODES.UPLOAD_PRESET_FIELD_NOT_ALLOWED]:
+  [CALMLENS_ERROR_CODES.UPLOADER_ORIGIN_NOT_ALLOWED]:
+    "The uploader only accepts uploads from listed websites. Apps send no website, so remove the preset's allowed sites.",
+  [CALMLENS_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED]:
     "The upload set a field that the preset controls.",
   [CALMLENS_ERROR_CODES.UPLOAD_TOKEN_INVALID]:
     "The upload token was rejected. Check that the token server signs for this preset with a key from the same project.",

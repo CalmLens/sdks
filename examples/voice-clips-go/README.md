@@ -3,7 +3,7 @@
 A browser app using the [CalmLens Go SDK](../../go/README.md) to classify
 **voice notes and short video clips** before anyone can play them. Clips of up to 50 MiB
 go **straight from the browser to CalmLens** through an
-[upload preset](https://calmlens.com/docs/guides/upload-presets), so large media
+[uploader](https://calmlens.com/docs/guides/uploaders), so large media
 never passes through your server: the Go server only signs a single-use upload token per
 clip, without calling CalmLens. It also shows
 [audio and video moderation](https://calmlens.com/docs/guides/audio-and-video)
@@ -32,12 +32,12 @@ longer, corrupt or unsupported clip ends with classification status `failed`.
 
 `CALMLENS_DEMO=1` runs the app on the SDK's in-memory client (`calmlenstest`), so the
 real client's validation, multipart splitting and request encoding still run. The demo has
-no upload preset, so it uses a **simulated server path**: the browser posts the clip to
+no uploader, so it uses a **simulated server path**: the browser posts the clip to
 this server, which uploads it with the Go SDK (one `Assets.Create` up to 8 MiB, otherwise
 `Assets.Create` with `Part` and then `Assets.UploadPart` in 5 MiB parts, each streamed
 from the uploaded file with `io.NewSectionReader`). [demo.js](demo.js) adds drag and drop
 and an upload progress row; without JavaScript the form posts normally and the page refreshes
-itself while a clip is checked. Setting `CALMLENS_UPLOAD_PRESET_ID` together with
+itself while a clip is checked. Setting `CALMLENS_UPLOADER_ID` together with
 `CALMLENS_DEMO=1` stops startup. All demo code
 lives in the separate [`demo`](demo/demo.go) package; live mode never calls it. The demo
 selector lets you choose the outcome explicitly: allow, limit, age-restrict, block, purge, or a
@@ -50,9 +50,9 @@ stored content.
 
 ## Live mode
 
-### 1. Create the upload preset
+### 1. Create the uploader
 
-In the portal, open **Developer → Upload presets** and create a preset:
+In the portal, open **Developer → Uploaders** and create a preset:
 
 | Setting | Value |
 | --- | --- |
@@ -84,7 +84,7 @@ includes `CalmLensAppClient`, import `calmlens/app` from your bundler or CDN ins
 ```sh
 export CALMLENS_API_KEY='your-project-api-key'
 export CALMLENS_PROJECT_ID='proj_8fK2mQx7Lp4NvB3tRz9Y'
-export CALMLENS_UPLOAD_PRESET_ID='preset_4Lk8Qw2Xm9Rt5Vb3Nc7P'
+export CALMLENS_UPLOADER_ID='upl_4Lk8Qw2Xm9Rt5Vb3Nc7P'
 go run .
 ```
 
@@ -97,7 +97,7 @@ Local playback accepts HTTP URLs on loopback; deployed playback uses HTTPS.
   server checks the format and size, reserves a slot, and returns a token from
   `client.UploadTokens.Sign` for the preset, with the clip's ID as `ExternalID` and a
   10-minute expiry. The page then creates
-  `new CalmLensAppClient({ uploadPresetId, token })` and uploads the file straight to
+  `new CalmLensAppClient({ uploaderId, token })` and uploads the file straight to
   CalmLens. Clips up to 8 MiB go in one `assets.create` request. Larger clips are a
   multipart upload: `assets.create` with `part` (part 1) and `totalSizeInBytes`, then
   `assets.uploadPart` for each further part, marking the last with `isFinal`. Every

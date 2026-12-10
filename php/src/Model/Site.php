@@ -14,6 +14,8 @@ use CalmLens\CalmLensObject;
  * @property-read string $projectId
  * @property-read string $name
  * @property-read list<string> $origins
+ * @property-read null|string $defaultFolderId the folder uploads from the site go into when neither the
+ *   uploader nor the upload names one
  * @property-read CommentSettings $comments
  * @property-read int $createdAt
  * @property-read null|int $updatedAt

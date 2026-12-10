@@ -37,7 +37,7 @@ const (
 )
 
 // Policy is a moderation policy. Policies belong to the API key's organisation and its projects
-// share them; each project moderates with one, and an upload preset can name another for its own
+// share them; each project moderates with one, and an uploader can name another for its own
 // uploads. Revision counts saved changes and guards every change, separately from the preset
 // release Preset.Version.
 type Policy struct {
@@ -53,7 +53,7 @@ type Policy struct {
 	// Preset is where the policy started from a built-in preset, nil when it did not.
 	Preset *PolicyPresetOrigin `json:"preset"`
 	// ProjectIDs are the projects this policy moderates, as their policy or through one of their
-	// upload presets.
+	// uploaders.
 	ProjectIDs []string `json:"projectIds"`
 	CreatedAt  int64    `json:"createdAt"`
 	// UpdatedAt is when it last changed; nil when the API leaves it out.
@@ -309,7 +309,7 @@ func (s *PoliciesService) Retrieve(ctx context.Context, options PolicyIDOptions)
 }
 
 // Create creates a policy. It moderates nothing until you assign it to a project or name it on
-// an upload preset.
+// an uploader.
 func (s *PoliciesService) Create(ctx context.Context, options CreatePolicyOptions) (*Policy, error) {
 	ctx, paramsErr := withCall(ctx, "policies.create", options.Params)
 	if paramsErr != nil {
@@ -379,7 +379,7 @@ func (s *PoliciesService) SetAutomaticUpdates(ctx context.Context, options SetPo
 	return s.policyRequest(ctx, "PUT", options.PolicyID, "/automatic-updates", body)
 }
 
-// Delete deletes a policy that no project or upload preset uses.
+// Delete deletes a policy that no project or uploader uses.
 func (s *PoliciesService) Delete(ctx context.Context, options PolicyIDOptions) error {
 	ctx, paramsErr := withCall(ctx, "policies.delete", options.Params)
 	if paramsErr != nil {

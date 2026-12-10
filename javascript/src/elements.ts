@@ -140,16 +140,16 @@ interface UploadRow {
 }
 
 /**
- * `<calmlens-uploader upload-preset-id="…" token-url="/api/upload-token">` uploads through an
- * upload preset and dispatches `calmlens-uploaded` with `{ assetId, status, file }` for each
- * finished upload. Attributes: `upload-preset-id`, `token-url`, `accept`, `max-file-size`
+ * `<calmlens-uploader uploader-id="…" token-url="/api/upload-token">` uploads through an
+ * uploader and dispatches `calmlens-uploaded` with `{ assetId, status, file }` for each
+ * finished upload. Attributes: `uploader-id`, `token-url`, `accept`, `max-file-size`
  * (bytes), `no-auto-upload`, `multiple`, `max-files`, `disabled`, `capture` and `base-url`. Set
  * the `token`, `upload`, `checkStatus`, `messages` and `controller` properties from script for
  * anything an attribute can't hold.
  */
 export class CalmLensUploaderElement extends BaseElement {
   static observedAttributes = [
-    "upload-preset-id",
+    "uploader-id",
     "token-url",
     "accept",
     "max-file-size",
@@ -183,7 +183,7 @@ export class CalmLensUploaderElement extends BaseElement {
     this.#updateOptions();
   }
 
-  /** Uploads each file your own way instead of through `upload-preset-id`. */
+  /** Uploads each file your own way instead of through `uploader-id`. */
   get upload(): UploadControllerOptions["upload"] {
     return this.#upload;
   }
@@ -255,7 +255,7 @@ export class CalmLensUploaderElement extends BaseElement {
       detail: CalmLensElementEvents[K],
     ) => this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true }));
     return {
-      uploadPresetId: this.getAttribute("upload-preset-id") ?? undefined,
+      uploaderId: this.getAttribute("uploader-id") ?? undefined,
       upload: this.upload,
       checkStatus: this.checkStatus,
       createClient: this.createClient,

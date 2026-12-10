@@ -31,7 +31,7 @@ export const isLoopbackHost = (hostname: string) =>
  */
 export const getModeration = (env: Env): ModerationProvider => {
   const { CALMLENS_API_KEY: apiKey, CALMLENS_PROJECT_ID: projectId } = env;
-  const key = `${apiKey}:${projectId}:${env.CALMLENS_UPLOAD_PRESET_ID ?? ""}:${env.CALMLENS_DEMO ?? ""}`;
+  const key = `${apiKey}:${projectId}:${env.CALMLENS_UPLOADER_ID ?? ""}:${env.CALMLENS_DEMO ?? ""}`;
   if (cached?.key === key) return cached.provider;
   let provider: ModerationProvider;
   if (apiKey && projectId) {
@@ -39,7 +39,7 @@ export const getModeration = (env: Env): ModerationProvider => {
       apiKey,
       projectId,
       webhookSecret: env.CALMLENS_WEBHOOK_SECRET,
-      uploadPresetId: env.CALMLENS_UPLOAD_PRESET_ID || undefined,
+      uploaderId: env.CALMLENS_UPLOADER_ID || undefined,
       apiUrl: env.CALMLENS_API_URL,
       cdnUrl: env.CALMLENS_CDN_URL,
     });

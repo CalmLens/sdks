@@ -32,8 +32,8 @@ const COMMENT_IMPORT_MAX_LINES: usize = 1_000;
 /// The name an imported author without one gets, as the API gives it.
 const DEFAULT_COMMENTER_NAME: &str = "Reader";
 
-const SITE_CREATE_KEYS: [&str; 3] = ["name", "origins", "comments"];
-const SITE_UPDATE_KEYS: [&str; 4] = ["name", "origins", "comments", "revision"];
+const SITE_CREATE_KEYS: [&str; 4] = ["name", "origins", "defaultFolderId", "comments"];
+const SITE_UPDATE_KEYS: [&str; 5] = ["name", "origins", "defaultFolderId", "comments", "revision"];
 const COMMENT_SETTING_KEYS: [&str; 9] = [
     "enabled",
     "signIn",
@@ -496,6 +496,10 @@ fn check_import_lines(value: Option<&Value>) -> Outcome<Vec<ImportLine>> {
 }
 
 impl Backend {
+    /// The project's site `site_id`, else `site/not-found`.
+    pub(super) fn site(&self, site_id: &str) -> Outcome<&Value> {
+        Ok(&self.comments.sites[self.site_index(site_id)?])
+    }
     pub(super) fn site_index(&self, site_id: &str) -> Outcome<usize> {
         let project = self.options.project_id.as_str();
         self.comments
@@ -577,11 +581,33 @@ impl Backend {
         self.newest_first_page(sites, q, &scope, size, |_, site| site.clone())
     }
 
+    /// A body's `defaultFolderId`: one of the project's folders (`folder/not-found` otherwise),
+    /// or `null` for the project's root; `None` when left out.
+    fn check_site_folder_id(&self, sent: Option<&Value>) -> Outcome<Option<Value>> {
+        match sent {
+            None => Ok(None),
+            Some(Value::Null) => Ok(Some(Value::Null)),
+            Some(Value::String(id)) if is_id(id, "fldr") => {
+                self.folder(id)?;
+                Ok(Some(id.as_str().into()))
+            }
+            Some(Value::String(_)) => Err(validation(
+                IssueCode::InvalidFormat,
+                "defaultFolderId",
+                sent,
+            )),
+            Some(_) => Err(validation(IssueCode::InvalidType, "defaultFolderId", sent)),
+        }
+    }
+
     /// `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`.
     pub(super) fn create_site(&mut self, body: Map<String, Value>, now: u64) -> Outcome<Value> {
         reject_unknown_keys(&body, "", &SITE_CREATE_KEYS)?;
         let name = super::check_sane_name("name", body.get("name"))?.to_owned();
         let origins = check_site_origins(body.get("origins"))?;
+        let default_folder_id = self
+            .check_site_folder_id(body.get("defaultFolderId"))?
+            .unwrap_or(Value::Null);
         let settings = check_comment_settings(body.get("comments"), "comments")?;
         let project = self.options.project_id.clone();
         let count = self
@@ -601,6 +627,7 @@ impl Backend {
             "projectId": project,
             "name": name,
             "origins": origins,
+            "defaultFolderId": default_folder_id,
             "comments": resolve_comment_settings(settings.as_ref(), &default_comment_settings()),
             "createdAt": now,
             "updatedAt": now,
@@ -626,6 +653,8 @@ impl Backend {
             ("DELETE", "") => {
                 let index = self.site_index(site_id)?;
                 self.comments.sites.remove(index);
+                // Like the API, the site's uploaders go with it.
+                self.delete_site_uploaders(site_id);
                 let comments = &mut self.comments;
                 for records in [
                     &mut comments.threads,
@@ -656,6 +685,7 @@ impl Backend {
             None => None,
             sent => Some(check_site_origins(sent)?),
         };
+        let default_folder_id = self.check_site_folder_id(body.get("defaultFolderId"))?;
         let settings = check_comment_settings(body.get("comments"), "comments")?;
         let revision = body.get("revision");
         if revision.is_some() && !is_integer(revision) {
@@ -674,6 +704,9 @@ impl Backend {
         }
         if let Some(origins) = origins {
             site["origins"] = origins.into();
+        }
+        if let Some(default_folder_id) = default_folder_id {
+            site["defaultFolderId"] = default_folder_id;
         }
         site["comments"] = resolve_comment_settings(settings.as_ref(), &site["comments"]);
         site["updatedAt"] = now.into();

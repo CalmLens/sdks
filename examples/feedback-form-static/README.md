@@ -2,7 +2,7 @@
 
 A feedback form on a static page. Visitors pick a type, describe the problem, attach a screenshot
 and, if they want a reply, leave an email address. The page uploads the screenshot straight to
-CalmLens through an upload preset open to anyone, with the feedback as its name, and shows
+CalmLens through an uploader open to anyone, with the feedback as its name, and shows
 the moderation decision in the form. There's no backend and no API key: the page only knows the
 preset ID.
 
@@ -18,7 +18,7 @@ const controller = createUploadController({
   autoUpload: false,
   upload: async (file, { signal, onProgress }) => {
     const client = new CalmLensAppClient({
-      uploadPresetId,
+      uploaderId,
       signal,
       uploadFetch: createProgressFetch(onProgress, { totalBytes: file.size }),
     });
@@ -46,11 +46,11 @@ with the decision is in [`feedback.js`](feedback.js):
 | `allowed`, `limited`, `age-restricted` | Sends the feedback. Screenshots are only seen by your team, so restricted ones are fine.                                                   |
 | Still `pending` after 15 seconds       | Sends the feedback; your team sees the screenshot once it's checked.                                                                       |
 | `blocked`, `purged`                    | Doesn't send it. The widget says the image breaks the content rules, and the visitor keeps their message and picks a different screenshot. |
-| An upload error                        | Shows a message for its code, such as `upload-preset/daily-limit-reached`, and sending again retries the upload.                           |
+| An upload error                        | Shows a message for its code, such as `uploader/daily-limit-reached`, and sending again retries the upload.                           |
 
-## 1. Create the upload preset
+## 1. Create the uploader
 
-In the CalmLens portal, open [Upload presets](https://calmlens.com/portal/upload-presets), choose **New preset** and set:
+In the CalmLens portal, open [Uploaders](https://calmlens.com/portal/uploaders), choose **New preset** and set:
 
 | Setting                           | Value for this example                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
@@ -62,7 +62,7 @@ In the CalmLens portal, open [Upload presets](https://calmlens.com/portal/upload
 | Show the decision to the uploader | On, so the page can say when a screenshot breaks your policy.                        |
 | Folder and visibility             | Where uploads go. Leave visibility private unless you want to show uploads publicly. |
 
-Copy the preset ID and paste it into `UPLOAD_PRESET_ID` in [`config.js`](config.js).
+Copy the preset ID and paste it into `UPLOADER_ID` in [`config.js`](config.js).
 
 ## 2. Run it
 
@@ -94,7 +94,7 @@ While `config.js` still holds the example preset ID, the page runs in demo mode:
 the SDK's in-memory `MockCalmLensAppClient` from `calmlens/testing`, and nothing leaves the
 page. Screenshots with `blocked` in the file name are refused; everything else is accepted.
 
-To try a preset without editing `config.js`, set `CALMLENS_UPLOAD_PRESET_ID` (and
+To try a preset without editing `config.js`, set `CALMLENS_UPLOADER_ID` (and
 `CALMLENS_API_URL` for a CalmLens instance other than `https://api.calmlens.com/v1`) when starting
 the server, which then serves `config.js` from them.
 
@@ -115,7 +115,7 @@ connect Slack or email in
 
 - **Anyone with the preset ID can upload**, up to the daily limit. The ID is in your page's
   source, so treat it as public. The daily limit is what caps your usage; once it's reached,
-  uploads fail with `upload-preset/daily-limit-reached` until the next UTC day.
+  uploads fail with `uploader/daily-limit-reached` until the next UTC day.
 - **Allowed sites only stop other websites.** Browsers send an `Origin` header that CalmLens
   checks, but a script or command-line tool can send any header it likes. Keep the daily limit
   even when allowed sites are set.
@@ -125,4 +125,4 @@ connect Slack or email in
   metadata and URLs are never returned to the browser.
 
 If people need to sign in to upload, use a preset that requires upload tokens instead and sign
-them on your server. See the [upload presets guide](https://calmlens.com/docs/guides/upload-presets).
+them on your server. See the [uploaders guide](https://calmlens.com/docs/guides/uploaders).

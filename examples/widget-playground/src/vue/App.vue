@@ -11,7 +11,7 @@ onScopeDispose(playground.subscribe((next) => (state.value = next)));
   <section class="panel">
     <h2>Upload</h2>
     <CalmLensUploader
-      :upload-preset-id="state.config.uploadPresetId"
+      :uploader-id="state.config.uploaderId"
       token-url="/api/upload-token"
       :base-url="state.config.baseUrl"
       :accept="ACCEPT"

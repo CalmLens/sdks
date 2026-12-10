@@ -141,10 +141,14 @@ type Site struct {
 	Name      string `json:"name"`
 	// Origins are the scheme, host and port its pages load from, such as
 	// "https://dailybugle.example".
-	Origins   []string        `json:"origins"`
-	Comments  CommentSettings `json:"comments"`
-	CreatedAt int64           `json:"createdAt"`
-	UpdatedAt *int64          `json:"updatedAt"`
+	Origins []string `json:"origins"`
+	// DefaultFolderID is the folder new uploads from the site's visitors go into, through its
+	// uploaders and comments, unless an uploader names its own folder; nil puts them in the
+	// project's root.
+	DefaultFolderID *string         `json:"defaultFolderId"`
+	Comments        CommentSettings `json:"comments"`
+	CreatedAt       int64           `json:"createdAt"`
+	UpdatedAt       *int64          `json:"updatedAt"`
 	// Revision increases with every update; send it in UpdateSiteOptions.Revision to refuse an
 	// update when the site changed since you read it.
 	Revision int `json:"revision"`
@@ -172,10 +176,13 @@ type ListSitesOptions struct {
 // "https://dailybugle.example", without a path. Comments settings left unset take their
 // defaults.
 type CreateSiteOptions struct {
-	Name     string                 `json:"name"`
-	Origins  []string               `json:"origins"`
-	Comments *CommentSettingsUpdate `json:"comments,omitempty"`
-	Params   `json:"-"`
+	Name    string   `json:"name"`
+	Origins []string `json:"origins"`
+	// DefaultFolderID is the folder new uploads from the site's visitors go into; nil puts them
+	// in the project's root.
+	DefaultFolderID *string                `json:"defaultFolderId,omitempty"`
+	Comments        *CommentSettingsUpdate `json:"comments,omitempty"`
+	Params          `json:"-"`
 }
 
 // SiteIDOptions identifies a site.
@@ -188,12 +195,15 @@ type SiteIDOptions struct {
 // only the settings it sets. Send the Revision you last read to refuse the update with
 // site/changed if the site changed since.
 type UpdateSiteOptions struct {
-	SiteID   string                 `json:"siteId"`
-	Name     *string                `json:"name"`
-	Origins  []string               `json:"origins"`
-	Comments *CommentSettingsUpdate `json:"comments"`
-	Revision *int                   `json:"revision"`
-	Params   `json:"-"`
+	SiteID  string   `json:"siteId"`
+	Name    *string  `json:"name"`
+	Origins []string `json:"origins"`
+	// DefaultFolderID changes the folder new uploads from the site's visitors go into:
+	// Set(folderID), or Null to put them in the project's root.
+	DefaultFolderID Patch[string]          `json:"defaultFolderId"`
+	Comments        *CommentSettingsUpdate `json:"comments"`
+	Revision        *int                   `json:"revision"`
+	Params          `json:"-"`
 }
 
 // MarshalJSON encodes the request body: only the fields that are set, without SiteID. A non-nil
@@ -206,6 +216,7 @@ func (o UpdateSiteOptions) MarshalJSON() ([]byte, error) {
 	if o.Origins != nil {
 		body["origins"] = o.Origins
 	}
+	o.DefaultFolderID.put(body, "defaultFolderId")
 	if o.Comments != nil {
 		body["comments"] = o.Comments
 	}
@@ -213,6 +224,40 @@ func (o UpdateSiteOptions) MarshalJSON() ([]byte, error) {
 		body["revision"] = *o.Revision
 	}
 	return json.Marshal(body)
+}
+
+// ListSiteAssetsOptions selects a page of the assets that came from one site. The other fields
+// work as in ListAssetsOptions.
+type ListSiteAssetsOptions struct {
+	SiteID   string  `json:"siteId"`
+	Cursor   string  `json:"cursor,omitempty"`
+	PageSize int     `json:"pageSize,omitempty"`
+	Sort     string  `json:"sort,omitempty"`
+	Filter   *string `json:"filter,omitempty"`
+	// UploaderID lists only the assets uploaded through this uploader.
+	UploaderID string `json:"uploaderId,omitempty"`
+	Params     `json:"-"`
+}
+
+// ListSiteAuthorsOptions selects a page of the authors with uploads on one site. The other
+// fields work as in ListAuthorsOptions.
+type ListSiteAuthorsOptions struct {
+	SiteID   string       `json:"siteId"`
+	Cursor   string       `json:"cursor,omitempty"`
+	PageSize int          `json:"pageSize,omitempty"`
+	Status   AuthorStatus `json:"status,omitempty"`
+	Sort     string       `json:"sort,omitempty"`
+	Params   `json:"-"`
+}
+
+// ListSiteUploadersOptions selects a page of one site's uploaders. The other fields work as in
+// ListUploadersOptions.
+type ListSiteUploadersOptions struct {
+	SiteID   string `json:"siteId"`
+	Cursor   string `json:"cursor,omitempty"`
+	PageSize int    `json:"pageSize,omitempty"`
+	Sort     string `json:"sort,omitempty"`
+	Params   `json:"-"`
 }
 
 // ---- Comment imports ------------------------------------------------------------------------
@@ -653,6 +698,48 @@ func (s *SitesService) Delete(ctx context.Context, options SiteIDOptions) error 
 	return s.c.request(ctx, "DELETE", path, nil, nil, nil)
 }
 
+// ListAssets returns one page of the assets that came from a site: uploaded through its
+// uploaders, attached to its comments, or named with the site on a server upload.
+func (s *SitesService) ListAssets(ctx context.Context, options ListSiteAssetsOptions) (*AssetPage, error) {
+	ctx, paramsErr := withCall(ctx, "sites.listAssets", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	var result AssetPage
+	if err := s.c.projectSiteListRequest(ctx, options.SiteID, "/assets", options, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// ListAuthors returns one page of the authors with uploads on a site, each with its Site counts.
+// An author's status and strikes stay project-wide, so a ban applies on every site.
+func (s *SitesService) ListAuthors(ctx context.Context, options ListSiteAuthorsOptions) (*AuthorPage, error) {
+	ctx, paramsErr := withCall(ctx, "sites.listAuthors", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	var result AuthorPage
+	if err := s.c.projectSiteListRequest(ctx, options.SiteID, "/authors", options, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// ListUploaders returns one page of a site's uploaders, oldest first unless options.Sort says
+// otherwise.
+func (s *SitesService) ListUploaders(ctx context.Context, options ListSiteUploadersOptions) (*UploaderPage, error) {
+	ctx, paramsErr := withCall(ctx, "sites.listUploaders", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	var result UploaderPage
+	if err := s.c.projectSiteListRequest(ctx, options.SiteID, "/uploaders", options, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // ImportComments imports up to 1,000 comments from another comment system, parents before their
 // replies. Comments imported before are skipped, so a failed import can be sent again.
 func (s *SitesService) ImportComments(ctx context.Context, options ImportCommentsOptions) (*CommentImportResult, error) {
@@ -685,6 +772,21 @@ func (s *SitesService) siteRequest(ctx context.Context, method, id string, body 
 		return nil, err
 	}
 	return &result, nil
+}
+
+// projectSiteListRequest gets a page of one of a site's project-scoped lists
+// (/projects/:projectId/sites/:siteId + suffix), sending options as the query without siteId.
+func (c *ServerClient) projectSiteListRequest(ctx context.Context, siteID, suffix string, options, result any) error {
+	escaped, err := segment(siteID)
+	if err != nil {
+		return err
+	}
+	params, err := query(options)
+	if err != nil {
+		return err
+	}
+	params.Del("siteId")
+	return c.request(ctx, "GET", c.project("sites/"+escaped+suffix), params, nil, result)
 }
 
 // siteListRequest gets a page of one of a site's lists (suffix), sending options as the query

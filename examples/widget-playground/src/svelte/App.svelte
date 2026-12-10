@@ -6,7 +6,7 @@
 <section class="panel">
   <h2>Upload</h2>
   <CalmLensUploader
-    uploadPresetId={$playground.config.uploadPresetId}
+    uploaderId={$playground.config.uploaderId}
     tokenUrl="/api/upload-token"
     baseUrl={$playground.config.baseUrl}
     accept={ACCEPT}

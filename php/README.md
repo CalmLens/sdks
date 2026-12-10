@@ -85,8 +85,10 @@ An asset is settled once `classification.status` is `completed` or `failed`; whi
   [hash list details](https://calmlens.com/docs/sdk/php/reference#hash-lists).
 - [Manage moderation policies](https://calmlens.com/docs/sdk/php/reference#policies) and choose the one the project uses.
 - [Manage configuration in code](https://calmlens.com/docs/guides/configuration-as-code), each change guarded by a revision:
-  `uploadPresets->list`, `each`, `ensure` and `delete`; `projectSettings->get` and `update`; and
-  `metadataFields->list`, `ensure` and `delete`.
+  `uploaders->list`, `each`, `ensure` and `delete` (each uploader belongs to one of the project's
+  sites, `siteId`); `projectSettings->get` and `update`; and `metadataFields->list`, `ensure` and `delete`.
+- See what each site brings in: `sites->listAssets`, `listAuthors` and `listUploaders`, or `siteId`
+  on `assets->list`, `assets->search`, `authors->list` and `uploaders->list`.
 - [Page through lists and the events feed](https://calmlens.com/docs/sdk/php/reference#pagination-and-filters),
   with [filters](https://calmlens.com/docs/guides/pagination-and-filtering).
 - [Build CDN URLs, sign URLs and stream content](https://calmlens.com/docs/sdk/php/reference#cdn-urls-and-transforms),
@@ -95,7 +97,7 @@ An asset is settled once `classification.status` is `completed` or `failed`; whi
 - [Verify and parse webhooks](https://calmlens.com/docs/sdk/php/reference#webhooks); see also the
   [webhooks guide](https://calmlens.com/docs/guides/webhooks).
 - [Sign browser upload tokens](https://calmlens.com/docs/sdk/php/reference#upload-tokens) for
-  [upload presets](https://calmlens.com/docs/guides/upload-presets).
+  [uploaders](https://calmlens.com/docs/guides/uploaders).
 - [Handle errors](https://calmlens.com/docs/sdk/php/reference#errors) with typed exceptions and
   [automatic retries](https://calmlens.com/docs/sdk/php/reference#retries-and-idempotency).
 - [Configure timeouts, retries and the HTTP client](https://calmlens.com/docs/sdk/php/reference#client-settings).

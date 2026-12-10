@@ -29,7 +29,7 @@ export default defineConfig({
     env: {
       CALMLENS_API_KEY: "",
       CALMLENS_PROJECT_ID: "",
-      CALMLENS_UPLOAD_PRESET_ID: "",
+      CALMLENS_UPLOADER_ID: "",
       CALMLENS_API_URL: "",
       CALMLENS_CDN_URL: "",
     },

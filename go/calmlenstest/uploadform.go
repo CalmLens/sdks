@@ -15,7 +15,7 @@ import (
 
 // uploadOptionKeys are the asset fields an upload carries in its body: the JSON body of text and
 // URLs, or the options part of an upload form. The API refuses them in the query string.
-var uploadOptionKeys = []string{"name", "processingOptions", "visibility", "metadata", "tags", "authorId", "context", "externalId", "externalUrl", "folderId", "uploadPresetId"}
+var uploadOptionKeys = []string{"name", "processingOptions", "visibility", "metadata", "tags", "authorId", "context", "externalId", "externalUrl", "folderId", "uploaderId"}
 
 // optionsInQuery is the API's refusal of a create that names asset fields in its query.
 func optionsInQuery(q url.Values) error {

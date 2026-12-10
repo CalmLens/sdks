@@ -95,6 +95,8 @@ client.folders.delete(folder.id)
 authors = client.authors.list(status: 'watched', sort: '-strikes', page_size: 20)
 authors.map(&:strikes)
 client.authors.list.auto_paging_each.map(&:author_id)
+client.authors.list(site_id: 'site_1').map { |author| author.site&.last_seen_at }
+client.assets.search(query: 'cat', site_id: 'site_1', uploader_id: 'upl_1').map { |match| match.asset.uploader_id }
 record = client.authors.retrieve('user-42')
 client.authors.update(record.author_id, status: 'suspended', status_until: 1_767_225_600_000, reason: 'Spam',
                                         revision: record.revision)
@@ -176,10 +178,15 @@ client.policies.delete(custom.id)
 upload_presets = client.upload_presets.ensure(
   upload_presets: [{ key: 'avatars', name: 'Avatars', revision: 0, allowed_content_types: ['image/*'], folder_id: nil }]
 )
-avatars = upload_presets.upload_presets.first
-client.upload_presets.list(page_size: 10, sort: '-createdAt').map(&:key)
-client.upload_presets.list.auto_paging_each.map(&:revision)
-client.upload_presets.delete(avatars&.id || 'preset-1')
+avatars = uploaders.uploaders.first
+client.uploaders.list(page_size: 10, sort: '-createdAt', site_id: 'site_1').map(&:key)
+avatars&.site_id
+client.sites.list_assets('site_1', page_size: 10, uploader_id: 'upl_1').map(&:site_id)
+client.sites.list_authors('site_1', status: 'banned').map { |author| author.site&.strikes }
+client.sites.list_uploaders('site_1', sort: '-createdAt').auto_paging_each.map(&:key)
+client.sites.update('site_1', default_folder_id: nil).default_folder_id
+client.uploaders.list.auto_paging_each.map(&:revision)
+client.uploaders.delete(avatars&.id || 'upl_1')
 project_settings = client.project_settings.get
 client.project_settings.update(revision: project_settings.revision, settings: { block_unmoderated_assets: false, remote_url_rule: nil })
 client.project_settings.update(settings: { ai_media_search_enabled: true }, search_indexing_budget_units: 120)
@@ -191,7 +198,7 @@ commenter_token = client.commenter_tokens.sign(site_id: 'site_1', expires_in_sec
                                                user: { id: 'user-42', name: 'Priya', avatar_url: 'https://example.com/42.png' })
 commenter_token.expires_at
 CalmLens::MockServerClient.sign_commenter_token('clsk_test', { site_id: 'site_1', user: { id: 'u', name: 'P' } }, now: 0).token
-token = client.upload_tokens.sign(upload_preset_id: 'preset-1', external_id: 'post-42', expires_in: 120).token
+token = client.upload_tokens.sign(uploader_id: 'upl_1', external_id: 'post-42', expires_in: 120).token
 
 url = client.cdn.get_asset_url(asset_id: 'post-1', resource: 'preview', lens: lens.identifier, viewer_claims: { age_confirmed: true })
 renditions = asset.content.hls&.renditions&.map { |rendition| [rendition.kind, rendition.bandwidth] }

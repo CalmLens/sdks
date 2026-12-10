@@ -2,7 +2,7 @@
   "name": "calmsnap",
   "version": "0.1.0",
   "private": true,
-  "description": "An Expo app that uploads photos straight from the phone to CalmLens through an upload preset, with tokens from a tiny server.",
+  "description": "An Expo app that uploads photos straight from the phone to CalmLens through an uploader, with tokens from a tiny server.",
   "license": "MIT",
   "main": "index.ts",
   "scripts": {

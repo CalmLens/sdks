@@ -4,15 +4,15 @@ import type {
   MetadataFieldsResource,
   Policy,
   ProjectSettingsResource,
-  UploadPreset,
-  UploadPresetDefinition,
+  Uploader,
+  UploaderDefinition,
 } from "../server";
 
 // `calmlens plan` and `calmlens apply`: one declarative file per project lists its policies (with
-// the project's assignment), upload presets, lenses, metadata fields and settings, by name. A
+// the project's assignment), uploaders, lenses, metadata fields and settings, by name. A
 // section the file leaves out isn't managed. `apply` sends every change with the revision it read,
 // so a change made in the meantime (in the portal or by another deploy) is refused, never
-// overwritten. `--prune` also deletes presets, lenses and metadata fields the file doesn't list;
+// overwritten. `--prune` also deletes uploaders, lenses and metadata fields the file doesn't list;
 // policies belong to the whole organisation, so they are never deleted.
 
 type JsonObject = { [key: string]: unknown };
@@ -25,7 +25,7 @@ export interface PolicyDefinition {
   settings?: JsonObject;
 }
 
-export type UploadPresetConfig = Omit<UploadPresetDefinition, "key" | "revision" | "policyId"> & {
+export type UploaderConfig = Omit<UploaderDefinition, "key" | "revision" | "policyId"> & {
   /** The name of one of the file's or organisation's policies; left out uses the project's. */
   policy?: string;
 };
@@ -47,7 +47,7 @@ export interface ConfigurationFile {
   policies?: Record<string, PolicyDefinition>;
   /** The name of the policy the project moderates with. */
   policy?: string;
-  uploadPresets?: Record<string, UploadPresetConfig>;
+  uploaders?: Record<string, UploaderConfig>;
   lenses?: Record<string, LensConfig>;
   metadataFields?: Record<string, MetadataFieldConfig>;
   /** The settings to manage; settings the file leaves out keep their values. */
@@ -56,7 +56,7 @@ export interface ConfigurationFile {
 
 export class ConfigurationError extends Error {}
 
-const SECTIONS = ["policies", "policy", "uploadPresets", "lenses", "metadataFields", "settings"];
+const SECTIONS = ["policies", "policy", "uploaders", "lenses", "metadataFields", "settings"];
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -78,7 +78,7 @@ export const parseConfiguration = (
       throw new ConfigurationError(
         `${source} has an unknown section "${key}". Use ${SECTIONS.join(", ")}.`,
       );
-  for (const section of ["policies", "uploadPresets", "lenses", "metadataFields", "settings"]) {
+  for (const section of ["policies", "uploaders", "lenses", "metadataFields", "settings"]) {
     if (value[section] === undefined) continue;
     if (!isObject(value[section]))
       throw new ConfigurationError(`${source}: "${section}" must be an object.`);
@@ -105,7 +105,7 @@ export const parseConfiguration = (
 export interface ConfigurationState {
   policies: Policy[];
   assignedPolicy?: Policy;
-  uploadPresets: UploadPreset[];
+  uploaders: Uploader[];
   lenses: Lens[];
   metadataFields: MetadataFieldsResource["fields"];
   settings?: ProjectSettingsResource["settings"];
@@ -124,24 +124,25 @@ export const readConfigurationState = async (
   client: CalmLensServerClient,
   config: ConfigurationFile,
 ): Promise<ConfigurationState> => {
-  const presetsNamePolicies = Object.values(config.uploadPresets ?? {}).some(
-    (preset) => preset.policy !== undefined,
+  const uploadersNamePolicies = Object.values(config.uploaders ?? {}).some(
+    (uploader) => uploader.policy !== undefined,
   );
-  const [policies, assignedPolicy, uploadPresets, lenses, metadataFields, settings] =
-    await Promise.all([
-      config.policies || config.policy !== undefined || presetsNamePolicies
+  const [policies, assignedPolicy, uploaders, lenses, metadataFields, settings] = await Promise.all(
+    [
+      config.policies || config.policy !== undefined || uploadersNamePolicies
         ? collect(client.policies.list())
         : [],
       config.policy !== undefined ? client.policies.retrieveAssigned() : undefined,
-      config.uploadPresets ? collect(client.uploadPresets.list()) : [],
+      config.uploaders ? collect(client.uploaders.list()) : [],
       config.lenses ? collect(client.lenses.list()) : [],
       config.metadataFields ? client.metadataFields.list() : undefined,
       config.settings ? client.projectSettings.get() : undefined,
-    ]);
+    ],
+  );
   return {
     policies,
     assignedPolicy,
-    uploadPresets,
+    uploaders,
     lenses,
     metadataFields: metadataFields?.fields ?? [],
     settings: settings?.settings,
@@ -164,7 +165,7 @@ export type ChangeKind =
   | "metadataField"
   | "settings"
   | "lens"
-  | "uploadPreset";
+  | "uploader";
 
 export interface Change {
   kind: ChangeKind;
@@ -186,14 +187,15 @@ const LABELS: Record<ChangeKind, string> = {
   metadataField: "metadata field",
   settings: "project settings",
   lens: "lens",
-  uploadPreset: "upload preset",
+  uploader: "uploader",
 };
 
-/** The stored values a preset definition sets, with the API's defaults (toUploadPresetValues). */
-const presetValues = (definition: Omit<UploadPresetDefinition, "revision">) => {
+/** The stored values an uploader definition sets, with the API's defaults (toUploaderValues). */
+const uploaderValues = (definition: Omit<UploaderDefinition, "revision">) => {
   const list = (value: string[] | null | undefined) => (value?.length ? [...new Set(value)] : null);
   return {
     key: definition.key,
+    siteId: definition.siteId,
     name: definition.name,
     access: definition.access ?? "token",
     enabled: definition.enabled ?? true,
@@ -205,7 +207,6 @@ const presetValues = (definition: Omit<UploadPresetDefinition, "revision">) => {
     processingOptions: definition.processingOptions ?? null,
     revealDecision: definition.revealDecision ?? false,
     dailyUploadLimit: definition.dailyUploadLimit ?? null,
-    allowedOrigins: list(definition.allowedOrigins),
   };
 };
 
@@ -301,26 +302,26 @@ export const planConfiguration = (
     prune("lens", [...current.keys()], config.lenses);
   }
 
-  if (config.uploadPresets) {
-    const current = new Map(state.uploadPresets.map((preset) => [preset.key, preset]));
-    for (const [key, { policy, ...preset }] of Object.entries(config.uploadPresets)) {
+  if (config.uploaders) {
+    const current = new Map(state.uploaders.map((uploader) => [uploader.key, uploader]));
+    for (const [key, { policy, ...uploader }] of Object.entries(config.uploaders)) {
       if (policy !== undefined) knownPolicy(policy);
       const existing = current.get(key);
       if (!existing) {
-        changes.push({ kind: "uploadPreset", action: "create", name: key });
+        changes.push({ kind: "uploader", action: "create", name: key });
         continue;
       }
       // A policy the file creates has no ID yet, so it differs from any stored one.
       const policyId = policy === undefined ? null : (policyNamed(state, policy)?.id ?? policy);
       update(
-        "uploadPreset",
+        "uploader",
         key,
-        changedFields(presetValues({ ...preset, key, policyId }), existing).map((field) =>
+        changedFields(uploaderValues({ ...uploader, key, policyId }), existing).map((field) =>
           field === "policyId" ? "policy" : field,
         ),
       );
     }
-    prune("uploadPreset", [...current.keys()], config.uploadPresets);
+    prune("uploader", [...current.keys()], config.uploaders);
   }
 
   return { changes, unchanged };
@@ -344,7 +345,7 @@ export const formatPlan = (plan: ConfigurationPlan): string => {
 
 /**
  * Makes the plan's changes, each with the revision read in `state`, so anything changed since it
- * was read is refused. Policies come first, so the project and presets can name new ones.
+ * was read is refused. Policies come first, so the project and uploaders can name new ones.
  */
 export const applyConfiguration = async (
   client: CalmLensServerClient,
@@ -436,25 +437,25 @@ export const applyConfiguration = async (
     log(`Deleted lens "${change.name}".`);
   }
 
-  const presets = changes("uploadPreset");
-  if (presets.length) {
-    await client.uploadPresets.ensure({
-      uploadPresets: presets.map((change) => {
-        const { policy, ...preset } = config.uploadPresets![change.name]!;
-        const existing = state.uploadPresets.find((candidate) => candidate.key === change.name);
+  const uploaders = changes("uploader");
+  if (uploaders.length) {
+    await client.uploaders.ensure({
+      uploaders: uploaders.map((change) => {
+        const { policy, ...uploader } = config.uploaders![change.name]!;
+        const existing = state.uploaders.find((candidate) => candidate.key === change.name);
         return {
-          ...preset,
+          ...uploader,
           key: change.name,
           revision: existing?.revision ?? 0,
           policyId: policy === undefined ? null : policyIdOf(policy),
         };
       }),
     });
-    log(`Saved ${plural(presets.length, "upload preset")}.`);
+    log(`Saved ${plural(uploaders.length, "uploader")}.`);
   }
-  for (const change of changes("uploadPreset", true)) {
-    const preset = state.uploadPresets.find((candidate) => candidate.key === change.name)!;
-    await client.uploadPresets.delete({ uploadPresetId: preset.id });
-    log(`Deleted upload preset "${change.name}".`);
+  for (const change of changes("uploader", true)) {
+    const uploader = state.uploaders.find((candidate) => candidate.key === change.name)!;
+    await client.uploaders.delete({ uploaderId: uploader.id });
+    log(`Deleted uploader "${change.name}".`);
   }
 };

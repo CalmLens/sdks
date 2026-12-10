@@ -65,8 +65,8 @@ module CalmLens
     attr_reader :cdn
     # @return [Lenses]
     attr_reader :lenses
-    # @return [UploadPresets]
-    attr_reader :upload_presets
+    # @return [Uploaders]
+    attr_reader :uploaders
     # @return [ProjectSettings]
     attr_reader :project_settings
     # @return [MetadataFields]
@@ -283,7 +283,7 @@ module CalmLens
       @events = Events.new(@session, @assets)
       @cdn = CDN.new(@session, api_key)
       @lenses = Lenses.new(@session)
-      @upload_presets = UploadPresets.new(@session)
+      @uploaders = Uploaders.new(@session)
       @project_settings = ProjectSettings.new(@session)
       @metadata_fields = MetadataFields.new(@session)
     end

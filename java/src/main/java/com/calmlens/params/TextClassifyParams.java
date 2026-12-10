@@ -19,7 +19,8 @@ public final class TextClassifyParams extends ApiParams {
   private final @Nullable String externalId;
   private final @Nullable String externalUrl;
   private final @Nullable Patch<String> folderId;
-  private final @Nullable String uploadPresetId;
+  private final @Nullable String uploaderId;
+  private final @Nullable String siteId;
 
   private TextClassifyParams(Builder builder) {
     super(builder);
@@ -34,7 +35,8 @@ public final class TextClassifyParams extends ApiParams {
     this.externalId = builder.externalId;
     this.externalUrl = builder.externalUrl;
     this.folderId = builder.folderId;
-    this.uploadPresetId = builder.uploadPresetId;
+    this.uploaderId = builder.uploaderId;
+    this.siteId = builder.siteId;
   }
 
   /** @return a builder with nothing set */
@@ -46,10 +48,10 @@ public final class TextClassifyParams extends ApiParams {
   /** @return the asset name; {@code text} when unset; empty when unset */
   public java.util.Optional<String> getName() { return java.util.Optional.ofNullable(name); }
 
-  /** @return the CDN visibility; the preset's or the project's default when unset; empty when unset */
+  /** @return the CDN visibility; the uploader's or the project's default when unset; empty when unset */
   public java.util.Optional<Visibility> getVisibility() { return java.util.Optional.ofNullable(visibility); }
 
-  /** @return processing options; they replace the upload preset's; empty when unset */
+  /** @return processing options; they replace the uploader's; empty when unset */
   public java.util.Optional<ProcessingOptionsParams> getProcessingOptions() { return java.util.Optional.ofNullable(processingOptions); }
 
   /** @return metadata entries; empty when unset */
@@ -70,17 +72,20 @@ public final class TextClassifyParams extends ApiParams {
   /** @return your URL for the asset; empty when unset */
   public java.util.Optional<String> getExternalUrl() { return java.util.Optional.ofNullable(externalUrl); }
 
-  /** @return the folder; the preset's folder when unset, and the project root when cleared: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  /** @return the folder; the uploader's folder, else its site's default folder, when unset, and the project root when cleared: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId == null ? null : folderId.get()); }
 
-  /** @return the upload preset to apply: its folder, visibility, file types, size limit, moderation policy and processing options; empty when unset */
-  public java.util.Optional<String> getUploadPresetId() { return java.util.Optional.ofNullable(uploadPresetId); }
+  /** @return the uploader to apply: its folder, visibility, file types, size limit, moderation policy and processing options; empty when unset */
+  public java.util.Optional<String> getUploaderId() { return java.util.Optional.ofNullable(uploaderId); }
 
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
   public boolean isCleared(String name) { return (name.equals("folderId") && folderId != null && folderId.isClear()); }
+
+  /** @return the site the text came from, one of the project's sites, so the site's lists include it; uploads through an uploader take its site; empty when unset */
+  public java.util.Optional<String> getSiteId() { return java.util.Optional.ofNullable(siteId); }
 
   /** Builds {@link TextClassifyParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -95,7 +100,8 @@ public final class TextClassifyParams extends ApiParams {
     private @Nullable String externalId;
     private @Nullable String externalUrl;
     private @Nullable Patch<String> folderId;
-    private @Nullable String uploadPresetId;
+    private @Nullable String uploaderId;
+    private @Nullable String siteId;
 
     private Builder() {}
 
@@ -112,13 +118,13 @@ public final class TextClassifyParams extends ApiParams {
     public Builder setName(@Nullable String value) { this.name = value; return this; }
 
     /**
-     * @param value the CDN visibility; the preset's or the project's default when unset; null unsets it
+     * @param value the CDN visibility; the uploader's or the project's default when unset; null unsets it
      * @return this builder
      */
     public Builder setVisibility(@Nullable Visibility value) { this.visibility = value; return this; }
 
     /**
-     * @param value processing options; they replace the upload preset's; null unsets it
+     * @param value processing options; they replace the uploader's; null unsets it
      * @return this builder
      */
     public Builder setProcessingOptions(@Nullable ProcessingOptionsParams value) { this.processingOptions = value; return this; }
@@ -160,7 +166,7 @@ public final class TextClassifyParams extends ApiParams {
     public Builder setExternalUrl(@Nullable String value) { this.externalUrl = value; return this; }
 
     /**
-     * @param value the folder; the preset's folder when unset, and the project root when cleared; null unsets it
+     * @param value the folder; the uploader's folder, else its site's default folder, when unset, and the project root when cleared; null unsets it
      * @return this builder
      */
     public Builder setFolderId(@Nullable String value) { this.folderId = value == null ? null : Patch.value(value); return this; }
@@ -173,10 +179,16 @@ public final class TextClassifyParams extends ApiParams {
     public Builder clearFolderId() { this.folderId = Patch.clear(); return this; }
 
     /**
-     * @param value the upload preset to apply: its folder, visibility, file types, size limit, moderation policy and processing options; null unsets it
+     * @param value the uploader to apply: its folder, visibility, file types, size limit, moderation policy and processing options; null unsets it
      * @return this builder
      */
-    public Builder setUploadPresetId(@Nullable String value) { this.uploadPresetId = value; return this; }
+    public Builder setUploaderId(@Nullable String value) { this.uploaderId = value; return this; }
+
+    /**
+     * @param value the site the text came from, one of the project's sites, so the site's lists include it; uploads through an uploader take its site; null unsets it
+     * @return this builder
+     */
+    public Builder setSiteId(@Nullable String value) { this.siteId = value; return this; }
 
     /**
      * @return the params

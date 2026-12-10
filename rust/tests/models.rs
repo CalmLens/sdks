@@ -566,8 +566,8 @@ fn newer_event_types_decode_to_their_own_variants() {
         EventType::from("usage.spend-limit-reached")
     );
     assert_eq!(
-        decode("upload-preset.daily-limit-reached"),
-        EventType::UploadPresetDailyLimitReached
+        decode("uploader.daily-limit-reached"),
+        EventType::UploaderDailyLimitReached
     );
     assert_eq!(
         decode("project.member-removed"),

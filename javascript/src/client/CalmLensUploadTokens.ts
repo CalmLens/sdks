@@ -19,8 +19,8 @@ export const signUploadTokenWithApiKey = async (
   { now = Date.now(), nonce = crypto.randomUUID() }: { now?: number; nonce?: string } = {},
 ): Promise<SignedUploadToken> => {
   if (!options || typeof options !== "object") throw invalidArgument("Options are required");
-  const { uploadPresetId, externalId, expiresIn = UPLOAD_TOKEN_DEFAULT_TTL_SECONDS } = options;
-  encodePathSegment(uploadPresetId, "Upload preset ID");
+  const { uploaderId, externalId, expiresIn = UPLOAD_TOKEN_DEFAULT_TTL_SECONDS } = options;
+  encodePathSegment(uploaderId, "Uploader ID");
   if (!Number.isInteger(expiresIn) || expiresIn < 1) {
     throw invalidArgument("expiresIn must be a whole number of seconds, at least 1");
   }
@@ -31,7 +31,7 @@ export const signUploadTokenWithApiKey = async (
   const token = await signUploadToken(
     {
       v: 1,
-      u: uploadPresetId,
+      u: uploaderId,
       k: uploadTokenKeyPrefix(apiKey),
       e: expiresAt,
       n: nonce,

@@ -139,7 +139,7 @@ describe("request timing on attempts and errors", () => {
   test("the app client's attempts get timing too", async () => {
     const attempts: RequestAttempt[] = [];
     const client = new CalmLensAppClient({
-      uploadPresetId: "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      uploaderId: "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       fetch: (async () =>
         Response.json(
           { id: "asset-1", name: "a.png", createdAt: 1, upload: { status: "completed" } },

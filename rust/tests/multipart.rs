@@ -439,22 +439,29 @@ async fn a_split_upload_refuses_a_long_key_before_sending() {
 }
 
 #[tokio::test]
-async fn a_multipart_upload_through_a_preset_takes_its_settings_and_its_declared_total_its_limit() {
+async fn a_multipart_upload_through_an_uploader_takes_its_settings_and_its_declared_total_its_limit(
+) {
     let mock =
         MockServerClient::in_memory(MockOptions::new().part_size_bytes(5 * MIB as u64)).unwrap();
-    let presets = mock
-        .upload_presets()
-        .ensure(EnsureUploadPresets::new(vec![
-            UploadPresetDefinition::new("public", "Public").visibility(Visibility::Public),
+    let site = mock
+        .sites()
+        .create(CreateSite::new("Shop", Vec::<String>::new()))
+        .await
+        .unwrap()
+        .id;
+    let uploaders = mock
+        .uploaders()
+        .ensure(EnsureUploaders::new(vec![
+            UploaderDefinition::new("public", "Public", &site).visibility(Visibility::Public),
             // Each part fits, but the declared total doesn't.
-            UploadPresetDefinition::new("small", "Small").max_size_in_bytes(6 * MIB as u64),
+            UploaderDefinition::new("small", "Small", &site).max_size_in_bytes(6 * MIB as u64),
         ]))
         .await
         .unwrap()
-        .upload_presets;
-    let upload = |preset: usize| {
+        .uploaders;
+    let upload = |uploader: usize| {
         SubmitAsset::new("clip.mp4", Content::bytes(file_of(11 * MIB), "video/mp4"))
-            .upload_preset_id(presets[preset].id.clone())
+            .uploader_id(uploaders[uploader].id.clone())
     };
     let asset = mock.assets().classify(upload(0)).await.unwrap();
     assert_eq!(asset.visibility, Visibility::Public);
@@ -467,6 +474,6 @@ async fn a_multipart_upload_through_a_preset_takes_its_settings_and_its_declared
         Some(&json!(6 * MIB)),
         "{error:?}"
     );
-    assert_eq!(error.details().get("source"), Some(&json!("preset")));
+    assert_eq!(error.details().get("source"), Some(&json!("uploader")));
     assert_eq!(mock.requests().len(), 1);
 }

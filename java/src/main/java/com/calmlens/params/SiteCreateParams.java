@@ -1,5 +1,6 @@
 package com.calmlens.params;
 
+import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -9,12 +10,14 @@ public final class SiteCreateParams extends ApiParams {
   @Required private final @Nullable String name;
   @Required private final @Nullable List<String> origins;
   private final @Nullable CommentSettingsParams comments;
+  private final @Nullable Patch<String> defaultFolderId;
 
   private SiteCreateParams(Builder builder) {
     super(builder);
     this.name = builder.name;
     this.origins = builder.origins;
     this.comments = builder.comments;
+    this.defaultFolderId = builder.defaultFolderId;
   }
 
   /** @return a builder with nothing set */
@@ -29,11 +32,21 @@ public final class SiteCreateParams extends ApiParams {
   /** @return comments settings; anything left out takes its default; empty when unset */
   public java.util.Optional<CommentSettingsParams> getComments() { return java.util.Optional.ofNullable(comments); }
 
+  /** @return the folder new uploads from the site's visitors go into, through its uploaders and comments, unless an uploader names its own; cleared, the project's root: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<String> getDefaultFolderId() { return java.util.Optional.ofNullable(defaultFolderId == null ? null : defaultFolderId.get()); }
+
+  /**
+   * @param name an option's API name
+   * @return whether the option is cleared: sent as null
+   */
+  public boolean isCleared(String name) { return name.equals("defaultFolderId") && defaultFolderId != null && defaultFolderId.isClear(); }
+
   /** Builds {@link SiteCreateParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String name;
     private @Nullable List<String> origins;
     private @Nullable CommentSettingsParams comments;
+    private @Nullable Patch<String> defaultFolderId;
 
     private Builder() {}
 
@@ -54,6 +67,19 @@ public final class SiteCreateParams extends ApiParams {
      * @return this builder
      */
     public Builder setComments(@Nullable CommentSettingsParams value) { this.comments = value; return this; }
+
+    /**
+     * @param value the folder new uploads from the site's visitors go into, through its uploaders and comments, unless an uploader names its own; cleared, the project's root; null unsets it
+     * @return this builder
+     */
+    public Builder setDefaultFolderId(@Nullable String value) { this.defaultFolderId = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for defaultFolderId, clearing it.
+     *
+     * @return this builder
+     */
+    public Builder clearDefaultFolderId() { this.defaultFolderId = Patch.clear(); return this; }
 
     /**
      * @return the params

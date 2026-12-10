@@ -23,8 +23,8 @@ import com.calmlens.models.MetadataFieldType;
 import com.calmlens.models.MetadataFieldsResource;
 import com.calmlens.models.ProjectSettingsResource;
 import com.calmlens.models.RemoteUrlMode;
-import com.calmlens.models.UploadPreset;
-import com.calmlens.models.UploadPresetAccess;
+import com.calmlens.models.Uploader;
+import com.calmlens.models.UploaderAccess;
 import com.calmlens.models.Visibility;
 import com.calmlens.params.AssetUpdateParams;
 import com.calmlens.params.HumanReviewSettingsParams;
@@ -35,8 +35,8 @@ import com.calmlens.params.ProcessingOptionsParams;
 import com.calmlens.params.ProjectSettingsParams;
 import com.calmlens.params.ProjectSettingsUpdateParams;
 import com.calmlens.params.RemoteUrlRuleParams;
-import com.calmlens.params.UploadPresetListParams;
-import com.calmlens.params.UploadPresetParams;
+import com.calmlens.params.UploaderListParams;
+import com.calmlens.params.UploaderParams;
 import com.calmlens.testing.MockCalmLensServerClient;
 import com.calmlens.testing.MockCalmLensServerClient.Options;
 import com.google.gson.JsonElement;
@@ -65,12 +65,22 @@ class ConfigurationTest {
     return JsonParser.parseString(requests.get(requests.size() - 1).bodyText()).getAsJsonObject();
   }
 
-  private static UploadPresetParams.Builder preset(String key, String name) { return UploadPresetParams.builder().setKey(key).setName(name); }
+  /** The mock's site for uploaders, made on first use. */
+  private static String site(MockCalmLensServerClient mock) {
+    List<com.calmlens.models.Site> sites = mock.client().sites().list().getItems();
+    if (!sites.isEmpty()) return sites.get(0).getId();
+    return mock.client().sites().create(com.calmlens.params.SiteCreateParams.builder().setName("App").setOrigins(List.of()).build()).getId();
+  }
 
-  private static List<UploadPreset> ensure(MockCalmLensServerClient mock, UploadPresetParams.Builder... presets) {
-    List<UploadPresetParams> params = new ArrayList<>();
-    for (UploadPresetParams.Builder builder : presets) params.add(builder.build());
-    return mock.client().uploadPresets().ensure(params).getUploadPresets();
+  /** An uploader on the mock's site. */
+  private static UploaderParams.Builder uploader(MockCalmLensServerClient mock, String key, String name) {
+    return UploaderParams.builder().setKey(key).setName(name).setSiteId(site(mock));
+  }
+
+  private static List<Uploader> ensure(MockCalmLensServerClient mock, UploaderParams.Builder... uploaders) {
+    List<UploaderParams> params = new ArrayList<>();
+    for (UploaderParams.Builder builder : uploaders) params.add(builder.build());
+    return mock.client().uploaders().ensure(params).getUploaders();
   }
 
   private static MetadataFieldParams field(String id, String title, String description, MetadataFieldIcon icon, String color) {
@@ -176,70 +186,91 @@ class ConfigurationTest {
         () -> CalmLensServerClient.builder().apiKey("key").projectId("project-1").logLevel("loud").build()).getCode());
   }
 
-  @Test void everyPresetSetterReachesTheStoredPreset() {
+  @Test void everyUploaderSetterReachesTheStoredUploader() {
     MockCalmLensServerClient mock = mock();
+    String site = site(mock);
     ProcessingOptionsParams processing = ProcessingOptionsParams.builder().setRetainContent(true).build();
-    UploadPreset preset = ensure(mock, preset("form", "Form")
-        .setRevision(0).setAccess(UploadPresetAccess.ANYONE).setEnabled(false).setAllowedContentTypes(List.of("image/*", "image/*")).setMaxSizeInBytes(5_000_000_000L)
+    Uploader uploader = ensure(mock, uploader(mock, "form", "Form").setSiteId(site)
+        .setRevision(0).setAccess(UploaderAccess.ANYONE).setEnabled(false).setAllowedContentTypes(List.of("image/*", "image/*")).setMaxSizeInBytes(5_000_000_000L)
         .setFolderId("fldr_1").setPolicyId("pol_1").setVisibility(Visibility.PUBLIC).setProcessingOptions(processing)
-        .setRevealDecision(true).setDailyUploadLimit(20).setAllowedOrigins(List.of("https://example.com"))).get(0);
-    assertEquals("form", preset.getKey());
-    assertEquals(1, preset.getRevision());
-    assertEquals("Form", preset.getName());
-    assertEquals(UploadPresetAccess.ANYONE, preset.getAccess());
-    assertFalse(preset.getEnabled());
-    assertEquals(List.of("image/*"), preset.getAllowedContentTypes().orElseThrow());
-    assertEquals(5_000_000_000L, preset.getMaxSizeInBytes().orElseThrow());
-    assertEquals("fldr_1", preset.getFolderId().orElseThrow());
-    assertEquals("pol_1", preset.getPolicyId().orElseThrow());
-    assertEquals(Visibility.PUBLIC, preset.getVisibility());
-    assertEquals(Json.GSON.toJsonTree(processing), preset.getProcessingOptions().orElseThrow().getRawJsonObject());
-    assertTrue(preset.getRevealDecision());
-    assertEquals(20, preset.getDailyUploadLimit().orElseThrow());
-    assertEquals(List.of("https://example.com"), preset.getAllowedOrigins().orElseThrow());
+        .setRevealDecision(true).setDailyUploadLimit(20)).get(0);
+    assertEquals(site, uploader.getSiteId());
+    assertEquals("form", uploader.getKey());
+    assertEquals(1, uploader.getRevision());
+    assertEquals("Form", uploader.getName());
+    assertEquals(UploaderAccess.ANYONE, uploader.getAccess());
+    assertFalse(uploader.getEnabled());
+    assertEquals(List.of("image/*"), uploader.getAllowedContentTypes().orElseThrow());
+    assertEquals(5_000_000_000L, uploader.getMaxSizeInBytes().orElseThrow());
+    assertEquals("fldr_1", uploader.getFolderId().orElseThrow());
+    assertEquals("pol_1", uploader.getPolicyId().orElseThrow());
+    assertEquals(Visibility.PUBLIC, uploader.getVisibility());
+    assertEquals(Json.GSON.toJsonTree(processing), uploader.getProcessingOptions().orElseThrow().getRawJsonObject());
+    assertTrue(uploader.getRevealDecision());
+    assertEquals(20, uploader.getDailyUploadLimit().orElseThrow());
   }
 
-  @Test void aPresetReplacedWithoutAFieldReturnsItToItsDefault() {
+  @Test void anUploaderMustBelongToOneOfTheProjectsSites() {
     MockCalmLensServerClient mock = mock();
-    ensure(mock, preset("avatars", "Avatars").setFolderId("fldr_1").setRevealDecision(true));
-    UploadPreset replaced = ensure(mock, preset("avatars", "Avatars")).get(0);
+    CalmLensException refused = assertThrows(CalmLensException.class,
+        () -> ensure(mock, uploader(mock, "avatars", "Avatars").setSiteId("site_7Wb3Xm9Rk2Lq4Vt8Np6C")));
+    assertEquals(ErrorCodes.UPLOADER_INVALID_SITE, refused.getCode());
+    assertEquals(List.of(), mock.client().uploaders().list().getItems());
+  }
+
+  @Test void uploadersAreListedBySite() {
+    MockCalmLensServerClient mock = mock();
+    String first = site(mock);
+    String second = mock.client().sites().create(com.calmlens.params.SiteCreateParams.builder().setName("Shop").setOrigins(List.of()).build()).getId();
+    ensure(mock, uploader(mock, "avatars", "Avatars").setSiteId(first), uploader(mock, "products", "Products").setSiteId(second));
+    assertEquals(List.of("products"), mock.client().uploaders().list(UploaderListParams.builder().setSiteId(second).build())
+        .getItems().stream().map(Uploader::getKey).toList());
+    assertEquals(List.of("avatars"), mock.client().sites().listUploaders(first).getItems().stream().map(Uploader::getKey).toList());
+    assertEquals(ErrorCodes.SITE_NOT_FOUND, assertThrows(CalmLensException.class,
+        () -> mock.client().sites().listUploaders("site_7Wb3Xm9Rk2Lq4Vt8Np6C")).getCode());
+  }
+
+  @Test void anUploaderReplacedWithoutAFieldReturnsItToItsDefault() {
+    MockCalmLensServerClient mock = mock();
+    ensure(mock, uploader(mock, "avatars", "Avatars").setFolderId("fldr_1").setRevealDecision(true));
+    Uploader replaced = ensure(mock, uploader(mock, "avatars", "Avatars")).get(0);
     assertEquals(2, replaced.getRevision());
     assertEquals(java.util.Optional.empty(), replaced.getFolderId());
     assertFalse(replaced.getRevealDecision());
   }
 
-  @Test void aClearedPresetFieldIsSentAsNull() {
+  @Test void aClearedUploaderFieldIsSentAsNull() {
     MockCalmLensServerClient mock = mock();
-    ensure(mock, preset("avatars", "Avatars").clearFolderId());
-    JsonObject sent = lastBody(mock).getAsJsonArray("uploadPresets").get(0).getAsJsonObject();
+    ensure(mock, uploader(mock, "avatars", "Avatars").clearFolderId());
+    JsonObject sent = lastBody(mock).getAsJsonArray("uploaders").get(0).getAsJsonObject();
     assertTrue(sent.get("folderId").isJsonNull());
     assertFalse(sent.has("policyId"));
   }
 
-  @Test void aRevisionConflictNamesThePresetAndItsRevision() {
+  @Test void aRevisionConflictNamesTheUploaderAndItsRevision() {
     MockCalmLensServerClient mock = mock();
-    ensure(mock, preset("avatars", "Avatars"));
-    CalmLensException conflict = assertThrows(CalmLensException.class, () -> ensure(mock, preset("avatars", "Renamed").setRevision(5)));
-    assertEquals(ErrorCodes.UPLOAD_PRESET_REVISION_CONFLICT, conflict.getCode());
+    ensure(mock, uploader(mock, "avatars", "Avatars"));
+    CalmLensException conflict = assertThrows(CalmLensException.class, () -> ensure(mock, uploader(mock, "avatars", "Renamed").setRevision(5)));
+    assertEquals(ErrorCodes.UPLOADER_REVISION_CONFLICT, conflict.getCode());
     assertEquals("avatars", conflict.getDetails().get("key"));
     assertEquals(1, ((Number) conflict.getDetails().get("revision")).intValue());
   }
 
-  @Test void noPresetIsSavedWhenALaterOneIsRefused() {
+  @Test void noUploaderIsSavedWhenALaterOneIsRefused() {
     MockCalmLensServerClient mock = mock();
     CalmLensException refused = assertThrows(CalmLensException.class,
-        () -> ensure(mock, preset("good", "Good"), preset("open", "Open").setAccess(UploadPresetAccess.ANYONE)));
-    assertEquals(ErrorCodes.UPLOAD_PRESET_DAILY_LIMIT_REQUIRED, refused.getCode());
-    assertEquals(List.of(), mock.client().uploadPresets().list().getItems());
+        () -> ensure(mock, uploader(mock, "good", "Good"), uploader(mock, "open", "Open").setAccess(UploaderAccess.ANYONE)));
+    assertEquals(ErrorCodes.UPLOADER_DAILY_LIMIT_REQUIRED, refused.getCode());
+    assertEquals(List.of(), mock.client().uploaders().list().getItems());
   }
 
-  @Test void iterateYieldsEveryPresetOldestFirst() {
+  @Test void iterateYieldsEveryUploaderOldestFirst() {
     MockCalmLensServerClient mock = mock();
-    for (String key : List.of("first", "second", "third")) ensure(mock, preset(key, key));
+    for (String key : List.of("first", "second", "third")) ensure(mock, uploader(mock, key, key));
     List<String> keys = new ArrayList<>();
-    mock.client().uploadPresets().iterate(UploadPresetListParams.builder().setPageSize(2).build()).forEach(preset -> keys.add(preset.getKey()));
+    mock.client().uploaders().iterate(UploaderListParams.builder().setPageSize(2).build()).forEach(uploader -> keys.add(uploader.getKey()));
     assertEquals(List.of("first", "second", "third"), keys);
-    assertEquals("third", mock.client().uploadPresets().list(UploadPresetListParams.builder().setSort("-createdAt").build()).getItems().get(0).getKey());
+    assertEquals("third", mock.client().uploaders().list(UploaderListParams.builder().setSort("-createdAt").build()).getItems().get(0).getKey());
   }
 
   @Test void updatingSettingsReplacesThemAndOnlyARealChangeTakesARevision() {

@@ -4,7 +4,7 @@ import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
 import org.jspecify.annotations.Nullable;
 
-/** Processing options for an upload or an upload preset. */
+/** Processing options for an upload or an uploader. */
 public final class ProcessingOptionsParams extends ApiParams {
   private final @Nullable Patch<Boolean> retainContent;
   private final @Nullable Patch<Boolean> storeSensitiveMetadata;

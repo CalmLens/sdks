@@ -845,14 +845,14 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 			t.Fatal(decodeErr)
 		}
 		return nil, m.ServeURL(args["url"].(string), data, served["type"].(string))
-	case "mock.receivePresetUpload":
+	case "mock.receiveUploaderUpload":
 		served := args["content"].(map[string]any)
 		data, decodeErr := base64.StdEncoding.DecodeString(served["base64"].(string))
 		if decodeErr != nil {
 			t.Fatal(decodeErr)
 		}
-		result, err = m.ReceivePresetUpload(ctx, PresetUpload{
-			UploadPresetID: args["uploadPresetId"].(string), Name: args["name"].(string),
+		result, err = m.ReceiveUploaderUpload(ctx, UploaderUpload{
+			UploaderID: args["uploaderId"].(string), Name: args["name"].(string),
 			ContentType: served["type"].(string), Bytes: data, Queue: args["wait"] == false,
 		})
 	case "assets.create":
@@ -1073,14 +1073,14 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Lenses.Update(ctx, decode[calmlens.UpdateLensOptions](t, args))
 	case "lenses.delete":
 		err = m.Lenses.Delete(ctx, decode[calmlens.LensIDOptions](t, args))
-	case "uploadPresets.list":
-		result, err = m.UploadPresets.List(ctx, decode[calmlens.ListUploadPresetsOptions](t, args))
-	case "uploadPresets.iterate":
-		result, err = collect(ctx, m.UploadPresets.ListAll(decode[calmlens.ListUploadPresetsOptions](t, args)))
-	case "uploadPresets.ensure":
-		result, err = m.UploadPresets.Ensure(ctx, decode[calmlens.EnsureUploadPresetsOptions](t, args))
-	case "uploadPresets.delete":
-		err = m.UploadPresets.Delete(ctx, decode[calmlens.UploadPresetIDOptions](t, args))
+	case "uploaders.list":
+		result, err = m.Uploaders.List(ctx, decode[calmlens.ListUploadersOptions](t, args))
+	case "uploaders.iterate":
+		result, err = collect(ctx, m.Uploaders.ListAll(decode[calmlens.ListUploadersOptions](t, args)))
+	case "uploaders.ensure":
+		result, err = m.Uploaders.Ensure(ctx, decode[calmlens.EnsureUploadersOptions](t, args))
+	case "uploaders.delete":
+		err = m.Uploaders.Delete(ctx, decode[calmlens.UploaderIDOptions](t, args))
 	case "projectSettings.get":
 		result, err = m.ProjectSettings.Get(ctx, calmlens.GetProjectSettingsOptions{})
 	case "projectSettings.update":

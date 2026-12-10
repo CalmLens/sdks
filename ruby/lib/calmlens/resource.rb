@@ -23,7 +23,7 @@ module CalmLens
       'cdn.signTransformUrl' => %w[assetId externalId lens projectId resource transform viewerClaims].freeze,
       'commenterTokens.sign' => %w[expiresInSeconds siteId user].freeze,
       'cdn.serve' => %w[assetId externalId init lens projectId resource transform viewerClaims].freeze,
-      'uploadTokens.sign' => %w[expiresIn externalId uploadPresetId].freeze
+      'uploadTokens.sign' => %w[expiresIn externalId uploaderId].freeze
     }.freeze
     private_constant :LOCAL_OPTION_KEYS
 

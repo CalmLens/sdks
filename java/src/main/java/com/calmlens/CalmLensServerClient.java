@@ -200,7 +200,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final HashListService hashLists = new HashListService();
   private final PolicyService policies = new PolicyService();
   private final LensService lenses = new LensService();
-  private final UploadPresetService uploadPresets = new UploadPresetService();
+  private final UploaderService uploaders = new UploaderService();
   private final ProjectSettingsService projectSettings = new ProjectSettingsService();
   private final MetadataFieldService metadataFields = new MetadataFieldService();
   private final UploadTokenService uploadTokens = new UploadTokenService();
@@ -233,8 +233,8 @@ public final class CalmLensServerClient implements AutoCloseable {
   public PolicyService policies() { return policies; }
   /** @return the project's lenses */
   public LensService lenses() { return lenses; }
-  /** @return the project's upload presets */
-  public UploadPresetService uploadPresets() { return uploadPresets; }
+  /** @return the project's uploaders */
+  public UploaderService uploaders() { return uploaders; }
   /** @return the project's settings */
   public ProjectSettingsService projectSettings() { return projectSettings; }
   /** @return the project's metadata fields */
@@ -2177,14 +2177,14 @@ public final class CalmLensServerClient implements AutoCloseable {
    */
   static SignedUploadToken signUploadToken(String apiKey, @Nullable UploadTokenSignParams options, long now, String nonce) {
     if (options == null) throw argument("Params are required");
-    String presetId = options.getUploadPresetId().orElse(null);
-    id(presetId);
+    String uploaderId = options.getUploaderId().orElse(null);
+    id(uploaderId);
     int ttl = options.getExpiresIn().orElse(DEFAULT_UPLOAD_TOKEN_EXPIRES_IN_SECONDS);
     if (ttl < 1) throw argument("expiresIn must be a whole number of seconds, at least 1");
     String externalId = options.getExternalId().orElse(null);
     if (externalId != null && externalId.isEmpty()) throw argument("externalId must be a non-empty string");
     long expiresAt = now + ttl * 1000L;
-    String claims = "{\"v\":1,\"u\":" + jsonString(presetId) + ",\"k\":" + jsonString(uploadTokenKeyPrefix(apiKey)) + ",\"e\":" + expiresAt
+    String claims = "{\"v\":1,\"u\":" + jsonString(uploaderId) + ",\"k\":" + jsonString(uploadTokenKeyPrefix(apiKey)) + ",\"e\":" + expiresAt
         + ",\"n\":" + jsonString(nonce) + (externalId == null ? "" : ",\"x\":" + jsonString(externalId)) + "}";
     String body = Base64.getUrlEncoder().withoutPadding().encodeToString(claims.getBytes(StandardCharsets.UTF_8));
     JsonObject token = new JsonObject();
@@ -2901,14 +2901,14 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
   }
 
-  /** Tokens that let a browser upload through an upload preset. Reached through {@link CalmLensServerClient#uploadTokens()}. */
+  /** Tokens that let a browser upload through an uploader. Reached through {@link CalmLensServerClient#uploadTokens()}. */
   public final class UploadTokenService {
     private UploadTokenService() {}
 
     /**
      * Signs a single-use upload token with this client's API key. Makes no request.
      *
-     * @param params the preset, optional external ID and lifetime ({@code expiresIn}, 1 to 3600 seconds, default 600)
+     * @param params the uploader, optional external ID and lifetime ({@code expiresIn}, 1 to 3600 seconds, default 600)
      * @return the token and when it expires
      */
     public SignedUploadToken sign(UploadTokenSignParams params) {
@@ -3144,6 +3144,74 @@ public final class CalmLensServerClient implements AutoCloseable {
       JsonObject o = encode(params);
       String path = project("sites");
       return pages(o, cursor -> c.page(path, o, cursor, SitePage.class));
+    }
+
+    private String sitePath(String siteId, String list) { return project("sites/" + id(siteId) + "/" + list); }
+
+    /** @param siteId the site @return the first page of the assets that came from the site, newest first */
+    public AssetPage listAssets(String siteId) { return listAssets(siteId, null, null); }
+
+    /**
+     * Lists one page of the assets that came from one site: uploaded through its uploaders,
+     * attached to its comments, or named with the site on a server upload. Takes the same filters as
+     * {@link AssetService#list(AssetListParams)}.
+     *
+     * @param siteId the site
+     * @param params page, filter, uploader and sort, or null for the first page
+     * @return one page of the site's assets
+     */
+    public AssetPage listAssets(String siteId, @Nullable SiteAssetListParams params) { return listAssets(siteId, params, null); }
+
+    /**
+     * @param siteId the site
+     * @param params page, filter, uploader and sort, or null for the first page
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return one page of the site's assets
+     */
+    public AssetPage listAssets(String siteId, @Nullable SiteAssetListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "sites.listAssets");
+      return c.decode(c.json("GET", sitePath(siteId, "assets"), encode(params), null), AssetPage.class);
+    }
+
+    /** @param siteId the site @return the first page of the authors with uploads on the site, most recently seen first */
+    public AuthorPage listAuthors(String siteId) { return listAuthors(siteId, null, null); }
+
+    /**
+     * Lists one page of the authors with uploads on one site, each with its {@link Author#getSite()}
+     * counts. An author's status and strikes stay project-wide, so a ban applies on every site.
+     *
+     * @param siteId the site
+     * @param params cursor, page size, status and sort, or null
+     * @return one page of the site's authors
+     */
+    public AuthorPage listAuthors(String siteId, @Nullable SiteAuthorListParams params) { return listAuthors(siteId, params, null); }
+
+    /**
+     * @param siteId the site
+     * @param params cursor, page size, status and sort, or null
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return one page of the site's authors
+     */
+    public AuthorPage listAuthors(String siteId, @Nullable SiteAuthorListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "sites.listAuthors");
+      return c.decode(c.json("GET", sitePath(siteId, "authors"), encode(params), null), AuthorPage.class);
+    }
+
+    /** @param siteId the site @return the first page of the site's uploaders, oldest first */
+    public UploaderPage listUploaders(String siteId) { return listUploaders(siteId, null, null); }
+
+    /** @param siteId the site @param params cursor, page size and sort, or null @return one page of the site's uploaders, oldest first unless {@code sort} says otherwise */
+    public UploaderPage listUploaders(String siteId, @Nullable SiteUploaderListParams params) { return listUploaders(siteId, params, null); }
+
+    /**
+     * @param siteId the site
+     * @param params cursor, page size and sort, or null
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return one page of the site's uploaders
+     */
+    public UploaderPage listUploaders(String siteId, @Nullable SiteUploaderListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "sites.listUploaders");
+      return c.decode(c.json("GET", sitePath(siteId, "uploaders"), encode(params), null), UploaderPage.class);
     }
 
     /** @param siteId the site @return the site */
@@ -3774,7 +3842,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * Creates a policy from {@code settings}, or a copy of a built-in preset with {@code presetId}.
-     * It moderates nothing until it is assigned to a project or named on an upload preset.
+     * It moderates nothing until it is assigned to a project or named on an uploader.
      *
      * @param params settings and a name, or a preset
      * @return the new policy
@@ -3875,11 +3943,11 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("PUT", "/policies/" + id(policyId) + "/automatic-updates", null, encode(required(params))), Policy.class);
     }
 
-    /** Deletes a policy that no project or upload preset uses. @param policyId the policy */
+    /** Deletes a policy that no project or uploader uses. @param policyId the policy */
     public void delete(String policyId) { delete(policyId, null); }
 
     /**
-     * Deletes a policy that no project or upload preset uses.
+     * Deletes a policy that no project or uploader uses.
      *
      * @param policyId the policy
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
@@ -3920,78 +3988,78 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * The project's upload presets: the rules for uploads from browsers and apps. {@link #ensure}
-   * creates or replaces presets by key, for deploys that declare them in code; send each preset's
+   * The project's uploaders: the rules for uploads from browsers and apps. {@link #ensure}
+   * creates or replaces uploaders by key, for deploys that declare them in code; send each uploader's
    * {@code revision} to refuse a change made since you read it. Reached through {@link
-   * CalmLensServerClient#uploadPresets()}.
+   * CalmLensServerClient#uploaders()}.
    */
-  public final class UploadPresetService {
-    private UploadPresetService() {}
+  public final class UploaderService {
+    private UploaderService() {}
 
-    /** @return the first page of the project's upload presets, oldest first */
-    public UploadPresetPage list() { return list(null, null); }
+    /** @return the first page of the project's uploaders, oldest first */
+    public UploaderPage list() { return list(null, null); }
 
-    /** @param params cursor, page size and sort, or null @return one page of the project's upload presets, oldest first unless {@code sort} says otherwise */
-    public UploadPresetPage list(@Nullable UploadPresetListParams params) { return list(params, null); }
+    /** @param params cursor, page size and sort, or null @return one page of the project's uploaders, oldest first unless {@code sort} says otherwise */
+    public UploaderPage list(@Nullable UploaderListParams params) { return list(params, null); }
 
     /**
      * @param params cursor, page size and sort, or null
      * @param requestOptions deadlines, retries and headers for this call
-     * @return one page of upload presets
+     * @return one page of uploaders
      */
-    public UploadPresetPage list(@Nullable UploadPresetListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "uploadPresets.list");
-      return c.decode(c.json("GET", project("upload-presets"), encode(params), null), UploadPresetPage.class);
+    public UploaderPage list(@Nullable UploaderListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "uploaders.list");
+      return c.decode(c.json("GET", project("uploaders"), encode(params), null), UploaderPage.class);
     }
 
-    /** @param params page size and sort, or null @return a lazy iterable over every upload preset of the project */
-    public AutoPager<UploadPreset> iterate(@Nullable UploadPresetListParams params) { return iterate(params, null); }
+    /** @param params page size and sort, or null @return a lazy iterable over every uploader of the project */
+    public AutoPager<Uploader> iterate(@Nullable UploaderListParams params) { return iterate(params, null); }
 
     /**
      * @param params page size and sort, or null
      * @param requestOptions deadlines, retries and headers for each page's request
-     * @return a lazy iterable over every upload preset of the project
+     * @return a lazy iterable over every uploader of the project
      */
-    public AutoPager<UploadPreset> iterate(@Nullable UploadPresetListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "uploadPresets.iterate");
+    public AutoPager<Uploader> iterate(@Nullable UploaderListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "uploaders.iterate");
       JsonObject o = encode(params);
-      return pages(o, cursor -> c.page(project("upload-presets"), o, cursor, UploadPresetPage.class));
+      return pages(o, cursor -> c.page(project("uploaders"), o, cursor, UploaderPage.class));
     }
 
     /**
-     * Creates each preset, or replaces it with the definition sent, by key. Every preset is checked
-     * before any is saved; an unchanged preset keeps its revision.
+     * Creates each uploader, or replaces it with the definition sent, by key. Every uploader is
+     * checked before any is saved; an unchanged uploader keeps its revision.
      *
-     * @param uploadPresets the preset definitions
-     * @return the stored presets, in the order sent
+     * @param uploaders the uploader definitions
+     * @return the stored uploaders, in the order sent
      */
-    public EnsureUploadPresetsResponse ensure(List<UploadPresetParams> uploadPresets) { return ensure(uploadPresets, null); }
+    public EnsureUploadersResponse ensure(List<UploaderParams> uploaders) { return ensure(uploaders, null); }
 
     /**
-     * @param uploadPresets the preset definitions
+     * @param uploaders the uploader definitions
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return the stored presets, in the order sent
+     * @return the stored uploaders, in the order sent
      */
-    public EnsureUploadPresetsResponse ensure(List<UploadPresetParams> uploadPresets, @Nullable RequestOptions requestOptions) {
-      if (uploadPresets == null) throw argument("uploadPresets is required");
-      CalmLensServerClient c = with(requestOptions, "uploadPresets.ensure");
+    public EnsureUploadersResponse ensure(List<UploaderParams> uploaders, @Nullable RequestOptions requestOptions) {
+      if (uploaders == null) throw argument("uploaders is required");
+      CalmLensServerClient c = with(requestOptions, "uploaders.ensure");
       JsonObject body = new JsonObject();
-      body.add("uploadPresets", Json.GSON.toJsonTree(uploadPresets));
-      return c.decode(c.json("PUT", project("upload-presets"), null, body), EnsureUploadPresetsResponse.class);
+      body.add("uploaders", Json.GSON.toJsonTree(uploaders));
+      return c.decode(c.json("PUT", project("uploaders"), null, body), EnsureUploadersResponse.class);
     }
 
-    /** Deletes an upload preset; assets already uploaded through it stay. @param uploadPresetId the upload preset */
-    public void delete(String uploadPresetId) { delete(uploadPresetId, null); }
+    /** Deletes an uploader; assets already uploaded through it stay. @param uploaderId the uploader */
+    public void delete(String uploaderId) { delete(uploaderId, null); }
 
     /**
-     * Deletes an upload preset; assets already uploaded through it stay.
+     * Deletes an uploader; assets already uploaded through it stay.
      *
-     * @param uploadPresetId the upload preset
+     * @param uploaderId the uploader
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      */
-    public void delete(String uploadPresetId, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "uploadPresets.delete");
-      success(c.json("DELETE", "/upload-presets/" + id(uploadPresetId), null, null));
+    public void delete(String uploaderId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "uploaders.delete");
+      success(c.json("DELETE", "/uploaders/" + id(uploaderId), null, null));
     }
   }
 

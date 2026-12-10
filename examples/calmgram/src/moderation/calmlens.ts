@@ -60,7 +60,7 @@ export const toOutcome = (asset: Asset): ModerationOutcome => {
   return {
     assetId: asset.id,
     externalId: asset.externalId ?? null,
-    uploadPresetId: asset.uploadPresetId ?? null,
+    uploaderId: asset.uploaderId ?? null,
     status: toStatus(asset),
     findings,
   };
@@ -70,8 +70,8 @@ export const createCalmLensProvider = (options: {
   apiKey: string;
   projectId: string;
   webhookSecret?: string;
-  /** The upload preset browsers upload photos through. It must require upload tokens. */
-  uploadPresetId?: string;
+  /** The uploader browsers upload photos through. It must require upload tokens. */
+  uploaderId?: string;
   /** Overrides for running against a local CalmLens; leave unset for production. */
   apiUrl?: string;
   cdnUrl?: string;
@@ -112,15 +112,15 @@ export const createCalmLensProvider = (options: {
       return toOutcome(asset);
     },
 
-    uploadPresetId: options.uploadPresetId ?? null,
+    uploaderId: options.uploaderId ?? null,
 
     async signUploadToken({ externalId }) {
-      if (!options.uploadPresetId) throw new Error("CALMLENS_UPLOAD_PRESET_ID is not set");
+      if (!options.uploaderId) throw new Error("CALMLENS_UPLOADER_ID is not set");
       await ensureLenses();
       // Signed locally with the API key; no request to CalmLens. The token uploads one photo
       // through the preset, and the asset gets our externalId, so the browser can't choose it.
       return client.uploadTokens.sign({
-        uploadPresetId: options.uploadPresetId,
+        uploaderId: options.uploaderId,
         externalId,
         expiresIn: 10 * 60,
       });
@@ -139,8 +139,8 @@ export const createCalmLensProvider = (options: {
         // browsers until the asset is allowed or age-restricted (see README → "Things worth
         // copying"). With a preset, its folder, visibility, file types, size limit, moderation
         // policy and processing options apply to this upload too.
-        ...(options.uploadPresetId
-          ? { uploadPresetId: options.uploadPresetId }
+        ...(options.uploaderId
+          ? { uploaderId: options.uploaderId }
           : { visibility: "public" as const }),
         metadata: [
           { id: "calmgram.kind", value: "post-image" },

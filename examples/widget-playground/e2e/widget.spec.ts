@@ -161,11 +161,11 @@ for (const tab of TABS) {
 
     test("retries an upload the API refused", async ({ page }) => {
       let refused = false;
-      await page.route("**/mock-api/v1/upload-presets/*/assets?*", async (route) => {
+      await page.route("**/mock-api/v1/uploaders/*/assets?*", async (route) => {
         if (route.request().method() === "POST" && !refused) {
           refused = true;
           // A refusal the client doesn't retry by itself (it retries 5xx and 429 responses).
-          await route.fulfill({ status: 403, json: { code: "upload-preset/disabled" } });
+          await route.fulfill({ status: 403, json: { code: "uploader/disabled" } });
         } else await route.fallback();
       });
       const panel = await open(page, tab.hash);

@@ -290,7 +290,7 @@ class ServerClientTest < Minitest::Test
       'assets.retrieve' => -> { client.assets.retrieve('a', 'assetID' => 'b') },
       'assets.waitForDecision' => -> { client.assets.wait_for_decision('a', timeout_seconds: 5) },
       'cdn.getAssetUrl' => -> { client.cdn.get_asset_url(asset_id: 'a', lenz: 'thumbnail') },
-      'uploadTokens.sign' => -> { client.upload_tokens.sign(upload_preset_id: 'preset_1', external: 'x') }
+      'uploadTokens.sign' => -> { client.upload_tokens.sign(uploader_id: 'upl_1', external: 'x') }
     }
     calls.each do |operation, call|
       error = assert_raises(CalmLens::InvalidArgumentError, operation) { call.call }

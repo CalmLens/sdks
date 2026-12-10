@@ -2,17 +2,18 @@ package com.calmlens.params;
 
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
-import com.calmlens.models.UploadPresetAccess;
+import com.calmlens.models.UploaderAccess;
 import com.calmlens.models.Visibility;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/** An upload preset for {@code uploadPresets().ensure}. */
-public final class UploadPresetParams extends ApiParams {
+/** An uploader for {@code uploaders().ensure}. */
+public final class UploaderParams extends ApiParams {
   @Required private final @Nullable String key;
   private final @Nullable Integer revision;
   @Required private final @Nullable String name;
-  private final @Nullable UploadPresetAccess access;
+  @Required private final @Nullable String siteId;
+  private final @Nullable UploaderAccess access;
   private final @Nullable Boolean enabled;
   private final @Nullable Patch<List<String>> allowedContentTypes;
   private final @Nullable Patch<Long> maxSizeInBytes;
@@ -22,13 +23,13 @@ public final class UploadPresetParams extends ApiParams {
   private final @Nullable Patch<ProcessingOptionsParams> processingOptions;
   private final @Nullable Boolean revealDecision;
   private final @Nullable Patch<Integer> dailyUploadLimit;
-  private final @Nullable Patch<List<String>> allowedOrigins;
 
-  private UploadPresetParams(Builder builder) {
+  private UploaderParams(Builder builder) {
     super(builder);
     this.key = builder.key;
     this.revision = builder.revision;
     this.name = builder.name;
+    this.siteId = builder.siteId;
     this.access = builder.access;
     this.enabled = builder.enabled;
     this.allowedContentTypes = builder.allowedContentTypes;
@@ -39,13 +40,12 @@ public final class UploadPresetParams extends ApiParams {
     this.processingOptions = builder.processingOptions;
     this.revealDecision = builder.revealDecision;
     this.dailyUploadLimit = builder.dailyUploadLimit;
-    this.allowedOrigins = builder.allowedOrigins;
   }
 
   /** @return a builder with nothing set */
   public static Builder builder() { return new Builder(); }
 
-  /** @return your stable key for the preset; empty when unset */
+  /** @return your stable key for the uploader; empty when unset */
   public java.util.Optional<String> getKey() { return java.util.Optional.ofNullable(key); }
 
   /** @return the revision you read, so a concurrent edit is refused; empty when unset */
@@ -54,8 +54,11 @@ public final class UploadPresetParams extends ApiParams {
   /** @return the display name; empty when unset */
   public java.util.Optional<String> getName() { return java.util.Optional.ofNullable(name); }
 
+  /** @return the site it belongs to: browser uploads are accepted only from the site's origins; empty when unset */
+  public java.util.Optional<String> getSiteId() { return java.util.Optional.ofNullable(siteId); }
+
   /** @return who can upload through it; empty when unset */
-  public java.util.Optional<UploadPresetAccess> getAccess() { return java.util.Optional.ofNullable(access); }
+  public java.util.Optional<UploaderAccess> getAccess() { return java.util.Optional.ofNullable(access); }
 
   /** @return whether it accepts uploads; empty when unset */
   public java.util.Optional<Boolean> getEnabled() { return java.util.Optional.ofNullable(enabled); }
@@ -78,27 +81,25 @@ public final class UploadPresetParams extends ApiParams {
   /** @return processing options for its uploads: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<ProcessingOptionsParams> getProcessingOptions() { return java.util.Optional.ofNullable(processingOptions == null ? null : processingOptions.get()); }
 
-  /** @return whether uploaders see the moderation decision; empty when unset */
+  /** @return whether browser uploads see the moderation decision for their own upload; empty when unset */
   public java.util.Optional<Boolean> getRevealDecision() { return java.util.Optional.ofNullable(revealDecision); }
 
   /** @return the most uploads it takes per day: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Integer> getDailyUploadLimit() { return java.util.Optional.ofNullable(dailyUploadLimit == null ? null : dailyUploadLimit.get()); }
 
-  /** @return the browser origins it accepts uploads from: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
-  public java.util.Optional<List<String>> getAllowedOrigins() { return java.util.Optional.ofNullable(allowedOrigins == null ? null : allowedOrigins.get()); }
-
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return (name.equals("allowedContentTypes") && allowedContentTypes != null && allowedContentTypes.isClear()) || (name.equals("maxSizeInBytes") && maxSizeInBytes != null && maxSizeInBytes.isClear()) || (name.equals("folderId") && folderId != null && folderId.isClear()) || (name.equals("policyId") && policyId != null && policyId.isClear()) || (name.equals("processingOptions") && processingOptions != null && processingOptions.isClear()) || (name.equals("dailyUploadLimit") && dailyUploadLimit != null && dailyUploadLimit.isClear()) || (name.equals("allowedOrigins") && allowedOrigins != null && allowedOrigins.isClear()); }
+  public boolean isCleared(String name) { return (name.equals("allowedContentTypes") && allowedContentTypes != null && allowedContentTypes.isClear()) || (name.equals("maxSizeInBytes") && maxSizeInBytes != null && maxSizeInBytes.isClear()) || (name.equals("folderId") && folderId != null && folderId.isClear()) || (name.equals("policyId") && policyId != null && policyId.isClear()) || (name.equals("processingOptions") && processingOptions != null && processingOptions.isClear()) || (name.equals("dailyUploadLimit") && dailyUploadLimit != null && dailyUploadLimit.isClear()); }
 
-  /** Builds {@link UploadPresetParams}. */
+  /** Builds {@link UploaderParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String key;
     private @Nullable Integer revision;
     private @Nullable String name;
-    private @Nullable UploadPresetAccess access;
+    private @Nullable String siteId;
+    private @Nullable UploaderAccess access;
     private @Nullable Boolean enabled;
     private @Nullable Patch<List<String>> allowedContentTypes;
     private @Nullable Patch<Long> maxSizeInBytes;
@@ -108,12 +109,11 @@ public final class UploadPresetParams extends ApiParams {
     private @Nullable Patch<ProcessingOptionsParams> processingOptions;
     private @Nullable Boolean revealDecision;
     private @Nullable Patch<Integer> dailyUploadLimit;
-    private @Nullable Patch<List<String>> allowedOrigins;
 
     private Builder() {}
 
     /**
-     * @param value your stable key for the preset
+     * @param value your stable key for the uploader
      * @return this builder
      */
     public Builder setKey(@Nullable String value) { this.key = value; return this; }
@@ -131,10 +131,16 @@ public final class UploadPresetParams extends ApiParams {
     public Builder setName(@Nullable String value) { this.name = value; return this; }
 
     /**
+     * @param value the site it belongs to: browser uploads are accepted only from the site's origins
+     * @return this builder
+     */
+    public Builder setSiteId(@Nullable String value) { this.siteId = value; return this; }
+
+    /**
      * @param value who can upload through it; null unsets it
      * @return this builder
      */
-    public Builder setAccess(@Nullable UploadPresetAccess value) { this.access = value; return this; }
+    public Builder setAccess(@Nullable UploaderAccess value) { this.access = value; return this; }
 
     /**
      * @param value whether it accepts uploads; null unsets it
@@ -214,7 +220,7 @@ public final class UploadPresetParams extends ApiParams {
     public Builder clearProcessingOptions() { this.processingOptions = Patch.clear(); return this; }
 
     /**
-     * @param value whether uploaders see the moderation decision; null unsets it
+     * @param value whether browser uploads see the moderation decision for their own upload; null unsets it
      * @return this builder
      */
     public Builder setRevealDecision(@Nullable Boolean value) { this.revealDecision = value; return this; }
@@ -233,22 +239,9 @@ public final class UploadPresetParams extends ApiParams {
     public Builder clearDailyUploadLimit() { this.dailyUploadLimit = Patch.clear(); return this; }
 
     /**
-     * @param value the browser origins it accepts uploads from; null unsets it
-     * @return this builder
-     */
-    public Builder setAllowedOrigins(@Nullable List<String> value) { this.allowedOrigins = value == null ? null : Patch.value(java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value))); return this; }
-
-    /**
-     * Sends null for allowedOrigins, clearing it.
-     *
-     * @return this builder
-     */
-    public Builder clearAllowedOrigins() { this.allowedOrigins = Patch.clear(); return this; }
-
-    /**
      * @return the params
      * @throws com.calmlens.exception.InvalidArgumentException when a required option is unset
      */
-    public UploadPresetParams build() { return checkRequired(new UploadPresetParams(this)); }
+    public UploaderParams build() { return checkRequired(new UploaderParams(this)); }
   }
 }

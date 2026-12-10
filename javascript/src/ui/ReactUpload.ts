@@ -30,7 +30,7 @@ export type CalmLensProviderProps<F extends UploadFile = File> = CalmLensProvide
 
 /**
  * Gives every `CalmLensUploader` and `useCalmLensUpload` beneath it these upload options, such as
- * `uploadPresetId` and `tokenUrl`, so they needn't be passed to each one. An option a component
+ * `uploaderId` and `tokenUrl`, so they needn't be passed to each one. An option a component
  * sets itself wins. A provider inside another adds to the outer one's options.
  */
 export function CalmLensProvider<F extends UploadFile = File>({
@@ -38,11 +38,11 @@ export function CalmLensProvider<F extends UploadFile = File>({
   ...options
 }: CalmLensProviderProps<F>) {
   const outer = useContext(CalmLensContext);
-  const { uploadPresetId, token, tokenUrl, baseUrl, createClient, upload, checkStatus } = options;
+  const { uploaderId, token, tokenUrl, baseUrl, createClient, upload, checkStatus } = options;
   const value = useMemo(
     () =>
       withProvidedOptions(outer, {
-        uploadPresetId,
+        uploaderId,
         token,
         tokenUrl,
         baseUrl,
@@ -50,7 +50,7 @@ export function CalmLensProvider<F extends UploadFile = File>({
         upload,
         checkStatus,
       }) as CalmLensProvidedOptions<F>,
-    [outer, uploadPresetId, token, tokenUrl, baseUrl, createClient, upload, checkStatus],
+    [outer, uploaderId, token, tokenUrl, baseUrl, createClient, upload, checkStatus],
   );
   return createElement(CalmLensContext.Provider, { value }, children);
 }
@@ -112,7 +112,7 @@ export const useOwnController = <F extends UploadFile>(
 };
 
 /**
- * Uploads files through an upload preset and re-renders as each one uploads and is checked. Use
+ * Uploads files through an uploader and re-renders as each one uploads and is checked. Use
  * it to build your own upload UI; `CalmLensUploader` is built on it. Uploads still running when
  * the component unmounts are cancelled.
  */

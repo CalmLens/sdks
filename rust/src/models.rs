@@ -587,8 +587,8 @@ string_enum! {
         UsageFreeUploadsExhausted = "usage.free-uploads-exhausted",
         /// `usage.uploads-paused`.
         UsageUploadsPaused = "usage.uploads-paused",
-        /// `upload-preset.daily-limit-reached`.
-        UploadPresetDailyLimitReached = "upload-preset.daily-limit-reached",
+        /// `uploader.daily-limit-reached`.
+        UploaderDailyLimitReached = "uploader.daily-limit-reached",
         /// `author.status-changed`.
         AuthorStatusChanged = "author.status-changed",
         /// `project.member-joined`.
@@ -1270,7 +1270,7 @@ pub struct SubmitAsset {
     #[serde(default)]
     pub metadata: Option<Vec<MetadataItem>>,
     /// Tags for the asset, such as `["catalogue", "backpacks"]`, which it keeps in `tags`.
-    /// Uploads through an upload preset can't set them.
+    /// Uploads through an uploader can't set them.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
     /// Your identifier for who wrote the content. CalmLens only compares it with the authors of
@@ -1295,10 +1295,14 @@ pub struct SubmitAsset {
     /// The folder to put the asset in.
     #[serde(default)]
     pub folder_id: Patch<String>,
-    /// The upload preset to apply: its folder, visibility, file types, size limit, moderation
-    /// policy and processing options. `processing_options`, when set, replace the preset's.
+    /// The uploader to apply: its folder, visibility, file types, size limit, moderation
+    /// policy and processing options. `processing_options`, when set, replace the uploader's.
     #[serde(default)]
-    pub upload_preset_id: Option<String>,
+    pub uploader_id: Option<String>,
+    /// The site the content came from, one of the project's sites, so the site's lists include
+    /// it. Uploads through an uploader take its site.
+    #[serde(default)]
+    pub site_id: Option<String>,
     /// For a multipart upload, the size of the whole file; CalmLens then refuses an upload
     /// that could never finish, and parts that overshoot or fall short.
     #[serde(default)]
@@ -1325,7 +1329,8 @@ impl SubmitAsset {
             external_id: Default::default(),
             external_url: Default::default(),
             folder_id: Default::default(),
-            upload_preset_id: Default::default(),
+            uploader_id: Default::default(),
+            site_id: Default::default(),
             total_size_in_bytes: Default::default(),
             idempotency_key: Default::default(),
         }
@@ -1363,7 +1368,7 @@ impl SubmitAsset {
         self
     }
     /// Tags for the asset, such as `["catalogue", "backpacks"]`, which it keeps in `tags`.
-    /// Uploads through an upload preset can't set them.
+    /// Uploads through an uploader can't set them.
     pub fn tags(mut self, value: impl Into<Vec<String>>) -> Self {
         self.tags = Some(value.into());
         self
@@ -1405,10 +1410,16 @@ impl SubmitAsset {
         self.folder_id = Patch::Null;
         self
     }
-    /// The upload preset to apply: its folder, visibility, file types, size limit, moderation
-    /// policy and processing options. `processing_options`, when set, replace the preset's.
-    pub fn upload_preset_id(mut self, value: impl Into<String>) -> Self {
-        self.upload_preset_id = Some(value.into());
+    /// The uploader to apply: its folder, visibility, file types, size limit, moderation
+    /// policy and processing options. `processing_options`, when set, replace the uploader's.
+    pub fn uploader_id(mut self, value: impl Into<String>) -> Self {
+        self.uploader_id = Some(value.into());
+        self
+    }
+    /// The site the content came from, one of the project's sites, so the site's lists include
+    /// it. Uploads through an uploader take its site.
+    pub fn site_id(mut self, value: impl Into<String>) -> Self {
+        self.site_id = Some(value.into());
         self
     }
     /// For a multipart upload, the size of the whole file; CalmLens then refuses an upload
@@ -1812,6 +1823,12 @@ pub struct ListAssets {
     /// such as `-createdAt,id`. Newest first by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<String>,
+    /// Only assets that came from this site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_id: Option<String>,
+    /// Only assets uploaded through this uploader.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uploader_id: Option<String>,
 }
 impl ListAssets {
     /// Options with nothing set; set them with the methods below.
@@ -1838,6 +1855,85 @@ impl ListAssets {
     /// such as `-createdAt,id`. Newest first by default.
     pub fn sort(mut self, value: impl Into<String>) -> Self {
         self.sort = Some(value.into());
+        self
+    }
+    /// Only assets that came from this site.
+    pub fn site_id(mut self, value: impl Into<String>) -> Self {
+        self.site_id = Some(value.into());
+        self
+    }
+    /// Only assets uploaded through this uploader.
+    pub fn uploader_id(mut self, value: impl Into<String>) -> Self {
+        self.uploader_id = Some(value.into());
+        self
+    }
+}
+
+/// Options for one page of the assets that came from one site, with the same filters as
+/// [`ListAssets`].
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ListSiteAssets {
+    /// The site.
+    pub site_id: String,
+    /// The cursor returned by the previous page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    /// Items per page, 1 to 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+    /// A filter such as `classification.moderation.decision==allowed`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter: Option<String>,
+    /// The sort: `createdAt` and `id`, comma-separated, each descending when prefixed with `-`,
+    /// such as `-createdAt,id`. Newest first by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<String>,
+    /// Only assets uploaded through this uploader.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uploader_id: Option<String>,
+}
+impl ListSiteAssets {
+    /// The first page of site `site_id`'s assets; set the rest with the methods below.
+    pub fn new(site_id: impl Into<String>) -> Self {
+        Self {
+            site_id: site_id.into(),
+            cursor: None,
+            page_size: None,
+            filter: None,
+            sort: None,
+            uploader_id: None,
+        }
+    }
+    /// The cursor returned by the previous page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.cursor = Some(value.into());
+        self
+    }
+    /// Items per page, 1 to 100.
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
+        self
+    }
+    /// A filter such as `classification.moderation.decision==allowed`.
+    pub fn filter(mut self, value: impl Into<String>) -> Self {
+        self.filter = Some(value.into());
+        self
+    }
+    /// The sort: `createdAt` and `id`, comma-separated, each descending when prefixed with `-`,
+    /// such as `-createdAt,id`. Newest first by default.
+    pub fn sort(mut self, value: impl Into<String>) -> Self {
+        self.sort = Some(value.into());
+        self
+    }
+    /// Only assets uploaded through this uploader.
+    pub fn uploader_id(mut self, value: impl Into<String>) -> Self {
+        self.uploader_id = Some(value.into());
         self
     }
 }
@@ -3391,9 +3487,13 @@ pub struct Asset {
     /// The folder, or `None` at the project root.
     #[serde(default)]
     pub folder_id: Option<String>,
-    /// The upload preset the asset was uploaded through.
+    /// The site the asset came from: through one of its uploaders, in a comment, or named on a
+    /// server upload.
     #[serde(default)]
-    pub upload_preset_id: Option<String>,
+    pub site_id: Option<String>,
+    /// The uploader the asset was uploaded through.
+    #[serde(default)]
+    pub uploader_id: Option<String>,
     /// Milliseconds since the Unix epoch.
     pub created_at: u64,
     /// Milliseconds since the Unix epoch.
@@ -4977,10 +5077,12 @@ string_enum! {
         Reason = "reason",
         /// The `resumes-at` fact.
         ResumesAt = "resumes-at",
-        /// The `preset-id` fact.
-        PresetId = "preset-id",
-        /// The `preset-name` fact.
-        PresetName = "preset-name",
+        /// The `uploader-id` fact.
+        UploaderId = "uploader-id",
+        /// The `uploader-name` fact.
+        UploaderName = "uploader-name",
+        /// The `site-id` fact.
+        SiteId = "site-id",
         /// The `daily-limit` fact.
         DailyLimit = "daily-limit",
         /// The `member-user-id` fact.
@@ -6879,9 +6981,12 @@ pub struct ClassifyText {
     /// The folder.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub folder_id: Patch<String>,
-    /// The upload preset to apply.
+    /// The uploader to apply.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub upload_preset_id: Option<String>,
+    pub uploader_id: Option<String>,
+    /// The site the text came from, one of the project's sites, so the site's lists include it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_id: Option<String>,
     /// The `Idempotency-Key`. The SDK generates one when it is `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idempotency_key: Option<String>,
@@ -6902,7 +7007,8 @@ impl ClassifyText {
             external_id: Default::default(),
             external_url: Default::default(),
             folder_id: Default::default(),
-            upload_preset_id: Default::default(),
+            uploader_id: Default::default(),
+            site_id: Default::default(),
             idempotency_key: Default::default(),
         }
     }
@@ -6970,9 +7076,14 @@ impl ClassifyText {
         self.folder_id = Patch::Null;
         self
     }
-    /// The upload preset to apply.
-    pub fn upload_preset_id(mut self, value: impl Into<String>) -> Self {
-        self.upload_preset_id = Some(value.into());
+    /// The uploader to apply.
+    pub fn uploader_id(mut self, value: impl Into<String>) -> Self {
+        self.uploader_id = Some(value.into());
+        self
+    }
+    /// The site the text came from, one of the project's sites, so the site's lists include it.
+    pub fn site_id(mut self, value: impl Into<String>) -> Self {
+        self.site_id = Some(value.into());
         self
     }
     /// The `Idempotency-Key`. The SDK generates one when it is `None`.
@@ -7000,8 +7111,8 @@ impl ClassifyText {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SignUploadToken {
-    /// The upload preset the token may upload through.
-    pub upload_preset_id: String,
+    /// The uploader the token may upload through.
+    pub uploader_id: String,
     /// The external ID the uploaded asset gets. Must not be empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_id: Option<String>,
@@ -7014,7 +7125,7 @@ impl SignUploadToken {
     #[allow(dead_code)]
     pub(crate) fn blank() -> Self {
         Self {
-            upload_preset_id: Default::default(),
+            uploader_id: Default::default(),
             external_id: Default::default(),
             expires_in: Default::default(),
         }
@@ -7033,10 +7144,10 @@ impl SignUploadToken {
     }
 }
 impl SignUploadToken {
-    /// A token for `upload_preset_id` with the default lifetime.
-    pub fn new(upload_preset_id: impl Into<String>) -> Self {
+    /// A token for `uploader_id` with the default lifetime.
+    pub fn new(uploader_id: impl Into<String>) -> Self {
         Self {
-            upload_preset_id: upload_preset_id.into(),
+            uploader_id: uploader_id.into(),
             ..Self::blank()
         }
     }
@@ -7073,6 +7184,12 @@ pub struct SearchAssets {
     /// How many of the best matches to return, 1 to 20 (the API's default is 10).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_size: Option<u32>,
+    /// Only assets that came from this site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_id: Option<String>,
+    /// Only assets uploaded through this uploader.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uploader_id: Option<String>,
 }
 impl SearchAssets {
     /// Every field empty, for the constructors to fill in.
@@ -7082,6 +7199,8 @@ impl SearchAssets {
             query: Default::default(),
             mode: Default::default(),
             page_size: Default::default(),
+            site_id: Default::default(),
+            uploader_id: Default::default(),
         }
     }
 }
@@ -7090,9 +7209,18 @@ impl SearchAssets {
     pub fn new(query: impl Into<String>) -> Self {
         Self {
             query: query.into(),
-            mode: Default::default(),
-            page_size: Default::default(),
+            ..Self::blank()
         }
+    }
+    /// Only assets that came from this site.
+    pub fn site_id(mut self, value: impl Into<String>) -> Self {
+        self.site_id = Some(value.into());
+        self
+    }
+    /// Only assets uploaded through this uploader.
+    pub fn uploader_id(mut self, value: impl Into<String>) -> Self {
+        self.uploader_id = Some(value.into());
+        self
     }
     /// How to match; defaults to `Hybrid`.
     pub fn mode(mut self, value: impl Into<SearchMode>) -> Self {
@@ -7373,6 +7501,10 @@ pub struct Author {
     pub last_seen_at: u64,
     /// The author's revision; send it with an update to refuse it if the author changed since.
     pub revision: u64,
+    /// The author's uploads on one site, present when the list is filtered by site. Status and
+    /// strikes above stay project-wide.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site: Option<AuthorSiteActivity>,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<Author, _>")]
     pub extra: HashMap<String, Value>,
@@ -7401,6 +7533,30 @@ impl Author {
             ..Self::default()
         }
     }
+}
+
+/// An author's uploads on one site.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AuthorSiteActivity {
+    /// The site ID.
+    pub site_id: String,
+    /// The author's uploads on this site whose current decision blocks or purges them.
+    pub strikes: u64,
+    /// When CalmLens first saw an upload by the author on this site, in milliseconds since the
+    /// Unix epoch.
+    pub first_seen_at: u64,
+    /// When CalmLens last saw an upload by the author on this site, in milliseconds since the
+    /// Unix epoch.
+    pub last_seen_at: u64,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<AuthorSiteActivity, _>")]
+    pub extra: HashMap<String, Value>,
 }
 
 /// A page of a project's authors, most recently seen first.
@@ -7464,6 +7620,10 @@ pub struct ListAuthors {
     /// by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<String>,
+    /// Only authors with uploads on this site, each with its `site` counts. Authors and their
+    /// status stay project-wide.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_id: Option<String>,
 }
 impl ListAuthors {
     /// Options with nothing set; set them with the methods below.
@@ -7487,6 +7647,70 @@ impl ListAuthors {
     }
     /// The sort: up to two of `lastSeenAt`, `createdAt`, `strikes` and `id`, comma-separated,
     /// each descending when prefixed with `-`, such as `-strikes,id`.
+    pub fn sort(mut self, value: impl Into<String>) -> Self {
+        self.sort = Some(value.into());
+        self
+    }
+    /// Only authors with uploads on this site, each with its `site` counts.
+    pub fn site_id(mut self, value: impl Into<String>) -> Self {
+        self.site_id = Some(value.into());
+        self
+    }
+}
+
+/// Options for one page of the authors with uploads on one site, each with its `site` counts.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ListSiteAuthors {
+    /// The site.
+    pub site_id: String,
+    /// The previous page's `next_cursor`; omit for the first page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    /// Authors per page, 1 to 100 (the API's default is 50).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+    /// Only authors with this stored status.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<AuthorStatus>,
+    /// The sort: up to two of `lastSeenAt`, `createdAt`, `strikes` and `id`, comma-separated,
+    /// each descending when prefixed with `-`. Most recently seen first by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<String>,
+}
+impl ListSiteAuthors {
+    /// The first page of site `site_id`'s authors; set the rest with the methods below.
+    pub fn new(site_id: impl Into<String>) -> Self {
+        Self {
+            site_id: site_id.into(),
+            cursor: None,
+            page_size: None,
+            status: None,
+            sort: None,
+        }
+    }
+    /// The previous page's `next_cursor`; omit for the first page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.cursor = Some(value.into());
+        self
+    }
+    /// Authors per page, 1 to 100 (the API's default is 50).
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
+        self
+    }
+    /// Only authors with this stored status.
+    pub fn status(mut self, value: impl Into<AuthorStatus>) -> Self {
+        self.status = Some(value.into());
+        self
+    }
+    /// The sort: up to two of `lastSeenAt`, `createdAt`, `strikes` and `id`, comma-separated,
+    /// each descending when prefixed with `-`.
     pub fn sort(mut self, value: impl Into<String>) -> Self {
         self.sort = Some(value.into());
         self
@@ -7891,6 +8115,10 @@ pub struct Site {
     /// The origins the site's pages load from, such as `https://example.com`.
     #[serde(default)]
     pub origins: Vec<String>,
+    /// The folder new uploads from the site's visitors go into, through its uploaders and
+    /// comments, unless an uploader names its own folder; `None` puts them in the project's root.
+    #[serde(default)]
+    pub default_folder_id: Option<String>,
     /// The CalmLens Comments settings.
     pub comments: CommentSettings,
     /// Milliseconds since the Unix epoch.
@@ -7991,6 +8219,10 @@ pub struct CreateSite {
     /// Up to 20 origins the site's pages load from, such as `https://example.com`, without a
     /// path. Visitors' requests are accepted only from these.
     pub origins: Vec<String>,
+    /// The folder new uploads from the site's visitors go into, unless an uploader names its
+    /// own folder. Left out or `null` puts them in the project's root.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub default_folder_id: Patch<String>,
     /// Comments settings that differ from the defaults.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comments: Option<CommentSettingsUpdate>,
@@ -8005,8 +8237,15 @@ impl CreateSite {
         Self {
             name: name.into(),
             origins: origins.into_iter().map(Into::into).collect(),
+            default_folder_id: Patch::Missing,
             comments: None,
         }
+    }
+    /// The folder new uploads from the site's visitors go into, unless an uploader names its
+    /// own folder.
+    pub fn default_folder_id(mut self, value: impl Into<String>) -> Self {
+        self.default_folder_id = Patch::Value(value.into());
+        self
     }
     /// Comments settings that differ from the defaults.
     pub fn comments(mut self, value: CommentSettingsUpdate) -> Self {
@@ -8069,6 +8308,10 @@ pub struct UpdateSite {
     /// The new origins, replacing the current ones.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origins: Option<Vec<String>>,
+    /// The folder new uploads from the site's visitors go into; `null` puts them in the
+    /// project's root.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub default_folder_id: Patch<String>,
     /// Comments settings to change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comments: Option<CommentSettingsUpdate>,
@@ -8084,9 +8327,21 @@ impl UpdateSite {
             site_id: site_id.into(),
             name: None,
             origins: None,
+            default_folder_id: Patch::Missing,
             comments: None,
             revision: None,
         }
+    }
+    /// The folder new uploads from the site's visitors go into.
+    pub fn default_folder_id(mut self, value: impl Into<String>) -> Self {
+        self.default_folder_id = Patch::Value(value.into());
+        self
+    }
+    /// Clears `default_folder_id`, so new uploads go into the project's root: sends `null`,
+    /// where leaving it out keeps the current value.
+    pub fn clear_default_folder_id(mut self) -> Self {
+        self.default_folder_id = Patch::Null;
+        self
     }
     /// The new name.
     pub fn name(mut self, value: impl Into<String>) -> Self {
@@ -10104,7 +10359,7 @@ string_enum! {
 }
 
 /// A moderation policy. Policies belong to the organisation and its projects share them; each
-/// project moderates with one, and an upload preset can name another for its own uploads.
+/// project moderates with one, and an uploader can name another for its own uploads.
 /// `revision` counts saved changes and guards every change, separately from the preset release in
 /// `preset.version`.
 #[cfg_attr(
@@ -10129,7 +10384,7 @@ pub struct Policy {
     /// Where the policy started from a built-in preset, or `None`.
     #[serde(default)]
     pub preset: Option<PolicyPresetOrigin>,
-    /// Projects this policy moderates, as their policy or through one of their upload presets.
+    /// Projects this policy moderates, as their policy or through one of their uploaders.
     #[serde(default)]
     pub project_ids: Vec<String>,
     /// Milliseconds since the Unix epoch.
@@ -10814,17 +11069,17 @@ impl AssignPolicy {
 }
 
 string_enum! {
-    /// Who can upload through an upload preset from a browser or app.
-    UploadPresetAccess {
+    /// Who can upload through an uploader from a browser or app.
+    UploaderAccess {
         /// Needs an upload token signed by your server.
         Token = "token",
-        /// Accepts the preset ID alone; the preset needs a daily upload limit.
+        /// Accepts the uploader ID alone; the uploader needs a daily upload limit.
         Anyone = "anyone",
     }
 }
 
 /// The rules for uploads from browsers and apps, addressed by its `key` in deploys that declare
-/// presets in code.
+/// uploaders in code.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -10832,60 +11087,60 @@ string_enum! {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct UploadPreset {
-    /// The upload preset ID.
+pub struct Uploader {
+    /// The uploader ID.
     pub id: String,
     /// The owning project.
     pub project_id: String,
-    /// Who created the preset, when a person did.
+    /// The site the uploader belongs to. Browser uploads are accepted only from the site's
+    /// origins, and their assets record the site.
+    pub site_id: String,
+    /// Who created the uploader, when a person did.
     #[serde(default)]
     pub created_by_user_id: Option<String>,
     /// The key, unique in the project.
     pub key: String,
-    /// Counts the preset's changes; send it back to refuse a change made since you read it.
+    /// Counts the uploader's changes; send it back to refuse a change made since you read it.
     pub revision: u64,
     /// The display name.
     pub name: String,
     /// Who can upload from a browser or app.
-    pub access: UploadPresetAccess,
-    /// Whether the preset accepts uploads.
+    pub access: UploaderAccess,
+    /// Whether the uploader accepts uploads.
     pub enabled: bool,
-    /// MIME types the preset accepts, such as `image/*`; `None` accepts any supported type.
+    /// MIME types the uploader accepts, such as `image/*`; `None` accepts any supported type.
     #[serde(default)]
     pub allowed_content_types: Option<Vec<String>>,
-    /// The largest upload the preset accepts, in bytes; `None` uses the standard upload limits.
+    /// The largest upload the uploader accepts, in bytes; `None` uses the standard upload limits.
     #[serde(default)]
     pub max_size_in_bytes: Option<u64>,
     /// The folder uploads go into; `None` uses the project's root.
     #[serde(default)]
     pub folder_id: Option<String>,
-    /// The moderation policy for uploads through the preset; `None` uses the project's policy.
+    /// The moderation policy for uploads through the uploader; `None` uses the project's policy.
     #[serde(default)]
     pub policy_id: Option<String>,
     /// The visibility of uploaded assets.
     pub visibility: Visibility,
-    /// Processing options for every upload through the preset.
+    /// Processing options for every upload through the uploader.
     #[serde(default)]
     pub processing_options: Option<ProcessingOptions>,
     /// Whether browser uploads see the moderation decision for their own upload.
     pub reveal_decision: bool,
-    /// The most uploads the preset accepts from each client (IP address) per UTC day.
+    /// The most uploads the uploader accepts from each client (IP address) per UTC day.
     #[serde(default)]
     pub daily_upload_limit: Option<u64>,
-    /// Sites allowed to upload from the browser; `None` allows any site.
-    #[serde(default)]
-    pub allowed_origins: Option<Vec<String>>,
     /// Milliseconds since the Unix epoch.
     pub created_at: u64,
     /// Milliseconds since the Unix epoch.
     #[serde(default)]
     pub updated_at: Option<u64>,
     /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<UploadPreset, _>")]
+    #[serde(flatten, deserialize_with = "extra_fields::<Uploader, _>")]
     pub extra: HashMap<String, Value>,
 }
 
-/// A page of the project's upload presets.
+/// A page of the project's uploaders.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -10893,36 +11148,36 @@ pub struct UploadPreset {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct UploadPresetPage {
-    /// The upload presets on this page.
+pub struct UploaderPage {
+    /// The uploaders on this page.
     #[serde(default)]
-    pub items: Vec<UploadPreset>,
+    pub items: Vec<Uploader>,
     /// The cursor for the next page, or None.
     #[serde(default)]
     pub next_cursor: Option<String>,
     /// Whether another page follows.
     pub has_more: bool,
     /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<UploadPresetPage, _>")]
+    #[serde(flatten, deserialize_with = "extra_fields::<UploaderPage, _>")]
     pub extra: HashMap<String, Value>,
     /// The HTTP response this came from, read with `last_response()`.
     #[serde(skip)]
     pub(crate) last_response: ResponseSlot,
 }
-impl UploadPresetPage {
+impl UploaderPage {
     /// The HTTP response this result came from (status, request ID and headers), or `None`
     /// for one decoded or built by hand.
     pub fn last_response(&self) -> Option<&LastResponse> {
         self.last_response.0.as_deref()
     }
 }
-impl Responded for UploadPresetPage {
+impl Responded for UploaderPage {
     fn set_last_response(&mut self, response: LastResponse) {
         self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
     }
 }
 
-/// Options for one page of the project's upload presets.
+/// Options for one page of the project's uploaders.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -10930,19 +11185,22 @@ impl Responded for UploadPresetPage {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct ListUploadPresets {
+pub struct ListUploaders {
     /// The previous page's `next_cursor`; omit for the first page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
-    /// Upload presets per page, 1 to 100 (the API's default is 50).
+    /// Uploaders per page, 1 to 100 (the API's default is 50).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_size: Option<u32>,
     /// The sort: `createdAt` and `id`, comma-separated, each descending when prefixed with `-`,
     /// such as `-createdAt`. Oldest first by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<String>,
+    /// Only the site's uploaders.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_id: Option<String>,
 }
-impl ListUploadPresets {
+impl ListUploaders {
     /// Options with nothing set; set them with the methods below.
     pub fn new() -> Self {
         Self::default()
@@ -10952,7 +11210,62 @@ impl ListUploadPresets {
         self.cursor = Some(value.into());
         self
     }
-    /// Upload presets per page, 1 to 100 (the API's default is 50).
+    /// Uploaders per page, 1 to 100 (the API's default is 50).
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
+        self
+    }
+    /// The sort: `createdAt` and `id`, comma-separated, each descending when prefixed with `-`,
+    /// such as `-createdAt`. Oldest first by default.
+    pub fn sort(mut self, value: impl Into<String>) -> Self {
+        self.sort = Some(value.into());
+        self
+    }
+    /// Only the site's uploaders.
+    pub fn site_id(mut self, value: impl Into<String>) -> Self {
+        self.site_id = Some(value.into());
+        self
+    }
+}
+
+/// Options for one page of a site's uploaders, oldest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ListSiteUploaders {
+    /// The site.
+    pub site_id: String,
+    /// The previous page's `next_cursor`; omit for the first page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    /// Uploaders per page, 1 to 100 (the API's default is 50).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+    /// The sort: `createdAt` and `id`, comma-separated, each descending when prefixed with `-`,
+    /// such as `-createdAt`. Oldest first by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<String>,
+}
+impl ListSiteUploaders {
+    /// The first page of site `site_id`'s uploaders; set the rest with the methods below.
+    pub fn new(site_id: impl Into<String>) -> Self {
+        Self {
+            site_id: site_id.into(),
+            cursor: None,
+            page_size: None,
+            sort: None,
+        }
+    }
+    /// The previous page's `next_cursor`; omit for the first page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.cursor = Some(value.into());
+        self
+    }
+    /// Uploaders per page, 1 to 100 (the API's default is 50).
     pub fn page_size(mut self, value: u32) -> Self {
         self.page_size = Some(value);
         self
@@ -10965,9 +11278,9 @@ impl ListUploadPresets {
     }
 }
 
-/// One upload preset's whole definition, by `key`, for
-/// [`UploadPresetsClient::ensure`](crate::UploadPresetsClient::ensure). The definition replaces
-/// the stored preset, so a field left out (`None` or [`Patch::Missing`]) takes its default rather
+/// One uploader's whole definition, by `key`, for
+/// [`UploadersClient::ensure`](crate::UploadersClient::ensure). The definition replaces
+/// the stored uploader, so a field left out (`None` or [`Patch::Missing`]) takes its default rather
 /// than keeping its stored value.
 #[cfg_attr(
     feature = "strict-contract",
@@ -10976,56 +11289,55 @@ impl ListUploadPresets {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct UploadPresetDefinition {
+pub struct UploaderDefinition {
     /// The key, unique in the project: lowercase letters, digits and inner hyphens, at most 64
     /// characters.
     pub key: String,
-    /// The `revision` you last read, which refuses a preset changed since with
-    /// `upload-preset/revision-conflict`. Send 0 to create it only if no preset has this key;
-    /// omit it to create or replace the preset whatever its revision.
+    /// The `revision` you last read, which refuses an uploader changed since with
+    /// `uploader/revision-conflict`. Send 0 to create it only if no uploader has this key;
+    /// omit it to create or replace the uploader whatever its revision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<u64>,
     /// The display name.
     pub name: String,
+    /// The site the uploader belongs to: browser uploads are accepted only from its origins.
+    pub site_id: String,
     /// Who can upload from a browser or app. Defaults to `token`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub access: Option<UploadPresetAccess>,
-    /// Whether the preset accepts uploads. Defaults to `true`.
+    pub access: Option<UploaderAccess>,
+    /// Whether the uploader accepts uploads. Defaults to `true`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
-    /// MIME types the preset accepts, such as `image/*`. Empty or left out accepts any supported
+    /// MIME types the uploader accepts, such as `image/*`. Empty or left out accepts any supported
     /// type.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub allowed_content_types: Patch<Vec<String>>,
-    /// The largest upload the preset accepts, in bytes. Left out uses the standard upload limits.
+    /// The largest upload the uploader accepts, in bytes. Left out uses the standard upload limits.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub max_size_in_bytes: Patch<u64>,
     /// The folder uploads go into. Left out uses the project's root.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub folder_id: Patch<String>,
-    /// The moderation policy for uploads through the preset, one of the organisation's policies.
+    /// The moderation policy for uploads through the uploader, one of the organisation's policies.
     /// Left out uses the project's policy.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub policy_id: Patch<String>,
     /// The visibility of uploaded assets. Defaults to `private`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visibility: Option<Visibility>,
-    /// Processing options for every upload through the preset.
+    /// Processing options for every upload through the uploader.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub processing_options: Patch<ProcessingOptions>,
     /// Whether browser uploads see the moderation decision for their own upload. Defaults to
     /// `false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reveal_decision: Option<bool>,
-    /// The most uploads the preset accepts from each client (IP address) per UTC day. Required
+    /// The most uploads the uploader accepts from each client (IP address) per UTC day. Required
     /// when `access` is `anyone`.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub daily_upload_limit: Patch<u64>,
-    /// Sites allowed to upload from the browser. Empty or left out allows any site.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub allowed_origins: Patch<Vec<String>>,
 }
-impl UploadPresetDefinition {
+impl UploaderDefinition {
     /// Every field empty, for the constructors to fill in.
     #[allow(dead_code)]
     pub(crate) fn blank() -> Self {
@@ -11033,6 +11345,7 @@ impl UploadPresetDefinition {
             key: Default::default(),
             revision: Default::default(),
             name: Default::default(),
+            site_id: Default::default(),
             access: Default::default(),
             enabled: Default::default(),
             allowed_content_types: Default::default(),
@@ -11043,29 +11356,28 @@ impl UploadPresetDefinition {
             processing_options: Default::default(),
             reveal_decision: Default::default(),
             daily_upload_limit: Default::default(),
-            allowed_origins: Default::default(),
         }
     }
 }
-impl UploadPresetDefinition {
-    /// The `revision` you last read, which refuses a preset changed since with
-    /// `upload-preset/revision-conflict`. Send 0 to create it only if no preset has this key;
-    /// omit it to create or replace the preset whatever its revision.
+impl UploaderDefinition {
+    /// The `revision` you last read, which refuses an uploader changed since with
+    /// `uploader/revision-conflict`. Send 0 to create it only if no uploader has this key;
+    /// omit it to create or replace the uploader whatever its revision.
     pub fn revision(mut self, value: u64) -> Self {
         self.revision = Some(value);
         self
     }
     /// Who can upload from a browser or app. Defaults to `token`.
-    pub fn access(mut self, value: impl Into<UploadPresetAccess>) -> Self {
+    pub fn access(mut self, value: impl Into<UploaderAccess>) -> Self {
         self.access = Some(value.into());
         self
     }
-    /// Whether the preset accepts uploads. Defaults to `true`.
+    /// Whether the uploader accepts uploads. Defaults to `true`.
     pub fn enabled(mut self, value: bool) -> Self {
         self.enabled = Some(value);
         self
     }
-    /// MIME types the preset accepts, such as `image/*`. Empty or left out accepts any supported
+    /// MIME types the uploader accepts, such as `image/*`. Empty or left out accepts any supported
     /// type.
     pub fn allowed_content_types(mut self, value: impl Into<Vec<String>>) -> Self {
         self.allowed_content_types = Patch::Value(value.into());
@@ -11076,7 +11388,7 @@ impl UploadPresetDefinition {
         self.allowed_content_types = Patch::Null;
         self
     }
-    /// The largest upload the preset accepts, in bytes. Left out uses the standard upload limits.
+    /// The largest upload the uploader accepts, in bytes. Left out uses the standard upload limits.
     pub fn max_size_in_bytes(mut self, value: u64) -> Self {
         self.max_size_in_bytes = Patch::Value(value);
         self
@@ -11096,7 +11408,7 @@ impl UploadPresetDefinition {
         self.folder_id = Patch::Null;
         self
     }
-    /// The moderation policy for uploads through the preset, one of the organisation's policies.
+    /// The moderation policy for uploads through the uploader, one of the organisation's policies.
     /// Left out uses the project's policy.
     pub fn policy_id(mut self, value: impl Into<String>) -> Self {
         self.policy_id = Patch::Value(value.into());
@@ -11112,7 +11424,7 @@ impl UploadPresetDefinition {
         self.visibility = Some(value.into());
         self
     }
-    /// Processing options for every upload through the preset.
+    /// Processing options for every upload through the uploader.
     pub fn processing_options(mut self, value: impl Into<ProcessingOptions>) -> Self {
         self.processing_options = Patch::Value(value.into());
         self
@@ -11128,7 +11440,7 @@ impl UploadPresetDefinition {
         self.reveal_decision = Some(value);
         self
     }
-    /// The most uploads the preset accepts from each client (IP address) per UTC day. Required
+    /// The most uploads the uploader accepts from each client (IP address) per UTC day. Required
     /// when `access` is `anyone`.
     pub fn daily_upload_limit(mut self, value: u64) -> Self {
         self.daily_upload_limit = Patch::Value(value);
@@ -11139,29 +11451,24 @@ impl UploadPresetDefinition {
         self.daily_upload_limit = Patch::Null;
         self
     }
-    /// Sites allowed to upload from the browser. Empty or left out allows any site.
-    pub fn allowed_origins(mut self, value: impl Into<Vec<String>>) -> Self {
-        self.allowed_origins = Patch::Value(value.into());
-        self
-    }
-    /// Clears `allowed_origins`: sends `null`, where leaving it out keeps the current value.
-    pub fn clear_allowed_origins(mut self) -> Self {
-        self.allowed_origins = Patch::Null;
-        self
-    }
 }
-impl UploadPresetDefinition {
-    /// A preset `key` named `name`, with every other field at its default.
-    pub fn new(key: impl Into<String>, name: impl Into<String>) -> Self {
+impl UploaderDefinition {
+    /// An uploader `key` named `name` on site `site_id`, with every other field at its default.
+    pub fn new(
+        key: impl Into<String>,
+        name: impl Into<String>,
+        site_id: impl Into<String>,
+    ) -> Self {
         Self {
             key: key.into(),
             name: name.into(),
+            site_id: site_id.into(),
             ..Self::blank()
         }
     }
 }
 
-/// Options for [`UploadPresetsClient::ensure`](crate::UploadPresetsClient::ensure).
+/// Options for [`UploadersClient::ensure`](crate::UploadersClient::ensure).
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -11169,29 +11476,29 @@ impl UploadPresetDefinition {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct EnsureUploadPresets {
-    /// The presets, returned in the same order.
-    pub upload_presets: Vec<UploadPresetDefinition>,
+pub struct EnsureUploaders {
+    /// The uploaders, returned in the same order.
+    pub uploaders: Vec<UploaderDefinition>,
 }
-impl EnsureUploadPresets {
+impl EnsureUploaders {
     /// Every field empty, for the constructors to fill in.
     #[allow(dead_code)]
     pub(crate) fn blank() -> Self {
         Self {
-            upload_presets: Default::default(),
+            uploaders: Default::default(),
         }
     }
 }
-impl EnsureUploadPresets {
-    /// Options with `upload_presets`; set the rest with the methods below.
-    pub fn new(upload_presets: impl Into<Vec<UploadPresetDefinition>>) -> Self {
+impl EnsureUploaders {
+    /// Options with `uploaders`; set the rest with the methods below.
+    pub fn new(uploaders: impl Into<Vec<UploaderDefinition>>) -> Self {
         Self {
-            upload_presets: upload_presets.into(),
+            uploaders: uploaders.into(),
         }
     }
 }
 
-/// The stored presets from [`UploadPresetsClient::ensure`](crate::UploadPresetsClient::ensure).
+/// The stored uploaders from [`UploadersClient::ensure`](crate::UploadersClient::ensure).
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -11199,34 +11506,34 @@ impl EnsureUploadPresets {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct EnsureUploadPresetsResponse {
-    /// The stored presets, in the order they were sent.
+pub struct EnsureUploadersResponse {
+    /// The stored uploaders, in the order they were sent.
     #[serde(default)]
-    pub upload_presets: Vec<UploadPreset>,
+    pub uploaders: Vec<Uploader>,
     /// Fields this SDK version does not know.
     #[serde(
         flatten,
-        deserialize_with = "extra_fields::<EnsureUploadPresetsResponse, _>"
+        deserialize_with = "extra_fields::<EnsureUploadersResponse, _>"
     )]
     pub extra: HashMap<String, Value>,
     /// The HTTP response this came from, read with `last_response()`.
     #[serde(skip)]
     pub(crate) last_response: ResponseSlot,
 }
-impl EnsureUploadPresetsResponse {
+impl EnsureUploadersResponse {
     /// The HTTP response this result came from (status, request ID and headers), or `None`
     /// for one decoded or built by hand.
     pub fn last_response(&self) -> Option<&LastResponse> {
         self.last_response.0.as_deref()
     }
 }
-impl Responded for EnsureUploadPresetsResponse {
+impl Responded for EnsureUploadersResponse {
     fn set_last_response(&mut self, response: LastResponse) {
         self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
     }
 }
 
-/// Identifies an upload preset.
+/// Identifies an uploader.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -11234,40 +11541,40 @@ impl Responded for EnsureUploadPresetsResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct UploadPresetId {
-    /// The upload preset ID.
-    pub upload_preset_id: String,
+pub struct UploaderId {
+    /// The uploader ID.
+    pub uploader_id: String,
 }
-impl UploadPresetId {
+impl UploaderId {
     /// Every field empty, for the constructors to fill in.
     #[allow(dead_code)]
     pub(crate) fn blank() -> Self {
         Self {
-            upload_preset_id: Default::default(),
+            uploader_id: Default::default(),
         }
     }
 }
-impl UploadPresetId {}
-impl From<&str> for UploadPresetId {
+impl UploaderId {}
+impl From<&str> for UploaderId {
     fn from(value: &str) -> Self {
         Self::new(value)
     }
 }
-impl From<String> for UploadPresetId {
+impl From<String> for UploaderId {
     fn from(value: String) -> Self {
         Self::new(value)
     }
 }
-impl From<&String> for UploadPresetId {
+impl From<&String> for UploaderId {
     fn from(value: &String) -> Self {
         Self::new(value)
     }
 }
-impl UploadPresetId {
-    /// Identifies upload preset `upload_preset_id`.
-    pub fn new(upload_preset_id: impl Into<String>) -> Self {
+impl UploaderId {
+    /// Identifies uploader `uploader_id`.
+    pub fn new(uploader_id: impl Into<String>) -> Self {
         Self {
-            upload_preset_id: upload_preset_id.into(),
+            uploader_id: uploader_id.into(),
         }
     }
 }

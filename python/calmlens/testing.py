@@ -369,7 +369,7 @@ _INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revi
 _BOOL_QUERY = {"wait", "isFinal"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
-                       "context", "externalId", "externalUrl", "folderId", "uploadPresetId")
+                       "context", "externalId", "externalUrl", "folderId", "uploaderId", "siteId")
 _MIB = 1024 * 1024
 
 
@@ -390,13 +390,13 @@ class MockApiKeyGrant(TypedDict):
 
 
 def sign_upload_token(api_key: str, *, now: int, nonce: str,
-                      upload_preset_id: str = _UNSET, external_id: str = _UNSET,
+                      uploader_id: str = _UNSET, external_id: str = _UNSET,
                       expires_in: int = _UNSET) -> SignedUploadToken:
     """Sign an upload token like ``client.upload_tokens.sign``, with the same validation, at a
     fixed ``now`` (milliseconds since the epoch) with a fixed ``nonce``, so the token is the
     same every time, for comparing with known tokens in tests. Options are the same keyword
     arguments as ``upload_tokens.sign``."""
-    merged = _merge("uploadTokens.sign", upload_preset_id=upload_preset_id, external_id=external_id,
+    merged = _merge("uploadTokens.sign", uploader_id=uploader_id, external_id=external_id,
                     expires_in=expires_in)
     return _sign_upload_token(api_key, merged, now, nonce)
 
@@ -889,8 +889,8 @@ _SITES_MAX_PER_PROJECT = 50
 _SITE_ORIGINS_MAX = 20
 #: An origin as the API accepts it once trimmed and lowercased: a scheme and host, with no path.
 _SITE_ORIGIN = re.compile(r"https?://[a-z0-9.-]+(:[0-9]{1,5})?")
-_SITE_CREATE_KEYS = ("name", "origins", "comments")
-_SITE_UPDATE_KEYS = ("name", "origins", "comments", "revision")
+_SITE_CREATE_KEYS = ("name", "origins", "defaultFolderId", "comments")
+_SITE_UPDATE_KEYS = ("name", "origins", "defaultFolderId", "comments", "revision")
 _SITE_ID = re.compile(r"site_[0-9A-Za-z]{20}")
 #: The most custom domains a project can have (CustomDomain.ts, CUSTOM_DOMAINS_MAX_PER_PROJECT).
 _CUSTOM_DOMAINS_MAX_PER_PROJECT = 10
@@ -951,7 +951,7 @@ _OPERATIONS = frozenset({
     "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
     "hashLists.removeEntry", "sites.list", "sites.iterate", "sites.create", "sites.retrieve", "sites.update",
-    "sites.delete", "sites.importComments",
+    "sites.delete", "sites.importComments", "sites.listAssets", "sites.listAuthors", "sites.listUploaders",
     "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
     "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve",
     "commentThreads.update", "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
@@ -959,8 +959,8 @@ _OPERATIONS = frozenset({
     "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
     "policies.update", "policies.reset", "policies.upgrade", "policies.setAutomaticUpdates", "policies.delete",
     "policies.retrieveAssigned", "policies.assign", "lenses.list", "lenses.iterate", "lenses.create",
-    "lenses.retrieve", "lenses.update", "lenses.delete", "ensureLens", "ensureLenses", "uploadPresets.list",
-    "uploadPresets.iterate", "uploadPresets.ensure", "uploadPresets.delete", "projectSettings.get",
+    "lenses.retrieve", "lenses.update", "lenses.delete", "ensureLens", "ensureLenses", "uploaders.list",
+    "uploaders.iterate", "uploaders.ensure", "uploaders.delete", "projectSettings.get",
     "projectSettings.update", "projectSettings.patch", "metadataFields.list", "metadataFields.ensure", "metadataFields.delete"})
 
 
@@ -1570,7 +1570,7 @@ def _bounded_int(value: Any, path: str, maximum: int | None, coerce: bool = Fals
 
 
 def _is_file_accepted(name: object, content_type: str, accepted: Iterable[str]) -> bool:
-    """Whether a preset's accepted types take a file, each a MIME type, a ``type/*`` wildcard or a
+    """Whether an uploader's accepted types take a file, each a MIME type, a ``type/*`` wildcard or a
     ``.extension``, as the upload controller reads them."""
     file_type, file_name = content_type.lower(), name.lower() if isinstance(name, str) else ""
 
@@ -1865,8 +1865,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # their reset ``baseline``) and the one the project moderates with.
         self._policies: dict[str, dict[str, Any]] = {}
         self._project_policy_id: str | None = None
-        self._upload_presets: dict[str, dict[str, Any]] = {}
-        # Nonces of the upload tokens ``receive_preset_upload`` has used.
+        self._uploaders: dict[str, dict[str, Any]] = {}
+        # Nonces of the upload tokens ``receive_uploader_upload`` has used.
         self._used_upload_tokens: set[str] = set()
         self._settings_revision = 1
         self._project_settings_values: dict[str, Any] = {}
@@ -2050,17 +2050,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._moderate_stored(asset, "complete", None if decision is None else _to_decision(decision))
             return Asset(self._published(asset))
 
-    def receive_preset_upload(self, upload_preset_id: str, content: bytes | str, *, name: str,
+    def receive_uploader_upload(self, uploader_id: str, content: bytes | str, *, name: str,
                               content_type: str | None = None, upload_token: str | None = None,
                               wait: bool = True) -> Asset:
-        """Receive an upload through an upload preset as if a browser sent it, for testing what
+        """Receive an upload through an uploader as if a browser sent it, for testing what
         your server does with uploads it never makes itself (its ``asset.*`` events, webhooks or
-        lookups). ``upload_token`` is a token from ``upload_tokens.sign``: like the API, a preset
+        lookups). ``upload_token`` is a token from ``upload_tokens.sign``: like the API, an uploader
         with ``access: "token"`` needs one, each token uploads one asset, and the asset takes the
-        token's external ID. The preset's folder, visibility, processing options, accepted types and
+        token's external ID. The uploader's folder, visibility, processing options, accepted types and
         size limit apply. It arrives as a file, as browsers send them: ``content`` as a string is a
         ``text/plain`` file unless ``content_type`` says otherwise. ``wait=False`` queues it, as ``?wait=false`` does. Raises the API's errors,
-        such as ``upload-preset/token-required`` or ``upload-token/used``."""
+        such as ``uploader/token-required`` or ``upload-token/used``."""
         if not isinstance(name, str) or not name:
             raise _invalid("name is required")
         data = content.encode("utf-8") if isinstance(content, str) else content
@@ -2069,24 +2069,24 @@ class MockCalmLensServerClient(CalmLensServerClient):
         mime = content_type or ("text/plain" if isinstance(content, str) else "application/octet-stream")
         with self._state_lock:
             try:
-                return Asset(self._published(self._receive_preset_upload(
-                    upload_preset_id, data, name, mime, upload_token, wait)))
+                return Asset(self._published(self._receive_uploader_upload(
+                    uploader_id, data, name, mime, upload_token, wait)))
             except _Failure as failure:
                 raise _error(failure.code, failure.message or failure.code, failure.details,
                              status=failure.status) from None
 
-    def _receive_preset_upload(self, preset_id: str, content: bytes, name: str, mime: str,
+    def _receive_uploader_upload(self, uploader_id: str, content: bytes, name: str, mime: str,
                                token: str | None, wait: bool) -> dict[str, Any]:
-        """Like the API's preset upload route: the preset, then the token, then the upload."""
-        preset = next((preset for preset in self._upload_presets.values() if preset["id"] == preset_id), None)
-        if preset is None:
-            raise _Failure(error_codes.UPLOAD_PRESET_NOT_FOUND)
-        if not preset["enabled"]:
-            raise _Failure(error_codes.UPLOAD_PRESET_DISABLED)
-        claims = self._read_upload_token(token, preset_id) if token is not None else None
-        if preset["access"] == "token" and claims is None:
-            raise _Failure(error_codes.UPLOAD_PRESET_TOKEN_REQUIRED)
-        options: dict[str, Any] = {"name": name, "uploadPresetId": preset_id}
+        """Like the API's uploader upload route: the uploader, then the token, then the upload."""
+        uploader = next((uploader for uploader in self._uploaders.values() if uploader["id"] == uploader_id), None)
+        if uploader is None:
+            raise _Failure(error_codes.UPLOADER_NOT_FOUND)
+        if not uploader["enabled"]:
+            raise _Failure(error_codes.UPLOADER_DISABLED)
+        claims = self._read_upload_token(token, uploader_id) if token is not None else None
+        if uploader["access"] == "token" and claims is None:
+            raise _Failure(error_codes.UPLOADER_TOKEN_REQUIRED)
+        options: dict[str, Any] = {"name": name, "uploaderId": uploader_id}
         if claims is not None and claims.get("x") is not None:
             options["externalId"] = claims["x"]
         # The upload form a browser sends: the options part, then the file.
@@ -2102,9 +2102,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._used_upload_tokens.add(claims["n"])
         return asset
 
-    def _read_upload_token(self, token: str, preset_id: str) -> dict[str, Any]:
+    def _read_upload_token(self, token: str, uploader_id: str) -> dict[str, Any]:
         """An upload token's claims, checked as the API checks them: signed with the mock's key for
-        this preset, unexpired and unused."""
+        this uploader, unexpired and unused."""
         match = re.fullmatch(r"clut_([A-Za-z0-9_-]+)\.([0-9a-f]{64})", token)
         if match is None:
             raise _Failure(error_codes.UPLOAD_TOKEN_INVALID)
@@ -2115,8 +2115,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
         except ValueError:
             claims = None
-        # In the API's order: the preset, the expiry, the lifetime, then the signature.
-        if not isinstance(claims, dict) or claims.get("u") != preset_id:
+        # In the API's order: the uploader, the expiry, the lifetime, then the signature.
+        if not isinstance(claims, dict) or claims.get("u") != uploader_id:
             raise _Failure(error_codes.UPLOAD_TOKEN_INVALID)
         if not isinstance(claims.get("e"), int) or claims["e"] <= self.now():
             raise _Failure(error_codes.UPLOAD_TOKEN_EXPIRED)
@@ -2499,14 +2499,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return ["authors.list"]
             if route == "sites":
                 return ["sites.list", "sites.iterate"] if method == "GET" else ["sites.create"]
+            if len(parts) == 5 and parts[2] == "sites" and parts[4] in ("assets", "authors", "uploaders"):
+                return ["sites.list" + parts[4].capitalize()]
             if route == "domains":
                 return ["domains.list", "domains.iterate"] if method == "GET" else ["domains.create"]
             if len(parts) == 4 and parts[2] == "authors":
                 return ["authors." + {"GET": "retrieve", "PATCH": "update", "DELETE": "delete"}.get(method, "")]
             if route == "policy":
                 return ["policies.retrieveAssigned"] if method == "GET" else ["policies.assign"]
-            if route == "upload-presets":
-                return ["uploadPresets.list", "uploadPresets.iterate"] if method == "GET" else ["uploadPresets.ensure"]
+            if route == "uploaders":
+                return ["uploaders.list", "uploaders.iterate"] if method == "GET" else ["uploaders.ensure"]
             if route == "settings":
                 return {"GET": ["projectSettings.get"], "PATCH": ["projectSettings.patch"]}.get(method, ["projectSettings.update"])
             if route == "metadata-fields":
@@ -2542,8 +2544,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return []
         if resource == "lenses":
             return [] if suffix else ["lenses." + by_method.get(method, "")]
-        if resource == "upload-presets":
-            return [] if suffix else ["uploadPresets.delete"]
+        if resource == "uploaders":
+            return [] if suffix else ["uploaders.delete"]
         if resource == "domains":
             return [] if suffix else ["domains." + by_method.get(method, "")]
         if resource == "folders":
@@ -2767,10 +2769,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._update_domain(identifier, body) if method == "PATCH" else self._delete_domain(identifier)
         if resource == "lenses" and not suffix:
             return self._dispatch_lens(method, identifier, body)
-        if resource == "upload-presets":
+        if resource == "uploaders":
             if method != "DELETE" or suffix:
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
-            return self._delete_upload_preset(identifier)
+            return self._delete_uploader(identifier)
         if resource == "hash-list-entries":
             if method != "DELETE" or suffix:
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
@@ -2793,11 +2795,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if method == "POST":
                 return self._create_lens(body, now)
             return self._lenses_put(body, now)
-        if resource == "upload-presets":
+        if resource == "uploaders":
             if method == "GET":
-                return self._page(list(self._upload_presets.values()), query, ["upload-presets", self.project_id],
-                                  default=[{"field": "createdAt", "direction": "asc"}])
-            return self._ensure_upload_presets(body)
+                return self._list_uploaders(query)
+            return self._ensure_uploaders(body)
         if resource == "settings":
             return self._project_settings_view() if method == "GET" else self._update_project_settings(body)
         if resource == "metadata-fields":
@@ -2840,6 +2841,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return None
         if resource == "sites" and len(parts) == 1:
             return self._list_sites(query) if method == "GET" else self._create_site(body)
+        if resource == "sites" and len(parts) == 3 and method == "GET" and parts[2] in ("assets", "authors", "uploaders"):
+            return self._list_site_resource(parts[1], parts[2], query)
         if resource == "domains":
             if len(parts) > 1 or method not in ("GET", "POST"):
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
@@ -2860,8 +2863,43 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if suffix == "search":
             return self._search(query)
         if not suffix and method == "GET":
-            return self._page(self._project_assets(), query, [self.project_id, query.get("filter")])
+            return self._list_assets(query)
         return self._create_asset(upload, content_type, query, body, raw, now)
+
+    def _list_assets(self, query: dict[str, Any], site_id: str | None = None) -> dict[str, Any]:
+        """``GET /projects/:projectId/assets`` (or a site's, ``site_id``): one page of the project's
+        assets, kept to those from ``siteId`` and through ``uploaderId`` when the query names them."""
+        site_id = site_id or query.get("siteId")
+        if query.get("siteId"):
+            self._site(query["siteId"])
+        uploader_id = query.get("uploaderId")
+        assets = [a for a in self._project_assets()
+                  if (not site_id or a.get("siteId") == site_id) and (not uploader_id or a.get("uploaderId") == uploader_id)]
+        page_query = {k: v for k, v in query.items() if k not in ("siteId", "uploaderId")}
+        return self._page(assets, page_query, [self.project_id, query.get("filter"), site_id, uploader_id])
+
+    def _list_uploaders(self, query: dict[str, Any], site_id: str | None = None) -> dict[str, Any]:
+        """``GET /projects/:projectId/uploaders`` (or a site's, ``site_id``): oldest first, kept to
+        the site's when the query names ``siteId``."""
+        site_id = site_id or query.get("siteId")
+        if query.get("siteId"):
+            self._site(query["siteId"])
+        uploaders = [u for u in self._uploaders.values() if not site_id or u["siteId"] == site_id]
+        page_query = {k: v for k, v in query.items() if k != "siteId"}
+        return self._page(uploaders, page_query, ["uploaders", self.project_id, site_id],
+                          default=[{"field": "createdAt", "direction": "asc"}])
+
+    def _list_site_resource(self, site_id: str, resource: str, query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /projects/:projectId/sites/:siteId/{assets,authors,uploaders}``: the project's list,
+        kept to the site. The site query takes no ``siteId`` of its own."""
+        if "siteId" in query:
+            raise _invalid_field("validation/unknown-field", "", query, "siteId")
+        self._site(site_id)
+        if resource == "assets":
+            return self._list_assets(query, site_id)
+        if resource == "authors":
+            return self._list_authors(query, site_id)
+        return self._list_uploaders(query, site_id)
 
     def _folders_list(self, query: dict[str, Any]) -> dict[str, Any]:
         """Like the API: one keyset page of a parent's child folders, optionally matching ``search``,
@@ -2957,7 +2995,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                            else ("partNumber", query.get("partNumber", 1)))
             if _bounded_int(sent, where, None, coerce=True) != 1:
                 raise _Failure(error_codes.UPLOAD_USE_UPLOAD_PART)
-        options = self._apply_upload_preset(options, total if total is not None or content is None else len(content))
+        options = self._apply_uploader(options, total if total is not None or content is None else len(content))
         # A URL upload fetches the URL: a served URL's content is stored and typed by its content
         # type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
         served = self._served_urls.get(_served_url_key(options["url"]) or "") if "url" in options else None
@@ -3011,7 +3049,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # Fields the API returns as null when they are not set.
         asset: dict[str, Any] = {
             "id": self.create_id("asset"), "projectId": self.project_id, "parentId": None, "parentPages": [],
-            "folderId": options.get("folderId"), "uploadPresetId": options.get("uploadPresetId"),
+            "folderId": options.get("folderId"), "siteId": options.get("siteId"), "uploaderId": options.get("uploaderId"),
             "createdAt": now, "updatedAt": now, "name": options.get("name"),
             "externalId": external_id, "externalUrl": options.get("url", options.get("externalUrl")), "type": kind,
             "metadata": options.get("metadata") or [], "authorId": options.get("authorId"),
@@ -3064,36 +3102,45 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._record_processing_events(asset, decision)
         return asset
 
-    def _apply_upload_preset(self, options: dict[str, Any], size: int | None) -> dict[str, Any]:
-        """An API-key upload through a preset, as the API applies it: the preset gives the folder and
+    def _apply_uploader(self, options: dict[str, Any], size: int | None) -> dict[str, Any]:
+        """An API-key upload through an uploader, as the API applies it: the uploader gives the folder and
         visibility, which the upload can't change, and the processing options unless the upload sets
         its own, and refuses types and sizes it doesn't accept."""
-        preset_id = options.get("uploadPresetId")
-        if not preset_id:
+        uploader_id = options.get("uploaderId")
+        if not uploader_id:
+            # A server upload may name one of the project's sites.
+            if options.get("siteId"):
+                self._site(options["siteId"])
             return options
-        preset = next((preset for preset in self._upload_presets.values() if preset["id"] == preset_id), None)
-        if preset is None:
-            raise _Failure(error_codes.UPLOAD_PRESET_NOT_FOUND)
-        if not preset["enabled"]:
-            raise _Failure(error_codes.UPLOAD_PRESET_DISABLED)
-        if preset["folderId"] and options.get("folderId") and options["folderId"] != preset["folderId"]:
-            raise _Failure(error_codes.UPLOAD_PRESET_FIELD_NOT_ALLOWED, details={"field": "folderId"})
-        if options.get("visibility") and options["visibility"] != preset["visibility"]:
-            raise _Failure(error_codes.UPLOAD_PRESET_FIELD_NOT_ALLOWED, details={"field": "visibility"})
-        allowed = preset["allowedContentTypes"]
+        uploader = next((uploader for uploader in self._uploaders.values() if uploader["id"] == uploader_id), None)
+        if uploader is None:
+            raise _Failure(error_codes.UPLOADER_NOT_FOUND)
+        if not uploader["enabled"]:
+            raise _Failure(error_codes.UPLOADER_DISABLED)
+        # An upload through an uploader takes its site.
+        if options.get("siteId") and options["siteId"] != uploader["siteId"]:
+            raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "siteId"})
+        site = self._sites.get(uploader["siteId"]) or {}
+        if uploader["folderId"] and options.get("folderId") and options["folderId"] != uploader["folderId"]:
+            raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "folderId"})
+        if options.get("visibility") and options["visibility"] != uploader["visibility"]:
+            raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "visibility"})
+        allowed = uploader["allowedContentTypes"]
         mime = options.get("contentType")
         if allowed and mime is not None and not _is_file_accepted(options.get("name"), mime, allowed):
             raise _Failure(error_codes.UPLOAD_UNSUPPORTED_TYPE, details={
-                "source": "preset", "contentType": mime, "allowedContentTypes": allowed})
-        limit = preset["maxSizeInBytes"]
+                "source": "uploader", "contentType": mime, "allowedContentTypes": allowed})
+        limit = uploader["maxSizeInBytes"]
         if limit and size is not None and size > limit:
-            raise _Failure(error_codes.UPLOAD_TOO_LARGE, details={"limitBytes": limit, "source": "preset"})
+            raise _Failure(error_codes.UPLOAD_TOO_LARGE, details={"limitBytes": limit, "source": "uploader"})
         own = options.get("processingOptions")
-        processing = dict(own if own is not None else preset["processingOptions"] or {})
+        processing = dict(own if own is not None else uploader["processingOptions"] or {})
         if processing.get("retainContent") is None:
-            processing["retainContent"] = (preset["processingOptions"] or {}).get("retainContent")
-        return {**options, "folderId": preset["folderId"] or options.get("folderId"),
-                "visibility": preset["visibility"],
+            processing["retainContent"] = (uploader["processingOptions"] or {}).get("retainContent")
+        # Like the API: the uploader's folder, else the one the upload names, else the site's default.
+        return {**options, "siteId": uploader["siteId"],
+                "folderId": uploader["folderId"] or options.get("folderId") or site.get("defaultFolderId"),
+                "visibility": uploader["visibility"],
                 "processingOptions": processing}
 
     @staticmethod
@@ -3758,8 +3805,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
         comments = _check_comment_settings(body.get("comments", _ABSENT), "comments")
         if len(self._sites) >= _SITES_MAX_PER_PROJECT:
             raise _Failure(error_codes.SITE_LIMIT_REACHED)
+        default_folder_id = self._site_folder_id(body.get("defaultFolderId"))
         now = self.now()
         site: dict[str, Any] = {"id": self.create_id("site"), "projectId": self.project_id, "name": name, "origins": origins,
+                                "defaultFolderId": default_folder_id,
                                 "comments": _resolve_comment_settings(comments), "createdAt": now, "updatedAt": now,
                                 "revision": 1}
         self._sites[site["id"]] = site
@@ -3778,6 +3827,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         site = self._site(site_id)
         if revision is not _ABSENT and revision != site["revision"]:
             raise _Failure(error_codes.SITE_CHANGED)
+        if "defaultFolderId" in body:
+            site["defaultFolderId"] = self._site_folder_id(body["defaultFolderId"])
         if name is not None:
             site["name"] = name
         if origins is not None:
@@ -3785,6 +3836,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
         site.update(comments=_resolve_comment_settings(comments, site["comments"]), updatedAt=self.now(),
                     revision=site["revision"] + 1)
         return site
+
+    def _site_folder_id(self, folder_id: Any) -> str | None:
+        """A site's default folder: ``None`` (the project's root) or one of the project's folders."""
+        if folder_id is None:
+            return None
+        if not isinstance(folder_id, str):
+            raise _invalid_field("validation/invalid-type", "defaultFolderId", folder_id)
+        return cast(str, self._folder(folder_id)["id"])
 
     def _delete_site(self, site_id: str) -> None:
         """``DELETE /sites/:siteId``: its threads, comments and commenters go with it."""
@@ -4134,19 +4193,52 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "strikes": author["strikes"], "lastStrikeAt": author["lastStrikeAt"],
                 "firstSeenAt": author["createdAt"], "lastSeenAt": author["lastSeenAt"], "revision": author["revision"]}
 
-    def _list_authors(self, query: dict[str, Any]) -> dict[str, Any]:
+    def _list_authors(self, query: dict[str, Any], site_id: str | None = None) -> dict[str, Any]:
         """``GET /projects/:projectId/authors``: most recently seen first unless ``sort`` says
-        otherwise, filtered by stored ``status``."""
+        otherwise, filtered by stored ``status``. With ``siteId`` (or a site's list, ``site_id``),
+        only authors with uploads on the site, each with its ``site`` counts: like the API, those
+        counts and the site's ``lastSeenAt``, ``createdAt`` and ``strikes`` order the page, while
+        each author's status and strikes stay project-wide."""
         status = query.get("status")
         if status is not None and status not in _AUTHOR_STATUSES:
             raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "status", status)
+        site_id = site_id or query.get("siteId")
+        if query.get("siteId"):
+            self._site(query["siteId"])
         self._count_strikes()
         authors = [a for a in self._project_authors().values() if status is None or a["status"] == status]
-        page = self._page(authors, query, f"authors:{self.project_id}:{status or ''}",
+        activity = self._site_author_activity(site_id) if site_id else {}
+        rows = [{**a, **activity[a["authorId"]]["row"]} if site_id else a
+                for a in authors if not site_id or a["authorId"] in activity]
+        page_query = {k: v for k, v in query.items() if k != "siteId"}
+        page = self._page(rows, page_query, f"authors:{self.project_id}:{status or ''}:{site_id or ''}",
                           fields=("lastSeenAt", "createdAt", "strikes", "id"),
                           default=[{"field": "lastSeenAt", "direction": "desc"}])
-        page["items"] = [self._author_view(author, counted=True) for author in page["items"]]
+        page["items"] = [{**self._author_view(self._project_authors()[row["authorId"]], counted=True),
+                          **({"site": activity[row["authorId"]]["site"]} if site_id else {})}
+                         for row in page["items"]]
         return page
+
+    def _site_author_activity(self, site_id: str) -> dict[str, dict[str, Any]]:
+        """Each author's uploads on a site, counted from the project's uploads since the author's
+        record began: the public ``site`` counts and the values the site's list sorts by."""
+        authors = self._project_authors()
+        activity: dict[str, dict[str, Any]] = {}
+        for asset in self._project_assets():
+            owner = authors.get(asset.get("authorId") or "")
+            if owner is None or asset.get("parentId") or asset.get("siteId") != site_id \
+                    or asset["createdAt"] < owner["createdAt"]:
+                continue
+            site = activity.setdefault(owner["authorId"], {"siteId": site_id, "strikes": 0,
+                                                          "firstSeenAt": asset["createdAt"],
+                                                          "lastSeenAt": asset["createdAt"]})
+            site["firstSeenAt"] = min(site["firstSeenAt"], asset["createdAt"])
+            site["lastSeenAt"] = max(site["lastSeenAt"], asset["createdAt"])
+            if asset["classification"]["moderation"]["decision"] in ("blocked", "purged"):
+                site["strikes"] += 1
+        return {author_id: {"site": site, "row": {"strikes": site["strikes"], "createdAt": site["firstSeenAt"],
+                                                  "lastSeenAt": site["lastSeenAt"]}}
+                for author_id, site in activity.items()}
 
     def _update_author(self, author_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``PATCH /projects/:projectId/authors/:authorId``, like AuthorApi.ts: the body is checked
@@ -4408,16 +4500,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
             policy = self._new_policy(cast(str, name).strip(), cast(dict[str, Any], settings), description=description)
         return self._policy_view(policy)
 
-    # Configuration: presets by key in ``_upload_presets``. Project settings and metadata fields share
+    # Configuration: uploaders by key in ``_uploaders``. Project settings and metadata fields share
     # one revision, which only a real change moves.
 
-    def _ensure_upload_presets(self, body: dict[str, Any]) -> dict[str, Any]:
-        """Like the API: every preset's revision and settings are checked before any is saved."""
-        definitions = body.get("uploadPresets", _ABSENT)
+    def _ensure_uploaders(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Like the API: every uploader's revision and settings are checked before any is saved."""
+        definitions = body.get("uploaders", _ABSENT)
         if not isinstance(definitions, list):
-            raise _invalid_field("validation/invalid-type", "uploadPresets", definitions)
+            raise _invalid_field("validation/invalid-type", "uploaders", definitions)
         if not definitions:
-            raise _invalid_field("validation/too-small", "uploadPresets", definitions)
+            raise _invalid_field("validation/too-small", "uploaders", definitions)
 
         def unique(value: Any) -> list[str] | None:
             return list(dict.fromkeys(value)) if isinstance(value, list) and value else None
@@ -4425,20 +4517,24 @@ class MockCalmLensServerClient(CalmLensServerClient):
         plans: list[tuple[dict[str, Any] | None, dict[str, Any]]] = []
         for index, definition in enumerate(definitions):
             if not isinstance(definition, dict):
-                raise _invalid_field("validation/invalid-type", f"uploadPresets.{index}", definition)
+                raise _invalid_field("validation/invalid-type", f"uploaders.{index}", definition)
             key = definition.get("key", _ABSENT)
             if not isinstance(key, str):
-                raise _invalid_field("validation/invalid-type", f"uploadPresets.{index}.key", key)
+                raise _invalid_field("validation/invalid-type", f"uploaders.{index}.key", key)
             if not key:
-                raise _invalid_field("validation/too-small", f"uploadPresets.{index}.key", key)
-            _sane_name(definition.get("name", _ABSENT), f"uploadPresets.{index}.name")
-            existing = self._upload_presets.get(definition["key"])
+                raise _invalid_field("validation/too-small", f"uploaders.{index}.key", key)
+            site_id = definition.get("siteId", _ABSENT)
+            if not isinstance(site_id, str):
+                raise _invalid_field("validation/invalid-type", f"uploaders.{index}.siteId", site_id)
+            _sane_name(definition.get("name", _ABSENT), f"uploaders.{index}.name")
+            existing = self._uploaders.get(definition["key"])
             current = existing["revision"] if existing else 0
             if "revision" in definition and definition["revision"] != current:
-                raise _Failure(error_codes.UPLOAD_PRESET_REVISION_CONFLICT,
+                raise _Failure(error_codes.UPLOADER_REVISION_CONFLICT,
                                details={"key": definition["key"], "revision": current})
             values = {
-                "key": definition["key"], "name": definition["name"], "access": definition.get("access", "token"),
+                "key": definition["key"], "siteId": site_id, "name": definition["name"],
+                "access": definition.get("access", "token"),
                 "enabled": definition.get("enabled", True),
                 "allowedContentTypes": unique(definition.get("allowedContentTypes")),
                 "maxSizeInBytes": definition.get("maxSizeInBytes"), "folderId": definition.get("folderId"),
@@ -4446,28 +4542,30 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "processingOptions": definition.get("processingOptions"),
                 "revealDecision": definition.get("revealDecision", False),
                 "dailyUploadLimit": definition.get("dailyUploadLimit"),
-                "allowedOrigins": unique(definition.get("allowedOrigins")),
             }
             if values["access"] == "anyone" and not values["dailyUploadLimit"]:
-                raise _Failure(error_codes.UPLOAD_PRESET_DAILY_LIMIT_REQUIRED)
+                raise _Failure(error_codes.UPLOADER_DAILY_LIMIT_REQUIRED)
+            # Like the API, an uploader belongs to one of the project's sites.
+            if site_id not in self._sites:
+                raise _Failure(error_codes.UPLOADER_INVALID_SITE)
             plans.append((existing, values))
 
         def save(existing: dict[str, Any] | None, values: dict[str, Any]) -> dict[str, Any]:
             if existing and all(existing[key] == value for key, value in values.items()):
                 return existing
             now = self.now()
-            preset = {"id": existing["id"] if existing else self.create_id("preset"), "projectId": self.project_id,
-                      "createdByUserId": None, **values, "revision": (existing["revision"] if existing else 0) + 1,
-                      "createdAt": existing["createdAt"] if existing else now, "updatedAt": now}
-            self._upload_presets[preset["key"]] = preset
-            return preset
-        return {"uploadPresets": [save(existing, values) for existing, values in plans]}
+            uploader = {"id": existing["id"] if existing else self.create_id("upl"), "projectId": self.project_id,
+                        "createdByUserId": None, **values, "revision": (existing["revision"] if existing else 0) + 1,
+                        "createdAt": existing["createdAt"] if existing else now, "updatedAt": now}
+            self._uploaders[uploader["key"]] = uploader
+            return uploader
+        return {"uploaders": [save(existing, values) for existing, values in plans]}
 
-    def _delete_upload_preset(self, preset_id: str) -> None:
-        preset = next((preset for preset in self._upload_presets.values() if preset["id"] == preset_id), None)
-        if preset is None:
-            raise _Failure(error_codes.UPLOAD_PRESET_NOT_FOUND)
-        del self._upload_presets[preset["key"]]
+    def _delete_uploader(self, uploader_id: str) -> None:
+        uploader = next((uploader for uploader in self._uploaders.values() if uploader["id"] == uploader_id), None)
+        if uploader is None:
+            raise _Failure(error_codes.UPLOADER_NOT_FOUND)
+        del self._uploaders[uploader["key"]]
 
     def _project_settings_view(self) -> dict[str, Any]:
         stored = self._project_settings_values
@@ -4679,6 +4777,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         tokens = list(dict.fromkeys(normalized.split()))[:_MAX_SEARCH_TOKENS]
         items: list[dict[str, Any]] = []
         for asset in self._project_assets():
+            if (query.get("siteId") and asset.get("siteId") != query["siteId"]) \
+                    or (query.get("uploaderId") and asset.get("uploaderId") != query["uploaderId"]):
+                continue
             content = asset.get("content") or {}
             fields = {
                 "name": asset.get("name"), "id": asset.get("id"), "externalId": asset.get("externalId"),

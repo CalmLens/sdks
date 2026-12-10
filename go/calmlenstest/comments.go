@@ -487,7 +487,7 @@ func (m *MockServerClient) listSites(q url.Values) (any, error) {
 
 // createSite creates a site like the API: the 51st site is site/limit-reached.
 func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "comments"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments"}); err != nil {
 		return nil, err
 	}
 	name, err := saneName("name", field(body, "name"))
@@ -495,6 +495,10 @@ func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error
 		return nil, err
 	}
 	origins, err := checkSiteOrigins(field(body, "origins"))
+	if err != nil {
+		return nil, err
+	}
+	defaultFolderID, err := m.siteDefaultFolder(body["defaultFolderId"])
 	if err != nil {
 		return nil, err
 	}
@@ -513,10 +517,26 @@ func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error
 	}
 	site := calmlens.JSON{
 		"id": m.options.CreateID("site"), "projectId": m.options.ProjectID, "name": name, "origins": origins,
-		"comments": resolveCommentSettings(comments, defaultCommentSettings()), "createdAt": now, "updatedAt": now, "revision": int64(1),
+		"defaultFolderId": defaultFolderID, "comments": resolveCommentSettings(comments, defaultCommentSettings()), "createdAt": now, "updatedAt": now, "revision": int64(1),
 	}
 	m.DatabaseStorage.Sites[text(site["id"])] = site
 	return site, nil
+}
+
+// siteDefaultFolder checks a site's defaultFolderId: null or absent, or one of the project's
+// folders.
+func (m *MockServerClient) siteDefaultFolder(value any) (any, error) {
+	if value == nil {
+		return nil, nil
+	}
+	id, isText := value.(string)
+	if !isText {
+		return nil, validation("validation/invalid-type", "defaultFolderId", value)
+	}
+	if _, err := m.folder(id); err != nil {
+		return nil, err
+	}
+	return id, nil
 }
 
 func (m *MockServerClient) siteRoute(method, id, suffix string, body calmlens.JSON, q url.Values, now int64) (any, error) {
@@ -542,7 +562,7 @@ func (m *MockServerClient) siteRoute(method, id, suffix string, body calmlens.JS
 // updateSite changes a site like the API: a revision other than the site's is site/changed, and
 // comments changes only the settings it holds, signIn and theme included.
 func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "comments", "revision"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "revision"}); err != nil {
 		return nil, err
 	}
 	var name string
@@ -557,6 +577,10 @@ func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) 
 		if origins, err = checkSiteOrigins(value); err != nil {
 			return nil, err
 		}
+	}
+	defaultFolderID, err := m.siteDefaultFolder(body["defaultFolderId"])
+	if err != nil {
+		return nil, err
 	}
 	comments, err := checkCommentSettings(field(body, "comments"), "comments")
 	if err != nil {
@@ -578,6 +602,9 @@ func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) 
 	}
 	if origins != nil {
 		site["origins"] = origins
+	}
+	if _, ok := body["defaultFolderId"]; ok {
+		site["defaultFolderId"] = defaultFolderID
 	}
 	site["comments"] = resolveCommentSettings(comments, asJSON(site["comments"]))
 	site["updatedAt"] = now

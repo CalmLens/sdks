@@ -256,7 +256,7 @@ class ClientTests(ClientTestCase):
             lambda: self.client.text.classify(text='hi', extrenal_id='post-1'),
             lambda: self.client.assets.retrieve(asset_id='a', asset_i_d='b'),
             lambda: self.client.assets.create(name='a.txt', content={'plain_text': 'a', 'type': 'text/plain'}, visiblity='private'),
-            lambda: self.client.upload_tokens.sign(upload_preset_id='preset_1', external='x'),
+            lambda: self.client.upload_tokens.sign(uploader_id='preset_1', external='x'),
         ]
         for call in calls:
             # A misspelt option is an unknown keyword argument, which Python refuses itself.
@@ -980,7 +980,7 @@ class AsyncClientTests(unittest.TestCase):
         sync = CalmLensServerClient(api_key="k", project_id="p")
         async_client = calmlens.AsyncCalmLensServerClient.from_client(sync)
         namespaces = ["assets", "folders", "hash_lists", "authors", "upload_tokens", "commenter_tokens", "sites",
-                      "comment_threads", "comments", "commenters", "policies", "lenses", "upload_presets",
+                      "comment_threads", "comments", "commenters", "policies", "lenses", "uploaders",
                       "project_settings", "metadata_fields", "text", "events", "cdn"]
         pairs = [(sync, async_client, name) for name in ("ensure_lens", "ensure_lenses", "request")]
         for namespace in namespaces:

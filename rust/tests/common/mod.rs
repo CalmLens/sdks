@@ -68,8 +68,8 @@ pub fn iterator(
         }
         "policies.iterate" => stream(input(options).map(|o| values(client.policies().iterate(o)))),
         "lenses.iterate" => stream(input(options).map(|o| values(client.lenses().iterate(o)))),
-        "uploadPresets.iterate" => {
-            stream(input(options).map(|o| values(client.upload_presets().iterate(o))))
+        "uploaders.iterate" => {
+            stream(input(options).map(|o| values(client.uploaders().iterate(o))))
         }
         "events.iterate" => stream(input(options).map(|o| values(client.events().iterate(o)))),
         "events.pages" => stream(input(options).map(|o| values(client.events().pages(o)))),
@@ -110,6 +110,9 @@ async fn invoke_comments(
         "domains.retrieve" => output(client.domains().retrieve(input(options)?).await),
         "domains.update" => output(client.domains().update(input(options)?).await),
         "domains.delete" => output(client.domains().delete(input(options)?).await),
+        "sites.listAssets" => output(client.sites().list_assets(input(options)?).await),
+        "sites.listAuthors" => output(client.sites().list_authors(input(options)?).await),
+        "sites.listUploaders" => output(client.sites().list_uploaders(input(options)?).await),
         "commentThreads.list" => output(client.comment_threads().list(input(options)?).await),
         "commentThreads.retrieve" => {
             output(client.comment_threads().retrieve(input(options)?).await)
@@ -207,9 +210,9 @@ async fn invoke_operation(
         "lenses.retrieve" => output(client.lenses().retrieve(input(options)?).await),
         "lenses.update" => output(client.lenses().update(input(options)?).await),
         "lenses.delete" => output(client.lenses().delete(input(options)?).await),
-        "uploadPresets.list" => output(client.upload_presets().list(input(options)?).await),
-        "uploadPresets.ensure" => output(client.upload_presets().ensure(input(options)?).await),
-        "uploadPresets.delete" => output(client.upload_presets().delete(input(options)?).await),
+        "uploaders.list" => output(client.uploaders().list(input(options)?).await),
+        "uploaders.ensure" => output(client.uploaders().ensure(input(options)?).await),
+        "uploaders.delete" => output(client.uploaders().delete(input(options)?).await),
         "projectSettings.get" => output(client.project_settings().get().await),
         "projectSettings.update" => output(client.project_settings().update(input(options)?).await),
         "projectSettings.patch" => output(client.project_settings().patch(input(options)?).await),

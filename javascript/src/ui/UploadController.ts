@@ -41,7 +41,7 @@ export interface UploadItem<F extends UploadFile = UploadFile> {
    */
   readonly previewUrl?: string;
   readonly assetId?: string;
-  /** The moderation status, when the upload preset shows decisions to the uploader. */
+  /** The moderation status, when the uploader shows decisions to the uploader. */
   readonly status?: AssetModerationStatus;
   /**
    * Why the file failed: a `CalmLensError` code, or `file/not-accepted` and `file/too-large` when
@@ -53,7 +53,7 @@ export interface UploadItem<F extends UploadFile = UploadFile> {
 /** A finished upload that wasn't blocked, which your app saves with its record. */
 export interface CalmLensUpload<F extends UploadFile = UploadFile> {
   assetId: string;
-  /** `undefined` when the upload preset doesn't show decisions to the uploader. */
+  /** `undefined` when the uploader doesn't show decisions to the uploader. */
   status?: AssetModerationStatus;
   file: F;
 }
@@ -84,10 +84,10 @@ export interface CustomUploadContext {
 }
 
 export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
-  /** The upload preset the files upload through. Not needed with `upload`. */
-  uploadPresetId?: string;
+  /** The uploader the files upload through. Not needed with `upload`. */
+  uploaderId?: string;
   /**
-   * Uploads each file your own way instead of through an upload preset, for example through your
+   * Uploads each file your own way instead of through an uploader, for example through your
    * app's API, which creates the asset with its API key. The uploader still shows progress, the
    * decision and errors: throw a `CalmLensError` to show its code's message.
    */
@@ -102,7 +102,7 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
   ) => Promise<AssetModerationStatus | undefined>;
   /**
    * The upload token, or a function that returns a fresh one for each file. Leave it out for
-   * presets that anyone can upload to.
+   * uploaders that anyone can upload to.
    */
   token?: string | ((file: F) => string | Promise<string>);
   /**
@@ -112,7 +112,7 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
   tokenUrl?: string;
   /** File types to accept, as in an `<input accept>`: `image/*`, `.png`, `video/mp4`. */
   accept?: string;
-  /** The largest file to accept, in bytes. Your preset's own limit still applies. */
+  /** The largest file to accept, in bytes. Your uploader's own limit still applies. */
   maxFileSize?: number;
   /**
    * Upload files as soon as they're picked. Defaults to `true`. With `false`, picked files wait in
@@ -223,10 +223,10 @@ const checkedCustomUpload = (id: string, status?: AssetModerationStatus): Checke
 });
 
 /**
- * An upload preset's upload is settled once its processing is `completed` or `failed`; its
- * moderation status is present only when the preset shows decisions.
+ * An uploader's upload is settled once its processing is `completed` or `failed`; its
+ * moderation status is present only when the uploader reveals decisions.
  */
-const checkedPresetUpload = ({ id, classification }: UploadedAsset): CheckedAsset => ({
+const checkedUploaderUpload = ({ id, classification }: UploadedAsset): CheckedAsset => ({
   id,
   status: classification.moderation ? (classification.moderation.decision ?? "pending") : undefined,
   settled: classification.status === "completed" || classification.status === "failed",
@@ -236,7 +236,7 @@ const checkedPresetUpload = ({ id, classification }: UploadedAsset): CheckedAsse
 let nextKey = 0;
 
 /**
- * Uploads files through an upload preset and tracks each one until it has a moderation
+ * Uploads files through an uploader and tracks each one until it has a moderation
  * decision. It holds no UI: the React, Vue, Svelte and web components render its snapshot, and
  * you can render your own with `subscribe`, which also makes it a Svelte store.
  */
@@ -463,7 +463,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
     }
   }
 
-  /** Creates and checks one file's upload, through `upload` or the upload preset. */
+  /** Creates and checks one file's upload, through `upload` or the uploader. */
   async #clientFor(
     file: F,
     signal: AbortSignal,
@@ -472,7 +472,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
     create: () => Promise<CheckedAsset>;
     retrieve?: (assetId: string) => Promise<CheckedAsset>;
   }> {
-    const { upload, checkStatus, uploadPresetId, createClient, baseUrl } = this.#options;
+    const { upload, checkStatus, uploaderId, createClient, baseUrl } = this.#options;
     if (upload) {
       return {
         create: async () => {
@@ -484,13 +484,13 @@ export class UploadController<F extends UploadFile = UploadFile> {
           : undefined,
       };
     }
-    if (!uploadPresetId) {
+    if (!uploaderId) {
       throw new CalmLensError(SDK_ERROR_CODES.INVALID_CONFIG, {
-        message: "The uploader needs an uploadPresetId or an upload function",
+        message: "The uploader needs an uploaderId or an upload function",
       });
     }
     const options = {
-      uploadPresetId,
+      uploaderId,
       token: await this.#tokenFor(file, signal),
       baseUrl,
       signal,
@@ -500,7 +500,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
     return {
       create: async () => {
         const type = file.type || "application/octet-stream";
-        return checkedPresetUpload(
+        return checkedUploaderUpload(
           await client.assets.create({
             name: file.name,
             content: isBlob(file)
@@ -509,7 +509,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
           }),
         );
       },
-      retrieve: async (assetId) => checkedPresetUpload(await client.assets.retrieve({ assetId })),
+      retrieve: async (assetId) => checkedUploaderUpload(await client.assets.retrieve({ assetId })),
     };
   }
 
@@ -545,7 +545,7 @@ export const createUploadController = <F extends UploadFile = UploadFile>(
  */
 export type CalmLensProvidedOptions<F extends UploadFile = UploadFile> = Pick<
   UploadControllerOptions<F>,
-  "uploadPresetId" | "token" | "tokenUrl" | "baseUrl" | "createClient" | "upload" | "checkStatus"
+  "uploaderId" | "token" | "tokenUrl" | "baseUrl" | "createClient" | "upload" | "checkStatus"
 >;
 
 /** `options` over what a provider gives: an option an uploader sets (not `undefined`) wins. */

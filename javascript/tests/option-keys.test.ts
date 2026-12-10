@@ -64,7 +64,7 @@ describe("unknown option keys", () => {
       ],
       "uploadTokens.sign": [
         "external",
-        () => client.uploadTokens.sign({ uploadPresetId: "preset_1", external: "x" } as never),
+        () => client.uploadTokens.sign({ uploaderId: "preset_1", external: "x" } as never),
       ],
       "policies.update": [
         "setting",
@@ -94,9 +94,9 @@ describe("unknown option keys", () => {
     expect(((await requests[0]!.json()) as { externalId: string }).externalId).toBe("post-1");
   });
 
-  test("the app client refuses keys its upload preset requests don't take", async () => {
+  test("the app client refuses keys its uploader requests don't take", async () => {
     const { fetchImpl, requests } = recordingFetch();
-    const client = new CalmLensAppClient({ uploadPresetId: "preset_1", fetch: fetchImpl });
+    const client = new CalmLensAppClient({ uploaderId: "preset_1", fetch: fetchImpl });
     const content = { plainText: "a", type: "text/plain" };
     // The preset chooses the folder, so an upload can't.
     const error = await failure(() =>

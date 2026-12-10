@@ -148,8 +148,8 @@ type ServerClient struct {
 	Policies *PoliciesService
 	// Lenses manages the project's lenses.
 	Lenses *LensesService
-	// UploadPresets manages the project's upload presets.
-	UploadPresets *UploadPresetsService
+	// Uploaders manages the project's uploaders.
+	Uploaders *UploadersService
 	// ProjectSettings reads, changes and replaces the project's settings.
 	ProjectSettings *ProjectSettingsService
 	// MetadataFields manages the project's metadata fields.
@@ -158,7 +158,7 @@ type ServerClient struct {
 	Events *EventsService
 	// CDN builds CDN URLs and fetches content.
 	CDN *CDNService
-	// UploadTokens signs upload tokens for upload presets, locally.
+	// UploadTokens signs upload tokens for uploaders, locally.
 	UploadTokens *UploadTokensService
 	// Sites manages the websites and apps the project serves, with their CalmLens Comments
 	// settings, and imports comments into them.
@@ -303,7 +303,7 @@ func (c *ServerClient) services() {
 	c.Lenses, c.Authors = &LensesService{c}, &AuthorsService{c}
 	c.Sites, c.CommentThreads, c.Comments, c.Commenters = &SitesService{c}, &CommentThreadsService{c}, &CommentsService{c}, &CommentersService{c}
 	c.CommenterTokens, c.Domains = &CommenterTokensService{c}, &DomainsService{c}
-	c.UploadPresets, c.ProjectSettings, c.MetadataFields = &UploadPresetsService{c}, &ProjectSettingsService{c}, &MetadataFieldsService{c}
+	c.Uploaders, c.ProjectSettings, c.MetadataFields = &UploadersService{c}, &ProjectSettingsService{c}, &MetadataFieldsService{c}
 }
 
 // defaultTransport bounds connecting and waiting for headers, never the body transfer.

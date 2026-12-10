@@ -43,7 +43,7 @@ namespace CalmLens;
  *     |'asset.age-restricted'|'asset.blocked'|'asset.purged'|'asset.failed'|'asset.progress-updated'|'asset.media-ready'
  *     |'asset.tagged'|'asset.deleted'|'asset.content-removed'|'asset.retried'
  *     |'asset.review-requested'|'asset.reported'|'asset.review-completed'|'asset.hash-matched'
- *     |'usage.free-uploads-exhausted'|'usage.uploads-paused'|'upload-preset.daily-limit-reached'|'author.status-changed'
+ *     |'usage.free-uploads-exhausted'|'usage.uploads-paused'|'uploader.daily-limit-reached'|'author.status-changed'
  *     |'project.member-joined'|'project.member-removed'|'project.member-left'
  *     |'project.member-role-changed'|'project.invitation-sent'|'project.transferred'|'api-key.created'
  *     |'api-key.revoked'|'api-key.deleted'|'connector.disabled'

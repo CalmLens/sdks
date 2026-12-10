@@ -17,7 +17,7 @@ final class Values
         'cdn.getAssetUrl' => ['assetId', 'externalId', 'lens', 'projectId', 'resource', 'transform', 'viewerClaims'],
         'cdn.serve' => ['assetId', 'externalId', 'init', 'lens', 'projectId', 'resource', 'transform', 'viewerClaims'],
         'commenterTokens.sign' => ['expiresInSeconds', 'siteId', 'user'],
-        'uploadTokens.sign' => ['expiresIn', 'externalId', 'uploadPresetId'],
+        'uploadTokens.sign' => ['expiresIn', 'externalId', 'uploaderId'],
     ];
 
     /** Fails with `sdk/invalid-argument` for an option `$operation` doesn't take, such as a misspelt key. */

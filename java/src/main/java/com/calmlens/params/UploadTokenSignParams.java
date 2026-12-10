@@ -6,13 +6,13 @@ import org.jspecify.annotations.Nullable;
 
 /** Options for {@code uploadTokens().sign}. */
 public final class UploadTokenSignParams extends ApiParams {
-  @Required private final @Nullable String uploadPresetId;
+  @Required private final @Nullable String uploaderId;
   private final @Nullable String externalId;
   private final @Nullable Integer expiresIn;
 
   private UploadTokenSignParams(Builder builder) {
     super(builder);
-    this.uploadPresetId = builder.uploadPresetId;
+    this.uploaderId = builder.uploaderId;
     this.externalId = builder.externalId;
     this.expiresIn = builder.expiresIn;
   }
@@ -20,8 +20,8 @@ public final class UploadTokenSignParams extends ApiParams {
   /** @return a builder with nothing set */
   public static Builder builder() { return new Builder(); }
 
-  /** @return the upload preset the token may upload through; empty when unset */
-  public java.util.Optional<String> getUploadPresetId() { return java.util.Optional.ofNullable(uploadPresetId); }
+  /** @return the uploader the token may upload through; empty when unset */
+  public java.util.Optional<String> getUploaderId() { return java.util.Optional.ofNullable(uploaderId); }
 
   /** @return the external ID the uploaded asset gets; must not be empty; empty when unset */
   public java.util.Optional<String> getExternalId() { return java.util.Optional.ofNullable(externalId); }
@@ -31,17 +31,17 @@ public final class UploadTokenSignParams extends ApiParams {
 
   /** Builds {@link UploadTokenSignParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
-    private @Nullable String uploadPresetId;
+    private @Nullable String uploaderId;
     private @Nullable String externalId;
     private @Nullable Integer expiresIn;
 
     private Builder() {}
 
     /**
-     * @param value the upload preset the token may upload through
+     * @param value the uploader the token may upload through
      * @return this builder
      */
-    public Builder setUploadPresetId(@Nullable String value) { this.uploadPresetId = value; return this; }
+    public Builder setUploaderId(@Nullable String value) { this.uploaderId = value; return this; }
 
     /**
      * @param value the external ID the uploaded asset gets; must not be empty; null unsets it

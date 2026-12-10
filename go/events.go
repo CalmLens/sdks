@@ -7,39 +7,39 @@ type EventType string
 
 // Event types.
 const (
-	EventAssetUploaded                 EventType = "asset.uploaded"
-	EventAssetClassified               EventType = "asset.classified"
-	EventAssetAllowed                  EventType = "asset.allowed"
-	EventAssetLimited                  EventType = "asset.limited"
-	EventAssetAgeRestricted            EventType = "asset.age-restricted"
-	EventAssetRegionRestricted         EventType = "asset.region-restricted"
-	EventAssetBlocked                  EventType = "asset.blocked"
-	EventAssetPurged                   EventType = "asset.purged"
-	EventAssetFailed                   EventType = "asset.failed"
-	EventAssetProgressUpdated          EventType = "asset.progress-updated"
-	EventAssetMediaReady               EventType = "asset.media-ready"
-	EventAssetTagged                   EventType = "asset.tagged"
-	EventAssetDeleted                  EventType = "asset.deleted"
-	EventAssetContentRemoved           EventType = "asset.content-removed"
-	EventAssetRetried                  EventType = "asset.retried"
-	EventAssetHashMatched              EventType = "asset.hash-matched"
-	EventAssetReviewRequested          EventType = "asset.review-requested"
-	EventAssetReported                 EventType = "asset.reported"
-	EventAssetReviewCompleted          EventType = "asset.review-completed"
-	EventAuthorStatusChanged           EventType = "author.status-changed"
-	EventUsageFreeUploadsExhausted     EventType = "usage.free-uploads-exhausted"
-	EventUsageUploadsPaused            EventType = "usage.uploads-paused"
-	EventUploadPresetDailyLimitReached EventType = "upload-preset.daily-limit-reached"
-	EventProjectMemberJoined           EventType = "project.member-joined"
-	EventProjectMemberRemoved          EventType = "project.member-removed"
-	EventProjectMemberLeft             EventType = "project.member-left"
-	EventProjectMemberRoleChanged      EventType = "project.member-role-changed"
-	EventProjectInvitationSent         EventType = "project.invitation-sent"
-	EventProjectTransferred            EventType = "project.transferred"
-	EventAPIKeyCreated                 EventType = "api-key.created"
-	EventAPIKeyRevoked                 EventType = "api-key.revoked"
-	EventAPIKeyDeleted                 EventType = "api-key.deleted"
-	EventConnectorDisabled             EventType = "connector.disabled"
+	EventAssetUploaded             EventType = "asset.uploaded"
+	EventAssetClassified           EventType = "asset.classified"
+	EventAssetAllowed              EventType = "asset.allowed"
+	EventAssetLimited              EventType = "asset.limited"
+	EventAssetAgeRestricted        EventType = "asset.age-restricted"
+	EventAssetRegionRestricted     EventType = "asset.region-restricted"
+	EventAssetBlocked              EventType = "asset.blocked"
+	EventAssetPurged               EventType = "asset.purged"
+	EventAssetFailed               EventType = "asset.failed"
+	EventAssetProgressUpdated      EventType = "asset.progress-updated"
+	EventAssetMediaReady           EventType = "asset.media-ready"
+	EventAssetTagged               EventType = "asset.tagged"
+	EventAssetDeleted              EventType = "asset.deleted"
+	EventAssetContentRemoved       EventType = "asset.content-removed"
+	EventAssetRetried              EventType = "asset.retried"
+	EventAssetHashMatched          EventType = "asset.hash-matched"
+	EventAssetReviewRequested      EventType = "asset.review-requested"
+	EventAssetReported             EventType = "asset.reported"
+	EventAssetReviewCompleted      EventType = "asset.review-completed"
+	EventAuthorStatusChanged       EventType = "author.status-changed"
+	EventUsageFreeUploadsExhausted EventType = "usage.free-uploads-exhausted"
+	EventUsageUploadsPaused        EventType = "usage.uploads-paused"
+	EventUploaderDailyLimitReached EventType = "uploader.daily-limit-reached"
+	EventProjectMemberJoined       EventType = "project.member-joined"
+	EventProjectMemberRemoved      EventType = "project.member-removed"
+	EventProjectMemberLeft         EventType = "project.member-left"
+	EventProjectMemberRoleChanged  EventType = "project.member-role-changed"
+	EventProjectInvitationSent     EventType = "project.invitation-sent"
+	EventProjectTransferred        EventType = "project.transferred"
+	EventAPIKeyCreated             EventType = "api-key.created"
+	EventAPIKeyRevoked             EventType = "api-key.revoked"
+	EventAPIKeyDeleted             EventType = "api-key.deleted"
+	EventConnectorDisabled         EventType = "connector.disabled"
 )
 
 // Severity is how much an event needs attention.
@@ -87,8 +87,9 @@ const (
 	FactLastError                EventFactKey = "last-error"
 	FactResumesAt                EventFactKey = "resumes-at"
 	FactReason                   EventFactKey = "reason"
-	FactPresetID                 EventFactKey = "preset-id"
-	FactPresetName               EventFactKey = "preset-name"
+	FactUploaderID               EventFactKey = "uploader-id"
+	FactUploaderName             EventFactKey = "uploader-name"
+	FactSiteID                   EventFactKey = "site-id"
 	FactDailyLimit               EventFactKey = "daily-limit"
 	FactPreviousRole             EventFactKey = "previous-role"
 	FactKeyID                    EventFactKey = "key-id"
@@ -371,11 +372,13 @@ type UsageUploadsPausedFacts struct {
 	ResumesAt *int64 `json:"resumes-at"`
 }
 
-// UploadPresetDailyLimitReachedFacts are the facts of EventUploadPresetDailyLimitReached.
-type UploadPresetDailyLimitReachedFacts struct {
-	PresetID   string `json:"preset-id"`
-	PresetName string `json:"preset-name"`
-	DailyLimit int64  `json:"daily-limit"`
+// UploaderDailyLimitReachedFacts are the facts of EventUploaderDailyLimitReached.
+type UploaderDailyLimitReachedFacts struct {
+	UploaderID   string `json:"uploader-id"`
+	UploaderName string `json:"uploader-name"`
+	// SiteID is the uploader's site.
+	SiteID     *string `json:"site-id"`
+	DailyLimit int64   `json:"daily-limit"`
 }
 
 // ProjectMemberRemovedFacts are the facts of EventProjectMemberRemoved, when someone removed a

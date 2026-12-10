@@ -943,7 +943,7 @@ def _present(capability: dict[str, Any]) -> bool:
 
 #: The client's resource classes, whose public methods the stale-method check lists.
 _RESOURCE_CLASSES = {"Assets", "Folders", "HashLists", "Authors", "UploadTokens", "CommenterTokens", "Sites", "Domains",
-                     "CommentThreads", "Comments", "Commenters", "Policies", "Lenses", "UploadPresets",
+                     "CommentThreads", "Comments", "Commenters", "Policies", "Lenses", "Uploaders",
                      "ProjectSettings", "MetadataFields", "Text", "Events", "CDN"}
 
 #: Public client methods that no ``method`` capability names, with the reason each is kept.
@@ -1448,10 +1448,10 @@ def _run(client: MockCalmLensServerClient, operation: str, args: dict[str, Any],
     if operation == "mock.clearFailures":
         client.clear_failures()
         return None
-    if operation == "mock.receivePresetUpload":
+    if operation == "mock.receiveUploaderUpload":
         content = args["content"]
-        return _json(client.receive_preset_upload(
-            args["uploadPresetId"], base64.b64decode(content["base64"]), name=args["name"],
+        return _json(client.receive_uploader_upload(
+            args["uploaderId"], base64.b64decode(content["base64"]), name=args["name"],
             content_type=content["type"], wait=args.get("wait", True)))
     if operation == "mock.serveUrl":
         content = args["content"]

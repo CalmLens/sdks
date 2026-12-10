@@ -15,6 +15,7 @@ public final class Site extends CalmLensObject {
   @Required private String projectId;
   @Required private String name;
   @Required private List<String> origins;
+  private String defaultFolderId;
   @Required private CommentSettings comments;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
@@ -33,6 +34,9 @@ public final class Site extends CalmLensObject {
 
   /** @return origins the site's pages load from, such as {@code https://example.com}; requests from visitors are accepted only from these */
   public List<String> getOrigins() { return required(origins, "origins"); }
+
+  /** @return the folder new uploads from the site's visitors go into, unless an uploader names its own; empty for the project's root */
+  public Optional<String> getDefaultFolderId() { return Optional.ofNullable(defaultFolderId); }
 
   /** @return how CalmLens Comments works on the site */
   public CommentSettings getComments() { return required(comments, "comments"); }

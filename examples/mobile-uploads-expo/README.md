@@ -1,7 +1,7 @@
 # Calmsnap
 
 An Expo (React Native) app that uploads photos straight from the phone to CalmLens through an
-[upload preset](https://calmlens.com/docs/guides/upload-presets), then shows the decision. The app
+[uploader](https://calmlens.com/docs/guides/uploaders), then shows the decision. The app
 never holds an API key: a tiny token server signs a single-use upload token for each upload.
 
 <img src="docs/calmsnap.png" alt="Calmsnap showing a shared lake photo above recent uploads: three shared, one for adults only and one not allowed." width="402">
@@ -12,7 +12,7 @@ never holds an API key: a tiny token server signs a single-use upload token for 
  Phone (Expo app)                     Your token server (server/index.ts)
  ────────────────                     ──────────────────────────────────
  1. Pick a photo
- 2. POST /upload-token  ───────────►  client.uploadTokens.sign({ uploadPresetId, externalId })
+ 2. POST /upload-token  ───────────►  client.uploadTokens.sign({ uploaderId, externalId })
                         ◄───────────  { token, expiresAt }   (signed locally, no CalmLens request)
  3. Upload  ── Authorization: Bearer <token> ──►  CalmLens
             ◄── { id, classification: { status: "queued", moderation: { decision: null } } }
@@ -30,7 +30,7 @@ never holds an API key: a tiny token server signs a single-use upload token for 
   **Checking photo** meanwhile. After a minute the queue stops and the app offers **Check
   again**. You can keep sharing while a photo is checked, and **Recent** lists every upload this
   session with its state. Tap one to show it again.
-- [`src/calmlens.ts`](src/calmlens.ts) holds the queue's settings (the upload preset, the token
+- [`src/calmlens.ts`](src/calmlens.ts) holds the queue's settings (the uploader, the token
   function and how long to check) and picks photos with `expo-image-picker`. Each picked photo is
   a file the queue can upload: its name, type and size, plus `arrayBuffer()`, which reads the
   bytes with `expo-file-system` when the upload starts.
@@ -39,10 +39,10 @@ never holds an API key: a tiny token server signs a single-use upload token for 
   as keeping them out of recommendations), `age-restricted` photos are **Adults only** and stay
   blurred until the person shares an age range of 18 or older (see
   [Age-restricted photos](#age-restricted-photos)), and `blocked` and `purged` photos are
-  **Not allowed** and stay blurred. The upload preset only returns the status to the app, never
+  **Not allowed** and stay blurred. The uploader only returns the status to the app, never
   the report, so the app gives a general reason.
 - Errors show a message for the person using the app and the error code for you, with
-  **Try again**. The app handles every `upload-preset/*` and `upload-token/*` code, timeouts,
+  **Try again**. The app handles every `uploader/*` and `upload-token/*` code, timeouts,
   network errors and an unreachable token server. Trying again uploads the photo again only when
   the upload never finished; otherwise the queue checks the existing upload.
 
@@ -96,14 +96,14 @@ upload. HEIC photos arrive as JPEG; JPEG and PNG files are uploaded unchanged.
 
 ## Set up a preset for a mobile app
 
-In the portal, open **Developer → Upload presets** and create a preset with:
+In the portal, open **Developer → Uploaders** and create a preset with:
 
 | Setting                           | Value                                                                                                                                   |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Who can upload?                   | **Users your server approves** (requires a token)                                                                                       |
 | File types                        | `image/*`                                                                                                                               |
 | Show the decision to the uploader | On, so the app can show the moderation status                                                                                           |
-| Allowed sites                     | **Leave empty.** Mobile apps send no `Origin` header, so a preset that lists sites refuses them with `upload-preset/origin-not-allowed` |
+| Allowed sites                     | **Leave empty.** Mobile apps send no `Origin` header, so a preset that lists sites refuses them with `uploader/origin-not-allowed` |
 
 The token is what keeps strangers out: anyone can read the preset ID from the app, but only your
 server can sign tokens for it.
@@ -131,10 +131,10 @@ Create `.env.local` in this folder:
 # Token server only. Never prefix these with EXPO_PUBLIC_: those values are built into the app.
 CALMLENS_API_KEY=clsk_...
 CALMLENS_PROJECT_ID=proj_8fK2mQx7Lp4NvB3tRz9Y
-CALMLENS_UPLOAD_PRESET_ID=preset_4Lk8Qw2Xm9Rt5Vb3Nc7P
+CALMLENS_UPLOADER_ID=upl_4Lk8Qw2Xm9Rt5Vb3Nc7P
 
 # The app
-EXPO_PUBLIC_CALMLENS_UPLOAD_PRESET_ID=preset_4Lk8Qw2Xm9Rt5Vb3Nc7P
+EXPO_PUBLIC_CALMLENS_UPLOADER_ID=upl_4Lk8Qw2Xm9Rt5Vb3Nc7P
 ```
 
 Run the tests for the upload states with `bun test`, and type-check with `bun run check`.
@@ -185,7 +185,7 @@ changing `.env.local`.
 | [`App.tsx`](App.tsx)                 | Picker, upload, polling, the photo card, recent uploads and the age gate           |
 | [`src/uploads.ts`](src/uploads.ts)   | Each upload's state and how its decision is shown, tested in `src/uploads.test.ts` |
 | [`src/ageCheck.ts`](src/ageCheck.ts) | Asks iOS or Android for the person's age range, with their consent                 |
-| [`src/calmlens.ts`](src/calmlens.ts) | The upload preset client, token fetching and error messages                        |
+| [`src/calmlens.ts`](src/calmlens.ts) | The uploader client, token fetching and error messages                        |
 | [`server/index.ts`](server/index.ts) | Token server: signs one upload token per request                                   |
 | [`metro.config.js`](metro.config.js) | Lets Metro bundle the SDK linked from `javascript`                                 |
 

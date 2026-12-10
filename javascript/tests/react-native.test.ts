@@ -3,7 +3,7 @@ import { CalmLensAppClient } from "../src/app";
 import { type CalmLensError, CalmLensServerClient, SDK_VERSION } from "../src/server";
 import { readUploadForm } from "./upload-form";
 
-const PRESET_ID = "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P";
+const PRESET_ID = "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /**
@@ -49,7 +49,7 @@ const recordingFetch = () => {
     return Response.json({
       id: assetId && assetId !== "upload" ? assetId : "asset-1",
       name: "photo.png",
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       createdAt: 1,
       upload: { status: "completed", partsReceived: null },
       classification: {
@@ -63,10 +63,10 @@ const recordingFetch = () => {
 };
 
 describe("React Native", () => {
-  it("uploads bytes through an upload preset and checks the upload", async () => {
+  it("uploads bytes through an uploader and checks the upload", async () => {
     const { fetchImpl, requests } = recordingFetch();
     const client = new CalmLensAppClient({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       token: async () => "clut_token",
       fetch: fetchImpl,
     });

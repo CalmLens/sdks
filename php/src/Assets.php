@@ -24,7 +24,7 @@ use Psr\Http\Message\StreamInterface;
  *     externalUrl?: ?string, name: string, visibility?: 'public'|'private'|null,
  *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
  *     externalId?: ?string, folderId?: ?string, authorId?: ?string, context?: ?AssetContextParams,
- *     uploadPresetId?: ?string,
+ *     uploaderId?: ?string, siteId?: ?string,
  *     processingOptions?: array{
  *         retainContent?: bool|string|null, storeSensitiveMetadata?: bool|string|null,
  *         features?: array{
@@ -83,9 +83,12 @@ final class Assets extends Resource
      * At most `pageSize` matches (1 to 20, 10 by default) for a keyword or natural-language `query`.
      * A hybrid search lists exact ID, external ID or name matches first, then keyword and semantic
      * matches in turn, since their scores are on different scales. Search has no cursor: refine the
-     * query, or list with a filter, for more.
+     * query, or list with a filter, for more. `siteId` and `uploaderId` keep matches that came from
+     * that site or through that uploader.
      *
-     * @param array{query: string, pageSize?: int, mode?: 'keyword'|'semantic'|'hybrid'} $params
+     * @param array{
+     *     query: string, pageSize?: int, mode?: 'keyword'|'semantic'|'hybrid', siteId?: string, uploaderId?: string,
+     * } $params
      * @param RequestOptions $requestOptions
      * @return AssetSearchResults
      */
@@ -100,8 +103,13 @@ final class Assets extends Resource
      * `folderId==null` for the root); `sort` is `createdAt` and `id`, comma-separated, each
      * descending when prefixed with `-` (`-createdAt` by default). Pass the page's `nextCursor` as
      * `cursor` for the next page; `pageSize` is 1 to 100 (50 by default).
+     * `siteId` keeps the assets that came from that site, and `uploaderId` those uploaded through
+     * that uploader.
      *
-     * @param array{cursor?: string, pageSize?: int, sort?: string, filter?: ?string} $params
+     * @param array{
+     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, siteId?: string,
+     *     uploaderId?: string,
+     * } $params
      * @param RequestOptions $requestOptions
      * @return Collection<Asset>
      */
@@ -161,7 +169,10 @@ final class Assets extends Resource
 
     /** Yields every asset `list` would, fetching pages as needed. */
     /**
-     * @param array{cursor?: string, pageSize?: int, sort?: string, filter?: ?string} $params
+     * @param array{
+     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, siteId?: string,
+     *     uploaderId?: string,
+     * } $params
      * @param RequestOptions $requestOptions
      * @return \Generator<int, Asset>
      */

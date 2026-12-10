@@ -272,9 +272,9 @@ module CalmLens
     ?transform: image_transform_options_input?
   }
 
-  # ---- Configuration as data (UploadPreset.ts, ProjectConfiguration.ts) --------------------------
+  # ---- Configuration as data (Uploader.ts, ProjectConfiguration.ts) --------------------------
 
-  type upload_preset_access = "token" | "anyone"
+  type uploader_access = "token" | "anyone"
 
   type metadata_field_type = "string" | "number" | "boolean" | "date" | "url"
   type metadata_field_icon = "tag" | "hash" | "user" | "folder" | "layers" | "photo" | "link"
@@ -390,7 +390,7 @@ module CalmLens
 
   # Options of {UploadTokens#sign}.
   type sign_upload_token_options = {
-    upload_preset_id: String,
+    uploader_id: String,
     ?external_id: String,
     # Seconds the token can start an upload, 1 to 3600; 600 by default.
     ?expires_in: Integer,
@@ -449,13 +449,14 @@ module CalmLens
   }
 
 
-  # One preset's whole definition, by `key`; fields left out take their defaults. Send the `revision`
-  # you read (0 for a preset that must not exist yet) to refuse a change made since.
-  type upload_preset_definition = {
+  # One uploader's whole definition, by `key`; fields left out take their defaults. Send the
+  # `revision` you read (0 for an uploader that must not exist yet) to refuse a change made since.
+  type uploader_definition = {
     key: String,
+    site_id: String,
     name: String,
     ?revision: Integer,
-    ?access: upload_preset_access,
+    ?access: uploader_access,
     ?enabled: bool,
     ?allowed_content_types: Array[String]?,
     ?max_size_in_bytes: Integer?,

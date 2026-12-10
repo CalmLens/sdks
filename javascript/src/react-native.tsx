@@ -306,7 +306,7 @@ const UploadRow = ({
 );
 
 /**
- * A pick button and file list that uploads through an upload preset, shows each file's progress
+ * A pick button and file list that uploads through an uploader, shows each file's progress
  * and moderation decision, and reports finished uploads to `onUploaded`. `pick` opens your app's
  * picker, such as `expo-image-picker`.
  */

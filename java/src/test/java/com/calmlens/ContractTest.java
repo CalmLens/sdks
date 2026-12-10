@@ -419,7 +419,7 @@ class ContractTest {
       "fractional lifetime", "UploadTokenSignParams.expiresIn is an Integer");
 
   private static UploadTokenSignParams tokenOptions(JsonObject options) {
-    UploadTokenSignParams.Builder typed = UploadTokenSignParams.builder().setUploadPresetId(options.get("uploadPresetId").getAsString());
+    UploadTokenSignParams.Builder typed = UploadTokenSignParams.builder().setUploaderId(options.get("uploaderId").getAsString());
     if (options.has("externalId")) typed.setExternalId(options.get("externalId").getAsString());
     if (options.has("expiresIn")) typed.setExpiresIn(options.get("expiresIn").getAsInt());
     return typed.build();
@@ -1030,12 +1030,12 @@ class ContractTest {
         mock.serveUrl(args.get("url").getAsString(), java.util.Base64.getDecoder().decode(content.get("base64").getAsString()), content.get("type").getAsString());
         return JsonNull.INSTANCE;
       }
-      case "mock.receivePresetUpload": {
+      case "mock.receiveUploaderUpload": {
         JsonObject content = args.getAsJsonObject("content");
         MockCalmLensServerClient.BrowserUpload upload = MockCalmLensServerClient.BrowserUpload.of(args.get("name").getAsString(),
             java.util.Base64.getDecoder().decode(content.get("base64").getAsString()), content.get("type").getAsString())
             .withQueue(args.has("wait") && !args.get("wait").getAsBoolean());
-        return tree(mock.receiveBrowserUpload(args.get("uploadPresetId").getAsString(), upload));
+        return tree(mock.receiveBrowserUpload(args.get("uploaderId").getAsString(), upload));
       }
       case "cdn.serve":
         return served(mock.client().cdn().serve(Fixtures.decode(args, CdnRequestParams.class)));

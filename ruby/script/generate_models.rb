@@ -38,7 +38,7 @@ module CalmLens
       'hashLists.list' => 'HashListPage', 'hashLists.retrieve' => 'HashList',
       'hashLists.listEntries' => 'HashListEntryPage', 'hashLists.addEntry' => 'HashListEntry',
       'policies.list' => 'PolicyPage', 'policies.retrieve' => 'Policy',
-      'uploadPresets.list' => 'UploadPresetPage', 'uploadPresets.ensure' => 'UploadPresetsEnsured',
+      'uploaders.list' => 'UploaderPage', 'uploaders.ensure' => 'UploadersEnsured',
       'projectSettings.get' => 'ProjectSettingsResource', 'metadataFields.list' => 'MetadataFieldsResource'
     }.freeze
 
@@ -62,7 +62,7 @@ module CalmLens
       'Asset.metadata' => 'MetadataItem',
       'Site.comments' => 'CommentSettings',
       'Asset::Content.metadata' => 'Asset::Content::FileMetadata',
-      'UploadPreset::ProcessingOptions::Features.ocr' => 'UploadPreset::ProcessingOptions::Feature'
+      'Uploader::ProcessingOptions::Features.ocr' => 'Uploader::ProcessingOptions::Feature'
     }.freeze
 
     # Names for enums longer than LONG_ENUM that sig/types.rbs has no alias for, by their first value.
@@ -70,7 +70,7 @@ module CalmLens
     ENUMS = {
       'sexual-pornographic-media' => 'moderation_qualifier',
       'asset.uploaded' => 'event_type',
-      'asset-name' => 'event_fact_key'
+      'site-id' => 'event_fact_key'
     }.freeze
     LONG_ENUM = 10
 

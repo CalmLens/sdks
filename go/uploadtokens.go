@@ -24,8 +24,8 @@ type UploadTokensService struct{ c *ServerClient }
 
 // SignUploadTokenOptions describes one upload token.
 type SignUploadTokenOptions struct {
-	// UploadPresetID is the preset the token may upload through (required).
-	UploadPresetID string
+	// UploaderID is the uploader the token may upload through (required).
+	UploaderID string
 	// ExternalID becomes the external ID of the uploaded asset when set (must not be empty).
 	ExternalID *string
 	// ExpiresIn is the token's lifetime in seconds, at least 1; the API accepts up to 3600. Zero
@@ -50,7 +50,7 @@ type uploadTokenClaims struct {
 }
 
 // Sign signs a single-use token with the client's API key. A browser can use it as the
-// bearer token for an upload preset that requires one. Give each upload its own token.
+// bearer token for an uploader that requires one. Give each upload its own token.
 func (s *UploadTokensService) Sign(_ context.Context, options SignUploadTokenOptions) (*SignedUploadToken, error) {
 	nonce := make([]byte, 16)
 	if _, err := rand.Read(nonce); err != nil {
@@ -70,11 +70,11 @@ func init() {
 
 // signUploadToken signs a token at now with nonce, after the checks Sign makes.
 func signUploadToken(apiKey string, options SignUploadTokenOptions, now time.Time, nonce string) (*SignedUploadToken, error) {
-	if options.UploadPresetID == "" {
-		return nil, invalid(CodeSDKInvalidArgument, "Upload preset ID is required")
+	if options.UploaderID == "" {
+		return nil, invalid(CodeSDKInvalidArgument, "Uploader ID is required")
 	}
-	if options.UploadPresetID == "." || options.UploadPresetID == ".." {
-		return nil, invalid(CodeSDKInvalidArgument, `Upload preset ID cannot be "." or ".."`)
+	if options.UploaderID == "." || options.UploaderID == ".." {
+		return nil, invalid(CodeSDKInvalidArgument, `Uploader ID cannot be "." or ".."`)
 	}
 	ttl := options.ExpiresIn
 	if ttl == 0 {
@@ -94,7 +94,7 @@ func signUploadToken(apiKey string, options SignUploadTokenOptions, now time.Tim
 		prefixLength = len(apiKey)
 	}
 	expiresAt := now.UnixMilli() + int64(ttl)*1000
-	claims := uploadTokenClaims{V: 1, U: options.UploadPresetID, K: apiKey[:prefixLength], E: expiresAt, N: nonce}
+	claims := uploadTokenClaims{V: 1, U: options.UploaderID, K: apiKey[:prefixLength], E: expiresAt, N: nonce}
 	if options.ExternalID != nil {
 		claims.X = *options.ExternalID
 	}

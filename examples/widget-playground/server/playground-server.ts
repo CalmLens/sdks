@@ -15,15 +15,15 @@ import type { Plugin } from "vite";
 const env = {
   apiKey: process.env.CALMLENS_API_KEY,
   projectId: process.env.CALMLENS_PROJECT_ID,
-  uploadPresetId: process.env.CALMLENS_UPLOAD_PRESET_ID,
+  uploaderId: process.env.CALMLENS_UPLOADER_ID,
   /** A local CalmLens instance's API and CDN; the hosted ones by default. */
   apiUrl: process.env.CALMLENS_API_URL || undefined,
   cdnUrl: process.env.CALMLENS_CDN_URL || undefined,
 };
-const live = Boolean(env.apiKey && env.projectId && env.uploadPresetId);
+const live = Boolean(env.apiKey && env.projectId && env.uploaderId);
 
 const MOCK_PROJECT_ID = "proj_00000000000000000001";
-const MOCK_PRESET_ID = "preset_00000000000000000002";
+const MOCK_PRESET_ID = "upl_00000000000000000002";
 /** How long a mock upload stays pending, so the "Checking" step is visible. */
 const MOCK_CHECK_MS = 2500;
 
@@ -67,9 +67,9 @@ const appClientFor = (request: IncomingMessage) => {
   const existing = token && mockAppClients.get(token);
   if (existing) return existing;
   const client = new MockCalmLensAppClient({
-    uploadPresetId: MOCK_PRESET_ID,
+    uploaderId: MOCK_PRESET_ID,
     token,
-    mockOptions: { server: mockServer, preset: MOCK_PRESET },
+    mockOptions: { server: mockServer, uploader: MOCK_PRESET },
   });
   if (token) mockAppClients.set(token, client);
   return client;
@@ -120,10 +120,10 @@ const answer = (response: ServerResponse, status: number, upload: UploadedAsset)
 
 const mockApi = async (request: IncomingMessage, response: ServerResponse, url: URL) => {
   const route = url.pathname.match(
-    /^\/mock-api\/v1\/upload-presets\/([^/]+)\/assets(?:\/([^/]+)(\/part)?)?$/,
+    /^\/mock-api\/v1\/uploaders\/([^/]+)\/assets(?:\/([^/]+)(\/part)?)?$/,
   );
   if (!route || route[1] !== MOCK_PRESET_ID)
-    return json(response, 404, { code: "upload-preset/not-found" });
+    return json(response, 404, { code: "uploader/not-found" });
   try {
     const client = appClientFor(request);
     const query = url.searchParams;
@@ -249,13 +249,13 @@ const signAssetUrl = async (
 
 const signToken = async (response: ServerResponse) => {
   if (!live) {
-    const { token } = await mockServer.uploadTokens.sign({ uploadPresetId: MOCK_PRESET_ID });
+    const { token } = await mockServer.uploadTokens.sign({ uploaderId: MOCK_PRESET_ID });
     return json(response, 200, { token });
   }
   const client = liveClient();
   // A real app checks the signed-in user here and passes the ID of the record being created as
   // `externalId`; see the upload component guide.
-  const { token } = await client.uploadTokens.sign({ uploadPresetId: env.uploadPresetId ?? "" });
+  const { token } = await client.uploadTokens.sign({ uploaderId: env.uploaderId ?? "" });
   json(response, 200, { token });
 };
 
@@ -264,8 +264,8 @@ export const playgroundServer = (): Plugin => ({
   configureServer(server) {
     server.config.logger.info(
       live
-        ? `  CalmLens: live mode, project ${env.projectId}, preset ${env.uploadPresetId}${env.apiUrl ? ` on ${env.apiUrl}` : ""}`
-        : "  CalmLens: mock mode (set CALMLENS_API_KEY, CALMLENS_PROJECT_ID and CALMLENS_UPLOAD_PRESET_ID for live mode)",
+        ? `  CalmLens: live mode, project ${env.projectId}, preset ${env.uploaderId}${env.apiUrl ? ` on ${env.apiUrl}` : ""}`
+        : "  CalmLens: mock mode (set CALMLENS_API_KEY, CALMLENS_PROJECT_ID and CALMLENS_UPLOADER_ID for live mode)",
     );
     server.middlewares.use(async (request, response, next) => {
       const url = new URL(request.url ?? "/", "http://localhost");
@@ -274,7 +274,7 @@ export const playgroundServer = (): Plugin => ({
           return json(response, 200, {
             mode: live ? "live" : "mock",
             projectId: live ? env.projectId : MOCK_PROJECT_ID,
-            uploadPresetId: live ? env.uploadPresetId : MOCK_PRESET_ID,
+            uploaderId: live ? env.uploaderId : MOCK_PRESET_ID,
             ...(live && { baseUrl: env.apiUrl }),
           });
         }

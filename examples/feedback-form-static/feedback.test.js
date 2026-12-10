@@ -74,8 +74,8 @@ describe("getSubmissionState", () => {
 
   test("lets an upload error be retried", () => {
     expect(
-      getSubmissionState({ stage: "failed", errorCode: "upload-preset/daily-limit-reached" }),
-    ).toEqual({ state: "failed", errorCode: "upload-preset/daily-limit-reached", retryable: true });
+      getSubmissionState({ stage: "failed", errorCode: "uploader/daily-limit-reached" }),
+    ).toEqual({ state: "failed", errorCode: "uploader/daily-limit-reached", retryable: true });
   });
 
   test("needs a different file when the uploader refused it before sending", () => {

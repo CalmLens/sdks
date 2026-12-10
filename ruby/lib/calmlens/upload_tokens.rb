@@ -6,7 +6,7 @@ require 'openssl'
 require 'securerandom'
 
 module CalmLens
-  # Signs upload tokens, which let a browser upload through an upload preset. Reach it through
+  # Signs upload tokens, which let a browser upload through an uploader. Reach it through
   # {ServerClient#upload_tokens}. Signing happens locally with the API key; no request is made.
   class UploadTokens < Resource
     # The prefix of this resource's operations in Internal::OPTION_KEYS.
@@ -23,7 +23,7 @@ module CalmLens
     end
 
     # Signs a single-use token. Hand it to the browser as its bearer token; give each upload its own.
-    # @option options [String] :upload_preset_id the preset the token may upload through
+    # @option options [String] :uploader_id the uploader the token may upload through
     # @option options [String] :external_id the external ID the uploaded asset gets (not empty)
     # @option options [Integer] :expires_in lifetime in seconds, 1 to 3600 (default 600)
     # @return [SignedUploadToken] `token` and `expires_at` (milliseconds since the Unix epoch)
@@ -36,8 +36,8 @@ module CalmLens
     # @api private
     def self.sign_at(api_key, options, now:, nonce:)
       api, = Internal.options(options)
-      preset_id = api['uploadPresetId']
-      Internal.segment(preset_id)
+      uploader_id = api['uploaderId']
+      Internal.segment(uploader_id)
       ttl = api.fetch('expiresIn', DEFAULT_TTL_SECONDS)
       raise Internal.invalid('expiresIn must be a whole number, 1 or more') unless ttl.is_a?(Integer) && ttl >= 1
 
@@ -47,7 +47,7 @@ module CalmLens
       end
 
       expires_at = now + (ttl * 1000)
-      claims = { 'v' => 1, 'u' => preset_id, 'k' => key_prefix(api_key), 'e' => expires_at, 'n' => nonce }
+      claims = { 'v' => 1, 'u' => uploader_id, 'k' => key_prefix(api_key), 'e' => expires_at, 'n' => nonce }
       claims['x'] = external_id if external_id
       SignedUploadToken.new({ 'token' => seal(api_key, TOKEN_PREFIX, SIGNING_CONTEXT, claims), 'expiresAt' => expires_at })
     end

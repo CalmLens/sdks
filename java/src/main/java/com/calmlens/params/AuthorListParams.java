@@ -9,6 +9,7 @@ public final class AuthorListParams extends ApiParams {
   private final @Nullable Integer pageSize;
   private final @Nullable AuthorStatus status;
   private final @Nullable String sort;
+  private final @Nullable String siteId;
 
   private AuthorListParams(Builder builder) {
     super(builder);
@@ -16,6 +17,7 @@ public final class AuthorListParams extends ApiParams {
     this.pageSize = builder.pageSize;
     this.status = builder.status;
     this.sort = builder.sort;
+    this.siteId = builder.siteId;
   }
 
   /** @return a builder with nothing set */
@@ -33,12 +35,16 @@ public final class AuthorListParams extends ApiParams {
   /** @return comma-separated fields from {@code lastSeenAt}, {@code createdAt}, {@code strikes} and {@code id}, each ascending unless prefixed with {@code -}; empty when unset */
   public java.util.Optional<String> getSort() { return java.util.Optional.ofNullable(sort); }
 
+  /** @return only authors with uploads on this site, each with its {@code site} counts; authors and their status stay project-wide; empty when unset */
+  public java.util.Optional<String> getSiteId() { return java.util.Optional.ofNullable(siteId); }
+
   /** Builds {@link AuthorListParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String cursor;
     private @Nullable Integer pageSize;
     private @Nullable AuthorStatus status;
     private @Nullable String sort;
+    private @Nullable String siteId;
 
     private Builder() {}
 
@@ -68,6 +74,12 @@ public final class AuthorListParams extends ApiParams {
      * @return this builder
      */
     public Builder setSort(@Nullable String value) { this.sort = value; return this; }
+
+    /**
+     * @param value only authors with uploads on this site, each with its {@code site} counts; authors and their status stay project-wide; null unsets it
+     * @return this builder
+     */
+    public Builder setSiteId(@Nullable String value) { this.siteId = value; return this; }
 
     /**
      * @return the params

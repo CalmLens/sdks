@@ -12,7 +12,7 @@ import (
 
 func TestAssetTypedFieldsDecode(t *testing.T) {
 	var a Asset
-	err := json.Unmarshal([]byte(`{"id":"a","uploadPresetId":"preset-1","content":{"status":"removed","removalReason":"policy","updatedAt":1760000000600,"format":"image/png","extension":"png","sizeInBytes":2048,"checksums":{"sha256":"abc","md5":null},"width":640,"height":480,"perceptualHash":"ph","perceptualHashQuality":88,"rendered":{"kind":"audio","format":"audio/mp4","width":null,"height":null,"peaks":[0.25,1]},"hls":{"status":"ready","reason":null,"renditions":[{"kind":"audio","width":null,"height":null,"bandwidth":128000,"codecs":"mp4a.40.2"}]},"captions":{"language":"en"},"preview":{"width":1200,"height":300,"thumbhash":"th","averageColor":"#fff"},"safetyHold":{"placedAt":1760000000000,"reason":"suspected-illegal-content","disposedAt":null},"extractedText":{"type":"document","id":"doc-1"}},"upload":{"status":"completed","updatedAt":1760000000500,"partsReceived":3},"classification":{"status":"completed","updatedAt":1760000000500,"moderation":{"history":[{"type":"moderated","at":1760000000500,"actor":{"type":"automated","id":null,"name":null},"decision":"allowed","source":"hash-list","categories":[]},{"type":"decided","at":1760000000700,"actor":{"type":"user","id":"user-1","name":"Sam"},"decision":"age-restricted","previousDecision":"allowed","applied":true,"note":"Fine","categories":["sexual"],"reviewId":null,"appealId":null}],"decision":"age-restricted","decidedBy":"reviewer","flaggedCategories":["sexual"],"automated":{"decision":"allowed","source":"hash-list","policy":null,"rule":null,"explanationComplete":true,"categories":{},"flaggedCategories":[]},"review":{"decision":"age-restricted","categories":["sexual"],"note":"Fine","at":1760000000700,"actor":{"type":"user","id":"user-1","name":"Sam"},"reviewId":null,"appealId":null},"regions":[{"region":"DE","status":"blocked","rule":"de-jugendschutz","category":"violence"}],"raw":{"categories":{"sexual":{"status":"evaluated","score":0.9,"likelihood":"very-likely","qualifiers":{"sexual-nudity":{"status":"evaluated","someScore":0.8,"allScore":0.5,"likelihood":"likely"},"sexual-fictional":{"status":"not-evaluated","reason":"not-supported"}}},"hate":{"status":"not-evaluated","reason":"unavailable"}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":4,"action":"block"}]}},"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-generated","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.5,"top":0.5,"width":0.1,"height":0.1},"personalInformation":true}]},"completedAt":1760000000700}}`), &a)
+	err := json.Unmarshal([]byte(`{"id":"a","uploaderId":"upl-1","content":{"status":"removed","removalReason":"policy","updatedAt":1760000000600,"format":"image/png","extension":"png","sizeInBytes":2048,"checksums":{"sha256":"abc","md5":null},"width":640,"height":480,"perceptualHash":"ph","perceptualHashQuality":88,"rendered":{"kind":"audio","format":"audio/mp4","width":null,"height":null,"peaks":[0.25,1]},"hls":{"status":"ready","reason":null,"renditions":[{"kind":"audio","width":null,"height":null,"bandwidth":128000,"codecs":"mp4a.40.2"}]},"captions":{"language":"en"},"preview":{"width":1200,"height":300,"thumbhash":"th","averageColor":"#fff"},"safetyHold":{"placedAt":1760000000000,"reason":"suspected-illegal-content","disposedAt":null},"extractedText":{"type":"document","id":"doc-1"}},"upload":{"status":"completed","updatedAt":1760000000500,"partsReceived":3},"classification":{"status":"completed","updatedAt":1760000000500,"moderation":{"history":[{"type":"moderated","at":1760000000500,"actor":{"type":"automated","id":null,"name":null},"decision":"allowed","source":"hash-list","categories":[]},{"type":"decided","at":1760000000700,"actor":{"type":"user","id":"user-1","name":"Sam"},"decision":"age-restricted","previousDecision":"allowed","applied":true,"note":"Fine","categories":["sexual"],"reviewId":null,"appealId":null}],"decision":"age-restricted","decidedBy":"reviewer","flaggedCategories":["sexual"],"automated":{"decision":"allowed","source":"hash-list","policy":null,"rule":null,"explanationComplete":true,"categories":{},"flaggedCategories":[]},"review":{"decision":"age-restricted","categories":["sexual"],"note":"Fine","at":1760000000700,"actor":{"type":"user","id":"user-1","name":"Sam"},"reviewId":null,"appealId":null},"regions":[{"region":"DE","status":"blocked","rule":"de-jugendschutz","category":"violence"}],"raw":{"categories":{"sexual":{"status":"evaluated","score":0.9,"likelihood":"very-likely","qualifiers":{"sexual-nudity":{"status":"evaluated","someScore":0.8,"allScore":0.5,"likelihood":"likely"},"sexual-fictional":{"status":"not-evaluated","reason":"not-supported"}}},"hate":{"status":"not-evaluated","reason":"unavailable"}},"hashMatches":[{"source":"hash-list","hashListId":"list-1","hashListEntryId":"entry-1","distance":4,"action":"block"}]}},"linkDetection":{"status":"evaluated","qrCodes":[{"value":"https://example.com","box":{"left":0.1,"top":0.2,"width":0.3,"height":0.4}}],"links":[{"url":"https://example.com","source":"qr-code"}]},"aiGeneratedDetection":{"status":"evaluated","provenance":"ai-generated","signals":[{"kind":"c2pa","value":"trainedAlgorithmicMedia"}]},"ocr":{"status":"evaluated","textRegions":[{"box":{"left":0.5,"top":0.5,"width":0.1,"height":0.1},"personalInformation":true}]},"completedAt":1760000000700}}`), &a)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestAssetTypedFieldsDecode(t *testing.T) {
 		*content.Format != "image/png" || *content.Extension != "png" || *content.SizeInBytes != 2048 {
 		t.Fatalf("content: %+v", content)
 	}
-	if *a.UploadPresetID != "preset-1" || *content.Checksums.SHA256 != "abc" || content.Checksums.MD5 != nil {
+	if *a.UploaderID != "upl-1" || *content.Checksums.SHA256 != "abc" || content.Checksums.MD5 != nil {
 		t.Fatalf("checksums: %+v", content.Checksums)
 	}
 	if *content.PerceptualHash != "ph" || *content.PerceptualHashQuality != 88 || *content.Width != 640 || *content.Height != 480 || content.DurationSeconds != nil {
@@ -112,30 +112,30 @@ func TestProcessingOptionsEncodeOnlySetFields(t *testing.T) {
 	options := &ProcessingOptions{
 		Features: &ProcessingFeatures{OCR: &OCRFeatureOptions{Enabled: true}, PersonDetection: &PersonDetectionFeatureOptions{Enabled: false}, Streaming: &StreamingFeatureOptions{Enabled: false}},
 	}
-	_, err := c.Assets.Create(context.Background(), SubmitAssetOptions{Name: "n", UploadPresetID: Ptr("preset-1"), ProcessingOptions: options, Content: &Content{Type: "text/plain", PlainText: Ptr("x")}})
+	_, err := c.Assets.Create(context.Background(), SubmitAssetOptions{Name: "n", UploaderID: Ptr("upl-1"), ProcessingOptions: options, Content: &Content{Type: "text/plain", PlainText: Ptr("x")}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]any{"features": map[string]any{"ocr": map[string]any{"enabled": true}, "personDetection": map[string]any{"enabled": false}, "streaming": map[string]any{"enabled": false}}}
-	if sent := h.body(); !reflect.DeepEqual(sent["processingOptions"], want) || sent["uploadPresetId"] != "preset-1" {
+	if sent := h.body(); !reflect.DeepEqual(sent["processingOptions"], want) || sent["uploaderId"] != "upl-1" {
 		t.Fatalf("text body %s", h.bodies[len(h.bodies)-1])
 	}
-	if _, err = c.Assets.Create(context.Background(), SubmitAssetOptions{Name: "site", URL: "https://example.com", UploadPresetID: Ptr("preset-2"), ProcessingOptions: &ProcessingOptions{RetainContent: Ptr(true)}}); err != nil {
+	if _, err = c.Assets.Create(context.Background(), SubmitAssetOptions{Name: "site", URL: "https://example.com", UploaderID: Ptr("upl-2"), ProcessingOptions: &ProcessingOptions{RetainContent: Ptr(true)}}); err != nil {
 		t.Fatal(err)
 	}
 	body := h.body()
-	if body["uploadPresetId"] != "preset-2" || !reflect.DeepEqual(body["processingOptions"], map[string]any{"retainContent": true}) {
+	if body["uploaderId"] != "upl-2" || !reflect.DeepEqual(body["processingOptions"], map[string]any{"retainContent": true}) {
 		t.Fatalf("URL body %v", body)
 	}
 }
 
-func TestClassifyTextForwardsUploadPreset(t *testing.T) {
+func TestClassifyTextForwardsUploader(t *testing.T) {
 	c, h := setup(t)
-	if _, err := c.Text.Classify(context.Background(), ClassifyTextOptions{Text: "hi", UploadPresetID: Ptr("preset-1")}); err != nil {
+	if _, err := c.Text.Classify(context.Background(), ClassifyTextOptions{Text: "hi", UploaderID: Ptr("upl-1")}); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.body()["uploadPresetId"]; got != "preset-1" {
-		t.Fatalf("uploadPresetId %q", got)
+	if got := h.body()["uploaderId"]; got != "upl-1" {
+		t.Fatalf("uploaderId %q", got)
 	}
 }
 
@@ -354,7 +354,7 @@ func TestEventFactsDecodeTeamAPIKeyAndUsageEvents(t *testing.T) {
 	err := json.Unmarshal([]byte(`{"items":[
 		{"id":"d","type":"api-key.deleted","severity":"low","actor":{"type":"user","id":"user-1"},"facts":[{"key":"key-id","value":"key-1"},{"key":"key-name","value":"CI"}]},
 		{"id":"m","type":"project.member-left","severity":"low","actor":{"type":"user","id":"user-2"},"facts":[{"key":"member-user-id","value":"user-2"},{"key":"role","value":"editor"}]},
-		{"id":"p","type":"upload-preset.daily-limit-reached","severity":"low","actor":{"type":"system","id":null},"facts":[{"key":"preset-id","value":"p1"},{"key":"preset-name","value":"Avatars"},{"key":"daily-limit","value":500}]},
+		{"id":"p","type":"uploader.daily-limit-reached","severity":"low","actor":{"type":"system","id":null},"facts":[{"key":"uploader-id","value":"p1"},{"key":"uploader-name","value":"Avatars"},{"key":"daily-limit","value":500}]},
 		{"id":"u","type":"usage.uploads-paused","severity":"high","actor":{"type":"system","id":null},"facts":[{"key":"reason","value":"usage-cap"},{"key":"resumes-at","value":1793491200000}]},
 		{"id":"t","type":"project.transferred","severity":"high","actor":{"type":"user","id":"user-1"},"facts":[{"key":"previous-organisation-id","value":"org-1"},{"key":"previous-organisation-name","value":"Studio North"},{"key":"organisation-id","value":"org-2"},{"key":"organisation-name","value":"Acme"},{"key":"method","value":"move"},{"key":"api-keys-revoked","value":0},{"key":"connectors-paused","value":0}]},
 		{"id":"c","type":"connector.disabled","severity":"high","actor":{"type":"system","id":null},"facts":[{"key":"connector-id","value":"conn-1"},{"key":"connector-name","value":"Alerts"},{"key":"connector-type","value":"slack"},{"key":"consecutive-failures","value":10}]}],
@@ -362,7 +362,7 @@ func TestEventFactsDecodeTeamAPIKeyAndUsageEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	types := []EventType{EventAPIKeyDeleted, EventProjectMemberLeft, EventUploadPresetDailyLimitReached, EventUsageUploadsPaused, EventProjectTransferred, EventConnectorDisabled}
+	types := []EventType{EventAPIKeyDeleted, EventProjectMemberLeft, EventUploaderDailyLimitReached, EventUsageUploadsPaused, EventProjectTransferred, EventConnectorDisabled}
 	for i, want := range types {
 		if page.Items[i].Type != want {
 			t.Fatalf("item %d type %q, want %q", i, page.Items[i].Type, want)
@@ -382,9 +382,9 @@ func TestEventFactsDecodeTeamAPIKeyAndUsageEvents(t *testing.T) {
 	if err = page.Items[1].Facts.Decode(&left); err != nil || left.MemberUserID != "user-2" || left.Role != "editor" || left.MemberName != nil {
 		t.Fatalf("left %+v %v", left, err)
 	}
-	var preset UploadPresetDailyLimitReachedFacts
-	if err = page.Items[2].Facts.Decode(&preset); err != nil || preset.DailyLimit != 500 || preset.PresetName != "Avatars" {
-		t.Fatalf("preset %+v %v", preset, err)
+	var uploader UploaderDailyLimitReachedFacts
+	if err = page.Items[2].Facts.Decode(&uploader); err != nil || uploader.DailyLimit != 500 || uploader.UploaderName != "Avatars" {
+		t.Fatalf("uploader %+v %v", uploader, err)
 	}
 	var paused UsageUploadsPausedFacts
 	if err = page.Items[3].Facts.Decode(&paused); err != nil || paused.Reason != "usage-cap" || paused.ResumesAt == nil || *paused.ResumesAt != 1793491200000 {

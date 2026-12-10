@@ -46,7 +46,7 @@ final class ServerClient
     public readonly HashLists $hashLists;
     public readonly Policies $policies;
     public readonly Lenses $lenses;
-    public readonly UploadPresets $uploadPresets;
+    public readonly Uploaders $uploaders;
     public readonly ProjectSettings $projectSettings;
     public readonly MetadataFields $metadataFields;
     public readonly Events $events;
@@ -134,7 +134,7 @@ final class ServerClient
         $this->hashLists = new HashLists($this->session);
         $this->policies = new Policies($this->session);
         $this->lenses = new Lenses($this->session);
-        $this->uploadPresets = new UploadPresets($this->session);
+        $this->uploaders = new Uploaders($this->session);
         $this->projectSettings = new ProjectSettings($this->session);
         $this->metadataFields = new MetadataFields($this->session);
         $this->events = new Events($this->session, $this->assets);

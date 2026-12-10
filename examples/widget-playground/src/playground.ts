@@ -5,7 +5,7 @@ import type { CalmLensUpload } from "calmlens/ui";
 export type PlaygroundConfig = {
   mode: "mock" | "live";
   projectId: string;
-  uploadPresetId: string;
+  uploaderId: string;
   /** Set in mock mode, where the dev server answers the upload API. */
   baseUrl?: string;
 };

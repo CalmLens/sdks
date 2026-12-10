@@ -18,13 +18,13 @@ test("refuses to run without CalmLens keys unless demo mode is requested", () =>
 test("lets browsers upload through the configured preset only in live mode", () => {
   const live = { CALMLENS_API_KEY: "key", CALMLENS_PROJECT_ID: "p" };
   expect(
-    getModeration(env({ ...live, CALMLENS_UPLOAD_PRESET_ID: "preset-1" })).uploadPresetId,
+    getModeration(env({ ...live, CALMLENS_UPLOADER_ID: "preset-1" })).uploaderId,
   ).toBe("preset-1");
-  expect(getModeration(env(live)).uploadPresetId).toBeNull();
+  expect(getModeration(env(live)).uploaderId).toBeNull();
   // Demo mode simulates moderation on the Worker, so photos are always posted there.
   expect(
-    getModeration(env({ CALMLENS_DEMO: "1", CALMLENS_UPLOAD_PRESET_ID: "preset-1" }))
-      .uploadPresetId,
+    getModeration(env({ CALMLENS_DEMO: "1", CALMLENS_UPLOADER_ID: "preset-1" }))
+      .uploaderId,
   ).toBeNull();
 });
 
@@ -111,7 +111,7 @@ test("attaches only the asset uploaded with this post's token through this app's
   const asset = {
     assetId: "asset-1",
     externalId: "post-p1",
-    uploadPresetId: "preset-1",
+    uploaderId: "preset-1",
     status: "pending",
     findings: [],
   } as const;
@@ -120,6 +120,6 @@ test("attaches only the asset uploaded with this post's token through this app's
   expect(isUploadFor({ ...asset, externalId: "post-p2" }, draft, "preset-1")).toBe(false);
   expect(isUploadFor({ ...asset, externalId: null }, draft, "preset-1")).toBe(false);
   // Uploaded through another preset, or not through a preset at all.
-  expect(isUploadFor({ ...asset, uploadPresetId: "preset-2" }, draft, "preset-1")).toBe(false);
-  expect(isUploadFor({ ...asset, uploadPresetId: null }, draft, null)).toBe(false);
+  expect(isUploadFor({ ...asset, uploaderId: "preset-2" }, draft, "preset-1")).toBe(false);
+  expect(isUploadFor({ ...asset, uploaderId: null }, draft, null)).toBe(false);
 });

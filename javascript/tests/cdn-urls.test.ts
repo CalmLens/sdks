@@ -33,14 +33,14 @@ describe("cdn.getAssetUrl on the app client", () => {
       fetch: failingFetch,
       cdnFetch: failingFetch,
     });
-    const app = new CalmLensAppClient({ uploadPresetId: "preset-1", ...settings });
+    const app = new CalmLensAppClient({ uploaderId: "preset-1", ...settings });
     for (const options of cases) {
       expect(app.cdn.getAssetUrl(options)).toBe(server.cdn.getAssetUrl(options));
     }
   });
 
   test("needs a project, from its options or the call", () => {
-    const app = new CalmLensAppClient({ uploadPresetId: "preset-1" });
+    const app = new CalmLensAppClient({ uploaderId: "preset-1" });
     expect(codeOf(() => app.cdn.getAssetUrl({ assetId: "asset-1" }))).toBe("sdk/invalid-argument");
     expect(app.cdn.getAssetUrl({ projectId: "project-1", assetId: "asset-1" })).toBe(
       "https://cdn.calmlens.com/v1/assets/project-1/asset-1/rendered",

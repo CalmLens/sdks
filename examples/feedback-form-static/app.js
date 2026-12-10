@@ -1,25 +1,25 @@
 import { CalmLensAppClient } from "calmlens/app";
 // Defines <calmlens-uploader>, the SDK's upload widget, and exports its upload queue.
 import { createProgressFetch, createUploadController } from "calmlens/elements";
-import { API_BASE_URL, UPLOAD_PRESET_ID } from "./config.js";
+import { API_BASE_URL, UPLOADER_ID } from "./config.js";
 import { CATEGORIES, composeUploadName, getSubmissionState } from "./feedback.js";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const demo = UPLOAD_PRESET_ID === "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P";
+const demo = UPLOADER_ID === "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
 
 /** Messages for the upload errors a visitor can run into, by error code. */
 const ERROR_MESSAGES = {
-  "upload-preset/daily-limit-reached":
+  "uploader/daily-limit-reached":
     "We've received a lot of feedback today. Please try again tomorrow.",
   "upload/unsupported-type": "Please attach an image, such as a PNG or JPEG screenshot.",
   "upload/too-large": "That image is too large. Please attach a smaller screenshot.",
-  "upload-preset/origin-not-allowed":
+  "uploader/origin-not-allowed":
     "Uploads aren't allowed from this site. Add it to the preset's allowed sites.",
-  "upload-preset/disabled": "Feedback uploads are paused right now. Please try again later.",
-  "upload-preset/not-found":
-    "This form isn't set up yet. Check the upload preset ID and its access setting.",
-  "upload-preset/token-required":
-    "This form isn't set up yet. Check the upload preset ID and its access setting.",
+  "uploader/disabled": "Feedback uploads are paused right now. Please try again later.",
+  "uploader/not-found":
+    "This form isn't set up yet. Check the uploader ID and its access setting.",
+  "uploader/token-required":
+    "This form isn't set up yet. Check the uploader ID and its access setting.",
   "sdk/transport-error": "We couldn't reach the server. Please try again.",
   "sdk/timeout": "The upload took too long. Please try again.",
 };
@@ -32,7 +32,7 @@ const createClient = demo
   ? await createDemoClient()
   : (options = {}) =>
       new CalmLensAppClient({
-        uploadPresetId: UPLOAD_PRESET_ID,
+        uploaderId: UPLOADER_ID,
         baseUrl: API_BASE_URL,
         ...options,
       });
@@ -190,9 +190,9 @@ function showStatus(message, tone) {
 async function createDemoClient() {
   const { MockCalmLensAppClient } = await import("calmlens/testing");
   const client = new MockCalmLensAppClient({
-    uploadPresetId: "demo-preset",
+    uploaderId: "demo-preset",
     mockOptions: {
-      preset: { allowedContentTypes: ["image/*"], maxSizeInBytes: MAX_FILE_SIZE },
+      uploader: { allowedContentTypes: ["image/*"], maxSizeInBytes: MAX_FILE_SIZE },
       moderate: ({ asset }) =>
         /blocked/i.test(asset.name.split("\n").at(-1) ?? "") ? "blocked" : "allowed",
     },

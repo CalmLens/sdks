@@ -79,7 +79,7 @@ pub use client::{
     CommenterTokensClient, CommentersClient, CommentsClient, DomainsClient, EventsClient,
     FoldersClient, HashListsClient, LensesClient, MetadataFieldsClient, PoliciesClient,
     ProjectSettingsClient, RequestOptions, ServerClient, ServerClientBuilder, SitesClient,
-    TextClient, UploadPresetsClient, UploadTokensClient, ASSET_BATCH_MAX_ASSETS,
+    TextClient, UploadTokensClient, UploadersClient, ASSET_BATCH_MAX_ASSETS,
     DECISION_POLL_FIRST_INTERVAL, DECISION_POLL_INTERVAL_FACTOR, DECISION_POLL_MAX_INTERVAL,
     DEFAULT_BASE_URL, DEFAULT_CDN_BASE_URL, DEFAULT_DECISION_TIMEOUT, DEFAULT_MAX_RETRIES,
     DEFAULT_PART_SIZE_BYTES, DEFAULT_SIGNED_URL_EXPIRES_IN, DEFAULT_TIMEOUT,

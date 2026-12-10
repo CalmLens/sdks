@@ -20,7 +20,7 @@ module CalmLens
     # an upload form for files. They never go in the URL, which proxies and servers log, and the
     # API refuses them there.
     UPLOAD_OPTION_KEYS = %w[name processingOptions visibility metadata tags authorId context externalId externalUrl
-                            folderId uploadPresetId].freeze
+                            folderId uploaderId siteId].freeze
     # The longest `idempotency_key` of an upload sent in parts: each part's key adds `:part-<n>`.
     MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240
     # The classification statuses of a settled asset: `completed` (with its decision in
@@ -43,6 +43,8 @@ module CalmLens
     # @option options [String] :query
     # @option options [String] :mode `hybrid`, `semantic` or `keyword`
     # @option options [Integer] :page_size how many results, 1 to 20 (default 10)
+    # @option options [String] :site_id only assets that came from this site
+    # @option options [String] :uploader_id only assets uploaded through this uploader
     # @return [AssetSearchResult] enumerable over its `items` (each with `asset`, `score` and `matched_fields`), with `query` and
     #   `semantic_status`
     def search(**options)
@@ -58,6 +60,8 @@ module CalmLens
     #   `folderId==fldr_…` lists one folder's assets and `folderId==null` the project root's
     # @option options [String] :sort `createdAt` and `id`, comma-separated, descending when prefixed
     #   with `-`, such as `-createdAt,id`; `-createdAt` by default
+    # @option options [String] :site_id only assets that came from this site
+    # @option options [String] :uploader_id only assets uploaded through this uploader
     # @return [AssetPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
       call(options, __method__) do |api, request|
@@ -316,6 +320,9 @@ module CalmLens
     # @option options [Hash] :context `{items: [{asset_id:}]}`, the earlier posts in the conversation,
     #   oldest first, as references to their assets in this project. CalmLens reads each post's text
     #   and author from its asset and uses the most recent ones it needs.
+    # @option options [String] :uploader_id an uploader whose rules apply to the upload
+    # @option options [String] :site_id the project's site the content came from, so the site's lists
+    #   include it; an upload through an uploader takes the uploader's site
     # @return [Asset]
     def create(**options)
       call(options, __method__) { |api, request| submit(api, request, false) }

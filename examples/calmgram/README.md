@@ -9,7 +9,7 @@ people can see it.
 | ![Feed](docs/feed.jpg) | ![Blocked post](docs/rejected-post.jpg) | ![Moderation queue](docs/moderation-queue.jpg) |
 
 - **Photos** go straight from the browser to CalmLens through an
-  [upload preset](https://calmlens.com/docs/guides/upload-presets), with a single-use token the
+  [uploader](https://calmlens.com/docs/guides/uploaders), with a single-use token the
   server signs. They stay private to their author while they're checked, then appear in the feed,
   served and resized by the CalmLens CDN.
 - **Sensitive media:** photos CalmLens age-restricts are published, but shown only to visitors who
@@ -33,7 +33,7 @@ It runs in two modes:
 | Mode | When | Moderation |
 | --- | --- | --- |
 | **Demo** | `CALMLENS_DEMO=1` (`bun run dev:demo`) | Simulated locally, so you can click around in 30 seconds |
-| **Live** | `CALMLENS_API_KEY` + `CALMLENS_PROJECT_ID` set | Real CalmLens moderation and CDN. Add `CALMLENS_UPLOAD_PRESET_ID` for browser uploads |
+| **Live** | `CALMLENS_API_KEY` + `CALMLENS_PROJECT_ID` set | Real CalmLens moderation and CDN. Add `CALMLENS_UPLOADER_ID` for browser uploads |
 
 Missing keys never switch demo mode on by themselves: without keys and without `CALMLENS_DEMO=1`,
 Calmgram answers every request with `503` instead of publishing unmoderated content. Demo mode
@@ -74,14 +74,14 @@ Demo mode is a stand-in, not a moderation model. Use live mode to see real decis
 3. **Project ID:** open the project selector, choose **Edit** on your project, and copy the
    Project ID.
 4. **Policy:** Moderation Policies → pick a preset (*General community* suits most social apps).
-5. **Upload preset:** Developer → Upload presets → create one for post photos (see
-   [below](#upload-preset)) and copy its ID.
-6. Copy `.dev.vars.example` to `.dev.vars` and fill in the key, project ID and upload preset ID.
+5. **Uploader:** Developer → Uploaders → create one for post photos (see
+   [below](#uploader)) and copy its ID.
+6. Copy `.dev.vars.example` to `.dev.vars` and fill in the key, project ID and uploader ID.
 7. `bun run dev --port 6400`. The demo banner disappears when live mode is on.
 
-### Upload preset
+### Uploader
 
-With `CALMLENS_UPLOAD_PRESET_ID` set, the browser uploads photos straight to CalmLens instead of
+With `CALMLENS_UPLOADER_ID` set, the browser uploads photos straight to CalmLens instead of
 posting them to the Worker. Create the preset with these settings:
 
 | Setting | Value |
@@ -97,7 +97,7 @@ posting them to the Worker. Create the preset with these settings:
 
 Over the API, the two switches are the preset's `processingOptions`:
 `{ retainContent: true, features: { ocr: { enabled: true } } }`. The no-JavaScript
-form post also uploads through the preset from the server, so both paths follow the same rules. Without `CALMLENS_UPLOAD_PRESET_ID`, every photo is posted to the Worker and
+form post also uploads through the preset from the server, so both paths follow the same rules. Without `CALMLENS_UPLOADER_ID`, every photo is posted to the Worker and
 forwarded to CalmLens, as in demo mode.
 
 ### Trying sensitive media
@@ -142,9 +142,9 @@ for anything still pending.
                  │
                  └────────────── photo: the browser uploads, the server checks ────┐
   1. browser ──► POST /api/uploads ──► server checks the user,
-                                       client.uploadTokens.sign({ uploadPresetId,
+                                       client.uploadTokens.sign({ uploaderId,
                                          externalId: "post-<id>" })      (local, no request)
-  2. browser ──► new CalmLensAppClient({ uploadPresetId, token })
+  2. browser ──► new CalmLensAppClient({ uploaderId, token })
                  .assets.create({ content: { data: file } }) ──► CalmLens (returns undecided)
   3. browser ──► POST /posts { postId, assetId, caption }
                  server: assets.retrieve(assetId) must have externalId "post-<id>" and
@@ -158,7 +158,7 @@ for anything still pending.
                                       blocked, purged → author sees "not published" notice
 ```
 
-Without JavaScript, or without an upload preset, the form posts the photo to the server instead,
+Without JavaScript, or without an uploader, the form posts the photo to the server instead,
 which checks the caption and forwards the photo with `client.assets.create`. The rest is the same.
 
 CalmLens's **moderation policy** (set in the portal) turns each report into a moderation status,
@@ -199,7 +199,7 @@ like any other text that isn't `allowed` or `limited`.
 - **The browser uploads, the server checks.** Photos never pass through the Worker, and the
   browser never sees an API key: it gets a single-use upload token for one photo. The token sets
   the asset's `externalId` to the post it was signed for, so when the browser submits an asset ID,
-  the server fetches that asset and accepts it only if the `externalId` and upload preset match.
+  the server fetches that asset and accepts it only if the `externalId` and uploader match.
   The browser's word never publishes anything; only a CalmLens decision does.
 - **The no-JavaScript fallback checks the caption before uploading**, so a bad caption fails fast.
   With browser uploads, a caption that isn't allowed deletes the photo that was just uploaded.
@@ -272,13 +272,13 @@ bunx wrangler kv namespace create CALMGRAM   # put the id in wrangler.jsonc
 bunx wrangler secret put CALMLENS_API_KEY
 bunx wrangler secret put CALMLENS_PROJECT_ID
 bunx wrangler secret put CALMLENS_WEBHOOK_SECRET
-bunx wrangler secret put CALMLENS_UPLOAD_PRESET_ID   # optional, enables browser uploads
+bunx wrangler secret put CALMLENS_UPLOADER_ID   # optional, enables browser uploads
 bunx wrangler secret put TURNSTILE_SITE_KEY          # optional, with the secret key below
 bunx wrangler secret put TURNSTILE_SECRET_KEY        # enables the Turnstile check
 bun run deploy
 ```
 
-Add your deployed origin to the upload preset's allowed sites.
+Add your deployed origin to the uploader's allowed sites.
 
 The hosted CalmLens demo is deployed separately. This repository's Wrangler configuration is
 a template for your own deployment; replace the KV namespace placeholder before deploying.

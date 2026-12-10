@@ -814,10 +814,10 @@ final class MockServerClientTest extends TestCase
 
     public static function configurationOperations(): iterable
     {
-        yield ['uploadPresets.list', fn ($client) => $client->uploadPresets->list()];
-        yield ['uploadPresets.each', fn ($client) => iterator_to_array($client->uploadPresets->each())];
-        yield ['uploadPresets.ensure', fn ($client) => $client->uploadPresets->ensure(['uploadPresets' => [['key' => 'a', 'name' => 'A']]])];
-        yield ['uploadPresets.delete', fn ($client) => $client->uploadPresets->delete(['uploadPresetId' => 'preset-1'])];
+        yield ['uploaders.list', fn ($client) => $client->uploaders->list()];
+        yield ['uploaders.each', fn ($client) => iterator_to_array($client->uploaders->each())];
+        yield ['uploaders.ensure', fn ($client) => $client->uploaders->ensure(['uploaders' => [['key' => 'a', 'name' => 'A']]])];
+        yield ['uploaders.delete', fn ($client) => $client->uploaders->delete(['uploaderId' => 'upl_1'])];
         yield ['projectSettings.get', fn ($client) => $client->projectSettings->get()];
         yield ['projectSettings.update', fn ($client) => $client->projectSettings->update(['settings' => []])];
         yield ['metadataFields.list', fn ($client) => $client->metadataFields->list()];
@@ -847,20 +847,21 @@ final class MockServerClientTest extends TestCase
         self::assertSame('{"settings":{}}', (string) end($requests)->request->getBody());
     }
 
-    public function testEnsuringAnUploadPresetReplacesItsDefinitionAndListsOldestFirst(): void
+    public function testEnsuringAnUploaderReplacesItsDefinitionAndListsOldestFirst(): void
     {
         $mock = new MockServerClient();
-        $presets = $mock->client()->uploadPresets;
-        $first = $presets->ensure(['uploadPresets' => [['key' => 'first', 'name' => 'First', 'allowedContentTypes' => ['image/*', 'image/*'], 'revealDecision' => true]]])['uploadPresets'][0];
+        $presets = $mock->client()->uploaders;
+        $site = $mock->client()->sites->create(['name' => 'App', 'origins' => []])['id'];
+        $first = $presets->ensure(['uploaders' => [['key' => 'first', 'siteId' => $site, 'name' => 'First', 'allowedContentTypes' => ['image/*', 'image/*'], 'revealDecision' => true]]])['uploaders'][0];
         self::assertSame(['image/*'], $first['allowedContentTypes']);
-        $presets->ensure(['uploadPresets' => [['key' => 'second', 'name' => 'Second'], ['key' => 'third', 'name' => 'Third']]]);
+        $presets->ensure(['uploaders' => [['key' => 'second', 'siteId' => $site, 'name' => 'Second'], ['key' => 'third', 'siteId' => $site, 'name' => 'Third']]]);
         // Fields left out return to their defaults, which is a change.
-        $replaced = $presets->ensure(['uploadPresets' => [['key' => 'first', 'name' => 'First']]])['uploadPresets'][0];
+        $replaced = $presets->ensure(['uploaders' => [['key' => 'first', 'siteId' => $site, 'name' => 'First']]])['uploaders'][0];
         self::assertSame([$first['id'], 2, null, false], [$replaced['id'], $replaced['revision'], $replaced['allowedContentTypes'], $replaced['revealDecision']]);
         self::assertSame(['first', 'second', 'third'], array_column(iterator_to_array($presets->each(['pageSize' => 2]), false), 'key'));
         self::assertSame(['third', 'second'], array_column($presets->list(['sort' => '-createdAt', 'pageSize' => 2])['items'], 'key'));
-        $conflict = self::error(fn () => $presets->ensure(['uploadPresets' => [['key' => 'first', 'revision' => 1, 'name' => 'Stale']]]));
-        self::assertSame([ErrorCodes::UPLOAD_PRESET_REVISION_CONFLICT, 'first', 2], [$conflict->errorCode, $conflict->details['key'], $conflict->details['revision']]);
+        $conflict = self::error(fn () => $presets->ensure(['uploaders' => [['key' => 'first', 'siteId' => $site, 'revision' => 1, 'name' => 'Stale']]]));
+        self::assertSame([ErrorCodes::UPLOADER_REVISION_CONFLICT, 'first', 2], [$conflict->errorCode, $conflict->details['key'], $conflict->details['revision']]);
     }
 
     public function testSettingsAndMetadataFieldsShareARevisionThatOnlyARealChangeBumps(): void
@@ -1205,35 +1206,37 @@ final class MockServerClientTest extends TestCase
         $purged = $client->assets->decide(['assetId' => $other['id'], 'decision' => 'purged', 'note' => 'illegal', 'confirmPurge' => true])->toArray()['classification']['moderation']['history'];
         self::assertSame([['decided', null], ['content-removed', 'policy']], array_map(fn ($entry) => [$entry['type'], $entry['reason'] ?? null], array_slice($purged, -2)));
     }
-    /** Fix 19: a browser's upload through a token preset arrives like CalmLens receives it, with the token's rules. */
-    public function testABrowserUploadThroughAPresetArrivesWithItsTokensRules(): void
+    /** Fix 19: a browser's upload through a token uploader arrives like CalmLens receives it, with the token's rules. */
+    public function testABrowserUploadThroughAnUploaderArrivesWithItsTokensRules(): void
     {
         $mock = new MockServerClient();
         $client = $mock->client();
         $folder = $client->folders->create(['name' => 'Avatars']);
-        $preset = $client->uploadPresets->ensure(['uploadPresets' => [['key' => 'avatars', 'name' => 'Avatars',
-            'folderId' => $folder['id'], 'allowedOrigins' => ['https://app.example']]]])['uploadPresets'][0];
-        $token = $client->uploadTokens->sign(['uploadPresetId' => $preset['id'], 'externalId' => 'avatar-1'])['token'];
+        $site = $client->sites->create(['name' => 'App', 'origins' => ['https://app.example']]);
+        $preset = $client->uploaders->ensure(['uploaders' => [['key' => 'avatars', 'siteId' => $site['id'], 'name' => 'Avatars',
+            'folderId' => $folder['id']]]])['uploaders'][0];
+        $token = $client->uploadTokens->sign(['uploaderId' => $preset['id'], 'externalId' => 'avatar-1'])['token'];
         $photo = ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png', 'origin' => 'https://app.example'];
         $sent = count($mock->requests());
         $start = $client->events->list()['nextCursor'];
         $asset = $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $token]);
-        self::assertSame([$preset['id'], 'avatar-1', $folder['id']], [$asset['uploadPresetId'], $asset['externalId'], $asset['folderId']]);
+        self::assertSame([$preset['id'], $site['id'], 'avatar-1', $folder['id']],
+            [$asset['uploaderId'], $asset['siteId'], $asset['externalId'], $asset['folderId']]);
         // The server sees it like any upload: stored, with its event, and not one of the client's requests.
         self::assertSame($sent + 1, count($mock->requests()));
         self::assertSame($asset['id'], $client->assets->retrieveByExternalId(['externalId' => 'avatar-1'])['id']);
         $uploaded = $client->events->list(['cursor' => $start])['items'][0];
         self::assertSame(['asset.uploaded', $asset['id']], [$uploaded->type, $uploaded->resource->id]);
-        // Each token uploads one asset, a token preset needs one, and only allowed pages may upload.
+        // Each token uploads one asset, a token uploader needs one, and only the site's pages may upload.
         self::assertSame(ErrorCodes::UPLOAD_TOKEN_USED, self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $token])));
-        self::assertSame(ErrorCodes::UPLOAD_PRESET_TOKEN_REQUIRED, self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo)));
-        $fresh = $client->uploadTokens->sign(['uploadPresetId' => $preset['id']])['token'];
-        self::assertSame(ErrorCodes::UPLOAD_PRESET_ORIGIN_NOT_ALLOWED,
+        self::assertSame(ErrorCodes::UPLOADER_TOKEN_REQUIRED, self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo)));
+        $fresh = $client->uploadTokens->sign(['uploaderId' => $preset['id']])['token'];
+        self::assertSame(ErrorCodes::UPLOADER_ORIGIN_NOT_ALLOWED,
             self::code(fn () => $mock->receiveBrowserUpload($preset['id'], ['token' => $fresh, 'origin' => 'https://other.example'] + $photo)));
-        // A token another key signed, or signed for another preset, is invalid; an expired one is expired.
-        $foreign = (new ServerClient('another-key', 'project-1'))->uploadTokens->sign(['uploadPresetId' => $preset['id']])['token'];
+        // A token another key signed, or signed for another uploader, is invalid; an expired one is expired.
+        $foreign = (new ServerClient('another-key', 'project-1'))->uploadTokens->sign(['uploaderId' => $preset['id']])['token'];
         self::assertSame(ErrorCodes::UPLOAD_TOKEN_INVALID, self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $foreign])));
-        $expired = MockServerClient::signUploadToken('mock-key', ['uploadPresetId' => $preset['id'], 'expiresIn' => 1],
+        $expired = MockServerClient::signUploadToken('mock-key', ['uploaderId' => $preset['id'], 'expiresIn' => 1],
             (int) floor(microtime(true) * 1000) - 2000, 'nonce-expired')['token'];
         self::assertSame(ErrorCodes::UPLOAD_TOKEN_EXPIRED, self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $expired])));
         // A refused upload leaves its token unused.
@@ -1301,11 +1304,12 @@ final class MockServerClientTest extends TestCase
     {
         $mock = new MockServerClient();
         $client = $mock->client();
-        $preset = $client->uploadPresets->ensure(['uploadPresets' => [['key' => 'avatars', 'name' => 'Avatars']]])['uploadPresets'][0];
-        $token = $client->uploadTokens->sign(['uploadPresetId' => $preset['id'], 'expiresIn' => 3600 + 120])['token'];
+        $site = $client->sites->create(['name' => 'App', 'origins' => []]);
+        $preset = $client->uploaders->ensure(['uploaders' => [['key' => 'avatars', 'siteId' => $site['id'], 'name' => 'Avatars']]])['uploaders'][0];
+        $token = $client->uploadTokens->sign(['uploaderId' => $preset['id'], 'expiresIn' => 3600 + 120])['token'];
         $error = self::error(fn () => $mock->receiveBrowserUpload($preset['id'], ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png', 'token' => $token]));
         self::assertSame([ErrorCodes::UPLOAD_TOKEN_INVALID, ['maxExpiresInSeconds' => 3600]], [$error->errorCode, $error->details]);
-        $ok = $client->uploadTokens->sign(['uploadPresetId' => $preset['id'], 'expiresIn' => 3600])['token'];
+        $ok = $client->uploadTokens->sign(['uploaderId' => $preset['id'], 'expiresIn' => 3600])['token'];
         self::assertSame('me.png', $mock->receiveBrowserUpload($preset['id'], ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png', 'token' => $ok])['name']);
     }
 
@@ -1398,14 +1402,61 @@ final class MockServerClientTest extends TestCase
         self::assertSame(['uploading', 1], [$still['upload']['status'], $still['upload']['partsReceived']]);
     }
 
-    /** A preset anyone may upload through takes a browser upload without a token. */
+    /** An uploader anyone may upload through takes a browser upload without a token, from anywhere when its site has no origins. */
     public function testABrowserUploadNeedsNoTokenWhenAnyoneMayUpload(): void
     {
         $mock = new MockServerClient();
-        $preset = $mock->client()->uploadPresets->ensure(['uploadPresets' => [['key' => 'open', 'name' => 'Open', 'access' => 'anyone',
-            'dailyUploadLimit' => 100]]])['uploadPresets'][0];
-        self::assertSame($preset['id'], $mock->receiveBrowserUpload($preset['id'], ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png'])['uploadPresetId']);
-        self::assertSame(ErrorCodes::UPLOAD_PRESET_NOT_FOUND, self::code(fn () => $mock->receiveBrowserUpload('preset_00000000000000000000',
+        $site = $mock->client()->sites->create(['name' => 'App', 'origins' => []]);
+        $preset = $mock->client()->uploaders->ensure(['uploaders' => [['key' => 'open', 'siteId' => $site['id'], 'name' => 'Open',
+            'access' => 'anyone', 'dailyUploadLimit' => 100]]])['uploaders'][0];
+        self::assertSame($preset['id'], $mock->receiveBrowserUpload($preset['id'], ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png',
+            'origin' => 'https://anywhere.example'])['uploaderId']);
+        self::assertSame(ErrorCodes::UPLOADER_NOT_FOUND, self::code(fn () => $mock->receiveBrowserUpload('upl_00000000000000000000',
             ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png'])));
+    }
+
+    /** A site's lists hold only what came from it, and an uploader belongs to one of the project's sites. */
+    public function testASitesListsHoldOnlyItsUploadersAssetsAndAuthors(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $folder = $client->folders->create(['name' => 'Visitors']);
+        $mine = $client->sites->create(['name' => 'Mine', 'origins' => [], 'defaultFolderId' => $folder['id']]);
+        $other = $client->sites->create(['name' => 'Other', 'origins' => []]);
+        self::assertSame($folder['id'], $mine['defaultFolderId']);
+        self::assertNull($client->sites->update(['siteId' => $other['id'], 'defaultFolderId' => null])['defaultFolderId']);
+        [$ours, $theirs] = $client->uploaders->ensure(['uploaders' => [['key' => 'ours', 'siteId' => $mine['id'], 'name' => 'Ours'],
+            ['key' => 'theirs', 'siteId' => $other['id'], 'name' => 'Theirs']]])['uploaders'];
+        self::assertSame([$mine['id'], $other['id']], [$ours['siteId'], $theirs['siteId']]);
+        $text = ['plainText' => 'hi', 'type' => 'text/plain'];
+        $through = $client->assets->classify(['name' => 'a', 'content' => $text, 'uploaderId' => $ours['id'], 'authorId' => 'ada']);
+        $named = $client->assets->classify(['name' => 'b', 'content' => $text, 'siteId' => $mine['id'], 'authorId' => 'ada']);
+        $client->assets->classify(['name' => 'c', 'content' => $text, 'uploaderId' => $theirs['id'], 'authorId' => 'bob']);
+        // An upload from a site takes the site, and its default folder when nothing else names one.
+        self::assertSame([$mine['id'], $folder['id'], $mine['id'], $folder['id']],
+            [$through['siteId'], $through['folderId'], $named['siteId'], $named['folderId']]);
+        $ids = fn (iterable $items) => array_map(fn ($item) => $item['id'], is_array($items) ? $items : iterator_to_array($items, false));
+        $listed = $ids($client->sites->listAssets(['siteId' => $mine['id'], 'pageSize' => 1])->autoPagingIterator());
+        sort($listed);
+        $expected = [$through['id'], $named['id']];
+        sort($expected);
+        self::assertSame($expected, $listed);
+        self::assertSame([$through['id']], $ids($client->assets->list(['siteId' => $mine['id'], 'uploaderId' => $ours['id']])->items));
+        self::assertSame([$through['id']], array_map(fn ($match) => $match['asset']['id'],
+            $client->assets->search(['query' => 'a', 'uploaderId' => $ours['id']])['items']));
+        self::assertSame([$ours['id']], $ids($client->sites->listUploaders(['siteId' => $mine['id']])->items));
+        self::assertSame([$theirs['id']], $ids($client->uploaders->list(['siteId' => $other['id']])->items));
+        $authors = $client->sites->listAuthors(['siteId' => $mine['id']])->items;
+        self::assertSame([['ada', ['siteId' => $mine['id'], 'strikes' => 0, 'firstSeenAt' => $through['createdAt'], 'lastSeenAt' => $named['createdAt']]]],
+            array_map(fn ($author) => [$author['authorId'], $author->toArray()['site']], $authors));
+        self::assertSame(['bob'], array_map(fn ($author) => $author['authorId'], $client->authors->list(['siteId' => $other['id']])->items));
+        self::assertArrayNotHasKey('site', $client->authors->list()->items[0]->toArray());
+        // An upload can't move an uploader's assets to another site, and uploaders and lists need a real site.
+        $error = self::error(fn () => $client->assets->create(['name' => 'd', 'content' => $text, 'uploaderId' => $ours['id'], 'siteId' => $other['id']]));
+        self::assertSame([ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, ['field' => 'siteId']], [$error->errorCode, $error->details]);
+        self::assertSame(ErrorCodes::UPLOADER_INVALID_SITE,
+            self::code(fn () => $client->uploaders->ensure(['uploaders' => [['key' => 'x', 'siteId' => 'site_missing', 'name' => 'X']]])));
+        self::assertSame(ErrorCodes::SITE_NOT_FOUND, self::code(fn () => $client->sites->listAssets(['siteId' => 'site_missing'])));
+        self::assertSame(ErrorCodes::SITE_NOT_FOUND, self::code(fn () => $client->assets->create(['name' => 'e', 'content' => $text, 'siteId' => 'site_missing'])));
     }
 }

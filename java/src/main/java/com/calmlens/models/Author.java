@@ -22,6 +22,7 @@ public final class Author extends CalmLensObject {
   @Required @JsonAdapter(EpochMillis.class) private Instant firstSeenAt;
   @Required @JsonAdapter(EpochMillis.class) private Instant lastSeenAt;
   @Required private Integer revision;
+  private AuthorSiteActivity site;
 
   private Author() {}
 
@@ -57,4 +58,10 @@ public final class Author extends CalmLensObject {
 
   /** @return the record's revision: send it with an update to refuse it if the author changed since */
   public int getRevision() { return required(revision, "revision"); }
+
+  /**
+   * @return the author's uploads on one site, present when the list is filtered by site; the status
+   *     and strikes above stay project-wide; empty otherwise
+   */
+  public Optional<AuthorSiteActivity> getSite() { return Optional.ofNullable(site); }
 }

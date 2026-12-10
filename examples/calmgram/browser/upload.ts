@@ -1,4 +1,4 @@
-// Uploads the New post photo straight from the browser to CalmLens through an upload preset, so
+// Uploads the New post photo straight from the browser to CalmLens through an uploader, so
 // the photo never passes through the Worker. Bundled to public/upload.js by `bun run build:client`.
 //
 // 1. Ask the Worker for an upload token. It checks who is asking and signs a single-use token.
@@ -14,13 +14,13 @@ const form = document.querySelector<HTMLFormElement>("#new-post");
 const input = document.querySelector<HTMLInputElement>("#image");
 const button = document.querySelector<HTMLButtonElement>("#share");
 const errorMessage = document.querySelector<HTMLElement>("#upload-error");
-const uploadPresetId = form?.dataset.uploadPresetId;
+const uploaderId = form?.dataset.uploaderId;
 
 // CalmLens error codes the visitor can do something about.
 const UPLOAD_ERRORS: Record<string, string> = {
   "upload/too-large": "Images must be smaller than 10MB.",
   "upload/unsupported-type": "Use a JPEG, PNG, WebP, GIF or HEIC image.",
-  "upload-preset/daily-limit-reached": "Uploads are paused for today. Please try again tomorrow.",
+  "uploader/daily-limit-reached": "Uploads are paused for today. Please try again tomorrow.",
   "upload-token/expired": "That took too long. Please try again.",
 };
 
@@ -57,7 +57,7 @@ const addHiddenField = (target: HTMLFormElement, name: string, value: string) =>
   target.append(field);
 };
 
-if (form && input && button && errorMessage && uploadPresetId) {
+if (form && input && button && errorMessage && uploaderId) {
   form.addEventListener("submit", async (event) => {
     const file = input.files?.[0];
     if (!file) return;
@@ -66,7 +66,7 @@ if (form && input && button && errorMessage && uploadPresetId) {
     try {
       const { postId, token } = await requestUploadToken();
       const client = new CalmLensAppClient({
-        uploadPresetId,
+        uploaderId,
         token,
         ...(form.dataset.calmlensApiUrl ? { baseUrl: form.dataset.calmlensApiUrl } : {}),
       });

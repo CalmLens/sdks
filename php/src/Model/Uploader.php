@@ -11,6 +11,7 @@ use CalmLens\CalmLensObject;
  *
  * @property-read string $id
  * @property-read string $projectId
+ * @property-read string $siteId the project's site the uploader belongs to, whose origins it accepts uploads from
  * @property-read null|string $createdByUserId
  * @property-read string $key
  * @property-read int $revision
@@ -25,11 +26,10 @@ use CalmLens\CalmLensObject;
  * @property-read null|ProcessingOptions $processingOptions
  * @property-read bool $revealDecision
  * @property-read null|int $dailyUploadLimit
- * @property-read null|list<string> $allowedOrigins
  * @property-read int $createdAt
  * @property-read null|int $updatedAt
  */
-final class UploadPreset extends CalmLensObject
+final class Uploader extends CalmLensObject
 {
     public const ACCESS_TOKEN = 'token';
     public const ACCESS_ANYONE = 'anyone';

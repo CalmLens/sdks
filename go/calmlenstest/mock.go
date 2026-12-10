@@ -183,7 +183,7 @@ type MockServerClient struct {
 	DatabaseStorage *InMemoryDatabaseStorage
 	ImageStorage    *InMemoryImageStorage
 	options         Options
-	presetTokens    presetUploadTokens
+	uploaderTokens  uploaderUploadTokens
 	basePath        string
 	cdnPath         string
 	lenses          map[string]calmlens.JSON
@@ -1604,10 +1604,16 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"domains.list", "domains.iterate"}
 		case route == "domains":
 			return []string{"domains.create"}
-		case route == "upload-presets" && method == "GET":
-			return []string{"uploadPresets.list", "uploadPresets.iterate"}
-		case route == "upload-presets":
-			return []string{"uploadPresets.ensure"}
+		case len(parts) == 5 && parts[2] == "sites" && parts[4] == "assets":
+			return []string{"sites.listAssets"}
+		case len(parts) == 5 && parts[2] == "sites" && parts[4] == "authors":
+			return []string{"sites.listAuthors"}
+		case len(parts) == 5 && parts[2] == "sites" && parts[4] == "uploaders":
+			return []string{"sites.listUploaders"}
+		case route == "uploaders" && method == "GET":
+			return []string{"uploaders.list", "uploaders.iterate"}
+		case route == "uploaders":
+			return []string{"uploaders.ensure"}
 		case route == "settings" && method == "GET":
 			return []string{"projectSettings.get"}
 		case route == "settings" && method == "PATCH":
@@ -1680,8 +1686,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"lenses.update"}
 	case parts[0] == "lenses":
 		return []string{"lenses.delete"}
-	case parts[0] == "upload-presets" && len(parts) == 2:
-		return []string{"uploadPresets.delete"}
+	case parts[0] == "uploaders" && len(parts) == 2:
+		return []string{"uploaders.delete"}
 	case parts[0] == "hash-list-entries":
 		return []string{"hashLists.removeEntry"}
 	case parts[0] == "hash-lists" && suffix == "entries" && method == "GET":
@@ -1792,8 +1798,8 @@ var mockOperations = []string{
 	"policies.create", "policies.update", "policies.reset", "policies.upgrade",
 	"policies.setAutomaticUpdates", "policies.delete", "policies.retrieveAssigned",
 	"policies.assign", "lenses.list", "lenses.iterate", "lenses.create", "lenses.retrieve",
-	"lenses.update", "lenses.delete", "ensureLens", "ensureLenses", "uploadPresets.list",
-	"uploadPresets.iterate", "uploadPresets.ensure", "uploadPresets.delete", "projectSettings.get",
+	"lenses.update", "lenses.delete", "ensureLens", "ensureLenses", "uploaders.list",
+	"uploaders.iterate", "uploaders.ensure", "uploaders.delete", "projectSettings.get",
 	"projectSettings.update", "projectSettings.patch", "metadataFields.list", "metadataFields.ensure",
 	"metadataFields.delete",
 }
@@ -2047,10 +2053,10 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.createLens(body, now)
 		case route == "policy":
 			return m.projectPolicyRoute(method, body)
-		case route == "upload-presets" && method == "GET":
-			return m.listUploadPresets(q)
-		case route == "upload-presets" && method == "PUT":
-			return m.ensureUploadPresets(body, now)
+		case route == "uploaders" && method == "GET":
+			return m.listUploaders(q)
+		case route == "uploaders" && method == "PUT":
+			return m.ensureUploaders(body, now)
 		case route == "settings" && method == "GET":
 			return m.projectSettings(), nil
 		case route == "settings" && method == "PUT":
@@ -2075,6 +2081,8 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.listHashLists(q)
 		case route == "hash-lists" && method == "POST":
 			return m.createHashList(body, now)
+		case len(parts) == 5 && parts[2] == "sites" && method == "GET":
+			return m.listSiteResources(parts[3], parts[4], q)
 		case route == "sites" && method == "GET":
 			return m.listSites(q)
 		case route == "sites" && method == "POST":
@@ -2084,7 +2092,7 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		case route == "domains" && method == "POST":
 			return m.createDomain(body, now)
 		case route == "assets" && method == "GET":
-			return m.page(func(calmlens.JSON) bool { return true }, q, "assets:"+q.Get("filter"))
+			return m.listAssets(q)
 		case route == "assets/search" && method == "GET":
 			return m.search(q)
 		case route == "assets/batch" && method == "POST":
@@ -2115,8 +2123,8 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		return m.hashListRoute(method, id, suffix, body, q, now)
 	case "lenses":
 		return m.lensRoute(method, id, suffix, body, now)
-	case "upload-presets":
-		return m.uploadPresetRoute(method, id, suffix)
+	case "uploaders":
+		return m.uploaderRoute(method, id, suffix)
 	case "sites":
 		return m.siteRoute(method, id, suffix, body, q, now)
 	case "domains":
@@ -2484,7 +2492,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	if declared, err := strconv.ParseInt(declaredTotal, 10, 64); multipart && err == nil {
 		uploadSize = declared
 	}
-	options, err := m.applyUploadPreset(options, hasContent, mime, uploadSize)
+	options, err := m.applyUploader(options, hasContent, mime, uploadSize)
 	if err != nil {
 		return nil, err
 	}
@@ -2608,7 +2616,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	// Fields the API returns as null when they are not set.
 	a := calmlens.JSON{
 		"id": id, "projectId": m.options.ProjectID, "parentId": nil, "parentPages": []any{},
-		"folderId": orNull("folderId"), "uploadPresetId": orNull("uploadPresetId"),
+		"folderId": orNull("folderId"), "siteId": orNull("siteId"), "uploaderId": orNull("uploaderId"),
 		"createdAt": now, "updatedAt": now, "name": options["name"],
 		"externalId": orNull("externalId"), "externalUrl": externalURL,
 		"type": kind, "metadata": orEmpty("metadata"), "authorId": orNull("authorId"), "context": used, "tags": orEmpty("tags"),
@@ -3449,6 +3457,39 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 	return calmlens.JSON{"batchId": batchID, "status": string(calmlens.BatchStatusQueued), "assetCount": len(assets)}, nil
 }
 
+// listAssets lists the project's assets like the API, siteId and uploaderId keeping those uploaded
+// on that site or through that uploader.
+func (m *MockServerClient) listAssets(q url.Values) (any, error) {
+	siteID, uploaderID := q.Get("siteId"), q.Get("uploaderId")
+	if siteID != "" {
+		if _, err := m.findSite(siteID); err != nil {
+			return nil, err
+		}
+	}
+	return m.page(func(a calmlens.JSON) bool {
+		return (siteID == "" || a["siteId"] == siteID) && (uploaderID == "" || a["uploaderId"] == uploaderID)
+	}, q, fmt.Sprintf("assets:%s:%s:%s", q.Get("filter"), siteID, uploaderID))
+}
+
+// listSiteResources answers the lists scoped to one site (/projects/:projectId/sites/:siteId/…):
+// the project's list of assets, authors or uploaders, filtered by the site.
+func (m *MockServerClient) listSiteResources(siteID, list string, q url.Values) (any, error) {
+	if _, err := m.findSite(siteID); err != nil {
+		return nil, err
+	}
+	scoped := maps.Clone(q)
+	scoped.Set("siteId", siteID)
+	switch list {
+	case "assets":
+		return m.listAssets(scoped)
+	case "authors":
+		return m.listAuthors(scoped)
+	case "uploaders":
+		return m.listUploaders(scoped)
+	}
+	return nil, errUnknownRoute
+}
+
 // deleteAssetTree deletes an asset, its stored child assets and their content.
 func (m *MockServerClient) deleteAssetTree(id string) {
 	deleting := map[string]bool{id: true}
@@ -4021,8 +4062,9 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 		fields []string
 	}
 	matches := []match{}
+	siteID, uploaderID := q.Get("siteId"), q.Get("uploaderId")
 	for _, a := range m.DatabaseStorage.Assets {
-		if a["projectId"] != m.options.ProjectID {
+		if a["projectId"] != m.options.ProjectID || (siteID != "" && a["siteId"] != siteID) || (uploaderID != "" && a["uploaderId"] != uploaderID) {
 			continue
 		}
 		values := map[string]string{}
@@ -4651,9 +4693,44 @@ func (m *MockServerClient) toAuthor(author calmlens.JSON, strikes map[string][2]
 	return view
 }
 
+// authorSiteActivity is each author's uploads on one site, by author key: strikes counted as
+// authorStrikes counts them, and when the first and latest uploads were seen.
+func (m *MockServerClient) authorSiteActivity(siteID string) map[string]calmlens.JSON {
+	activity := map[string]calmlens.JSON{}
+	for _, a := range m.DatabaseStorage.Assets {
+		authorID := text(a["authorId"])
+		if authorID == "" || a["projectId"] != m.options.ProjectID || a["parentId"] != nil || a["siteId"] != siteID {
+			continue
+		}
+		key := m.authorKey(authorID)
+		at := int64(number(a["createdAt"]))
+		site := activity[key]
+		if site == nil {
+			site = calmlens.JSON{"siteId": siteID, "strikes": 0, "firstSeenAt": at, "lastSeenAt": at}
+			activity[key] = site
+		}
+		site["firstSeenAt"] = min(site["firstSeenAt"].(int64), at)
+		site["lastSeenAt"] = max(site["lastSeenAt"].(int64), at)
+		decision := text(asJSON(section(a, "classification")["moderation"])["decision"])
+		if decision == string(calmlens.ModerationDecisionBlocked) || decision == string(calmlens.ModerationDecisionPurged) {
+			site["strikes"] = site["strikes"].(int) + 1
+		}
+	}
+	return activity
+}
+
 // listAuthors pages the project's authors, most recently seen first unless sort says otherwise,
-// filtered by stored status.
+// filtered by stored status, and with siteId only those with uploads on the site, each with its
+// site activity.
 func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
+	siteID := q.Get("siteId")
+	var siteActivity map[string]calmlens.JSON
+	if siteID != "" {
+		if _, err := m.findSite(siteID); err != nil {
+			return nil, err
+		}
+		siteActivity = m.authorSiteActivity(siteID)
+	}
 	status := q.Get("status")
 	if q.Has("status") && !contains(authorStatuses, status) {
 		return nil, validation("validation/invalid-value", "status", status)
@@ -4669,6 +4746,9 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 	strikes := m.authorStrikes()
 	items := []calmlens.JSON{}
 	for _, author := range m.DatabaseStorage.Authors {
+		if siteActivity != nil && siteActivity[m.authorKey(text(author["authorId"]))] == nil {
+			continue
+		}
 		if author["projectId"] == m.options.ProjectID && (!q.Has("status") || author["status"] == status) {
 			// The page orders authors by their stored fields and counted strikes.
 			item := maps.Clone(author)
@@ -4676,7 +4756,7 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 			items = append(items, item)
 		}
 	}
-	page, err := keysetPage(items, ordering, q.Get("cursor"), "authors:"+m.options.ProjectID+":"+status, size)
+	page, err := keysetPage(items, ordering, q.Get("cursor"), "authors:"+m.options.ProjectID+":"+status+":"+siteID, size)
 	if err != nil {
 		return nil, err
 	}
@@ -4684,6 +4764,9 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 	views := make([]calmlens.JSON, len(listed))
 	for i, author := range listed {
 		views[i] = m.toAuthor(author, strikes)
+		if siteActivity != nil {
+			views[i]["site"] = siteActivity[m.authorKey(text(author["authorId"]))]
+		}
 	}
 	page["items"] = views
 	return page, nil

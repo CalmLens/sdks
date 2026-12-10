@@ -626,16 +626,16 @@ func TestConfiguration(t *testing.T) {
 	dir := sdkDir(t)
 	for _, cfg := range []config{
 		{}, {APIKey: "key"}, {ProjectID: "project"}, {Demo: true, APIKey: "key", ProjectID: "project"},
-		// Live mode needs the upload preset and the SDK build the page imports; the demo has no preset.
+		// Live mode needs the uploader and the SDK build the page imports; the demo has no preset.
 		{APIKey: "key", ProjectID: "project", SDKDir: dir},
-		{APIKey: "key", ProjectID: "project", UploadPresetID: testPreset, SDKDir: t.TempDir()},
-		{Demo: true, UploadPresetID: testPreset},
+		{APIKey: "key", ProjectID: "project", UploaderID: testPreset, SDKDir: t.TempDir()},
+		{Demo: true, UploaderID: testPreset},
 	} {
 		if a, err := newApp(cfg); err == nil || a != nil {
 			t.Fatalf("started with %+v", cfg)
 		}
 	}
-	if a, err := newApp(config{APIKey: "key", ProjectID: "project", UploadPresetID: testPreset, SDKDir: dir}); err != nil || a.demo != nil || a.preset != testPreset {
+	if a, err := newApp(config{APIKey: "key", ProjectID: "project", UploaderID: testPreset, SDKDir: dir}); err != nil || a.demo != nil || a.preset != testPreset {
 		t.Fatal("live config rejected or ran the demo", err)
 	}
 }
@@ -666,7 +666,7 @@ func TestSlowCalmLensCallsDoNotBlockOtherRequests(t *testing.T) {
 		w.Write([]byte(`{"id": "slow", "externalId": "clip_slow", "upload": {"status": "completed"}, "classification": {"status": "completed", "moderation": {"decision": "allowed"}}}`))
 	}))
 	defer server.Close()
-	a, err := newApp(config{APIKey: "key", ProjectID: "project", UploadPresetID: testPreset, SDKDir: sdkDir(t), BaseURL: server.URL})
+	a, err := newApp(config{APIKey: "key", ProjectID: "project", UploaderID: testPreset, SDKDir: sdkDir(t), BaseURL: server.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -951,7 +951,7 @@ func TestUploadRequiresCSRF(t *testing.T) {
 }
 
 func TestLocalCDNPlayback(t *testing.T) {
-	a, err := newApp(config{APIKey: "key", ProjectID: "project", UploadPresetID: testPreset, SDKDir: sdkDir(t), CDNBaseURL: "http://localhost:6130/v1"})
+	a, err := newApp(config{APIKey: "key", ProjectID: "project", UploaderID: testPreset, SDKDir: sdkDir(t), CDNBaseURL: "http://localhost:6130/v1"})
 	if err != nil {
 		t.Fatal(err)
 	}

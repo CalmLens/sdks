@@ -33,7 +33,7 @@ class UploadTokensTest {
 
   @Test void theMockSignsTokensWithoutARequest() throws Exception {
     MockCalmLensServerClient mock = new MockCalmLensServerClient();
-    SignedUploadToken signed = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploadPresetId("preset-1").build());
+    SignedUploadToken signed = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId("preset-1").build());
     String body = signed.getToken().substring(5, signed.getToken().indexOf('.'));
     assertEquals(0, mock.requests().size());
     assertTrue(signed.getToken().endsWith("." + signature(body, "mock-key")));

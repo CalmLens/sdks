@@ -16,7 +16,7 @@ import { rememberAsset, sandboxForAsset, saveSandbox } from "./sandbox";
 // All of Calmgram's moderation logic lives here. The pattern:
 //   text (captions, comments, bios) → classify synchronously, refuse to save unless allowed
 //   images                         → upload, mark pending, resolve via webhook or polling
-// With an upload preset, the browser uploads the photo straight to CalmLens with a token this
+// With an uploader, the browser uploads the photo straight to CalmLens with a token this
 // server signed, then submits the asset ID. Without JavaScript (or a preset), it posts the photo
 // here and the server forwards it. Either way, only a CalmLens decision publishes a post.
 
@@ -162,16 +162,16 @@ export const takeUploadDraft = (sandbox: Sandbox, postId: string, now = Date.now
 
 /**
  * Whether an asset is the photo uploaded with the token signed for `draft`: CalmLens set its
- * externalId from that token, and it came through this app's upload preset.
+ * externalId from that token, and it came through this app's uploader.
  */
 export const isUploadFor = (
   image: ModerationOutcome,
   draft: UploadDraft,
-  uploadPresetId: string | null,
+  uploaderId: string | null,
 ) =>
-  uploadPresetId !== null &&
+  uploaderId !== null &&
   image.externalId === `post-${draft.postId}` &&
-  image.uploadPresetId === uploadPresetId;
+  image.uploaderId === uploaderId;
 
 /**
  * Step 2 of a browser upload: the browser sends the asset ID with the caption. Its word is only
@@ -187,7 +187,7 @@ export const attachUpload = async (
   const draft = takeUploadDraft(sandbox, input.postId);
   if (!draft) throw new UnknownUpload();
   const image = await moderation.checkAsset(input.assetId);
-  if (!isUploadFor(image, draft, moderation.uploadPresetId)) throw new UnknownUpload();
+  if (!isUploadFor(image, draft, moderation.uploaderId)) throw new UnknownUpload();
   if (input.caption.trim()) await spend(env);
   try {
     await checkCaption(env, sandbox, draft.postId, input.caption);

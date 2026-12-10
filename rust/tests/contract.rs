@@ -16,7 +16,7 @@ use calmlens::{
     AssetsClient, AuthorsClient, CdnClient, CommentThreadsClient, CommenterTokensClient,
     CommentersClient, CommentsClient, DomainsClient, ErrorCode, EventsClient, FoldersClient,
     HashListsClient, LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient,
-    ServerClient, SitesClient, TextClient, UploadPresetsClient, UploadTokensClient,
+    ServerClient, SitesClient, TextClient, UploadTokensClient, UploadersClient,
 };
 use common::{compare_typed, fixture, input, invoke, iterator, typed, whole_numbers};
 use futures_util::FutureExt;
@@ -1632,14 +1632,14 @@ async fn run_step(
             mock.serve_url(args["url"].as_str().unwrap(), served)?;
             Ok(Value::Null)
         }
-        "mock.receivePresetUpload" => {
+        "mock.receiveUploaderUpload" => {
             use base64::Engine;
             let content = &args["content"];
             let bytes = base64::engine::general_purpose::STANDARD
                 .decode(content["base64"].as_str().unwrap())
                 .unwrap();
-            let mut upload = testing::MockPresetUpload::new(
-                args["uploadPresetId"].as_str().unwrap(),
+            let mut upload = testing::MockUploaderUpload::new(
+                args["uploaderId"].as_str().unwrap(),
                 args["name"].as_str().unwrap(),
                 content["type"].as_str().unwrap(),
                 bytes,
@@ -1647,7 +1647,7 @@ async fn run_step(
             if args["wait"] == json!(false) {
                 upload = upload.queue();
             }
-            Ok(serde_json::to_value(mock.receive_preset_upload(upload).await?).unwrap())
+            Ok(serde_json::to_value(mock.receive_uploader_upload(upload).await?).unwrap())
         }
         "cdn.serve" => cdn_result(client.cdn().serve(input(args)?).await?).await,
         "mock.fetchCdn" => cdn_result(mock.fetch_cdn(args["url"].as_str().unwrap()).await?).await,
@@ -1965,6 +1965,9 @@ fn references() -> BTreeSet<&'static str> {
         "sites().update" => ServerClient::sites, SitesClient::update;
         "sites().delete" => ServerClient::sites, SitesClient::delete;
         "sites().import_comments" => ServerClient::sites, SitesClient::import_comments;
+        "sites().list_assets" => ServerClient::sites, SitesClient::list_assets;
+        "sites().list_authors" => ServerClient::sites, SitesClient::list_authors;
+        "sites().list_uploaders" => ServerClient::sites, SitesClient::list_uploaders;
         "domains().list" => ServerClient::domains, DomainsClient::list;
         "domains().iterate" => ServerClient::domains, DomainsClient::iterate;
         "domains().create" => ServerClient::domains, DomainsClient::create;
@@ -2008,10 +2011,10 @@ fn references() -> BTreeSet<&'static str> {
         "lenses().retrieve" => ServerClient::lenses, LensesClient::retrieve;
         "lenses().update" => ServerClient::lenses, LensesClient::update;
         "lenses().delete" => ServerClient::lenses, LensesClient::delete;
-        "upload_presets().list" => ServerClient::upload_presets, UploadPresetsClient::list;
-        "upload_presets().iterate" => ServerClient::upload_presets, UploadPresetsClient::iterate;
-        "upload_presets().ensure" => ServerClient::upload_presets, UploadPresetsClient::ensure;
-        "upload_presets().delete" => ServerClient::upload_presets, UploadPresetsClient::delete;
+        "uploaders().list" => ServerClient::uploaders, UploadersClient::list;
+        "uploaders().iterate" => ServerClient::uploaders, UploadersClient::iterate;
+        "uploaders().ensure" => ServerClient::uploaders, UploadersClient::ensure;
+        "uploaders().delete" => ServerClient::uploaders, UploadersClient::delete;
         "project_settings().get" => ServerClient::project_settings, ProjectSettingsClient::get;
         "project_settings().update" => ServerClient::project_settings, ProjectSettingsClient::update;
         "project_settings().patch" => ServerClient::project_settings, ProjectSettingsClient::patch;

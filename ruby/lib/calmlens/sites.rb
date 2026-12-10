@@ -20,6 +20,8 @@ module CalmLens
     # Adds a website or app, with the origins its pages load from.
     # @option options [String] :name
     # @option options [Array<String>] :origins up to 20, such as `https://example.com`, without a path
+    # @option options [String, nil] :default_folder_id the folder new uploads from the site's visitors
+    #   go into unless an uploader names its own; `nil`, the default, is the project's root
     # @option options [Hash] :comments CalmLens Comments settings; those left out take their defaults
     # @return [Site]
     def create(**options)
@@ -36,10 +38,12 @@ module CalmLens
       end
     end
 
-    # Changes a site's name, origins or comments settings; comments settings left out stay.
+    # Changes a site's name, origins, default folder or comments settings; comments settings left
+    # out stay.
     # @param site_id [String]
     # @option options [String] :name
     # @option options [Array<String>] :origins
+    # @option options [String, nil] :default_folder_id a folder, or `nil` for the project's root
     # @option options [Hash] :comments the comments settings to change
     # @option options [Integer] :revision the `revision` you last read, to refuse the update if the
     #   site changed since
@@ -60,6 +64,40 @@ module CalmLens
       end
     end
 
+    # Lists one page of the assets that came from a site: uploaded through its uploaders, attached
+    # to its comments, or named with the site on a server upload. Takes the options of
+    # {Assets#list} but `site_id`.
+    # @param site_id [String]
+    # @return [AssetPage] {Page#auto_paging_each} fetches the rest.
+    def list_assets(site_id, **options)
+      call(with_ids(options, site_id: site_id), __method__) do |api, request|
+        response = request('GET', site_list_path(api, 'assets'), query: without(api, 'siteId'), request_options: request)
+        page(AssetPage, response, options) { list_assets(site_id, **_1) }
+      end
+    end
+
+    # Lists one page of the authors with uploads on a site, each with its `site` counts. An
+    # author's status and strikes stay project-wide. Takes the options of {Authors#list} but `site_id`.
+    # @param site_id [String]
+    # @return [AuthorPage] {Page#auto_paging_each} fetches the rest.
+    def list_authors(site_id, **options)
+      call(with_ids(options, site_id: site_id), __method__) do |api, request|
+        response = request('GET', site_list_path(api, 'authors'), query: without(api, 'siteId'), request_options: request)
+        page(AuthorPage, response, options) { list_authors(site_id, **_1) }
+      end
+    end
+
+    # Lists one page of a site's uploaders, oldest first unless `sort` says otherwise. Takes the
+    # options of {Uploaders#list} but `site_id`.
+    # @param site_id [String]
+    # @return [UploaderPage] {Page#auto_paging_each} fetches the rest.
+    def list_uploaders(site_id, **options)
+      call(with_ids(options, site_id: site_id), __method__) do |api, request|
+        response = request('GET', site_list_path(api, 'uploaders'), query: without(api, 'siteId'), request_options: request)
+        page(UploaderPage, response, options) { list_uploaders(site_id, **_1) }
+      end
+    end
+
     # Imports up to 1,000 comments from another comment system, parents before their replies.
     # Comments imported before are skipped, so a failed import can be sent again.
     # @param site_id [String]
@@ -77,5 +115,6 @@ module CalmLens
     private
 
     def site_path(api) = "/sites/#{Internal.segment(api['siteId'])}"
+    def site_list_path(api, list) = project("sites/#{Internal.segment(api['siteId'])}/#{list}")
   end
 end

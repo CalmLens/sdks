@@ -7,7 +7,7 @@ const KEY = Symbol("calmlens");
 
 /**
  * Gives every `CalmLensUploader` in this component's descendants these upload options, such as
- * `uploadPresetId` and `tokenUrl`, so they needn't be passed to each one. Call it while the
+ * `uploaderId` and `tokenUrl`, so they needn't be passed to each one. Call it while the
  * component initialises. An option an uploader sets itself wins, and a nested call adds to the
  * outer one's options.
  *

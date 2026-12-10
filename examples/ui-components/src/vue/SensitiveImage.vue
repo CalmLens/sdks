@@ -3,7 +3,7 @@ import { CalmLensAppClient } from "calmlens/app";
 import { computed } from "vue";
 
 // Builds public CDN URLs without a request or an API key.
-const calmlens = new CalmLensAppClient({ uploadPresetId: "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P" });
+const calmlens = new CalmLensAppClient({ uploaderId: "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P" });
 
 const props = defineProps<{
   projectId: string;

@@ -16,6 +16,8 @@ module CalmLens
     #   stored status, so check each author's `status`
     # @option options [String] :sort `lastSeenAt`, `createdAt`, `strikes` and `id`, at most two,
     #   comma-separated, descending when prefixed with `-`; `-lastSeenAt` by default
+    # @option options [String] :site_id only authors with uploads on this site, each with its `site`
+    #   counts; status and strikes stay project-wide
     # @return [AuthorPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
       call(options, __method__) do |api, request|

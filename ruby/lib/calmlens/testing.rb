@@ -17,7 +17,7 @@ module CalmLens
   # callback decides each upload and retry with a status or a {MockDecision}, and the events
   # feed gets the pipeline's `asset.uploaded`, `asset.classified`, `asset.<status>` and `asset.failed`
   # events. Without it, queued uploads stay `pending` until {#complete_processing} and the rest are
-  # `allowed`. Content retention follows upload, preset and project settings; when disabled, content is removed
+  # `allowed`. Content retention follows upload, uploader and project settings; when disabled, content is removed
   # once classification is `completed`, as in the API.
   # A `purged` outcome removes the content with reason `policy`. The CDN answers like the real one:
   # `asset/not-found` (404) for removed content, as for an unknown asset,
@@ -89,7 +89,7 @@ module CalmLens
                               upload_part move retry decide request_review wait_for_decision remove_content delete batch],
                    folders: %i[list retrieve create update delete move],
                    authors: %i[list retrieve update delete],
-                   sites: %i[list create retrieve update delete import_comments],
+                   sites: %i[list create retrieve update delete list_assets list_authors list_uploaders import_comments],
                    domains: %i[list create retrieve update delete],
                    comment_threads: %i[list retrieve update],
                    comments: %i[list retrieve update],
@@ -98,7 +98,7 @@ module CalmLens
                    policies: %i[list retrieve retrieve_assigned create update reset upgrade set_automatic_updates delete
                                 assign],
                    lenses: %i[list create retrieve update delete],
-                   upload_presets: %i[list ensure delete],
+                   uploaders: %i[list ensure delete],
                    project_settings: %i[get update patch],
                    metadata_fields: %i[list ensure delete],
                    text: %i[classify], events: %i[list retrieve_asset],
@@ -199,7 +199,7 @@ module CalmLens
     #   system time but advances at least 1 ms per reading, so records made in a row have strictly
     #   increasing `createdAt` and order predictably. A clock you pass is used as is.
     # @param create_id [#call] receives the prefix of the kind of object (`asset`, `batch`, `evt`,
-    #   `fldr`, `hl`, `hle`, `lens`, `pol`, `preset`, `rev`, `site`, `cthr`, `cmt` or `cmtr`) and returns a new ID. The default is
+    #   `fldr`, `hl`, `hle`, `lens`, `pol`, `upl`, `rev`, `site`, `dom`, `cthr`, `cmt` or `cmtr`) and returns a new ID. The default is
     #   like the API's: the prefix, `_` and 20 random base62 characters, such as
     #   `asset_e5Gm2Rk8XqT3wLp9VbN4`.
     # @param moderate [#call, nil] decides each asset the mock moderates. It receives a
@@ -267,30 +267,31 @@ module CalmLens
       Asset.new(@mock_lock.synchronize { @fake.complete_processing(asset_id, decision) } || raise(not_found))
     end
 
-    # Receives an upload through an upload preset as if a browser sent it, for testing what your
+    # Receives an upload through an uploader as if a browser sent it, for testing what your
     # server does with uploads it never makes itself (its `asset.*` events, webhooks or lookups).
-    # Like the API, a preset with `access: 'token'` needs an `upload_token` from
+    # Like the API, an uploader with `access: 'token'` needs an `upload_token` from
     # {UploadTokens#sign}, each token uploads one asset, and the asset takes the token's external
-    # ID. The preset's folder, visibility, processing options, accepted types and size limit apply.
+    # ID. The uploader's site, folder, visibility, processing options, accepted types and size limit
+    # apply.
     # It arrives as a file, as browsers send them: a UTF-8 String is a `text/plain` file unless
     # `content_type` says otherwise.
-    # @param upload_preset_id [String]
+    # @param uploader_id [String]
     # @param content [String] the file's bytes
     # @param name [String] the file name
     # @param content_type [String, nil] `text/plain` for UTF-8 content, else `application/octet-stream`
     # @param upload_token [String, nil]
     # @param wait [Boolean] false queues it, as `?wait=false` does
     # @return [Asset]
-    # @raise [APIError] the API's errors, such as `upload-preset/token-required` or `upload-token/used`
+    # @raise [APIError] the API's errors, such as `uploader/token-required` or `upload-token/used`
     # @raise [InvalidArgumentError] without a name or String content
-    def receive_preset_upload(upload_preset_id, content, name:, content_type: nil, upload_token: nil, wait: true)
+    def receive_uploader_upload(uploader_id, content, name:, content_type: nil, upload_token: nil, wait: true)
       raise Internal.invalid('name is required') unless name.is_a?(String) && !name.empty?
       raise Internal.invalid('content must be a String') unless content.is_a?(String)
 
       binary = content.encoding == Encoding::BINARY
       type = content_type || (binary ? 'application/octet-stream' : 'text/plain')
       data = binary ? content.dup : content.encode(Encoding::UTF_8).b
-      Asset.new(@mock_lock.synchronize { @fake.receive_preset_upload(upload_preset_id, data, name, type, upload_token, !wait) })
+      Asset.new(@mock_lock.synchronize { @fake.receive_uploader_upload(uploader_id, data, name, type, upload_token, !wait) })
     rescue Testing::Failure => e
       status = e.status || ErrorCodes::STATUSES.fetch(e.code, 400)
       raise APIError.class_for(status).new(e.code, e.message, details: e.details, status: status)

@@ -39,8 +39,8 @@ export interface ModerationOutcome {
    * created for. Undefined when the provider doesn't know it.
    */
   externalId?: string | null;
-  /** The upload preset the asset was uploaded through, when the provider knows it. */
-  uploadPresetId?: string | null;
+  /** The uploader the asset was uploaded through, when the provider knows it. */
+  uploaderId?: string | null;
   /**
    * `allowed` or `limited` → show it. `age-restricted` → show photos only to viewers who opted
    * in, and a placeholder to everyone else. `blocked` or `purged` → don't show it. `pending` →
@@ -67,11 +67,11 @@ export interface ModerationProvider {
     username: string;
   }): Promise<ModerationOutcome>;
   /**
-   * The upload preset browsers upload photos through, or null when photos are posted to this
+   * The uploader browsers upload photos through, or null when photos are posted to this
    * server and forwarded instead (demo mode, or no preset configured).
    */
-  uploadPresetId: string | null;
-  /** Signs a single-use token that lets one browser upload one photo through `uploadPresetId`. */
+  uploaderId: string | null;
+  /** Signs a single-use token that lets one browser upload one photo through `uploaderId`. */
   signUploadToken(input: { externalId: string }): Promise<{ token: string; expiresAt: number }>;
   checkAsset(assetId: string): Promise<ModerationOutcome>;
   /** Processes an asset whose classification failed again; it returns as `pending`. */

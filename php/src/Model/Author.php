@@ -22,6 +22,7 @@ use CalmLens\CalmLensObject;
  * @property-read int $firstSeenAt
  * @property-read int $lastSeenAt
  * @property-read int $revision
+ * @property-read null|AuthorSiteActivity $site the author's activity on one site, when listed for that site
  */
 final class Author extends CalmLensObject
 {
@@ -32,5 +33,6 @@ final class Author extends CalmLensObject
 
     protected const FIELDS = [
         'statusActor' => AuthorStatusActor::class,
+        'site' => AuthorSiteActivity::class,
     ];
 }

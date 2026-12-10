@@ -10,6 +10,8 @@ public final class AssetListParams extends ApiParams {
   private final @Nullable Integer pageSize;
   private final @Nullable String sort;
   private final @Nullable String filter;
+  private final @Nullable String siteId;
+  private final @Nullable String uploaderId;
 
   private AssetListParams(Builder builder) {
     super(builder);
@@ -17,6 +19,8 @@ public final class AssetListParams extends ApiParams {
     this.pageSize = builder.pageSize;
     this.sort = builder.sort;
     this.filter = builder.filter;
+    this.siteId = builder.siteId;
+    this.uploaderId = builder.uploaderId;
   }
 
   /** @return a builder with nothing set */
@@ -34,12 +38,20 @@ public final class AssetListParams extends ApiParams {
   /** @return an RSQL filter such as {@code classification.status==completed}, or {@code folderId==fldr_...} ({@code folderId==null} for the project root); empty when unset */
   public java.util.Optional<String> getFilter() { return java.util.Optional.ofNullable(filter); }
 
+  /** @return only assets that came from this site; empty when unset */
+  public java.util.Optional<String> getSiteId() { return java.util.Optional.ofNullable(siteId); }
+
+  /** @return only assets uploaded through this uploader; empty when unset */
+  public java.util.Optional<String> getUploaderId() { return java.util.Optional.ofNullable(uploaderId); }
+
   /** Builds {@link AssetListParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String cursor;
     private @Nullable Integer pageSize;
     private @Nullable String sort;
     private @Nullable String filter;
+    private @Nullable String siteId;
+    private @Nullable String uploaderId;
 
     private Builder() {}
 
@@ -66,6 +78,18 @@ public final class AssetListParams extends ApiParams {
      * @return this builder
      */
     public Builder setFilter(@Nullable String value) { this.filter = value; return this; }
+
+    /**
+     * @param value only assets that came from this site; null unsets it
+     * @return this builder
+     */
+    public Builder setSiteId(@Nullable String value) { this.siteId = value; return this; }
+
+    /**
+     * @param value only assets uploaded through this uploader; null unsets it
+     * @return this builder
+     */
+    public Builder setUploaderId(@Nullable String value) { this.uploaderId = value; return this; }
 
     /**
      * @return the params

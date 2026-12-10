@@ -428,12 +428,12 @@ impl MockServerClient {
     /// `purged` removes it with reason `policy`.
     /// Retrieve, list (RSQL filter, ordering, folder, cursor), children, update, move, delete,
     /// delete content, retry, keyword search, signed URLs, folders, hash lists, lenses, upload
-    /// preset definitions, project settings, metadata fields and the events feed read and change
+    /// uploader definitions, project settings, metadata fields and the events feed read and change
     /// that storage, with the API's error codes, statuses and idempotent
     /// replays. `wait_for_decision` returns at once for a settled asset (processing `completed`
     /// or `failed`); a queued or processing one waits for [`decide`](Self::decide),
     /// [`complete_processing`](Self::complete_processing) or the timeout. An API-key upload naming
-    /// a preset takes its folder, visibility and processing options and keeps to its limits. The
+    /// an uploader takes its folder, visibility and processing options and keeps to its limits. The
     /// CDN serves stored bytes, refusing
     /// blocked and purged assets, age-restricted ones requested without
     /// `ViewerClaims::age_confirmed` set to `true` whatever the key, and private ones unless the
@@ -535,39 +535,37 @@ impl MockServerClient {
             })?;
         decode_asset(asset)
     }
-    /// Simulates a browser upload through an upload preset arriving (as the upload widget and
-    /// app clients send it to `POST /upload-presets/:id/assets`), so a server that hands out
+    /// Simulates a browser upload through an uploader arriving (as the upload widget and
+    /// app clients send it to `POST /uploaders/:id/assets`), so a server that hands out
     /// [`upload tokens`](crate::UploadTokensClient::sign) and reads the uploads back can be
-    /// tested without a browser. The preset applies as in CalmLens: its folder, visibility,
-    /// processing options, file types and size limit. A preset whose access is `token` needs
-    /// [`MockPresetUpload::upload_token`]: a token for another preset, or one that is malformed
+    /// tested without a browser. The uploader applies as in CalmLens: its folder, visibility,
+    /// processing options, file types and size limit. An uploader whose access is `token` needs
+    /// [`MockUploaderUpload::upload_token`]: a token for another uploader, or one that is malformed
     /// or signed with another key, fails with `upload-token/invalid`, an expired one with
     /// `upload-token/expired`, and one that already uploaded an asset with `upload-token/used`.
     /// A token's external ID is the asset's. An upload that fails leaves its token unused. Like
-    /// CalmLens, the upload waits for its decision unless [`MockPresetUpload::queue`] is set. The
+    /// CalmLens, the upload waits for its decision unless [`MockUploaderUpload::queue`] is set. The
     /// asset is returned as the project's API returns it.
     ///
     /// # Panics
     ///
     /// When the mock was not created with [`MockServerClient::in_memory`].
-    pub async fn receive_preset_upload(&self, upload: MockPresetUpload) -> Result<Asset> {
-        if upload.upload_preset_id.is_empty()
-            || upload.name.is_empty()
-            || upload.content_type.is_empty()
+    pub async fn receive_uploader_upload(&self, upload: MockUploaderUpload) -> Result<Asset> {
+        if upload.uploader_id.is_empty() || upload.name.is_empty() || upload.content_type.is_empty()
         {
             return Err(Error::new(
                 ErrorCode::InvalidArgument,
-                "upload_preset_id, name and content_type are required",
+                "uploader_id, name and content_type are required",
             ));
         }
         let (token_external_id, nonce) = self.backend(|backend| {
-            backend.check_preset_upload(&upload.upload_preset_id, upload.upload_token.as_deref())
+            backend.check_uploader_upload(&upload.uploader_id, upload.upload_token.as_deref())
         })?;
         let mut options = crate::models::SubmitAsset::new(
             upload.name,
             crate::models::Content::bytes(upload.bytes, upload.content_type),
         )
-        .upload_preset_id(upload.upload_preset_id);
+        .uploader_id(upload.uploader_id);
         if let Some(external_id) = token_external_id.or(upload.external_id) {
             options = options.external_id(external_id);
         }
@@ -995,15 +993,15 @@ mod tests {
     }
 }
 
-/// What a visitor's browser sends to an upload preset, for
-/// [`MockServerClient::receive_preset_upload`].
+/// What a visitor's browser sends to an uploader, for
+/// [`MockServerClient::receive_uploader_upload`].
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
-pub struct MockPresetUpload {
-    /// The preset the file is uploaded through.
-    pub upload_preset_id: String,
+pub struct MockUploaderUpload {
+    /// The uploader the file is uploaded through.
+    pub uploader_id: String,
     /// A token signed with [`UploadTokensClient::sign`](crate::UploadTokensClient::sign) by the
-    /// mock's own client, for a preset whose access is `token`. A preset open to anyone needs
+    /// mock's own client, for an uploader whose access is `token`. An uploader open to anyone needs
     /// none.
     pub upload_token: Option<String>,
     /// The file's name.
@@ -1020,16 +1018,16 @@ pub struct MockPresetUpload {
     /// with `?wait=false` does. Without it the upload waits for its decision, as in CalmLens.
     pub queue: bool,
 }
-impl MockPresetUpload {
-    /// A file named `name` of type `content_type` uploaded through `upload_preset_id`.
+impl MockUploaderUpload {
+    /// A file named `name` of type `content_type` uploaded through `uploader_id`.
     pub fn new(
-        upload_preset_id: impl Into<String>,
+        uploader_id: impl Into<String>,
         name: impl Into<String>,
         content_type: impl Into<String>,
         bytes: impl Into<Vec<u8>>,
     ) -> Self {
         Self {
-            upload_preset_id: upload_preset_id.into(),
+            uploader_id: uploader_id.into(),
             name: name.into(),
             content_type: content_type.into(),
             bytes: bytes.into(),

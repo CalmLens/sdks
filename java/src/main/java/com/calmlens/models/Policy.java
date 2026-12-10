@@ -41,7 +41,7 @@ public final class Policy extends CalmLensObject {
   /** @return the built-in preset it started from; empty when the API sends none */
   public Optional<PolicyPreset> getPreset() { return Optional.ofNullable(preset); }
 
-  /** @return projects this policy moderates, as their policy or through an upload preset */
+  /** @return projects this policy moderates, as their policy or through an uploader */
   public List<String> getProjectIds() { return required(projectIds, "projectIds"); }
 
   /** @return creation time */

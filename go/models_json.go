@@ -142,6 +142,11 @@ func (m *AuthorPage) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *AuthorSiteActivity) UnmarshalJSON(data []byte) error {
+	type plain AuthorSiteActivity
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *BatchAssetsResponse) UnmarshalJSON(data []byte) error {
 	type plain BatchAssetsResponse
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -307,8 +312,8 @@ func (m *DetectedQRCode) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *EnsureUploadPresetsResponse) UnmarshalJSON(data []byte) error {
-	type plain EnsureUploadPresetsResponse
+func (m *EnsureUploadersResponse) UnmarshalJSON(data []byte) error {
+	type plain EnsureUploadersResponse
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -577,13 +582,13 @@ func (m *TextRegion) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *UploadPreset) UnmarshalJSON(data []byte) error {
-	type plain UploadPreset
+func (m *Uploader) UnmarshalJSON(data []byte) error {
+	type plain Uploader
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *UploadPresetPage) UnmarshalJSON(data []byte) error {
-	type plain UploadPresetPage
+func (m *UploaderPage) UnmarshalJSON(data []byte) error {
+	type plain UploaderPage
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -649,6 +654,8 @@ func (m AutoTaggingFeatureOptions) String() string { return showModel(m) }
 func (m Author) String() string { return showModel(m) }
 
 func (m AuthorPage) String() string { return showModel(m) }
+
+func (m AuthorSiteActivity) String() string { return showModel(m) }
 
 func (m BatchAssetsResponse) String() string { return showModel(m) }
 
@@ -716,7 +723,7 @@ func (m DetectedPerson) String() string { return showModel(m) }
 
 func (m DetectedQRCode) String() string { return showModel(m) }
 
-func (m EnsureUploadPresetsResponse) String() string { return showModel(m) }
+func (m EnsureUploadersResponse) String() string { return showModel(m) }
 
 func (m Event) String() string { return showModel(m) }
 
@@ -824,8 +831,8 @@ func (m StreamingFeatureOptions) String() string { return showModel(m) }
 
 func (m TextRegion) String() string { return showModel(m) }
 
-func (m UploadPreset) String() string { return showModel(m) }
+func (m Uploader) String() string { return showModel(m) }
 
-func (m UploadPresetPage) String() string { return showModel(m) }
+func (m UploaderPage) String() string { return showModel(m) }
 
 func (m UsedModerationContext) String() string { return showModel(m) }

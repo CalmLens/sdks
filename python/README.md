@@ -65,17 +65,20 @@ Treat a status you don't recognise, and a failed request, as not allowed.
   [multipart uploads](https://calmlens.com/docs/sdk/python/reference#multipart-uploads) and uploads from a URL.
 - [Moderate replies with their conversation](https://calmlens.com/docs/sdk/python/reference#replies-in-a-conversation).
 - [Sign upload tokens](https://calmlens.com/docs/sdk/python/reference#upload-tokens) for
-  [upload presets](https://calmlens.com/docs/guides/upload-presets) used from browsers.
+  [uploaders](https://calmlens.com/docs/guides/uploaders) used from browsers.
 - [Manage assets](https://calmlens.com/docs/sdk/python/reference#assets): list, search, update, move, retry,
   page through an audio or video asset's findings timeline, record reviewer decisions and delete content.
 - [Organise assets in folders](https://calmlens.com/docs/sdk/python/reference#folders) and
   [compare uploads with hash lists](https://calmlens.com/docs/sdk/python/reference#hash-lists).
 - [Manage the organisation's moderation policies](https://calmlens.com/docs/sdk/python/reference#policies)
   and choose the one each project uses.
-- Keep project configuration in code: `client.upload_presets` (`list`, `iter`, `ensure`, `delete`),
+- Keep project configuration in code: `client.uploaders` (`list`, `iter`, `ensure`, `delete`),
   `client.project_settings` (`get`, `patch`, `update`) and `client.metadata_fields` (`list`, `ensure`, `delete`). `ensure`
-  creates or replaces [upload presets](https://calmlens.com/docs/guides/upload-presets) by key and metadata fields
-  by ID; send the `revision` you read to refuse a change made since.
+  creates or replaces [uploaders](https://calmlens.com/docs/guides/uploaders) by key, each on one of the
+  project's sites (`site_id`), and metadata fields by ID; send the `revision` you read to refuse a change made since.
+- See what came from each site: `client.sites.list_assets`, `list_authors` and `list_uploaders` (each page's
+  `auto_paging_iter()` walks the rest), or pass `site_id` to `assets.list`, `assets.search`, `authors.list`
+  and `uploaders.list`.
 - Serve assets from hostnames of your own: `client.domains` (`list`, `iter`, `create`, `retrieve`, `update`,
   `delete`). Add a new domain's `dns_record` at your DNS provider; it becomes `active` once it points at
   CalmLens and its certificate is issued.

@@ -1,6 +1,6 @@
-//! Upload presets, project settings and metadata fields in the in-memory API. An API-key upload
-//! naming a preset takes its settings and keeps to its limits; otherwise the mock keeps these
-//! definitions only: it doesn't check that a preset's folder and policy exist when saving it, or
+//! Uploaders, project settings and metadata fields in the in-memory API. An API-key upload
+//! naming an uploader takes its settings and keeps to its limits; otherwise the mock keeps these
+//! definitions only: it doesn't check that an uploader's folder and policy exist when saving it, or
 //! apply the settings to assets.
 use super::Backend;
 use super::{
@@ -14,8 +14,8 @@ use std::collections::{HashMap, HashSet};
 /// The project's configuration. Settings and metadata fields share one revision.
 #[derive(Debug)]
 pub(super) struct Configuration {
-    /// The upload presets, oldest first.
-    presets: Vec<Value>,
+    /// The uploaders, oldest first.
+    uploaders: Vec<Value>,
     revision: u64,
     /// The settings the last update sent; those it left out hold their defaults.
     settings: Map<String, Value>,
@@ -25,7 +25,7 @@ pub(super) struct Configuration {
 impl Default for Configuration {
     fn default() -> Self {
         Self {
-            presets: Vec::new(),
+            uploaders: Vec::new(),
             revision: 1,
             settings: Map::new(),
             fields: Vec::new(),
@@ -33,7 +33,7 @@ impl Default for Configuration {
     }
 }
 
-/// A preset's list field as the API stores it: without repeats, and `null` when empty.
+/// An uploader's list field as the API stores it: without repeats, and `null` when empty.
 fn unique_list(value: Option<&Value>) -> Value {
     let Some(items) = value
         .and_then(Value::as_array)
@@ -53,8 +53,8 @@ fn unique_list(value: Option<&Value>) -> Value {
 
 /// A definition's whole set of stored values: fields left out take their defaults. Refuses what
 /// the API refuses before saving anything.
-fn preset_values(definition: &Value, index: usize) -> Outcome<Map<String, Value>> {
-    let path = format!("uploadPresets.{index}");
+fn uploader_values(definition: &Value, index: usize) -> Outcome<Map<String, Value>> {
+    let path = format!("uploaders.{index}");
     if !definition.is_object() {
         return Err(validation(IssueCode::InvalidType, &path, Some(definition)));
     }
@@ -73,6 +73,24 @@ fn preset_values(definition: &Value, index: usize) -> Outcome<Map<String, Value>
         }
     }
     check_sane_name(&format!("{path}.name"), definition.get("name"))?;
+    let site_id = definition.get("siteId");
+    match site_id {
+        Some(Value::String(id)) if super::comments::is_id(id, "site") => {}
+        Some(Value::String(_)) => {
+            return Err(validation(
+                IssueCode::InvalidFormat,
+                &format!("{path}.siteId"),
+                site_id,
+            ))
+        }
+        _ => {
+            return Err(validation(
+                IssueCode::InvalidType,
+                &format!("{path}.siteId"),
+                site_id,
+            ))
+        }
+    }
     let or = |key: &str, default: Value| match &definition[key] {
         Value::Null => default,
         value => value.clone(),
@@ -80,6 +98,7 @@ fn preset_values(definition: &Value, index: usize) -> Outcome<Map<String, Value>
     let values = json!({
         "key": definition["key"],
         "name": definition["name"],
+        "siteId": definition["siteId"],
         "access": or("access", "token".into()),
         "enabled": or("enabled", true.into()),
         "allowedContentTypes": unique_list(definition.get("allowedContentTypes")),
@@ -90,12 +109,11 @@ fn preset_values(definition: &Value, index: usize) -> Outcome<Map<String, Value>
         "processingOptions": definition["processingOptions"],
         "revealDecision": or("revealDecision", false.into()),
         "dailyUploadLimit": definition["dailyUploadLimit"],
-        "allowedOrigins": unique_list(definition.get("allowedOrigins")),
     });
     if values["access"] == "anyone" && values["dailyUploadLimit"].as_u64().unwrap_or(0) == 0 {
         return Err(fail(
-            ErrorCode::UploadPresetDailyLimitRequired,
-            "A preset that anyone can upload to needs a daily upload limit.",
+            ErrorCode::UploaderDailyLimitRequired,
+            "An uploader that anyone can upload to needs a daily upload limit.",
         ));
     }
     let Value::Object(values) = values else {
@@ -123,31 +141,31 @@ fn allows_type(allowed: &Value, name: &str, content_type: &str) -> bool {
 }
 
 impl Backend {
-    /// Checks a browser upload through preset `preset_id` before it is created, as the API does:
-    /// the preset must exist, and one whose access is `token` (or any upload sending a token)
-    /// needs `token`, signed with the mock's key for this preset, unexpired and unused. Returns
+    /// Checks a browser upload through uploader `uploader_id` before it is created, as the API does:
+    /// the uploader must exist, and one whose access is `token` (or any upload sending a token)
+    /// needs `token`, signed with the mock's key for this uploader, unexpired and unused. Returns
     /// the external ID the token sets and its nonce.
-    pub(crate) fn check_preset_upload(
+    pub(crate) fn check_uploader_upload(
         &self,
-        preset_id: &str,
+        uploader_id: &str,
         token: Option<&str>,
     ) -> crate::Result<(Option<String>, Option<String>)> {
         let error = |code: ErrorCode| {
             let status = code.http_status().map_or(400, |status| status.as_u16());
             crate::Error::new(code.clone(), code.as_str()).with_http_status(status)
         };
-        let preset = self
+        let uploader = self
             .configuration
-            .presets
+            .uploaders
             .iter()
-            .find(|preset| preset["id"] == preset_id)
-            .ok_or_else(|| error(ErrorCode::UploadPresetNotFound))?;
-        if token.is_none() && preset["access"] != "token" {
+            .find(|uploader| uploader["id"] == uploader_id)
+            .ok_or_else(|| error(ErrorCode::UploaderNotFound))?;
+        if token.is_none() && uploader["access"] != "token" {
             return Ok((None, None));
         }
         let claims = read_upload_token(token.unwrap_or(""), &self.options.api_key)
             .filter(|claims| {
-                claims["v"] == 1 && claims["u"] == preset_id && !text(&claims["n"]).is_empty()
+                claims["v"] == 1 && claims["u"] == uploader_id && !text(&claims["n"]).is_empty()
             })
             .ok_or_else(|| error(ErrorCode::UploadTokenInvalid))?;
         let expires = claims["e"].as_u64();
@@ -184,84 +202,109 @@ impl Backend {
         Ok((external_id, Some(nonce)))
     }
 
-    /// An API-key upload through a preset, as the API applies it: the preset gives the folder and
-    /// visibility, which the upload can't change, and the processing options unless the upload
-    /// sets its own, and refuses types and sizes it doesn't accept. `content_type` and `size` are
-    /// `None` for an upload without content of its own.
-    pub(super) fn apply_upload_preset(
+    /// An API-key upload through an uploader, as the API applies it: the uploader gives the site,
+    /// folder (else its site's default folder) and visibility, which the upload can't change, and
+    /// the processing options unless the upload sets its own, and refuses types and sizes it
+    /// doesn't accept. Without an uploader, a `siteId` must name one of the project's sites.
+    /// `content_type` and `size` are `None` for an upload without content of its own.
+    pub(super) fn apply_uploader(
         &self,
         options: &mut Map<String, Value>,
         content_type: Option<&str>,
         size: Option<u64>,
     ) -> Outcome<()> {
-        let Some(id) = options.get("uploadPresetId").and_then(Value::as_str) else {
+        let Some(id) = options.get("uploaderId").and_then(Value::as_str) else {
+            match options.get("siteId") {
+                None | Some(Value::Null) => {}
+                Some(Value::String(site_id)) if super::comments::is_id(site_id, "site") => {
+                    self.site_index(site_id)?;
+                }
+                Some(Value::String(_)) => {
+                    return Err(validation(
+                        IssueCode::InvalidFormat,
+                        "siteId",
+                        options.get("siteId"),
+                    ))
+                }
+                sent => return Err(validation(IssueCode::InvalidType, "siteId", sent)),
+            }
             return Ok(());
         };
-        let preset = self
+        let uploader = self
             .configuration
-            .presets
+            .uploaders
             .iter()
-            .find(|preset| preset["id"] == id)
-            .ok_or_else(|| fail(ErrorCode::UploadPresetNotFound, "Upload preset not found"))?;
-        if preset["enabled"] != true {
+            .find(|uploader| uploader["id"] == id)
+            .ok_or_else(|| fail(ErrorCode::UploaderNotFound, "Uploader not found"))?;
+        if uploader["enabled"] != true {
             return Err(fail(
-                ErrorCode::UploadPresetDisabled,
-                "This upload preset is disabled",
+                ErrorCode::UploaderDisabled,
+                "This uploader is disabled",
             ));
         }
         let differs = |field: &str| {
             options
                 .get(field)
-                .is_some_and(|sent| !sent.is_null() && *sent != preset[field])
+                .is_some_and(|sent| !sent.is_null() && *sent != uploader[field])
         };
-        let not_allowed = ["folderId", "visibility"]
+        // Like the API, uploads stop once the uploader's site is deleted.
+        let site = self
+            .site(uploader["siteId"].as_str().unwrap_or_default())
+            .cloned()
+            .map_err(|_| fail(ErrorCode::UploaderNotFound, "Uploader not found"))?;
+        let not_allowed = ["siteId", "folderId", "visibility"]
             .into_iter()
-            .filter(|field| !preset[*field].is_null())
+            .filter(|field| !uploader[*field].is_null())
             .find(|field| differs(field));
         if let Some(field) = not_allowed {
             let mut failure = fail(
-                ErrorCode::UploadPresetFieldNotAllowed,
-                "This upload preset sets this field",
+                ErrorCode::UploaderFieldNotAllowed,
+                "This uploader sets this field",
             );
             failure.details = json!({ "field": field });
             return Err(failure);
         }
-        let allowed = &preset["allowedContentTypes"];
+        let allowed = &uploader["allowedContentTypes"];
         if let Some(content_type) = content_type {
             let name = options.get("name").map_or("", text);
             if !allowed.is_null() && !allows_type(allowed, name, content_type) {
                 let mut failure = fail(
                     ErrorCode::UploadUnsupportedType,
-                    "This upload preset doesn't accept this type of file",
+                    "This uploader doesn't accept this type of file",
                 );
                 failure.details = json!({
-                    "source": "preset", "contentType": content_type,
+                    "source": "uploader", "contentType": content_type,
                     "allowedContentTypes": allowed,
                 });
                 return Err(failure);
             }
         }
-        if let Some(limit) = preset["maxSizeInBytes"].as_u64() {
+        if let Some(limit) = uploader["maxSizeInBytes"].as_u64() {
             if size.is_some_and(|size| size > limit) {
                 let mut failure = fail(
                     ErrorCode::UploadTooLarge,
-                    "The upload is larger than this upload preset accepts",
+                    "The upload is larger than this uploader accepts",
                 );
-                failure.details = json!({ "limitBytes": limit, "source": "preset" });
+                failure.details = json!({ "limitBytes": limit, "source": "uploader" });
                 return Err(failure);
             }
         }
-        if !preset["folderId"].is_null() {
-            options.insert("folderId".into(), preset["folderId"].clone());
+        options.insert("siteId".into(), site["id"].clone());
+        if !uploader["folderId"].is_null() {
+            options.insert("folderId".into(), uploader["folderId"].clone());
+        } else if options.get("folderId").is_none_or(Value::is_null)
+            && !site["defaultFolderId"].is_null()
+        {
+            options.insert("folderId".into(), site["defaultFolderId"].clone());
         }
-        options.insert("visibility".into(), preset["visibility"].clone());
+        options.insert("visibility".into(), uploader["visibility"].clone());
         let own_options = options
             .get("processingOptions")
             .is_some_and(|processing| !processing.is_null());
-        if !own_options && !preset["processingOptions"].is_null() {
+        if !own_options && !uploader["processingOptions"].is_null() {
             options.insert(
                 "processingOptions".into(),
-                preset["processingOptions"].clone(),
+                uploader["processingOptions"].clone(),
             );
         }
         let mut processing = options
@@ -272,20 +315,30 @@ impl Backend {
         if processing.get("retainContent").is_none_or(Value::is_null) {
             processing.insert(
                 "retainContent".into(),
-                preset["processingOptions"]["retainContent"].clone(),
+                uploader["processingOptions"]["retainContent"].clone(),
             );
         }
         options.insert("processingOptions".into(), Value::Object(processing));
         Ok(())
     }
 
-    /// A page of the project's upload presets, oldest first unless `sort` says otherwise.
-    pub(super) fn list_upload_presets(&self, q: &HashMap<String, String>) -> Outcome<Value> {
+    /// A page of the project's uploaders, oldest first unless `sort` says otherwise; with
+    /// `siteId` (or a site route's `site`), only the site's.
+    pub(super) fn list_uploaders(
+        &self,
+        q: &HashMap<String, String>,
+        site: Option<&String>,
+    ) -> Outcome<Value> {
         let size = bounded(q.get("pageSize"), 50, 1, 100, "pageSize")?;
         let ordering = cursor_ordering(q, ("createdAt", true))?;
-        let scope = json!(["upload-presets", self.options.project_id]).to_string();
+        let site_id = self.site_filter(q, site)?;
+        let scope = json!(["uploaders", self.options.project_id, site_id]).to_string();
         keyset_page(
-            self.configuration.presets.iter().collect(),
+            self.configuration
+                .uploaders
+                .iter()
+                .filter(|uploader| site_id.is_none_or(|site| uploader["siteId"] == site.as_str()))
+                .collect(),
             &ordering,
             q.get("cursor"),
             &scope,
@@ -293,36 +346,45 @@ impl Backend {
         )
     }
 
-    /// Like the API: every preset's revision and settings are checked before any is saved.
-    pub(super) fn ensure_upload_presets(
+    /// Like the API: every uploader's revision and settings are checked before any is saved.
+    pub(super) fn ensure_uploaders(
         &mut self,
         body: &Map<String, Value>,
         now: u64,
     ) -> Outcome<Value> {
-        let sent = body.get("uploadPresets");
+        let sent = body.get("uploaders");
         let definitions = sent
             .and_then(Value::as_array)
-            .ok_or_else(|| validation(IssueCode::InvalidType, "uploadPresets", sent))?;
+            .ok_or_else(|| validation(IssueCode::InvalidType, "uploaders", sent))?;
         if definitions.is_empty() {
-            return Err(validation(IssueCode::TooSmall, "uploadPresets", sent));
+            return Err(validation(IssueCode::TooSmall, "uploaders", sent));
         }
         let mut plans = Vec::with_capacity(definitions.len());
         for (index, definition) in definitions.iter().enumerate() {
-            let values = preset_values(definition, index)?;
+            let values = uploader_values(definition, index)?;
+            if self
+                .site_index(values["siteId"].as_str().unwrap_or_default())
+                .is_err()
+            {
+                return Err(fail(
+                    ErrorCode::UploaderInvalidSite,
+                    "The site isn't in this project. Choose one of the project's sites and try again.",
+                ));
+            }
             let existing = self
                 .configuration
-                .presets
+                .uploaders
                 .iter()
-                .find(|preset| preset["key"] == values["key"])
+                .find(|uploader| uploader["key"] == values["key"])
                 .cloned();
-            let revision = existing
-                .as_ref()
-                .map_or(0, |preset| preset["revision"].as_u64().unwrap_or_default());
+            let revision = existing.as_ref().map_or(0, |uploader| {
+                uploader["revision"].as_u64().unwrap_or_default()
+            });
             if let Some(sent) = definition.get("revision") {
                 if sent.as_u64() != Some(revision) {
                     let mut failure = fail(
-                        ErrorCode::UploadPresetRevisionConflict,
-                        "The upload preset changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.",
+                        ErrorCode::UploaderRevisionConflict,
+                        "The uploader changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.",
                     );
                     failure.details = json!({ "key": values["key"], "revision": revision });
                     return Err(failure);
@@ -338,39 +400,46 @@ impl Backend {
                     continue;
                 }
             }
-            let mut preset = values;
+            let mut uploader = values;
             let id = existing
                 .as_ref()
-                .map_or_else(|| self.create_id("preset").into(), |old| old["id"].clone());
+                .map_or_else(|| self.create_id("upl").into(), |old| old["id"].clone());
             let created_at = existing
                 .as_ref()
                 .map_or_else(|| now.into(), |old| old["createdAt"].clone());
-            preset.insert("id".into(), id);
-            preset.insert("projectId".into(), self.options.project_id.clone().into());
-            preset.insert("createdByUserId".into(), Value::Null);
-            preset.insert("revision".into(), (revision + 1).into());
-            preset.insert("createdAt".into(), created_at);
-            preset.insert("updatedAt".into(), now.into());
-            let preset = Value::Object(preset);
-            let presets = &mut self.configuration.presets;
-            match presets.iter_mut().find(|old| old["key"] == preset["key"]) {
-                Some(old) => *old = preset.clone(),
-                None => presets.push(preset.clone()),
+            uploader.insert("id".into(), id);
+            uploader.insert("projectId".into(), self.options.project_id.clone().into());
+            uploader.insert("createdByUserId".into(), Value::Null);
+            uploader.insert("revision".into(), (revision + 1).into());
+            uploader.insert("createdAt".into(), created_at);
+            uploader.insert("updatedAt".into(), now.into());
+            let uploader = Value::Object(uploader);
+            let uploaders = &mut self.configuration.uploaders;
+            match uploaders
+                .iter_mut()
+                .find(|old| old["key"] == uploader["key"])
+            {
+                Some(old) => *old = uploader.clone(),
+                None => uploaders.push(uploader.clone()),
             }
-            saved.push(preset);
+            saved.push(uploader);
         }
-        Ok(json!({ "uploadPresets": saved }))
+        Ok(json!({ "uploaders": saved }))
     }
 
-    pub(super) fn delete_upload_preset(&mut self, id: &str) -> Outcome<Value> {
-        let presets = &mut self.configuration.presets;
-        let Some(index) = presets.iter().position(|preset| preset["id"] == id) else {
-            return Err(fail(
-                ErrorCode::UploadPresetNotFound,
-                "Upload preset not found",
-            ));
+    /// Deletes the uploaders of site `site_id`, as deleting the site does.
+    pub(super) fn delete_site_uploaders(&mut self, site_id: &str) {
+        self.configuration
+            .uploaders
+            .retain(|uploader| uploader["siteId"] != site_id);
+    }
+
+    pub(super) fn delete_uploader(&mut self, id: &str) -> Outcome<Value> {
+        let uploaders = &mut self.configuration.uploaders;
+        let Some(index) = uploaders.iter().position(|uploader| uploader["id"] == id) else {
+            return Err(fail(ErrorCode::UploaderNotFound, "Uploader not found"));
         };
-        presets.remove(index);
+        uploaders.remove(index);
         Ok(json!({}))
     }
 

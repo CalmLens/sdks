@@ -246,32 +246,34 @@ public final class ErrorCodes {
   public static final String POLICY_PRESET_UPDATE_UNAVAILABLE = "policy/preset-update-unavailable";
   /** {@code policy/automatic-updates-unavailable} (HTTP 409). */
   public static final String POLICY_AUTOMATIC_UPDATES_UNAVAILABLE = "policy/automatic-updates-unavailable";
-  /** {@code upload-preset/not-found} (HTTP 404). */
-  public static final String UPLOAD_PRESET_NOT_FOUND = "upload-preset/not-found";
-  /** {@code upload-preset/disabled} (HTTP 403). */
-  public static final String UPLOAD_PRESET_DISABLED = "upload-preset/disabled";
-  /** {@code upload-preset/token-required} (HTTP 401). */
-  public static final String UPLOAD_PRESET_TOKEN_REQUIRED = "upload-preset/token-required";
+  /** {@code uploader/not-found} (HTTP 404). */
+  public static final String UPLOADER_NOT_FOUND = "uploader/not-found";
+  /** {@code uploader/disabled} (HTTP 403). */
+  public static final String UPLOADER_DISABLED = "uploader/disabled";
+  /** {@code uploader/token-required} (HTTP 401). */
+  public static final String UPLOADER_TOKEN_REQUIRED = "uploader/token-required";
   /** {@code remote-url/not-allowed} (HTTP 403). */
   public static final String REMOTE_URL_NOT_ALLOWED = "remote-url/not-allowed";
   /** {@code upload/rate-limit-reached} (HTTP 429). */
   public static final String UPLOAD_RATE_LIMIT_REACHED = "upload/rate-limit-reached";
-  /** {@code upload-preset/daily-limit-reached} (HTTP 429). */
-  public static final String UPLOAD_PRESET_DAILY_LIMIT_REACHED = "upload-preset/daily-limit-reached";
-  /** {@code upload-preset/origin-not-allowed} (HTTP 403). */
-  public static final String UPLOAD_PRESET_ORIGIN_NOT_ALLOWED = "upload-preset/origin-not-allowed";
-  /** {@code upload-preset/field-not-allowed} (HTTP 400). */
-  public static final String UPLOAD_PRESET_FIELD_NOT_ALLOWED = "upload-preset/field-not-allowed";
-  /** {@code upload-preset/revision-conflict} (HTTP 409): the preset changed since the revision sent; {@code details} has its {@code key} and current {@code revision}. */
-  public static final String UPLOAD_PRESET_REVISION_CONFLICT = "upload-preset/revision-conflict";
-  /** {@code upload-preset/key-taken} (HTTP 409). */
-  public static final String UPLOAD_PRESET_KEY_TAKEN = "upload-preset/key-taken";
-  /** {@code upload-preset/daily-limit-required} (HTTP 400). */
-  public static final String UPLOAD_PRESET_DAILY_LIMIT_REQUIRED = "upload-preset/daily-limit-required";
-  /** {@code upload-preset/invalid-folder} (HTTP 400). */
-  public static final String UPLOAD_PRESET_INVALID_FOLDER = "upload-preset/invalid-folder";
-  /** {@code upload-preset/invalid-policy} (HTTP 400). */
-  public static final String UPLOAD_PRESET_INVALID_POLICY = "upload-preset/invalid-policy";
+  /** {@code uploader/daily-limit-reached} (HTTP 429). */
+  public static final String UPLOADER_DAILY_LIMIT_REACHED = "uploader/daily-limit-reached";
+  /** {@code uploader/origin-not-allowed} (HTTP 403). */
+  public static final String UPLOADER_ORIGIN_NOT_ALLOWED = "uploader/origin-not-allowed";
+  /** {@code uploader/field-not-allowed} (HTTP 400). */
+  public static final String UPLOADER_FIELD_NOT_ALLOWED = "uploader/field-not-allowed";
+  /** {@code uploader/revision-conflict} (HTTP 409): the uploader changed since the revision sent; {@code details} has its {@code key} and current {@code revision}. */
+  public static final String UPLOADER_REVISION_CONFLICT = "uploader/revision-conflict";
+  /** {@code uploader/key-taken} (HTTP 409). */
+  public static final String UPLOADER_KEY_TAKEN = "uploader/key-taken";
+  /** {@code uploader/daily-limit-required} (HTTP 400). */
+  public static final String UPLOADER_DAILY_LIMIT_REQUIRED = "uploader/daily-limit-required";
+  /** {@code uploader/invalid-folder} (HTTP 400). */
+  public static final String UPLOADER_INVALID_FOLDER = "uploader/invalid-folder";
+  /** {@code uploader/invalid-site} (HTTP 400): the site isn't one of the project's. */
+  public static final String UPLOADER_INVALID_SITE = "uploader/invalid-site";
+  /** {@code uploader/invalid-policy} (HTTP 400). */
+  public static final String UPLOADER_INVALID_POLICY = "uploader/invalid-policy";
   /** {@code project-settings/revision-conflict} (HTTP 409). */
   public static final String PROJECT_SETTINGS_REVISION_CONFLICT = "project-settings/revision-conflict";
   /** {@code search/estimate-changed} (HTTP 409): {@code details.indexingUnits} has the new estimate. */
@@ -449,19 +451,20 @@ public final class ErrorCodes {
       Map.entry(POLICY_PRESET_VERSION_CONFLICT, 409),
       Map.entry(POLICY_PRESET_UPDATE_UNAVAILABLE, 409),
       Map.entry(POLICY_AUTOMATIC_UPDATES_UNAVAILABLE, 409),
-      Map.entry(UPLOAD_PRESET_NOT_FOUND, 404),
-      Map.entry(UPLOAD_PRESET_DISABLED, 403),
-      Map.entry(UPLOAD_PRESET_TOKEN_REQUIRED, 401),
+      Map.entry(UPLOADER_NOT_FOUND, 404),
+      Map.entry(UPLOADER_DISABLED, 403),
+      Map.entry(UPLOADER_TOKEN_REQUIRED, 401),
       Map.entry(REMOTE_URL_NOT_ALLOWED, 403),
       Map.entry(UPLOAD_RATE_LIMIT_REACHED, 429),
-      Map.entry(UPLOAD_PRESET_DAILY_LIMIT_REACHED, 429),
-      Map.entry(UPLOAD_PRESET_ORIGIN_NOT_ALLOWED, 403),
-      Map.entry(UPLOAD_PRESET_FIELD_NOT_ALLOWED, 400),
-      Map.entry(UPLOAD_PRESET_REVISION_CONFLICT, 409),
-      Map.entry(UPLOAD_PRESET_KEY_TAKEN, 409),
-      Map.entry(UPLOAD_PRESET_DAILY_LIMIT_REQUIRED, 400),
-      Map.entry(UPLOAD_PRESET_INVALID_FOLDER, 400),
-      Map.entry(UPLOAD_PRESET_INVALID_POLICY, 400),
+      Map.entry(UPLOADER_DAILY_LIMIT_REACHED, 429),
+      Map.entry(UPLOADER_ORIGIN_NOT_ALLOWED, 403),
+      Map.entry(UPLOADER_FIELD_NOT_ALLOWED, 400),
+      Map.entry(UPLOADER_REVISION_CONFLICT, 409),
+      Map.entry(UPLOADER_KEY_TAKEN, 409),
+      Map.entry(UPLOADER_DAILY_LIMIT_REQUIRED, 400),
+      Map.entry(UPLOADER_INVALID_FOLDER, 400),
+      Map.entry(UPLOADER_INVALID_SITE, 400),
+      Map.entry(UPLOADER_INVALID_POLICY, 400),
       Map.entry(PROJECT_SETTINGS_REVISION_CONFLICT, 409),
       Map.entry(SEARCH_ESTIMATE_CHANGED, 409),
       Map.entry(METADATA_FIELD_NOT_FOUND, 404),

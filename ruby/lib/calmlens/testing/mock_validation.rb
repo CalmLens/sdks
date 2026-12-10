@@ -27,6 +27,9 @@ module CalmLens
         'PATCH projects/*/authors/*' => 'authors.update',
         'GET projects/*/sites' => 'sites.list',
         'POST projects/*/sites' => 'sites.create',
+        'GET projects/*/sites/*/assets' => 'sites.listAssets',
+        'GET projects/*/sites/*/authors' => 'sites.listAuthors',
+        'GET projects/*/sites/*/uploaders' => 'sites.listUploaders',
         'GET projects/*/domains' => 'domains.list',
         'POST projects/*/domains' => 'domains.create',
         'GET projects/*/hash-lists' => 'hashLists.list',
@@ -38,8 +41,8 @@ module CalmLens
         'GET projects/*/assets/by-external-id/*' => 'assets.retrieveByExternalId',
         'GET projects/*/assets/*/timeline' => 'assets.listTimeline',
         'POST projects/*/assets/batch' => 'assets.batch',
-        'GET projects/*/upload-presets' => 'uploadPresets.list',
-        'PUT projects/*/upload-presets' => 'uploadPresets.ensure',
+        'GET projects/*/uploaders' => 'uploaders.list',
+        'PUT projects/*/uploaders' => 'uploaders.ensure',
         'PUT projects/*/settings' => 'projectSettings.update',
         'PUT projects/*/metadata-fields' => 'metadataFields.ensure',
         'DELETE projects/*/metadata-fields/*' => 'metadataFields.delete',
@@ -77,7 +80,7 @@ module CalmLens
       module_function
 
       # The SDK operation whose request `method` sends to the path `parts`, nil for one the table
-      # doesn't cover (such as a preset upload). The first matching route counts, as in the fake's router.
+      # doesn't cover (such as a browser upload through an uploader). The first matching route counts, as in the fake's router.
       def operation_for(method, parts)
         ROUTE_OPERATIONS.find do |route, _|
           verb, *pattern = route.split(%r{[ /]})

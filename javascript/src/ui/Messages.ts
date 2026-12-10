@@ -25,7 +25,7 @@ export interface CalmLensMessages {
   queued: string;
   uploading: string;
   checking: string;
-  /** Finished, when the upload preset doesn't show decisions to the uploader. */
+  /** Finished, when the uploader doesn't show decisions to the uploader. */
   submitted: string;
   pending: string;
   allowed: string;
@@ -79,7 +79,7 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   "file/too-large": "This file is too large.",
   "upload/too-large": "This file is too large.",
   "upload/unsupported-type": "This type of file isn't accepted.",
-  "upload-preset/daily-limit-reached": "You've reached today's upload limit. Try again tomorrow.",
+  "uploader/daily-limit-reached": "You've reached today's upload limit. Try again tomorrow.",
   "upload-token/expired": "Your upload expired. Please try again.",
   "sdk/cancelled": "Cancelled.",
   retry: "Retry",

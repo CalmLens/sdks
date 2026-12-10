@@ -4,7 +4,7 @@ import { decodeUploadToken, verifyUploadTokenSignature } from "../src/contract/U
 import { type CalmLensError, CalmLensServerClient } from "../src/server";
 import { MockCalmLensServerClient } from "../src/testing";
 
-const PRESET_ID = "preset_4Lk8Qw2Xm9Rt5Vb3Nc7P";
+const PRESET_ID = "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
 const API_KEY = "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef";
 
 const errorCode = async (run: () => unknown) => {
@@ -17,11 +17,11 @@ const errorCode = async (run: () => unknown) => {
 };
 
 describe("uploadTokens.sign", () => {
-  it("refuses upload preset options", () => {
+  it("refuses uploader options", () => {
     expect(
       () =>
         new CalmLensServerClient({
-          uploadPresetId: PRESET_ID,
+          uploaderId: PRESET_ID,
           token: "clut_token",
         } as never),
     ).toThrow(expect.objectContaining({ code: "sdk/invalid-config" }));
@@ -31,7 +31,7 @@ describe("uploadTokens.sign", () => {
     const client = new CalmLensServerClient({ apiKey: API_KEY, projectId: "project-1" });
     const before = Date.now();
     const { token, expiresAt } = await client.uploadTokens.sign({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       externalId: "post-42",
       expiresIn: 120,
     });
@@ -54,8 +54,8 @@ describe("uploadTokens.sign", () => {
 
   it("gives every token its own nonce so each uploads once", async () => {
     const client = new CalmLensServerClient({ apiKey: API_KEY, projectId: "project-1" });
-    const first = await client.uploadTokens.sign({ uploadPresetId: PRESET_ID });
-    const second = await client.uploadTokens.sign({ uploadPresetId: PRESET_ID });
+    const first = await client.uploadTokens.sign({ uploaderId: PRESET_ID });
+    const second = await client.uploadTokens.sign({ uploaderId: PRESET_ID });
     expect(decodeUploadToken(first.token)?.claims.n).not.toBe(
       decodeUploadToken(second.token)?.claims.n,
     );
@@ -68,7 +68,7 @@ describe("uploadTokens.sign", () => {
       mockOptions: { now: () => 1_700_000_000_000 },
     });
     const { token, expiresAt } = await mock.uploadTokens.sign({
-      uploadPresetId: PRESET_ID,
+      uploaderId: PRESET_ID,
       expiresIn: 60,
     });
     const decoded = decodeUploadToken(token)!;

@@ -337,11 +337,11 @@ const runScenarioStep = async (
       });
       return null;
     }
-    case "mock.receivePresetUpload": {
+    case "mock.receiveUploaderUpload": {
       // A browser's upload through the preset: the app client sends it to the mock's API.
       const { base64, type } = args.content as { base64: string; type: string };
       const app = new testing.MockCalmLensAppClient({
-        uploadPresetId: args.uploadPresetId as string,
+        uploaderId: args.uploaderId as string,
         mockOptions: { server: client },
       });
       const upload = {
@@ -857,7 +857,7 @@ const { decodeUploadToken, verifyUploadTokenSignature } = await import(
 const { sha256Hex } = await import("../src/contract/CryptoUtils.js");
 
 interface TokenOptions {
-  uploadPresetId: string;
+  uploaderId: string;
   externalId?: string;
   expiresIn?: number;
 }

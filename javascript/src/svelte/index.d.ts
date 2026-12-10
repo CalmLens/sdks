@@ -23,7 +23,7 @@ export type UploadControllerOptions<F extends UploadFile = File> = CoreUploadCon
 export type UploaderProps<F extends UploadFile = File> = CoreUploaderProps<F>;
 /**
  * Gives every `CalmLensUploader` in this component's descendants these upload options, such as
- * `uploadPresetId` and `tokenUrl`. Call it while the component initialises. An option an uploader
+ * `uploaderId` and `tokenUrl`. Call it while the component initialises. An option an uploader
  * sets itself wins, and a nested call adds to the outer one's options.
  */
 export declare const setCalmLensContext: <F extends UploadFile = File>(
@@ -38,7 +38,7 @@ export declare const createUploadController: <F extends UploadFile = File>(
 ) => UploadController<F>;
 
 /**
- * A drop zone and file list that uploads through an upload preset, shows each file's progress
+ * A drop zone and file list that uploads through an uploader, shows each file's progress
  * and moderation decision, and reports finished uploads to `onUploaded`.
  */
 export declare const CalmLensUploader: Component<UploaderProps>;

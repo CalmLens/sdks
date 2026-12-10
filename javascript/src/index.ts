@@ -1,6 +1,6 @@
 // Types, error codes and the SDK version, shared by both clients. Import a client from
 // `calmlens/server` (with an API key, on your server) or `calmlens/app` (in browsers
-// and React Native apps, through an upload preset).
+// and React Native apps, through an uploader).
 
 export { CDN_RESOURCES, getAssetInfo } from "./client/CalmLensCdn";
 export type {
@@ -125,8 +125,8 @@ export type {
   EnsureLensesOptions,
   EnsureLensOptions,
   EnsureMetadataFieldsOptions,
-  EnsureUploadPresetsOptions,
-  EnsureUploadPresetsResponse,
+  EnsureUploadersOptions,
+  EnsureUploadersResponse,
   EventFact,
   EventFacts,
   EventFactValues,
@@ -162,8 +162,11 @@ export type {
   ListHashListsOptions,
   ListLensesOptions,
   ListPoliciesOptions,
+  ListSiteAssetsOptions,
+  ListSiteAuthorsOptions,
   ListSitesOptions,
-  ListUploadPresetsOptions,
+  ListSiteUploadersOptions,
+  ListUploadersOptions,
   MetadataFieldsResource,
   MoveAssetOptions,
   MoveFolderOptions,
@@ -215,11 +218,11 @@ export type {
   UpgradePolicyOptions,
   UploadAssetPartOptions,
   UploadedAsset,
-  UploadPreset,
-  UploadPresetDefinition,
-  UploadPresetIdOptions,
-  UploadPresetPage,
-  UploadPresetSubmitAssetOptions,
+  Uploader,
+  UploaderDefinition,
+  UploaderIdOptions,
+  UploaderPage,
+  UploaderSubmitAssetOptions,
   VerifyWebhookSignatureOptions,
   ViewerClaims,
   WaitForAssetDecisionOptions,

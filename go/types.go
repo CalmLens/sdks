@@ -184,13 +184,16 @@ type Asset struct {
 	// its page isn't known or it has no parent document.
 	ParentPages []int   `json:"parentPages"`
 	FolderID    *string `json:"folderId"`
-	// UploadPresetID is the upload preset the asset was uploaded through, if any.
-	UploadPresetID *string        `json:"uploadPresetId"`
-	CreatedAt      int64          `json:"createdAt"`
-	UpdatedAt      *int64         `json:"updatedAt"`
-	ExternalID     *string        `json:"externalId"`
-	ExternalURL    *string        `json:"externalUrl"`
-	Metadata       []MetadataItem `json:"metadata"`
+	// SiteID is the site the asset came from: through one of its uploaders, in a comment, or
+	// named on a server upload.
+	SiteID *string `json:"siteId"`
+	// UploaderID is the uploader the asset was uploaded through, if any.
+	UploaderID  *string        `json:"uploaderId"`
+	CreatedAt   int64          `json:"createdAt"`
+	UpdatedAt   *int64         `json:"updatedAt"`
+	ExternalID  *string        `json:"externalId"`
+	ExternalURL *string        `json:"externalUrl"`
+	Metadata    []MetadataItem `json:"metadata"`
 	// AuthorID is who wrote the content, as given when it was submitted.
 	AuthorID *string `json:"authorId"`
 	// Context holds the earlier posts CalmLens used, oldest first, and the ones it couldn't
@@ -731,7 +734,7 @@ type FileMetadataLocation struct {
 type ProcessingOptions struct {
 	responseJSON
 	// RetainContent overrides whether content is kept after processing.
-	// When nil, it inherits the upload preset or project setting.
+	// When nil, it inherits the uploader or project setting.
 	RetainContent *bool `json:"retainContent,omitempty"`
 	// StoreSensitiveMetadata overrides the project's storeSensitiveMetadata setting for this
 	// upload. When false, embedded image metadata (EXIF, XMP and IPTC) is removed from the file
@@ -1120,7 +1123,11 @@ type ListAssetsOptions struct {
 	PageSize int     `json:"pageSize,omitempty"`
 	Sort     string  `json:"sort,omitempty"`
 	Filter   *string `json:"filter,omitempty"`
-	Params   `json:"-"`
+	// SiteID lists only the assets that came from this site.
+	SiteID string `json:"siteId,omitempty"`
+	// UploaderID lists only the assets uploaded through this uploader.
+	UploaderID string `json:"uploaderId,omitempty"`
+	Params     `json:"-"`
 }
 
 // AssetPage is one page of assets. NextCursor is nil on the last page.
@@ -1372,10 +1379,13 @@ type SubmitAssetOptions struct {
 	ExternalID  *string            `json:"externalId,omitempty"`
 	ExternalURL *string            `json:"externalUrl,omitempty"`
 	FolderID    *string            `json:"folderId,omitempty"`
-	// UploadPresetID applies an upload preset: its folder, visibility, file types, size limit,
+	// SiteID is the site the content came from, one of the project's sites, so the site's lists
+	// include it. Uploads through an uploader take its site.
+	SiteID *string `json:"siteId,omitempty"`
+	// UploaderID applies an uploader: its folder, visibility, file types, size limit,
 	// moderation policy and processing options apply to the upload. ProcessingOptions, when
-	// set, replace the preset's.
-	UploadPresetID *string `json:"uploadPresetId,omitempty"`
+	// set, replace the uploader's.
+	UploaderID *string `json:"uploaderId,omitempty"`
 	// TotalSizeInBytes declares the size of the whole file when starting a multipart upload
 	// (Part), so CalmLens can reject an upload that could never complete before storing it.
 	TotalSizeInBytes *int64 `json:"totalSizeInBytes,omitempty"`
@@ -1596,7 +1606,21 @@ type Author struct {
 	// Revision increases with every update; send it in UpdateAuthorOptions.Revision to refuse an
 	// update when the author changed since you read it.
 	Revision int `json:"revision"`
+	// Site is the author's uploads on one site, present when the list is filtered by site.
+	// Status and Strikes above stay project-wide.
+	Site *AuthorSiteActivity `json:"site,omitempty"`
 	APIResource
+}
+
+// AuthorSiteActivity is an author's uploads on one site.
+type AuthorSiteActivity struct {
+	responseJSON
+	SiteID string `json:"siteId"`
+	// Strikes counts the author's uploads on the site whose current decision blocks or purges
+	// them.
+	Strikes     int   `json:"strikes"`
+	FirstSeenAt int64 `json:"firstSeenAt"`
+	LastSeenAt  int64 `json:"lastSeenAt"`
 }
 
 // AuthorPage is one page of a project's authors.
@@ -1618,7 +1642,9 @@ type ListAuthorsOptions struct {
 	PageSize int          `json:"pageSize,omitempty"`
 	Status   AuthorStatus `json:"status,omitempty"`
 	Sort     string       `json:"sort,omitempty"`
-	Params   `json:"-"`
+	// SiteID lists only the authors with uploads on this site, each with its Site counts.
+	SiteID string `json:"siteId,omitempty"`
+	Params `json:"-"`
 }
 
 // AuthorIDOptions identifies an author by the authorId the project's uploads name: any text,
@@ -2055,13 +2081,15 @@ type ClassifyTextOptions struct {
 	// Tags work as in SubmitAssetOptions.
 	Tags []string
 	// AuthorID and Context work as in SubmitAssetOptions.
-	AuthorID       *string
-	Context        *ModerationContext
-	ExternalID     *string
-	ExternalURL    *string
-	FolderID       *string
-	UploadPresetID *string
-	Params         `json:"-"`
+	AuthorID    *string
+	Context     *ModerationContext
+	ExternalID  *string
+	ExternalURL *string
+	FolderID    *string
+	// SiteID works as in SubmitAssetOptions.
+	SiteID     *string
+	UploaderID *string
+	Params     `json:"-"`
 }
 
 // SearchMode is how Assets.Search matches.
@@ -2112,7 +2140,11 @@ type SearchAssetsOptions struct {
 	Mode  SearchMode `json:"mode,omitempty"`
 	// PageSize is how many of the best matches to return, 1 to 20 (0 for the API's default of 10).
 	PageSize int `json:"pageSize,omitempty"`
-	Params   `json:"-"`
+	// SiteID searches only the assets that came from this site.
+	SiteID string `json:"siteId,omitempty"`
+	// UploaderID searches only the assets uploaded through this uploader.
+	UploaderID string `json:"uploaderId,omitempty"`
+	Params     `json:"-"`
 }
 
 // AssetSearchMatch is one search result.

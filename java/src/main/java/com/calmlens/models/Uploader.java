@@ -8,16 +8,17 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * An upload preset: the rules for uploads from browsers and apps.
+ * An uploader: the rules for uploads from browsers and apps.
  */
-public final class UploadPreset extends CalmLensObject {
+public final class Uploader extends CalmLensObject {
   @Required private String id;
   @Required private String projectId;
+  @Required private String siteId;
   private String createdByUserId;
   @Required private String key;
   @Required private Integer revision;
   @Required private String name;
-  @Required private UploadPresetAccess access;
+  @Required private UploaderAccess access;
   @Required private Boolean enabled;
   private List<String> allowedContentTypes;
   private Long maxSizeInBytes;
@@ -27,17 +28,19 @@ public final class UploadPreset extends CalmLensObject {
   private ProcessingOptions processingOptions;
   @Required private Boolean revealDecision;
   private Integer dailyUploadLimit;
-  private List<String> allowedOrigins;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
 
-  private UploadPreset() {}
+  private Uploader() {}
 
-  /** @return upload preset ID */
+  /** @return uploader ID */
   public String getId() { return required(id, "id"); }
 
   /** @return project it belongs to */
   public String getProjectId() { return required(projectId, "projectId"); }
+
+  /** @return the site it belongs to: browser uploads are accepted only from the site's origins, and their assets record the site */
+  public String getSiteId() { return required(siteId, "siteId"); }
 
   /** @return who created it; empty when the API sends none */
   public Optional<String> getCreatedByUserId() { return Optional.ofNullable(createdByUserId); }
@@ -45,14 +48,14 @@ public final class UploadPreset extends CalmLensObject {
   /** @return stable identifier, unique in the project */
   public String getKey() { return required(key, "key"); }
 
-  /** @return changes with every saved change; send it to {@code uploadPresets.ensure} to refuse a change made since */
+  /** @return changes with every saved change; send it to {@code uploaders.ensure} to refuse a change made since */
   public int getRevision() { return required(revision, "revision"); }
 
   /** @return display name */
   public String getName() { return required(name, "name"); }
 
   /** @return {@code token} or {@code anyone} */
-  public UploadPresetAccess getAccess() { return required(access, "access"); }
+  public UploaderAccess getAccess() { return required(access, "access"); }
 
   /** @return whether it accepts uploads */
   public boolean getEnabled() { return required(enabled, "enabled"); }
@@ -80,9 +83,6 @@ public final class UploadPreset extends CalmLensObject {
 
   /** @return most uploads it accepts from each client per UTC day; empty when the API sends none */
   public Optional<Integer> getDailyUploadLimit() { return Optional.ofNullable(dailyUploadLimit); }
-
-  /** @return sites allowed to upload from the browser for any site; empty when the API sends none */
-  public Optional<List<String>> getAllowedOrigins() { return Optional.ofNullable(allowedOrigins); }
 
   /** @return creation time */
   public Instant getCreatedAt() { return required(createdAt, "createdAt"); }

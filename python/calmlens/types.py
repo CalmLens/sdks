@@ -56,12 +56,12 @@ __all__ = [
     "SemanticStatus", "ServeInit", "SignedAssetUrl", "StoredExtractedText", "SignedUploadToken", "Visibility",
     "WebhookEventPayload", "TextRegion", "DetectedQrCode", "DetectedLink", "EvaluatedLinkDetectionResult", "LinkDetectionResult",
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
-    "HashListPage", "HashListEntryPage", "AuthorStatus", "Author", "AuthorPage",
+    "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorSiteActivity", "Author", "AuthorPage",
     "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentColorScheme", "CommentTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "CommentThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "Commenter", "CommenterPage", "CommenterExportComment", "CommenterExportLike", "CommenterExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
-    "OcrResult", "UploadPreset", "UploadPresetAccess", "UploadPresetPage", "UploadPresetDefinition", "EnsureUploadPresetsResponse",
+    "OcrResult", "Uploader", "UploaderAccess", "UploaderPage", "UploaderDefinition", "EnsureUploadersResponse",
     "RemoteUrlRule", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
     "ProjectSettingsResource", "MetadataFieldType", "MetadataFieldIcon", "MetadataField", "MetadataFieldDefinition", "MetadataFieldsResource",
     "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "LinkDetectionFeatureParams",
@@ -166,7 +166,7 @@ KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-res
                          "asset.limited", "asset.age-restricted", "asset.blocked", "asset.purged", "asset.failed",
                          "asset.progress-updated", "asset.media-ready", "asset.tagged", "asset.deleted", "asset.content-removed", "asset.retried",
                          "asset.review-requested", "asset.reported", "asset.review-completed", "asset.hash-matched",
-                         "usage.free-uploads-exhausted", "usage.uploads-paused", "upload-preset.daily-limit-reached",
+                         "usage.free-uploads-exhausted", "usage.uploads-paused", "uploader.daily-limit-reached",
                          "author.status-changed", "project.member-joined", "project.member-removed", "project.member-left",
                          "project.member-role-changed", "project.invitation-sent", "project.transferred",
                          "api-key.created", "api-key.revoked", "api-key.deleted", "connector.disabled"]
@@ -184,7 +184,7 @@ EventFactKey = Union[Literal[
     "child-status", "review-id", "decision", "applied-to-asset", "reviewer-name", "reviewer-categories",
     "reporter-id", "hash-list-id",
     "hash-list-name", "distance", "match-action",
-    "limit", "used", "organisation-id", "reason", "resumes-at", "preset-id", "preset-name", "daily-limit",
+    "limit", "used", "organisation-id", "reason", "resumes-at", "uploader-id", "uploader-name", "daily-limit",
     "member-user-id", "member-name", "role", "previous-role", "invitee-email", "previous-organisation-id",
     "previous-organisation-name", "organisation-name", "method", "api-keys-revoked", "connectors-paused",
     "key-id", "key-name", "created-by-name", "revoked-by-name", "deleted-by-name", "connector-id",
@@ -1135,7 +1135,11 @@ class Asset(CalmLensObject):
     visibility: Union[Visibility, str]
     parent_id: Optional[str]
     folder_id: Optional[str]
-    upload_preset_id: Optional[str]
+    #: The site the asset came from: through one of its uploaders, in a comment, or named on a
+    #: server upload; ``None`` otherwise.
+    site_id: Optional[str]
+    #: The uploader the asset was uploaded through, or ``None``.
+    uploader_id: Optional[str]
     updated_at: Optional[int]
     external_id: Optional[str]
     external_url: Optional[str]
@@ -1390,7 +1394,7 @@ class Policy(CalmLensObject):
     #: with ``policy/revision-conflict``.
     revision: int
     preset: Optional[PolicyPreset]
-    #: Projects this policy moderates, as their default policy or through an upload preset.
+    #: Projects this policy moderates, as their default policy or through an uploader.
     project_ids: List[str]
     created_at: int
     updated_at: Optional[int]
@@ -1641,6 +1645,15 @@ class EventsPage(ListObject[Event]):
 # ---- Authors ----------------------------------------------------------------------------------
 
 
+class AuthorSiteActivity(CalmLensObject):
+    """An author's uploads on one site."""
+    site_id: str
+    #: Uploads by the author on this site whose current decision blocks or purges them.
+    strikes: int
+    first_seen_at: int
+    last_seen_at: int
+
+
 class Author(CalmLensObject):
     """The project's record of an ``authorId`` its uploads name: when CalmLens first and last saw
     them, their strikes and their status."""
@@ -1663,6 +1676,9 @@ class Author(CalmLensObject):
     last_seen_at: int
     #: Changes with each update: pass it as ``revision`` to refuse an update if the author changed.
     revision: int
+    #: The author's uploads on one site, present when the list is filtered by site. ``status`` and
+    #: ``strikes`` above stay project-wide.
+    site: Optional[AuthorSiteActivity]
 
 
 class AuthorPage(ListObject[Author]):
@@ -1719,6 +1735,9 @@ class Site(CalmLensObject):
     name: str
     #: Origins such as ``https://example.com``; requests from visitors are accepted only from these.
     origins: List[str]
+    #: Folder that new uploads from the site's visitors go into, unless an uploader names its own;
+    #: ``None`` puts them in the project's root.
+    default_folder_id: Optional[str]
     comments: CommentSettings
     created_at: int
     updated_at: Optional[int]
@@ -2025,24 +2044,27 @@ class LensDefinition(_LensDefinitionRequired, total=False):
     transform: Optional[ImageTransformOptions]
 
 
-# ---- Configuration: upload presets, project settings, metadata fields -----------------------
+# ---- Configuration: uploaders, project settings, metadata fields -----------------------
 
-#: Who can upload through a preset from a browser: ``token`` needs an upload token signed by your
-#: server, ``anyone`` accepts the preset ID alone.
-UploadPresetAccess = Literal["token", "anyone"]
+#: Who can upload through an uploader from a browser: ``token`` needs an upload token signed by your
+#: server, ``anyone`` accepts the uploader ID alone.
+UploaderAccess = Literal["token", "anyone"]
 
 
-class UploadPreset(CalmLensObject):
-    """An upload preset: the rules for uploads made from browsers and apps."""
+class Uploader(CalmLensObject):
+    """An uploader: the rules for uploads made from browsers and apps."""
     id: str
     project_id: str
-    #: Identifies the preset within its project, for ``upload_presets.ensure``.
+    #: The site the uploader belongs to: browser uploads are accepted only from its origins, and
+    #: their assets record the site.
+    site_id: str
+    #: Identifies the uploader within its project, for ``uploaders.ensure``.
     key: str
-    #: Counts changes to the preset, starting at 1. Send it back with a change, so a change made
+    #: Counts changes to the uploader, starting at 1. Send it back with a change, so a change made
     #: since you read it isn't overwritten.
     revision: int
     name: str
-    access: Union[UploadPresetAccess, str]
+    access: Union[UploaderAccess, str]
     enabled: bool
     visibility: Union[Visibility, str]
     #: Whether browser uploads see the moderation decision for their own upload.
@@ -2050,40 +2072,40 @@ class UploadPreset(CalmLensObject):
     created_at: int
     updated_at: Optional[int]
     created_by_user_id: Optional[str]
-    #: MIME types the preset accepts, such as ``image/*``; ``None`` accepts any supported type.
+    #: MIME types the uploader accepts, such as ``image/*``; ``None`` accepts any supported type.
     allowed_content_types: Optional[List[str]]
-    #: Largest upload the preset accepts, in bytes; ``None`` uses the standard upload limits.
+    #: Largest upload the uploader accepts, in bytes; ``None`` uses the standard upload limits.
     max_size_in_bytes: Optional[int]
     folder_id: Optional[str]
-    #: Moderation policy for uploads through the preset; ``None`` uses the project's policy.
+    #: Moderation policy for uploads through the uploader; ``None`` uses the project's policy.
     policy_id: Optional[str]
     processing_options: Optional[ProcessingOptions]
-    #: Most uploads the preset accepts from each client (IP address) per UTC day.
+    #: Most uploads the uploader accepts from each client (IP address) per UTC day.
     daily_upload_limit: Optional[int]
-    #: Sites allowed to upload from the browser; ``None`` allows any site.
-    allowed_origins: Optional[List[str]]
 
 
-class UploadPresetPage(ListObject[UploadPreset]):
-    """One page of the project's upload presets, oldest first unless ``sort`` says otherwise."""
-    items: List[UploadPreset]
+class UploaderPage(ListObject[Uploader]):
+    """One page of the project's uploaders, oldest first unless ``sort`` says otherwise."""
+    items: List[Uploader]
     has_more: bool
     next_cursor: Optional[str]
 
 
-class _UploadPresetDefinitionRequired(TypedDict):
+class _UploaderDefinitionRequired(TypedDict):
     key: str
+    #: The site the uploader belongs to: browser uploads are accepted only from its origins.
+    site_id: str
     name: str
 
 
-class UploadPresetDefinition(_UploadPresetDefinitionRequired, total=False):
-    """One preset's whole definition, by ``key``. Fields left out take their defaults."""
-    #: The ``revision`` you read, or 0 for a preset that must not exist yet. A preset changed since
-    #: is refused with ``upload-preset/revision-conflict``. Omit it to create or replace the preset
-    #: whatever its revision.
+class UploaderDefinition(_UploaderDefinitionRequired, total=False):
+    """One uploader's whole definition, by ``key``. Fields left out take their defaults."""
+    #: The ``revision`` you read, or 0 for an uploader that must not exist yet. An uploader changed
+    #: since is refused with ``uploader/revision-conflict``. Omit it to create or replace the
+    #: uploader whatever its revision.
     revision: int
     #: Defaults to ``token``.
-    access: UploadPresetAccess
+    access: UploaderAccess
     #: Defaults to True.
     enabled: bool
     allowed_content_types: Optional[List[str]]
@@ -2097,12 +2119,11 @@ class UploadPresetDefinition(_UploadPresetDefinitionRequired, total=False):
     reveal_decision: bool
     #: Required when ``access`` is ``anyone``.
     daily_upload_limit: Optional[int]
-    allowed_origins: Optional[List[str]]
 
 
-class EnsureUploadPresetsResponse(CalmLensObject):
-    """The stored presets, in the order they were sent."""
-    upload_presets: List[UploadPreset]
+class EnsureUploadersResponse(CalmLensObject):
+    """The stored uploaders, in the order they were sent."""
+    uploaders: List[Uploader]
 
 
 class RemoteUrlRule(CalmLensObject):

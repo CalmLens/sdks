@@ -2,11 +2,7 @@ import CalmLensAppClient from "../client/CalmLensAppClient";
 import type { CalmLensAppClientOptions } from "../client/CalmLensTypes";
 import { validateAppClientOptions } from "../client/CalmLensUtils";
 import { createMockApiKey } from "./MockApiKey";
-import {
-  checkMockUploadPreset,
-  type MockEndpoints,
-  type MockUploadPreset,
-} from "./MockCalmLensApi";
+import { checkMockUploader, type MockEndpoints, type MockUploader } from "./MockCalmLensApi";
 import {
   getMockApi,
   MockCalmLensServerClient,
@@ -14,7 +10,7 @@ import {
 } from "./MockCalmLensServerClient";
 import type { MockModerate } from "./MockDecision";
 
-export type { MockUploadPreset } from "./MockCalmLensApi";
+export type { MockUploader } from "./MockCalmLensApi";
 
 export interface MockCalmLensAppClientOptions extends CalmLensAppClientOptions {
   mockOptions?: {
@@ -25,12 +21,12 @@ export interface MockCalmLensAppClientOptions extends CalmLensAppClientOptions {
      */
     server?: MockCalmLensServerClient;
     /**
-     * Settings for the preset this client uploads through (`MockUploadPreset`). When
-     * `mockOptions.server` already ensured an upload preset with the same `uploadPresetId` via
-     * `uploadPresets.ensure()`, its settings apply automatically and any fields set here override
+     * Settings for the uploader this client uploads through (`MockUploader`). When
+     * `mockOptions.server` already ensured an uploader with the same `uploaderId` via
+     * `uploaders.ensure()`, its settings apply automatically and any fields set here override
      * them.
      */
-    preset?: MockUploadPreset;
+    uploader?: MockUploader;
     /** The server's `mockOptions.moderate` when the client creates its own server. */
     moderate?: MockModerate;
   };
@@ -38,21 +34,21 @@ export interface MockCalmLensAppClientOptions extends CalmLensAppClientOptions {
 
 /**
  * The real `CalmLensAppClient`, answered by the in-memory API of a `MockCalmLensServerClient`.
- * The API applies `mockOptions.preset` to this client's uploads like CalmLens applies an upload
- * preset: its token, content type and size rules with the API's error codes, and its visibility,
+ * The API applies `mockOptions.uploader` to this client's uploads like CalmLens applies an
+ * uploader: its token, content type and size rules with the API's error codes, and its visibility,
  * folder, content retention and decision display. The client can check and continue only the
  * uploads it made.
  */
 export class MockCalmLensAppClient extends CalmLensAppClient {
   /** The mock project the uploads are stored in. */
   readonly server: MockCalmLensServerClient;
-  readonly #uploadPresetId: string;
+  readonly #uploaderId: string;
 
   constructor(options: MockCalmLensAppClientOptions) {
     validateAppClientOptions(options);
     const { mockOptions = {}, ...clientOptions } = options;
-    // Plain JavaScript can pass renamed or misspelt preset keys, which would test nothing.
-    if (mockOptions.preset) checkMockUploadPreset(mockOptions.preset);
+    // Plain JavaScript can pass renamed or misspelt uploader keys, which would test nothing.
+    if (mockOptions.uploader) checkMockUploader(mockOptions.uploader);
     const server =
       mockOptions.server ??
       new MockCalmLensServerClient({
@@ -69,7 +65,7 @@ export class MockCalmLensAppClient extends CalmLensAppClient {
     const { cdnFetch: _cdnFetch, ...requestOptions } = mockClientOptions(
       getMockApi(server),
       () => endpoints!,
-      { preset: mockOptions.preset ?? {}, uploads: new Set() },
+      { uploader: mockOptions.uploader ?? {}, uploads: new Set() },
     );
     super({
       ...clientOptions,
@@ -78,11 +74,11 @@ export class MockCalmLensAppClient extends CalmLensAppClient {
     } as CalmLensAppClientOptions);
     endpoints = { baseUrl: this.toJSON().baseUrl, cdnBaseUrl: server.toJSON().cdnBaseUrl };
     this.server = server;
-    this.#uploadPresetId = options.uploadPresetId;
+    this.#uploaderId = options.uploaderId;
   }
 
   /** Keeps tokens out of `console.log` and `util.inspect`. */
   [Symbol.for("nodejs.util.inspect.custom")](): string {
-    return `MockCalmLensAppClient { uploadPresetId: ${JSON.stringify(this.#uploadPresetId)} }`;
+    return `MockCalmLensAppClient { uploaderId: ${JSON.stringify(this.#uploaderId)} }`;
   }
 }
